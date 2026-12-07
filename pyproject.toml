@@ -40,6 +40,11 @@ ui = [
     "starlette>=0.37",
     "uvicorn>=0.29",
 ]
+desktop = [
+    # native window for `kaos app` (WKWebView on macOS, WebView2 on Windows)
+    "kaos-harness[ui]",
+    "pywebview>=5.0",
+]
 eval = [
     # the falsifiable-probe harness is pure stdlib today; the extra exists so
     # the surface is named and its future deps have a home

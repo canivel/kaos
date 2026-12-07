@@ -774,6 +774,21 @@ def studio(db, port, host, no_browser):
     run_ui(host=host, port=port, db=db_abs)
 
 
+@click.command("app")
+@click.option("--db", default=None, help="Database (default: ~/.kaos/kaos.db)")
+@click.option("--browser", is_flag=True, help="Open in the browser instead of a native window")
+@click.option("--port", default=0, help="Loopback port (default: a free one)")
+@click.option("--config-file", default=None)
+def desk_app(db, browser, port, config_file):
+    """Open the KAOS desktop app: chat with your agent, watch it learn."""
+    from kaos._extras import require
+    require("uvicorn", "ui", "The desktop app")
+    from kaos.desktop import run
+    db_abs = str(Path(db or default_db()).resolve())
+    _afs(db_abs).close()        # make sure the schema is current
+    run(db_abs, load_config(config_file), browser=browser, port=port, echo=click.echo)
+
+
 @click.command("acp")
 @click.option("-a", "--agent", default=None, help="Agent KAOS drives behind the editor")
 @click.option("--db", default=None)
@@ -807,5 +822,5 @@ def acp_server(agent, db, no_learn, review, auto_accept, sandbox_agent, config_f
 
 
 def register(cli) -> None:
-    for cmd in (up, chat, consensus, lessons, sessions, studio, acp_server):
+    for cmd in (up, chat, consensus, lessons, sessions, studio, desk_app, acp_server):
         cli.add_command(cmd)

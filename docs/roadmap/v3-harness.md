@@ -32,6 +32,8 @@ still be driven as an external ACP agent.
 | Memory bank (MemRSI structure, no training) | `kaos/harness/bank.py` | built, tested |
 | Learning loop: reflection, pending → accepted, leave-one-out credit, curve | `kaos/harness/learning.py` | built, tested, verified live |
 | Plasticity bridge: skills → session, outcomes → skill scores, dream → pending entries | `kaos/harness/plasticity.py` | built, tested; skill surfacing verified live with Claude |
+| Autopilot: auto-verify, automatic adopt/retire, background credit | `kaos/harness/autopilot.py` | built, tested; background credit job not yet observed running detached |
+| Desktop app: onboarding, chat, changes, learning | `kaos/ui/desk.py`, `kaos/ui/static/desk.html`, `kaos/desktop.py` | built, tested; verified on macOS with Claude and in a native window; Windows untested; no installer |
 | Consensus: second opinion / race / converge, blind judge | `kaos/harness/consensus.py` | built, tested; race verified live (Claude vs Codex) |
 | CLI: `up`, `chat`, `consensus`, `lessons`, `sessions`, `studio` | `kaos/cli/harness.py` | built |
 | ACP server (`kaos acp`, editors connect to KAOS) | `kaos/harness/acp_server.py` | built; loopback-tested, not yet exercised from a real editor |

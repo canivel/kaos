@@ -6,10 +6,45 @@ trail, learning you can see and veto, and an optional multi-agent consensus
 mode.
 
 ```bash
-pip install 'kaos-harness[ui]'
+pip install 'kaos-harness[desktop]'
+kaos app                     # the desktop app (native window on macOS and Windows)
 kaos up                      # which agents, logins and sandbox this machine has
-cd your-repo && kaos chat    # start a session with the first agent found
+cd your-repo && kaos chat    # the same thing in a terminal
 ```
+
+## The desktop app
+
+`kaos app` opens KAOS in a native window (WKWebView on macOS, WebView2 on
+Windows, through pywebview). Without the `[desktop]` extra, or with
+`--browser`, the same page opens in your browser.
+
+- **First run** walks through three steps: choose your agent (the ones found
+  on this computer are selectable), choose how KAOS works (a second agent for
+  consensus, learning mode, permissions), then start.
+- **Home** is one box: choose a folder, describe the task, send.
+- **A conversation** shows the agent's replies as they stream, one row per
+  tool call with its output, permission requests as cards with Allow / Always
+  / Deny, and test results. `esc` or the stop button interrupts.
+- **Changes** (right panel) lists changed files with the diff, runs the tests,
+  and undoes the last turn.
+- **Learning** (right panel) shows what is in use for this project, the pass
+  rate with and without memory, and an activity feed of everything the loop
+  did and why, each with a way to overrule it.
+
+There is no "end conversation" or "learn" button. A conversation is wrapped up
+when it has been idle for three minutes, when you start another one in the
+same project, and when you close the app.
+
+The window is a thin shell: agents, the sandboxed shell and everything else
+that acts on the machine live in the Python process behind it, a normal
+native program. That is where desktop control would go; it is not built yet.
+
+The server binds to loopback only and every call needs a per-launch token
+embedded in the page; requests with a non-loopback Host are refused.
+
+Verified on macOS (a real Claude conversation end to end, and the native
+window). Not yet run on Windows. There is no packaged installer yet: the app
+needs a Python install.
 
 ## Bring your own agent
 
@@ -97,9 +132,33 @@ What every session gets, whatever the agent:
 
 ## Learning you can see
 
-At the end of a session the agent is shown a diagnostic report of its own
-run and asked for at most three durable lessons plus any repository facts
-worth keeping. The design follows the MemRSI paper (arXiv 2611.36706):
+Learning runs by itself (`kaos/harness/autopilot.py`). When a session ends:
+
+1. **It is scored.** If it changed files and nobody ran the tests, KAOS runs
+   the project's known test command (`harness.verify` in `kaos.yaml`, or the
+   last one a person ran here).
+2. **The agent reflects.** It is shown a diagnostic report of its own run and
+   asked for at most three durable lessons plus any repository facts worth
+   keeping. They go into use from the next session.
+3. **Keep or revert.** The dream cycle runs; failures seen in two or more
+   sessions become entries; lessons the evidence argues against are retired
+   (poor pass record once used six times, or measured to hurt).
+4. **In the background**, one unmeasured lesson a day is replayed on its own
+   task with and without it, inside the sandbox, and the difference recorded.
+   This uses your agent subscription; set `harness.auto.credit_per_day: 0` to
+   switch it off. It never runs on a machine without a working sandbox.
+
+Every step is a logged operation with a reason, shown in the app's Learning
+tab and in `kaos lessons`, and any of it can be overruled.
+
+```yaml
+harness:
+  learning: auto        # auto (default) | review (hold lessons for you) | off
+  verify: "pytest -q"   # optional: the test command used to score sessions
+  auto:
+    credit_per_day: 1   # background replays per day; 0 = never
+```
+ The design follows the MemRSI paper (arXiv 2611.36706):
 
 | MemRSI idea | In KAOS |
 | --- | --- |
@@ -115,9 +174,9 @@ does no fine-tuning.
 
 Three rules:
 
-1. **Nothing is learned silently.** Proposals are `pending` and are not
-   injected until you accept them (`kaos lessons accept`, or RSI Studio).
-   `--auto-accept` opts out.
+1. **Nothing is learned invisibly.** Every change to memory is a logged
+   operation with its source and reason. `--review` (or `harness.learning:
+   review`) holds proposals as `pending` until you accept them.
 2. **Every lesson can be measured.**
    `kaos lessons credit <id> --task "..." --verify "..."` replays the task on
    isolated worktrees with and without the entry and records the difference.
@@ -142,17 +201,14 @@ joined to it in three directions (`kaos/harness/plasticity.py`):
 | --- | --- |
 | skills → session | Up to three skills from the library that match your first prompt are shown to the agent, ranked by relevance, success record and recency. The session panel lists them. |
 | session → plasticity | When a session ends with an outcome, each skill it was shown gets that outcome recorded, which feeds the ranker and the association graph. Accepted lessons are mirrored into the skill library so the same engine scores them. |
-| dream → bank | `kaos lessons dream` (or `/dream` in chat) runs the dream cycle and brings its findings back for review: a failure seen in two or more sessions of this repository becomes a *pending* entry, and lessons the evidence argues against are listed as suggestions to reject. |
+| dream → bank | The dream cycle runs after every session. A failure seen in two or more sessions of this repository becomes an entry, and lessons the evidence argues against are retired. In `review` mode both are only proposed (`kaos lessons dream`, `/dream`). |
 
-The harness rules still hold. Dream proposals are pending like any other.
-The dream cycle can prune a lesson's mirror skill but never retires the
-lesson; that stays your decision. A mirrored lesson is never shown through
+A mirrored lesson is never shown through
 the skill path, so a lesson learned in one repository does not leak into
 another. `--no-learn` turns all of it off, and the Terminal-Bench arms run
 without it so they stay as the lock describes them.
 
-Skills in the library are written by earlier agent runs and are not reviewed
-the way lessons are; they are shown to the agent labelled as suggestions.
+Skills in the library are written by earlier agent runs and are not reviewed by a person; they are shown to the agent labelled as suggestions.
 Whether showing them improves results has not been measured.
 
 **RSI Studio** shows the improvement curve (pass rate over sessions, with a
@@ -240,5 +296,7 @@ asyncio.run(main())
 - a Terminal-Bench score, and the probe that would justify claiming learning helps
 - a probe for consensus against the best single agent at equal usage
 - a probe for whether showing library skills to a session helps
+- a packaged installer (.app / .exe) for the desktop app; Windows is untested
+- desktop (computer) control
 - routing new tasks by consensus win rates (the rates are recorded, not yet used)
 - Windows sandboxing

@@ -59,10 +59,14 @@ kaos/harness/                → Coding harness (see docs/harness.md, docs/roadm
   session.py                 → multi-turn Session over ACPBackend / NativeBackend
   bank.py                    → MemRSI-style memory bank (state/history/record, validated ops, replay)
   learning.py                → reflection → pending lessons, leave-one-out credit, improvement curve
+  autopilot.py               → the loop by itself: auto-verify, wrap-up, keep-or-revert cycle, background credit
   plasticity.py              → bridge to kaos.skills / kaos.dream (skills → session, outcomes → skills, dream → pending)
   consensus.py               → second opinion / race / converge (tests first, blind judge second)
   harbor_agent.py            → KAOS as a Harbor agent (Terminal-Bench)
 kaos/cli/tui.py              → full-screen chat client for `kaos chat` (Textual)
+kaos/ui/desk.py              → desktop app backend (conversations over HTTP + SSE, token-guarded)
+kaos/ui/static/desk.html     → desktop app page (textContent only)
+kaos/desktop.py              → `kaos app`: native window via pywebview, browser fallback
 kaos/cli/harness.py          → kaos up / chat / consensus / lessons / sessions / studio / acp
 benchmarks/terminal_bench/   → pre-registered Terminal-Bench probe (binding run NOT yet executed)
 ```
@@ -80,9 +84,10 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 
 ## Harness rules
 - KAOS never reads, stores or brokers a subscription credential. Vendor agents run as their own processes over ACP.
-- Nothing is learned silently: reflection proposals are `pending` until accepted.
-- The learning loop must not be able to edit its evaluator, its read path (`MemoryBank.render`) or a verify command.
-- The dream cycle may propose (pending) and may prune a lesson's mirror skill; it never accepts or retires a bank entry.
+- Learning is automatic by default (`harness.learning: auto`, user decision 2026-12-07). Nothing is learned *invisibly*: every memory change is a logged bank op with source and reason, shown in the UI, and reversible. `review` mode holds proposals as `pending`.
+- Unattended agent runs (background credit) only happen inside a working sandbox, within `harness.auto.credit_per_day`.
+- The learning loop must not be able to edit its evaluator, its read path (`MemoryBank.render`) or a verify command (auto-verify takes the command from config or from what a person ran, never from agent output).
+- Only `autopilot.cycle` adopts or retires bank entries automatically, and only in `auto` mode; `plasticity.dream_proposals` itself never does.
 - Agent-authored text is untrusted: the UI sets it with `textContent` only.
 - No benchmark number is claimed until its hash-locked probe has run and the verdict is logged.
 

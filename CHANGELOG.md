@@ -8,6 +8,16 @@ All notable changes to KAOS are documented here.
 (`docs/harness.md`, `docs/roadmap/v3-harness.md`). This supersedes the "do not build a
 coding agent" position of the v0.11 roadmap.
 
+- **`kaos app`** — the desktop app: an OpenHands-style client in a native window (macOS
+  WKWebView, Windows WebView2 via the new `[desktop]` extra; browser fallback). Onboarding,
+  streamed conversations with tool rows and permission cards, a Changes panel (diff, tests,
+  undo) and a Learning panel (what is in use, what the loop did and why, overrule buttons).
+- **Autopilot** (`kaos/harness/autopilot.py`) — learning now runs by itself. Default
+  `harness.learning: auto`: sessions are scored with the project's known test command,
+  lessons go into use without a review step, the dream cycle runs after every session,
+  recurring failures are adopted and lessons the evidence argues against are retired, and
+  one lesson a day is measured by background replay inside the sandbox. **Behaviour change:**
+  proposals used to wait as `pending`; `--review` / `harness.learning: review` restores that.
 - **Plasticity bridge** (`kaos/harness/plasticity.py`) — the harness now shares one learning
   engine with the rest of KAOS. Matching skills from the skill library are shown with a
   session's first prompt; session outcomes are recorded against those skills; accepted

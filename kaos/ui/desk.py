@@ -1,0 +1,697 @@
+"""KAOS Desk — the desktop app's backend.
+
+One local process owns the conversations: each is an ordinary harness
+``Session`` whose events are buffered and streamed to the page. The page is
+shown in a native window (``kaos app``; WKWebView on macOS, WebView2 on
+Windows) or, without the ``[desktop]`` extra, in a browser tab.
+
+Learning needs no button here. After a conversation has been idle for a
+while, when it is finished, and when the app closes, the autopilot wraps the
+session up, runs the keep-or-revert cycle, and — within the daily budget —
+measures one lesson in the background. The page only shows what happened.
+
+Security: the server binds to loopback and every ``/api/desk`` call must
+carry the per-launch token that is embedded in the page. Requests whose Host
+is not loopback are refused (DNS rebinding). Agent text reaches the page as
+JSON and is rendered with ``textContent`` only.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import secrets
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, JSONResponse, StreamingResponse
+from starlette.routing import Route
+
+from kaos.harness import autopilot
+from kaos.harness.bank import MemoryBank
+from kaos.harness.session import Event, Permissions, Session, make_backend
+from kaos.harness.workspace import Workspace, scope_key
+
+STATIC = Path(__file__).parent / "static"
+IDLE_WRAP_SECONDS = 180
+_LOOPBACK = ("127.0.0.1", "localhost", "[::1]", "::1", "testserver")
+_CLIP = 6000
+
+AGENT_BLURB = {
+    "claude": ("Claude Code", "Anthropic's Claude Code, using the login you already have."),
+    "codex": ("Codex", "OpenAI's Codex CLI, using the login you already have."),
+    "gemini": ("Gemini CLI", "Google's Gemini CLI, using the login you already have."),
+    "opencode": ("opencode", "The open source opencode agent."),
+    "openhands": ("OpenHands", "The OpenHands CLI agent."),
+    "copilot": ("GitHub Copilot", "GitHub Copilot CLI."),
+    "native": ("KAOS native", "The KAOS loop with the models in your kaos.yaml "
+                              "(API keys or local models)."),
+}
+
+
+def _home() -> Path:
+    return Path(os.environ.get("KAOS_HOME") or Path.home() / ".kaos")
+
+
+def _clip(v: Any) -> Any:
+    if isinstance(v, str):
+        return v if len(v) <= _CLIP else v[:_CLIP] + "\n…"
+    if isinstance(v, dict):
+        return {k: _clip(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_clip(x) for x in v[:200]]
+    return v
+
+
+class Conversation:
+    def __init__(self, desk: "Desk", session: Session, agent: str, cwd: str):
+        self.desk, self.session, self.agent, self.cwd = desk, session, agent, cwd
+        self.events: list[dict] = []
+        self.changed = asyncio.Event()
+        self.busy = False
+        self.task: asyncio.Task | None = None
+        self.asks: dict[str, asyncio.Future] = {}
+        self.closed = False
+        self.last_active = time.time()
+        self.title = ""
+        self.verify_cmd: str | None = None
+
+    @property
+    def id(self) -> str:
+        return self.session.agent_id
+
+    def emit(self, type_: str, data: dict | None = None) -> None:
+        self.events.append({"seq": len(self.events), "type": type_, "at": time.time(),
+                            "data": _clip(data or {})})
+        self.changed.set()
+
+    def on_event(self, ev: Event) -> None:
+        self.emit(ev.type, dict(ev.data))
+
+    async def ask(self, req: dict) -> bool | str:
+        rid = secrets.token_hex(6)
+        fut: asyncio.Future = asyncio.get_running_loop().create_future()
+        self.asks[rid] = fut
+        self.emit("ask", {"id": rid, "title": str(req.get("title") or ""),
+                          "kind": str(req.get("kind") or "other")})
+        try:
+            return await fut
+        finally:
+            self.asks.pop(rid, None)
+            self.emit("ask_done", {"id": rid})
+
+    def info(self) -> dict:
+        s = self.session
+        return {"id": self.id, "title": self.title, "cwd": self.cwd, "agent": self.agent,
+                "busy": self.busy, "closed": self.closed, "live": not self.closed,
+                "turns": s.turns, "tool_calls": s.tool_calls, "tool_errors": s.tool_errors,
+                "outcome": s.outcome, "mode": s.permissions.mode, "sandbox": s.workspace.sandbox,
+                "learning": s.learning, "verify": self.verify_cmd, "usage": s._usage,
+                "applied": len(s.applied_entries), "skills": s.skill_cards}
+
+
+class Desk:
+    """State for one running app."""
+
+    def __init__(self, afs, config: dict | None = None, *, token: str | None = None):
+        self.afs = afs
+        self.config = config or {}
+        self.token = token or secrets.token_urlsafe(24)
+        self.conversations: dict[str, Conversation] = {}
+        self.window = None                    # set by the native launcher
+        self._background: set[asyncio.Task] = set()
+        self._janitor: asyncio.Task | None = None
+        self.backend_factory = None           # tests substitute a scripted agent
+
+    # ── preferences ──────────────────────────────────────────────────
+
+    @property
+    def prefs_path(self) -> Path:
+        return _home() / "desk.json"
+
+    def prefs(self) -> dict:
+        base = {"onboarded": False, "agent": None, "second_agent": None, "consensus": False,
+                "learning": autopilot.settings(self.config)["mode"], "mode": "ask",
+                "folders": []}
+        try:
+            base.update(json.loads(self.prefs_path.read_text()))
+        except (OSError, json.JSONDecodeError):
+            pass
+        return base
+
+    def save_prefs(self, changes: dict) -> dict:
+        p = self.prefs()
+        for k in ("onboarded", "consensus"):
+            if k in changes:
+                p[k] = bool(changes[k])
+        for k in ("agent", "second_agent"):
+            if k in changes:
+                p[k] = str(changes[k]) if changes[k] else None
+        if changes.get("learning") in autopilot.MODES:
+            p["learning"] = changes["learning"]
+        if changes.get("mode") in ("ask", "auto", "readonly"):
+            p["mode"] = changes["mode"]
+        self.prefs_path.parent.mkdir(parents=True, exist_ok=True)
+        self.prefs_path.write_text(json.dumps(p, indent=2))
+        return p
+
+    def _remember_folder(self, cwd: str) -> None:
+        p = self.prefs()
+        p["folders"] = ([cwd] + [f for f in p["folders"] if f != cwd])[:8]
+        self.prefs_path.parent.mkdir(parents=True, exist_ok=True)
+        self.prefs_path.write_text(json.dumps(p, indent=2))
+
+    # ── agents ───────────────────────────────────────────────────────
+
+    def agents(self) -> list[dict]:
+        from kaos.harness.acp import detect_agents
+        out = []
+        for a in detect_agents(self.config):
+            label, blurb = AGENT_BLURB.get(a["name"], (a["name"], a["description"]))
+            out.append({"name": a["name"], "label": label, "description": blurb,
+                        "available": a["available"], "missing": a["missing"]})
+        has_models = bool(self.config.get("models"))
+        label, blurb = AGENT_BLURB["native"]
+        out.append({"name": "native", "label": label, "description": blurb,
+                    "available": has_models,
+                    "missing": None if has_models else "models in kaos.yaml"})
+        return out
+
+    def _backend(self, agent: str, resume_token: str | None = None):
+        if self.backend_factory is not None:
+            return self.backend_factory(agent)
+        router = None
+        if agent.startswith("native"):
+            from kaos.cli.harness import get_router
+            router = get_router(self.config)
+        return make_backend(agent, config=self.config, router=router,
+                            resume_session_id=resume_token)
+
+    # ── conversations ────────────────────────────────────────────────
+
+    async def open(self, cwd: str, agent: str | None = None, resume: str | None = None
+                   ) -> Conversation:
+        prefs = self.prefs()
+        resume_token = None
+        if resume:
+            row = self.afs.conn.execute(
+                "SELECT backend FROM harness_sessions WHERE session_id = ?", (resume,)).fetchone()
+            if row is None:
+                raise ValueError("no such conversation")
+            agent = agent or (row[0].split(":", 1)[1] if row[0].startswith("acp:") else row[0])
+            cwd = cwd or self.afs.status(resume)["config"].get("cwd") or ""
+            resume_token = self.afs.get_state_or(resume, "backend_session")
+        agent = agent or prefs["agent"]
+        if not agent:
+            raise ValueError("choose an agent first")
+        root = Path(cwd).expanduser()
+        if not cwd or not root.is_dir():
+            raise ValueError(f"folder not found: {cwd}")
+        ws = Workspace(str(root))
+        session = Session(self.afs, ws, self._backend(agent, resume_token),
+                          learning=prefs["learning"] != "off", session_id=resume)
+        conv = Conversation(self, session, agent, str(ws.root))
+        session.on_event = conv.on_event
+        session.permissions = Permissions(prefs["mode"], ask=conv.ask)
+        await session.start()
+        conv.verify_cmd = autopilot.known_verify(self.afs, session.scope, self.config)
+        if session.transcript:
+            conv.title = session.transcript[0].get("text", "")[:80]
+            for m in session.transcript:
+                conv.emit("history", {"role": m.get("role"), "text": m.get("text", "")})
+        # a new conversation in the same project ends the idle ones there, so
+        # their outcome and lessons are settled without anyone pressing "end"
+        for other in list(self.conversations.values()):
+            if not other.closed and not other.busy and other.id != conv.id \
+                    and other.session.scope == session.scope:
+                t = asyncio.create_task(self.finish(other))
+                self._background.add(t)
+                t.add_done_callback(self._background.discard)
+        self.conversations[conv.id] = conv
+        self._remember_folder(conv.cwd)
+        self._ensure_janitor()
+        return conv
+
+    def prompt(self, conv: Conversation, text: str) -> None:
+        if conv.closed:
+            raise ValueError("this conversation is finished")
+        if conv.busy:
+            raise ValueError("the agent is still working")
+        conv.busy = True
+        conv.last_active = time.time()
+        if not conv.title:
+            conv.title = text.strip().splitlines()[0][:80]
+        conv.emit("user", {"text": text})
+        conv.task = asyncio.create_task(self._turn(conv, text))
+
+    async def _turn(self, conv: Conversation, text: str) -> None:
+        prefs = self.prefs()
+        s = conv.session
+        try:
+            reviewer = prefs["second_agent"] if prefs["consensus"] else None
+            if reviewer and reviewer != conv.agent:
+                from kaos.harness.consensus import ConsensusBuilder
+                cb = ConsensusBuilder(self.afs, s.workspace, config=self.config,
+                                      backend_factory=self.backend_factory)
+                res = await cb.second_opinion(s, text, reviewer, verify_cmd=conv.verify_cmd)
+                conv.emit("consensus", {"reviewer": reviewer, "reason": res.reason,
+                                        "issues": list((res.review or {}).get("issues") or []),
+                                        "verdict": (res.review or {}).get("verdict")})
+            else:
+                await s.prompt(text)
+        except asyncio.CancelledError:
+            conv.emit("note", {"text": "stopped"})
+        except Exception as e:  # noqa: BLE001 — the session already journaled it
+            conv.emit("error", {"message": f"{type(e).__name__}: {e}"})
+        finally:
+            conv.busy = False
+            conv.last_active = time.time()
+            conv.emit("idle", {"info": conv.info()})
+
+    async def verify(self, conv: Conversation, command: str | None) -> dict:
+        cmd = (command or conv.verify_cmd or "").strip()
+        if not cmd:
+            raise ValueError("no test command known for this folder yet")
+        if conv.busy:
+            raise ValueError("the agent is still working")
+        conv.busy = True
+        try:
+            conv.verify_cmd = cmd
+            passed = await asyncio.to_thread(conv.session.verify, cmd)
+            out = {"command": cmd, "passed": passed,
+                   "output": conv.session.last_verify_output[-4000:]}
+            conv.emit("verify", out)
+            return out
+        finally:
+            conv.busy = False
+            conv.last_active = time.time()
+            conv.emit("idle", {"info": conv.info()})
+
+    # ── learning, by itself ──────────────────────────────────────────
+
+    async def learn(self, conv: Conversation) -> dict:
+        """One automatic pass for a conversation: score, reflect, keep or revert."""
+        s = conv.session
+        mode = self.prefs()["learning"]
+        if mode == "off" or not s.learning or not s.turns or conv.busy \
+                or getattr(s, "_wrapped_at", None) == s.turns:
+            return {}
+        conv.busy = True
+        conv.emit("learning_start", {})
+        try:
+            await asyncio.to_thread(autopilot.auto_verify, s, self.config)
+            wrapped = await autopilot.wrap_up(s, self.config, mode)
+            loop = autopilot.cycle(self.afs, s.scope, mode)
+            out = {"mode": mode, "outcome": s.outcome,
+                   "cards": [c for c in wrapped["cards"] if c["accepted"]],
+                   "learned": loop["learned"], "retired": loop["retired"]}
+            conv.emit("learning", out)
+            return out
+        except Exception as e:  # noqa: BLE001
+            conv.emit("learning", {"mode": mode, "cards": [], "learned": [], "retired": [],
+                                   "error": f"{type(e).__name__}: {e}"})
+            return {}
+        finally:
+            conv.busy = False
+            conv.emit("idle", {"info": conv.info()})
+
+    async def finish(self, conv: Conversation) -> None:
+        if conv.closed:
+            return
+        if conv.task and not conv.task.done():
+            await conv.session.cancel()
+            try:
+                await asyncio.wait_for(conv.task, 10)
+            except Exception:  # noqa: BLE001
+                conv.task.cancel()
+        await self.learn(conv)
+        conv.closed = True
+        for fut in list(conv.asks.values()):
+            if not fut.done():
+                fut.set_result(False)
+        try:
+            await conv.session.close()
+        except Exception:  # noqa: BLE001
+            pass
+        mode = self.prefs()["learning"]
+        if conv.session.learning and mode != "off":
+            try:
+                autopilot.cycle(self.afs, conv.session.scope, mode)   # the outcome is in now
+            except Exception:  # noqa: BLE001
+                pass
+        conv.emit("closed", {"info": conv.info()})
+        if mode == "auto" and self.backend_factory is None:
+            t = asyncio.create_task(self._measure(conv))
+            self._background.add(t)
+            t.add_done_callback(self._background.discard)
+
+    async def _measure(self, conv: Conversation) -> None:
+        with autopilot.RepoLock(conv.session.scope) as held:
+            if not held:
+                return
+            try:
+                await autopilot.credit_job(self.afs, conv.session.workspace, conv.agent,
+                                           self.config)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _ensure_janitor(self) -> None:
+        if self._janitor is None or self._janitor.done():
+            self._janitor = asyncio.create_task(self._idle_loop())
+
+    async def _idle_loop(self) -> None:
+        while any(not c.closed for c in self.conversations.values()):
+            await asyncio.sleep(15)
+            now = time.time()
+            for conv in list(self.conversations.values()):
+                if not conv.closed and not conv.busy and conv.session.turns \
+                        and now - conv.last_active > IDLE_WRAP_SECONDS:
+                    await self.learn(conv)
+
+    async def shutdown(self) -> None:
+        if self._janitor:
+            self._janitor.cancel()
+        for conv in list(self.conversations.values()):
+            try:
+                await self.finish(conv)
+            except Exception:  # noqa: BLE001
+                pass
+        for t in list(self._background):
+            t.cancel()
+
+    # ── readers ──────────────────────────────────────────────────────
+
+    def recent(self, limit: int = 40) -> list[dict]:
+        rows = self.afs.conn.execute(
+            "SELECT h.session_id, h.scope, h.backend, h.started_at, h.turns, h.outcome, "
+            "h.metadata, a.config FROM harness_sessions h JOIN agents a "
+            "ON a.agent_id = h.session_id WHERE h.turns > 0 "
+            "ORDER BY h.started_at DESC LIMIT ?", (limit * 3,)).fetchall()
+        out = []
+        for r in rows:
+            try:
+                meta, cfg = json.loads(r[6] or "{}"), json.loads(r[7] or "{}")
+            except json.JSONDecodeError:
+                meta, cfg = {}, {}
+            if meta.get("role") or meta.get("credit_for") or meta.get("consensus_run") \
+                    or meta.get("bench"):
+                continue
+            live = self.conversations.get(r[0])
+            title = live.title if live else ""
+            if not title:
+                tr = self.afs.get_state_or(r[0], "transcript", [])
+                title = (tr[0].get("text", "") if tr else "")[:80]
+            out.append({"id": r[0], "title": title or "(no prompt)", "cwd": cfg.get("cwd", ""),
+                        "agent": r[2].split(":", 1)[-1], "started_at": r[3], "turns": r[4],
+                        "outcome": r[5], "live": bool(live and not live.closed),
+                        "busy": bool(live and live.busy)})
+            if len(out) >= limit:
+                break
+        return out
+
+    def learning(self, cwd: str) -> dict:
+        from kaos.harness.learning import improvement_curve
+        scope = scope_key(cwd)
+        bank = MemoryBank(self.afs._get_conn)
+        curve = improvement_curve(self.afs, scope)
+        return {"scope": scope, "mode": self.prefs()["learning"],
+                "feed": autopilot.activity(self.afs, scope),
+                "lessons": bank.lessons(scope),
+                "facts": bank.entries(scope, layer="state", kind="fact"),
+                "pending": bank.entries(scope, status="pending"),
+                "summary": curve["summary"],
+                "sessions": [{"outcome": s["outcome"], "applied": s["applied"],
+                              "rate": s["rolling_pass_rate"]} for s in curve["sessions"][-40:]],
+                "verify": autopilot.known_verify(self.afs, scope, self.config)}
+
+
+# ── HTTP ────────────────────────────────────────────────────────────
+
+
+def _desk(request: Request) -> Desk:
+    return request.app.state.desk
+
+
+def _guard(request: Request) -> JSONResponse | None:
+    host = (request.headers.get("host") or "").rsplit(":", 1)[0]
+    if host not in _LOOPBACK:
+        return JSONResponse({"error": "loopback only"}, status_code=403)
+    token = request.headers.get("x-kaos-token") or request.query_params.get("t") or ""
+    if not secrets.compare_digest(token, _desk(request).token):
+        return JSONResponse({"error": "bad token"}, status_code=403)
+    return None
+
+
+def _fail(e: Exception, status: int = 400) -> JSONResponse:
+    return JSONResponse({"error": str(e) or type(e).__name__}, status_code=status)
+
+
+async def _body(request: Request) -> dict:
+    try:
+        data = await request.json()
+        return data if isinstance(data, dict) else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _conv(request: Request) -> Conversation:
+    conv = _desk(request).conversations.get(request.path_params["id"])
+    if conv is None:
+        raise KeyError("conversation is not open")
+    return conv
+
+
+async def page(request: Request) -> HTMLResponse:
+    host = (request.headers.get("host") or "").rsplit(":", 1)[0]
+    if host not in _LOOPBACK:
+        return HTMLResponse("loopback only", status_code=403)
+    html = (STATIC / "desk.html").read_text(encoding="utf-8")
+    return HTMLResponse(html.replace("__KAOS_TOKEN__", _desk(request).token),
+                        headers={"Cache-Control": "no-store"})
+
+
+async def api_state(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    d = _desk(request)
+    from kaos.harness.workspace import detect_sandbox
+    return JSONResponse({
+        "agents": d.agents(), "prefs": d.prefs(), "recent": d.recent(),
+        "home": str(Path.home()), "platform": sys.platform, "sandbox": detect_sandbox(),
+        "native_window": d.window is not None, "db": d.afs.db_path,
+        "credit_per_day": autopilot.settings(d.config)["credit_per_day"]})
+
+
+async def api_prefs(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    return JSONResponse(_desk(request).save_prefs(await _body(request)))
+
+
+async def api_pick_folder(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    d = _desk(request)
+    if d.window is None:
+        return JSONResponse({"error": "no native window"}, status_code=501)
+    import webview
+    kind = getattr(getattr(webview, "FileDialog", None), "FOLDER", None) \
+        or getattr(webview, "FOLDER_DIALOG", 20)
+    picked = await asyncio.to_thread(d.window.create_file_dialog, kind)
+    return JSONResponse({"path": picked[0] if picked else None})
+
+
+async def api_open(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    d, body = _desk(request), await _body(request)
+    try:
+        conv = await d.open(str(body.get("cwd") or ""), body.get("agent"), body.get("resume"))
+        if body.get("text"):
+            d.prompt(conv, str(body["text"]))
+        return JSONResponse(conv.info())
+    except Exception as e:  # noqa: BLE001
+        return _fail(e)
+
+
+async def api_conversation(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    d, cid = _desk(request), request.path_params["id"]
+    conv = d.conversations.get(cid)
+    if conv is not None:
+        return JSONResponse({"info": conv.info(), "events": conv.events})
+    row = d.afs.conn.execute(
+        "SELECT backend, turns, outcome FROM harness_sessions WHERE session_id = ?",
+        (cid,)).fetchone()
+    if row is None:
+        return _fail(KeyError("no such conversation"), 404)
+    transcript = d.afs.get_state_or(cid, "transcript", [])
+    cwd = (d.afs.status(cid).get("config") or {}).get("cwd", "")
+    events = [{"seq": i, "type": "history", "at": 0,
+               "data": {"role": m.get("role"), "text": m.get("text", "")}}
+              for i, m in enumerate(transcript)]
+    return JSONResponse({"info": {
+        "id": cid, "title": (transcript[0].get("text", "") if transcript else "")[:80],
+        "cwd": cwd, "agent": row[0].split(":", 1)[-1], "busy": False, "closed": True,
+        "live": False, "turns": row[1], "outcome": row[2], "skills": [], "applied": 0,
+        "mode": "ask"}, "events": events})
+
+
+async def api_stream(request: Request):
+    if (bad := _guard(request)):
+        return bad
+    try:
+        conv = _conv(request)
+    except KeyError as e:
+        return _fail(e, 404)
+    try:
+        since = int(request.query_params.get("since", "0"))
+    except ValueError:
+        since = 0
+
+    async def gen():
+        pos = since
+        while True:
+            while pos < len(conv.events):
+                yield f"data: {json.dumps(conv.events[pos], default=str)}\n\n".encode()
+                pos += 1
+            if conv.closed:
+                return
+            conv.changed.clear()
+            try:
+                await asyncio.wait_for(conv.changed.wait(), 20)
+            except asyncio.TimeoutError:
+                yield b": keep-alive\n\n"
+            if await request.is_disconnected():
+                return
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+async def api_action(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    d, body, action = _desk(request), await _body(request), request.path_params["action"]
+    try:
+        conv = _conv(request)
+        if action == "prompt":
+            text = str(body.get("text") or "").strip()
+            if not text:
+                raise ValueError("empty message")
+            d.prompt(conv, text)
+        elif action == "permission":
+            fut = conv.asks.get(str(body.get("id")))
+            if fut and not fut.done():
+                fut.set_result({"allow": True, "always": "always"}.get(body.get("decision"),
+                                                                       False))
+        elif action == "cancel":
+            await conv.session.cancel()
+        elif action == "mode":
+            if body.get("mode") not in ("ask", "auto", "readonly"):
+                raise ValueError("mode must be ask, auto or readonly")
+            conv.session.permissions.mode = body["mode"]
+        elif action == "undo":
+            if conv.busy:
+                raise ValueError("the agent is still working")
+            conv.emit("note", {"text": "last turn undone" if conv.session.undo()
+                               else "nothing to undo"})
+        elif action == "verify":
+            return JSONResponse(await d.verify(conv, body.get("command")))
+        elif action == "finish":
+            await d.finish(conv)
+        else:
+            return _fail(LookupError("unknown action"), 404)
+        return JSONResponse(conv.info())
+    except KeyError as e:
+        return _fail(e, 404)
+    except Exception as e:  # noqa: BLE001
+        return _fail(e)
+
+
+async def api_diff(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    try:
+        conv = _conv(request)
+    except KeyError:
+        return JSONResponse({"files": [], "diff": ""})
+    s = conv.session
+    try:
+        files = s.workspace.changed_files(s.start_snapshot) if s.start_snapshot else []
+        diff = s.diff()
+    except Exception:  # noqa: BLE001
+        files, diff = [], ""
+    return JSONResponse({"files": files, "diff": diff[:400_000]})
+
+
+async def api_learning(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    cwd = request.query_params.get("cwd") or ""
+    if not cwd or not Path(cwd).is_dir():
+        return _fail(ValueError("folder not found"))
+    return JSONResponse(_desk(request).learning(cwd), )
+
+
+async def api_entry(request: Request) -> JSONResponse:
+    """A person overrides the loop: put a retired lesson back, or remove one."""
+    if (bad := _guard(request)):
+        return bad
+    d, body = _desk(request), await _body(request)
+    status = body.get("status")
+    if status not in ("active", "rejected"):
+        return _fail(ValueError("status must be active or rejected"))
+    bank = MemoryBank(d.afs._get_conn)
+    entry = bank.get(str(body.get("entry_id")))
+    if entry is None:
+        return _fail(KeyError("no such entry"), 404)
+    res = bank.set_status(entry["scope"], entry["entry_id"], status)
+    if not res.accepted:
+        return _fail(ValueError(res.reason or "refused"))
+    from kaos.harness.plasticity import sync_lessons
+    sync_lessons(d.afs.conn, entry["scope"])
+    return JSONResponse({"entry_id": entry["entry_id"], "status": status})
+
+
+def routes() -> list[Route]:
+    return [
+        Route("/desk", page),
+        Route("/api/desk/state", api_state),
+        Route("/api/desk/prefs", api_prefs, methods=["POST"]),
+        Route("/api/desk/pick-folder", api_pick_folder, methods=["POST"]),
+        Route("/api/desk/learning", api_learning),
+        Route("/api/desk/learning/entry", api_entry, methods=["POST"]),
+        Route("/api/desk/conversations", api_open, methods=["POST"]),
+        Route("/api/desk/conversations/{id}", api_conversation),
+        Route("/api/desk/conversations/{id}/stream", api_stream),
+        Route("/api/desk/conversations/{id}/diff", api_diff),
+        Route("/api/desk/conversations/{id}/{action}", api_action, methods=["POST"]),
+    ]
+
+
+def create_app(desk: Desk):
+    """A Starlette app serving only the desk (no permissive CORS)."""
+    from contextlib import asynccontextmanager
+
+    from starlette.applications import Starlette
+    from starlette.responses import RedirectResponse
+    from starlette.staticfiles import StaticFiles
+
+    @asynccontextmanager
+    async def lifespan(app):
+        yield
+        await desk.shutdown()
+
+    async def root(request: Request):
+        return RedirectResponse("/desk")
+
+    from kaos.ui.rsi import routes as rsi_routes
+    app = Starlette(routes=[Route("/", root), *routes(), *rsi_routes], lifespan=lifespan)
+    app.mount("/static", StaticFiles(directory=str(STATIC)))
+    app.state.desk = desk
+    return app
