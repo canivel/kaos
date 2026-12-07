@@ -44,12 +44,14 @@ def load_config(path: str | None) -> dict:
     return {}
 
 
-def get_router(config: dict):
+def get_router(config: dict, agent: str | None = None):
     """Models for the KAOS agent: kaos.yaml if it has any, else what this
-    machine already offers (see kaos.harness.models)."""
+    machine already offers (see kaos.harness.models). ``agent`` may name a
+    model (``native:codex:default``) that is then made available."""
     from kaos.harness.models import router_for
+    want = agent.split(":", 1)[1] if agent and agent.startswith("native:") else None
     try:
-        return router_for(config)
+        return router_for(config, want)
     except ImportError:
         return None             # no [router] extra
 
@@ -240,7 +242,7 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
         cwd = cwd or afs.status(resume)["config"].get("cwd")
         resume_token = afs.get_state_or(resume, "backend_session")
     agent = pick_agent(config, agent)
-    router = get_router(config) if agent.startswith("native") else None
+    router = get_router(config, agent) if agent.startswith("native") else None
     ws = Workspace(cwd or ".")
     if interactive and not plain and sys.stdin.isatty() and sys.stdout.isatty():
         try:
@@ -699,7 +701,7 @@ def lessons_autopilot(ctx, agent, config_file):
         out = {"cycle": autopilot.cycle(afs, scope, mode)}
         try:
             agent = pick_agent(config, agent)
-            router = get_router(config) if agent.startswith("native") else None
+            router = get_router(config, agent) if agent.startswith("native") else None
             out["credit"] = asyncio.run(autopilot.credit_job(
                 afs, Workspace(ctx.obj["cwd"]), agent, config, router))
         except Exception as e:  # noqa: BLE001
@@ -745,7 +747,7 @@ def lessons_credit(ctx, entry, task, verify_cmd, agent, trials, config_file):
     bank, scope, afs = ctx.obj["bank"], ctx.obj["scope"], ctx.obj["afs"]
     config = load_config(config_file)
     agent = pick_agent(config, agent)
-    router = get_router(config) if agent.startswith("native") else None
+    router = get_router(config, agent) if agent.startswith("native") else None
     eid = _resolve(bank, scope, entry)
     out = asyncio.run(measure_credit(
         afs, Workspace(ctx.obj["cwd"]), eid, task, verify_cmd,
@@ -858,7 +860,7 @@ def acp_server(agent, db, no_learn, review, auto_accept, sandbox_agent, config_f
     no_learn = no_learn or learn_mode == "off"
     auto_accept = not review and (auto_accept or learn_mode == "auto")
     name = pick_agent(config, agent)
-    router = get_router(config) if name.startswith("native") else None
+    router = get_router(config, name) if name.startswith("native") else None
     afs = _afs(db)
     server = ACPServer(
         afs, lambda: make_backend(name, config=config, router=router,

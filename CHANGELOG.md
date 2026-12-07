@@ -23,6 +23,12 @@ coding agent" position of the v0.11 roadmap.
   `ANTHROPIC_API_KEY` (`kaos/harness/models.py`). **Fix:** the `claude_code` provider now runs
   the nested CLI with no tools and no MCP servers; before, it could read, edit and run commands
   by itself, outside the caller's permissions, journal and sandbox.
+- **Choose the KAOS agent's model: Claude, Codex or Gemini.** New `codex_cli` and
+  `gemini_cli` providers (`kaos/router/cli_models.py`) run the vendor CLI as a model only,
+  with the user's own login. Pick a listed model or type any id (`-a native:codex:<id>`).
+- **KAOS Desk has its own look**: ink surfaces, mono labels, a lime accent for action and
+  violet for memory, a split onboarding with a step rail, a terminal-style composer and a
+  status bar.
 - **Learning budget** — you choose how many lessons a session may add (default and
   recommended start: 3; `kaos lessons budget`, onboarding, Settings). KAOS suggests a
   different number once five lessons have a verdict, showing the numbers behind it; the

@@ -176,13 +176,22 @@ class Desk:
             blurb += f" Thinks with {models[0]['label']} through {models[0]['source']}."
         out.append({"name": "native", "label": label, "description": blurb,
                     "available": bool(models), "recommended": True, "models": models,
+                    "custom": self._custom_families(),
                     "missing": None if models else
-                    "Claude Code signed in, an ANTHROPIC_API_KEY, or models in kaos.yaml"})
+                    "Claude Code, Codex or Gemini signed in, an ANTHROPIC_API_KEY, "
+                    "or models in kaos.yaml"})
         for a in detect_agents(self.config):
             label, blurb = AGENT_BLURB.get(a["name"], (a["name"], a["description"]))
             out.append({"name": a["name"], "label": label, "description": blurb,
                         "available": a["available"], "missing": a["missing"]})
         return out
+
+    def _custom_families(self) -> list[dict]:
+        try:
+            from kaos.harness.models import custom_families
+            return custom_families(self.config)
+        except Exception:  # noqa: BLE001
+            return []
 
     def models(self) -> list[dict]:
         try:
@@ -197,7 +206,7 @@ class Desk:
         router = None
         if agent.startswith("native"):
             from kaos.cli.harness import get_router
-            router = get_router(self.config)
+            router = get_router(self.config, agent)
         return make_backend(agent, config=self.config, router=router,
                             resume_session_id=resume_token)
 
@@ -218,9 +227,11 @@ class Desk:
         agent = agent or prefs["agent"]
         if not agent:
             raise ValueError("choose an agent first")
-        if agent == "native" and prefs.get("model") \
-                and any(m["name"] == prefs["model"] for m in self.models()):
-            agent = f"native:{prefs['model']}"
+        if agent == "native" and prefs.get("model"):
+            from kaos.harness.models import model_config
+            known = any(m["name"] == prefs["model"] for m in self.models())
+            if known or (not self.config.get("models") and model_config(prefs["model"])):
+                agent = f"native:{prefs['model']}"
         root = Path(cwd).expanduser()
         if not cwd or not root.is_dir():
             raise ValueError(f"folder not found: {cwd}")

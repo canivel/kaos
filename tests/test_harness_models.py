@@ -10,6 +10,8 @@ from kaos.harness.session import NativeBackend, make_backend  # noqa: E402
 @pytest.fixture
 def bare(monkeypatch):
     monkeypatch.setattr(models, "_claude_cli", lambda: None)
+    monkeypatch.setattr(models, "_codex_ready", lambda: False)
+    monkeypatch.setattr(models, "_gemini_ready", lambda: False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
 
 
@@ -22,16 +24,74 @@ def test_nothing_available(bare, monkeypatch):
 
 def test_claude_login_makes_the_kaos_agent_the_default(bare, monkeypatch):
     monkeypatch.setattr(models, "_claude_cli", lambda: "/usr/bin/claude")
-    assert [m["name"] for m in models.describe({})] == ["claude-sonnet", "claude-opus"]
+    assert [m["name"] for m in models.describe({})] \
+        == ["claude:sonnet", "claude:opus", "claude:haiku"]
     router = get_router({})
-    assert router.fallback_model == "claude-sonnet"
-    cfg = router.models["claude-opus"]
+    assert router.fallback_model == "claude:sonnet"
+    cfg = router.models["claude:opus"]
     assert cfg.provider == "claude_code" and cfg.model_id == "opus"
     assert pick_agent({}, None) == "native"
     assert pick_agent({}, "codex") == "codex"         # an explicit choice still wins
     assert pick_agent({"harness": {"default_agent": "claude"}}, None) == "claude"
-    b = make_backend("native:claude-opus", router=router)
-    assert isinstance(b, NativeBackend) and b.model == "claude-opus"
+    b = make_backend("native:claude:opus", router=router)
+    assert isinstance(b, NativeBackend) and b.model == "claude:opus"
+
+
+def test_the_person_chooses_among_claude_codex_and_gemini(bare, monkeypatch):
+    monkeypatch.setattr(models, "_claude_cli", lambda: "/usr/bin/claude")
+    monkeypatch.setattr(models, "_codex_ready", lambda: True)
+    monkeypatch.setattr(models, "_gemini_ready", lambda: True)
+    monkeypatch.setattr(models, "_codex_default", lambda: "gpt-x")
+    monkeypatch.setattr(models, "_gemini_models", lambda: ["auto", "gemini-2.5-pro"])
+    cat = models.describe({})
+    assert [m["name"] for m in cat] == ["claude:sonnet", "claude:opus", "claude:haiku",
+                                        "codex:default", "gemini:auto", "gemini:gemini-2.5-pro"]
+    assert next(m for m in cat if m["family"] == "codex")["label"] == "Codex default (gpt-x)"
+    assert [f["family"] for f in models.custom_families({})] == ["claude", "codex", "gemini"]
+    router = get_router({}, "native:codex:gpt-other")          # a typed model id
+    assert router.models["codex:gpt-other"].provider == "codex_cli"
+    assert router.models["codex:gpt-other"].model_id == "gpt-other"
+    assert router.models["gemini:auto"].provider == "gemini_cli"
+    from kaos.router.cli_models import CodexCLIProvider, GeminiCLIProvider
+    assert isinstance(router.clients["codex:default"], CodexCLIProvider)
+    assert isinstance(router.clients["gemini:auto"], GeminiCLIProvider)
+    # names are not shell: odd ids and unknown families are refused
+    assert models.model_config("codex:rm -rf /") is None
+    assert models.model_config("mystery:x") is None
+    monkeypatch.setattr(models, "_codex_ready", lambda: False)
+    assert models.model_config("codex:default") is None
+
+
+def test_cli_models_cannot_change_anything_by_themselves(tmp_path):
+    from kaos.router.cli_models import CodexCLIProvider, GeminiCLIProvider
+    c = CodexCLIProvider(model_id="default")._command("", "/w", "/w/out")
+    assert c[1] == "exec" and c[c.index("--sandbox") + 1] == "read-only"
+    assert "mcp_servers={}" in c and "--ignore-rules" in c and c[-1] == "-"
+    assert "--model" not in c
+    assert "--dangerously-bypass-approvals-and-sandbox" not in c
+    assert CodexCLIProvider()._command("gpt-x", "/w", "/w/o")[-3:-1] == ["--model", "gpt-x"]
+    g = GeminiCLIProvider()._command("gemini-2.5-pro", "/w", "")
+    assert g[g.index("--approval-mode") + 1] == "plan" and "--yolo" not in g and "-y" not in g
+    assert g[g.index("--model") + 1] == "gemini-2.5-pro"
+
+
+async def test_cli_model_reply_becomes_tool_calls(tmp_path, monkeypatch):
+    from kaos.router.cli_models import GeminiCLIProvider
+    exe = tmp_path / "gemini"
+    exe.write_text("#!/bin/sh\ncat >/dev/null\n"
+                   "printf 'Reading.\\n<tool_call id=\"c1\" name=\"read_file\">"
+                   "{\"path\": \"a.py\"}</tool_call>'\n")
+    exe.chmod(0o755)
+    p = GeminiCLIProvider()
+    p.exe = str(exe)
+    r = await p.chat("auto", [{"role": "user", "content": "hi"}],
+                     tools=[{"type": "function", "function": {"name": "read_file",
+                                                              "parameters": {}}}])
+    msg = r.choices[0].message
+    assert msg.content == "Reading." and msg.tool_calls[0]["function"]["name"] == "read_file"
+    exe.write_text("#!/bin/sh\ncat >/dev/null\necho boom >&2\nexit 3\n")
+    with pytest.raises(RuntimeError, match="exited 3"):
+        await p.chat("auto", [{"role": "user", "content": "hi"}])
 
 
 def test_api_key_and_kaos_yaml(bare, monkeypatch, tmp_path):
@@ -41,8 +101,9 @@ def test_api_key_and_kaos_yaml(bare, monkeypatch, tmp_path):
     y = tmp_path / "kaos.yaml"
     y.write_text("models:\n  mine:\n    provider: local\n    vllm_endpoint: http://x/v1\n")
     cfg = {"_path": str(y), "models": {"mine": {}}}
-    assert models.describe(cfg) == [{"name": "mine", "label": "mine", "source": "kaos.yaml"}]
+    assert [m["name"] for m in models.describe(cfg)] == ["mine"]
     assert list(models.router_for(cfg).models) == ["mine"]     # config wins, nothing added
+    assert models.custom_families(cfg) == []
 
 
 def _fake_cli(tmp_path, help_text):

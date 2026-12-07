@@ -28,6 +28,8 @@ def _kaos_home(tmp_path, monkeypatch):
     monkeypatch.setenv("KAOS_HOME", str(tmp_path / "kaos-home"))
     # whatever is installed on the machine running the tests must not matter
     monkeypatch.setattr("kaos.harness.models._claude_cli", lambda: None)
+    monkeypatch.setattr("kaos.harness.models._codex_ready", lambda: False)
+    monkeypatch.setattr("kaos.harness.models._gemini_ready", lambda: False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
 
 
@@ -233,7 +235,9 @@ def test_kaos_agent_is_first_and_available_when_a_model_is_found(client, desk, m
     agents = client.get("/api/desk/state").json()["agents"]
     native = agents[0]
     assert native["name"] == "native" and native["available"] and native["recommended"]
-    assert [m["name"] for m in native["models"]] == ["claude-sonnet", "claude-opus"]
+    assert [m["name"] for m in native["models"]] == ["claude:sonnet", "claude:opus",
+                                                     "claude:haiku"]
+    assert [f["family"] for f in native["custom"]] == ["claude"]
     assert "Claude Sonnet" in native["description"]
-    p = client.post("/api/desk/prefs", json={"agent": "native", "model": "claude-opus"}).json()
-    assert p["model"] == "claude-opus"
+    p = client.post("/api/desk/prefs", json={"agent": "native", "model": "claude:opus"}).json()
+    assert p["model"] == "claude:opus"

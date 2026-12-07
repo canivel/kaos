@@ -64,13 +64,26 @@ the vendor's CLI. **KAOS never reads, stores or brokers a subscription token.**
 | `native` / `native:<model>` | **the KAOS agent** (default): KAOS's own loop, tools, sandbox and permissions | nothing, if Claude Code is signed in or `ANTHROPIC_API_KEY` is set; otherwise `models:` in `kaos.yaml` |
 
 The KAOS agent is the default whenever it has a model to think with. With no
-`kaos.yaml` it finds one itself (`kaos/harness/models.py`): Claude Sonnet or
-Opus through your Claude Code login (it runs `claude --print` as its own
-process, stripped of its own tools and MCP servers so every read, edit and
-command goes through KAOS), or Claude through `ANTHROPIC_API_KEY`. Each model
-step over a Claude Code login starts a CLI process, so it is slower per step
-than driving Claude Code directly with `-a claude`. Codex and Gemini logins
-cannot power the KAOS agent yet; use them as agents (`-a codex`).
+`kaos.yaml` it offers what is already on the machine (`kaos/harness/models.py`)
+and you choose, in onboarding, Settings, or with `-a native:<model>`:
+
+| Model name | Runs | Needs |
+| --- | --- | --- |
+| `claude:sonnet`, `claude:opus`, `claude:haiku` | `claude --print`, with no tools and no MCP servers | Claude Code signed in |
+| `codex:default` (your Codex config's model) | `codex exec` in its read-only sandbox, in an empty directory | Codex CLI signed in |
+| `gemini:auto` and the models `gemini --list-models` reports | `gemini -p` in read-only (`plan`) mode | Gemini CLI signed in |
+| `claude-api` | the Anthropic API over httpx | `ANTHROPIC_API_KEY` |
+
+Any other id works too: `claude:<id>`, `codex:<id>`, `gemini:<id>`. The vendor's
+program is used as a model only; every read, edit and command goes through
+KAOS's tools. Codex has no switch that removes its shell, so it is held to a
+read-only sandbox: it cannot change anything, but it could read a file by
+itself. Each model step starts a CLI process, so this is slower per step than
+driving the vendor's agent directly (`-a claude`, `-a codex`).
+
+Verified on macOS with Claude and with Codex as the model. The Gemini path is
+built from its CLI's documented flags and has not been run (no Gemini login
+on the development machine).
 
 Claude and Codex are verified end to end on macOS. Gemini's handshake is
 verified; the others are wired from their published launch commands and not

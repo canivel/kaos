@@ -40,6 +40,7 @@ kaos/ccr/tools.py            → Tool registry
 kaos/router/gepa.py          → GEPA model router (5 providers)
 kaos/router/providers.py     → 5 providers (claude_code: streaming + idle/wall timeouts, v0.9)
 kaos/router/agent_sdk.py     → Claude Agent SDK provider (agent_sdk)
+kaos/router/cli_models.py    → Codex CLI / Gemini CLI as plain models (codex_cli, gemini_cli)
 kaos/router/classifier.py    → LLM + heuristic classifier
 kaos/router/vllm_client.py   → Raw httpx vLLM client
 kaos/mcp/server.py           → MCP server (58 tools, v0.9.1)

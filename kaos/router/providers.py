@@ -816,6 +816,11 @@ def create_provider(provider_type: str, **kwargs) -> LLMProvider:
         return ClaudeCodeProvider(model_id=model_id, timeout=timeout,
                                   idle_timeout=idle_timeout)
 
+    elif provider_type in ("codex_cli", "gemini_cli"):
+        from kaos.router.cli_models import CodexCLIProvider, GeminiCLIProvider
+        cls = CodexCLIProvider if provider_type == "codex_cli" else GeminiCLIProvider
+        return cls(model_id=kwargs.get("model_id", ""), timeout=kwargs.get("timeout", 900.0))
+
     elif provider_type == "agent_sdk":
         from kaos.router.agent_sdk import AgentSDKProvider
         model_id = kwargs.get("model_id", "sonnet")

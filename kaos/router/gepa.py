@@ -101,7 +101,7 @@ class GEPARouter:
                     endpoint=cfg.vllm_endpoint or None,
                     timeout=cfg.timeout,
                 )
-            elif cfg.provider in ("claude_code", "agent_sdk"):
+            elif cfg.provider in ("claude_code", "agent_sdk", "codex_cli", "gemini_cli"):
                 self.clients[name] = create_provider(
                     cfg.provider,
                     model_id=cfg.model_id,
