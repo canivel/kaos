@@ -252,3 +252,110 @@ async def test_dream_flags_weak_lessons_but_never_retires_them(afs, repo):
     bank.record_credit(other, -0.5)
     reasons = {c["entry_id"]: c["reason"] for c in dream_proposals(afs, scope)["review"]}
     assert "negative" in reasons[other]
+
+
+# ── memory chosen for the task ──────────────────────────────────────
+
+
+def many_lessons(afs, scope):
+    """Ten lessons: two about migrations, one proven, one measured harmful-free
+    winner, the rest unrelated and new."""
+    bank = MemoryBank(afs._get_conn)
+    ids = {}
+    texts = {
+        "mig1": "Run alembic upgrade head before touching database migrations",
+        "mig2": "Database migrations live in db/versions and need a downgrade step",
+        "proven": "Run make gen before the tests or imports fail",
+        "credit": "Use the staging profile when starting the dev server",
+    }
+    texts.update({f"other{i}": f"Unrelated note number {i} about packaging wheels"
+                  for i in range(6)})
+    for i, (k, t) in enumerate(texts.items()):
+        ids[k] = bank.add(scope, "record", t, kind="lesson").entry_id
+        afs.conn.execute("UPDATE memory_bank SET created_at = ? WHERE entry_id = ?",
+                         (f"2026-01-{i + 1:02d}T00:00:00.000", ids[k]))
+    afs.conn.execute("UPDATE memory_bank SET uses = 8, wins = 8 WHERE entry_id = ?",
+                     (ids["proven"],))
+    afs.conn.execute("UPDATE memory_bank SET credit = 1.0, credit_n = 1 WHERE entry_id = ?",
+                     (ids["credit"],))
+    afs.conn.commit()
+    sync_lessons(afs.conn, scope)
+    return bank, ids
+
+
+def test_a_small_bank_is_sent_whole(afs):
+    from kaos.harness.learning import select_memory
+    bank = MemoryBank(afs._get_conn)
+    for i in range(4):
+        bank.add("r", "record", f"lesson {i}", kind="lesson")
+    chosen = select_memory(bank, "r", "anything at all")
+    assert len(chosen["lessons"]) == 4 and chosen["ranked"] is False
+
+
+def test_a_large_bank_is_ranked_for_the_task(afs):
+    from kaos.harness.learning import MAX_CONTEXT_LESSONS, build_preface, select_memory
+    from kaos.harness.plasticity import rank_lessons
+    bank, ids = many_lessons(afs, "r")
+    task = "add a database migration for the users table"
+    assert set(rank_lessons(afs.conn, "r", task)) == {ids["mig1"], ids["mig2"]}
+    assert rank_lessons(afs.conn, "other-repo", task) == []          # scoped
+    assert rank_lessons(afs.conn, "r", "") == []
+    chosen = select_memory(bank, "r", task)
+    got = [e["entry_id"] for e in chosen["lessons"]]
+    assert chosen["ranked"] and chosen["total_lessons"] == 10
+    assert len(got) == MAX_CONTEXT_LESSONS
+    assert set(got[:2]) == {ids["mig1"], ids["mig2"]}                # what matches the task
+    assert {ids["proven"], ids["credit"]} <= set(got)                # what has earned it
+    assert {ids["other5"], ids["other4"]} <= set(got)                # the newest, on trial
+    text, applied = build_preface(bank, "r", task, select=True)
+    assert "alembic" in text and "number 0" not in text
+    assert applied == got
+    # with no task to go on, evidence and trial slots still fill the block
+    blind = [e["entry_id"] for e in select_memory(bank, "r", "")["lessons"]]
+    assert len(blind) == MAX_CONTEXT_LESSONS and ids["proven"] in blind
+    # the unselected path (benchmark arms) still renders everything
+    assert "number 0" in build_preface(bank, "r", task)[0]
+
+
+def test_credit_replay_always_carries_the_lesson_it_measures(afs):
+    from kaos.harness.learning import build_preface
+    bank, ids = many_lessons(afs, "r")
+    target = ids["other0"]                       # old, unrelated: would not be picked
+    task = "add a database migration"
+    assert target not in build_preface(bank, "r", task, select=True)[1]
+    with_, ids_with = build_preface(bank, "r", task, select=True, force=(target,))
+    without, ids_without = build_preface(bank, "r", task, without_entry=target,
+                                         select=True, force=(target,))
+    assert "number 0" in with_ and "number 0" not in without
+    assert [i for i in ids_with if i != target] == ids_without       # nothing else differs
+
+
+async def test_session_hands_the_agent_only_what_fits(afs, repo):
+    s = session(afs, repo)
+    bank, ids = many_lessons(afs, s.scope)
+    bank.add(s.scope, "state", "pytest -q", kind="fact", subject="tests")
+    bank.add(s.scope, "history", "Reworked the database migration runner", kind="event")
+    events = []
+    s.on_event = events.append
+    sent = capture(s)
+    await s.start()
+    await s.prompt("add a database migration for the users table")
+    await s.prompt("and now tidy up")
+    assert "alembic" in sent[0] and "pytest -q" in sent[0] and "number 0" not in sent[0]
+    assert "Reworked the database migration runner" in sent[0]        # a related note
+    assert "<kaos_memory>" not in sent[1]                             # once per conversation
+    mem = next(e.data for e in events if e.type == "memory")
+    assert (mem["lessons"], mem["total_lessons"], mem["ranked"], mem["related"]) \
+        == (6, 10, True, 1)
+    s.verify("true")
+    await s.close()
+    used = {i for i in ids.values() if bank.get(i)["uses"] > (8 if i == ids["proven"] else 0)}
+    assert used == set(s.applied_entries) & set(ids.values()) and len(used) == 6
+
+
+async def test_benchmark_style_sessions_keep_the_whole_bank_at_start(afs, repo):
+    s = session(afs, repo, skills=False)
+    many_lessons(afs, s.scope)
+    await s.start()
+    assert "number 0" in s.preface and len(s.applied_entries) == 10
+    await s.close()

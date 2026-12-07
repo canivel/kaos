@@ -369,6 +369,7 @@ class Session:
         self.scope = workspace.scope
         self.preface = ""
         self.applied_entries: list[str] = []
+        self._memory_pending = False
         # plasticity bridge: library skills shown with the first prompt
         self.skills = skills
         self.applied_skills: list[int] = []
@@ -452,9 +453,12 @@ class Session:
         if self.learning and not self._resumed:
             from kaos.harness.learning import build_preface
             if self.skills:
+                # memory is chosen for the task, so it waits for the first prompt
                 from kaos.harness.plasticity import sync_lessons
                 sync_lessons(self.afs.conn, self.scope)
-            self.preface, self.applied_entries = build_preface(self.bank, self.scope)
+                self._memory_pending = True
+            else:
+                self.preface, self.applied_entries = build_preface(self.bank, self.scope)
 
         await self.backend.start(self)
         if self.backend.resume_token():
@@ -486,6 +490,8 @@ class Session:
         self._turn_text, self._turn_tools, self._turn_errors = [], 0, 0
         snapshot = self.workspace.snapshot(f"turn {self.turns + 1}")
         sent = text
+        if self._memory_pending and not internal:
+            self._attach_memory(text)
         if self.learning and self.skills and not internal and not self._skills_checked \
                 and not self._resumed:
             self._attach_skills(text)
@@ -529,6 +535,30 @@ class Session:
 
     async def cancel(self) -> None:
         await self.backend.cancel()
+
+    def _attach_memory(self, task: str) -> None:
+        """Hand the first prompt the lessons and facts that fit it."""
+        self._memory_pending = False
+        try:
+            from kaos.harness.learning import build_preface, select_memory
+            chosen = select_memory(self.bank, self.scope, task)
+            block, ids = build_preface(self.bank, self.scope, task, select=True)
+        except Exception:  # noqa: BLE001 — memory is an extra, never a blocker
+            return
+        if not block:
+            return
+        self.applied_entries = ids
+        self.preface = f"{block}\n\n{self.preface}" if self.preface else block
+        self.afs.conn.execute(
+            "UPDATE harness_sessions SET applied_entries = ? WHERE session_id = ?",
+            (json.dumps(ids), self.agent_id))
+        self.afs.conn.commit()
+        summary = {"lessons": len(chosen["lessons"]), "total_lessons": chosen["total_lessons"],
+                   "facts": len(chosen["state"]), "total_facts": chosen["total_facts"],
+                   "related": len(chosen["related"]), "ranked": chosen["ranked"],
+                   "chars": len(block)}
+        self._journal("memory_applied", {**summary, "entries": ids})
+        self._emit(Event("memory", {**summary, "applied_entries": len(ids)}))
 
     def _attach_skills(self, task: str) -> None:
         """Add matching library skills to the first prompt (plasticity bridge)."""

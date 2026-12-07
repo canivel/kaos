@@ -244,9 +244,12 @@ class ChatApp(App[dict]):
         s = self.session
         banner = (f"[b]KAOS[/b] · {escape(s.backend.name)} · session {s.agent_id[-8:]}"
                   + ("  [dim](resumed)[/dim]" if s._resumed else ""))
-        if s.applied_entries:
-            banner += (f"\n[dim]{len(s.applied_entries)} memory entries from earlier sessions "
-                       "are applied to this one (see the panel, ctrl+b).[/dim]")
+        known = (len(s.applied_entries) or len(s.bank.lessons(s.scope))
+                 + len(s.bank.entries(s.scope, layer="state", kind="fact"))) if s.learning else 0
+        if known:
+            banner += (f"\n[dim]{known} memory entries from earlier sessions are on hand; "
+                       "the ones that fit your task go to the agent with it "
+                       "(see the panel, ctrl+b).[/dim]")
         elif not s.learning:
             banner += "\n[dim]Learning is off: this session is journaled and nothing more.[/dim]"
         banner += "\n[dim]Type a task. / for commands · shift+tab changes the permission mode.[/dim]"
@@ -337,13 +340,19 @@ class ChatApp(App[dict]):
         if s.outcome:
             out.append("outcome " + ("[green]pass[/green]" if s.outcome == "pass" else "[red]fail[/red]"))
         out.append("")
-        out.append(f"[b]Memory applied[/b] [dim]({len(s.applied_entries)})[/dim]")
+        shown = [s.bank.get(i) for i in s.applied_entries[:8]]
+        title = "Memory applied"
+        if s.learning and not s.applied_entries and getattr(s, "_memory_pending", False):
+            # nothing is sent until the task is known; show what is on hand
+            shown = (s.bank.lessons(s.scope)
+                     + s.bank.entries(s.scope, layer="state", kind="fact"))[:8]
+            title = "Memory on hand"
+        out.append(f"[b]{title}[/b] [dim]({len(s.applied_entries) or len(shown)})[/dim]")
         if not s.learning:
             out.append("[dim]learning is off[/dim]")
-        elif not s.applied_entries:
-            out.append("[dim]nothing yet — lessons you accept appear in future sessions[/dim]")
-        for eid in s.applied_entries[:8]:
-            e = s.bank.get(eid)
+        elif not shown:
+            out.append("[dim]nothing yet — it fills in as you work[/dim]")
+        for e in shown:
             if e:
                 tag = "lesson" if e["kind"] == "lesson" else "state"
                 out.append(f"[dim]{tag}[/dim] {escape(e['text'][:110])}")
@@ -441,6 +450,12 @@ class ChatApp(App[dict]):
                     for e in entries[:12]))
         elif ev.type == "usage":
             self._render_status()
+        elif ev.type == "memory":
+            pick = (f"{d['lessons']} of {d['total_lessons']} lessons chosen for this task"
+                    if d.get("ranked") else f"{d['lessons']} lessons")
+            self._note(f"[dim]memory: {pick}, {d['facts']} project facts "
+                       "(see the panel, ctrl+b)[/dim]")
+            self._render_side()
         elif ev.type == "skills":
             names = ", ".join(escape(c["name"]) for c in d.get("skills") or [])
             self._note(f"[dim]skills from the library shown to the agent: {names}[/dim]")

@@ -174,6 +174,31 @@ Learning runs by itself (`kaos/harness/autopilot.py`). When a session ends:
 Every step is a logged operation with a reason, shown in the app's Learning
 tab and in `kaos lessons`, and any of it can be overruled.
 
+### What a conversation is handed
+
+Memory is chosen for the task, not dumped. When you send the first message,
+`learning.select_memory` picks what goes with it, once per conversation:
+
+- A project with six lessons or fewer gets all of them.
+- Beyond six, the six slots go to: lessons that **match the task**, ordered by
+  the plasticity ranker (text relevance × success record × recency, the same
+  ranker skills use); then lessons with the **best evidence** whatever their
+  wording (measured credit, then pass rate); and two slots are kept for the
+  **newest lessons without a verdict**, so each one is used enough to be kept
+  or retired.
+- Project facts work the same way with a limit of twelve, and up to four
+  earlier notes that match the task are added.
+
+The conversation shows what was chosen ("4 of 23 lessons chosen for this
+task") and roughly how many tokens it cost. Only lessons that were handed over
+are credited or blamed for the result. A credit replay always includes the
+lesson it is measuring.
+
+The limits (6, 2, 12, 4) are judgement calls. Matching is by words, not
+meaning: KAOS uses no embeddings. Whether choosing beats sending everything
+has not been measured (gate H6). Benchmark arms (`skills=False`) still get the
+whole bank at start, as their lock describes.
+
 ### How deep to learn, and who decides
 
 There is no fixed number of lessons. After each conversation the agent decides

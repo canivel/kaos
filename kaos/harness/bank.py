@@ -387,12 +387,15 @@ class MemoryBank:
         self.conn.commit()
 
     def render(self, scope: str, query: str = "", max_chars: int = 6000,
-               entries: list[dict] | None = None) -> str:
+               entries: list[dict] | None = None,
+               relevant: list[dict] | None = None) -> str:
         """The context block injected at session start: active lessons first,
         then current state, then the records most relevant to the task.
 
-        ``entries`` substitutes a counterfactual bank (from ``replay``) for
-        the live one — used by leave-one-out credit."""
+        ``entries`` substitutes a chosen or counterfactual set for the live
+        bank — used by per-task selection (``learning.select_memory``) and by
+        leave-one-out credit. ``relevant`` goes with it: the related
+        observations to show, already chosen."""
         if entries is None:
             lessons = self.lessons(scope)
             state = self.entries(scope, layer="state", kind="fact")
@@ -401,7 +404,7 @@ class MemoryBank:
         else:
             lessons = [e for e in entries if e["kind"] == "lesson"]
             state = [e for e in entries if e["layer"] == "state" and e["kind"] == "fact"]
-            relevant = []
+            relevant = relevant or []
         if not (lessons or state or relevant):
             return ""
         parts = ["<kaos_memory>",

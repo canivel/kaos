@@ -90,6 +90,7 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 - Learning depth (`conservative`…`genius`: strictness, per-conversation ceiling, background replays a day) is set by a person, because deeper levels spend more of their subscription. `autopilot.tune` may only write a *proposal* (with its evidence) to `~/.kaos/learning.json`; `decide_proposal` (a person, via app or CLI) applies it. Do not let the loop apply its own tuning.
 - Unattended agent runs (background credit) only happen inside a working sandbox, within `harness.auto.credit_per_day`.
 - The learning loop must not be able to edit its evaluator, its read path (`MemoryBank.render`) or a verify command (auto-verify takes the command from config or from what a person ran, never from agent output).
+- What a conversation is handed is decided by `learning.select_memory` (limits fixed in code) and rendered by `MemoryBank.render`. Benchmark arms (`skills=False`) bypass selection and get the whole bank; do not change that without a new lock.
 - Only `autopilot.cycle` adopts or retires bank entries automatically, and only in `auto` mode; `plasticity.dream_proposals` itself never does.
 - A CLI used as a *model* (the `claude_code` provider) must run with no tools of its own (`--tools ""`, `--strict-mcp-config`); otherwise it acts outside KAOS's permissions, journal and sandbox.
 - Agent-authored text is untrusted: the UI sets it with `textContent` only.

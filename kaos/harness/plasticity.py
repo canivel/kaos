@@ -21,7 +21,9 @@ keeps the harness rules intact while doing it:
 
 Mirrored lessons are deliberately excluded from (1): a lesson is scoped to one
 repository and reaches sessions only through the bank's own read path. The
-mirror exists so plasticity can measure it, not to leak it across repos.
+mirror exists so plasticity can measure it and *rank* it: when a repository
+has more lessons than fit, ``rank_lessons`` orders them for the task with the
+same ranker skills use, and ``learning.select_memory`` picks from that order.
 """
 
 from __future__ import annotations
@@ -98,6 +100,33 @@ def find_skills(conn: sqlite3.Connection, query: str, limit: int = MAX_SKILLS) -
         if len(out) >= limit:
             break
     return out
+
+
+def rank_lessons(conn: sqlite3.Connection, scope: str, query: str,
+                 limit: int = 50) -> list[str]:
+    """Bank entry ids of this repository's lessons that match ``query``, best
+    first by the plasticity ranker (relevance × success record × recency),
+    read through their mirror skills. Empty when nothing matches or the
+    lessons have no mirrors. Never raises."""
+    fts = _fts_query(query)
+    if not fts:
+        return []
+    from kaos.skills import SkillStore
+    restore = _keep_factory(conn)
+    try:
+        hits = SkillStore(conn).search(fts, limit=200, rank="weighted", tag=f"scope:{scope}")
+    except sqlite3.Error:
+        return []
+    finally:
+        restore()
+    out: list[str] = []
+    for s in hits:
+        if LESSON_TAG not in s.tags:
+            continue
+        entry = next((t[5:] for t in s.tags if isinstance(t, str) and t.startswith("bank:")), None)
+        if entry and entry not in out:
+            out.append(entry)
+    return out[:limit]
 
 
 def render_skills(skills: list[dict]) -> str:

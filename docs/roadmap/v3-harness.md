@@ -60,6 +60,7 @@ memory are not made mid-flight. Its SFT + GRPO memory manager is out of scope
 | H2 | "Consensus beats the best single agent at equal total usage, and beats two samples of the best agent" | **no probe written yet** |
 | H3 | "A lesson with positive leave-one-out credit keeps its sign on a second task" | **no probe written yet** |
 | H5 | "Showing matching library skills to a session raises its pass rate" | **no probe written yet** |
+| H6 | "Choosing memory for the task (`select_memory`) does at least as well as sending the whole bank, at lower token cost" | **no probe written yet** |
 | H4 | A listed Terminal-Bench entry with three rows: learning off, frozen library, consensus | blocked on H1 |
 
 REJECT and VOID are publishable outcomes. No retune-and-rerun.

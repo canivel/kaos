@@ -79,7 +79,17 @@ async def test_auto_mode_learns_without_anyone_accepting(afs, repo):
     # the next session is told, with no step in between
     s2 = session(afs, repo)
     await s2.start()
-    assert "Run make gen before the tests" in s2.preface
+    assert s2.preface == "" and s2.applied_entries == []         # chosen with the task
+    await s2.prompt("next task")
+    applied = [bank.get(i)["text"] for i in s2.applied_entries]
+    assert "Run make gen before the tests" in applied and "pytest -q" in applied
+    ev = json.loads(afs.conn.execute(
+        "SELECT payload FROM events WHERE agent_id = ? AND event_type = 'memory_applied'",
+        (s2.agent_id,)).fetchone()[0])
+    assert (ev["lessons"], ev["total_lessons"], ev["ranked"]) == (1, 1, False)
+    row = afs.conn.execute("SELECT applied_entries FROM harness_sessions WHERE session_id = ?",
+                           (s2.agent_id,)).fetchone()
+    assert json.loads(row[0]) == s2.applied_entries
     await s2.close()
 
 

@@ -60,19 +60,123 @@ Reply with ONLY a JSON object, no prose and no code fence:
 Use empty lists when there is nothing worth keeping."""
 
 
+# How much memory one conversation is handed. Fixed here, outside anything the
+# learning loop can write. Judgement calls, not measured optima.
+MAX_CONTEXT_LESSONS = 6        # lessons per conversation
+TRIAL_SLOTS = 2                # of those, kept for new lessons that need a verdict
+MAX_CONTEXT_FACTS = 12
+MAX_CONTEXT_RELATED = 4
+TRIAL_USES = 3                 # a lesson is "new" until it was in this many scored sessions
+
+
+def select_memory(bank: MemoryBank, scope: str, query: str = "", *,
+                  force: tuple[str, ...] = ()) -> dict:
+    """Choose what a conversation about ``query`` is handed, instead of
+    everything the repository ever learned.
+
+    A repository with no more than ``MAX_CONTEXT_LESSONS`` lessons gets all of
+    them. Beyond that, the slots go, in order, to:
+
+    1. lessons in ``force`` (the one a credit replay is measuring);
+    2. lessons that match the task, ordered by the plasticity ranker
+       (relevance × success record × recency), then by plain term overlap for
+       any the ranker cannot see;
+    3. lessons with the best evidence regardless of wording (measured credit,
+       then pass rate), because a rule like "run codegen before the tests"
+       matters to tasks that never mention it;
+    4. ``TRIAL_SLOTS`` reserved for the newest lessons without a verdict, so
+       every lesson gets used enough to be kept or retired.
+
+    Facts are treated the same way with a larger limit, and up to
+    ``MAX_CONTEXT_RELATED`` earlier observations that match the task are added.
+    Returns ``{"lessons", "state", "related", "total_lessons", "total_facts",
+    "ranked"}``; ``ranked`` is false when everything fitted."""
+    lessons = bank.lessons(scope)
+    state = bank.entries(scope, layer="state", kind="fact")
+    out = {"total_lessons": len(lessons), "total_facts": len(state), "ranked": False}
+    matches = bank.search(scope, query, limit=60) if query else []
+    out["related"] = [e for e in matches if e["kind"] != "lesson"
+                      and e["layer"] != "state"][:MAX_CONTEXT_RELATED]
+
+    if len(state) > MAX_CONTEXT_FACTS:
+        hit = [e for e in matches if e["layer"] == "state" and e["kind"] == "fact"]
+        seen = {e["entry_id"] for e in hit}
+        state = (hit + [e for e in state if e["entry_id"] not in seen])[:MAX_CONTEXT_FACTS]
+        out["ranked"] = True
+    out["state"] = state
+
+    if len(lessons) <= MAX_CONTEXT_LESSONS:
+        out["lessons"] = lessons
+        return out
+    out["ranked"] = True
+    by_id = {e["entry_id"]: e for e in lessons}
+    order: list[str] = []
+    if query:
+        try:
+            from kaos.harness.plasticity import rank_lessons
+            order = rank_lessons(bank.conn, scope, query)
+        except Exception:  # noqa: BLE001 — fall back to term overlap
+            order = []
+        order += [e["entry_id"] for e in matches if e["kind"] == "lesson"]
+    picked: list[str] = []
+
+    def take(ids, room: int) -> None:
+        for i in ids:
+            if len(picked) >= room:
+                return
+            if i in by_id and i not in picked:
+                picked.append(i)
+
+    def evidence(e: dict) -> tuple:
+        measured = e["credit_n"] or 0
+        uses = e["uses"] or 0
+        return (1 if measured and (e["credit"] or 0) > 0 else 0,
+                (e["credit"] or 0) if measured else 0,
+                (e["wins"] or 0) / uses if uses else 0.5, e["created_at"])
+
+    take(force, MAX_CONTEXT_LESSONS)
+    proven = MAX_CONTEXT_LESSONS - TRIAL_SLOTS
+    take(order, proven)
+    take([e["entry_id"] for e in sorted(lessons, key=evidence, reverse=True)
+          if (e["uses"] or 0) >= TRIAL_USES or e["credit_n"]], proven)
+    take([e["entry_id"] for e in lessons                     # newest first
+          if (e["uses"] or 0) < TRIAL_USES and not e["credit_n"]], MAX_CONTEXT_LESSONS)
+    take(order, MAX_CONTEXT_LESSONS)
+    take([e["entry_id"] for e in sorted(lessons, key=evidence, reverse=True)],
+         MAX_CONTEXT_LESSONS)
+    out["lessons"] = [by_id[i] for i in picked]
+    return out
+
+
 def build_preface(bank: MemoryBank, scope: str, query: str = "",
-                  without_entry: str | None = None) -> tuple[str, list[str]]:
-    """The memory block for a new session and the ids of the entries in it."""
-    if without_entry:
-        entries = bank.replay(scope, without_entry=without_entry)
-        text = bank.render(scope, query, entries=entries)
-        ids = [e["entry_id"] for e in entries
-               if e["kind"] == "lesson" or e["layer"] == "state"]
+                  without_entry: str | None = None, *, select: bool = False,
+                  force: tuple[str, ...] = ()) -> tuple[str, list[str]]:
+    """The memory block for a new session and the ids of the entries in it.
+
+    ``select=True`` picks what fits the task (``select_memory``); without it
+    the whole active bank is rendered, which is what benchmark arms are locked
+    to. With ``without_entry`` the block is what it would have been had that
+    entry never been learned."""
+    if not select:
+        if without_entry:
+            entries = bank.replay(scope, without_entry=without_entry)
+            text = bank.render(scope, query, entries=entries)
+            ids = [e["entry_id"] for e in entries
+                   if e["kind"] == "lesson" or e["layer"] == "state"]
+            return text, ids
+        text = bank.render(scope, query)
+        ids = [e["entry_id"] for e in bank.lessons(scope)] + \
+              [e["entry_id"] for e in bank.entries(scope, layer="state", kind="fact")]
         return text, ids
-    text = bank.render(scope, query)
-    ids = [e["entry_id"] for e in bank.lessons(scope)] + \
-          [e["entry_id"] for e in bank.entries(scope, layer="state", kind="fact")]
-    return text, ids
+    chosen = select_memory(bank, scope, query, force=force)
+    entries, related = chosen["lessons"] + chosen["state"], chosen["related"]
+    if without_entry:
+        # the same choice minus the entry and anything that only exists because of it
+        alive = {e["entry_id"] for e in bank.replay(scope, without_entry=without_entry)}
+        entries = [e for e in entries if e["entry_id"] in alive]
+        related = [e for e in related if e["entry_id"] in alive]
+    text = bank.render(scope, query, entries=entries, relevant=related)
+    return text, [e["entry_id"] for e in entries]
 
 
 def diagnostic_report(session: "Session") -> tuple[str, list[int]]:
@@ -276,7 +380,10 @@ async def measure_credit(
                               metadata={"credit_for": entry_id, "arm": label})
             session.scope = scope
             await session.start()
-            preface, _ = build_preface(bank, scope, task, without_entry=without)
+            # both arms get the memory this task would really be handed, with
+            # the entry under test always among it; "without" then drops it
+            preface, _ = build_preface(bank, scope, task, without_entry=without,
+                                       select=True, force=(entry_id,))
             session.preface = preface
             try:
                 await session.prompt(task)

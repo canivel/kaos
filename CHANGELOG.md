@@ -29,6 +29,12 @@ coding agent" position of the v0.11 roadmap.
 - **KAOS Desk has its own look**: ink surfaces, mono labels, a lime accent for action and
   violet for memory, a split onboarding with a step rail, a terminal-style composer and a
   status bar.
+- **Memory is chosen for the task.** Past six lessons, a conversation is handed the ones that
+  match its first message (plasticity ranker over the lessons' mirror skills), then the best
+  proven ones, plus two new ones on trial; facts likewise (limit twelve), plus up to four
+  related earlier notes. Selection happens at the first prompt, is journaled
+  (`memory_applied`) and shown in the conversation. Credit replays force-include the lesson
+  under test. Benchmark arms are unchanged. Unproven: gate H6.
 - **Learning depth** replaces a fixed lesson count: `conservative`, `medium` (default), `high`,
   `ultra`, `genius` (`kaos lessons depth`, onboarding, Settings). The agent decides how many
   lessons a conversation is worth; the depth sets how strict it is, a ceiling, and how many

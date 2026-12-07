@@ -157,6 +157,10 @@ class StreamPrinter:
             sys.stdout.write(d["text"])
             sys.stdout.flush()
             self._mid_line = not d["text"].endswith("\n")
+        elif ev.type == "memory" and not self.quiet_text:
+            pick = (f"{d['lessons']} of {d['total_lessons']} lessons chosen for this task"
+                    if d.get("ranked") else f"{d['lessons']} lessons")
+            console.print(f"[dim]memory: {pick}, {d['facts']} project facts[/dim]")
         elif ev.type == "tool_call":
             if d.get("retitle") and d.get("title") in (None, "", "Terminal"):
                 return
