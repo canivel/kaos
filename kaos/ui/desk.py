@@ -125,6 +125,7 @@ class Desk:
         self._background: set[asyncio.Task] = set()
         self._janitor: asyncio.Task | None = None
         self.backend_factory = None           # tests substitute a scripted agent
+        self.stopping = False                 # set when the app is quitting
 
     # ── preferences ──────────────────────────────────────────────────
 
@@ -431,6 +432,7 @@ class Desk:
                     await self.learn(conv)
 
     async def shutdown(self) -> None:
+        self.stopping = True
         if self._janitor:
             self._janitor.cancel()
         for conv in list(self.conversations.values()):
@@ -644,12 +646,18 @@ async def api_stream(request: Request):
             while pos < len(conv.events):
                 yield f"data: {json.dumps(conv.events[pos], default=str)}\n\n".encode()
                 pos += 1
-            if conv.closed:
+            # the app is quitting: end the stream, or the server waits on this
+            # connection forever and never reaches its own shutdown
+            if conv.closed or conv.desk.stopping:
                 return
             conv.changed.clear()
-            try:
-                await asyncio.wait_for(conv.changed.wait(), 20)
-            except asyncio.TimeoutError:
+            idle = 0.0
+            while not conv.changed.is_set() and not conv.desk.stopping and idle < 20:
+                try:
+                    await asyncio.wait_for(conv.changed.wait(), 0.5)
+                except asyncio.TimeoutError:
+                    idle += 0.5
+            if idle >= 20:
                 yield b": keep-alive\n\n"
             if await request.is_disconnected():
                 return

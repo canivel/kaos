@@ -283,3 +283,35 @@ def test_declining_to_score_is_remembered(client, desk, repo):
     cid2 = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "x"}).json()["id"]
     snap = wait(client, cid2, idle)
     assert not any(e["type"] == "verify_ask" for e in snap["events"])
+
+
+def test_quitting_with_a_conversation_open_on_screen_does_not_hang(desk, repo):
+    """The page holds an event stream open. The server must not wait on it
+    forever before shutting down (it did: the app hung on quit)."""
+    import threading
+
+    import httpx
+
+    from kaos.desktop import start_server, stop
+    desk.save_prefs({"agent": "fake", "mode": "auto", "learning": "off"})
+    server, thread, url = start_server(desk)
+    base, h = url.rsplit("/desk", 1)[0], {"X-Kaos-Token": "tok"}
+    cid = httpx.post(f"{base}/api/desk/conversations", headers=h,
+                     json={"cwd": str(repo), "text": "hi"}, timeout=20).json()["id"]
+    got = threading.Event()
+
+    def watch():                                     # what the open page does
+        try:
+            with httpx.stream("GET", f"{base}/api/desk/conversations/{cid}/stream",
+                              headers=h, timeout=None) as r:
+                for _ in r.iter_lines():
+                    got.set()
+        except httpx.HTTPError:
+            pass
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
+    assert got.wait(10)
+    t0 = time.time()
+    assert stop(desk, server, thread, echo=lambda *_: None, wait=30) is True
+    assert time.time() - t0 < 15
+    assert thread.daemon and desk.conversations[cid].closed

@@ -47,9 +47,12 @@ def start_server(desk, port: int = 0):
 
     from kaos.ui.desk import create_app
     port = port or _free_port()
+    # timeout_graceful_shutdown: never wait forever on a connection that will
+    # not close (the page's event stream) before running the app's own shutdown.
+    # daemon: a stuck server must not be able to keep the process alive.
     server = uvicorn.Server(uvicorn.Config(create_app(desk), host="127.0.0.1", port=port,
-                                           log_level="warning"))
-    thread = threading.Thread(target=server.run, name="kaos-desk", daemon=False)
+                                           log_level="warning", timeout_graceful_shutdown=3))
+    thread = threading.Thread(target=server.run, name="kaos-desk", daemon=True)
     thread.start()
     deadline = time.time() + 15
     while not server.started and thread.is_alive() and time.time() < deadline:
@@ -80,7 +83,6 @@ def run(db: str, config: dict | None = None, *, browser: bool = False, port: int
                 background_color="#06070a")
             _set_app_icon()
             webview.start()                      # returns when the window is closed
-            echo("Finishing up: KAOS is saving what it learned…")
         else:
             import webbrowser
             webbrowser.open(url)
@@ -89,8 +91,26 @@ def run(db: str, config: dict | None = None, *, browser: bool = False, port: int
                 while thread.is_alive():
                     time.sleep(0.5)
             except KeyboardInterrupt:
-                echo("\nFinishing up: KAOS is saving what it learned…")
+                echo("")
     finally:
-        server.should_exit = True                # lifespan shutdown wraps up every conversation
-        thread.join(timeout=300)
+        stop(desk, server, thread, echo)
         afs.close()
+
+
+def stop(desk, server, thread, echo=print, wait: float = 300) -> bool:
+    """Shut the app down. Open conversations get their end-of-conversation
+    review first, which is a model turn each and can take a minute or more;
+    Ctrl+C skips the wait. Returns True when everything finished."""
+    open_now = [c for c in desk.conversations.values() if not c.closed and c.session.turns]
+    if open_now and desk.prefs()["learning"] != "off":
+        n = len(open_now)
+        echo(f"Finishing up: KAOS is reviewing {n} open conversation{'s' if n != 1 else ''} "
+             "for things worth remembering. Ctrl+C to quit now.")
+    desk.stopping = True                         # ends the page's event streams
+    server.should_exit = True                    # then lifespan shutdown wraps up conversations
+    try:
+        thread.join(timeout=wait)
+    except KeyboardInterrupt:
+        echo("\nQuit without finishing the review; those conversations were not learned from.")
+        return False
+    return not thread.is_alive()
