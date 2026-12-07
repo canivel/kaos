@@ -55,12 +55,13 @@ kaos/harness/                → Coding harness (see docs/harness.md, docs/roadm
   workspace.py               → real working dir: containment, sandboxed shell, snapshots, worktrees
   tools.py                   → read/write/edit/glob/grep/bash bound to a Workspace
   acp.py                     → Agent Client Protocol client (bring your own agent)
+  acp_server.py              → KAOS as an ACP agent for editors (kaos acp)
   session.py                 → multi-turn Session over ACPBackend / NativeBackend
   bank.py                    → MemRSI-style memory bank (state/history/record, validated ops, replay)
   learning.py                → reflection → pending lessons, leave-one-out credit, improvement curve
   consensus.py               → second opinion / race / converge (tests first, blind judge second)
   harbor_agent.py            → KAOS as a Harbor agent (Terminal-Bench)
-kaos/cli/harness.py          → kaos up / chat / consensus / lessons / sessions / studio
+kaos/cli/harness.py          → kaos up / chat / consensus / lessons / sessions / studio / acp
 benchmarks/terminal_bench/   → pre-registered Terminal-Bench probe (binding run NOT yet executed)
 ```
 

@@ -33,6 +33,7 @@ still be driven as an external ACP agent.
 | Learning loop: reflection, pending → accepted, leave-one-out credit, curve | `kaos/harness/learning.py` | built, tested, verified live |
 | Consensus: second opinion / race / converge, blind judge | `kaos/harness/consensus.py` | built, tested; race verified live (Claude vs Codex) |
 | CLI: `up`, `chat`, `consensus`, `lessons`, `sessions`, `studio` | `kaos/cli/harness.py` | built |
+| ACP server (`kaos acp`, editors connect to KAOS) | `kaos/harness/acp_server.py` | built; loopback-tested, not yet exercised from a real editor |
 | RSI Studio | `kaos/ui/rsi.py`, `kaos/ui/static/rsi.html` | built, tested |
 | Harbor / Terminal-Bench agent | `kaos/harness/harbor_agent.py` | built, tested; smoke task scored 1.0 through Harbor + Docker |
 | Terminal-Bench probe (lock, gates, falsification) | `benchmarks/terminal_bench/` | registered; falsification self-test passes; **binding run not executed** |
@@ -71,7 +72,9 @@ REJECT and VOID are publishable outcomes. No retune-and-rerun.
    whole process in its sandbox (`--sandbox-agent`). That mode is verified
    with Claude on macOS (one full session: edit, test, verify, undo) and
    untested with other agents and on Linux. It is opt-in, not the default.
-4. **`kaos acp` is not built**, so editors cannot yet connect to KAOS.
+4. **`kaos acp` is untested in a real editor.** It passes a loopback test
+   (ACP client ⇄ KAOS ⇄ scripted agent); reflection only runs if the editor
+   closes the connection cleanly.
 5. **The native loop's subscription providers are still lossy** (`claude_code`,
    `agent_sdk`, the Codex plugin flatten each turn). API-key and local-model
    providers are the intended native route; ACP is the subscription route.
@@ -83,6 +86,6 @@ REJECT and VOID are publishable outcomes. No retune-and-rerun.
 
 1. Build the development library and run H1. Log the verdict whatever it is.
 2. Write and register the H2 consensus probe before using consensus in any claim.
-3. `kaos acp` server.
+3. Exercise `kaos acp` from Zed and one other editor.
 4. Exercise `--sandbox-agent` with every agent and the Linux `bwrap` path in CI; then decide whether it becomes the default.
 5. Use recorded win rates to pick the agent for a task class.

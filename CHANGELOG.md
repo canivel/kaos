@@ -27,6 +27,8 @@ coding agent" position of the v0.11 roadmap.
   worktrees. Tests decide first, a blind judge second, nothing is averaged.
 - **`kaos studio`** — RSI Studio: improvement curve, learning feed, memory bank with
   evidence, consensus runs, probe ledger, session replay.
+- **`kaos acp`** — KAOS as an ACP agent, so editors can connect to it while it drives your
+  agent behind them.
 - **`kaos up`**, **`kaos sessions`**.
 - **Terminal-Bench** — `kaos.harness.harbor_agent:KaosAgent` (a Harbor agent whose tools run
   in the task container) and a pre-registered probe in `benchmarks/terminal_bench/`. The

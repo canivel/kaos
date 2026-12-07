@@ -147,6 +147,22 @@ Published evidence does not show model councils beating the best single
 model on coding. Consensus is therefore off by default and is not claimed to
 improve results until a pre-registered probe says so.
 
+## Use it from an editor
+
+`kaos acp` runs KAOS as an ACP agent over stdio, so any ACP client (Zed,
+JetBrains, Neovim, VS Code extensions) can talk to KAOS while KAOS drives the
+agent you choose behind it:
+
+```json
+{ "agent_servers": { "KAOS": { "command": "kaos", "args": ["acp", "-a", "claude"] } } }
+```
+
+Messages, tool calls and permission prompts are relayed to the editor; the
+session is journaled and learns like any other. Reflection runs when the
+editor closes the connection, so an editor that kills the process immediately
+will skip it. This path is covered by a loopback test and has not yet been
+exercised from a real editor.
+
 ## Benchmarks
 
 `kaos.harness.harbor_agent:KaosAgent` runs the KAOS loop as a
@@ -181,7 +197,6 @@ asyncio.run(main())
 
 ## What is not built yet
 
-- `kaos acp` (KAOS as an ACP *server*, so editors can connect to it)
 - a Terminal-Bench score, and the probe that would justify claiming learning helps
 - a probe for consensus against the best single agent at equal usage
 - routing new tasks by consensus win rates (the rates are recorded, not yet used)

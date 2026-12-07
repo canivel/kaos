@@ -660,6 +660,33 @@ def studio(db, port, host, no_browser):
     run_ui(host=host, port=port, db=db_abs)
 
 
+@click.command("acp")
+@click.option("-a", "--agent", default=None, help="Agent KAOS drives behind the editor")
+@click.option("--db", default=None)
+@click.option("--no-learn", is_flag=True)
+@click.option("--auto-accept", is_flag=True)
+@click.option("--sandbox-agent", is_flag=True)
+@click.option("--config-file", default=None)
+def acp_server(agent, db, no_learn, auto_accept, sandbox_agent, config_file):
+    """Run KAOS as an ACP agent over stdio, for editors (Zed, JetBrains, Neovim…)."""
+    from kaos.harness.acp_server import ACPServer
+    from kaos.harness.session import make_backend
+    config = load_config(config_file)
+    name = pick_agent(config, agent)
+    router = get_router(config) if name.startswith("native") else None
+    afs = _afs(db)
+    server = ACPServer(
+        afs, lambda: make_backend(name, config=config, router=router,
+                                  sandbox_agent=sandbox_agent),
+        learning=not no_learn, auto_accept=auto_accept)
+    try:
+        asyncio.run(server.serve())
+    except KeyboardInterrupt:
+        pass
+    finally:
+        afs.close()
+
+
 def register(cli) -> None:
-    for cmd in (up, chat, consensus, lessons, sessions, studio):
+    for cmd in (up, chat, consensus, lessons, sessions, studio, acp_server):
         cli.add_command(cmd)
