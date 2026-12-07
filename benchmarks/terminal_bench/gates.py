@@ -23,7 +23,7 @@ LOCK_PATH = Path(__file__).parent / "ISA.lock.json"
 
 # Pre-registered lock hashes — the harness refuses to run on any other.
 KNOWN_LOCK_SHA256 = {
-    "1837a576961e6be76a2d52644a8312939762e756737ff608b2814a521d21bea6": "v1-pre-registration",
+    "98cf116f376977702a64b2d1d77b89173b8535287b357892400496f455f03368": "v1-pre-registration",
 }
 
 

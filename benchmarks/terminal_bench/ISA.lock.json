@@ -5,8 +5,8 @@
   "claim": "A memory library learned by KAOS on development tasks, injected read-only, raises the KAOS harness pass rate on held-out Terminal-Bench tasks without regressing tasks the bare harness already solves.",
   "datasets": {
     "held_out": "terminal-bench/terminal-bench@4.1.0",
-    "development": "terminal-bench/terminal-bench@2.0",
-    "note": "The library may be built ONLY from the development dataset. A dataset id that does not resolve in the Harbor registry at run time VOIDs the run; it is not substituted."
+    "development": "terminal-bench/terminal-bench-2",
+    "note": "Ids checked against the Harbor registry on 2026-12-07 (terminal-bench/terminal-bench: 66 tasks; terminal-bench/terminal-bench-2: 89 tasks). The library may be built ONLY from the development dataset. Any development task whose name also appears in the held-out set must be excluded from the learn pass; G2 rejects the run if one slips through. A dataset id that does not resolve at run time VOIDs the run; it is not substituted."
   },
   "agent": "kaos.harness.harbor_agent:KaosAgent",
   "arms": {

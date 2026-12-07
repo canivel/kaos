@@ -52,7 +52,7 @@ memory are not made mid-flight. Its SFT + GRPO memory manager is out of scope
 
 | Gate | Claim it would license | State |
 | --- | --- | --- |
-| H1 | "The learned library raises the harness pass rate on held-out Terminal-Bench tasks" | probe registered (`benchmarks/terminal_bench`, lock `1837a576…`); not run |
+| H1 | "The learned library raises the harness pass rate on held-out Terminal-Bench tasks" | probe registered (`benchmarks/terminal_bench`, lock `98cf116f…`); not run |
 | H2 | "Consensus beats the best single agent at equal total usage, and beats two samples of the best agent" | **no probe written yet** |
 | H3 | "A lesson with positive leave-one-out credit keeps its sign on a second task" | **no probe written yet** |
 | H4 | A listed Terminal-Bench entry with three rows: learning off, frozen library, consensus | blocked on H1 |
