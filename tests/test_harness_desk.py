@@ -129,7 +129,8 @@ def test_conversation_permission_changes_and_automatic_learning(client, desk, re
                 json={"id": ask["id"], "decision": "allow"})
     snap = wait(client, cid, idle)
     types = [e["type"] for e in snap["events"]]
-    assert types[:2] == ["info", "user"] and "text" in types and "tool_call" in types
+    assert types[:3] == ["info", "verify_ask", "user"] and "text" in types
+    assert "tool_call" in types
     assert (repo / "a.txt").read_text() == "two\n"
     assert "".join(e["data"]["text"] for e in snap["events"]
                    if e["type"] == "text").startswith("done **now**")
@@ -243,3 +244,42 @@ def test_kaos_agent_is_first_and_available_when_a_model_is_found(client, desk, m
     assert p["model"] == "claude:opus"
     # an alias saved by an earlier version shows as the pinned model it meant
     assert client.get("/api/desk/state").json()["prefs"]["model"] == "claude:claude-opus-5-5"
+
+
+def test_the_app_asks_once_how_to_score_a_project(client, desk, repo):
+    from kaos.harness import autopilot
+    (repo / "pytest.ini").write_text("[pytest]\n")
+    client.post("/api/desk/prefs", json={"agent": "fake", "mode": "auto"})
+    cid = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "hi"}).json()["id"]
+    snap = wait(client, cid, idle)
+    ask = next(e for e in snap["events"] if e["type"] == "verify_ask")["data"]
+    assert ask == {"suggested": "python -m pytest -q"}
+    assert snap["info"]["verify"] is None                       # a guess scores nothing
+    url = f"/api/desk/conversations/{cid}/scoring"
+    assert client.post(url, json={}).status_code == 400
+    assert client.post(url, json={"command": PASS}).json()["verify"] == PASS
+    scope = desk.conversations[cid].session.scope
+    assert autopilot.known_verify(desk.afs, scope) == PASS
+    # finishing now scores the conversation with nobody running anything
+    done = client.post(f"/api/desk/conversations/{cid}/finish", json={}).json()
+    assert done["outcome"] == "pass"
+    # the next conversation in the project is not asked again
+    cid2 = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "x"}).json()["id"]
+    snap = wait(client, cid2, idle)
+    assert not any(e["type"] == "verify_ask" for e in snap["events"])
+    assert snap["info"]["verify"] == PASS
+    L = client.get("/api/desk/learning", params={"cwd": str(repo)}).json()
+    assert L["procedures"] == [] and L["verify"] == PASS
+
+
+def test_declining_to_score_is_remembered(client, desk, repo):
+    client.post("/api/desk/prefs", json={"agent": "fake", "mode": "auto"})
+    cid = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "hi"}).json()["id"]
+    snap = wait(client, cid, idle)
+    assert next(e for e in snap["events"] if e["type"] == "verify_ask")["data"] \
+        == {"suggested": None}
+    client.post(f"/api/desk/conversations/{cid}/scoring", json={"decline": True})
+    client.post(f"/api/desk/conversations/{cid}/finish", json={})
+    cid2 = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "x"}).json()["id"]
+    snap = wait(client, cid2, idle)
+    assert not any(e["type"] == "verify_ask" for e in snap["events"])

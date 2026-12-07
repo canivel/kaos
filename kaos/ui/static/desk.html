@@ -634,11 +634,23 @@ function handle(ev) {
     case 'plan': if ((d.entries || []).length) add(el('div', { class: 'cardx' }, el('h4', { text: 'Plan' }), el('ul', {}, d.entries.map(e => el('li', { text: (e.status === 'completed' ? '✓ ' : e.status === 'in_progress' ? '▸ ' : '') + (e.content || '') }))))); cur.text = null; break;
     case 'verify': add(el('div', { class: 'cardx ' + (d.passed ? 'pass' : 'fail') }, el('h4', { text: 'Tests ' + (d.passed ? 'passed' : 'failed') }), el('div', { class: 'cmd', text: '$ ' + d.command }), d.passed ? null : el('pre', { text: (d.output || '').slice(-1500), style: 'margin:8px 0 0;font:12px var(--mono);white-space:pre-wrap;color:var(--dim)' }))); break;
     case 'consensus': add(el('div', { class: 'cardx' }, el('h4', { text: 'Second opinion · ' + label(d.reviewer) }), el('div', { text: d.reason }), (d.issues || []).length ? el('ul', {}, d.issues.map(i => el('li', { text: String(i) }))) : null)); cur.text = null; break;
+    case 'verify_ask': {
+      const input = el('input', { type: 'text', value: d.suggested || '', placeholder: 'test command, e.g. pytest -q', spellcheck: 'false', style: 'flex:1;min-width:160px;background:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:6px 9px;font:12.5px var(--mono);outline:none' });
+      const row = el('div', { class: 'row', style: 'flex-wrap:wrap' });
+      const answer = (body) => api('conversations/' + cur.id + '/scoring', body).catch((e) => add(el('div', { class: 'note err', text: e.message })));
+      row.append(input, el('button', { class: 'btn primary', text: d.suggested ? 'Use it' : 'Save', onclick: () => answer({ command: input.value }) }), el('button', { class: 'btn', text: 'Don’t score this project', onclick: () => answer({ decline: true }) }));
+      cur.scoreCard = add(el('div', { class: 'cardx learn' }, el('h4', { text: 'How should KAOS check its work here?' }),
+        el('div', { text: (d.suggested ? 'This looks like the project’s test command. ' : 'KAOS could not tell how this project runs its tests. ') + 'Once you confirm it, KAOS runs it after each conversation that changes files. That result is how it learns which lessons help. Asked once per project.' }), row));
+      break; }
+    case 'verify_set': {
+      if (cur.scoreCard) { cur.scoreCard.querySelector('.row').replaceChildren(el('span', { class: 'note', style: 'margin:0', text: d.command ? 'scoring with: ' + d.command : 'this project will not be scored; nothing learned here can be tested' })); cur.scoreCard = null; }
+      if (d.command && cur.info) cur.info.verify = d.command;
+      break; }
     case 'learning_start': cur.learnNote = add(el('div', { class: 'note', text: 'kaos is reviewing this conversation for things worth remembering…' })); break;
     case 'learning': {
       if (cur.learnNote) { cur.learnNote.remove(); cur.learnNote = null; }
       const items = [];
-      for (const c of d.cards || []) if (c.kind !== 'event') items.push(el('li', {}, el('span', { class: 'tag', text: c.kind === 'fact' ? 'fact' : c.kind }), (c.subject && c.kind === 'fact' ? c.subject + ': ' : '') + c.text + (c.status === 'pending' ? ' (waiting for you in the Learning tab)' : '')));
+      for (const c of d.cards || []) if (c.kind !== 'event') items.push(el('li', {}, el('span', { class: 'tag', text: c.kind === 'fact' ? 'fact' : c.kind === 'procedure' ? 'skill' : c.kind }), (c.subject && (c.kind === 'fact' || c.kind === 'procedure') ? c.subject + ': ' : '') + c.text + (c.status === 'pending' ? ' (waiting for you in the Learning tab)' : '')));
       for (const c of d.learned || []) items.push(el('li', {}, el('span', { class: 'tag', text: 'repeated failure' }), c.text));
       for (const c of d.retired || []) items.push(el('li', {}, el('span', { class: 'tag', text: 'retired' }), c.text + ' — ' + c.reason));
       if (items.length) add(el('div', { class: 'cardx learn' }, el('h4', { text: d.mode === 'review' ? 'KAOS proposes to remember' : 'KAOS learned from this conversation' }), el('ul', {}, items)));
@@ -744,11 +756,12 @@ async function drawPane() {
       for (const e of L.pending) kids.push(el('div', { class: 'lesson' }, el('div', { text: e.text }), el('div', { class: 'meta' },
         el('button', { class: 'link', style: 'margin-left:0', text: 'use it', onclick: () => setStatus(e.entry_id, 'active') }), el('button', { class: 'link', style: 'margin-left:0', text: 'discard', onclick: () => setStatus(e.entry_id, 'rejected') }))));
     }
-    kids.push(el('h3', { text: 'In use · ' + (L.lessons.length + L.facts.length) }));
-    if (!L.lessons.length && !L.facts.length) kids.push(el('div', { class: 'empty', text: 'Nothing learned for this folder yet. It fills in as you work.' }));
-    for (const e of L.lessons.concat(L.facts)) kids.push(el('div', { class: 'lesson' },
-      el('div', { text: (e.subject && e.kind === 'fact' ? e.subject + ': ' : '') + e.text }),
-      el('div', { class: 'meta' }, el('span', { text: e.kind === 'fact' ? 'fact' : 'lesson' }),
+    const procs = L.procedures || [];
+    kids.push(el('h3', { text: 'In use · ' + (L.lessons.length + L.facts.length + procs.length) }));
+    if (!L.lessons.length && !L.facts.length && !procs.length) kids.push(el('div', { class: 'empty', text: 'Nothing learned for this folder yet. It fills in as you work.' }));
+    for (const e of L.lessons.concat(procs, L.facts)) kids.push(el('div', { class: 'lesson' },
+      el('div', { style: e.kind === 'procedure' ? 'white-space:pre-wrap' : null, text: (e.subject && e.kind !== 'lesson' ? e.subject + ': ' : '') + e.text }),
+      el('div', { class: 'meta' }, el('span', { text: e.kind === 'fact' ? 'fact' : e.kind === 'procedure' ? 'skill' : 'lesson' }),
         e.uses ? el('span', { text: 'passed ' + e.wins + '/' + e.uses + ' scored uses' }) : el('span', { text: 'not scored yet' }),
         e.credit_n ? el('span', { text: 'measured ' + (e.credit > 0 ? '+' : '') + e.credit.toFixed(2) }) : null,
         el('button', { class: 'link', text: 'remove', onclick: () => setStatus(e.entry_id, 'rejected') }))));

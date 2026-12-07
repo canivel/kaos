@@ -565,7 +565,7 @@ class Session:
         self._skills_checked = True
         try:
             from kaos.harness.plasticity import find_skills, render_skills
-            cards = find_skills(self.afs.conn, task)
+            cards = find_skills(self.afs.conn, task, scope=self.scope)
         except Exception:  # noqa: BLE001 — skills are an extra, never a blocker
             return
         if not cards:

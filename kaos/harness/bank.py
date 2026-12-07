@@ -30,7 +30,7 @@ from typing import Any
 from kaos._ids import new_ulid
 
 LAYERS = ("state", "history", "record")
-KINDS = ("fact", "lesson", "event", "observation")
+KINDS = ("fact", "lesson", "event", "observation", "procedure")
 OPERATIONS = ("ADD", "UPDATE", "DELETE", "NOOP", "STATUS")
 STATUSES = ("pending", "active", "rejected", "superseded", "deleted")
 MAX_TEXT = 2000
@@ -400,7 +400,8 @@ class MemoryBank:
             lessons = self.lessons(scope)
             state = self.entries(scope, layer="state", kind="fact")
             relevant = [e for e in self.search(scope, query, limit=6)
-                        if e["kind"] != "lesson" and e["layer"] != "state"] if query else []
+                        if e["kind"] not in ("lesson", "procedure")
+                        and e["layer"] != "state"] if query else []
         else:
             lessons = [e for e in entries if e["kind"] == "lesson"]
             state = [e for e in entries if e["layer"] == "state" and e["kind"] == "fact"]

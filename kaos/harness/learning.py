@@ -52,12 +52,23 @@ would have to rediscover (how to run tests, where something lives, a required \
 tool version). Give each a short "subject".
 - "history": at most one line describing what changed in the repository \
 during this session, if anything changed.
-
+{procedure_ask}
 Reply with ONLY a JSON object, no prose and no code fence:
 {{"lessons": [{{"text": "...", "evidence": "what happened in this session"}}],
   "state": [{{"subject": "...", "text": "..."}}],
-  "history": [{{"text": "..."}}]}}
+  "history": [{{"text": "..."}}]{procedure_shape}}}
 Use empty lists when there is nothing worth keeping."""
+
+PROCEDURE_ASK = """\
+- "procedure": at most one reusable procedure, and ONLY if this session \
+finished a multi-step job that will plausibly be asked for again in this \
+repository (cutting a release, adding a migration, adding an endpoint the way \
+this codebase does it). Give "name" (three to six words), "when" (one \
+sentence saying when to use it) and "steps" (the steps that worked, as a short \
+numbered list under 500 characters, commands exact). Most sessions have none.
+"""
+PROCEDURE_SHAPE = ',\n  "procedure": [{"name": "...", "when": "...", "steps": "1. ..."}]'
+MAX_PROCEDURE_CHARS = 700
 
 
 # How much memory one conversation is handed. Fixed here, outside anything the
@@ -95,7 +106,7 @@ def select_memory(bank: MemoryBank, scope: str, query: str = "", *,
     state = bank.entries(scope, layer="state", kind="fact")
     out = {"total_lessons": len(lessons), "total_facts": len(state), "ranked": False}
     matches = bank.search(scope, query, limit=60) if query else []
-    out["related"] = [e for e in matches if e["kind"] != "lesson"
+    out["related"] = [e for e in matches if e["kind"] not in ("lesson", "procedure")
                       and e["layer"] != "state"][:MAX_CONTEXT_RELATED]
 
     if len(state) > MAX_CONTEXT_FACTS:
@@ -253,7 +264,7 @@ def parse_reflection(text: str) -> dict:
 
 def store_reflection(bank: MemoryBank, scope: str, session_id: str, reflection: dict,
                      cited: list[int], auto_accept: bool = False,
-                     max_lessons: int = MAX_LESSONS) -> list[dict]:
+                     max_lessons: int = MAX_LESSONS, procedures: int = 0) -> list[dict]:
     """Turn a parsed reflection into validated bank operations.
     Returns one card per proposal: {entry_id, layer, kind, text, accepted, reason}."""
     status = "active" if auto_accept else "pending"
@@ -274,6 +285,23 @@ def store_reflection(bank: MemoryBank, scope: str, session_id: str, reflection: 
             "subject": (item.get("evidence") or "")[:300] if isinstance(item, dict) else "",
             "status": status, "source_events": cited}, session_id)
         card(res, "record", "lesson", text)
+
+    raw = reflection.get("procedure") or []
+    for item in (raw if isinstance(raw, list) else [raw])[:max(0, procedures)]:
+        if not isinstance(item, dict):
+            continue
+        name = " ".join(str(item.get("name") or "").split())[:80]
+        when = " ".join(str(item.get("when") or "").split())[:300]
+        steps = str(item.get("steps") or "").strip()[:MAX_PROCEDURE_CHARS]
+        if not (name and when and steps):
+            continue
+        if any(e["subject"].lower() == name.lower()
+               for e in bank.entries(scope, kind="procedure", status=("active", "pending"))):
+            continue                     # already known by that name
+        res = bank.apply(scope, {
+            "operation": "ADD", "layer": "record", "kind": "procedure", "subject": name,
+            "text": f"{when}\n{steps}", "status": status, "source_events": cited}, session_id)
+        card(res, "record", "procedure", when, name)
 
     for item in (reflection.get("state") or [])[:6]:
         if not isinstance(item, dict) or not (item.get("text") or "").strip():
@@ -307,7 +335,8 @@ def store_reflection(bank: MemoryBank, scope: str, session_id: str, reflection: 
 
 
 async def reflect(session: "Session", auto_accept: bool = False,
-                  max_lessons: int = MAX_LESSONS, bar: str = DEFAULT_BAR) -> list[dict]:
+                  max_lessons: int = MAX_LESSONS, bar: str = DEFAULT_BAR,
+                  procedures: int = 0) -> list[dict]:
     """Ask the session's own agent what it learned; store the proposals.
     Returns the proposal cards (empty when learning is off or nothing was
     proposed). Never raises — a failed reflection must not fail the session."""
@@ -319,7 +348,10 @@ async def reflect(session: "Session", auto_accept: bool = False,
     session.permissions = Permissions("readonly")
     try:
         result = await session.prompt(
-            REFLECTION_PROMPT.format(report=report, max_lessons=max_lessons, bar=bar),
+            REFLECTION_PROMPT.format(
+                report=report, max_lessons=max_lessons, bar=bar,
+                procedure_ask=PROCEDURE_ASK if procedures else "",
+                procedure_shape=PROCEDURE_SHAPE if procedures else ""),
             internal=True)
     except Exception:  # noqa: BLE001
         return []
@@ -336,7 +368,7 @@ async def reflect(session: "Session", auto_accept: bool = False,
     if not reflection:
         return []
     cards = store_reflection(session.bank, session.scope, session.agent_id,
-                             reflection, cited, auto_accept, max_lessons)
+                             reflection, cited, auto_accept, max_lessons, procedures)
     offered = [x for x in (reflection.get("lessons") or [])
                if (x.get("text") if isinstance(x, dict) else x)]
     session._journal("reflection", {"proposals": len(cards), "budget": max_lessons,

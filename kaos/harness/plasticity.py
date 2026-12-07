@@ -39,7 +39,8 @@ from kaos.harness.bank import MemoryBank
 if TYPE_CHECKING:
     from kaos.harness.session import Session
 
-LESSON_TAG = "harness-lesson"
+LESSON_TAG = "harness-lesson"          # a lesson's mirror: measured and ranked, never shown
+PROCEDURE_TAG = "harness-procedure"    # a learned procedure: a real skill, shown when it fits
 MAX_SKILLS = 3
 MAX_SKILL_CHARS = 600
 _BANK_REASON = "bank:"
@@ -76,17 +77,19 @@ def _keep_factory(conn: sqlite3.Connection):
 # ── 1. skills → session ─────────────────────────────────────────────
 
 
-def find_skills(conn: sqlite3.Connection, query: str, limit: int = MAX_SKILLS) -> list[dict]:
+def find_skills(conn: sqlite3.Connection, query: str, limit: int = MAX_SKILLS,
+                scope: str | None = None) -> list[dict]:
     """Library skills relevant to ``query``, best first by the plasticity
-    ranker (relevance × success record × recency). Mirrored lessons and
-    deprecated skills are left out. Never raises."""
+    ranker (relevance × success record × recency). Mirrored lessons,
+    deprecated skills and procedures learned in a *different* repository are
+    left out. Never raises."""
     fts = _fts_query(query)
     if not fts:
         return []
     from kaos.skills import SkillStore
     restore = _keep_factory(conn)
     try:
-        hits = SkillStore(conn).search(fts, limit=limit * 3, rank="weighted")
+        hits = SkillStore(conn).search(fts, limit=limit * 8, rank="weighted")
     except sqlite3.Error:
         return []
     finally:
@@ -94,6 +97,9 @@ def find_skills(conn: sqlite3.Connection, query: str, limit: int = MAX_SKILLS) -
     out = []
     for s in hits:
         if LESSON_TAG in s.tags:
+            continue
+        home = next((t[6:] for t in s.tags if isinstance(t, str) and t.startswith("scope:")), None)
+        if home is not None and home != scope:
             continue
         out.append({"skill_id": s.skill_id, "name": s.name, "description": s.description,
                     "template": s.template, "uses": s.use_count, "wins": s.success_count})
@@ -155,7 +161,8 @@ def _mirrors(conn: sqlite3.Connection) -> dict[str, dict]:
     try:
         rows = conn.execute(
             "SELECT skill_id, tags, COALESCE(deprecated, 0), deprecated_reason "
-            "FROM agent_skills WHERE tags LIKE ?", (f'%"{LESSON_TAG}"%',)).fetchall()
+            "FROM agent_skills WHERE tags LIKE ? OR tags LIKE ?",
+            (f'%"{LESSON_TAG}"%', f'%"{PROCEDURE_TAG}"%')).fetchall()
     except sqlite3.Error:
         return {}
     out: dict[str, dict] = {}
@@ -175,6 +182,8 @@ def sync_lessons(conn: sqlite3.Connection, scope: str | None = None) -> dict:
 
     - an active lesson with no mirror gets one (tagged, never shown to
       sessions through the skill path);
+    - an active procedure becomes a real skill, tagged with its repository,
+      that sessions there are shown when it matches the task;
     - a lesson that is no longer active has its mirror deprecated;
     - a lesson accepted again has a bank-deprecated mirror restored. A mirror
       the dream cycle pruned is left pruned — see ``dream_proposals``.
@@ -183,7 +192,8 @@ def sync_lessons(conn: sqlite3.Connection, scope: str | None = None) -> dict:
     bank = MemoryBank(conn)
     try:
         mirrors = _mirrors(conn)
-        lessons = bank.entries(scope, kind="lesson", status=None, limit=5000)
+        lessons = bank.entries(scope, kind="lesson", status=None, limit=5000) \
+            + bank.entries(scope, kind="procedure", status=None, limit=5000)
         for e in lessons:
             m = mirrors.get(e["entry_id"])
             active = e["status"] == "active"
@@ -193,13 +203,19 @@ def sync_lessons(conn: sqlite3.Connection, scope: str | None = None) -> dict:
                                         (src,)).fetchone() is None:
                     src = None
                 text = e["text"].strip()
+                if e["kind"] == "procedure":
+                    when, _, steps = text.partition("\n")
+                    slug = re.sub(r"[^a-z0-9]+", "_", e["subject"].lower()).strip("_")[:40]
+                    name, desc, body, tag = (f"{slug or 'procedure'}_{e['entry_id'][-4:].lower()}",
+                                             when, steps or when, PROCEDURE_TAG)
+                else:
+                    name, desc, body, tag = (f"lesson_{e['entry_id'][-8:].lower()}", text,
+                                             text, LESSON_TAG)
                 conn.execute(
                     "INSERT INTO agent_skills (name, description, template, tags, "
                     "source_agent_id) VALUES (?,?,?,?,?)",
-                    (f"lesson_{e['entry_id'][-8:].lower()}", text[:300],
-                     text.replace("{", "{{").replace("}", "}}"),
-                     json.dumps([LESSON_TAG, f"bank:{e['entry_id']}",
-                                 f"scope:{e['scope']}"]), src))
+                    (name, desc[:300], body.replace("{", "{{").replace("}", "}}"),
+                     json.dumps([tag, f"bank:{e['entry_id']}", f"scope:{e['scope']}"]), src))
                 counts["created"] += 1
             elif not active and m and not m["deprecated"]:
                 conn.execute(
@@ -248,6 +264,19 @@ def record_session_outcome(session: "Session") -> int:
     finally:
         restore()
     return n
+
+
+def procedures(conn: sqlite3.Connection, scope: str) -> list[dict]:
+    """Active procedures for a repository, with the record of the skill each
+    one became (``uses``/``wins`` count sessions that were shown it)."""
+    out = MemoryBank(conn).entries(scope, kind="procedure")
+    mirrors = _mirrors(conn)
+    for e in out:
+        m = mirrors.get(e["entry_id"])
+        row = conn.execute("SELECT use_count, success_count FROM agent_skills WHERE skill_id = ?",
+                           (m["skill_id"],)).fetchone() if m else None
+        e["uses"], e["wins"] = (row[0] or 0, row[1] or 0) if row else (0, 0)
+    return out
 
 
 # ── 3. dream → bank ─────────────────────────────────────────────────
@@ -326,7 +355,7 @@ def dream_proposals(afs, scope: str, *, apply: bool = False, min_sessions: int =
 
     review: list[dict] = []
     mirrors = _mirrors(conn)
-    for e in bank.lessons(scope):
+    for e in bank.lessons(scope) + procedures(conn, scope):
         m = mirrors.get(e["entry_id"])
         why = None
         if m and m["deprecated"] and not m["reason"].startswith(_BANK_REASON):

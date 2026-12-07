@@ -29,6 +29,13 @@ coding agent" position of the v0.11 roadmap.
 - **KAOS Desk has its own look**: ink surfaces, mono labels, a lime accent for action and
   violet for memory, a split onboarding with a step rail, a terminal-style composer and a
   status bar.
+- **KAOS asks once how to score a project.** With no test command known, the app shows its
+  guess from the project's files (make, npm/pnpm/yarn/bun, pytest, cargo, go) for you to
+  accept, replace or decline; the answer is stored per project (`~/.kaos/projects.json`). A
+  guess never scores anything until confirmed. Terminal clients show it as a `/verify` hint.
+- **Procedures.** A conversation whose tests passed can leave one reusable procedure, which
+  becomes a project-scoped skill shown to later conversations when it fits, scored by their
+  outcomes, and retired when it keeps failing. Not at `conservative` depth. Unproven: gate H5.
 - **Memory is chosen for the task.** Past six lessons, a conversation is handed the ones that
   match its first message (plasticity ranker over the lessons' mirror skills), then the best
   proven ones, plus two new ones on trial; facts likewise (limit twelve), plus up to four

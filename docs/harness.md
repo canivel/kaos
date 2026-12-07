@@ -174,6 +174,42 @@ Learning runs by itself (`kaos/harness/autopilot.py`). When a session ends:
 Every step is a logged operation with a reason, shown in the app's Learning
 tab and in `kaos lessons`, and any of it can be overruled.
 
+### How work is scored
+
+Everything in the loop rests on one signal: did the project's tests pass after
+a conversation changed files. KAOS needs the test command for that, and takes
+it only from a person:
+
+1. `harness.verify` in `kaos.yaml`, else
+2. the command you confirmed for the project, else
+3. the last one you ran there yourself (`/verify`, or "run tests" in the app).
+
+The first time you work in a project with none of these, the app shows one
+card: its guess from the project's files (`make test`, `npm test`,
+`uv run python -m pytest -q`, `cargo test`, `go test ./...`), which you can
+accept, replace, or decline. It is asked once per project and stored in
+`~/.kaos/projects.json`. A guess alone never scores anything, because it comes
+from files an agent can edit. In the terminal clients the same guess is shown
+as a hint to run `/verify <command>` once.
+
+If you decline, the project is not scored and nothing learned there can be
+tested, kept on evidence, or retired.
+
+### Procedures: successful work becomes a skill
+
+When a conversation's tests pass, the review turn may also keep **one
+procedure**: a named, multi-step job likely to be asked for again (name, when
+to use it, the steps that worked). It is a logged memory entry like any other
+(held as `pending` in review mode), and once active it becomes a skill in the
+library, tagged with its project.
+
+Later conversations in that project are shown it when it matches the task,
+ranked with the other skills, and each scored conversation that was shown it
+adds to its record. The dream cycle prunes a skill that keeps failing, and the
+loop then retires the entry. Procedures are not learned at the `conservative`
+depth, never from a conversation that failed or was not scored, and never
+shown in another project. Whether they help is unmeasured (gate H5).
+
 ### What a conversation is handed
 
 Memory is chosen for the task, not dumped. When you send the first message,

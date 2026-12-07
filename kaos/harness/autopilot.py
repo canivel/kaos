@@ -71,12 +71,97 @@ def settings(config: dict | None) -> dict:
 # ── verification that needs nobody ──────────────────────────────────
 
 
+def detect_verify(root: str | Path) -> str | None:
+    """A guess at how this project runs its tests, from its own files. Only
+    ever a *suggestion*: nothing is scored with it until a person confirms it
+    (``set_project_verify``), because these are files an agent can edit."""
+    root = Path(root)
+
+    def text(name: str) -> str:
+        try:
+            p = root / name
+            return p.read_text(errors="replace") if p.stat().st_size < 1_000_000 else ""
+        except OSError:
+            return ""
+
+    def has(*names: str) -> bool:
+        return any((root / n).exists() for n in names)
+
+    import re
+    if re.search(r"^test\s*:", text("Makefile"), flags=re.M):
+        return "make test"
+    try:
+        script = (json.loads(text("package.json") or "{}").get("scripts") or {}).get("test")
+    except (json.JSONDecodeError, AttributeError):
+        script = None
+    if isinstance(script, str) and script.strip() and "no test specified" not in script:
+        return ("pnpm test" if has("pnpm-lock.yaml") else "yarn test" if has("yarn.lock")
+                else "bun run test" if has("bun.lockb", "bun.lock") else "npm test")
+    pyproject = text("pyproject.toml")
+    if has("pytest.ini", "tox.ini", "conftest.py") or "pytest" in pyproject \
+            or (has("pyproject.toml", "setup.py", "setup.cfg") and has("tests", "test")):
+        return ("uv run python -m pytest -q" if has("uv.lock")
+                else "poetry run pytest -q" if has("poetry.lock") else "python -m pytest -q")
+    if has("Cargo.toml"):
+        return "cargo test"
+    if has("go.mod"):
+        return "go test ./..."
+    return None
+
+
+def _projects_path() -> Path:
+    return _home() / "projects.json"
+
+
+def project_verify(scope: str) -> dict:
+    """What a person decided about scoring this project:
+    ``{"command": str|None, "declined": bool}`` (both empty when never asked)."""
+    try:
+        data = json.loads(_projects_path().read_text())
+        entry = data.get(scope) if isinstance(data, dict) else None
+    except (OSError, json.JSONDecodeError):
+        entry = None
+    entry = entry if isinstance(entry, dict) else {}
+    return {"command": entry.get("verify") or None, "declined": bool(entry.get("declined"))}
+
+
+def set_project_verify(scope: str, command: str | None = None, *, declined: bool = False) -> dict:
+    """A person confirms the test command for a project, or says not to score it."""
+    command = (command or "").strip() or None
+    if command and (len(command) > 300 or "\n" in command):
+        raise ValueError("the test command must be one line of at most 300 characters")
+    try:
+        data = json.loads(_projects_path().read_text())
+        data = data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        data = {}
+    data[scope] = {"verify": command, "declined": bool(declined) and not command, "at": _now()}
+    path = _projects_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2))
+    return project_verify(scope)
+
+
+def verify_question(afs, scope: str, root: str | Path, config: dict | None = None) -> dict | None:
+    """The one-time question for a project nobody has decided about yet:
+    ``{"suggested": command|None}``, or None when there is nothing to ask."""
+    if known_verify(afs, scope, config) or project_verify(scope)["declined"]:
+        return None
+    return {"suggested": detect_verify(root)}
+
+
 def known_verify(afs, scope: str, config: dict | None = None) -> str | None:
     """The test command for this repository: ``harness.verify`` from config,
-    else the last one a person ran here. Never taken from agent output."""
+    else the one a person confirmed for the project, else the last one a
+    person ran here. Never taken from agent output or from a guess."""
     cmd = settings(config)["verify"]
     if cmd:
         return str(cmd)
+    chosen = project_verify(scope)
+    if chosen["command"]:
+        return chosen["command"]
+    if chosen["declined"]:
+        return None
     row = afs.conn.execute(
         "SELECT e.payload FROM events e JOIN harness_sessions h ON h.session_id = e.agent_id "
         "WHERE h.scope = ? AND e.event_type = 'verify' ORDER BY e.event_id DESC LIMIT 1",
@@ -120,9 +205,12 @@ async def wrap_up(session: "Session", config: dict | None = None,
     from kaos.harness.learning import reflect
     budget = load_budget(config)
     try:
-        out["cards"] = await reflect(session, auto_accept=mode == "auto",
-                                     max_lessons=budget["lessons_per_session"],
-                                     bar=LEVELS[budget["depth"]]["bar"])
+        level = LEVELS[budget["depth"]]
+        out["cards"] = await reflect(
+            session, auto_accept=mode == "auto", max_lessons=budget["lessons_per_session"],
+            bar=level["bar"],
+            # a procedure is only worth keeping from work that was shown to hold up
+            procedures=level["procedures"] if session.outcome == "pass" else 0)
     except Exception:  # noqa: BLE001
         out["cards"] = []
     session._wrapped_at = session.turns
@@ -158,8 +246,7 @@ def cycle(afs, scope: str, mode: str = "auto") -> dict:
                                  "status": "rejected", "reason": card["reason"]}, AUTOPILOT)
         if res.accepted:
             out["retired"].append(card)
-    if out["retired"]:
-        sync_lessons(afs.conn, scope)
+    sync_lessons(afs.conn, scope)          # new procedures become skills; retired ones stop
     try:
         out["budget_proposal"] = tune(afs)
     except Exception:  # noqa: BLE001
@@ -212,26 +299,26 @@ def activity(afs, scope: str, limit: int = 40) -> list[dict]:
 
 LEVELS: dict[str, dict] = {
     "conservative": {
-        "label": "Conservative", "cost": 1, "ceiling": 2, "replays_per_day": 0,
+        "label": "Conservative", "cost": 1, "ceiling": 2, "replays_per_day": 0, "procedures": 0,
         "summary": "Only mistakes that cost real time. No background replays.",
         "bar": "Keep a lesson only for a mistake that actually cost time in this session "
                "and would certainly happen again. When in doubt, keep nothing."},
     "medium": {
-        "label": "Medium", "cost": 2, "ceiling": 3, "replays_per_day": 1,
+        "label": "Medium", "cost": 2, "ceiling": 3, "replays_per_day": 1, "procedures": 1,
         "summary": "Mistakes and near-misses. One task a day replayed to test a lesson.",
         "bar": "Keep a lesson for a mistake you actually made or nearly made here."},
     "high": {
-        "label": "High", "cost": 3, "ceiling": 5, "replays_per_day": 2,
+        "label": "High", "cost": 3, "ceiling": 5, "replays_per_day": 2, "procedures": 1,
         "summary": "Also conventions the agent had to discover. Two replays a day.",
         "bar": "Keep a lesson for a mistake you made or nearly made here, and for any "
                "non-obvious convention of this repository you had to discover the hard way."},
     "ultra": {
-        "label": "Ultra", "cost": 4, "ceiling": 8, "replays_per_day": 4,
+        "label": "Ultra", "cost": 4, "ceiling": 8, "replays_per_day": 4, "procedures": 1,
         "summary": "Also shortcuts that would have made the work faster. Four replays a day.",
         "bar": "Keep a lesson for every mistake, near-miss, non-obvious convention and "
                "shortcut that would have made this session faster or safer."},
     "genius": {
-        "label": "Genius", "cost": 5, "ceiling": 12, "replays_per_day": 8,
+        "label": "Genius", "cost": 5, "ceiling": 12, "replays_per_day": 8, "procedures": 1,
         "summary": "Everything a newcomer to the project would want. Eight replays a day.",
         "bar": "Keep everything about this repository that a capable newcomer would want to "
                "be told before starting: mistakes, near-misses, conventions, shortcuts and "

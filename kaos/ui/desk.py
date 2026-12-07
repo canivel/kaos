@@ -256,6 +256,11 @@ class Desk:
         session.permissions = Permissions(prefs["mode"], ask=conv.ask)
         await session.start()
         conv.verify_cmd = autopilot.known_verify(self.afs, session.scope, self.config)
+        if session.learning and not resume:
+            # once per project: how should KAOS score its own work here?
+            ask = autopilot.verify_question(self.afs, session.scope, ws.root, self.config)
+            if ask is not None:
+                conv.emit("verify_ask", ask)
         if session.transcript:
             conv.title = session.transcript[0].get("text", "")[:80]
             for m in session.transcript:
@@ -320,6 +325,9 @@ class Desk:
         conv.busy = True
         try:
             conv.verify_cmd = cmd
+            if command:                  # a person typed it: that settles the project's command
+                autopilot.set_project_verify(conv.session.scope, cmd)
+                conv.emit("verify_set", {"command": cmd})
             passed = await asyncio.to_thread(conv.session.verify, cmd)
             out = {"command": cmd, "passed": passed,
                    "output": conv.session.last_verify_output[-4000:]}
@@ -329,6 +337,17 @@ class Desk:
             conv.busy = False
             conv.last_active = time.time()
             conv.emit("idle", {"info": conv.info()})
+
+    def scoring(self, conv: Conversation, command: str | None, decline: bool) -> dict:
+        """A person answers the one-time question: score this project's work
+        with this command, or do not score it."""
+        if not decline and not (command or "").strip():
+            raise ValueError("type the test command, or choose not to score this project")
+        chosen = autopilot.set_project_verify(conv.session.scope, None if decline else command,
+                                              declined=decline)
+        conv.verify_cmd = chosen["command"]
+        conv.emit("verify_set", chosen)
+        return chosen
 
     # ── learning, by itself ──────────────────────────────────────────
 
@@ -461,6 +480,7 @@ class Desk:
                 "feed": autopilot.activity(self.afs, scope),
                 "lessons": bank.lessons(scope),
                 "facts": bank.entries(scope, layer="state", kind="fact"),
+                "procedures": _procedures(self.afs, scope),
                 "pending": bank.entries(scope, status="pending"),
                 "summary": curve["summary"],
                 "sessions": [{"outcome": s["outcome"], "applied": s["applied"],
@@ -468,6 +488,11 @@ class Desk:
                 "verify": autopilot.known_verify(self.afs, scope, self.config),
                 "budget": autopilot.load_budget(self.config),
                 "evidence": autopilot.budget_evidence(self.afs)}
+
+
+def _procedures(afs, scope: str) -> list[dict]:
+    from kaos.harness.plasticity import procedures
+    return procedures(afs.conn, scope)
 
 
 # ── HTTP ────────────────────────────────────────────────────────────
@@ -661,6 +686,8 @@ async def api_action(request: Request) -> JSONResponse:
                                else "nothing to undo"})
         elif action == "verify":
             return JSONResponse(await d.verify(conv, body.get("command")))
+        elif action == "scoring":
+            d.scoring(conv, body.get("command"), bool(body.get("decline")))
         elif action == "finish":
             await d.finish(conv)
         else:

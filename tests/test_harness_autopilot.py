@@ -366,3 +366,126 @@ def test_never_below_one_or_above_the_cap(afs):
     time_travel["history"] = []                        # count the seeded lessons
     autopilot._write_budget(time_travel)
     assert autopilot.tune(afs) is None
+
+
+# ── scoring without a person typing a command every time ────────────
+
+
+def test_test_command_is_guessed_from_the_project(tmp_path):
+    def project(**files):
+        root = tmp_path / f"p{len(list(tmp_path.iterdir()))}"
+        root.mkdir()
+        for name, text in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text)
+        return root
+    assert autopilot.detect_verify(project(**{"README.md": "hi"})) is None
+    assert autopilot.detect_verify(project(Makefile="build:\n\tx\ntest:\n\tpytest\n")) \
+        == "make test"
+    assert autopilot.detect_verify(project(**{
+        "package.json": '{"scripts": {"test": "vitest run"}}', "pnpm-lock.yaml": ""})) \
+        == "pnpm test"
+    assert autopilot.detect_verify(project(**{
+        "package.json": '{"scripts": {"test": "echo \\"Error: no test specified\\""}}'})) is None
+    assert autopilot.detect_verify(project(**{
+        "pyproject.toml": "[project]\nname='x'\n", "tests/test_a.py": "", "uv.lock": ""})) \
+        == "uv run python -m pytest -q"
+    assert autopilot.detect_verify(project(**{"pytest.ini": "[pytest]\n"})) \
+        == "python -m pytest -q"
+    assert autopilot.detect_verify(project(**{"Cargo.toml": ""})) == "cargo test"
+    assert autopilot.detect_verify(project(**{"go.mod": ""})) == "go test ./..."
+    assert autopilot.detect_verify(project(**{"package.json": "not json"})) is None
+
+
+def test_a_guess_scores_nothing_until_a_person_confirms_it(afs, repo):
+    (repo / "pytest.ini").write_text("[pytest]\n")
+    assert autopilot.known_verify(afs, "r") is None                     # a guess is not known
+    assert autopilot.verify_question(afs, "r", repo) == {"suggested": "python -m pytest -q"}
+    assert autopilot.set_project_verify("r", "  make check ")["command"] == "make check"
+    assert autopilot.known_verify(afs, "r") == "make check"
+    assert autopilot.verify_question(afs, "r", repo) is None            # asked once
+    assert autopilot.known_verify(afs, "other") is None                 # per project
+    assert autopilot.known_verify(afs, "r", {"harness": {"verify": "cfg"}}) == "cfg"
+    # declining is remembered too, and silences the question
+    assert autopilot.set_project_verify("r", declined=True) == {"command": None,
+                                                                "declined": True}
+    assert autopilot.known_verify(afs, "r") is None
+    assert autopilot.verify_question(afs, "r", repo) is None
+    with pytest.raises(ValueError):
+        autopilot.set_project_verify("r", "a\nb")
+
+
+# ── procedures: successful work becomes a skill ─────────────────────
+
+WITH_PROCEDURE = {"lessons": [], "state": [], "history": [], "procedure": [{
+    "name": "Add a database migration", "when": "Use when a table or column has to change.",
+    "steps": "1. alembic revision -m <name>\n2. edit db/versions/<file>\n3. alembic upgrade head"}]}
+
+
+async def learn_procedure(afs, repo, *, passed=True, depth=None, mode="auto"):
+    if depth:
+        autopilot.set_budget(depth)
+    s = session(afs, repo, FAKE_ACTIONS=[{"write": ["a.txt", "two\n"]}],
+                FAKE_REFLECTION=WITH_PROCEDURE)
+    await s.start()
+    await s.prompt("add a migration")
+    s.verify("true" if passed else "false")
+    cards = (await autopilot.wrap_up(s, {}, mode))["cards"]
+    await s.close()
+    autopilot.cycle(afs, s.scope, mode)
+    return s, cards
+
+
+async def test_a_passing_conversation_can_leave_a_procedure_that_later_ones_are_shown(afs, repo):
+    from kaos.harness.plasticity import PROCEDURE_TAG, find_skills, procedures
+    s, cards = await learn_procedure(afs, repo)
+    assert [(c["kind"], c["subject"], c["status"]) for c in cards] \
+        == [("procedure", "Add a database migration", "active")]
+    asked = [json.loads(r[0])["text"] for r in afs.conn.execute(
+        "SELECT payload FROM events WHERE event_type = 'user_prompt'").fetchall()][-1]
+    assert '"procedure"' in asked
+    found = find_skills(afs.conn, "write a database migration for users", scope=s.scope)
+    assert len(found) == 1 and "alembic upgrade head" in found[0]["template"]
+    assert find_skills(afs.conn, "write a database migration", scope="another-repo") == []
+    tags = json.loads(afs.conn.execute("SELECT tags FROM agent_skills WHERE skill_id = ?",
+                                       (found[0]["skill_id"],)).fetchone()[0])
+    assert PROCEDURE_TAG in tags and f"scope:{s.scope}" in tags
+    # it is not part of the memory block; it travels as a skill
+    from kaos.harness.learning import build_preface
+    assert "alembic" not in build_preface(MemoryBank(afs._get_conn), s.scope, "migration",
+                                          select=True)[0]
+
+    s2 = session(afs, repo, FAKE_ACTIONS=[{"say": "ok"}])
+    await s2.start()
+    await s2.prompt("add a database migration for orders")
+    assert s2.applied_skills == [found[0]["skill_id"]]
+    s2.verify("true")
+    await s2.close()
+    assert [(p["uses"], p["wins"]) for p in procedures(afs.conn, s.scope)] == [(1, 1)]
+
+    # the same name is not learned twice
+    _, again = await learn_procedure(afs, repo)
+    assert again == [] or all(c["kind"] != "procedure" for c in again)
+    # retiring it in the bank takes the skill away
+    bank = MemoryBank(afs._get_conn)
+    bank.set_status(s.scope, procedures(afs.conn, s.scope)[0]["entry_id"], "rejected")
+    autopilot.cycle(afs, s.scope, "auto")
+    assert find_skills(afs.conn, "write a database migration", scope=s.scope) == []
+
+
+async def test_no_procedure_from_unproven_work_or_at_the_lightest_depth(afs, repo):
+    from kaos.harness.plasticity import procedures
+    s, cards = await learn_procedure(afs, repo, passed=False)
+    assert cards == [] and procedures(afs.conn, s.scope) == []
+    s, cards = await learn_procedure(afs, repo, depth="conservative")
+    assert cards == [] and procedures(afs.conn, s.scope) == []
+
+
+async def test_review_mode_holds_a_procedure_until_accepted(afs, repo):
+    from kaos.harness.plasticity import find_skills
+    s, cards = await learn_procedure(afs, repo, mode="review")
+    assert cards[0]["status"] == "pending"
+    assert find_skills(afs.conn, "database migration", scope=s.scope) == []
+    MemoryBank(afs._get_conn).set_status(s.scope, cards[0]["entry_id"], "active")
+    autopilot.cycle(afs, s.scope, "review")
+    assert len(find_skills(afs.conn, "database migration", scope=s.scope)) == 1

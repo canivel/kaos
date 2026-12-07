@@ -252,6 +252,18 @@ class ChatApp(App[dict]):
                        "(see the panel, ctrl+b).[/dim]")
         elif not s.learning:
             banner += "\n[dim]Learning is off: this session is journaled and nothing more.[/dim]"
+        if s.learning and not s._resumed:
+            try:
+                from kaos.harness import autopilot
+                ask = autopilot.verify_question(self.afs, s.scope, s.workspace.root,
+                                                getattr(self, "config", None))
+            except Exception:  # noqa: BLE001
+                ask = None
+            if ask is not None:
+                banner += ("\n[yellow]KAOS cannot score its work here yet.[/yellow] [dim]Run the "
+                           "tests once with /verify "
+                           + escape(ask["suggested"] or "<your test command>")
+                           + " and it will use that command from then on.[/dim]")
         banner += "\n[dim]Type a task. / for commands · shift+tab changes the permission mode.[/dim]"
         self._note(banner)
         for m in s.transcript[-6:] if s._resumed else []:
