@@ -426,7 +426,9 @@ class Desk:
                 "summary": curve["summary"],
                 "sessions": [{"outcome": s["outcome"], "applied": s["applied"],
                               "rate": s["rolling_pass_rate"]} for s in curve["sessions"][-40:]],
-                "verify": autopilot.known_verify(self.afs, scope, self.config)}
+                "verify": autopilot.known_verify(self.afs, scope, self.config),
+                "budget": autopilot.load_budget(self.config),
+                "evidence": autopilot.budget_evidence(self.afs)}
 
 
 # ── HTTP ────────────────────────────────────────────────────────────
@@ -483,7 +485,26 @@ async def api_state(request: Request) -> JSONResponse:
         "agents": d.agents(), "prefs": d.prefs(), "recent": d.recent(),
         "home": str(Path.home()), "platform": sys.platform, "sandbox": detect_sandbox(),
         "native_window": d.window is not None, "db": d.afs.db_path,
-        "credit_per_day": autopilot.settings(d.config)["credit_per_day"]})
+        "credit_per_day": autopilot.settings(d.config)["credit_per_day"],
+        "budget": autopilot.load_budget(d.config)})
+
+
+async def api_budget(request: Request) -> JSONResponse:
+    """A person sets how many lessons a conversation may add, switches
+    suggestions on or off, or answers KAOS's pending suggestion."""
+    if (bad := _guard(request)):
+        return bad
+    d, body = _desk(request), await _body(request)
+    try:
+        if body.get("decision") in ("approve", "decline"):
+            autopilot.decide_proposal(body["decision"] == "approve")
+        n = body.get("lessons_per_session")
+        if n is not None or "tuning" in body:
+            autopilot.set_budget(int(n) if n is not None else None,
+                                 tuning=body.get("tuning") if "tuning" in body else None)
+    except (TypeError, ValueError) as e:
+        return _fail(e)
+    return JSONResponse(autopilot.load_budget(d.config))
 
 
 async def api_prefs(request: Request) -> JSONResponse:
@@ -663,6 +684,7 @@ def routes() -> list[Route]:
         Route("/desk", page),
         Route("/api/desk/state", api_state),
         Route("/api/desk/prefs", api_prefs, methods=["POST"]),
+        Route("/api/desk/budget", api_budget, methods=["POST"]),
         Route("/api/desk/pick-folder", api_pick_folder, methods=["POST"]),
         Route("/api/desk/learning", api_learning),
         Route("/api/desk/learning/entry", api_entry, methods=["POST"]),

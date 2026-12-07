@@ -85,6 +85,7 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 ## Harness rules
 - KAOS never reads, stores or brokers a subscription credential. Vendor agents run as their own processes over ACP.
 - Learning is automatic by default (`harness.learning: auto`, user decision 2026-12-07). Nothing is learned *invisibly*: every memory change is a logged bank op with source and reason, shown in the UI, and reversible. `review` mode holds proposals as `pending`.
+- The lessons-per-session budget is set by a person. `autopilot.tune` may only write a *proposal* (with its evidence) to `~/.kaos/learning.json`; `decide_proposal` (a person, via app or CLI) applies it. Do not let the loop apply its own tuning.
 - Unattended agent runs (background credit) only happen inside a working sandbox, within `harness.auto.credit_per_day`.
 - The learning loop must not be able to edit its evaluator, its read path (`MemoryBank.render`) or a verify command (auto-verify takes the command from config or from what a person ran, never from agent output).
 - Only `autopilot.cycle` adopts or retires bank entries automatically, and only in `auto` mode; `plasticity.dream_proposals` itself never does.

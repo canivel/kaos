@@ -147,7 +147,8 @@ def parse_reflection(text: str) -> dict:
 
 
 def store_reflection(bank: MemoryBank, scope: str, session_id: str, reflection: dict,
-                     cited: list[int], auto_accept: bool = False) -> list[dict]:
+                     cited: list[int], auto_accept: bool = False,
+                     max_lessons: int = MAX_LESSONS) -> list[dict]:
     """Turn a parsed reflection into validated bank operations.
     Returns one card per proposal: {entry_id, layer, kind, text, accepted, reason}."""
     status = "active" if auto_accept else "pending"
@@ -158,7 +159,7 @@ def store_reflection(bank: MemoryBank, scope: str, session_id: str, reflection: 
                       "subject": subject, "text": text, "accepted": res.accepted,
                       "reason": res.reason, "status": status if res.accepted else "rejected"})
 
-    for item in (reflection.get("lessons") or [])[:MAX_LESSONS]:
+    for item in (reflection.get("lessons") or [])[:max(0, max_lessons)]:
         text = (item.get("text") if isinstance(item, dict) else str(item)) or ""
         text = text.strip()
         if not text:
@@ -200,7 +201,8 @@ def store_reflection(bank: MemoryBank, scope: str, session_id: str, reflection: 
     return cards
 
 
-async def reflect(session: "Session", auto_accept: bool = False) -> list[dict]:
+async def reflect(session: "Session", auto_accept: bool = False,
+                  max_lessons: int = MAX_LESSONS) -> list[dict]:
     """Ask the session's own agent what it learned; store the proposals.
     Returns the proposal cards (empty when learning is off or nothing was
     proposed). Never raises — a failed reflection must not fail the session."""
@@ -212,7 +214,7 @@ async def reflect(session: "Session", auto_accept: bool = False) -> list[dict]:
     session.permissions = Permissions("readonly")
     try:
         result = await session.prompt(
-            REFLECTION_PROMPT.format(report=report, max_lessons=MAX_LESSONS),
+            REFLECTION_PROMPT.format(report=report, max_lessons=max_lessons),
             internal=True)
     except Exception:  # noqa: BLE001
         return []
@@ -229,8 +231,11 @@ async def reflect(session: "Session", auto_accept: bool = False) -> list[dict]:
     if not reflection:
         return []
     cards = store_reflection(session.bank, session.scope, session.agent_id,
-                             reflection, cited, auto_accept)
-    session._journal("reflection", {"proposals": len(cards),
+                             reflection, cited, auto_accept, max_lessons)
+    offered = [x for x in (reflection.get("lessons") or [])
+               if (x.get("text") if isinstance(x, dict) else x)]
+    session._journal("reflection", {"proposals": len(cards), "budget": max_lessons,
+                                    "lessons_offered": len(offered),
                                     "entries": [c["entry_id"] for c in cards if c["entry_id"]]})
     return cards
 

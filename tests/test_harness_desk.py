@@ -200,3 +200,24 @@ def test_shutdown_wraps_up_open_conversations(desk, repo):
                                 (cid,)).fetchone()
     assert row[0] is not None
     assert MemoryBank(desk.afs._get_conn).lessons(conv.session.scope)
+
+
+def test_budget_is_set_and_suggestions_answered_through_the_app(client, desk, repo):
+    s = client.get("/api/desk/state").json()["budget"]
+    assert s["lessons_per_session"] == 3 and s["recommended"] == 3 and s["proposal"] is None
+    b = client.post("/api/desk/budget", json={"lessons_per_session": 5, "tuning": True}).json()
+    assert b["lessons_per_session"] == 5 and b["source"] == "you"
+    assert client.post("/api/desk/budget",
+                       json={"lessons_per_session": "many"}).status_code == 400
+
+    from kaos.harness import autopilot
+    data = autopilot._read_budget()
+    data["proposal"] = {"from": 5, "to": 4, "reason": "r", "at": "now",
+                        "evidence": {"judged": 5, "useful": 1, "useful_rate": 0.2}}
+    autopilot._write_budget(data)
+    L = client.get("/api/desk/learning", params={"cwd": str(repo)}).json()
+    assert L["budget"]["proposal"]["to"] == 4 and "judged" in L["evidence"]
+    b = client.post("/api/desk/budget", json={"decision": "approve"}).json()
+    assert b["lessons_per_session"] == 4 and b["proposal"] is None
+    with TestClient(create_app(desk)) as anon:
+        assert anon.post("/api/desk/budget", json={"lessons_per_session": 1}).status_code == 403

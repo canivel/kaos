@@ -18,9 +18,10 @@ cd your-repo && kaos chat    # the same thing in a terminal
 Windows, through pywebview). Without the `[desktop]` extra, or with
 `--browser`, the same page opens in your browser.
 
-- **First run** walks through three steps: choose your agent (the ones found
+- **First run** walks through four steps: choose your agent (the ones found
   on this computer are selectable), choose how KAOS works (a second agent for
-  consensus, learning mode, permissions), then start.
+  consensus, learning mode, permissions), read how the learning loop works and
+  choose how many lessons a conversation may add, then start.
 - **Home** is one box: choose a folder, describe the task, send.
 - **A conversation** shows the agent's replies as they stream, one row per
   tool call with its output, permission requests as cards with Allow / Always
@@ -151,12 +152,37 @@ Learning runs by itself (`kaos/harness/autopilot.py`). When a session ends:
 Every step is a logged operation with a reason, shown in the app's Learning
 tab and in `kaos lessons`, and any of it can be overruled.
 
+### How many lessons, and who decides
+
+A session may add at most **3** lessons by default. You choose the number
+(1–6) in onboarding, in Settings, or with `kaos lessons budget 4`. Three is a
+starting judgement, not a measured optimum.
+
+KAOS may suggest a different number, and only suggest. The rule is fixed in
+`kaos/harness/autopilot.py`, outside anything the loop can write:
+
+- A lesson has a **verdict** once it was retired, was in three scored
+  sessions, or was measured by replay. It **earned its place** if it is still
+  in use and its evidence is not against it (measured effect above zero, or,
+  unmeasured, it passed at least half the sessions it was in).
+- With at least five verdicts under the current number: if 70% or more earned
+  their place **and** the agent filled the whole budget in half or more of its
+  reflections, KAOS suggests one more; if 40% or fewer earned their place, it
+  suggests one fewer.
+- The suggestion appears in the Learning tab (and in `kaos lessons budget`)
+  with those numbers. Nothing changes until you approve. A declined
+  suggestion is not repeated until five more lessons have a verdict.
+
+The thresholds are judgement calls and have not been validated against a
+benchmark.
+
 ```yaml
 harness:
   learning: auto        # auto (default) | review (hold lessons for you) | off
   verify: "pytest -q"   # optional: the test command used to score sessions
   auto:
     credit_per_day: 1   # background replays per day; 0 = never
+    lessons_per_session: 3   # a number you set in the app or CLI wins over this
 ```
  The design follows the MemRSI paper (arXiv 2611.36706):
 
@@ -187,6 +213,7 @@ Three rules:
 kaos lessons                 # the bank for this repository
 kaos lessons show <id>       # provenance: operations, versions, source events
 kaos lessons add "Run make gen before the tests"
+kaos lessons budget          # lessons per session, the evidence, and any suggestion
 kaos lessons dream           # plasticity findings: recurring failures, weak lessons
 kaos studio                  # RSI Studio in the browser
 ```

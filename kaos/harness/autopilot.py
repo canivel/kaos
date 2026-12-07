@@ -117,7 +117,8 @@ async def wrap_up(session: "Session", config: dict | None = None,
     out["verified"] = auto_verify(session, config)
     from kaos.harness.learning import reflect
     try:
-        out["cards"] = await reflect(session, auto_accept=mode == "auto")
+        out["cards"] = await reflect(session, auto_accept=mode == "auto",
+                                     max_lessons=load_budget(config)["lessons_per_session"])
     except Exception:  # noqa: BLE001
         out["cards"] = []
     session._wrapped_at = session.turns
@@ -155,6 +156,10 @@ def cycle(afs, scope: str, mode: str = "auto") -> dict:
             out["retired"].append(card)
     if out["retired"]:
         sync_lessons(afs.conn, scope)
+    try:
+        out["budget_proposal"] = tune(afs)
+    except Exception:  # noqa: BLE001
+        pass
     return out
 
 
@@ -189,6 +194,203 @@ def activity(afs, scope: str, limit: int = 40) -> list[dict]:
             "status": r[10], "uses": r[11] or 0, "wins": r[12] or 0,
             "credit": r[13], "credit_n": r[14] or 0})
     return out
+
+
+# ── how much to learn, and who decides ──────────────────────────────
+#
+# The budget is how many lessons a session may add. A person sets it. The
+# loop may only *propose* a change, with the numbers behind it; the change
+# takes effect when a person approves it. The rule is fixed here, in code the
+# loop cannot write to.
+
+DEFAULT_LESSONS = 3            # a starting point, not a measured optimum
+MIN_LESSONS, MAX_LESSONS_CAP = 1, 6
+TUNE_MIN_JUDGED = 5            # lessons with a verdict before any proposal
+TUNE_RAISE_USEFUL, TUNE_RAISE_CAP_HIT, TUNE_LOWER_USEFUL = 0.70, 0.50, 0.40
+JUDGED_MIN_USES = 3
+
+
+def _now() -> str:
+    """UTC, same shape as SQLite's strftime('%Y-%m-%dT%H:%M:%f') so the two compare."""
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]
+
+
+def _budget_path() -> Path:
+    return _home() / "learning.json"
+
+
+def _read_budget() -> dict:
+    try:
+        data = json.loads(_budget_path().read_text())
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _write_budget(data: dict) -> None:
+    path = _budget_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2))
+
+
+def _clamp(n) -> int:
+    return max(MIN_LESSONS, min(MAX_LESSONS_CAP, int(n)))
+
+
+def load_budget(config: dict | None = None) -> dict:
+    """The lessons-per-session budget and any change waiting for approval.
+    A value a person chose or approved wins over kaos.yaml, which wins over
+    the default."""
+    data = _read_budget()
+    auto = ((config or {}).get("harness") or {}).get("auto") or {}
+    if "lessons_per_session" in data:
+        n, source = data["lessons_per_session"], "you"
+    elif "lessons_per_session" in auto:
+        n, source = auto["lessons_per_session"], "kaos.yaml"
+    else:
+        n, source = DEFAULT_LESSONS, "default"
+    try:
+        n = _clamp(n)
+    except (TypeError, ValueError):
+        n, source = DEFAULT_LESSONS, "default"
+    return {"lessons_per_session": n, "source": source, "recommended": DEFAULT_LESSONS,
+            "min": MIN_LESSONS, "max": MAX_LESSONS_CAP,
+            "tuning": bool(data.get("tuning", True)), "proposal": data.get("proposal"),
+            "history": data.get("history") or []}
+
+
+def set_budget(n: int | None = None, *, tuning: bool | None = None, by: str = "you",
+               reason: str = "") -> dict:
+    """A person sets the budget and/or switches suggestions on or off."""
+    data = _read_budget()
+    if n is not None:
+        n = _clamp(n)
+        if data.get("lessons_per_session") != n:
+            data.setdefault("history", []).append({
+                "at": _now(),
+                "from": data.get("lessons_per_session"), "to": n, "by": by, "reason": reason})
+            data["history"] = data["history"][-30:]
+        data["lessons_per_session"] = n
+        data.pop("proposal", None)
+    if tuning is not None:
+        data["tuning"] = bool(tuning)
+        if not tuning:
+            data.pop("proposal", None)
+    _write_budget(data)
+    return load_budget()
+
+
+def budget_evidence(afs, since: str | None = None) -> dict:
+    """The numbers a budget proposal rests on, from this database.
+
+    A lesson is *judged* once it has been retired, used in three scored
+    sessions, or measured by replay. A judged lesson is *useful* if it is
+    still in use and its evidence is not against it (measured credit above
+    zero, or — unmeasured — it passed at least half the sessions it was in).
+    """
+    q = ("SELECT status, uses, wins, credit, credit_n FROM memory_bank WHERE kind = 'lesson' "
+         "AND source_session IS NOT NULL AND source_session != ? AND status != 'pending'")
+    params: list = [AUTOPILOT]
+    if since:
+        q += " AND created_at > ?"
+        params.append(since)
+    learned = judged = useful = measured = 0
+    credit_sum = 0.0
+    for status, uses, wins, credit, credit_n in afs.conn.execute(q, params).fetchall():
+        learned += 1
+        if credit_n:
+            measured += 1
+            credit_sum += credit or 0.0
+        if not (status == "rejected" or (uses or 0) >= JUDGED_MIN_USES or credit_n):
+            continue
+        judged += 1
+        if status == "active" and ((credit or 0) > 0 if credit_n
+                                   else (wins or 0) * 2 >= (uses or 0)):
+            useful += 1
+    q = "SELECT payload FROM events WHERE event_type = 'reflection'"
+    params = []
+    if since:
+        q += " AND timestamp > ?"
+        params.append(since)
+    reflections = at_cap = 0
+    for (payload,) in afs.conn.execute(q, params).fetchall():
+        try:
+            p = json.loads(payload or "{}")
+        except json.JSONDecodeError:
+            continue
+        if "budget" not in p:
+            continue
+        reflections += 1
+        at_cap += 1 if p.get("lessons_offered", 0) >= p["budget"] else 0
+    from kaos.harness.learning import improvement_curve
+    summary = improvement_curve(afs)["summary"]
+    return {"learned": learned, "judged": judged, "useful": useful,
+            "useful_rate": round(useful / judged, 3) if judged else None,
+            "reflections": reflections, "at_cap": at_cap,
+            "cap_hit_rate": round(at_cap / reflections, 3) if reflections else None,
+            "measured": measured,
+            "mean_credit": round(credit_sum / measured, 3) if measured else None,
+            "pass_rate_with_memory": summary["with_memory"]["pass_rate"],
+            "pass_rate_without_memory": summary["without_memory"]["pass_rate"],
+            "scored_with_memory": summary["with_memory"]["n"],
+            "scored_without_memory": summary["without_memory"]["n"], "since": since}
+
+
+def tune(afs) -> dict | None:
+    """Propose a budget change when the evidence supports one. Never applies
+    it. Returns the pending proposal, if any.
+
+    - useful rate ≥ 70% and the agent filled the budget in ≥ 50% of
+      reflections → propose one more
+    - useful rate ≤ 40% → propose one fewer
+    - fewer than five judged lessons under the current budget → no proposal
+    """
+    data = _read_budget()
+    if not data.get("tuning", True):
+        return None
+    if data.get("proposal"):
+        return data["proposal"]
+    current = load_budget()["lessons_per_session"]
+    history = data.get("history") or []
+    since = history[-1]["at"] if history else None
+    ev = budget_evidence(afs, since)
+    if ev["judged"] < TUNE_MIN_JUDGED:
+        return None
+    declined = data.get("declined") or {}
+    target = reason = None
+    if ev["useful_rate"] >= TUNE_RAISE_USEFUL and (ev["cap_hit_rate"] or 0) >= TUNE_RAISE_CAP_HIT \
+            and current < MAX_LESSONS_CAP:
+        target = current + 1
+        reason = (f"{ev['useful']} of the {ev['judged']} lessons with a verdict earned their "
+                  f"place, and the agent used the whole budget in {ev['at_cap']} of "
+                  f"{ev['reflections']} conversations — it may have more worth keeping.")
+    elif ev["useful_rate"] <= TUNE_LOWER_USEFUL and current > MIN_LESSONS:
+        target = current - 1
+        reason = (f"Only {ev['useful']} of the {ev['judged']} lessons with a verdict earned "
+                  f"their place. Fewer, better lessons cost less context in every session.")
+    if target is None:
+        return None
+    if declined.get("to") == target and ev["judged"] < declined.get("judged", 0) + TUNE_MIN_JUDGED:
+        return None                       # asked and answered; wait for new evidence
+    data["proposal"] = {"from": current, "to": target, "reason": reason, "evidence": ev,
+                        "at": _now()}
+    _write_budget(data)
+    return data["proposal"]
+
+
+def decide_proposal(approve: bool) -> dict:
+    """A person answers the pending proposal."""
+    data = _read_budget()
+    prop = data.get("proposal")
+    if not prop:
+        return load_budget()
+    if approve:
+        return set_budget(prop["to"], by="kaos, approved by you", reason=prop["reason"])
+    data["declined"] = {"to": prop["to"], "judged": prop["evidence"]["judged"]}
+    data.pop("proposal", None)
+    _write_budget(data)
+    return load_budget()
 
 
 # ── background credit ───────────────────────────────────────────────

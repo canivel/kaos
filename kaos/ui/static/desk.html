@@ -177,6 +177,18 @@ select.pill { appearance: none; padding-right: 12px; }
 .switch input { margin-top: 4px; width: 16px; height: 16px; accent-color: #fff; }
 .wizfoot { display: flex; justify-content: space-between; margin-top: 18px; }
 .wizfoot .btn { padding: 9px 18px; border-radius: 11px; font-size: 15px; }
+.loop { counter-reset: n; list-style: none; padding: 0; margin: 0 0 18px; }
+.loop li { counter-increment: n; position: relative; padding: 0 0 12px 38px; color: var(--dim); font-size: 14px; }
+.loop li::before { content: counter(n); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #55555b; display: grid; place-items: center; font-size: 12px; color: var(--text); }
+.loop li b { color: var(--text); font-weight: 550; }
+.seg { display: flex; gap: 8px; flex-wrap: wrap; }
+.seg button { flex: 1; min-width: 86px; background: #232326; border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; text-align: center; }
+.seg button.on { border-color: #d4d4d8; background: #2a2a2e; }
+.seg button b { display: block; font-size: 18px; font-weight: 550; } .seg button small { color: var(--dim); font-size: 12px; }
+.suggest { border: 1px solid #6b5a1e; background: #211c0d; border-radius: 12px; padding: 11px 12px; margin-bottom: 12px; }
+.suggest h4 { margin: 0 0 4px; font-size: 13.5px; } .suggest p { margin: 0 0 6px; color: var(--dim); font-size: 13px; }
+.suggest .nums { font-size: 12px; color: var(--faint); margin-bottom: 8px; }
+.tabs button .badge { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 6px; vertical-align: 2px; }
 .skip { background: none; border: 0; color: var(--dim); margin-top: 16px; }
 .skip:hover { color: var(--text); }
 </style>
@@ -291,8 +303,11 @@ const SUGGESTIONS = [
 async function refresh() {
   S = await api('state');
   const mode = S.prefs.learning;
-  $('learnstate').replaceChildren('Learning: ', el('b', { text: { auto: 'automatic', review: 'asks first', off: 'off' }[mode] }),
-    mode === 'auto' ? ' — KAOS keeps what helps and retires what does not.' : '');
+  $('learnstate').replaceChildren(...['Learning: ', el('b', { text: { auto: 'automatic', review: 'asks first', off: 'off' }[mode] }),
+    mode === 'auto' ? ' — up to ' + S.budget.lessons_per_session + (S.budget.lessons_per_session === 1 ? ' lesson' : ' lessons') + ' per conversation; KAOS keeps what helps and retires the rest.' : '',
+    S.budget.proposal ? el('div', { style: 'color:var(--warn);margin-top:4px', text: 'KAOS has a suggestion for you in the Learning tab.' }) : null].filter(x => x != null));
+  const lt = document.querySelector('.tabs button[data-tab=learning]');
+  lt.replaceChildren('Learning', S.budget.proposal ? el('i', { class: 'badge' }) : '');
   $('studio').href = '/static/rsi.html?db=' + encodeURIComponent(S.db);
   const box = $('convs'); box.replaceChildren(el('div', { class: 'sect', text: 'Conversations' }));
   if (!S.recent.length) box.append(el('div', { class: 'conv empty', text: 'Nothing yet' }));
@@ -314,10 +329,14 @@ function wizard(step, draft, isSettings) {
   const o = $('onb'); o.classList.remove('hidden');
   const avail = S.agents.filter(a => a.available);
   draft = draft || { agent: S.prefs.agent || (avail[0] && avail[0].name) || null, second_agent: S.prefs.second_agent,
-    consensus: S.prefs.consensus, learning: S.prefs.learning, mode: S.prefs.mode };
+    consensus: S.prefs.consensus, learning: S.prefs.learning, mode: S.prefs.mode,
+    lessons: S.budget.lessons_per_session, tuning: S.budget.tuning };
   const body = el('div', { class: 'wizbody' });
   let title, lead, next;
-  const close = async (onboarded) => { await api('prefs', onboarded ? { ...draft, onboarded: true } : { onboarded: true }); o.classList.add('hidden'); await refresh(); $('first').focus(); };
+  const close = async (onboarded) => {
+    if (onboarded) await api('budget', { lessons_per_session: draft.lessons, tuning: draft.tuning });
+    await api('prefs', onboarded ? { ...draft, onboarded: true } : { onboarded: true }); o.classList.add('hidden'); await refresh(); $('first').focus(); };
+  const STEPS = 4, LAST = isSettings ? 2 : 3;
   if (step === 0) {
     title = 'Choose your agent'; lead = 'Pick the agent that will drive your conversations. It uses the login you already have; KAOS never sees it. You can change this later.';
     for (const a of S.agents) body.append(el('button', { class: 'opt' + (draft.agent === a.name ? ' on' : ''), disabled: !a.available,
@@ -340,16 +359,32 @@ function wizard(step, draft, isSettings) {
         el('div', { class: 'hint', text: 'Automatic also replays up to ' + S.credit_per_day + ' task a day in the background to measure a lesson, inside the sandbox. That uses your agent subscription.' })),
       el('div', { class: 'field' }, el('label', { text: 'Permissions' }),
         sel([['ask', 'Ask before edits and commands'], ['auto', 'Allow everything'], ['readonly', 'Read only']], draft.mode, (v) => { draft.mode = v; })));
-    next = isSettings ? () => close(true) : () => wizard(2, draft, isSettings);
+    next = () => wizard(2, draft, isSettings);
+  } else if (step === 2) {
+    title = 'How KAOS learns'; lead = 'KAOS gets better at your projects by itself. This is the loop it runs after every conversation; you never have to start it.';
+    const row = (b, t) => { const li = el('li'); li.append(el('b', { text: b }), ' ' + t); return li; };
+    const seg = el('div', { class: 'seg' });
+    for (const [n, hint] of [[1, 'cautious'], [2, ''], [3, 'recommended'], [4, ''], [5, 'eager']]) seg.append(el('button', { class: draft.lessons === n ? 'on' : '', onclick: () => { draft.lessons = n; wizard(2, draft, isSettings); } }, el('b', { text: String(n) }), el('small', { text: hint || '\u00a0' })));
+    body.append(el('ol', { class: 'loop' },
+      row('Score.', 'When a conversation changes files, KAOS runs your project\u2019s tests to see whether the work held up.'),
+      row('Reflect.', 'The agent looks back at its own run and writes down what would have saved time: short lessons and facts about the project.'),
+      row('Use.', 'Those lessons are given to the agent at the start of the next conversation in that project.'),
+      row('Keep or retire.', 'This is the self-improvement part. Each lesson is tracked against test results, and once a day one is replayed with and without it. Lessons that do not help are retired. Skills that keep working are ranked higher; this is what KAOS calls plasticity.')),
+      el('div', { class: 'field' }, el('label', { text: 'Lessons per conversation' }), seg,
+        el('div', { class: 'hint', text: 'How many new lessons one conversation may add. Start with 3: few enough that each one is tested quickly, enough to capture a real session. This starting point is a judgement, not a measured optimum.' })),
+      el('div', { class: 'field' }, el('label', { class: 'switch' },
+        el('input', { type: 'checkbox', checked: draft.tuning, onchange: (e) => { draft.tuning = e.target.checked; } }),
+        el('span', {}, 'Let KAOS suggest a different number over time', el('div', { class: 'hint', text: 'Once at least five lessons have a verdict, KAOS compares how many earned their place and how often the agent ran out of room. It shows you those numbers and asks; nothing changes until you approve.' })))));
+    next = isSettings ? () => close(true) : () => wizard(3, draft, isSettings);
   } else {
     title = 'Say hello'; lead = 'Pick a project folder and send your first message to ' + label(draft.agent) + '.';
     body.append(el('p', { class: 'lead', text: 'You are set. The next screen is where every conversation starts: choose a folder, describe the task, press send.' }),
       el('p', { class: 'lead', text: 'Learning runs by itself. The Learning tab on the right shows what KAOS picked up, what it retired and why.' }));
     next = () => close(true);
   }
-  const last = isSettings ? step === 1 : step === 2;
+  const last = step === LAST;
   o.replaceChildren(el('div', { class: 'wiz' },
-    el('div', { class: 'steps' }, [0, 1, 2].slice(0, isSettings ? 2 : 3).map(i => el('i', { class: i <= step ? 'on' : '' }))),
+    el('div', { class: 'steps' }, Array.from({ length: isSettings ? STEPS - 1 : STEPS }, (_, i) => el('i', { class: i <= step ? 'on' : '' }))),
     el('h1', { text: title }), el('p', { class: 'lead', text: lead }), body,
     el('div', { class: 'wizfoot' },
       step > 0 ? el('button', { class: 'btn', text: 'Back', onclick: () => wizard(step - 1, draft, isSettings) }) : el('span'),
@@ -520,13 +555,19 @@ async function drawPane() {
     if (!L) { pane.replaceChildren(el('div', { class: 'empty', text: 'Nothing recorded for this folder yet.' })); return; }
     const pct = (x) => x.pass_rate == null ? '—' : Math.round(x.pass_rate * 100) + '%';
     const setStatus = async (entry_id, status) => { await api('learning/entry', { entry_id, status }); renderPane(); };
+    const B = L.budget, E = L.evidence, P = B.proposal;
+    const decide = async (decision) => { await api('budget', { decision }); await refresh(); renderPane(); };
     const kids = [
+      P ? el('div', { class: 'suggest' }, el('h4', { text: 'KAOS suggests ' + P.to + (P.to === 1 ? ' lesson' : ' lessons') + ' per conversation instead of ' + P.from }),
+        el('p', { text: P.reason }),
+        el('div', { class: 'nums', text: P.evidence.judged + ' lessons with a verdict · ' + Math.round(P.evidence.useful_rate * 100) + '% earned their place' + (P.evidence.measured ? ' · ' + P.evidence.measured + ' measured by replay, average effect ' + (P.evidence.mean_credit > 0 ? '+' : '') + P.evidence.mean_credit : '') + (P.evidence.reflections ? ' · budget filled in ' + P.evidence.at_cap + ' of ' + P.evidence.reflections + ' conversations' : '') }),
+        el('div', { class: 'row', style: 'display:flex;gap:8px' }, el('button', { class: 'btn primary', text: 'Approve', onclick: () => decide('approve') }), el('button', { class: 'btn', text: 'Keep ' + P.from, onclick: () => decide('decline') }))) : null,
       el('div', { class: 'stat' },
         el('div', {}, el('b', { text: pct(L.summary.with_memory) }), el('span', { text: 'tests pass with memory (' + L.summary.with_memory.n + ' scored)' })),
         el('div', {}, el('b', { text: pct(L.summary.without_memory) }), el('span', { text: 'without memory (' + L.summary.without_memory.n + ' scored)' }))),
       el('div', { class: 'spark', title: 'Each dot is a conversation: green passed, red failed, grey not scored. A ring means memory was in use.' },
         L.sessions.map(s => el('i', { class: (s.outcome || '') + (s.applied ? ' mem' : '') }))),
-      el('div', { class: 'note', text: L.mode === 'auto' ? 'Learning is automatic. Nothing here needs you; you can overrule any of it.' : L.mode === 'review' ? 'New lessons wait for you below.' : 'Learning is off.' })];
+      el('div', { class: 'note', text: (L.mode === 'auto' ? 'Learning is automatic; you can overrule any of it. ' : L.mode === 'review' ? 'New lessons wait for you below. ' : 'Learning is off. ') + 'Up to ' + B.lessons_per_session + ' new ' + (B.lessons_per_session === 1 ? 'lesson' : 'lessons') + ' per conversation' + (E.judged ? '; ' + E.useful + ' of ' + E.judged + ' with a verdict earned their place so far.' : '; none has a verdict yet.') + (B.tuning ? '' : ' Suggestions are off.') })].filter(Boolean);
     if (L.pending.length) {
       kids.push(el('h3', { text: 'Waiting for you (' + L.pending.length + ')' }));
       for (const e of L.pending) kids.push(el('div', { class: 'lesson' }, el('div', { text: e.text }), el('div', { class: 'meta' },

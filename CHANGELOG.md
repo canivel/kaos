@@ -18,6 +18,10 @@ coding agent" position of the v0.11 roadmap.
   recurring failures are adopted and lessons the evidence argues against are retired, and
   one lesson a day is measured by background replay inside the sandbox. **Behaviour change:**
   proposals used to wait as `pending`; `--review` / `harness.learning: review` restores that.
+- **Learning budget** — you choose how many lessons a session may add (default and
+  recommended start: 3; `kaos lessons budget`, onboarding, Settings). KAOS suggests a
+  different number once five lessons have a verdict, showing the numbers behind it; the
+  change needs your approval. Onboarding gains a "How KAOS learns" step explaining the loop.
 - **Plasticity bridge** (`kaos/harness/plasticity.py`) — the harness now shares one learning
   engine with the rest of KAOS. Matching skills from the skill library are shown with a
   session's first prompt; session outcomes are recorded against those skills; accepted
