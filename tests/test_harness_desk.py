@@ -211,23 +211,23 @@ def test_shutdown_wraps_up_open_conversations(desk, repo):
 
 def test_budget_is_set_and_suggestions_answered_through_the_app(client, desk, repo):
     s = client.get("/api/desk/state").json()["budget"]
-    assert s["lessons_per_session"] == 3 and s["recommended"] == 3 and s["proposal"] is None
-    b = client.post("/api/desk/budget", json={"lessons_per_session": 5, "tuning": True}).json()
-    assert b["lessons_per_session"] == 5 and b["source"] == "you"
-    assert client.post("/api/desk/budget",
-                       json={"lessons_per_session": "many"}).status_code == 400
+    assert s["depth"] == "medium" and s["recommended"] == "medium" and s["proposal"] is None
+    assert len(s["levels"]) == 5
+    b = client.post("/api/desk/budget", json={"depth": "ultra", "tuning": True}).json()
+    assert b["depth"] == "ultra" and b["source"] == "you"
+    assert client.post("/api/desk/budget", json={"depth": "many"}).status_code == 400
 
     from kaos.harness import autopilot
     data = autopilot._read_budget()
-    data["proposal"] = {"from": 5, "to": 4, "reason": "r", "at": "now",
+    data["proposal"] = {"from": "ultra", "to": "high", "reason": "r", "at": "now",
                         "evidence": {"judged": 5, "useful": 1, "useful_rate": 0.2}}
     autopilot._write_budget(data)
     L = client.get("/api/desk/learning", params={"cwd": str(repo)}).json()
-    assert L["budget"]["proposal"]["to"] == 4 and "judged" in L["evidence"]
+    assert L["budget"]["proposal"]["to"] == "high" and "judged" in L["evidence"]
     b = client.post("/api/desk/budget", json={"decision": "approve"}).json()
-    assert b["lessons_per_session"] == 4 and b["proposal"] is None
+    assert b["depth"] == "high" and b["proposal"] is None
     with TestClient(create_app(desk)) as anon:
-        assert anon.post("/api/desk/budget", json={"lessons_per_session": 1}).status_code == 403
+        assert anon.post("/api/desk/budget", json={"depth": "genius"}).status_code == 403
 
 
 def test_kaos_agent_is_first_and_available_when_a_model_is_found(client, desk, monkeypatch):
@@ -235,9 +235,11 @@ def test_kaos_agent_is_first_and_available_when_a_model_is_found(client, desk, m
     agents = client.get("/api/desk/state").json()["agents"]
     native = agents[0]
     assert native["name"] == "native" and native["available"] and native["recommended"]
-    assert [m["name"] for m in native["models"]] == ["claude:sonnet", "claude:opus",
-                                                     "claude:haiku"]
+    assert [m["label"] for m in native["models"] if m["family"] == "claude"] \
+        == ["Sonnet 5.5", "Opus 5.5", "Fable 5.2", "Haiku 5.5"]
     assert [f["family"] for f in native["custom"]] == ["claude"]
-    assert "Claude Sonnet" in native["description"]
+    assert "Sonnet 5.5" in native["description"]
     p = client.post("/api/desk/prefs", json={"agent": "native", "model": "claude:opus"}).json()
     assert p["model"] == "claude:opus"
+    # an alias saved by an earlier version shows as the pinned model it meant
+    assert client.get("/api/desk/state").json()["prefs"]["model"] == "claude:claude-opus-5-5"

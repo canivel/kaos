@@ -248,25 +248,44 @@ def reflections(afs, sid, n, *, offered, budget=3):
                                            "lessons_offered": offered})
 
 
-def test_budget_default_config_and_personal_choice():
+def test_depth_default_config_and_personal_choice():
     b = autopilot.load_budget()
-    assert (b["lessons_per_session"], b["source"], b["recommended"], b["tuning"]) \
-        == (3, "default", 3, True)
-    cfg = {"harness": {"auto": {"lessons_per_session": 2}}}
+    assert (b["depth"], b["source"], b["recommended"], b["tuning"]) \
+        == ("medium", "default", "medium", True)
+    assert [lv["name"] for lv in b["levels"]] \
+        == ["conservative", "medium", "high", "ultra", "genius"]
+    costs = [lv["cost"] for lv in b["levels"]]
+    replays = [lv["replays_per_day"] for lv in b["levels"]]
+    assert costs == sorted(costs) and replays == sorted(replays) and replays[0] == 0
+    cfg = {"harness": {"auto": {"depth": "high"}}}
     assert autopilot.load_budget(cfg)["source"] == "kaos.yaml"
-    assert autopilot.load_budget(cfg)["lessons_per_session"] == 2
-    assert autopilot.set_budget(99)["lessons_per_session"] == 6          # clamped
-    b = autopilot.set_budget(4)
-    assert b["lessons_per_session"] == 4 and b["source"] == "you"
-    assert autopilot.load_budget(cfg)["lessons_per_session"] == 4       # a person's choice wins
-    assert [h["to"] for h in b["history"]] == [6, 4]
+    assert autopilot.load_budget(cfg)["depth"] == "high"
+    # the lesson count older versions stored still means something
+    assert autopilot.load_budget({"harness": {"auto": {"lessons_per_session": 2}}})["depth"] \
+        == "conservative"
+    with pytest.raises(ValueError):
+        autopilot.set_budget("enormous")
+    autopilot.set_budget("genius")
+    b = autopilot.set_budget("ultra")
+    assert b["depth"] == "ultra" and b["source"] == "you"
+    assert autopilot.load_budget(cfg)["depth"] == "ultra"               # a person's choice wins
+    assert [h["to"] for h in b["history"]] == ["genius", "ultra"]
     assert autopilot.set_budget(tuning=False)["tuning"] is False
 
 
-async def test_the_budget_limits_what_a_session_may_add(afs, repo):
+def test_depth_sets_background_replays_unless_config_says_otherwise():
+    assert autopilot.settings({})["credit_per_day"] == 1
+    autopilot.set_budget("conservative")
+    assert autopilot.settings({})["credit_per_day"] == 0
+    autopilot.set_budget("genius")
+    assert autopilot.settings({})["credit_per_day"] == 8
+    assert autopilot.settings({"harness": {"auto": {"credit_per_day": 1}}})["credit_per_day"] == 1
+
+
+async def test_the_agent_chooses_how_many_within_the_levels_ceiling(afs, repo):
     many = {"lessons": [{"text": f"Lesson number {i}"} for i in range(5)],
             "state": [], "history": []}
-    autopilot.set_budget(2)
+    autopilot.set_budget("conservative")
     s = session(afs, repo, FAKE_ACTIONS=[{"say": "ok"}], FAKE_REFLECTION=many)
     await s.start()
     await s.prompt("hi")
@@ -276,6 +295,10 @@ async def test_the_budget_limits_what_a_session_may_add(afs, repo):
     ev = json.loads(afs.conn.execute(
         "SELECT payload FROM events WHERE event_type = 'reflection'").fetchone()[0])
     assert ev["budget"] == 2 and ev["lessons_offered"] == 5
+    asked = json.loads(afs.conn.execute(
+        "SELECT payload FROM events WHERE event_type = 'user_prompt' "
+        "ORDER BY event_id DESC").fetchone()[0])["text"]
+    assert "When in doubt, keep nothing" in asked and "zero is a normal answer" in asked
 
 
 def test_no_proposal_without_enough_evidence(afs):
@@ -289,16 +312,16 @@ def test_kaos_proposes_more_and_only_a_person_applies_it(afs):
     sid = seed(afs, "r", 6, useful=5)
     reflections(afs, sid, 4, offered=3)
     p = autopilot.tune(afs)
-    assert (p["from"], p["to"]) == (3, 4)
+    assert (p["from"], p["to"]) == ("medium", "high")
     assert p["evidence"]["judged"] == 6 and p["evidence"]["useful"] == 5
     assert p["evidence"]["cap_hit_rate"] == 1.0 and "5 of the 6" in p["reason"]
-    assert autopilot.load_budget()["lessons_per_session"] == 3          # nothing changed
+    assert autopilot.load_budget()["depth"] == "medium"                 # nothing changed
     assert autopilot.tune(afs) == p                                     # one proposal at a time
     assert autopilot.cycle(afs, "r", "auto")["budget_proposal"] == p    # the loop cannot apply it
-    assert autopilot.load_budget()["lessons_per_session"] == 3
+    assert autopilot.load_budget()["depth"] == "medium"
 
     b = autopilot.decide_proposal(True)
-    assert b["lessons_per_session"] == 4 and b["proposal"] is None
+    assert b["depth"] == "high" and b["proposal"] is None
     assert b["history"][-1]["by"] == "kaos, approved by you"
     # evidence restarts under the new budget
     assert autopilot.tune(afs) is None
@@ -313,21 +336,21 @@ def test_useful_lessons_alone_do_not_raise_the_budget(afs):
 def test_kaos_proposes_fewer_and_a_decline_is_remembered(afs):
     sid = seed(afs, "r", 5, useful=1)
     p = autopilot.tune(afs)
-    assert (p["from"], p["to"]) == (3, 2) and "Only 1 of the 5" in p["reason"]
+    assert (p["from"], p["to"]) == ("medium", "conservative") and "Only 1 of the 5" in p["reason"]
     b = autopilot.decide_proposal(False)
-    assert b["lessons_per_session"] == 3 and b["proposal"] is None
+    assert b["depth"] == "medium" and b["proposal"] is None
     assert autopilot.tune(afs) is None                 # asked and answered
     seed(afs, "r2", 4, useful=0)
     assert autopilot.tune(afs) is None                 # not enough new evidence yet
     seed(afs, "r3", 1, useful=0)
-    assert autopilot.tune(afs)["to"] == 2              # five more verdicts: ask again
+    assert autopilot.tune(afs)["to"] == "conservative"              # five more verdicts: ask again
     autopilot.set_budget(tuning=False)
     assert autopilot.load_budget()["proposal"] is None and autopilot.tune(afs) is None
     del sid
 
 
 def test_never_below_one_or_above_the_cap(afs):
-    autopilot.set_budget(1)
+    autopilot.set_budget("conservative")
     seed(afs, "r", 5, useful=0)
     time_travel = autopilot._read_budget()
     time_travel["history"] = []                        # count the seeded lessons

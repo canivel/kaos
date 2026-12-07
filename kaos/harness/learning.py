@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from kaos.harness.session import Session
 
 MAX_LESSONS = 3
+DEFAULT_BAR = "Keep a lesson for a mistake you actually made or nearly made here."
 
 REFLECTION_PROMPT = """\
 KAOS reflection step. The task part of this session is over. Do NOT use any \
@@ -42,10 +43,10 @@ Diagnostic report of your own run:
 Decide what, if anything, is worth remembering for FUTURE sessions in this \
 same repository. Be strict: most sessions teach nothing durable.
 
-- "lessons": at most {max_lessons} procedural rules that would have saved time \
-or prevented a mistake you actually made or nearly made here. Each must be \
-specific to this repository, actionable, and one sentence. No generic advice \
-("write tests", "read the code first").
+- "lessons": procedural rules for future sessions here. {bar} How many is \
+your decision, and zero is a normal answer; never more than {max_lessons}. \
+Each must be specific to this repository, actionable, and one sentence. No \
+generic advice ("write tests", "read the code first").
 - "state": facts about the repository that are true now and that a newcomer \
 would have to rediscover (how to run tests, where something lives, a required \
 tool version). Give each a short "subject".
@@ -202,7 +203,7 @@ def store_reflection(bank: MemoryBank, scope: str, session_id: str, reflection: 
 
 
 async def reflect(session: "Session", auto_accept: bool = False,
-                  max_lessons: int = MAX_LESSONS) -> list[dict]:
+                  max_lessons: int = MAX_LESSONS, bar: str = DEFAULT_BAR) -> list[dict]:
     """Ask the session's own agent what it learned; store the proposals.
     Returns the proposal cards (empty when learning is off or nothing was
     proposed). Never raises — a failed reflection must not fail the session."""
@@ -214,7 +215,7 @@ async def reflect(session: "Session", auto_accept: bool = False,
     session.permissions = Permissions("readonly")
     try:
         result = await session.prompt(
-            REFLECTION_PROMPT.format(report=report, max_lessons=max_lessons),
+            REFLECTION_PROMPT.format(report=report, max_lessons=max_lessons, bar=bar),
             internal=True)
     except Exception:  # noqa: BLE001
         return []

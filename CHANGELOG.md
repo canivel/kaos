@@ -29,10 +29,18 @@ coding agent" position of the v0.11 roadmap.
 - **KAOS Desk has its own look**: ink surfaces, mono labels, a lime accent for action and
   violet for memory, a split onboarding with a step rail, a terminal-style composer and a
   status bar.
-- **Learning budget** — you choose how many lessons a session may add (default and
-  recommended start: 3; `kaos lessons budget`, onboarding, Settings). KAOS suggests a
-  different number once five lessons have a verdict, showing the numbers behind it; the
-  change needs your approval. Onboarding gains a "How KAOS learns" step explaining the loop.
+- **Learning depth** replaces a fixed lesson count: `conservative`, `medium` (default), `high`,
+  `ultra`, `genius` (`kaos lessons depth`, onboarding, Settings). The agent decides how many
+  lessons a conversation is worth; the depth sets how strict it is, a ceiling, and how many
+  past tasks a day are replayed to test lessons. The app shows the relative subscription cost
+  of each level. KAOS suggests one level deeper or shallower once five lessons have a verdict;
+  the change needs your approval. `kaos lessons budget` and `harness.auto.lessons_per_session`
+  are gone (an old stored number maps to the nearest depth).
+- **Model picker shows exact versions**: Claude is pinned (Sonnet 5.5, Opus 5.5, Fable 5.2,
+  Haiku 5.5); Codex lists the newest models its own CLI reports. Every onboarding option is a
+  pill. Vendors that are not signed in show as such.
+- **App icon** (`kaos/ui/static/icon.svg`, `.png`, `kaos.icns`, `kaos.ico`), used as the page
+  icon and the macOS Dock icon.
 - **Plasticity bridge** (`kaos/harness/plasticity.py`) — the harness now shares one learning
   engine with the rest of KAOS. Matching skills from the skill library are shown with a
   session's first prompt; session outcomes are recorded against those skills; accepted

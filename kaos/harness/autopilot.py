@@ -58,10 +58,12 @@ def settings(config: dict | None) -> dict:
     if mode in ("false", "no"):
         mode = "off"
     auto = h.get("auto") or {}
+    level = LEVELS[load_budget(config)["depth"]]
     try:
-        credit = max(0, int(auto.get("credit_per_day", DEFAULT_CREDIT_PER_DAY)))
+        # an explicit number in kaos.yaml wins over what the depth level implies
+        credit = max(0, int(auto.get("credit_per_day", level["replays_per_day"])))
     except (TypeError, ValueError):
-        credit = DEFAULT_CREDIT_PER_DAY
+        credit = level["replays_per_day"]
     return {"mode": mode if mode in MODES else "auto", "credit_per_day": credit,
             "verify": h.get("verify") or None}
 
@@ -116,9 +118,11 @@ async def wrap_up(session: "Session", config: dict | None = None,
         return out                     # nothing new since the last wrap-up
     out["verified"] = auto_verify(session, config)
     from kaos.harness.learning import reflect
+    budget = load_budget(config)
     try:
         out["cards"] = await reflect(session, auto_accept=mode == "auto",
-                                     max_lessons=load_budget(config)["lessons_per_session"])
+                                     max_lessons=budget["lessons_per_session"],
+                                     bar=LEVELS[budget["depth"]]["bar"])
     except Exception:  # noqa: BLE001
         out["cards"] = []
     session._wrapped_at = session.turns
@@ -198,13 +202,43 @@ def activity(afs, scope: str, limit: int = 40) -> list[dict]:
 
 # ── how much to learn, and who decides ──────────────────────────────
 #
-# The budget is how many lessons a session may add. A person sets it. The
-# loop may only *propose* a change, with the numbers behind it; the change
-# takes effect when a person approves it. The rule is fixed here, in code the
-# loop cannot write to.
+# Depth is how hard KAOS works at learning. The agent decides how many lessons
+# a conversation is worth (often none); the level sets how strict it is asked
+# to be, a ceiling it cannot pass, and how many past tasks a day are replayed
+# in the background to measure a lesson. Deeper costs more of the person's
+# subscription, so a person sets it. The loop may only *propose* a change,
+# with the numbers behind it; it takes effect when a person approves. The rule
+# is fixed here, in code the loop cannot write to.
 
-DEFAULT_LESSONS = 3            # a starting point, not a measured optimum
-MIN_LESSONS, MAX_LESSONS_CAP = 1, 6
+LEVELS: dict[str, dict] = {
+    "conservative": {
+        "label": "Conservative", "cost": 1, "ceiling": 2, "replays_per_day": 0,
+        "summary": "Only mistakes that cost real time. No background replays.",
+        "bar": "Keep a lesson only for a mistake that actually cost time in this session "
+               "and would certainly happen again. When in doubt, keep nothing."},
+    "medium": {
+        "label": "Medium", "cost": 2, "ceiling": 3, "replays_per_day": 1,
+        "summary": "Mistakes and near-misses. One task a day replayed to test a lesson.",
+        "bar": "Keep a lesson for a mistake you actually made or nearly made here."},
+    "high": {
+        "label": "High", "cost": 3, "ceiling": 5, "replays_per_day": 2,
+        "summary": "Also conventions the agent had to discover. Two replays a day.",
+        "bar": "Keep a lesson for a mistake you made or nearly made here, and for any "
+               "non-obvious convention of this repository you had to discover the hard way."},
+    "ultra": {
+        "label": "Ultra", "cost": 4, "ceiling": 8, "replays_per_day": 4,
+        "summary": "Also shortcuts that would have made the work faster. Four replays a day.",
+        "bar": "Keep a lesson for every mistake, near-miss, non-obvious convention and "
+               "shortcut that would have made this session faster or safer."},
+    "genius": {
+        "label": "Genius", "cost": 5, "ceiling": 12, "replays_per_day": 8,
+        "summary": "Everything a newcomer to the project would want. Eight replays a day.",
+        "bar": "Keep everything about this repository that a capable newcomer would want to "
+               "be told before starting: mistakes, near-misses, conventions, shortcuts and "
+               "traps. Still one specific sentence each; still nothing generic."},
+}
+LEVEL_ORDER = list(LEVELS)
+DEFAULT_DEPTH = "medium"       # a starting point, not a measured optimum
 TUNE_MIN_JUDGED = 5            # lessons with a verdict before any proposal
 TUNE_RAISE_USEFUL, TUNE_RAISE_CAP_HIT, TUNE_LOWER_USEFUL = 0.70, 0.50, 0.40
 JUDGED_MIN_USES = 3
@@ -234,44 +268,58 @@ def _write_budget(data: dict) -> None:
     path.write_text(json.dumps(data, indent=2))
 
 
-def _clamp(n) -> int:
-    return max(MIN_LESSONS, min(MAX_LESSONS_CAP, int(n)))
+def _level(value) -> str:
+    """A level name from a name, or from the lesson count older versions stored."""
+    if isinstance(value, str) and value.strip().lower() in LEVELS:
+        return value.strip().lower()
+    if isinstance(value, bool):
+        raise ValueError(f"not a learning depth: {value!r}")
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"not a learning depth: {value!r} "
+                         f"(choose one of {', '.join(LEVEL_ORDER)})") from None
+    return "conservative" if n <= 2 else "medium" if n <= 4 else "high"
 
 
 def load_budget(config: dict | None = None) -> dict:
-    """The lessons-per-session budget and any change waiting for approval.
-    A value a person chose or approved wins over kaos.yaml, which wins over
-    the default."""
+    """The learning depth and any change waiting for approval. A level a
+    person chose or approved wins over kaos.yaml, which wins over the default."""
     data = _read_budget()
     auto = ((config or {}).get("harness") or {}).get("auto") or {}
-    if "lessons_per_session" in data:
-        n, source = data["lessons_per_session"], "you"
-    elif "lessons_per_session" in auto:
-        n, source = auto["lessons_per_session"], "kaos.yaml"
-    else:
-        n, source = DEFAULT_LESSONS, "default"
-    try:
-        n = _clamp(n)
-    except (TypeError, ValueError):
-        n, source = DEFAULT_LESSONS, "default"
-    return {"lessons_per_session": n, "source": source, "recommended": DEFAULT_LESSONS,
-            "min": MIN_LESSONS, "max": MAX_LESSONS_CAP,
+    depth, source = DEFAULT_DEPTH, "default"
+    for holder, who in ((data, "you"), (auto, "kaos.yaml")):
+        raw = holder.get("depth", holder.get("lessons_per_session"))
+        if raw is None:
+            continue
+        try:
+            depth, source = _level(raw), who
+            break
+        except ValueError:
+            continue
+    return {"depth": depth, "source": source, "recommended": DEFAULT_DEPTH,
+            "lessons_per_session": LEVELS[depth]["ceiling"],
+            "levels": [{"name": k, **{f: v[f] for f in
+                        ("label", "cost", "ceiling", "replays_per_day", "summary")}}
+                       for k, v in LEVELS.items()],
             "tuning": bool(data.get("tuning", True)), "proposal": data.get("proposal"),
             "history": data.get("history") or []}
 
 
-def set_budget(n: int | None = None, *, tuning: bool | None = None, by: str = "you",
+def set_budget(depth: str | None = None, *, tuning: bool | None = None, by: str = "you",
                reason: str = "") -> dict:
-    """A person sets the budget and/or switches suggestions on or off."""
+    """A person sets the learning depth and/or switches suggestions on or off."""
     data = _read_budget()
-    if n is not None:
-        n = _clamp(n)
-        if data.get("lessons_per_session") != n:
+    if depth is not None:
+        depth = _level(depth)
+        before = load_budget()["depth"] if ("depth" in data or "lessons_per_session" in data) \
+            else None
+        if before != depth:
             data.setdefault("history", []).append({
-                "at": _now(),
-                "from": data.get("lessons_per_session"), "to": n, "by": by, "reason": reason})
+                "at": _now(), "from": before, "to": depth, "by": by, "reason": reason})
             data["history"] = data["history"][-30:]
-        data["lessons_per_session"] = n
+        data["depth"] = depth
+        data.pop("lessons_per_session", None)
         data.pop("proposal", None)
     if tuning is not None:
         data["tuning"] = bool(tuning)
@@ -338,20 +386,21 @@ def budget_evidence(afs, since: str | None = None) -> dict:
 
 
 def tune(afs) -> dict | None:
-    """Propose a budget change when the evidence supports one. Never applies
-    it. Returns the pending proposal, if any.
+    """Propose one level deeper or shallower when the evidence supports it.
+    Never applies it. Returns the pending proposal, if any.
 
-    - useful rate ≥ 70% and the agent filled the budget in ≥ 50% of
-      reflections → propose one more
-    - useful rate ≤ 40% → propose one fewer
-    - fewer than five judged lessons under the current budget → no proposal
+    - useful rate ≥ 70% and the agent reached the level's ceiling in ≥ 50% of
+      reflections → propose one level deeper
+    - useful rate ≤ 40% → propose one level shallower
+    - fewer than five judged lessons under the current level → no proposal
     """
     data = _read_budget()
     if not data.get("tuning", True):
         return None
     if data.get("proposal"):
         return data["proposal"]
-    current = load_budget()["lessons_per_session"]
+    current = load_budget()["depth"]
+    at = LEVEL_ORDER.index(current)
     history = data.get("history") or []
     since = history[-1]["at"] if history else None
     ev = budget_evidence(afs, since)
@@ -360,15 +409,17 @@ def tune(afs) -> dict | None:
     declined = data.get("declined") or {}
     target = reason = None
     if ev["useful_rate"] >= TUNE_RAISE_USEFUL and (ev["cap_hit_rate"] or 0) >= TUNE_RAISE_CAP_HIT \
-            and current < MAX_LESSONS_CAP:
-        target = current + 1
+            and at < len(LEVEL_ORDER) - 1:
+        target = LEVEL_ORDER[at + 1]
         reason = (f"{ev['useful']} of the {ev['judged']} lessons with a verdict earned their "
-                  f"place, and the agent used the whole budget in {ev['at_cap']} of "
-                  f"{ev['reflections']} conversations — it may have more worth keeping.")
-    elif ev["useful_rate"] <= TUNE_LOWER_USEFUL and current > MIN_LESSONS:
-        target = current - 1
+                  f"place, and the agent had more to keep than this level allows in "
+                  f"{ev['at_cap']} of {ev['reflections']} conversations. Going deeper will "
+                  f"use more of your subscription.")
+    elif ev["useful_rate"] <= TUNE_LOWER_USEFUL and at > 0:
+        target = LEVEL_ORDER[at - 1]
         reason = (f"Only {ev['useful']} of the {ev['judged']} lessons with a verdict earned "
-                  f"their place. Fewer, better lessons cost less context in every session.")
+                  f"their place. A stricter level keeps fewer, better lessons and uses less "
+                  f"of your subscription.")
     if target is None:
         return None
     if declined.get("to") == target and ev["judged"] < declined.get("judged", 0) + TUNE_MIN_JUDGED:

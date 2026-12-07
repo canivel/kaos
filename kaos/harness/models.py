@@ -14,12 +14,18 @@ chooses which model it thinks with:
 Each vendor's program runs as its own process and keeps its own login; KAOS
 only checks that a login *file exists*, never reads it.
 
-Model names are ``<family>:<id>`` (``claude:opus``, ``codex:default``,
-``gemini:gemini-2.5-pro``). Any id can be asked for, not only the listed ones.
+Model names are ``<family>:<id>`` (``claude:claude-opus-5-5``,
+``codex:gpt-6.1-sol``, ``gemini:gemini-2.5-pro``). Any id can be asked for, not
+only the listed ones; the vendor's aliases (``claude:opus``) work too.
+
+The Claude list is pinned to exact versions so the label says what will run;
+update ``CLAUDE_MODELS`` when a new one ships. Codex and Gemini are read from
+what their own programs report, so those lists stay current by themselves.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -32,6 +38,17 @@ _SOURCE = {"claude": "your Claude Code login", "codex": "your Codex login",
            "gemini": "your Gemini login", "claude-api": "ANTHROPIC_API_KEY"}
 _FAMILY_LABEL = {"claude": "Claude", "codex": "Codex", "gemini": "Gemini"}
 _gemini_cache: list[str] | None = None
+
+# (id, label, note) — the first is the default
+CLAUDE_MODELS = [
+    ("claude-sonnet-5-5", "Sonnet 5.5", "balanced: the default"),
+    ("claude-opus-5-5", "Opus 5.5", "stronger, uses your plan faster"),
+    ("claude-fable-5-2", "Fable 5.2", "most capable, uses your plan fastest"),
+    ("claude-haiku-5-5", "Haiku 5.5", "fastest and lightest"),
+]
+# what earlier versions of the app saved
+ALIASES = {"claude:sonnet": "claude:claude-sonnet-5-5", "claude:opus": "claude:claude-opus-5-5",
+           "claude:haiku": "claude:claude-haiku-5-5", "claude:fable": "claude:claude-fable-5-2"}
 
 
 def _claude_cli() -> str | None:
@@ -62,6 +79,23 @@ def _codex_default() -> str:
         return ""
 
 
+def _codex_models() -> list[dict]:
+    """The models the Codex CLI last listed for this account, best first:
+    ``[{id, label, note}]``. Read from its model cache (a list of names, not a
+    credential); empty when there is none."""
+    try:
+        home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+        data = json.loads((home / "models_cache.json").read_text())
+        rows = [m for m in data.get("models") or []
+                if isinstance(m, dict) and m.get("visibility") == "list"
+                and re.fullmatch(r"[A-Za-z0-9._\-]{1,80}", str(m.get("slug") or ""))]
+        rows.sort(key=lambda m: m.get("priority") if isinstance(m.get("priority"), int) else 999)
+        return [{"id": m["slug"], "label": str(m.get("display_name") or m["slug"])[:60],
+                 "note": str(m.get("description") or "")[:140]} for m in rows[:4]]
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def _gemini_models() -> list[str]:
     """Ask the Gemini CLI which models it offers (once per process)."""
     global _gemini_cache
@@ -89,27 +123,39 @@ def families() -> list[str]:
 
 
 def catalog() -> list[dict]:
-    """Zero-config choices: ``[{name, family, label, source}]``, default first."""
+    """Zero-config choices: ``[{name, family, label, note, source}]``, default first."""
     out: list[dict] = []
 
-    def add(family: str, mid: str, label: str) -> None:
+    def add(family: str, mid: str, label: str, note: str = "") -> None:
         out.append({"name": f"{family}:{mid}", "family": family, "label": label,
-                    "source": _SOURCE[family]})
+                    "note": note, "source": _SOURCE[family]})
     fams = families()
     if "claude" in fams:
-        add("claude", "sonnet", "Claude Sonnet")
-        add("claude", "opus", "Claude Opus")
-        add("claude", "haiku", "Claude Haiku")
+        for mid, label, note in CLAUDE_MODELS:
+            add("claude", mid, label, note)
     if "codex" in fams:
         d = _codex_default()
-        add("codex", "default", f"Codex default ({d})" if d else "Codex default model")
+        listed = _codex_models()
+        for m in listed:
+            add("codex", m["id"], m["label"],
+                ("your Codex default. " if m["id"] == d else "") + m["note"])
+        if not listed:
+            add("codex", "default", f"Codex default ({d})" if d else "Codex default model",
+                "whatever your Codex CLI is set to")
     if "gemini" in fams:
         for m in _gemini_models():
-            add("gemini", m, "Gemini auto" if m == "auto" else m)
+            add("gemini", m, "Gemini auto" if m == "auto" else m,
+                "the Gemini CLI picks the model" if m == "auto" else "")
     if os.environ.get("ANTHROPIC_API_KEY"):
-        out.append({"name": "claude-api", "family": "claude-api",
-                    "label": "Claude Sonnet (API key)", "source": _SOURCE["claude-api"]})
+        out.append({"name": "claude-api", "family": "claude-api", "note": "billed to the key",
+                    "label": "Sonnet 5.5 (API key)", "source": _SOURCE["claude-api"]})
     return out
+
+
+def missing_families() -> list[dict]:
+    """Vendors the KAOS agent could think with if they were signed in here."""
+    have = families()
+    return [{"family": f, "label": _FAMILY_LABEL[f]} for f in _PROVIDER if f not in have]
 
 
 def model_config(name: str):
@@ -135,7 +181,7 @@ def describe(config: dict | None = None) -> list[dict]:
     """What the KAOS agent can think with, default first."""
     configured = (config or {}).get("models") or {}
     if configured:
-        return [{"name": n, "family": "kaos.yaml", "label": n, "source": "kaos.yaml"}
+        return [{"name": n, "family": "kaos.yaml", "label": n, "note": "", "source": "kaos.yaml"}
                 for n in configured]
     return catalog()
 

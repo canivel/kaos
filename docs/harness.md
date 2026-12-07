@@ -69,8 +69,8 @@ and you choose, in onboarding, Settings, or with `-a native:<model>`:
 
 | Model name | Runs | Needs |
 | --- | --- | --- |
-| `claude:sonnet`, `claude:opus`, `claude:haiku` | `claude --print`, with no tools and no MCP servers | Claude Code signed in |
-| `codex:default` (your Codex config's model) | `codex exec` in its read-only sandbox, in an empty directory | Codex CLI signed in |
+| `claude:claude-sonnet-5-5` (default), `claude:claude-opus-5-5`, `claude:claude-fable-5-2`, `claude:claude-haiku-5-5` | `claude --print`, with no tools and no MCP servers | Claude Code signed in |
+| `codex:<slug>` for the four newest models your Codex CLI lists (`codex:default` when it has listed none) | `codex exec` in its read-only sandbox, in an empty directory | Codex CLI signed in |
 | `gemini:auto` and the models `gemini --list-models` reports | `gemini -p` in read-only (`plan`) mode | Gemini CLI signed in |
 | `claude-api` | the Anthropic API over httpx | `ANTHROPIC_API_KEY` |
 
@@ -174,24 +174,41 @@ Learning runs by itself (`kaos/harness/autopilot.py`). When a session ends:
 Every step is a logged operation with a reason, shown in the app's Learning
 tab and in `kaos lessons`, and any of it can be overruled.
 
-### How many lessons, and who decides
+### How deep to learn, and who decides
 
-A session may add at most **3** lessons by default. You choose the number
-(1–6) in onboarding, in Settings, or with `kaos lessons budget 4`. Three is a
-starting judgement, not a measured optimum.
+There is no fixed number of lessons. After each conversation the agent decides
+how many are worth keeping, and often that is none. What you choose is the
+**depth**: how strict the agent is asked to be, a ceiling it cannot pass, and
+how many past tasks a day are replayed in the background to test a lesson.
 
-KAOS may suggest a different number, and only suggest. The rule is fixed in
+| Depth | Keeps | Ceiling per conversation | Replays a day |
+| --- | --- | --- | --- |
+| `conservative` | only mistakes that cost real time | 2 | 0 |
+| `medium` (default) | mistakes and near-misses | 3 | 1 |
+| `high` | also conventions the agent had to discover | 5 | 2 |
+| `ultra` | also shortcuts that would have saved time | 8 | 4 |
+| `genius` | everything a newcomer would want to be told | 12 | 8 |
+
+**Deeper costs more of your subscription.** Every level adds one short review
+turn after each conversation. Each replay is two full agent runs (the task with
+the lesson and without it), so `genius` can add sixteen agent runs a day.
+Replays only run in `auto` mode and inside a sandbox. The levels and their
+numbers are judgement calls, not measured optima.
+
+Set it in onboarding, in Settings, or with `kaos lessons depth high`.
+
+KAOS may suggest a different depth, and only suggest. The rule is fixed in
 `kaos/harness/autopilot.py`, outside anything the loop can write:
 
 - A lesson has a **verdict** once it was retired, was in three scored
   sessions, or was measured by replay. It **earned its place** if it is still
   in use and its evidence is not against it (measured effect above zero, or,
   unmeasured, it passed at least half the sessions it was in).
-- With at least five verdicts under the current number: if 70% or more earned
-  their place **and** the agent filled the whole budget in half or more of its
-  reflections, KAOS suggests one more; if 40% or fewer earned their place, it
-  suggests one fewer.
-- The suggestion appears in the Learning tab (and in `kaos lessons budget`)
+- With at least five verdicts under the current depth: if 70% or more earned
+  their place **and** the agent reached the ceiling in half or more of its
+  reflections, KAOS suggests one level deeper; if 40% or fewer earned their
+  place, it suggests one level shallower.
+- The suggestion appears in the Learning tab (and in `kaos lessons depth`)
   with those numbers. Nothing changes until you approve. A declined
   suggestion is not repeated until five more lessons have a verdict.
 
@@ -203,8 +220,8 @@ harness:
   learning: auto        # auto (default) | review (hold lessons for you) | off
   verify: "pytest -q"   # optional: the test command used to score sessions
   auto:
-    credit_per_day: 1   # background replays per day; 0 = never
-    lessons_per_session: 3   # a number you set in the app or CLI wins over this
+    depth: medium       # conservative | medium | high | ultra | genius; the app or CLI wins over this
+    credit_per_day: 1   # optional: overrides the replays a day the depth implies; 0 = never
 ```
  The design follows the MemRSI paper (arXiv 2611.36706):
 
@@ -235,7 +252,7 @@ Three rules:
 kaos lessons                 # the bank for this repository
 kaos lessons show <id>       # provenance: operations, versions, source events
 kaos lessons add "Run make gen before the tests"
-kaos lessons budget          # lessons per session, the evidence, and any suggestion
+kaos lessons depth           # learning depth, the evidence, and any suggestion
 kaos lessons dream           # plasticity findings: recurring failures, weak lessons
 kaos studio                  # RSI Studio in the browser
 ```

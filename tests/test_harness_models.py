@@ -25,11 +25,13 @@ def test_nothing_available(bare, monkeypatch):
 def test_claude_login_makes_the_kaos_agent_the_default(bare, monkeypatch):
     monkeypatch.setattr(models, "_claude_cli", lambda: "/usr/bin/claude")
     assert [m["name"] for m in models.describe({})] \
-        == ["claude:sonnet", "claude:opus", "claude:haiku"]
+        == ["claude:claude-sonnet-5-5", "claude:claude-opus-5-5", "claude:claude-fable-5-2",
+            "claude:claude-haiku-5-5"]
+    assert [m["label"] for m in models.describe({})][:2] == ["Sonnet 5.5", "Opus 5.5"]
     router = get_router({})
-    assert router.fallback_model == "claude:sonnet"
-    cfg = router.models["claude:opus"]
-    assert cfg.provider == "claude_code" and cfg.model_id == "opus"
+    assert router.fallback_model == "claude:claude-sonnet-5-5"
+    cfg = router.models["claude:claude-opus-5-5"]
+    assert cfg.provider == "claude_code" and cfg.model_id == "claude-opus-5-5"
     assert pick_agent({}, None) == "native"
     assert pick_agent({}, "codex") == "codex"         # an explicit choice still wins
     assert pick_agent({"harness": {"default_agent": "claude"}}, None) == "claude"
@@ -42,10 +44,11 @@ def test_the_person_chooses_among_claude_codex_and_gemini(bare, monkeypatch):
     monkeypatch.setattr(models, "_codex_ready", lambda: True)
     monkeypatch.setattr(models, "_gemini_ready", lambda: True)
     monkeypatch.setattr(models, "_codex_default", lambda: "gpt-x")
+    monkeypatch.setattr(models, "_codex_models", lambda: [])
     monkeypatch.setattr(models, "_gemini_models", lambda: ["auto", "gemini-2.5-pro"])
     cat = models.describe({})
-    assert [m["name"] for m in cat] == ["claude:sonnet", "claude:opus", "claude:haiku",
-                                        "codex:default", "gemini:auto", "gemini:gemini-2.5-pro"]
+    assert [m["name"] for m in cat if m["family"] != "claude"] \
+        == ["codex:default", "gemini:auto", "gemini:gemini-2.5-pro"]
     assert next(m for m in cat if m["family"] == "codex")["label"] == "Codex default (gpt-x)"
     assert [f["family"] for f in models.custom_families({})] == ["claude", "codex", "gemini"]
     router = get_router({}, "native:codex:gpt-other")          # a typed model id
@@ -60,6 +63,28 @@ def test_the_person_chooses_among_claude_codex_and_gemini(bare, monkeypatch):
     assert models.model_config("mystery:x") is None
     monkeypatch.setattr(models, "_codex_ready", lambda: False)
     assert models.model_config("codex:default") is None
+
+
+def test_codex_models_come_from_what_its_cli_listed(bare, monkeypatch, tmp_path):
+    import json
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path))
+    monkeypatch.setattr(models, "_codex_ready", lambda: True)
+    (tmp_path / "config.toml").write_text('model = "gpt-b"\n')
+    (tmp_path / "models_cache.json").write_text(json.dumps({"models": [
+        {"slug": "gpt-b", "display_name": "GPT B", "description": "Older.", "visibility": "list",
+         "priority": 2},
+        {"slug": "gpt-a", "display_name": "GPT A", "description": "Newest.", "visibility": "list",
+         "priority": 1},
+        {"slug": "internal", "display_name": "x", "visibility": "hide", "priority": 0},
+        {"slug": "bad id; rm", "display_name": "y", "visibility": "list", "priority": 0}]}))
+    cat = models.describe({})
+    assert [(m["name"], m["label"]) for m in cat] == [("codex:gpt-a", "GPT A"),
+                                                      ("codex:gpt-b", "GPT B")]
+    assert cat[1]["note"].startswith("your Codex default")
+    assert models.missing_families() == [{"family": "claude", "label": "Claude"},
+                                         {"family": "gemini", "label": "Gemini"}]
+    (tmp_path / "models_cache.json").write_text("not json")
+    assert [m["name"] for m in models.describe({})] == ["codex:default"]
 
 
 def test_cli_models_cannot_change_anything_by_themselves(tmp_path):

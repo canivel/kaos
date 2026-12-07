@@ -23,6 +23,24 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+def _set_app_icon() -> None:
+    """Show the KAOS icon in the macOS Dock while the app runs from Python.
+    (A packaged .app or .exe carries kaos.icns / kaos.ico itself.)"""
+    import sys
+    if sys.platform != "darwin":
+        return
+    try:
+        from pathlib import Path
+
+        from AppKit import NSApplication, NSImage
+        icon = Path(__file__).parent / "ui" / "static" / "icon.png"
+        image = NSImage.alloc().initWithContentsOfFile_(str(icon))
+        if image is not None:
+            NSApplication.sharedApplication().setApplicationIconImage_(image)
+    except Exception:  # noqa: BLE001 — an icon is never worth failing a launch
+        pass
+
+
 def start_server(desk, port: int = 0):
     """Run the desk app in a background thread. Returns (server, thread, url)."""
     import uvicorn
@@ -59,7 +77,8 @@ def run(db: str, config: dict | None = None, *, browser: bool = False, port: int
         if webview is not None:
             desk.window = webview.create_window(
                 "KAOS", url, width=1360, height=880, min_size=(980, 640),
-                background_color="#0b0b0c")
+                background_color="#06070a")
+            _set_app_icon()
             webview.start()                      # returns when the window is closed
             echo("Finishing up: KAOS is saving what it learned…")
         else:

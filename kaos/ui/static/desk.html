@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="kaos-token" content="__KAOS_TOKEN__">
 <title>KAOS</title>
+<link rel="icon" type="image/svg+xml" href="/static/icon.svg">
 <style>
 /* KAOS identity: ink surfaces, hairlines, mono labels, one acid accent (lime) for
    action and a violet for memory. Square-ish corners; structure over decoration. */
@@ -253,12 +254,31 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
 .pipe b { display: block; margin: 7px 0 4px; font-weight: 600; }
 .pipe div:last-child b { color: var(--violet); }
 .pipe p { margin: 0; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
-.seg { display: flex; gap: 8px; }
-.seg button { flex: 1; background: var(--card); border: 1px solid var(--line2); border-radius: var(--r); padding: 9px 6px; text-align: center; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pickm.off { opacity: .4; cursor: default; border-style: dashed; }
+.picknote { color: var(--dim); font-size: 12.5px; margin-top: 9px; min-height: 19px; }
+.picknote code { font: 12px var(--mono); color: var(--faint); margin-left: 6px; }
+.seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.seg button { background: var(--card); border: 1px solid var(--line2); border-radius: var(--r); padding: 11px 10px 10px; text-align: left; position: relative; }
+.seg button:hover { border-color: #3a4354; }
 .seg button.on { border-color: var(--lime); background: rgba(198,255,61,.06); }
-.seg button b { display: block; font: 500 19px/1.2 var(--mono); } .seg button.on b { color: var(--lime); }
-.seg button small { color: var(--faint); font: 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
-@media (max-width: 900px) { #onb { grid-template-columns: 1fr; } .rail { display: none; } .agents, .pipe { grid-template-columns: 1fr; } .pipe div { border-right: 0; border-bottom: 1px solid var(--line); } }
+.seg button b { display: block; font: 600 14px/1.2 var(--sans); letter-spacing: -.01em; margin-bottom: 9px; } .seg button.on b { color: var(--lime); }
+.seg button small { display: block; color: var(--faint); font: 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; margin-top: 8px; min-height: 10px; }
+.bars { display: flex; gap: 3px; }
+.bars i { flex: 1; height: 6px; border-radius: 1px; background: #232a36; }
+.bars i.c1, .bars i.c2 { background: var(--lime); } .bars i.c3 { background: #ffd84a; } .bars i.c4 { background: var(--warn); } .bars i.c5 { background: var(--bad); }
+.depthcard { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); margin-top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) 230px; }
+.depthcard > div { padding: 13px 14px; }
+.depthcard > div + div { border-left: 1px solid var(--line); }
+.depthcard dl { margin: 0; display: grid; grid-template-columns: 92px 1fr; gap: 7px 10px; font-size: 13px; }
+.depthcard dt { font: 500 10.5px/1.7 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.depthcard dd { margin: 0; color: var(--dim); } .depthcard dd b { color: var(--text); font-weight: 600; }
+.meter { height: 10px; border-radius: 2px; background: #1a1f29; overflow: hidden; margin: 9px 0 7px; }
+.meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--lime), #ffd84a 45%, var(--warn) 70%, var(--bad)); background-size: 230px 100%; }
+.meter-l { display: flex; justify-content: space-between; font: 10px var(--mono); color: var(--faint); letter-spacing: .08em; text-transform: uppercase; }
+.costnote { color: var(--dim); font-size: 12.5px; margin-top: 10px; line-height: 1.45; }
+.costnote b { color: var(--text); font-weight: 600; }
+@media (max-width: 900px) { #onb { grid-template-columns: 1fr; } .rail { display: none; } .agents, .pipe, .seg, .depthcard { grid-template-columns: 1fr; } .depthcard > div + div { border-left: 0; border-top: 1px solid var(--line); } .pipe div { border-right: 0; border-bottom: 1px solid var(--line); } }
 </style>
 </head>
 <body>
@@ -375,6 +395,8 @@ const SUGGESTIONS = [
 const label = (name) => (S.agents.find(a => a.name === String(name || '').split(':')[0]) || { label: name }).label;
 const modelOf = (agent) => { const s = String(agent || ''); return s.startsWith('native:') ? s.slice(7) : ''; };
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+const level = (name) => S.budget.levels.find(l => l.name === name) || S.budget.levels[1];
+const bars = (cost) => el('div', { class: 'bars', title: 'Relative subscription use' }, [1, 2, 3, 4, 5].map(i => el('i', { class: i <= cost ? 'c' + i : '' })));
 
 function renderBar() {
   const bar = $('bar'); const cell = (...k) => el('span', {}, ...k);
@@ -382,7 +404,7 @@ function renderBar() {
   if (!cur || !cur.info) {
     const m = S.prefs.agent === 'native' && S.prefs.model ? ' · ' + S.prefs.model : '';
     bar.replaceChildren(cell(el('b', { text: S.prefs.agent ? label(S.prefs.agent) + m : 'no agent' })), cell('sandbox ', el('b', { text: S.sandbox })),
-      cell('learning ', el('b', { class: mode === 'off' ? '' : 'acc', text: mode }), mode === 'off' ? '' : ' · ' + S.budget.lessons_per_session + '/conversation'), cell('ready'));
+      cell('learning ', el('b', { class: mode === 'off' ? '' : 'acc', text: mode }), mode === 'off' ? '' : ' · depth ' + S.budget.depth), cell('ready'));
     return;
   }
   const i = cur.info, model = modelOf(i.agent);
@@ -394,10 +416,10 @@ function renderBar() {
 
 async function refresh() {
   S = await api('state');
-  const mode = S.prefs.learning, n = S.budget.lessons_per_session;
+  const mode = S.prefs.learning, lv = level(S.budget.depth);
   $('learnstate').replaceChildren(...[
     el('div', { class: 'h' }, mode === 'off' ? null : el('i', { class: 'pulse' }), el('b', { text: 'Learning ' + { auto: 'on', review: 'asks first', off: 'off' }[mode] })),
-    mode === 'auto' ? 'Up to ' + plural(n, 'lesson') + ' per conversation. KAOS keeps what helps and retires the rest.' : mode === 'review' ? 'New lessons wait for your approval.' : 'Nothing is being remembered.',
+    mode === 'auto' ? el('div', {}, 'Depth: ' + lv.label + '. KAOS keeps what helps and retires the rest.', el('div', { style: 'margin-top:6px;max-width:90px' }, bars(lv.cost))) : mode === 'review' ? 'New lessons wait for your approval.' : 'Nothing is being remembered.',
     S.budget.proposal ? el('div', { class: 'w', text: 'KAOS has a suggestion for you in the Learning tab.' }) : null].filter(x => x != null));
   const lt = document.querySelector('.tabs button[data-tab=learning]');
   lt.replaceChildren('Learning', S.budget.proposal ? el('i', { class: 'badge' }) : '');
@@ -424,16 +446,17 @@ function wizard(step, draft, isSettings) {
   const avail = S.agents.filter(a => a.available);
   draft = draft || { agent: S.prefs.agent || (avail[0] && avail[0].name) || null, second_agent: S.prefs.second_agent,
     consensus: S.prefs.consensus, learning: S.prefs.learning, mode: S.prefs.mode, model: S.prefs.model,
-    lessons: S.budget.lessons_per_session, tuning: S.budget.tuning };
+    depth: S.budget.depth, tuning: S.budget.tuning };
   const go = (n) => wizard(n, draft, isSettings);
   const LAST = isSettings ? 2 : 3;
   const body = el('div');
   let title, lead, next;
   const close = async (save) => {
-    if (save) await api('budget', { lessons_per_session: draft.lessons, tuning: draft.tuning });
+    if (save) await api('budget', { depth: draft.depth, tuning: draft.tuning });
     await api('prefs', save ? { ...draft, onboarded: true } : { onboarded: true });
     o.classList.add('hidden'); await refresh(); $('first').focus(); };
-  const sel = (opts, value, on) => { const s = el('select', { onchange: (e) => on(e.target.value) }); for (const [v, t] of opts) s.append(el('option', { value: v, text: t, selected: v === value })); return s; };
+  // every choice is a row of pills; the chosen one's explanation sits under the row
+  const pills = (opts, value, on) => { const cur = opts.find(o => o[0] === value); return el('div', {}, el('div', { class: 'pills' }, opts.map(([v, t]) => el('button', { class: 'pickm' + (v === value ? ' on' : ''), text: t, onclick: () => { on(v); go(step); } }))), el('div', { class: 'picknote', text: (cur && cur[2]) || '' })); };
   const native = S.agents.find(a => a.name === 'native') || { models: [], custom: [] };
 
   if (step === 0) {
@@ -457,46 +480,58 @@ function wizard(step, draft, isSettings) {
       const fams = []; for (const m of native.models) if (!fams.includes(m.family)) fams.push(m.family);
       for (const fam of fams) {
         const row = el('div', { class: 'fam' }, el('span', { class: 'name', text: fam === 'claude-api' ? 'api' : fam }));
-        for (const m of native.models.filter(x => x.family === fam)) row.append(el('button', { class: 'pickm' + (draft.model === m.name ? ' on' : ''), text: m.label, title: m.source, onclick: () => { draft.model = m.name; go(1); } }));
+        for (const m of native.models.filter(x => x.family === fam)) row.append(el('button', { class: 'pickm' + (draft.model === m.name ? ' on' : ''), text: m.label, title: m.note || m.source, onclick: () => { draft.model = m.name; draft.other = null; go(1); } }));
         if (native.custom.some(f => f.family === fam)) {
           const isTyped = typed(draft.model) && draft.model.startsWith(fam + ':') && !listed(draft.model);
-          row.append(el('input', { type: 'text', placeholder: 'other model id', spellcheck: 'false', value: isTyped ? draft.model.slice(fam.length + 1) : '',
-            onchange: (e) => { const v = e.target.value.trim(); if (v) { draft.model = fam + ':' + v; go(1); } } }));
+          row.append(el('button', { class: 'pickm' + (isTyped ? ' on' : ''), text: isTyped ? draft.model.slice(fam.length + 1) : 'other…', title: 'Type any model id this login can use', onclick: () => { draft.other = draft.other === fam ? null : fam; go(1); } }));
+          if (draft.other === fam) row.append(el('input', { type: 'text', placeholder: 'model id, then return', spellcheck: 'false', value: isTyped ? draft.model.slice(fam.length + 1) : '',
+            onchange: (e) => { const v = e.target.value.trim(); if (v) { draft.model = fam + ':' + v; draft.other = null; go(1); } } }));
         }
         box.append(row);
       }
+      for (const f of native.signed_out || []) box.append(el('div', { class: 'fam' }, el('span', { class: 'name', text: f.family }), el('span', { class: 'pickm off', text: 'not signed in', title: 'Sign in to the ' + f.label + ' CLI in a terminal, then reopen KAOS' })));
+      const chosen = native.models.find(m => m.name === draft.model);
       body.append(el('div', { class: 'field' }, el('label', { text: 'Model the KAOS agent thinks with' }), box,
+        el('div', { class: 'picknote' }, chosen ? (chosen.label + (chosen.note ? ': ' + chosen.note.replace(/\.$/, '') : '')) : (draft.model ? 'A model id you typed. KAOS passes it to the vendor program as it is.' : ''), draft.model ? el('code', { text: draft.model }) : null),
         el('div', { class: 'hint', text: 'The KAOS agent does the work with its own tools; the model only decides what to do next. A Claude, Codex or Gemini login is used by running that vendor’s own program, so KAOS never reads or stores the login.' })));
     } else {
-      body.append(el('div', { class: 'field' }, el('label', { text: 'Authentication' }), sel([['x', 'Your ' + label(draft.agent) + ' login (already on this computer)']], 'x', () => {}),
-        el('div', { class: 'hint', text: 'The agent runs as its own program and keeps its own login. KAOS does not read or store it.' })));
+      body.append(el('div', { class: 'field' }, el('label', { text: 'Authentication' }), el('div', { class: 'pills' }, el('span', { class: 'pickm on', text: 'Your ' + label(draft.agent) + ' login' })),
+        el('div', { class: 'hint', text: 'The agent runs as its own program and keeps its own login, already on this computer. KAOS does not read or store it.' })));
     }
     const others = avail.filter(a => a.name !== draft.agent);
     body.append(
       el('div', { class: 'field' }, el('label', { text: 'Second agent (consensus)' }),
-        sel([['', 'None']].concat(others.map(a => [a.name, a.label])), draft.second_agent || '', (v) => { draft.second_agent = v || null; draft.consensus = !!v; }),
-        el('div', { class: 'hint', text: others.length ? 'When set, the second agent reviews each change in an isolated copy and the first one revises. Uses both subscriptions.' : 'Sign in to a second agent (for example Codex) to turn this on.' })),
+        pills([['', 'None', others.length ? 'One agent works alone.' : 'Sign in to a second agent (for example Codex) to turn this on.']].concat(others.map(a => [a.name, a.label, a.label + ' reviews each change in an isolated copy and the first agent revises. Uses both subscriptions.'])), draft.second_agent || '', (v) => { draft.second_agent = v || null; draft.consensus = !!v; })),
       el('div', { class: 'field' }, el('label', { text: 'Learning' }),
-        sel([['auto', 'Automatic: learn after each conversation, retire what does not help'], ['review', 'Ask me before using a new lesson'], ['off', 'Off']], draft.learning, (v) => { draft.learning = v; }),
-        el('div', { class: 'hint', text: 'Automatic also replays up to ' + S.credit_per_day + ' task a day in the background to measure a lesson, inside the sandbox. That uses your subscription.' })),
+        pills([['auto', 'Automatic', 'KAOS learns after each conversation and retires what does not help. How deep it goes is the next step.'], ['review', 'Ask me first', 'New lessons wait for your approval before the agent sees them.'], ['off', 'Off', 'Nothing is remembered between conversations.']], draft.learning, (v) => { draft.learning = v; })),
       el('div', { class: 'field' }, el('label', { text: 'Permissions' }),
-        sel([['ask', 'Ask before edits and commands'], ['auto', 'Allow everything'], ['readonly', 'Read only']], draft.mode, (v) => { draft.mode = v; })));
+        pills([['ask', 'Ask first', 'The agent asks before it edits a file or runs a command.'], ['auto', 'Allow everything', 'The agent edits and runs commands without asking. The sandbox still applies.'], ['readonly', 'Read only', 'The agent can read and search but cannot change anything.']], draft.mode, (v) => { draft.mode = v; })));
     next = () => go(2);
   } else if (step === 2) {
     title = 'How KAOS learns'; lead = 'KAOS gets better at your projects by itself. This loop runs after every conversation; you never have to start it.';
     const node = (i, b, t) => el('div', {}, el('span', { class: 'i', text: i }), el('b', { text: b }), el('p', { text: t }));
     const seg = el('div', { class: 'seg' });
-    for (const [n, hint] of [[1, 'cautious'], [2, ''], [3, 'recommended'], [4, ''], [5, 'eager']]) seg.append(el('button', { class: draft.lessons === n ? 'on' : '', onclick: () => { draft.lessons = n; go(2); } }, el('b', { text: String(n) }), el('small', { text: hint || ' ' })));
+    for (const l of S.budget.levels) seg.append(el('button', { class: draft.depth === l.name ? 'on' : '', onclick: () => { draft.depth = l.name; go(2); } }, el('b', { text: l.label }), bars(l.cost), el('small', { text: l.name === S.budget.recommended ? 'recommended' : '' })));
+    const L = level(draft.depth);
+    const replays = draft.learning !== 'auto' ? 'None. Replays only run when Learning is Automatic.' : S.sandbox === 'none' ? 'None on this computer: replays need a sandbox and none was found.' : L.replays_per_day ? null : 'None.';
+    const detail = el('div', { class: 'depthcard' },
+      el('div', {}, el('dl', {},
+        el('dt', { text: 'Keeps' }), el('dd', { text: L.summary.split('. ')[0] + '.' }),
+        el('dt', { text: 'How many' }), el('dd', {}, 'The agent decides after each conversation, and often keeps nothing. Never more than ', el('b', { text: String(L.ceiling) }), '.'),
+        el('dt', { text: 'Replays' }), el('dd', {}, replays || [el('b', { text: plural(L.replays_per_day, 'past task') + ' a day' }), ', each run twice in the background: once with a lesson and once without, to see if it helps.']))),
+      el('div', {}, el('div', { class: 'eyebrow', text: 'Subscription use' }), el('div', { class: 'meter' }, el('i', { style: 'width:' + (L.cost * 20) + '%' })),
+        el('div', { class: 'meter-l' }, el('span', { text: 'light' }), el('span', { text: 'heavy' })),
+        el('div', { class: 'costnote', text: 'One short review turn after each conversation' + (L.replays_per_day ? ', plus up to ' + (L.replays_per_day * 2) + ' extra agent runs a day for replays.' : '. Nothing else.') + (L.cost === 5 ? ' Expect to reach plan limits sooner.' : '') })));
     body.append(el('div', { class: 'pipe' },
       node('01', 'Score', 'When a conversation changes files, KAOS runs your project’s tests to see whether the work held up.'),
       node('02', 'Reflect', 'The agent looks back at its own run and writes down what would have saved time: lessons and project facts.'),
       node('03', 'Use', 'Those lessons are handed to the agent at the start of the next conversation in that project.'),
-      node('04', 'Keep or retire', 'The self-improvement part. Each lesson is tracked against test results and one a day is replayed with and without it. What does not help is retired; skills that keep working rank higher. KAOS calls this plasticity.')),
-      el('div', { class: 'field' }, el('label', { text: 'Lessons per conversation' }), seg,
-        el('div', { class: 'hint', text: 'How many new lessons one conversation may add. Start with 3: few enough that each one is tested quickly, enough to capture a real session. This starting point is a judgement, not a measured optimum.' })),
+      node('04', 'Keep or retire', 'The self-improvement part. Each lesson is tracked against test results, and past tasks are replayed with and without it. What does not help is retired; skills that keep working rank higher. KAOS calls this plasticity.')),
+      el('div', { class: 'field' }, el('label', { text: 'Learning depth' }), seg, detail,
+        el('div', { class: 'costnote' }, el('b', { text: 'Deeper learning costs more. ' }), 'KAOS learns by running your agent, so it spends the same subscription you work with: a review turn after each conversation, and background replays that are full agent runs. Medium is a starting point chosen by judgement, not a measured optimum.')),
       el('div', { class: 'field' }, el('label', { class: 'switch' },
         el('input', { type: 'checkbox', checked: draft.tuning, onchange: (e) => { draft.tuning = e.target.checked; } }),
-        el('span', {}, 'Let KAOS suggest a different number over time', el('div', { class: 'hint', text: 'Once at least five lessons have a verdict, KAOS compares how many earned their place and how often the agent ran out of room. It shows you those numbers and asks; nothing changes until you approve.' })))));
+        el('span', {}, 'Let KAOS suggest a different depth over time', el('div', { class: 'hint', text: 'Once at least five lessons have a verdict, KAOS compares how many earned their place and how often the agent had more to keep than the level allows. It shows you those numbers and what the change would cost, and asks; nothing changes until you approve.' })))));
     next = isSettings ? () => close(true) : () => go(3);
   } else {
     title = 'Ready'; lead = 'Next is the screen where every conversation starts: choose a folder, describe the task, press return.';
@@ -504,7 +539,7 @@ function wizard(step, draft, isSettings) {
     body.append(el('div', { class: 'field' },
       row('agent', label(draft.agent) + (draft.agent === 'native' && draft.model ? ' · ' + draft.model : '')),
       row('review', draft.consensus && draft.second_agent ? label(draft.second_agent) : 'none'),
-      row('learning', draft.learning === 'off' ? 'off' : draft.learning + ' · ' + plural(draft.lessons, 'lesson') + ' per conversation' + (draft.tuning ? ' · suggestions on' : '')),
+      row('learning', draft.learning === 'off' ? 'off' : draft.learning + ' · depth ' + draft.depth + (draft.tuning ? ' · suggestions on' : '')),
       row('perms', draft.mode), row('sandbox', S.sandbox)),
       el('p', { class: 'lead', text: 'Learning runs by itself. The Learning tab shows what KAOS picked up, what it retired and why.' }));
     next = () => close(true);
@@ -692,16 +727,17 @@ async function drawPane() {
     const B = L.budget, E = L.evidence, P = B.proposal;
     const decide = async (decision) => { await api('budget', { decision }); await refresh(); renderPane(); };
     const kids = [
-      P ? el('div', { class: 'suggest' }, el('h4', { text: 'KAOS suggests ' + plural(P.to, 'lesson') + ' per conversation instead of ' + P.from }),
+      P ? el('div', { class: 'suggest' }, el('h4', { text: 'KAOS suggests learning depth ' + level(P.to).label + ' instead of ' + level(P.from).label }),
+        el('div', { style: 'display:flex;gap:10px;align-items:center;margin:0 0 8px;font:11px var(--mono);color:var(--faint)' }, 'now', el('div', { style: 'width:70px' }, bars(level(P.from).cost)), 'suggested', el('div', { style: 'width:70px' }, bars(level(P.to).cost))),
         el('p', { text: P.reason }),
-        el('div', { class: 'nums', text: P.evidence.judged + ' with a verdict · ' + Math.round(P.evidence.useful_rate * 100) + '% earned their place' + (P.evidence.measured ? ' · ' + P.evidence.measured + ' measured by replay, average effect ' + (P.evidence.mean_credit > 0 ? '+' : '') + P.evidence.mean_credit : '') + (P.evidence.reflections ? ' · budget filled in ' + P.evidence.at_cap + ' of ' + P.evidence.reflections : '') }),
-        el('div', { style: 'display:flex;gap:8px' }, el('button', { class: 'btn primary', text: 'Approve', onclick: () => decide('approve') }), el('button', { class: 'btn', text: 'Keep ' + P.from, onclick: () => decide('decline') }))) : null,
+        el('div', { class: 'nums', text: P.evidence.judged + ' with a verdict · ' + Math.round(P.evidence.useful_rate * 100) + '% earned their place' + (P.evidence.measured ? ' · ' + P.evidence.measured + ' measured by replay, average effect ' + (P.evidence.mean_credit > 0 ? '+' : '') + P.evidence.mean_credit : '') + (P.evidence.reflections ? ' · level limit reached in ' + P.evidence.at_cap + ' of ' + P.evidence.reflections : '') }),
+        el('div', { style: 'display:flex;gap:8px' }, el('button', { class: 'btn primary', text: 'Approve', onclick: () => decide('approve') }), el('button', { class: 'btn', text: 'Keep ' + level(P.from).label, onclick: () => decide('decline') }))) : null,
       el('div', { class: 'stat' },
         el('div', {}, el('b', { text: pct(L.summary.with_memory) }), el('span', { text: 'tests pass with memory · ' + L.summary.with_memory.n + ' scored' })),
         el('div', {}, el('b', { text: pct(L.summary.without_memory) }), el('span', { text: 'without memory · ' + L.summary.without_memory.n + ' scored' }))),
       el('div', { class: 'spark', title: 'Each square is a conversation: green passed, red failed, grey not scored. An outline means memory was in use.' },
         L.sessions.map(s => el('i', { class: (s.outcome || '') + (s.applied ? ' mem' : '') }))),
-      el('div', { class: 'empty', text: (L.mode === 'auto' ? 'Learning is automatic; you can overrule any of it. ' : L.mode === 'review' ? 'New lessons wait for you below. ' : 'Learning is off. ') + 'Up to ' + plural(B.lessons_per_session, 'new lesson') + ' per conversation' + (E.judged ? '; ' + E.useful + ' of ' + E.judged + ' with a verdict earned their place so far.' : '; none has a verdict yet.') + (B.tuning ? '' : ' Suggestions are off.') })].filter(Boolean);
+      el('div', { class: 'empty', text: (L.mode === 'auto' ? 'Learning is automatic; you can overrule any of it. ' : L.mode === 'review' ? 'New lessons wait for you below. ' : 'Learning is off. ') + 'Depth: ' + level(B.depth).label + (E.judged ? '; ' + E.useful + ' of ' + E.judged + ' with a verdict earned their place so far.' : '; none has a verdict yet.') + (B.tuning ? '' : ' Suggestions are off.') })].filter(Boolean);
     if (L.pending.length) {
       kids.push(el('h3', { text: 'Waiting for you · ' + L.pending.length }));
       for (const e of L.pending) kids.push(el('div', { class: 'lesson' }, el('div', { text: e.text }), el('div', { class: 'meta' },

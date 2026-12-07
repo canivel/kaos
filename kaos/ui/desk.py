@@ -141,6 +141,12 @@ class Desk:
             base.update(json.loads(self.prefs_path.read_text()))
         except (OSError, json.JSONDecodeError):
             pass
+        try:
+            from kaos.harness.models import ALIASES
+            if not self.config.get("models"):
+                base["model"] = ALIASES.get(base["model"], base["model"])
+        except Exception:  # noqa: BLE001
+            pass
         return base
 
     def save_prefs(self, changes: dict) -> dict:
@@ -176,7 +182,7 @@ class Desk:
             blurb += f" Thinks with {models[0]['label']} through {models[0]['source']}."
         out.append({"name": "native", "label": label, "description": blurb,
                     "available": bool(models), "recommended": True, "models": models,
-                    "custom": self._custom_families(),
+                    "custom": self._custom_families(), "signed_out": self._signed_out(),
                     "missing": None if models else
                     "Claude Code, Codex or Gemini signed in, an ANTHROPIC_API_KEY, "
                     "or models in kaos.yaml"})
@@ -190,6 +196,13 @@ class Desk:
         try:
             from kaos.harness.models import custom_families
             return custom_families(self.config)
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _signed_out(self) -> list[dict]:
+        try:
+            from kaos.harness.models import missing_families
+            return [] if self.config.get("models") else missing_families()
         except Exception:  # noqa: BLE001
             return []
 
@@ -516,17 +529,16 @@ async def api_state(request: Request) -> JSONResponse:
 
 
 async def api_budget(request: Request) -> JSONResponse:
-    """A person sets how many lessons a conversation may add, switches
-    suggestions on or off, or answers KAOS's pending suggestion."""
+    """A person sets how deeply KAOS learns, switches suggestions on or off,
+    or answers KAOS's pending suggestion."""
     if (bad := _guard(request)):
         return bad
     d, body = _desk(request), await _body(request)
     try:
         if body.get("decision") in ("approve", "decline"):
             autopilot.decide_proposal(body["decision"] == "approve")
-        n = body.get("lessons_per_session")
-        if n is not None or "tuning" in body:
-            autopilot.set_budget(int(n) if n is not None else None,
+        if body.get("depth") is not None or "tuning" in body:
+            autopilot.set_budget(body.get("depth"),
                                  tuning=body.get("tuning") if "tuning" in body else None)
     except (TypeError, ValueError) as e:
         return _fail(e)

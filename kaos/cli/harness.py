@@ -374,8 +374,8 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
                               f"[dim]— {escape(c['reason'])}[/dim]")
         if loop.get("budget_proposal") and not as_json:
             p = loop["budget_proposal"]
-            console.print(f"[yellow]KAOS suggests learning {p['to']} lessons per session instead "
-                          f"of {p['from']}[/yellow] [dim]— see `kaos lessons budget`[/dim]")
+            console.print(f"[yellow]KAOS suggests learning depth {p['to']} instead "
+                          f"of {p['from']}[/yellow] [dim]— see `kaos lessons depth`[/dim]")
         if auto_accept:
             autopilot.spawn_background(str(ws.root), agent, afs.db_path)
     if as_json:
@@ -640,26 +640,29 @@ def lessons_dream(ctx, apply_):
         console.print("[dim]accept with: kaos lessons accept <id>[/dim]")
 
 
-@lessons.command("budget")
-@click.argument("n", required=False, type=int)
+@lessons.command("depth")
+@click.argument("level", required=False,
+                type=click.Choice(["conservative", "medium", "high", "ultra", "genius"]))
 @click.option("--approve", "decision", flag_value="approve", help="Accept KAOS's suggested change")
-@click.option("--decline", "decision", flag_value="decline", help="Keep the current number")
+@click.option("--decline", "decision", flag_value="decline", help="Keep the current level")
 @click.option("--suggest/--no-suggest", "tuning", default=None,
               help="Let KAOS suggest changes as evidence comes in")
 @click.option("--config-file", default=None)
 @click.pass_context
-def lessons_budget(ctx, n, decision, tuning, config_file):
-    """How many lessons a session may add (and KAOS's suggestion, if any).
+def lessons_depth(ctx, level, decision, tuning, config_file):
+    """How deeply KAOS learns (and KAOS's suggestion, if any).
 
-    `kaos lessons budget 4` sets it. KAOS only ever suggests a change, with
-    the numbers behind it; nothing changes until you approve.
+    `kaos lessons depth high` sets it. Deeper levels keep more and replay more
+    past tasks to test lessons, which uses more of your subscription. KAOS only
+    ever suggests a change, with the numbers behind it; nothing changes until
+    you approve.
     """
     from kaos.harness import autopilot
     config = load_config(config_file)
     if decision:
         autopilot.decide_proposal(decision == "approve")
-    if n is not None or tuning is not None:
-        autopilot.set_budget(n, tuning=tuning)
+    if level is not None or tuning is not None:
+        autopilot.set_budget(level, tuning=tuning)
     else:
         autopilot.tune(ctx.obj["afs"])
     b = autopilot.load_budget(config)
@@ -667,16 +670,21 @@ def lessons_budget(ctx, n, decision, tuning, config_file):
     if _as_json(ctx):
         click.echo(json.dumps({**b, "evidence": ev}, indent=2))
         return
-    console.print(f"lessons per session: [bold]{b['lessons_per_session']}[/bold] "
-                  f"[dim](set by {b['source']}; recommended start {b['recommended']}; "
-                  f"suggestions {'on' if b['tuning'] else 'off'})[/dim]")
+    for lv in b["levels"]:
+        on = lv["name"] == b["depth"]
+        console.print(f"{'[bold green]›[/bold green]' if on else ' '} "
+                      f"{'[bold]' if on else ''}{lv['name']:<13}{'[/bold]' if on else ''}"
+                      f"{'▮' * lv['cost']}{'▯' * (5 - lv['cost'])}  [dim]{lv['summary']}[/dim]")
+    console.print(f"[dim]set by {b['source']}; recommended start {b['recommended']}; "
+                  f"suggestions {'on' if b['tuning'] else 'off'}. The bars are relative "
+                  f"subscription use.[/dim]")
     rate = "—" if ev["useful_rate"] is None else f"{ev['useful_rate']:.0%}"
     console.print(f"[dim]evidence: {ev['learned']} learned · {ev['judged']} with a verdict · "
                   f"{rate} earned their place · {ev['measured']} measured by replay[/dim]")
     p = b["proposal"]
     if p:
         console.print(f"\n[yellow]KAOS suggests {p['from']} → {p['to']}[/yellow]: "
-                      f"{escape(p['reason'])}\n[dim]kaos lessons budget --approve  |  --decline[/dim]")
+                      f"{escape(p['reason'])}\n[dim]kaos lessons depth --approve  |  --decline[/dim]")
 
 
 @lessons.command("autopilot")
