@@ -25,11 +25,13 @@ _KIND_OK = {"read", "edit", "delete", "move", "search", "execute", "think", "fet
 
 class ACPServer:
     def __init__(self, afs, make_backend, *, learning: bool = True, auto_accept: bool = False,
-                 reader: asyncio.StreamReader | None = None, writer=None):
+                 reader: asyncio.StreamReader | None = None, writer=None,
+                 config: dict | None = None):
         self.afs = afs
         self.make_backend = make_backend      # () -> Backend
         self.learning = learning
         self.auto_accept = auto_accept
+        self.config = config
         self.reader = reader
         self.writer = writer or sys.stdout
         self.sessions: dict[str, Session] = {}
@@ -194,19 +196,21 @@ class ACPServer:
             await self.shutdown()
 
     async def shutdown(self) -> None:
-        from kaos.harness.learning import reflect
+        from kaos.harness import autopilot
+        mode = "auto" if self.auto_accept else "review"
         for t in list(self._tasks):
             t.cancel()
         for session in list(self.sessions.values()):
             try:
                 session.on_event = None
                 session.permissions = Permissions("readonly")
-                if session.learning and session.turns:
-                    await reflect(session, auto_accept=self.auto_accept)
+                await autopilot.wrap_up(session, self.config, mode)
             except Exception:  # noqa: BLE001
                 pass
             try:
                 await session.close()
+                if session.learning:
+                    autopilot.cycle(self.afs, session.scope, mode)
             except Exception:  # noqa: BLE001
                 pass
         self.sessions.clear()

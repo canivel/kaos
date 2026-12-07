@@ -68,7 +68,7 @@ async def test_editor_drives_kaos_which_drives_the_agent(setup):
     row = afs.conn.execute("SELECT backend, turns, ended_at FROM harness_sessions").fetchone()
     assert row[0] == "acp:fake" and row[1] == 1 and row[2] is not None
     assert afs.conn.execute("SELECT text, status FROM memory_bank WHERE kind = 'lesson'"
-                            ).fetchall() == [("Edit a.txt carefully", "pending")]
+                            ).fetchall() == [("Edit a.txt carefully", "active")]   # learning is automatic by default
     afs.close()
 
 

@@ -174,8 +174,11 @@ class StreamPrinter:
 def print_cards(cards: list[dict]) -> None:
     if not cards:
         return
-    console.print("\n[bold]Learned from this session[/bold] "
-                  "[dim](pending until you accept — `kaos lessons`)[/dim]")
+    held = any(c["accepted"] and c["status"] == "pending" for c in cards)
+    console.print("\n[bold]Learned from this session[/bold] [dim]("
+                  + ("pending until you accept — `kaos lessons`" if held
+                     else "in use from the next session; KAOS retires what does not help")
+                  + ")[/dim]")
     for c in cards:
         if not c["accepted"]:
             console.print(f"  [dim]✗ {escape(c['text'][:160])} ({escape(str(c['reason']))})[/dim]")
@@ -211,8 +214,8 @@ async def _ask_permission(req: dict) -> bool | str:
 
 async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox_agent,
                 auto_accept, config, as_json, plain=False):
+    from kaos.harness import autopilot
     from kaos.harness.consensus import ConsensusBuilder
-    from kaos.harness.learning import reflect
     from kaos.harness.session import Permissions, Session, make_backend
     from kaos.harness.workspace import Workspace
 
@@ -244,6 +247,8 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
                 mode=mode, learning=learn, verify_cmd=verify_cmd, auto_accept=auto_accept,
                 config=config, router=router, resume=resume, sandbox_agent=sandbox_agent)
             summary = await app.run_async() or {}
+            if learn and auto_accept:
+                autopilot.spawn_background(str(ws.root), agent, afs.db_path)
             afs.close()
             if summary.get("session_id"):
                 console.print(f"[dim]session {summary['session_id']} saved · "
@@ -341,11 +346,24 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
         if session.learning and session.turns:
             if not as_json:
                 console.print("\n[dim]reflecting…[/dim]")
-            cards = await reflect(session, auto_accept=auto_accept)
+            cards = (await autopilot.wrap_up(
+                session, config, "auto" if auto_accept else "review"))["cards"]
             if not as_json:
                 print_cards(cards)
     finally:
         await session.close()
+    loop = {}
+    if session.learning and session.agent_id:
+        loop = autopilot.cycle(afs, session.scope, "auto" if auto_accept else "review")
+        if not as_json:
+            for c in loop["learned"]:
+                console.print(f"  [green]+[/green] [dim]from repeated failures:[/dim] "
+                              f"{escape(c['text'][:200])}")
+            for c in loop["retired"]:
+                console.print(f"  [red]−[/red] retired: {escape(c['text'][:120])} "
+                              f"[dim]— {escape(c['reason'])}[/dim]")
+        if auto_accept:
+            autopilot.spawn_background(str(ws.root), agent, afs.db_path)
     if as_json:
         click.echo(json.dumps({
             "session_id": session.agent_id, "backend": session.backend.name,
@@ -353,7 +371,8 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
             "stop_reason": result.stop_reason if result else None,
             "changed_files": result.changed_files if result else [],
             "outcome": session.outcome, "tool_calls": session.tool_calls,
-            "tool_errors": session.tool_errors, "proposals": cards}, indent=2))
+            "tool_errors": session.tool_errors, "proposals": cards,
+            "autopilot": loop}, indent=2, default=str))
     else:
         console.print(f"\n[dim]session {session.agent_id} saved · "
                       f"resume with: kaos chat --resume {session.agent_id}[/dim]")
@@ -370,7 +389,9 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
 @click.option("--auto", "mode", flag_value="auto", help="Allow every action without asking")
 @click.option("--readonly", "mode", flag_value="readonly", help="Refuse edits and commands")
 @click.option("--no-learn", is_flag=True, help="Learning off: journaled wrapper only")
-@click.option("--auto-accept", is_flag=True, help="Accept proposed lessons without review")
+@click.option("--review", is_flag=True,
+              help="Hold proposed lessons for your review instead of using them automatically")
+@click.option("--auto-accept", is_flag=True, hidden=True)
 @click.option("--resume", default=None, help="Session id to resume")
 @click.option("--verify", "verify_cmd", default=None,
               help="Test command; its exit code becomes the outcome")
@@ -379,10 +400,19 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
 @click.option("--plain", is_flag=True, help="Line-by-line prompt instead of the full-screen client")
 @click.option("--config-file", default=None, help="kaos.yaml path")
 @click.pass_context
-def chat(ctx, db, cwd, agent, prompt, mode, no_learn, auto_accept, resume, verify_cmd,
+def chat(ctx, db, cwd, agent, prompt, mode, no_learn, review, auto_accept, resume, verify_cmd,
          sandbox_agent, plain, config_file):
     """Start a coding session with your own agent, journaled by KAOS."""
+    from kaos.harness.autopilot import settings
     config = load_config(config_file)
+    learn_mode = settings(config)["mode"]
+    if no_learn:
+        learn_mode = "off"
+    elif review:
+        learn_mode = "review"
+    elif auto_accept:
+        learn_mode = "auto"
+    no_learn, auto_accept = learn_mode == "off", learn_mode == "auto"
     mode = mode or ("auto" if prompt is not None else "ask")
     as_json = _as_json(ctx) and prompt is not None
     outcome = asyncio.run(_chat(db, cwd, agent, prompt, mode, not no_learn, resume,
@@ -596,6 +626,36 @@ def lessons_dream(ctx, apply_):
         console.print("[dim]accept with: kaos lessons accept <id>[/dim]")
 
 
+@lessons.command("autopilot")
+@click.option("-a", "--agent", default=None)
+@click.option("--config-file", default=None)
+@click.pass_context
+def lessons_autopilot(ctx, agent, config_file):
+    """One background pass of the learning loop (KAOS starts this itself).
+
+    Adopts what the dream cycle found, retires lessons the evidence argues
+    against, and measures one unmeasured lesson if today's budget allows.
+    """
+    from kaos.harness import autopilot
+    from kaos.harness.workspace import Workspace
+    afs, scope = ctx.obj["afs"], ctx.obj["scope"]
+    config = load_config(config_file)
+    mode = autopilot.settings(config)["mode"]
+    with autopilot.RepoLock(scope) as held:
+        if not held:
+            click.echo(json.dumps({"ran": False, "why": "another pass is running"}))
+            return
+        out = {"cycle": autopilot.cycle(afs, scope, mode)}
+        try:
+            agent = pick_agent(config, agent)
+            router = get_router(config) if agent.startswith("native") else None
+            out["credit"] = asyncio.run(autopilot.credit_job(
+                afs, Workspace(ctx.obj["cwd"]), agent, config, router))
+        except Exception as e:  # noqa: BLE001
+            out["credit"] = {"ran": False, "why": f"{type(e).__name__}: {e}"}
+    click.echo(json.dumps(out, default=str))
+
+
 @lessons.command("show")
 @click.argument("entry")
 @click.pass_context
@@ -718,21 +778,26 @@ def studio(db, port, host, no_browser):
 @click.option("-a", "--agent", default=None, help="Agent KAOS drives behind the editor")
 @click.option("--db", default=None)
 @click.option("--no-learn", is_flag=True)
-@click.option("--auto-accept", is_flag=True)
+@click.option("--review", is_flag=True, help="Hold proposed lessons for review")
+@click.option("--auto-accept", is_flag=True, hidden=True)
 @click.option("--sandbox-agent", is_flag=True)
 @click.option("--config-file", default=None)
-def acp_server(agent, db, no_learn, auto_accept, sandbox_agent, config_file):
+def acp_server(agent, db, no_learn, review, auto_accept, sandbox_agent, config_file):
     """Run KAOS as an ACP agent over stdio, for editors (Zed, JetBrains, Neovim…)."""
     from kaos.harness.acp_server import ACPServer
+    from kaos.harness.autopilot import settings
     from kaos.harness.session import make_backend
     config = load_config(config_file)
+    learn_mode = settings(config)["mode"]
+    no_learn = no_learn or learn_mode == "off"
+    auto_accept = not review and (auto_accept or learn_mode == "auto")
     name = pick_agent(config, agent)
     router = get_router(config) if name.startswith("native") else None
     afs = _afs(db)
     server = ACPServer(
         afs, lambda: make_backend(name, config=config, router=router,
                                   sandbox_agent=sandbox_agent),
-        learning=not no_learn, auto_accept=auto_accept)
+        learning=not no_learn, auto_accept=auto_accept, config=config)
     try:
         asyncio.run(server.serve())
     except KeyboardInterrupt:

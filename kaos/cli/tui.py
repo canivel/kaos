@@ -770,12 +770,13 @@ class ChatApp(App[dict]):
         s = self.session
         cards: list[dict] = []
         if self._started and s.learning and s.turns:
-            from kaos.harness.learning import reflect
+            from kaos.harness.autopilot import wrap_up
             self._turn_started = time.time()
             self._set_busy(True)
             self._note("[dim]reflecting on this session…[/dim]")
             try:
-                cards = await reflect(s, auto_accept=self.auto_accept)
+                cards = (await wrap_up(s, self.config,
+                                       "auto" if self.auto_accept else "review"))["cards"]
             except Exception:  # noqa: BLE001
                 cards = []
             self._set_busy(False)
@@ -787,10 +788,17 @@ class ChatApp(App[dict]):
                         s.bank.set_status(s.scope, c["entry_id"],
                                           "active" if c["entry_id"] in chosen else "rejected",
                                           s.agent_id)
+        loop: dict = {}
         try:
             await s.close()
+            if self._started and s.learning:
+                from kaos.harness.autopilot import cycle
+                loop = cycle(self.afs, s.scope, "auto" if self.auto_accept else "review")
         except Exception:  # noqa: BLE001
             pass
         self.exit({"session_id": s.agent_id, "turns": s.turns, "outcome": s.outcome,
                    "proposals": len(cards),
+                   "learned": len([c for c in cards if c["accepted"]
+                                   and c["status"] == "active"]) + len(loop.get("learned", [])),
+                   "retired": len(loop.get("retired", [])),
                    "accepted": len(s.bank.entries(s.scope, status="active", limit=5000))})
