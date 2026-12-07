@@ -1,0 +1,188 @@
+# The KAOS harness
+
+A coding harness on top of the KAOS kernel. Bring the agent and the
+subscription you already have; KAOS adds a sandboxed workspace, a full audit
+trail, learning you can see and veto, and an optional multi-agent consensus
+mode.
+
+```bash
+pip install 'kaos-harness[ui]'
+kaos up                      # which agents, logins and sandbox this machine has
+cd your-repo && kaos chat    # start a session with the first agent found
+```
+
+## Bring your own agent
+
+KAOS drives agents over the [Agent Client Protocol](https://agentclientprotocol.com).
+The vendor's own agent process does the work and holds the login you did in
+the vendor's CLI. **KAOS never reads, stores or brokers a subscription token.**
+
+| `-a` | Launches | You need |
+| --- | --- | --- |
+| `claude` | `npx -y @agentclientprotocol/claude-agent-acp` | Claude Code installed and logged in |
+| `codex` | `npx -y @agentclientprotocol/codex-acp` | Codex CLI installed and logged in |
+| `gemini` | `gemini --acp` | Gemini CLI logged in |
+| `opencode` | `opencode acp` | opencode |
+| `openhands` | `openhands acp` | OpenHands CLI |
+| `copilot` | `copilot --acp` | GitHub Copilot CLI |
+| `native` / `native:<model>` | the KAOS loop through the model router | `models:` in `kaos.yaml` (API keys or local models) |
+
+Claude and Codex are verified end to end on macOS. Gemini's handshake is
+verified; the others are wired from their published launch commands and not
+yet exercised here.
+
+Add your own agent in `kaos.yaml`:
+
+```yaml
+harness:
+  default_agent: claude
+  agents:
+    myagent:
+      command: ["my-agent", "acp"]
+      state_dirs: ["~/.myagent"]     # writable when the agent itself is sandboxed
+```
+
+Using a consumer subscription through a third-party client is governed by
+each vendor's terms. ACP keeps the vendor's own binary in charge of the
+login, which is the lowest-risk arrangement available, but it is not a
+formal safe harbour. The API-key and local-model routes (`-a native`) are
+first-class for that reason.
+
+## Sessions
+
+```bash
+kaos chat                         # interactive; asks before edits and commands
+kaos chat -a codex --auto         # allow everything
+kaos chat --readonly              # refuse edits and commands
+kaos chat -p "fix the failing test" --verify "pytest -q"    # headless; exit code = outcome
+kaos chat --resume <session-id>
+kaos sessions                     # history and the improvement curve for this repo
+```
+
+Inside a session: `/undo`, `/diff`, `/verify <cmd>`, `/good`, `/bad`,
+`/second <agent>`, `/lessons`, `/accept`, `/reject`, `/learn on|off`, `/exit`.
+
+What every session gets, whatever the agent:
+
+- **A real workspace.** One directory is the single source of truth, so the
+  agent can run what it writes. Paths that escape it are refused.
+- **A sandboxed shell** for KAOS-run commands (verification, the native
+  loop's `bash`): writes are confined to the workspace and temp directories
+  via `sandbox-exec` on macOS or `bwrap` on Linux. Where neither works the
+  mode is reported as `none`; it never claims a sandbox it does not have.
+  `--sandbox-agent` wraps the whole vendor agent process in the same profile.
+- **Undo.** A shadow git repository outside your project snapshots the tree
+  before every turn. Your own `.git` is never touched.
+- **A journal.** Every prompt, reply, tool call, permission decision,
+  command and verification lands in one SQLite file
+  (`~/.kaos/kaos.db` by default, or `KAOS_DB`).
+- **An outcome.** `--verify` / `/verify` runs your tests with `pipefail`;
+  the exit code is recorded as pass or fail.
+
+## Learning you can see
+
+At the end of a session the agent is shown a diagnostic report of its own
+run and asked for at most three durable lessons plus any repository facts
+worth keeping. The design follows the MemRSI paper (arXiv 2611.36706):
+
+| MemRSI idea | In KAOS |
+| --- | --- |
+| Three-layer bank: State / History / Records | `memory_bank` table, `kaos.harness.bank.MemoryBank` |
+| Validated operations (ADD / UPDATE / DELETE / NOOP) | a deterministic executor; rejected operations are logged too |
+| Provenance for every entry | each entry cites the session and journal events that produced it |
+| Replay without one operation | `MemoryBank.replay(without_entry=...)` rebuilds the counterfactual bank |
+| Keep a revision only if a fixed evaluation improves | pending → accepted; leave-one-out credit; hash-locked probes |
+| A frozen read path | the loop cannot edit how memory is rendered or how sessions are scored |
+
+MemRSI's trained memory manager (SFT + GRPO) is deliberately left out: KAOS
+does no fine-tuning.
+
+Three rules:
+
+1. **Nothing is learned silently.** Proposals are `pending` and are not
+   injected until you accept them (`kaos lessons accept`, or RSI Studio).
+   `--auto-accept` opts out.
+2. **Every lesson can be measured.**
+   `kaos lessons credit <id> --task "..." --verify "..."` replays the task on
+   isolated worktrees with and without the entry and records the difference.
+3. **One switch turns it off.** `--no-learn` makes KAOS a journaled wrapper
+   and nothing more.
+
+```bash
+kaos lessons                 # the bank for this repository
+kaos lessons show <id>       # provenance: operations, versions, source events
+kaos lessons add "Run make gen before the tests"
+kaos studio                  # RSI Studio in the browser
+```
+
+**RSI Studio** shows the improvement curve (pass rate over sessions, with a
+marker where each lesson became active), the learning feed with accept and
+reject, the three-layer bank with an evidence drawer per entry, consensus
+runs with the judge's reasoning, the probe ledger, and step-by-step replay of
+any session.
+
+## Consensus
+
+Several agents on one task. Tests decide first, a blind judge second, and
+nothing is averaged: the result is always one candidate's diff.
+
+```bash
+kaos consensus "fix the failing tests" --agents claude,codex --verify "pytest -q"
+kaos consensus "..." --agents claude,claude --verify "..."      # one subscription, two samples
+kaos consensus "..." --agents claude,codex --mode converge --rounds 3
+```
+
+| Mode | What happens |
+| --- | --- |
+| second opinion (`/second <agent>` in chat) | the author does the task; another agent reviews the diff in an isolated copy; the author revises once if the review found real problems |
+| `race` | every agent implements in its own worktree; verification runs on all; the best passing candidate is applied |
+| `converge` | a race, then candidates that have not passed see each other's diff and test result and revise, for up to `--rounds` rounds |
+
+Selection order: usable candidates only → passing beats failing → blind
+judge ranking → fewer tool errors → smaller diff. The judge sees shuffled
+letters, diffs and test output, never agent names. Every candidate is a
+journaled session; losing diffs are kept in the journal and removed from disk.
+
+Published evidence does not show model councils beating the best single
+model on coding. Consensus is therefore off by default and is not claimed to
+improve results until a pre-registered probe says so.
+
+## Benchmarks
+
+`kaos.harness.harbor_agent:KaosAgent` runs the KAOS loop as a
+[Harbor](https://www.tbench.ai/run) agent with its tools executing inside the
+task container. The pre-registered Terminal-Bench probe lives in
+[`benchmarks/terminal_bench/`](../benchmarks/terminal_bench/README.md).
+
+No Terminal-Bench score has been measured yet. The adapter is verified on a
+local smoke task; the binding run has not been executed.
+
+## Python
+
+```python
+import asyncio
+from kaos import Kaos
+from kaos.harness import Workspace
+from kaos.harness.session import Session, Permissions, make_backend
+from kaos.harness.learning import reflect
+
+async def main():
+    afs = Kaos("kaos.db")
+    async with Session(afs, Workspace("."), make_backend("claude"),
+                       permissions=Permissions("auto")) as s:
+        turn = await s.prompt("Fix the failing test and run the suite.")
+        print(turn.text, turn.changed_files)
+        s.verify("pytest -q")
+        for card in await reflect(s):          # pending until accepted
+            print(card["kind"], card["text"])
+
+asyncio.run(main())
+```
+
+## What is not built yet
+
+- `kaos acp` (KAOS as an ACP *server*, so editors can connect to it)
+- a Terminal-Bench score, and the probe that would justify claiming learning helps
+- a probe for consensus against the best single agent at equal usage
+- routing new tasks by consensus win rates (the rates are recorded, not yet used)
+- Windows sandboxing

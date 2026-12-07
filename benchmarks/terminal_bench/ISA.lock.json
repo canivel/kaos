@@ -1,0 +1,45 @@
+{
+  "probe": "terminal-bench-harness-learning",
+  "version": 1,
+  "registered": "2026-12-07",
+  "claim": "A memory library learned by KAOS on development tasks, injected read-only, raises the KAOS harness pass rate on held-out Terminal-Bench tasks without regressing tasks the bare harness already solves.",
+  "datasets": {
+    "held_out": "terminal-bench/terminal-bench@4.1.0",
+    "development": "terminal-bench/terminal-bench@2.0",
+    "note": "The library may be built ONLY from the development dataset. A dataset id that does not resolve in the Harbor registry at run time VOIDs the run; it is not substituted."
+  },
+  "agent": "kaos.harness.harbor_agent:KaosAgent",
+  "arms": {
+    "B0": {"memory": "off", "description": "bare KAOS harness, learning off"},
+    "FULL": {"memory": "frozen", "description": "same harness with the frozen development library injected read-only"}
+  },
+  "protocol": {
+    "samples_per_task": 5,
+    "min_valid_samples_per_task": 3,
+    "min_tasks": 30,
+    "same_model_config_both_arms": true,
+    "pass_threshold": 1.0,
+    "library": {
+      "acceptance_rule": "every lesson proposed by reflection on a development trial is accepted as-is; no hand editing; the rendered library is capped by MemoryBank.render (6000 chars)",
+      "min_entries": 1,
+      "empty_library": "a library with fewer than min_entries active lessons VOIDs the run before any held-out trial starts; FULL would be indistinguishable from B0",
+      "frozen_before_first_held_out_trial": true,
+      "identified_by": "sha256 of the rendered library text, recorded in every FULL trial"
+    },
+    "no_retune_and_rerun": true
+  },
+  "gates": {
+    "G0": {"kill": false, "name": "sanity", "rule": "both arms cover the same task set with >= min_tasks tasks and >= min_valid_samples_per_task valid trials per task; B0 pass rate >= 0.05; every FULL trial carries the single registered library sha256; every B0 trial ran with memory off"},
+    "G1": {"kill": true, "name": "learning helps", "rule": "mean task pass rate FULL - B0 >= 0.03 AND the lower bound of the paired task-level bootstrap 95% CI (2000 resamples, seed 20261207) is > 0"},
+    "G2": {"kill": true, "name": "no leakage", "rule": "no lesson in the library is tagged with a task that appears in the held-out task set"},
+    "G3": {"kill": true, "name": "no regression", "rule": "of the tasks B0 passes in a majority of its samples, FULL passes a majority of samples on >= 90%"}
+  },
+  "constants": {
+    "g1_delta_floor": 0.03,
+    "g3_retention_floor": 0.9,
+    "b0_sanity_floor": 0.05,
+    "bootstrap_n": 2000,
+    "bootstrap_seed": 20261207
+  },
+  "falsification": "Substituting FULL := B0 (identical labels) must emit REJECT with G1 failed. A harness that cannot kill the feature is inadmissible."
+}

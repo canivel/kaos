@@ -36,6 +36,21 @@ claude plugin marketplace add canivel/kaos
 /plugin install kaos@kaos          # sessions journaled into kaos.db; team lessons recalled at session start
 ```
 
+**Or use it as a coding harness** — bring the agent and subscription you already have:
+
+```bash
+kaos up                                   # which agents, logins and sandbox this machine has
+cd your-repo && kaos chat                 # Claude Code, Codex, Gemini CLI, opencode… over ACP — or your own keys
+kaos consensus "fix the failing tests" --agents claude,codex --verify "pytest -q"
+kaos studio                               # RSI Studio: what was learned, the evidence, whether it helped
+```
+
+Every session is journaled, undoable and sandboxed. Lessons the agent proposes from its own
+traces stay pending until you accept them, and each one can be measured by leave-one-out
+replay. Consensus runs agents in isolated worktrees; tests decide first, a blind judge second.
+See [docs/harness.md](docs/harness.md). No benchmark score is claimed yet — the
+[Terminal-Bench probe](benchmarks/terminal_bench/README.md) is registered and not yet run.
+
 **Or run your own swarm** — the live dashboard needs no keys either:
 
 ```bash

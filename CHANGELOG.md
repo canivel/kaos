@@ -2,6 +2,39 @@
 
 All notable changes to KAOS are documented here.
 
+## [Unreleased]
+
+**The harness.** KAOS becomes a coding harness around the agents you already run
+(`docs/harness.md`, `docs/roadmap/v3-harness.md`). This supersedes the "do not build a
+coding agent" position of the v0.11 roadmap.
+
+- **`kaos chat`** — multi-turn coding sessions with your own agent over the Agent Client
+  Protocol (`-a claude | codex | gemini | opencode | openhands | copilot`) or the KAOS loop
+  with your own keys (`-a native`). The vendor's process holds its own login; KAOS never
+  touches a subscription token. Sessions are journaled, resumable and undoable
+  (`/undo`, `/diff`, `/verify`).
+- **Workspace** — one real directory with path containment, a sandboxed shell
+  (`sandbox-exec` / `bwrap`, reported honestly as `none` when unavailable), shadow-git
+  snapshots that never touch the project's `.git`, and worktrees for isolated candidates.
+  The harness tools (`read_file`, `write_file`, `edit_file`, `glob`, `grep`, `bash`) replace
+  the VFS-only `fs_*` tools and the unsandboxed `shell_exec` for harness sessions.
+- **Memory bank** — MemRSI-style three layers (state / history / record) with validated
+  operations, provenance to journal events, and deterministic replay.
+- **Learning loop** — the agent proposes lessons from its own traces; they stay *pending*
+  until accepted (`kaos lessons`, RSI Studio). `kaos lessons credit` measures an entry by
+  leave-one-out replay. `--no-learn` switches it all off.
+- **`kaos consensus`** — second opinion, race and converge across agents in isolated
+  worktrees. Tests decide first, a blind judge second, nothing is averaged.
+- **`kaos studio`** — RSI Studio: improvement curve, learning feed, memory bank with
+  evidence, consensus runs, probe ledger, session replay.
+- **`kaos up`**, **`kaos sessions`**.
+- **Terminal-Bench** — `kaos.harness.harbor_agent:KaosAgent` (a Harbor agent whose tools run
+  in the task container) and a pre-registered probe in `benchmarks/terminal_bench/`. The
+  falsification self-test passes. **The binding run has not been executed; no score is claimed.**
+- Schema v10 (additive): `harness_sessions`, `memory_bank`, `memory_bank_ops`, `consensus_runs`.
+- Router: plugin providers named in `kaos.yaml` resolve correctly (no more silent fall-through
+  to the local vLLM client); `contrib/kaos-plugin-codex`.
+
 ## [2.1.1] - 2026-09-02
 
 - **`kaos memory write <name> …` no longer crashes with a foreign-key error** when the

@@ -224,8 +224,11 @@ in that directory (sandbox: {sandbox}). Work in small verified steps:
 class NativeBackend(Backend):
     """The KAOS loop: model router + workspace coding tools."""
 
-    def __init__(self, router, *, model: str | None = None, max_iterations: int = 60):
+    def __init__(self, router, *, model: str | None = None, max_iterations: int = 60,
+                 tools=None, system_prompt: str | None = None):
         self.router = router
+        self._tools_override = tools          # e.g. tools that act inside a container
+        self._system_prompt = system_prompt
         self.name = f"native:{model}" if model else "native"
         self.model = model
         self.max_iterations = max_iterations
@@ -236,14 +239,16 @@ class NativeBackend(Backend):
     async def start(self, session: "Session") -> None:
         from kaos.harness.tools import build_registry
         self._session = session
-        self.tools = build_registry(session.afs, session.workspace)
+        self.tools = self._tools_override or build_registry(session.afs, session.workspace)
         saved = session.afs.get_state_or(session.agent_id, "native_conversation")
         if saved:
             self.conversation = saved
         else:
-            self.conversation = [{"role": "system", "content": NATIVE_SYSTEM_PROMPT.format(
-                root=session.workspace.root, sandbox=session.workspace.sandbox,
-                memory=("\n" + session.preface) if session.preface else "")}]
+            memory = ("\n" + session.preface) if session.preface else ""
+            content = (self._system_prompt + memory) if self._system_prompt else \
+                NATIVE_SYSTEM_PROMPT.format(root=session.workspace.root,
+                                            sandbox=session.workspace.sandbox, memory=memory)
+            self.conversation = [{"role": "system", "content": content}]
             session.preface = ""      # already in the system prompt
 
     async def cancel(self) -> None:
@@ -291,8 +296,13 @@ class NativeBackend(Backend):
                     result, ok = "Error: the user denied permission for this action.", False
                 else:
                     try:
-                        raw = await asyncio.to_thread(
-                            self._run_tool, s.agent_id, tc.name, dict(tc.input))
+                        tool = self.tools.get(tc.name)
+                        if tool is not None and tool.is_async:
+                            raw = await asyncio.wait_for(
+                                tool.handler(**dict(tc.input)), tool.timeout_seconds)
+                        else:
+                            raw = await asyncio.to_thread(
+                                self._run_tool, s.agent_id, tc.name, dict(tc.input))
                         result, ok = (raw if isinstance(raw, str) else json.dumps(raw)), True
                     except Exception as e:  # noqa: BLE001 — fed back to the model
                         result, ok = f"Error: {type(e).__name__}: {e}", False

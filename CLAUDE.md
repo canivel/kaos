@@ -27,7 +27,7 @@ uv run python -m pytest    # run tests
 ## Architecture
 ```
 kaos/core.py                 → Kaos VFS engine (main class)
-kaos/schema.py               → SQLite schema (v9 — additive experiments table)
+kaos/schema.py               → SQLite schema (v10 — additive harness tables)
 kaos/blobs.py                → Content-addressable blob store
 kaos/events.py               → Append-only event journal
 kaos/checkpoints.py          → Checkpoint/restore
@@ -50,7 +50,18 @@ kaos/metaharness/verifier.py → SurrogateVerifier (used as blind judge in eval.
 kaos/dream/                  → Dream cycle, failure taxonomy, critical-step localizer
 kaos/skills.py               → Skill library + neuroplasticity
 kaos/ideal_state.py          → ISA/ISC (v0.8.3)
-kaos/ui/                     → War-room UI (v0.8.3)
+kaos/ui/                     → War-room UI (v0.8.3) + RSI Studio (rsi.py, static/rsi.html)
+kaos/harness/                → Coding harness (see docs/harness.md, docs/roadmap/v3-harness.md)
+  workspace.py               → real working dir: containment, sandboxed shell, snapshots, worktrees
+  tools.py                   → read/write/edit/glob/grep/bash bound to a Workspace
+  acp.py                     → Agent Client Protocol client (bring your own agent)
+  session.py                 → multi-turn Session over ACPBackend / NativeBackend
+  bank.py                    → MemRSI-style memory bank (state/history/record, validated ops, replay)
+  learning.py                → reflection → pending lessons, leave-one-out credit, improvement curve
+  consensus.py               → second opinion / race / converge (tests first, blind judge second)
+  harbor_agent.py            → KAOS as a Harbor agent (Terminal-Bench)
+kaos/cli/harness.py          → kaos up / chat / consensus / lessons / sessions / studio
+benchmarks/terminal_bench/   → pre-registered Terminal-Bench probe (binding run NOT yet executed)
 ```
 
 ## v0.9 falsifiable-eval discipline (read before proposing any new mechanism)
@@ -63,6 +74,13 @@ Every mechanism candidate must pass a pre-registered, hash-locked, falsifiable p
 6. Log the run with `kaos experiment log` for queryability.
 
 Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOID is a successful outcome.
+
+## Harness rules
+- KAOS never reads, stores or brokers a subscription credential. Vendor agents run as their own processes over ACP.
+- Nothing is learned silently: reflection proposals are `pending` until accepted.
+- The learning loop must not be able to edit its evaluator, its read path (`MemoryBank.render`) or a verify command.
+- Agent-authored text is untrusted: the UI sets it with `textContent` only.
+- No benchmark number is claimed until its hash-locked probe has run and the verdict is logged.
 
 ## Rules
 - NEVER use litellm — it is banned
