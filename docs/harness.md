@@ -59,8 +59,24 @@ kaos chat --resume <session-id>
 kaos sessions                     # history and the improvement curve for this repo
 ```
 
-Inside a session: `/undo`, `/diff`, `/verify <cmd>`, `/good`, `/bad`,
-`/second <agent>`, `/lessons`, `/accept`, `/reject`, `/learn on|off`, `/exit`.
+`kaos chat` opens a full-screen client in the style of Claude Code and
+opencode (needs the `[ui]` extra; `--plain` gives a line-by-line prompt, which
+is also what you get when output is piped):
+
+- a scrolling transcript with streamed markdown and one line per tool call
+  (spinner while it runs, ✓ or ✗ when it finishes, the error shown on failure)
+- permission questions inline: `y` yes, `a` always for this kind, `n` no
+- `/` opens a command menu that filters as you type
+- `shift+tab` cycles the permission mode (ask → auto → readonly)
+- `esc` interrupts the agent; `ctrl+c` twice (or `/exit`) finishes the session
+- `ctrl+b` toggles the session panel: memory applied to this session, files
+  changed, and lessons waiting for review
+- when you finish, a review screen lists what the session proposed to
+  remember; tick what future sessions should be told
+
+Commands: `/undo`, `/diff`, `/verify <cmd>`, `/good`, `/bad`,
+`/second <agent>`, `/race <a,b> <task>`, `/lessons`, `/accept`, `/reject`,
+`/learn on|off`, `/mode`, `/side`, `/clear`, `/exit`.
 
 What every session gets, whatever the agent:
 

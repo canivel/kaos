@@ -210,7 +210,7 @@ async def _ask_permission(req: dict) -> bool | str:
 
 
 async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox_agent,
-                auto_accept, config, as_json):
+                auto_accept, config, as_json, plain=False):
     from kaos.harness.consensus import ConsensusBuilder
     from kaos.harness.learning import reflect
     from kaos.harness.session import Permissions, Session, make_backend
@@ -231,6 +231,26 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
     agent = pick_agent(config, agent)
     router = get_router(config) if agent.startswith("native") else None
     ws = Workspace(cwd or ".")
+    if interactive and not plain and sys.stdin.isatty() and sys.stdout.isatty():
+        try:
+            from kaos.cli.tui import ChatApp
+        except ImportError:
+            ChatApp = None      # no [ui] extra: fall back to the plain prompt
+        if ChatApp is not None:
+            app = ChatApp(
+                afs, ws, make_backend(agent, config=config, router=router,
+                                      sandbox_agent=sandbox_agent,
+                                      resume_session_id=resume_token),
+                mode=mode, learning=learn, verify_cmd=verify_cmd, auto_accept=auto_accept,
+                config=config, router=router, resume=resume, sandbox_agent=sandbox_agent)
+            summary = await app.run_async() or {}
+            afs.close()
+            if summary.get("session_id"):
+                console.print(f"[dim]session {summary['session_id']} saved · "
+                              f"{summary.get('turns', 0)} turns"
+                              + (f" · outcome {summary['outcome']}" if summary.get("outcome") else "")
+                              + f" · resume with: kaos chat --resume {summary['session_id']}[/dim]")
+            return summary.get("outcome")
     perms = Permissions(mode, ask=_ask_permission if interactive else None)
     printer = StreamPrinter(quiet_text=as_json)
     session = Session(
@@ -356,16 +376,18 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
               help="Test command; its exit code becomes the outcome")
 @click.option("--sandbox-agent", is_flag=True,
               help="Run the whole agent process inside the workspace sandbox")
+@click.option("--plain", is_flag=True, help="Line-by-line prompt instead of the full-screen client")
 @click.option("--config-file", default=None, help="kaos.yaml path")
 @click.pass_context
 def chat(ctx, db, cwd, agent, prompt, mode, no_learn, auto_accept, resume, verify_cmd,
-         sandbox_agent, config_file):
+         sandbox_agent, plain, config_file):
     """Start a coding session with your own agent, journaled by KAOS."""
     config = load_config(config_file)
     mode = mode or ("auto" if prompt is not None else "ask")
     as_json = _as_json(ctx) and prompt is not None
     outcome = asyncio.run(_chat(db, cwd, agent, prompt, mode, not no_learn, resume,
-                                verify_cmd, sandbox_agent, auto_accept, config, as_json))
+                                verify_cmd, sandbox_agent, auto_accept, config, as_json,
+                                plain))
     if prompt is not None and outcome == "fail":
         ctx.exit(1)
 

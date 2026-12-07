@@ -12,7 +12,10 @@ coding agent" position of the v0.11 roadmap.
   Protocol (`-a claude | codex | gemini | opencode | openhands | copilot`) or the KAOS loop
   with your own keys (`-a native`). The vendor's process holds its own login; KAOS never
   touches a subscription token. Sessions are journaled, resumable and undoable
-  (`/undo`, `/diff`, `/verify`).
+  (`/undo`, `/diff`, `/verify`). The interactive client is full-screen (Textual): streamed
+  markdown, one line per tool call, inline permission prompts, a slash-command menu,
+  `shift+tab` mode switch, a session panel, and an end-of-session lesson review. `--plain`
+  keeps the line-by-line prompt.
 - **Workspace** — one real directory with path containment, a sandboxed shell
   (`sandbox-exec` / `bwrap`, reported honestly as `none` when unavailable), shadow-git
   snapshots that never touch the project's `.git`, and worktrees for isolated candidates.

@@ -61,6 +61,7 @@ kaos/harness/                → Coding harness (see docs/harness.md, docs/roadm
   learning.py                → reflection → pending lessons, leave-one-out credit, improvement curve
   consensus.py               → second opinion / race / converge (tests first, blind judge second)
   harbor_agent.py            → KAOS as a Harbor agent (Terminal-Bench)
+kaos/cli/tui.py              → full-screen chat client for `kaos chat` (Textual)
 kaos/cli/harness.py          → kaos up / chat / consensus / lessons / sessions / studio / acp
 benchmarks/terminal_bench/   → pre-registered Terminal-Bench probe (binding run NOT yet executed)
 ```
