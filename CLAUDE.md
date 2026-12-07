@@ -59,6 +59,7 @@ kaos/harness/                → Coding harness (see docs/harness.md, docs/roadm
   session.py                 → multi-turn Session over ACPBackend / NativeBackend
   bank.py                    → MemRSI-style memory bank (state/history/record, validated ops, replay)
   learning.py                → reflection → pending lessons, leave-one-out credit, improvement curve
+  models.py                  → zero-config models for the KAOS agent (Claude Code login via claude_code provider, or ANTHROPIC_API_KEY)
   autopilot.py               → the loop by itself: auto-verify, wrap-up, keep-or-revert cycle, background credit
   plasticity.py              → bridge to kaos.skills / kaos.dream (skills → session, outcomes → skills, dream → pending)
   consensus.py               → second opinion / race / converge (tests first, blind judge second)
@@ -89,6 +90,7 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 - Unattended agent runs (background credit) only happen inside a working sandbox, within `harness.auto.credit_per_day`.
 - The learning loop must not be able to edit its evaluator, its read path (`MemoryBank.render`) or a verify command (auto-verify takes the command from config or from what a person ran, never from agent output).
 - Only `autopilot.cycle` adopts or retires bank entries automatically, and only in `auto` mode; `plasticity.dream_proposals` itself never does.
+- A CLI used as a *model* (the `claude_code` provider) must run with no tools of its own (`--tools ""`, `--strict-mcp-config`); otherwise it acts outside KAOS's permissions, journal and sandbox.
 - Agent-authored text is untrusted: the UI sets it with `textContent` only.
 - No benchmark number is claimed until its hash-locked probe has run and the verdict is logged.
 

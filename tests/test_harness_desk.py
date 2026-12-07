@@ -26,6 +26,9 @@ REFLECTION = {"lessons": [{"text": "Run make gen before the tests", "evidence": 
 @pytest.fixture(autouse=True)
 def _kaos_home(tmp_path, monkeypatch):
     monkeypatch.setenv("KAOS_HOME", str(tmp_path / "kaos-home"))
+    # whatever is installed on the machine running the tests must not matter
+    monkeypatch.setattr("kaos.harness.models._claude_cli", lambda: None)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
 
 
 @pytest.fixture
@@ -91,7 +94,9 @@ def test_state_and_preferences(client):
     s = client.get("/api/desk/state").json()
     names = {a["name"] for a in s["agents"]}
     assert {"claude", "codex", "native"} <= names
-    assert next(a for a in s["agents"] if a["name"] == "native")["available"] is False
+    native = s["agents"][0]
+    assert native["name"] == "native" and native["label"] == "KAOS agent"
+    assert native["available"] is False and "ANTHROPIC_API_KEY" in native["missing"]
     assert s["prefs"]["onboarded"] is False and s["prefs"]["learning"] == "auto"
     p = client.post("/api/desk/prefs", json={"agent": "claude", "second_agent": "codex",
                                              "consensus": True, "learning": "bogus",
@@ -221,3 +226,14 @@ def test_budget_is_set_and_suggestions_answered_through_the_app(client, desk, re
     assert b["lessons_per_session"] == 4 and b["proposal"] is None
     with TestClient(create_app(desk)) as anon:
         assert anon.post("/api/desk/budget", json={"lessons_per_session": 1}).status_code == 403
+
+
+def test_kaos_agent_is_first_and_available_when_a_model_is_found(client, desk, monkeypatch):
+    monkeypatch.setattr("kaos.harness.models._claude_cli", lambda: "/usr/bin/claude")
+    agents = client.get("/api/desk/state").json()["agents"]
+    native = agents[0]
+    assert native["name"] == "native" and native["available"] and native["recommended"]
+    assert [m["name"] for m in native["models"]] == ["claude-sonnet", "claude-opus"]
+    assert "Claude Sonnet" in native["description"]
+    p = client.post("/api/desk/prefs", json={"agent": "native", "model": "claude-opus"}).json()
+    assert p["model"] == "claude-opus"

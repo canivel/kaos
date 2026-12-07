@@ -61,7 +61,16 @@ the vendor's CLI. **KAOS never reads, stores or brokers a subscription token.**
 | `opencode` | `opencode acp` | opencode |
 | `openhands` | `openhands acp` | OpenHands CLI |
 | `copilot` | `copilot --acp` | GitHub Copilot CLI |
-| `native` / `native:<model>` | the KAOS loop through the model router | `models:` in `kaos.yaml` (API keys or local models) |
+| `native` / `native:<model>` | **the KAOS agent** (default): KAOS's own loop, tools, sandbox and permissions | nothing, if Claude Code is signed in or `ANTHROPIC_API_KEY` is set; otherwise `models:` in `kaos.yaml` |
+
+The KAOS agent is the default whenever it has a model to think with. With no
+`kaos.yaml` it finds one itself (`kaos/harness/models.py`): Claude Sonnet or
+Opus through your Claude Code login (it runs `claude --print` as its own
+process, stripped of its own tools and MCP servers so every read, edit and
+command goes through KAOS), or Claude through `ANTHROPIC_API_KEY`. Each model
+step over a Claude Code login starts a CLI process, so it is slower per step
+than driving Claude Code directly with `-a claude`. Codex and Gemini logins
+cannot power the KAOS agent yet; use them as agents (`-a codex`).
 
 Claude and Codex are verified end to end on macOS. Gemini's handshake is
 verified; the others are wired from their published launch commands and not

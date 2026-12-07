@@ -48,8 +48,7 @@ AGENT_BLURB = {
     "opencode": ("opencode", "The open source opencode agent."),
     "openhands": ("OpenHands", "The OpenHands CLI agent."),
     "copilot": ("GitHub Copilot", "GitHub Copilot CLI."),
-    "native": ("KAOS native", "The KAOS loop with the models in your kaos.yaml "
-                              "(API keys or local models)."),
+    "native": ("KAOS agent", "KAOS's own agent: its tools, sandbox and permissions."),
 }
 
 
@@ -135,6 +134,7 @@ class Desk:
 
     def prefs(self) -> dict:
         base = {"onboarded": False, "agent": None, "second_agent": None, "consensus": False,
+                "model": None,
                 "learning": autopilot.settings(self.config)["mode"], "mode": "ask",
                 "folders": []}
         try:
@@ -148,7 +148,7 @@ class Desk:
         for k in ("onboarded", "consensus"):
             if k in changes:
                 p[k] = bool(changes[k])
-        for k in ("agent", "second_agent"):
+        for k in ("agent", "second_agent", "model"):
             if k in changes:
                 p[k] = str(changes[k]) if changes[k] else None
         if changes.get("learning") in autopilot.MODES:
@@ -170,16 +170,26 @@ class Desk:
     def agents(self) -> list[dict]:
         from kaos.harness.acp import detect_agents
         out = []
+        models = self.models()
+        label, blurb = AGENT_BLURB["native"]
+        if models:
+            blurb += f" Thinks with {models[0]['label']} through {models[0]['source']}."
+        out.append({"name": "native", "label": label, "description": blurb,
+                    "available": bool(models), "recommended": True, "models": models,
+                    "missing": None if models else
+                    "Claude Code signed in, an ANTHROPIC_API_KEY, or models in kaos.yaml"})
         for a in detect_agents(self.config):
             label, blurb = AGENT_BLURB.get(a["name"], (a["name"], a["description"]))
             out.append({"name": a["name"], "label": label, "description": blurb,
                         "available": a["available"], "missing": a["missing"]})
-        has_models = bool(self.config.get("models"))
-        label, blurb = AGENT_BLURB["native"]
-        out.append({"name": "native", "label": label, "description": blurb,
-                    "available": has_models,
-                    "missing": None if has_models else "models in kaos.yaml"})
         return out
+
+    def models(self) -> list[dict]:
+        try:
+            from kaos.harness.models import describe
+            return describe(self.config)
+        except Exception:  # noqa: BLE001 — e.g. the [router] extra is missing
+            return []
 
     def _backend(self, agent: str, resume_token: str | None = None):
         if self.backend_factory is not None:
@@ -208,6 +218,9 @@ class Desk:
         agent = agent or prefs["agent"]
         if not agent:
             raise ValueError("choose an agent first")
+        if agent == "native" and prefs.get("model") \
+                and any(m["name"] == prefs["model"] for m in self.models()):
+            agent = f"native:{prefs['model']}"
         root = Path(cwd).expanduser()
         if not cwd or not root.is_dir():
             raise ValueError(f"folder not found: {cwd}")
@@ -255,7 +268,9 @@ class Desk:
             reviewer = prefs["second_agent"] if prefs["consensus"] else None
             if reviewer and reviewer != conv.agent:
                 from kaos.harness.consensus import ConsensusBuilder
+                from kaos.cli.harness import get_router
                 cb = ConsensusBuilder(self.afs, s.workspace, config=self.config,
+                                      router=get_router(self.config),
                                       backend_factory=self.backend_factory)
                 res = await cb.second_opinion(s, text, reviewer, verify_cmd=conv.verify_cmd)
                 conv.emit("consensus", {"reviewer": reviewer, "reason": res.reason,

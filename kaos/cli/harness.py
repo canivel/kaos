@@ -45,10 +45,13 @@ def load_config(path: str | None) -> dict:
 
 
 def get_router(config: dict):
-    if not config.get("_path") or not config.get("models"):
-        return None
-    from kaos.router.gepa import GEPARouter
-    return GEPARouter.from_config(config["_path"])
+    """Models for the KAOS agent: kaos.yaml if it has any, else what this
+    machine already offers (see kaos.harness.models)."""
+    from kaos.harness.models import router_for
+    try:
+        return router_for(config)
+    except ImportError:
+        return None             # no [router] extra
 
 
 def pick_agent(config: dict, requested: str | None) -> str:
@@ -58,11 +61,16 @@ def pick_agent(config: dict, requested: str | None) -> str:
     preferred = (config.get("harness") or {}).get("default_agent")
     if preferred:
         return preferred
+    # the KAOS agent is the default whenever it has a model to run on
+    from kaos.harness.models import describe
+    try:
+        if describe(config):
+            return "native"
+    except ImportError:
+        pass
     for a in detect_agents(config):
         if a["available"]:
             return a["name"]
-    if config.get("models"):
-        return "native"
     raise click.ClickException(
         "No agent found. Install and log in to one of: Claude Code (`claude`), "
         "Codex CLI (`codex`), Gemini CLI (`gemini`), opencode — or configure "

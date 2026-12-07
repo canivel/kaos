@@ -322,14 +322,14 @@ async function refresh() {
   for (const p of S.prefs.folders) f.append(el('button', { class: 'chip', text: p.replace(S.home, '~'), title: p, onclick: () => { $('cwd').value = p; } }));
   if (!$('cwd').value && S.prefs.folders.length) $('cwd').value = S.prefs.folders[0];
 }
-const label = (name) => (S.agents.find(a => a.name === name) || { label: name }).label;
+const label = (name) => (S.agents.find(a => a.name === String(name || '').split(':')[0]) || { label: name }).label;
 
 // ── onboarding / settings ────────────────────────────────────────
 function wizard(step, draft, isSettings) {
   const o = $('onb'); o.classList.remove('hidden');
   const avail = S.agents.filter(a => a.available);
   draft = draft || { agent: S.prefs.agent || (avail[0] && avail[0].name) || null, second_agent: S.prefs.second_agent,
-    consensus: S.prefs.consensus, learning: S.prefs.learning, mode: S.prefs.mode,
+    consensus: S.prefs.consensus, learning: S.prefs.learning, mode: S.prefs.mode, model: S.prefs.model,
     lessons: S.budget.lessons_per_session, tuning: S.budget.tuning };
   const body = el('div', { class: 'wizbody' });
   let title, lead, next;
@@ -341,16 +341,24 @@ function wizard(step, draft, isSettings) {
     title = 'Choose your agent'; lead = 'Pick the agent that will drive your conversations. It uses the login you already have; KAOS never sees it. You can change this later.';
     for (const a of S.agents) body.append(el('button', { class: 'opt' + (draft.agent === a.name ? ' on' : ''), disabled: !a.available,
       onclick: () => { draft.agent = a.name; wizard(0, draft, isSettings); } },
-      el('b', { text: a.label }), el('small', { text: a.available ? a.description : 'Not found on this computer (needs ' + a.missing + ').' })));
+      el('b', { text: a.label + (a.recommended && a.available ? '  ·  recommended' : '') }), el('small', { text: a.available ? a.description : (a.name === 'native' ? 'Needs a model to think with: ' : 'Not found on this computer (needs ') + a.missing + (a.name === 'native' ? '.' : ').') })));
     if (!avail.length) body.append(el('p', { class: 'errline', text: 'No agent was found. Install Claude Code, Codex CLI or Gemini CLI, sign in once in a terminal, then reopen KAOS.' }));
     next = () => wizard(1, draft, isSettings);
   } else if (step === 1) {
     title = 'Set up how KAOS works'; lead = 'Sensible defaults are selected. Everything here can be changed in Settings.';
     const others = avail.filter(a => a.name !== draft.agent);
     const sel = (opts, value, on) => { const s = el('select', { onchange: (e) => on(e.target.value) }); for (const [v, t] of opts) s.append(el('option', { value: v, text: t, selected: v === value })); return s; };
+    const native = S.agents.find(a => a.name === 'native') || { models: [] };
+    if (draft.agent === 'native') {
+      if (!native.models.some(m => m.name === draft.model)) draft.model = (native.models[0] || {}).name || null;
+      body.append(el('div', { class: 'field' }, el('label', { text: 'Model' }),
+        sel(native.models.map(m => [m.name, m.label + ' — ' + m.source]), draft.model, (v) => { draft.model = v; }),
+        el('div', { class: 'hint', text: 'The KAOS agent does the work with its own tools; this is the model it thinks with. A Claude Code login is used by running the Claude program itself, so KAOS never reads or stores it.' })));
+    } else {
+      body.append(el('div', { class: 'field' }, el('label', { text: 'Authentication' }), sel([['x', 'Your ' + label(draft.agent) + ' login (already on this computer)']], 'x', () => {}),
+        el('div', { class: 'hint', text: 'The agent runs as its own program and keeps its own login. KAOS does not read or store it.' })));
+    }
     body.append(
-      el('div', { class: 'field' }, el('label', { text: 'Authentication' }), sel([['x', 'Your ' + label(draft.agent) + ' login (already on this computer)']], 'x', () => {}),
-        el('div', { class: 'hint', text: 'The agent runs as its own program and keeps its own login. KAOS does not read or store it.' })),
       el('div', { class: 'field' }, el('label', { text: 'Second agent (consensus)' }),
         sel([['', 'None']].concat(others.map(a => [a.name, a.label])), draft.second_agent || '', (v) => { draft.second_agent = v || null; draft.consensus = !!v; }),
         el('div', { class: 'hint', text: others.length ? 'When set, the second agent reviews each change in an isolated copy and the first one revises. Uses both subscriptions.' : 'Sign in to a second agent (for example Codex) to turn this on.' })),

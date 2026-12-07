@@ -453,6 +453,43 @@ class ClaudeCodeProvider(LLMProvider):
 
         return "claude"
 
+    # Tools the nested CLI must not have when it is used as a plain model.
+    _DENY_TOOLS = ("Bash,Edit,Write,MultiEdit,NotebookEdit,Read,Glob,Grep,LS,WebFetch,"
+                   "WebSearch,Task,Agent,TodoWrite,Skill")
+
+    def _isolation_args(self) -> list[str]:
+        """Flags that make ``claude --print`` a model and nothing more.
+
+        Without them the nested CLI keeps its own built-in tools and the
+        user's MCP servers, so it can read, edit and run things by itself —
+        outside the caller's tools, permissions, journal and sandbox. (Seen
+        in the harness: a native session's edit and test run never appeared
+        in the tool journal.) The agent_sdk provider already isolates the
+        same way. The flags are probed once from ``--help`` because older
+        CLIs lack ``--tools``.
+        """
+        cached = getattr(self, "_isolation_cache", None)
+        if cached is not None:
+            return cached
+        args: list[str] = []
+        try:
+            import subprocess
+            out = subprocess.run(self._resolve_cmd() + ["--help"], capture_output=True,
+                                 text=True, timeout=20).stdout
+        except Exception:  # noqa: BLE001
+            out = ""
+        if "--tools" in out:
+            args += ["--tools", ""]
+        elif "--disallowedTools" in out or "--disallowed-tools" in out:
+            args += ["--disallowedTools", self._DENY_TOOLS]
+        else:
+            logger.warning("could not confirm tool isolation for the claude CLI; "
+                           "the nested model may use its own tools")
+        if "--strict-mcp-config" in out:
+            args.append("--strict-mcp-config")
+        self._isolation_cache = args
+        return args
+
     def _resolve_cmd(self) -> list[str]:
         """Return [executable, ...] resolving .CMD wrappers on Windows.
 
@@ -590,7 +627,7 @@ class ClaudeCodeProvider(LLMProvider):
         prompt = self._serialize_conversation(messages, tools)
         prompt_bytes = prompt.encode("utf-8")
 
-        cmd = self._resolve_cmd() + ["--print"]
+        cmd = self._resolve_cmd() + ["--print"] + self._isolation_args()
         effective_model = model or self.model_id
         if effective_model:
             cmd += ["--model", effective_model]
