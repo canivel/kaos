@@ -8,6 +8,12 @@ All notable changes to KAOS are documented here.
 (`docs/harness.md`, `docs/roadmap/v3-harness.md`). This supersedes the "do not build a
 coding agent" position of the v0.11 roadmap.
 
+- **Plasticity bridge** (`kaos/harness/plasticity.py`) — the harness now shares one learning
+  engine with the rest of KAOS. Matching skills from the skill library are shown with a
+  session's first prompt; session outcomes are recorded against those skills; accepted
+  lessons are mirrored into the library so plasticity scores them; `kaos lessons dream` /
+  `/dream` turns recurring failures into pending entries and flags weak lessons for review.
+  Not yet shown to improve results (gate H5, no probe written).
 - **`kaos chat`** — multi-turn coding sessions with your own agent over the Agent Client
   Protocol (`-a claude | codex | gemini | opencode | openhands | copilot`) or the KAOS loop
   with your own keys (`-a native`). The vendor's process holds its own login; KAOS never

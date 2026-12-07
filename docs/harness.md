@@ -75,7 +75,7 @@ is also what you get when output is piped):
   remember; tick what future sessions should be told
 
 Commands: `/undo`, `/diff`, `/verify <cmd>`, `/good`, `/bad`,
-`/second <agent>`, `/race <a,b> <task>`, `/lessons`, `/accept`, `/reject`,
+`/second <agent>`, `/race <a,b> <task>`, `/lessons`, `/dream`, `/accept`, `/reject`,
 `/learn on|off`, `/mode`, `/side`, `/clear`, `/exit`.
 
 What every session gets, whatever the agent:
@@ -128,8 +128,32 @@ Three rules:
 kaos lessons                 # the bank for this repository
 kaos lessons show <id>       # provenance: operations, versions, source events
 kaos lessons add "Run make gen before the tests"
+kaos lessons dream           # plasticity findings: recurring failures, weak lessons
 kaos studio                  # RSI Studio in the browser
 ```
+
+### Plasticity: one learning engine, not two
+
+KAOS already had a learning engine before the harness: the skill library, the
+association graph, failure fingerprints and the dream cycle. The harness is
+joined to it in three directions (`kaos/harness/plasticity.py`):
+
+| Direction | What happens |
+| --- | --- |
+| skills → session | Up to three skills from the library that match your first prompt are shown to the agent, ranked by relevance, success record and recency. The session panel lists them. |
+| session → plasticity | When a session ends with an outcome, each skill it was shown gets that outcome recorded, which feeds the ranker and the association graph. Accepted lessons are mirrored into the skill library so the same engine scores them. |
+| dream → bank | `kaos lessons dream` (or `/dream` in chat) runs the dream cycle and brings its findings back for review: a failure seen in two or more sessions of this repository becomes a *pending* entry, and lessons the evidence argues against are listed as suggestions to reject. |
+
+The harness rules still hold. Dream proposals are pending like any other.
+The dream cycle can prune a lesson's mirror skill but never retires the
+lesson; that stays your decision. A mirrored lesson is never shown through
+the skill path, so a lesson learned in one repository does not leak into
+another. `--no-learn` turns all of it off, and the Terminal-Bench arms run
+without it so they stay as the lock describes them.
+
+Skills in the library are written by earlier agent runs and are not reviewed
+the way lessons are; they are shown to the agent labelled as suggestions.
+Whether showing them improves results has not been measured.
 
 **RSI Studio** shows the improvement curve (pass rate over sessions, with a
 marker where each lesson became active), the learning feed with accept and
@@ -215,5 +239,6 @@ asyncio.run(main())
 
 - a Terminal-Bench score, and the probe that would justify claiming learning helps
 - a probe for consensus against the best single agent at equal usage
+- a probe for whether showing library skills to a session helps
 - routing new tasks by consensus win rates (the rates are recorded, not yet used)
 - Windows sandboxing

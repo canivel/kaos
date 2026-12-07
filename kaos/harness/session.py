@@ -354,6 +354,7 @@ class Session:
         learning: bool = True,
         session_id: str | None = None,
         metadata: dict | None = None,
+        skills: bool = True,
     ):
         self.afs = afs
         self.workspace = workspace
@@ -368,6 +369,11 @@ class Session:
         self.scope = workspace.scope
         self.preface = ""
         self.applied_entries: list[str] = []
+        # plasticity bridge: library skills shown with the first prompt
+        self.skills = skills
+        self.applied_skills: list[int] = []
+        self.skill_cards: list[dict] = []
+        self._skills_checked = False
         self.transcript: list[dict] = []
         self.turn_snapshots: list[str] = []
         self.start_snapshot: str | None = None
@@ -445,6 +451,9 @@ class Session:
 
         if self.learning and not self._resumed:
             from kaos.harness.learning import build_preface
+            if self.skills:
+                from kaos.harness.plasticity import sync_lessons
+                sync_lessons(self.afs.conn, self.scope)
             self.preface, self.applied_entries = build_preface(self.bank, self.scope)
 
         await self.backend.start(self)
@@ -477,6 +486,9 @@ class Session:
         self._turn_text, self._turn_tools, self._turn_errors = [], 0, 0
         snapshot = self.workspace.snapshot(f"turn {self.turns + 1}")
         sent = text
+        if self.learning and self.skills and not internal and not self._skills_checked \
+                and not self._resumed:
+            self._attach_skills(text)
         if self.preface:
             sent = f"{self.preface}\n\n{text}"
             self.preface = ""
@@ -517,6 +529,25 @@ class Session:
 
     async def cancel(self) -> None:
         await self.backend.cancel()
+
+    def _attach_skills(self, task: str) -> None:
+        """Add matching library skills to the first prompt (plasticity bridge)."""
+        self._skills_checked = True
+        try:
+            from kaos.harness.plasticity import find_skills, render_skills
+            cards = find_skills(self.afs.conn, task)
+        except Exception:  # noqa: BLE001 — skills are an extra, never a blocker
+            return
+        if not cards:
+            return
+        self.skill_cards = cards
+        self.applied_skills = [c["skill_id"] for c in cards]
+        self.metadata["applied_skills"] = self.applied_skills
+        block = render_skills(cards)
+        self.preface = f"{self.preface}\n\n{block}" if self.preface else block
+        self._journal("skills_applied", {
+            "skills": [{"skill_id": c["skill_id"], "name": c["name"]} for c in cards]})
+        self._emit(Event("skills", {"skills": cards}))
 
     # ── workspace helpers ────────────────────────────────────────────
 
@@ -579,6 +610,12 @@ class Session:
                 self.afs.conn.commit()
                 if self.learning and self.applied_entries and self.outcome:
                     self.bank.record_use(self.applied_entries, self.outcome == "pass")
+                if self.learning and self.skills and self.outcome:
+                    try:
+                        from kaos.harness.plasticity import record_session_outcome
+                        record_session_outcome(self)
+                    except Exception:  # noqa: BLE001
+                        pass
                 try:
                     if self.outcome == "fail":
                         self.afs.fail(self.agent_id, error="verification failed")

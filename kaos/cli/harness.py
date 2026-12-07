@@ -564,6 +564,38 @@ def lessons_add(ctx, text, subject):
                   else f"[red]rejected: {escape(str(res.reason))}[/red]")
 
 
+@lessons.command("dream")
+@click.option("--apply", "apply_", is_flag=True,
+              help="Let the dream cycle prune and promote skills (default: dry run)")
+@click.pass_context
+def lessons_dream(ctx, apply_):
+    """Run the plasticity dream cycle and bring its findings here for review.
+
+    Recurring failures become pending entries; lessons the evidence argues
+    against are listed as suggestions. Nothing is accepted or retired for you.
+    """
+    from kaos.harness.plasticity import dream_proposals
+    r = dream_proposals(ctx.obj["afs"], ctx.obj["scope"], apply=apply_)
+    if _as_json(ctx):
+        click.echo(json.dumps(r, indent=2, default=str))
+        return
+    sy = r["synced"]
+    console.print(f"[dim]lessons mirrored into the skill library: {sy['created']} new, "
+                  f"{sy['deprecated']} retired, {sy['restored']} restored[/dim]")
+    if r["dream"] is None:
+        console.print("[yellow]the dream cycle did not run; showing bank findings only[/yellow]")
+    for c in r["proposed"]:
+        console.print(f"[yellow]{c['entry_id'][-8:]}[/yellow] proposed {c['kind']} "
+                      f"[dim]({c['sessions']} sessions)[/dim] {escape(c['text'])}")
+    for c in r["review"]:
+        console.print(f"[red]{c['entry_id'][-8:]}[/red] consider rejecting: "
+                      f"{escape(c['text'])} [dim]— {escape(c['reason'])}[/dim]")
+    if not (r["proposed"] or r["review"]):
+        console.print("[dim]nothing to propose or review[/dim]")
+    elif r["proposed"]:
+        console.print("[dim]accept with: kaos lessons accept <id>[/dim]")
+
+
 @lessons.command("show")
 @click.argument("entry")
 @click.pass_context

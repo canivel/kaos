@@ -59,6 +59,7 @@ kaos/harness/                → Coding harness (see docs/harness.md, docs/roadm
   session.py                 → multi-turn Session over ACPBackend / NativeBackend
   bank.py                    → MemRSI-style memory bank (state/history/record, validated ops, replay)
   learning.py                → reflection → pending lessons, leave-one-out credit, improvement curve
+  plasticity.py              → bridge to kaos.skills / kaos.dream (skills → session, outcomes → skills, dream → pending)
   consensus.py               → second opinion / race / converge (tests first, blind judge second)
   harbor_agent.py            → KAOS as a Harbor agent (Terminal-Bench)
 kaos/cli/tui.py              → full-screen chat client for `kaos chat` (Textual)
@@ -81,6 +82,7 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 - KAOS never reads, stores or brokers a subscription credential. Vendor agents run as their own processes over ACP.
 - Nothing is learned silently: reflection proposals are `pending` until accepted.
 - The learning loop must not be able to edit its evaluator, its read path (`MemoryBank.render`) or a verify command.
+- The dream cycle may propose (pending) and may prune a lesson's mirror skill; it never accepts or retires a bank entry.
 - Agent-authored text is untrusted: the UI sets it with `textContent` only.
 - No benchmark number is claimed until its hash-locked probe has run and the verdict is logged.
 

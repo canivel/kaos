@@ -237,6 +237,7 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
     session = Session(afs, Workspace(tmp, sandbox="none"), backend,
                       name="terminal-bench", permissions=Permissions("auto"),
                       learning=memory == "learn",   # scored arms never learn
+                      skills=False,                 # arms are as the lock describes them
                       metadata={"bench": True, "arm": memory, "task": task_name,
                                 "library_sha256": library_sha})
     session.scope = bank_scope

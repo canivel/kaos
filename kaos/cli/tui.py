@@ -44,6 +44,7 @@ COMMANDS: list[tuple[str, str]] = [
     ("/second", "<agent> next prompt gets a second opinion, then a revision"),
     ("/race", "<a,b> <task> run agents in isolated worktrees; best one is applied"),
     ("/lessons", "what KAOS has learned for this repository"),
+    ("/dream", "review what plasticity found: recurring failures, weak lessons"),
     ("/accept", "<id|all> accept pending lessons"),
     ("/reject", "<id> reject a lesson"),
     ("/learn", "on|off switch learning for this session"),
@@ -346,6 +347,11 @@ class ChatApp(App[dict]):
             if e:
                 tag = "lesson" if e["kind"] == "lesson" else "state"
                 out.append(f"[dim]{tag}[/dim] {escape(e['text'][:110])}")
+        if s.skill_cards:
+            out.append("")
+            out.append(f"[b]Skills applied[/b] [dim]({len(s.skill_cards)})[/dim]")
+            out += [f"[dim]{c['wins']}/{c['uses']}[/dim] {escape(c['name'][:40])}"
+                    for c in s.skill_cards]
         try:
             changed = s.workspace.changed_files(s.start_snapshot) if s.start_snapshot else []
         except Exception:  # noqa: BLE001
@@ -435,6 +441,10 @@ class ChatApp(App[dict]):
                     for e in entries[:12]))
         elif ev.type == "usage":
             self._render_status()
+        elif ev.type == "skills":
+            names = ", ".join(escape(c["name"]) for c in d.get("skills") or [])
+            self._note(f"[dim]skills from the library shown to the agent: {names}[/dim]")
+            self._render_side()
         elif ev.type == "error":
             self._note(f"[red]{escape(str(d.get('message')))}[/red]")
 
@@ -618,6 +628,18 @@ class ChatApp(App[dict]):
                     f"[/] [dim]{e['layer']}[/dim] {escape(e['text'][:150])}"
                     + (f" [dim]used {e['uses']}× won {e['wins']}×[/dim]" if e["uses"] else "")
                     for e in entries[:30]))
+        elif cmd == "/dream":
+            from kaos.harness.plasticity import dream_proposals
+            r = dream_proposals(self.afs, s.scope)
+            lines = [f"  [yellow]{c['entry_id'][-6:]}[/yellow] [dim]proposed {c['kind']} "
+                     f"({c['sessions']} sessions)[/dim] {escape(c['text'][:150])}"
+                     for c in r["proposed"]]
+            lines += [f"  [red]{c['entry_id'][-6:]}[/red] [dim]consider /reject:[/dim] "
+                      f"{escape(c['text'][:90])} [dim]— {escape(c['reason'])}[/dim]"
+                      for c in r["review"]]
+            self._note("\n".join(lines) if lines else
+                       "[dim]plasticity found nothing to propose or review[/dim]")
+            self._render_side()
         elif cmd in ("/accept", "/reject"):
             self._decide(arg, "active" if cmd == "/accept" else "rejected")
         elif cmd == "/learn":

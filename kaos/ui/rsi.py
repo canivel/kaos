@@ -158,7 +158,8 @@ async def api_session(request: Request) -> JSONResponse:
         for eid, etype, payload, ts in db.conn.execute(
                 "SELECT event_id, event_type, payload, timestamp FROM events WHERE agent_id = ? "
                 "AND event_type IN ('user_prompt','assistant_message','permission','verify',"
-                "'undo','command','reflection','error','snapshot_restore','patch_applied') "
+                "'undo','command','reflection','error','snapshot_restore','patch_applied',"
+                "'skills_applied') "
                 "ORDER BY event_id LIMIT 2000", (sid,)).fetchall():
             steps.append({"event_id": eid, "type": etype, "at": ts,
                           "data": json.loads(payload or "{}")})

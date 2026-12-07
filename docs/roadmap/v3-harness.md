@@ -31,6 +31,7 @@ still be driven as an external ACP agent.
 | Session engine: multi-turn, permissions, journal, resume | `kaos/harness/session.py` | built, tested, verified live |
 | Memory bank (MemRSI structure, no training) | `kaos/harness/bank.py` | built, tested |
 | Learning loop: reflection, pending → accepted, leave-one-out credit, curve | `kaos/harness/learning.py` | built, tested, verified live |
+| Plasticity bridge: skills → session, outcomes → skill scores, dream → pending entries | `kaos/harness/plasticity.py` | built, tested; skill surfacing verified live with Claude |
 | Consensus: second opinion / race / converge, blind judge | `kaos/harness/consensus.py` | built, tested; race verified live (Claude vs Codex) |
 | CLI: `up`, `chat`, `consensus`, `lessons`, `sessions`, `studio` | `kaos/cli/harness.py` | built |
 | ACP server (`kaos acp`, editors connect to KAOS) | `kaos/harness/acp_server.py` | built; loopback-tested, not yet exercised from a real editor |
@@ -56,6 +57,7 @@ memory are not made mid-flight. Its SFT + GRPO memory manager is out of scope
 | H1 | "The learned library raises the harness pass rate on held-out Terminal-Bench tasks" | probe registered (`benchmarks/terminal_bench`, lock `98cf116f…`); not run |
 | H2 | "Consensus beats the best single agent at equal total usage, and beats two samples of the best agent" | **no probe written yet** |
 | H3 | "A lesson with positive leave-one-out credit keeps its sign on a second task" | **no probe written yet** |
+| H5 | "Showing matching library skills to a session raises its pass rate" | **no probe written yet** |
 | H4 | A listed Terminal-Bench entry with three rows: learning off, frozen library, consensus | blocked on H1 |
 
 REJECT and VOID are publishable outcomes. No retune-and-rerun.

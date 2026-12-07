@@ -317,6 +317,7 @@ async function openSession(id) {
     else if (st.type === 'assistant_message') { cls = 'assistant'; label = d.internal ? 'agent (internal reply)' : 'agent'; body = d.text; }
     else if (st.type === 'tool') { cls = d.status === 'error' ? 'bad' : ''; label = `tool · ${d.kind}`; body = d.title + (d.error ? '\n' + d.error : ''); }
     else if (st.type === 'verify') { cls = d.passed ? 'good' : 'bad'; label = 'verify ' + (d.passed ? 'passed' : 'failed'); body = d.command + (d.passed ? '' : '\n' + (d.tail || '')); }
+    else if (st.type === 'skills_applied') { label = 'skills shown to the agent'; body = (d.skills || []).map(k => k.name).join('\n'); }
     else if (st.type === 'permission') { cls = d.allowed ? '' : 'bad'; label = d.allowed ? 'allowed' : 'denied'; body = d.title; }
     else if (st.type === 'command') { cls = d.returncode ? 'bad' : ''; label = `command · exit ${d.returncode} · sandbox ${d.sandbox}`; body = d.command; }
     else body = JSON.stringify(d);
