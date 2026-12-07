@@ -1,0 +1,461 @@
+"""Workspace — a real working directory an agent can edit and run code in.
+
+The pre-harness loop was split-brained: files lived in the SQLite VFS while
+``shell_exec`` ran on the host, so an agent could not run what it wrote. A
+Workspace fixes that by making one real directory the single source of truth:
+
+- **Containment.** Every path a tool touches is resolved against the root and
+  refused if it escapes it.
+- **Sandboxed shell.** Commands run with writes confined to the workspace (and
+  temp dirs) via ``sandbox-exec`` on macOS or ``bwrap`` on Linux. When neither
+  is usable the sandbox mode degrades to ``none`` and says so — it never
+  claims a sandbox it does not have (``strict=True`` refuses to run instead).
+- **Journal mirror.** File writes are mirrored into the agent's KAOS VFS and
+  every command lands in the event journal, so the SQLite file stays the
+  audit trail.
+- **Snapshots / undo.** A shadow git repository (outside the workspace, never
+  touching the project's own ``.git``) records the tree before each turn, so
+  any turn can be diffed or rolled back.
+- **Worktrees.** ``Workspace.worktree`` gives a candidate its own isolated
+  checkout — the unit of isolation for the consensus builder.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import platform
+import shutil
+import subprocess
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from kaos.core import Kaos
+
+MAX_MIRROR_BYTES = 1_000_000
+MAX_OUTPUT_CHARS = 30_000
+
+_SNAPSHOT_ENV = {
+    "GIT_AUTHOR_NAME": "kaos",
+    "GIT_AUTHOR_EMAIL": "kaos@localhost",
+    "GIT_COMMITTER_NAME": "kaos",
+    "GIT_COMMITTER_EMAIL": "kaos@localhost",
+}
+
+
+class WorkspaceError(Exception):
+    """A workspace operation was refused or failed."""
+
+
+@dataclass
+class CommandResult:
+    returncode: int
+    output: str
+    timed_out: bool = False
+    sandbox: str = "none"
+
+    def render(self) -> str:
+        out = self.output
+        if len(out) > MAX_OUTPUT_CHARS:
+            half = MAX_OUTPUT_CHARS // 2
+            out = (out[:half] + f"\n… [{len(out) - MAX_OUTPUT_CHARS} chars elided] …\n"
+                   + out[-half:])
+        if self.timed_out:
+            out += "\n[command timed out]"
+        elif self.returncode != 0:
+            out += f"\n[exit code {self.returncode}]"
+        return out or "[no output]"
+
+
+def scope_key(root: str | os.PathLike) -> str:
+    """Stable identifier for 'this repository' — what lessons and memory are
+    scoped to. The git toplevel when there is one, else the resolved path."""
+    p = Path(root).resolve()
+    try:
+        top = subprocess.run(
+            ["git", "-C", str(p), "rev-parse", "--path-format=absolute",
+             "--git-common-dir"],
+            capture_output=True, text=True, timeout=10,
+        )
+        if top.returncode == 0 and top.stdout.strip():
+            common = Path(top.stdout.strip())
+            # the common dir is <repo>/.git for both the main checkout and
+            # every worktree, so all worktrees share one scope
+            return str(common.parent if common.name == ".git" else common)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return str(p)
+
+
+def _kaos_home() -> Path:
+    home = Path(os.environ.get("KAOS_HOME", Path.home() / ".kaos"))
+    home.mkdir(parents=True, exist_ok=True)
+    return home
+
+
+_SANDBOX_PROBE: dict[str, bool] = {}
+
+
+def detect_sandbox() -> str:
+    """Which sandbox mechanism actually works here: 'seatbelt', 'bwrap', 'none'."""
+    system = platform.system()
+    if system == "Darwin" and shutil.which("sandbox-exec"):
+        if "seatbelt" not in _SANDBOX_PROBE:
+            try:
+                r = subprocess.run(
+                    ["sandbox-exec", "-p", "(version 1)(allow default)", "/usr/bin/true"],
+                    capture_output=True, timeout=10,
+                )
+                _SANDBOX_PROBE["seatbelt"] = r.returncode == 0
+            except (OSError, subprocess.SubprocessError):
+                _SANDBOX_PROBE["seatbelt"] = False
+        if _SANDBOX_PROBE["seatbelt"]:
+            return "seatbelt"
+    if system == "Linux" and shutil.which("bwrap"):
+        if "bwrap" not in _SANDBOX_PROBE:
+            try:
+                r = subprocess.run(
+                    ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "true"],
+                    capture_output=True, timeout=10,
+                )
+                _SANDBOX_PROBE["bwrap"] = r.returncode == 0
+            except (OSError, subprocess.SubprocessError):
+                _SANDBOX_PROBE["bwrap"] = False
+        if _SANDBOX_PROBE["bwrap"]:
+            return "bwrap"
+    return "none"
+
+
+def _seatbelt_profile(writable: list[str], network: bool) -> str:
+    def q(p: str) -> str:
+        return p.replace("\\", "\\\\").replace('"', '\\"')
+
+    rules = ["(version 1)", "(allow default)", "(deny file-write*)"]
+    subpaths = " ".join(f'(subpath "{q(p)}")' for p in writable)
+    rules.append(
+        f"(allow file-write* {subpaths} "
+        '(literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") '
+        '(literal "/dev/urandom") (literal "/dev/tty") (subpath "/dev/fd") '
+        '(regex #"^/dev/ttys[0-9]+$") (literal "/dev/ptmx"))'
+    )
+    if not network:
+        rules.append("(deny network*)")
+    return "\n".join(rules)
+
+
+class Workspace:
+    """A contained, journaled, snapshot-able working directory."""
+
+    def __init__(
+        self,
+        root: str | os.PathLike,
+        afs: "Kaos | None" = None,
+        agent_id: str | None = None,
+        *,
+        sandbox: str = "auto",      # auto | seatbelt | bwrap | none
+        strict: bool = False,       # True: refuse to run unsandboxed
+        network: bool = True,
+        extra_writable: list[str] | None = None,
+    ):
+        self.root = Path(root).resolve()
+        if not self.root.is_dir():
+            raise WorkspaceError(f"workspace root is not a directory: {self.root}")
+        self.afs = afs
+        self.agent_id = agent_id
+        self.network = network
+        self.strict = strict
+        self.sandbox = detect_sandbox() if sandbox == "auto" else sandbox
+        if strict and self.sandbox == "none":
+            raise WorkspaceError(
+                "strict sandboxing requested but no sandbox mechanism is "
+                "available on this machine (need sandbox-exec or bwrap)"
+            )
+        self._extra_writable = [str(Path(p).resolve()) for p in (extra_writable or [])]
+        self.scope = scope_key(self.root)
+
+    # ── binding ──────────────────────────────────────────────────────
+
+    def bind(self, afs: "Kaos", agent_id: str) -> "Workspace":
+        self.afs, self.agent_id = afs, agent_id
+        return self
+
+    def _journal(self, event_type: str, payload: dict) -> None:
+        if self.afs is None or self.agent_id is None:
+            return
+        try:
+            self.afs.events.log(self.agent_id, event_type, payload)
+            self.afs.conn.commit()
+        except Exception:  # noqa: BLE001 — the journal must never break a tool
+            pass
+
+    # ── paths ────────────────────────────────────────────────────────
+
+    def resolve(self, path: str | os.PathLike) -> Path:
+        """Resolve ``path`` inside the workspace or raise WorkspaceError."""
+        p = Path(path)
+        if not p.is_absolute():
+            p = self.root / p
+        p = Path(os.path.normpath(str(p)))
+        real = p.resolve() if p.exists() else p.parent.resolve() / p.name
+        if real != self.root and self.root not in real.parents:
+            raise WorkspaceError(f"path escapes the workspace: {path}")
+        return real
+
+    def rel(self, path: str | os.PathLike) -> str:
+        return str(self.resolve(path).relative_to(self.root))
+
+    # ── files ────────────────────────────────────────────────────────
+
+    def read_text(self, path: str) -> str:
+        p = self.resolve(path)
+        if not p.is_file():
+            raise WorkspaceError(f"no such file: {path}")
+        return p.read_text(encoding="utf-8", errors="replace")
+
+    def write_text(self, path: str, content: str) -> int:
+        p = self.resolve(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        data = content.encode("utf-8")
+        p.write_bytes(data)
+        self._mirror(p, data)
+        return len(data)
+
+    def _mirror(self, p: Path, data: bytes) -> None:
+        """Mirror a written file into the agent's VFS (audit + checkpoints)."""
+        if self.afs is None or self.agent_id is None:
+            return
+        rel = "/" + str(p.relative_to(self.root))
+        try:
+            if len(data) <= MAX_MIRROR_BYTES:
+                self.afs.write(self.agent_id, rel, data)
+            else:
+                self._journal("file_write", {"path": rel, "size": len(data),
+                                             "mirrored": False})
+        except Exception:  # noqa: BLE001
+            pass
+
+    # ── shell ────────────────────────────────────────────────────────
+
+    def _writable_paths(self) -> list[str]:
+        paths = [str(self.root), tempfile.gettempdir(), "/tmp", "/private/tmp",
+                 "/private/var/folders", "/var/folders"]
+        # a git worktree keeps its index/refs in the main repo's .git — allow
+        # that so `git add/commit` works inside the sandbox
+        try:
+            r = subprocess.run(
+                ["git", "-C", str(self.root), "rev-parse", "--path-format=absolute",
+                 "--git-common-dir"], capture_output=True, text=True, timeout=10)
+            if r.returncode == 0 and r.stdout.strip():
+                paths.append(r.stdout.strip())
+        except (OSError, subprocess.SubprocessError):
+            pass
+        for cache in (".cache", ".npm", ".cargo", ".local/share/uv", "Library/Caches"):
+            paths.append(str(Path.home() / cache))
+        paths.extend(self._extra_writable)
+        seen, out = set(), []
+        for p in paths:
+            rp = os.path.realpath(p)
+            if rp not in seen:
+                seen.add(rp)
+                out.append(rp)
+        return out
+
+    def _wrap(self, command: str, pipefail: bool = False) -> list[str]:
+        # non-login shell: the command sees exactly the environment KAOS was
+        # started in (an activated venv stays activated)
+        if os.path.exists("/bin/bash"):
+            shell = ["/bin/bash", "-c",
+                     ("set -o pipefail; " if pipefail else "") + command]
+        else:
+            shell = ["/bin/sh", "-c", command]
+        if self.sandbox == "seatbelt":
+            return ["sandbox-exec", "-p",
+                    _seatbelt_profile(self._writable_paths(), self.network), *shell]
+        if self.sandbox == "bwrap":
+            args = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
+            for p in self._writable_paths():
+                if os.path.exists(p):
+                    args += ["--bind", p, p]
+            if not self.network:
+                args.append("--unshare-net")
+            return [*args, "--chdir", str(self.root), *shell]
+        return shell
+
+    def run(self, command: str, timeout: int = 120, cwd: str | None = None,
+            env: dict | None = None, pipefail: bool = False) -> CommandResult:
+        """Run a shell command in the workspace, sandboxed when possible.
+
+        ``pipefail`` makes a pipeline fail when any stage fails — used for
+        verification, where ``pytest | tail`` must not report tail's exit 0."""
+        workdir = self.resolve(cwd) if cwd else self.root
+        full_env = {**os.environ, **(env or {})}
+        timed_out = False
+        try:
+            proc = subprocess.run(
+                self._wrap(command, pipefail), cwd=str(workdir), env=full_env,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
+            )
+            rc, out = proc.returncode, proc.stdout or ""
+        except subprocess.TimeoutExpired as e:
+            timed_out, rc = True, 124
+            raw = e.stdout or b""
+            out = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw
+        result = CommandResult(rc, out, timed_out, self.sandbox)
+        self._journal("command", {
+            "command": command[:2000], "returncode": rc, "timed_out": timed_out,
+            "sandbox": self.sandbox, "output_chars": len(out),
+        })
+        return result
+
+    # ── snapshots (shadow git) ───────────────────────────────────────
+
+    @property
+    def _shadow_dir(self) -> Path:
+        digest = hashlib.sha256(str(self.root).encode()).hexdigest()[:16]
+        return _kaos_home() / "snapshots" / f"{digest}.git"
+
+    def _shadow(self, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+        env = {**os.environ, **_SNAPSHOT_ENV,
+               "GIT_DIR": str(self._shadow_dir), "GIT_WORK_TREE": str(self.root)}
+        env.pop("GIT_INDEX_FILE", None)
+        r = subprocess.run(["git", *args], cwd=str(self.root), env=env,
+                           capture_output=True, text=True, timeout=120)
+        if check and r.returncode != 0:
+            raise WorkspaceError(f"snapshot git {' '.join(args)} failed: {r.stderr.strip()}")
+        return r
+
+    _EXCLUDES = (".git\n.kaos/\n*.db\n*.db-wal\n*.db-shm\n__pycache__/\n*.pyc\n"
+                 "node_modules/\n.venv/\n.pytest_cache/\n.ruff_cache/\n.mypy_cache/\n")
+
+    def _ensure_shadow(self) -> None:
+        fresh = not (self._shadow_dir / "HEAD").exists()
+        if fresh:
+            self._shadow_dir.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["git", "init", "--bare", "-q", str(self._shadow_dir)],
+                           check=True, capture_output=True, timeout=60)
+        # never descend into the project's own .git; skip caches and deps
+        info = self._shadow_dir / "info"
+        info.mkdir(exist_ok=True)
+        exclude = info / "exclude"
+        if fresh or not exclude.exists() or exclude.read_text() != self._EXCLUDES:
+            exclude.write_text(self._EXCLUDES)
+        if fresh:
+            self._shadow("config", "core.autocrlf", "false")
+
+    def snapshot(self, label: str = "") -> str:
+        """Record the current tree. Returns a snapshot id (a commit sha)."""
+        self._ensure_shadow()
+        self._shadow("add", "-A", ".")
+        tree = self._shadow("write-tree").stdout.strip()
+        parent = self._shadow("rev-parse", "-q", "--verify", "HEAD", check=False)
+        args = ["commit-tree", tree, "-m", label or "snapshot"]
+        if parent.returncode == 0 and parent.stdout.strip():
+            args += ["-p", parent.stdout.strip()]
+        sha = self._shadow(*args).stdout.strip()
+        self._shadow("update-ref", "HEAD", sha)
+        self._journal("snapshot", {"snapshot": sha, "label": label})
+        return sha
+
+    def diff(self, since: str, until: str | None = None, stat: bool = False,
+             binary: bool = False) -> str:
+        """Unified diff from snapshot ``since`` to ``until`` (default: the
+        working tree as it is now)."""
+        self._ensure_shadow()
+        if until is None:
+            until = self.snapshot("diff-probe")
+        args = ["diff", "--no-color"]
+        if stat:
+            args.append("--stat")
+        if binary:
+            args.append("--binary")
+        return self._shadow(*args, since, until).stdout
+
+    def changed_files(self, since: str) -> list[str]:
+        self._ensure_shadow()
+        until = self.snapshot("diff-probe")
+        out = self._shadow("diff", "--name-only", since, until).stdout
+        return [line for line in out.splitlines() if line.strip()]
+
+    def restore(self, snapshot: str) -> None:
+        """Roll the working tree back to a snapshot (tracked + untracked,
+        ignored files are left alone)."""
+        self._ensure_shadow()
+        self.snapshot("pre-restore")           # the undo is itself undoable
+        self._shadow("read-tree", "--reset", "-u", snapshot)
+        self._shadow("clean", "-fdq")
+        self._shadow("update-ref", "HEAD", snapshot)
+        self._journal("snapshot_restore", {"snapshot": snapshot})
+
+    def apply_patch(self, patch: str) -> None:
+        """Apply a unified diff produced by ``diff`` to this workspace."""
+        if not patch.strip():
+            return
+        r = subprocess.run(["git", "apply", "--whitespace=nowarn", "-"],
+                           cwd=str(self.root), input=patch, text=True,
+                           capture_output=True, timeout=120)
+        if r.returncode != 0:
+            raise WorkspaceError(f"patch did not apply: {r.stderr.strip()}")
+        self._journal("patch_applied", {"bytes": len(patch)})
+
+    # ── worktrees ────────────────────────────────────────────────────
+
+    def is_git_repo(self) -> bool:
+        r = subprocess.run(["git", "-C", str(self.root), "rev-parse", "--is-inside-work-tree"],
+                           capture_output=True, text=True, timeout=10)
+        return r.returncode == 0 and r.stdout.strip() == "true"
+
+    def worktree(self, name: str) -> "Workspace":
+        """Create an isolated copy of this workspace for one candidate.
+
+        In a git repo this is a detached ``git worktree`` seeded with the
+        *current* working-tree state (including uncommitted changes). Outside
+        git it is a plain directory copy.
+        """
+        base = _kaos_home() / "worktrees" / hashlib.sha256(
+            str(self.root).encode()).hexdigest()[:16]
+        base.mkdir(parents=True, exist_ok=True)
+        dest = base / name
+        if dest.exists():
+            self.remove_worktree(dest)
+        if self.is_git_repo():
+            r = subprocess.run(
+                ["git", "-C", str(self.root), "worktree", "add", "--detach", "-q", str(dest)],
+                capture_output=True, text=True, timeout=120)
+            if r.returncode != 0:
+                raise WorkspaceError(f"git worktree add failed: {r.stderr.strip()}")
+            # carry over uncommitted work so every candidate starts from what
+            # the user actually has on disk
+            diff = subprocess.run(["git", "-C", str(self.root), "diff", "HEAD", "--binary"],
+                                  capture_output=True, text=True, timeout=120).stdout
+            if diff.strip():
+                subprocess.run(["git", "apply", "--whitespace=nowarn", "-"], cwd=str(dest),
+                               input=diff, text=True, capture_output=True, timeout=120)
+            untracked = subprocess.run(
+                ["git", "-C", str(self.root), "ls-files", "--others", "--exclude-standard"],
+                capture_output=True, text=True, timeout=60).stdout.splitlines()
+            for relp in untracked:
+                src, dst = self.root / relp, dest / relp
+                if src.is_file():
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src, dst)
+        else:
+            shutil.copytree(self.root, dest, symlinks=True,
+                            ignore=shutil.ignore_patterns(".kaos", "*.db", "*.db-wal",
+                                                          "*.db-shm", "node_modules",
+                                                          ".venv", "__pycache__"))
+        return Workspace(dest, self.afs, None, sandbox=self.sandbox,
+                         network=self.network, extra_writable=self._extra_writable)
+
+    def remove_worktree(self, dest: "Path | Workspace | None" = None) -> None:
+        target = dest.root if isinstance(dest, Workspace) else Path(dest or self.root)
+        r = subprocess.run(["git", "-C", str(target), "rev-parse", "--path-format=absolute",
+                            "--git-common-dir"], capture_output=True, text=True, timeout=10)
+        if r.returncode == 0 and r.stdout.strip():
+            main = Path(r.stdout.strip()).parent
+            subprocess.run(["git", "-C", str(main), "worktree", "remove", "--force", str(target)],
+                           capture_output=True, timeout=60)
+        shutil.rmtree(target, ignore_errors=True)

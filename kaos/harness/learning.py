@@ -1,0 +1,343 @@
+"""The learning loop — lessons an agent proposes from its own traces.
+
+After a session the agent that did the work is shown a diagnostic report of
+its own run (tool errors, denied actions, the verification result) and asked
+for at most three durable lessons, plus any repository facts worth keeping.
+This follows MemRSI's finding that revisions proposed by the policy that
+produced the failures fit better than revisions from a stronger outside model.
+
+Three rules keep the loop honest:
+
+1. **Nothing is learned silently.** Proposals enter the bank as ``pending``
+   and only reach future sessions once accepted (or with ``auto_accept``).
+2. **Every lesson can be measured.** ``measure_credit`` re-runs a task with
+   and without one entry (leave-one-out, on isolated worktrees) and records
+   the difference in the verification outcome.
+3. **The loop cannot edit its evaluator.** Verification commands, the read
+   path (``MemoryBank.render``) and credit bookkeeping live outside anything
+   an agent's reflection can write.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import TYPE_CHECKING, Callable
+
+from kaos.harness.bank import MemoryBank
+
+if TYPE_CHECKING:
+    from kaos.harness.session import Session
+
+MAX_LESSONS = 3
+
+REFLECTION_PROMPT = """\
+KAOS reflection step. The task part of this session is over. Do NOT use any \
+tools and do NOT modify any files — answer from what you already know about \
+this session.
+
+Diagnostic report of your own run:
+{report}
+
+Decide what, if anything, is worth remembering for FUTURE sessions in this \
+same repository. Be strict: most sessions teach nothing durable.
+
+- "lessons": at most {max_lessons} procedural rules that would have saved time \
+or prevented a mistake you actually made or nearly made here. Each must be \
+specific to this repository, actionable, and one sentence. No generic advice \
+("write tests", "read the code first").
+- "state": facts about the repository that are true now and that a newcomer \
+would have to rediscover (how to run tests, where something lives, a required \
+tool version). Give each a short "subject".
+- "history": at most one line describing what changed in the repository \
+during this session, if anything changed.
+
+Reply with ONLY a JSON object, no prose and no code fence:
+{{"lessons": [{{"text": "...", "evidence": "what happened in this session"}}],
+  "state": [{{"subject": "...", "text": "..."}}],
+  "history": [{{"text": "..."}}]}}
+Use empty lists when there is nothing worth keeping."""
+
+
+def build_preface(bank: MemoryBank, scope: str, query: str = "",
+                  without_entry: str | None = None) -> tuple[str, list[str]]:
+    """The memory block for a new session and the ids of the entries in it."""
+    if without_entry:
+        entries = bank.replay(scope, without_entry=without_entry)
+        text = bank.render(scope, query, entries=entries)
+        ids = [e["entry_id"] for e in entries
+               if e["kind"] == "lesson" or e["layer"] == "state"]
+        return text, ids
+    text = bank.render(scope, query)
+    ids = [e["entry_id"] for e in bank.lessons(scope)] + \
+          [e["entry_id"] for e in bank.entries(scope, layer="state", kind="fact")]
+    return text, ids
+
+
+def diagnostic_report(session: "Session") -> tuple[str, list[int]]:
+    """A source-linked summary of what went wrong (and right) in a session.
+    Returns the report text and the journal event ids it cites."""
+    afs, aid = session.afs, session.agent_id
+    rows = afs.conn.execute(
+        "SELECT event_id, event_type, payload FROM events WHERE agent_id = ? "
+        "AND event_type IN ('permission','verify','error','undo','command') "
+        "ORDER BY event_id", (aid,)).fetchall()
+    lines, cited = [], []
+    lines.append(f"- turns: {session.turns}, tool calls: {session.tool_calls}, "
+                 f"tool errors: {session.tool_errors}")
+    errs = afs.conn.execute(
+        "SELECT tool_name, input, error_message FROM tool_calls WHERE agent_id = ? "
+        "AND status = 'error' ORDER BY rowid DESC LIMIT 6", (aid,)).fetchall()
+    for name, inp, err in reversed(errs):
+        title = ""
+        try:
+            title = json.loads(inp or "{}").get("title", "")
+        except json.JSONDecodeError:
+            pass
+        lines.append(f"- failed {name}: {title[:120]} -> {(err or '')[:200]}")
+    for eid, etype, payload in rows:
+        try:
+            p = json.loads(payload or "{}")
+        except json.JSONDecodeError:
+            p = {}
+        if etype == "permission" and not p.get("allowed"):
+            lines.append(f"- [event {eid}] the user DENIED: {p.get('title', '')[:160]}")
+            cited.append(eid)
+        elif etype == "verify":
+            lines.append(f"- [event {eid}] verification `{p.get('command', '')[:120]}` "
+                         f"{'PASSED' if p.get('passed') else 'FAILED'}"
+                         + ("" if p.get("passed") else f": …{p.get('tail', '')[-400:]}"))
+            cited.append(eid)
+        elif etype == "undo":
+            lines.append(f"- [event {eid}] the user UNDID a turn")
+            cited.append(eid)
+        elif etype == "error":
+            lines.append(f"- [event {eid}] error: {p.get('error', '')[:200]}")
+            cited.append(eid)
+        elif etype == "command" and p.get("returncode") not in (0, None):
+            lines.append(f"- [event {eid}] command exited {p.get('returncode')}: "
+                         f"{p.get('command', '')[:160]}")
+            cited.append(eid)
+    if session.outcome:
+        lines.append(f"- final outcome: {session.outcome}")
+    return "\n".join(lines[:40]), cited[-20:]
+
+
+def parse_reflection(text: str) -> dict:
+    """Pull the JSON object out of a reflection reply (tolerates a fence or
+    stray prose around it). Returns {} when there is none."""
+    candidates = re.findall(r"\{.*\}", text, flags=re.DOTALL)
+    for cand in candidates:
+        depth, start = 0, None
+        for i, ch in enumerate(cand):
+            if ch == "{":
+                if depth == 0:
+                    start = i
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0 and start is not None:
+                    try:
+                        obj = json.loads(cand[start:i + 1])
+                        if isinstance(obj, dict):
+                            return obj
+                    except json.JSONDecodeError:
+                        start = None
+    return {}
+
+
+def store_reflection(bank: MemoryBank, scope: str, session_id: str, reflection: dict,
+                     cited: list[int], auto_accept: bool = False) -> list[dict]:
+    """Turn a parsed reflection into validated bank operations.
+    Returns one card per proposal: {entry_id, layer, kind, text, accepted, reason}."""
+    status = "active" if auto_accept else "pending"
+    cards: list[dict] = []
+
+    def card(res, layer, kind, text, subject=""):
+        cards.append({"entry_id": res.entry_id, "layer": layer, "kind": kind,
+                      "subject": subject, "text": text, "accepted": res.accepted,
+                      "reason": res.reason, "status": status if res.accepted else "rejected"})
+
+    for item in (reflection.get("lessons") or [])[:MAX_LESSONS]:
+        text = (item.get("text") if isinstance(item, dict) else str(item)) or ""
+        text = text.strip()
+        if not text:
+            continue
+        res = bank.apply(scope, {
+            "operation": "ADD", "layer": "record", "kind": "lesson", "text": text,
+            "subject": (item.get("evidence") or "")[:300] if isinstance(item, dict) else "",
+            "status": status, "source_events": cited}, session_id)
+        card(res, "record", "lesson", text)
+
+    for item in (reflection.get("state") or [])[:6]:
+        if not isinstance(item, dict) or not (item.get("text") or "").strip():
+            continue
+        subject, text = (item.get("subject") or "").strip(), item["text"].strip()
+        current = next((e for e in bank.entries(scope, layer="state", status="active")
+                        if subject and e["subject"].lower() == subject.lower()), None)
+        if current and current["text"].strip().lower() == text.lower():
+            continue
+        if current and auto_accept:
+            op = {"operation": "UPDATE", "target": current["entry_id"], "text": text,
+                  "subject": subject, "source_events": cited}
+        else:
+            # a proposed replacement waits as pending beside the current
+            # value; accepting it supersedes the old one (see MemoryBank)
+            op = {"operation": "ADD", "layer": "state", "kind": "fact", "subject": subject,
+                  "text": text, "status": status, "source_events": cited}
+        card(bank.apply(scope, op, session_id), "state", "fact", text, subject)
+
+    for item in (reflection.get("history") or [])[:1]:
+        text = (item.get("text") if isinstance(item, dict) else str(item)) or ""
+        if text.strip():
+            res = bank.apply(scope, {
+                "operation": "ADD", "layer": "history", "kind": "event",
+                "text": text.strip(), "status": "active", "source_events": cited},
+                session_id)
+            card(res, "history", "event", text.strip())
+            if res.accepted:
+                cards[-1]["status"] = "active"   # history is a log, not a proposal
+    return cards
+
+
+async def reflect(session: "Session", auto_accept: bool = False) -> list[dict]:
+    """Ask the session's own agent what it learned; store the proposals.
+    Returns the proposal cards (empty when learning is off or nothing was
+    proposed). Never raises — a failed reflection must not fail the session."""
+    if not session.learning or session.turns == 0:
+        return []
+    from kaos.harness.session import Permissions
+    report, cited = diagnostic_report(session)
+    saved = session.permissions
+    session.permissions = Permissions("readonly")
+    try:
+        result = await session.prompt(
+            REFLECTION_PROMPT.format(report=report, max_lessons=MAX_LESSONS),
+            internal=True)
+    except Exception:  # noqa: BLE001
+        return []
+    finally:
+        session.permissions = saved
+    # a reflection that touched files broke its contract — discard it
+    if result.changed_files:
+        try:
+            session.workspace.restore(result.snapshot)
+        except Exception:  # noqa: BLE001
+            pass
+        return []
+    reflection = parse_reflection(result.text)
+    if not reflection:
+        return []
+    cards = store_reflection(session.bank, session.scope, session.agent_id,
+                             reflection, cited, auto_accept)
+    session._journal("reflection", {"proposals": len(cards),
+                                    "entries": [c["entry_id"] for c in cards if c["entry_id"]]})
+    return cards
+
+
+# ── leave-one-out credit ────────────────────────────────────────────
+
+
+async def measure_credit(
+    afs,
+    workspace,
+    entry_id: str,
+    task: str,
+    verify_cmd: str,
+    backend_factory: Callable[[], object],
+    *,
+    trials: int = 1,
+    on_progress: Callable[[str], None] | None = None,
+) -> dict:
+    """Leave-one-out credit for one bank entry.
+
+    Runs ``task`` on fresh worktrees ``trials`` times with the full memory
+    preface and ``trials`` times with the bank replayed *without* the entry,
+    scores each by ``verify_cmd``, and records (with − without) as credit.
+    A positive number means the entry helped on this task.
+    """
+    from kaos.harness.session import Permissions, Session
+    bank = MemoryBank(afs._get_conn)
+    scope = workspace.scope
+    if bank.get(entry_id) is None:
+        raise ValueError(f"no such entry: {entry_id}")
+
+    async def arm(label: str, without: str | None, i: int) -> dict:
+        wt = workspace.worktree(f"credit-{label}-{i}-{entry_id[-6:]}")
+        try:
+            session = Session(afs, wt, backend_factory(), name=f"credit-{label}",
+                              permissions=Permissions("auto"), learning=False,
+                              metadata={"credit_for": entry_id, "arm": label})
+            session.scope = scope
+            await session.start()
+            preface, _ = build_preface(bank, scope, task, without_entry=without)
+            session.preface = preface
+            try:
+                await session.prompt(task)
+                passed = session.verify(verify_cmd)
+            finally:
+                await session.close()
+            return {"arm": label, "passed": passed, "session_id": session.agent_id,
+                    "turn_tools": session.tool_calls}
+        finally:
+            workspace.remove_worktree(wt)
+
+    runs = []
+    for i in range(trials):
+        for label, without in (("with", None), ("without", entry_id)):
+            if on_progress:
+                on_progress(f"trial {i + 1}/{trials}: {label}")
+            runs.append(await arm(label, without, i))
+    w = [r["passed"] for r in runs if r["arm"] == "with"]
+    wo = [r["passed"] for r in runs if r["arm"] == "without"]
+    delta = (sum(w) / len(w)) - (sum(wo) / len(wo))
+    bank.record_credit(entry_id, delta)
+    return {"entry_id": entry_id, "delta": delta, "with_pass": sum(w),
+            "without_pass": sum(wo), "trials": trials, "runs": runs}
+
+
+# ── the improvement curve ───────────────────────────────────────────
+
+
+def improvement_curve(afs, scope: str | None = None, window: int = 5) -> dict:
+    """Per-session outcomes over time plus the moments lessons became active —
+    the data behind the RSI Studio curve."""
+    q = ("SELECT session_id, scope, backend, started_at, turns, tool_calls, tool_errors, "
+         "duration_ms, outcome, outcome_source, learning, applied_entries, "
+         "consensus_run_id FROM harness_sessions")
+    params: tuple = ()
+    if scope:
+        q += " WHERE scope = ?"
+        params = (scope,)
+    q += " ORDER BY started_at"
+    sessions = []
+    recent: list[int] = []
+    for r in afs.conn.execute(q, params).fetchall():
+        applied = json.loads(r[11] or "[]")
+        row = {"session_id": r[0], "scope": r[1], "backend": r[2], "started_at": r[3],
+               "turns": r[4], "tool_calls": r[5], "tool_errors": r[6],
+               "duration_ms": r[7], "outcome": r[8], "outcome_source": r[9],
+               "learning": bool(r[10]), "applied": len(applied),
+               "consensus_run_id": r[12], "rolling_pass_rate": None}
+        if r[8] in ("pass", "fail"):
+            recent.append(1 if r[8] == "pass" else 0)
+            tail = recent[-window:]
+            row["rolling_pass_rate"] = sum(tail) / len(tail)
+        sessions.append(row)
+    bank = MemoryBank(afs._get_conn)
+    markers = [{"entry_id": e["entry_id"], "text": e["text"], "created_at": e["created_at"],
+                "uses": e["uses"], "wins": e["wins"], "credit": e["credit"],
+                "credit_n": e["credit_n"]}
+               for e in reversed(bank.entries(scope, kind="lesson", status="active"))]
+
+    def rate(rows):
+        scored = [s for s in rows if s["outcome"] in ("pass", "fail")]
+        return (sum(1 for s in scored if s["outcome"] == "pass") / len(scored)
+                if scored else None, len(scored))
+
+    on_rate, on_n = rate([s for s in sessions if s["learning"] and s["applied"]])
+    off_rate, off_n = rate([s for s in sessions if not (s["learning"] and s["applied"])])
+    return {"sessions": sessions, "lessons": markers,
+            "summary": {"sessions": len(sessions),
+                        "with_memory": {"pass_rate": on_rate, "n": on_n},
+                        "without_memory": {"pass_rate": off_rate, "n": off_n}}}

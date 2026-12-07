@@ -1,0 +1,640 @@
+"""CLI for the coding harness: up, chat, consensus, lessons, sessions."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sys
+from pathlib import Path
+
+import click
+from rich.console import Console
+from rich.markup import escape
+from rich.table import Table
+
+console = Console()
+
+
+# ── shared helpers ──────────────────────────────────────────────────
+
+
+def default_db() -> str:
+    """Harness sessions happen inside other people's repositories, so the
+    default database is the user-level one — never a kaos.db dropped into the
+    project. An explicit KAOS_DB or an existing ./kaos.db still wins."""
+    if os.environ.get("KAOS_DB"):
+        return os.environ["KAOS_DB"]
+    if Path("./kaos.db").exists():
+        return "./kaos.db"
+    home = Path(os.environ.get("KAOS_HOME", Path.home() / ".kaos"))
+    home.mkdir(parents=True, exist_ok=True)
+    return str(home / "kaos.db")
+
+
+def load_config(path: str | None) -> dict:
+    for cand in (path, os.environ.get("KAOS_CONFIG"), "./kaos.yaml",
+                 str(Path(os.environ.get("KAOS_HOME", Path.home() / ".kaos")) / "kaos.yaml")):
+        if cand and Path(cand).exists():
+            import yaml
+            with open(cand) as f:
+                data = yaml.safe_load(f) or {}
+            data["_path"] = cand
+            return data
+    return {}
+
+
+def get_router(config: dict):
+    if not config.get("_path") or not config.get("models"):
+        return None
+    from kaos.router.gepa import GEPARouter
+    return GEPARouter.from_config(config["_path"])
+
+
+def pick_agent(config: dict, requested: str | None) -> str:
+    from kaos.harness.acp import detect_agents
+    if requested:
+        return requested
+    preferred = (config.get("harness") or {}).get("default_agent")
+    if preferred:
+        return preferred
+    for a in detect_agents(config):
+        if a["available"]:
+            return a["name"]
+    if config.get("models"):
+        return "native"
+    raise click.ClickException(
+        "No agent found. Install and log in to one of: Claude Code (`claude`), "
+        "Codex CLI (`codex`), Gemini CLI (`gemini`), opencode — or configure "
+        "models in kaos.yaml and use --agent native. Run `kaos up` to check.")
+
+
+def _afs(db: str | None):
+    from kaos.core import Kaos
+    return Kaos(db_path=db or default_db())
+
+
+def _as_json(ctx) -> bool:
+    return bool(ctx.obj and ctx.obj.get("json"))
+
+
+# ── kaos up ─────────────────────────────────────────────────────────
+
+
+@click.command("up")
+@click.option("--config-file", default=None, help="kaos.yaml path")
+@click.pass_context
+def up(ctx, config_file):
+    """Show which agents, logins and sandbox this machine has."""
+    from kaos.harness.acp import detect_agents
+    from kaos.harness.workspace import detect_sandbox
+    config = load_config(config_file)
+    agents = detect_agents(config)
+    data = {"agents": agents, "sandbox": detect_sandbox(), "db": default_db(),
+            "native_models": sorted((config.get("models") or {}).keys()),
+            "config": config.get("_path")}
+    if _as_json(ctx):
+        click.echo(json.dumps(data, indent=2))
+        return
+    t = Table(title="Agents (bring your own — KAOS never handles their logins)")
+    t.add_column("agent")
+    t.add_column("status")
+    t.add_column("launch command", overflow="fold")
+    for a in agents:
+        status = "[green]ready[/green]" if a["available"] \
+            else f"[dim]missing {escape(str(a['missing']))}[/dim]"
+        t.add_row(a["name"], status, escape(a["command"]))
+    if data["native_models"]:
+        t.add_row("native", "[green]ready[/green]",
+                  "models: " + ", ".join(data["native_models"]))
+    console.print(t)
+    sb = data["sandbox"]
+    console.print(f"sandbox: {'[green]' + sb + '[/green]' if sb != 'none' else '[yellow]none — commands run unsandboxed[/yellow]'}")
+    console.print(f"database: {data['db']}")
+    ready = [a["name"] for a in agents if a["available"]]
+    if ready:
+        console.print(f"\nStart a session:  [bold]kaos chat[/bold]  "
+                      f"(uses {ready[0]}; pick with -a)")
+        if len(ready) > 1:
+            console.print(f"Race two agents:  [bold]kaos consensus \"<task>\" "
+                          f"--agents {ready[0]},{ready[1]} --verify \"<test cmd>\"[/bold]")
+    else:
+        console.print("\n[yellow]No agent is ready.[/yellow] Install one and log in "
+                      "with its own CLI, then run `kaos up` again.")
+
+
+# ── rendering a session stream ──────────────────────────────────────
+
+
+class StreamPrinter:
+    """Prints session events as they arrive."""
+
+    def __init__(self, prefix: str = "", quiet_text: bool = False):
+        self.prefix = prefix
+        self.quiet_text = quiet_text
+        self._mid_line = False
+
+    def _nl(self):
+        if self._mid_line:
+            sys.stdout.write("\n")
+            self._mid_line = False
+
+    def __call__(self, ev) -> None:
+        d = ev.data
+        if ev.type == "text":
+            if self.quiet_text:
+                return
+            sys.stdout.write(d["text"])
+            sys.stdout.flush()
+            self._mid_line = not d["text"].endswith("\n")
+        elif ev.type == "tool_call":
+            if d.get("retitle") and d.get("title") in (None, "", "Terminal"):
+                return
+            self._nl()
+            mark = "↳" if d.get("retitle") else "●"
+            console.print(f"{self.prefix}[cyan]{mark} {escape(str(d.get('kind') or 'tool'))}[/cyan] "
+                          f"[dim]{escape(str(d.get('title') or '')[:140])}[/dim]")
+        elif ev.type == "tool_update" and not d.get("ok"):
+            self._nl()
+            console.print(f"{self.prefix}[red]  ✗ {escape((d.get('output') or 'failed')[:300])}[/red]")
+        elif ev.type == "permission" and not d.get("allowed"):
+            self._nl()
+            console.print(f"{self.prefix}[yellow]  denied: {escape(str(d.get('title'))[:140])}[/yellow]")
+        elif ev.type == "error":
+            self._nl()
+            console.print(f"{self.prefix}[red]error: {escape(str(d.get('message')))}[/red]")
+        elif ev.type == "turn_end":
+            self._nl()
+            files = d.get("changed_files") or []
+            if files:
+                console.print(f"{self.prefix}[dim]changed: {escape(', '.join(files[:8]))}"
+                              f"{' …' if len(files) > 8 else ''}[/dim]")
+
+
+def print_cards(cards: list[dict]) -> None:
+    if not cards:
+        return
+    console.print("\n[bold]Learned from this session[/bold] "
+                  "[dim](pending until you accept — `kaos lessons`)[/dim]")
+    for c in cards:
+        if not c["accepted"]:
+            console.print(f"  [dim]✗ {escape(c['text'][:160])} ({escape(str(c['reason']))})[/dim]")
+            continue
+        tag = {"lesson": "lesson", "fact": "state", "event": "history"}.get(c["kind"], c["kind"])
+        subj = f"{c['subject']}: " if c.get("subject") and c["kind"] == "fact" else ""
+        console.print(f"  [green]+[/green] [{tag}] {escape(subj + c['text'])} "
+                      f"[dim]{c['entry_id'][-6:]} · {c['status']}[/dim]")
+
+
+# ── kaos chat ───────────────────────────────────────────────────────
+
+HELP = """\
+/undo               roll the workspace back to before the last turn
+/diff               show everything this session changed
+/verify <cmd>       run tests; the exit code becomes the session outcome
+/good  /bad         mark the outcome yourself
+/second <agent>     next prompt: have <agent> review the change, then revise
+/lessons            list what KAOS has learned for this repo
+/accept <id|all>    accept pending lessons     /reject <id>   reject one
+/learn on|off       switch learning for this session
+/exit               end the session (reflects first when learning is on)"""
+
+
+async def _ask_permission(req: dict) -> bool | str:
+    console.print(f"\n[yellow]Allow {escape(str(req['kind']))}?[/yellow] "
+                  f"{escape(str(req['title'])[:300])}")
+    ans = (await asyncio.to_thread(input, "  [y]es / [n]o / [a]lways this kind: ")).strip().lower()
+    if ans.startswith("a"):
+        return "always"
+    return ans.startswith("y")
+
+
+async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox_agent,
+                auto_accept, config, as_json):
+    from kaos.harness.consensus import ConsensusBuilder
+    from kaos.harness.learning import reflect
+    from kaos.harness.session import Permissions, Session, make_backend
+    from kaos.harness.workspace import Workspace
+
+    afs = _afs(db)
+    interactive = prompt is None
+    resume_token = None
+    if resume:
+        row = afs.conn.execute(
+            "SELECT backend FROM harness_sessions WHERE session_id = ?", (resume,)).fetchone()
+        if row is None:
+            raise click.ClickException(f"no such session: {resume}")
+        if agent is None:
+            agent = row[0].split(":", 1)[1] if row[0].startswith("acp:") else row[0]
+        cwd = cwd or afs.status(resume)["config"].get("cwd")
+        resume_token = afs.get_state_or(resume, "backend_session")
+    agent = pick_agent(config, agent)
+    router = get_router(config) if agent.startswith("native") else None
+    ws = Workspace(cwd or ".")
+    perms = Permissions(mode, ask=_ask_permission if interactive else None)
+    printer = StreamPrinter(quiet_text=as_json)
+    session = Session(
+        afs, ws, make_backend(agent, config=config, router=router,
+                              sandbox_agent=sandbox_agent, resume_session_id=resume_token),
+        permissions=perms, on_event=None if as_json else printer, learning=learn,
+        session_id=resume)
+    cards: list[dict] = []
+    result = None
+    try:
+        await session.start()
+        if not as_json:
+            console.print(
+                f"[bold]KAOS[/bold] · {escape(session.backend.name)} · {escape(str(ws.root))}\n"
+                f"[dim]session {session.agent_id} · sandbox {ws.sandbox} · permissions {mode} · "
+                f"learning {'on' if learn else 'off'}"
+                + (f" · {len(session.applied_entries)} memory entries applied"
+                   if session.applied_entries else "") + "[/dim]")
+        if not interactive:
+            result = await session.prompt(prompt)
+            if verify_cmd:
+                ok = session.verify(verify_cmd)
+                if not as_json:
+                    console.print(f"\nverify: {'[green]PASS[/green]' if ok else '[red]FAIL[/red]'}")
+        else:
+            console.print("[dim]/help for commands, /exit to finish[/dim]")
+            reviewer = None
+            while True:
+                try:
+                    line = (await asyncio.to_thread(input, "\n› ")).strip()
+                except (EOFError, KeyboardInterrupt):
+                    break
+                if not line:
+                    continue
+                if line in ("/exit", "/quit"):
+                    break
+                if line == "/help":
+                    console.print(HELP)
+                elif line == "/undo":
+                    console.print("undone" if session.undo() else "nothing to undo")
+                elif line == "/diff":
+                    console.print(escape(session.diff() or "(no changes)"))
+                elif line.startswith("/verify"):
+                    cmd = line[len("/verify"):].strip() or verify_cmd
+                    if not cmd:
+                        console.print("usage: /verify <command>")
+                        continue
+                    verify_cmd = cmd
+                    ok = session.verify(cmd)
+                    console.print(escape(session.last_verify_output[-1500:]))
+                    console.print("[green]PASS[/green]" if ok else "[red]FAIL[/red]")
+                elif line in ("/good", "/bad"):
+                    session.set_outcome("pass" if line == "/good" else "fail", "user")
+                    console.print(f"outcome: {session.outcome}")
+                elif line.startswith("/second"):
+                    reviewer = line[len("/second"):].strip() or None
+                    console.print(f"next prompt gets a second opinion from {reviewer}"
+                                  if reviewer else "usage: /second <agent>")
+                elif line == "/lessons":
+                    _print_entries(session.bank.entries(
+                        session.scope, status=("active", "pending")))
+                elif line.startswith("/accept") or line.startswith("/reject"):
+                    _decide(session.bank, session.scope, line.split()[1:],
+                            "active" if line.startswith("/accept") else "rejected",
+                            session.agent_id)
+                elif line.startswith("/learn"):
+                    session.learning = line.endswith("on")
+                    console.print(f"learning {'on' if session.learning else 'off'}")
+                elif line.startswith("/"):
+                    console.print("unknown command — /help")
+                else:
+                    try:
+                        if reviewer:
+                            cb = ConsensusBuilder(afs, ws, config=config, router=router,
+                                                  sandbox_agent=sandbox_agent)
+                            res = await cb.second_opinion(session, line, reviewer,
+                                                          verify_cmd=verify_cmd)
+                            console.print(f"\n[bold]second opinion:[/bold] {escape(res.reason)}")
+                            for i in res.review.get("issues", []):
+                                console.print(f"  - {escape(i)}")
+                            reviewer = None
+                        else:
+                            await session.prompt(line)
+                    except KeyboardInterrupt:
+                        await session.cancel()
+                    except Exception as e:  # noqa: BLE001
+                        console.print(f"[red]{escape(type(e).__name__)}: {escape(str(e))}[/red]")
+        if session.learning and session.turns:
+            if not as_json:
+                console.print("\n[dim]reflecting…[/dim]")
+            cards = await reflect(session, auto_accept=auto_accept)
+            if not as_json:
+                print_cards(cards)
+    finally:
+        await session.close()
+    if as_json:
+        click.echo(json.dumps({
+            "session_id": session.agent_id, "backend": session.backend.name,
+            "reply": result.text if result else None,
+            "stop_reason": result.stop_reason if result else None,
+            "changed_files": result.changed_files if result else [],
+            "outcome": session.outcome, "tool_calls": session.tool_calls,
+            "tool_errors": session.tool_errors, "proposals": cards}, indent=2))
+    else:
+        console.print(f"\n[dim]session {session.agent_id} saved · "
+                      f"resume with: kaos chat --resume {session.agent_id}[/dim]")
+    afs.close()
+    return session.outcome
+
+
+@click.command("chat")
+@click.option("--db", default=None, help="Database (default: ~/.kaos/kaos.db)")
+@click.option("--cwd", default=None, help="Project directory (default: current)")
+@click.option("-a", "--agent", default=None,
+              help="claude | codex | gemini | opencode | openhands | copilot | native[:model]")
+@click.option("-p", "--prompt", default=None, help="Run one prompt headlessly and exit")
+@click.option("--auto", "mode", flag_value="auto", help="Allow every action without asking")
+@click.option("--readonly", "mode", flag_value="readonly", help="Refuse edits and commands")
+@click.option("--no-learn", is_flag=True, help="Learning off: journaled wrapper only")
+@click.option("--auto-accept", is_flag=True, help="Accept proposed lessons without review")
+@click.option("--resume", default=None, help="Session id to resume")
+@click.option("--verify", "verify_cmd", default=None,
+              help="Test command; its exit code becomes the outcome")
+@click.option("--sandbox-agent", is_flag=True,
+              help="Run the whole agent process inside the workspace sandbox")
+@click.option("--config-file", default=None, help="kaos.yaml path")
+@click.pass_context
+def chat(ctx, db, cwd, agent, prompt, mode, no_learn, auto_accept, resume, verify_cmd,
+         sandbox_agent, config_file):
+    """Start a coding session with your own agent, journaled by KAOS."""
+    config = load_config(config_file)
+    mode = mode or ("auto" if prompt is not None else "ask")
+    as_json = _as_json(ctx) and prompt is not None
+    outcome = asyncio.run(_chat(db, cwd, agent, prompt, mode, not no_learn, resume,
+                                verify_cmd, sandbox_agent, auto_accept, config, as_json))
+    if prompt is not None and outcome == "fail":
+        ctx.exit(1)
+
+
+# ── kaos consensus ──────────────────────────────────────────────────
+
+
+@click.command("consensus")
+@click.argument("task")
+@click.option("--agents", required=True,
+              help="Comma-separated agents, e.g. claude,codex (repeat one to sample it twice)")
+@click.option("--mode", type=click.Choice(["race", "converge"]), default="race")
+@click.option("--verify", "verify_cmd", default=None, help="Test command run on every candidate")
+@click.option("--judge", default=None, help="Agent used as blind judge (default: first agent)")
+@click.option("--rounds", default=3, help="Max rounds for converge")
+@click.option("--no-apply", is_flag=True, help="Report the winner without changing the workspace")
+@click.option("--db", default=None)
+@click.option("--cwd", default=None)
+@click.option("--sandbox-agent", is_flag=True)
+@click.option("--config-file", default=None)
+@click.pass_context
+def consensus(ctx, task, agents, mode, verify_cmd, judge, rounds, no_apply, db, cwd,
+              sandbox_agent, config_file):
+    """Run several agents on one task; tests and a blind judge pick the winner."""
+    from kaos.harness.consensus import ConsensusBuilder
+    from kaos.harness.workspace import Workspace
+    config = load_config(config_file)
+    names = [a.strip() for a in agents.split(",") if a.strip()]
+    as_json = _as_json(ctx)
+    afs = _afs(db)
+    ws = Workspace(cwd or ".")
+    printers: dict[str, StreamPrinter] = {}
+
+    def on_event(label, ev):
+        if as_json or ev.type == "text":
+            return
+        printers.setdefault(label, StreamPrinter(prefix=f"[bold]{label}[/bold] "))(ev)
+
+    router = get_router(config) if any(n.startswith("native") for n in names) else None
+    cb = ConsensusBuilder(afs, ws, config=config, router=router,
+                          sandbox_agent=sandbox_agent, on_event=on_event)
+    if not as_json:
+        console.print(f"[bold]KAOS consensus[/bold] · {mode} · {', '.join(names)} · "
+                      f"{escape(str(ws.root))}")
+        if not verify_cmd:
+            console.print("[yellow]No --verify command: the blind judge decides alone.[/yellow]")
+    fn = cb.converge if mode == "converge" else cb.race
+    kwargs = dict(verify_cmd=verify_cmd, judge_agent=judge, apply=not no_apply)
+    if mode == "converge":
+        kwargs["rounds"] = rounds
+    result = asyncio.run(fn(task, names, **kwargs))
+    afs.close()
+    if as_json:
+        click.echo(json.dumps(result.to_dict(), indent=2))
+    else:
+        t = Table(title="Candidates")
+        for col in ("", "agent", "verify", "judge rank", "tools", "errors", "rounds", "diff"):
+            t.add_column(col)
+        for c in sorted(result.candidates, key=lambda c: c.label):
+            v = "—" if c.passed is None else ("[green]pass[/green]" if c.passed else "[red]fail[/red]")
+            if c.error:
+                v = f"[red]{escape(c.error[:40])}[/red]"
+            win = "★" if result.winner is c else ""
+            t.add_row(f"{win}{c.label}", c.agent, v,
+                      "—" if c.rank is None else str(c.rank + 1), str(c.tool_calls),
+                      str(c.tool_errors), str(c.rounds), f"{len(c.diff)} chars")
+        console.print(t)
+        console.print(f"[bold]Result:[/bold] {escape(result.reason)}")
+        if result.applied:
+            console.print("[green]Winner's change applied to the workspace.[/green]")
+    if result.winner is None or result.winner.passed is False:
+        ctx.exit(1)
+
+
+# ── kaos lessons ────────────────────────────────────────────────────
+
+
+def _print_entries(entries: list[dict]) -> None:
+    if not entries:
+        console.print("[dim]nothing learned yet for this repository[/dim]")
+        return
+    t = Table()
+    for col in ("id", "layer", "status", "text", "uses", "wins", "credit"):
+        t.add_column(col, overflow="fold")
+    for e in entries:
+        credit = "—" if e["credit"] is None else f"{e['credit']:+.2f} (n={e['credit_n']})"
+        subj = f"{e['subject']}: " if e["subject"] and e["kind"] == "fact" else ""
+        color = {"pending": "yellow", "active": "green"}.get(e["status"], "dim")
+        t.add_row(e["entry_id"][-8:], f"{e['layer']}/{e['kind']}",
+                  f"[{color}]{e['status']}[/{color}]", escape(subj + e["text"]),
+                  str(e["uses"]), str(e["wins"]), credit)
+    console.print(t)
+
+
+def _resolve(bank, scope: str, short: str) -> str:
+    hits = [e["entry_id"] for e in bank.entries(scope, status=None, limit=5000)
+            if e["entry_id"].endswith(short.upper()) or e["entry_id"] == short]
+    if len(hits) != 1:
+        raise click.ClickException(
+            f"{'no' if not hits else 'more than one'} entry matches '{short}'")
+    return hits[0]
+
+
+def _decide(bank, scope: str, ids: list[str], status: str, session_id=None) -> None:
+    if not ids:
+        console.print("usage: accept <id|all> / reject <id>")
+        return
+    targets = [e["entry_id"] for e in bank.entries(scope, status="pending")] \
+        if ids == ["all"] else [_resolve(bank, scope, i) for i in ids]
+    for t in targets:
+        res = bank.set_status(scope, t, status, session_id)
+        console.print(f"{t[-8:]} → {status}" if res.accepted
+                      else f"[red]{t[-8:]}: {escape(str(res.reason))}[/red]")
+    if not targets:
+        console.print("[dim]nothing pending[/dim]")
+
+
+@click.group("lessons", invoke_without_command=True)
+@click.option("--db", default=None)
+@click.option("--cwd", default=None, help="Repository (default: current directory)")
+@click.pass_context
+def lessons(ctx, db, cwd):
+    """What KAOS learned for this repository — review, accept, reject, measure."""
+    from kaos.harness.bank import MemoryBank
+    from kaos.harness.workspace import scope_key
+    ctx.ensure_object(dict)
+    afs = _afs(db)
+    ctx.obj.update(afs=afs, bank=MemoryBank(afs._get_conn),
+                   scope=scope_key(cwd or "."), cwd=cwd or ".")
+    if ctx.invoked_subcommand is None:
+        ctx.invoke(lessons_ls)
+
+
+@lessons.command("ls")
+@click.option("--all", "show_all", is_flag=True, help="Include rejected and superseded")
+@click.pass_context
+def lessons_ls(ctx, show_all=False):
+    """List the memory bank for this repository."""
+    bank, scope = ctx.obj["bank"], ctx.obj["scope"]
+    entries = bank.entries(scope, status=None if show_all else ("active", "pending"))
+    if _as_json(ctx):
+        click.echo(json.dumps(entries, indent=2))
+    else:
+        console.print(f"[dim]scope: {escape(scope)}[/dim]")
+        _print_entries(entries)
+
+
+@lessons.command("accept")
+@click.argument("ids", nargs=-1)
+@click.pass_context
+def lessons_accept(ctx, ids):
+    """Accept pending entries (ids, or 'all')."""
+    _decide(ctx.obj["bank"], ctx.obj["scope"], list(ids), "active")
+
+
+@lessons.command("reject")
+@click.argument("ids", nargs=-1)
+@click.pass_context
+def lessons_reject(ctx, ids):
+    """Reject entries; they will never be injected."""
+    _decide(ctx.obj["bank"], ctx.obj["scope"], list(ids), "rejected")
+
+
+@lessons.command("add")
+@click.argument("text")
+@click.option("--state", "subject", default=None, help="Store as a state fact with this subject")
+@click.pass_context
+def lessons_add(ctx, text, subject):
+    """Add a lesson (or a state fact) by hand."""
+    bank, scope = ctx.obj["bank"], ctx.obj["scope"]
+    res = bank.add(scope, "state" if subject else "record", text,
+                   kind="fact" if subject else "lesson", subject=subject or "")
+    console.print(f"added {res.entry_id[-8:]}" if res.accepted
+                  else f"[red]rejected: {escape(str(res.reason))}[/red]")
+
+
+@lessons.command("show")
+@click.argument("entry")
+@click.pass_context
+def lessons_show(ctx, entry):
+    """Show one entry's provenance: operations, versions, source events."""
+    bank, scope = ctx.obj["bank"], ctx.obj["scope"]
+    trace = bank.trace(_resolve(bank, scope, entry))
+    if _as_json(ctx):
+        click.echo(json.dumps(trace, indent=2, default=str))
+        return
+    e = trace["entry"]
+    console.print(f"[bold]{escape(e['text'])}[/bold]\n"
+                  f"{e['layer']}/{e['kind']} · {e['status']} · uses {e['uses']} · wins {e['wins']}"
+                  f" · session {e['source_session']}")
+    for op in trace["ops"]:
+        console.print(f"  op {op['operation']} at {op['created_at']} "
+                      f"{'' if op['accepted'] else '(rejected: ' + str(op['reject_reason']) + ')'}")
+    for ev in trace["events"]:
+        console.print(f"  evidence [event {ev['event_id']}] {ev['event_type']}: "
+                      f"{escape(json.dumps(ev['payload'])[:200])}")
+
+
+@lessons.command("credit")
+@click.argument("entry")
+@click.option("--task", required=True, help="Task to replay")
+@click.option("--verify", "verify_cmd", required=True, help="Test command that scores it")
+@click.option("-a", "--agent", default=None)
+@click.option("--trials", default=1)
+@click.option("--config-file", default=None)
+@click.pass_context
+def lessons_credit(ctx, entry, task, verify_cmd, agent, trials, config_file):
+    """Leave-one-out credit: replay a task with and without one entry."""
+    from kaos.harness.learning import measure_credit
+    from kaos.harness.session import make_backend
+    from kaos.harness.workspace import Workspace
+    bank, scope, afs = ctx.obj["bank"], ctx.obj["scope"], ctx.obj["afs"]
+    config = load_config(config_file)
+    agent = pick_agent(config, agent)
+    router = get_router(config) if agent.startswith("native") else None
+    eid = _resolve(bank, scope, entry)
+    out = asyncio.run(measure_credit(
+        afs, Workspace(ctx.obj["cwd"]), eid, task, verify_cmd,
+        lambda: make_backend(agent, config=config, router=router), trials=trials,
+        on_progress=None if _as_json(ctx) else lambda m: console.print(f"[dim]{m}[/dim]")))
+    if _as_json(ctx):
+        click.echo(json.dumps(out, indent=2))
+    else:
+        console.print(f"with: {out['with_pass']}/{trials} pass · without: "
+                      f"{out['without_pass']}/{trials} pass · credit {out['delta']:+.2f}")
+
+
+# ── kaos sessions ───────────────────────────────────────────────────
+
+
+@click.command("sessions")
+@click.option("--db", default=None)
+@click.option("--cwd", default=None, help="Limit to this repository")
+@click.option("--all", "all_scopes", is_flag=True, help="Every repository")
+@click.pass_context
+def sessions(ctx, db, cwd, all_scopes):
+    """Harness sessions and the improvement curve."""
+    from kaos.harness.consensus import win_rates
+    from kaos.harness.learning import improvement_curve
+    from kaos.harness.workspace import scope_key
+    afs = _afs(db)
+    scope = None if all_scopes else scope_key(cwd or ".")
+    data = improvement_curve(afs, scope)
+    data["win_rates"] = win_rates(afs, scope)
+    afs.close()
+    if _as_json(ctx):
+        click.echo(json.dumps(data, indent=2))
+        return
+    t = Table(title=f"Sessions · {escape(scope or 'all repositories')}")
+    for col in ("session", "started", "backend", "turns", "tools", "errors", "memory",
+                "outcome", "rolling pass"):
+        t.add_column(col)
+    for s in data["sessions"][-40:]:
+        o = {"pass": "[green]pass[/green]", "fail": "[red]fail[/red]"}.get(s["outcome"], "—")
+        t.add_row(s["session_id"][-8:], s["started_at"][:16], s["backend"], str(s["turns"]),
+                  str(s["tool_calls"]), str(s["tool_errors"]), str(s["applied"]), o,
+                  "—" if s["rolling_pass_rate"] is None else f"{s['rolling_pass_rate']:.0%}")
+    console.print(t)
+    sm = data["summary"]
+
+    def fmt(x):
+        return "no scored sessions" if x["pass_rate"] is None \
+            else f"{x['pass_rate']:.0%} pass (n={x['n']})"
+    console.print(f"with memory applied: {fmt(sm['with_memory'])} · "
+                  f"without: {fmt(sm['without_memory'])}")
+    for w in data["win_rates"]:
+        console.print(f"consensus: {w['agent']} won {w['wins']}/{w['runs']}")
+
+
+def register(cli) -> None:
+    for cmd in (up, chat, consensus, lessons, sessions):
+        cli.add_command(cmd)

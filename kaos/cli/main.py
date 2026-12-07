@@ -3523,6 +3523,12 @@ def plugins_cmd(ctx):
             console.print(f"  {label}: {', '.join(items)}")
 
 
+# the coding harness: up / chat / consensus / lessons / sessions
+from kaos.cli.harness import register as _register_harness  # noqa: E402
+
+_register_harness(cli)
+
+
 def main() -> None:
     """Console-script entry point (v2.0).
 
