@@ -886,6 +886,12 @@ async def api_intents_kanban(request: Request) -> JSONResponse:
         return _err(str(e), 500)
 
 
+def _rsi_routes() -> list:
+    """RSI Studio API (harness learning, memory bank, consensus)."""
+    from kaos.ui.rsi import routes
+    return list(routes)
+
+
 def create_app() -> Starlette:
     routes = [
         Route("/api/stats", api_stats),
@@ -904,6 +910,7 @@ def create_app() -> Starlette:
         Route("/api/events/stream", api_events_stream),
         Route("/api/projects", api_projects_get, methods=["GET"]),
         Route("/api/projects", api_projects_post, methods=["POST"]),
+        *_rsi_routes(),
         Mount("/", app=StaticFiles(directory=str(STATIC_DIR), html=True)),
     ]
 

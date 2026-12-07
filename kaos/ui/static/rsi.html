@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KAOS · RSI Studio</title>
+<style>
+:root{
+  --bg:#0a0a0f;--bg2:#12121a;--bg3:#1a1a26;--bg4:#22223a;
+  --fg:#e4e4ef;--fg2:#9494a8;--fg3:#5a5a72;
+  --accent:#6c5ce7;--accent2:#a29bfe;
+  --green:#00e676;--orange:#ff9100;--red:#ff5252;--yellow:#ffd600;
+  --mono:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  --radius:8px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--sans)}
+a{color:var(--accent2);text-decoration:none}
+header{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid var(--bg4);
+  position:sticky;top:0;background:var(--bg);z-index:5}
+header h1{font-size:16px;margin:0;font-weight:600}
+header .sub{color:var(--fg2);font-size:12px}
+select,button{font:inherit;color:var(--fg);background:var(--bg3);border:1px solid var(--bg4);
+  border-radius:6px;padding:5px 10px}
+button{cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.ok{border-color:var(--green);color:var(--green)}
+button.no{border-color:var(--fg3);color:var(--fg2)}
+main{max-width:1180px;margin:0 auto;padding:24px;display:grid;gap:24px}
+section h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--fg2);
+  margin:0 0 4px;font-weight:600}
+section .lead{color:var(--fg2);font-size:13px;margin:0 0 12px}
+.card{background:var(--bg2);border:1px solid var(--bg4);border-radius:var(--radius);padding:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.stat .n{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
+.stat .l{color:var(--fg2);font-size:12px}
+.stat .d{color:var(--fg3);font-size:12px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.entry{border-top:1px solid var(--bg4);padding:10px 0;display:flex;gap:12px;align-items:flex-start}
+.entry:first-child{border-top:0;padding-top:0}
+.entry .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.entry .m{color:var(--fg3);font-size:12px;margin-top:2px}
+.entry .acts{display:flex;gap:6px;flex-shrink:0}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--bg4);
+  color:var(--fg2);margin-right:6px}
+.pill.pending{border-color:var(--yellow);color:var(--yellow)}
+.pill.pass{border-color:var(--green);color:var(--green)}
+.pill.fail{border-color:var(--red);color:var(--red)}
+.pill.win{border-color:var(--accent2);color:var(--accent2)}
+.empty{color:var(--fg3);font-size:13px;padding:8px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--fg2);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--bg4)}
+td{padding:6px 8px;border-bottom:1px solid var(--bg3);vertical-align:top;overflow-wrap:anywhere}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--bg3)}
+.mono{font-family:var(--mono);font-size:12px}
+th.num,.num{text-align:right;font-variant-numeric:tabular-nums}
+svg text{font-family:var(--sans)}
+#tip{position:fixed;pointer-events:none;background:var(--bg4);border:1px solid var(--fg3);
+  border-radius:6px;padding:6px 9px;font-size:12px;max-width:340px;display:none;z-index:20}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(620px,100vw);background:var(--bg2);
+  border-left:1px solid var(--bg4);padding:20px;overflow:auto;display:none;z-index:10}
+#drawer h3{margin:0 0 4px;font-size:15px}
+#drawer .close{float:right}
+.step{border-left:2px solid var(--bg4);padding:4px 0 10px 12px;margin-left:4px}
+.step.user{border-color:var(--accent)}
+.step.assistant{border-color:var(--accent2)}
+.step.bad{border-color:var(--red)}
+.step.good{border-color:var(--green)}
+.step .k{font-size:11px;color:var(--fg3);text-transform:uppercase;letter-spacing:.06em}
+.step pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:2px 0 0;font:12px/1.45 var(--mono);color:var(--fg)}
+.legend{display:flex;gap:16px;color:var(--fg2);font-size:12px;margin-top:8px;flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+</style>
+</head>
+<body>
+<header>
+  <h1>RSI Studio</h1>
+  <span class="sub">what KAOS learned in this repository, and whether it helped</span>
+  <span style="flex:1"></span>
+  <select id="scope" title="Repository"></select>
+  <a id="back" href="./">Dashboard</a>
+</header>
+<main id="main"></main>
+<div id="tip"></div>
+<aside id="drawer"></aside>
+<script>
+const qs = new URLSearchParams(location.search);
+const DB = qs.get('db') || '';
+let SCOPE = qs.get('scope') || '';
+const $ = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const kid of kids) if (kid != null) e.append(kid);
+  return e;
+};
+const svg = (tag, attrs = {}) => {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+};
+const api = (path, extra = {}) => {
+  const p = new URLSearchParams({ ...(DB ? { db: DB } : {}), ...extra });
+  return `${path}?${p}`;
+};
+const pct = x => x == null ? '—' : Math.round(x * 100) + '%';
+const short = id => (id || '').slice(-8);
+const tip = document.getElementById('tip');
+const showTip = (ev, text) => { tip.textContent = text; tip.style.display = 'block';
+  tip.style.left = Math.min(ev.clientX + 12, innerWidth - 350) + 'px'; tip.style.top = ev.clientY + 12 + 'px'; };
+const hideTip = () => { tip.style.display = 'none'; };
+document.getElementById('back').href = './' + (DB ? '?db=' + encodeURIComponent(DB) : '');
+
+function section(title, lead, body) {
+  return $('section', {}, $('h2', { text: title }), lead ? $('p', { class: 'lead', text: lead }) : null, body);
+}
+
+function stats(d) {
+  const s = d.curve.summary || {}, wm = s.with_memory || {}, wo = s.without_memory || {};
+  const active = d.entries.filter(e => e.status === 'active').length;
+  const pending = d.entries.filter(e => e.status === 'pending').length;
+  const stat = (n, l, dsc) => $('div', { class: 'card stat' }, $('div', { class: 'n', text: n }),
+    $('div', { class: 'l', text: l }), $('div', { class: 'd', text: dsc || '' }));
+  return $('div', { class: 'stats' },
+    stat(String(s.sessions || 0), 'sessions journaled'),
+    stat(pct(wm.pass_rate), 'pass rate with memory', `${wm.n || 0} scored sessions`),
+    stat(pct(wo.pass_rate), 'pass rate without memory', `${wo.n || 0} scored sessions`),
+    stat(String(active), 'entries in use', pending ? `${pending} waiting for your review` : 'nothing pending'));
+}
+
+function curve(d) {
+  const sess = d.curve.sessions, lessons = d.curve.lessons;
+  if (!sess.length) return $('div', { class: 'card empty', text: 'No sessions yet. Run `kaos chat` in a repository.' });
+  const W = 1100, H = 250, L = 46, R = 16, T = 18, B = 34;
+  const x = i => L + (sess.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (sess.length - 1));
+  const y = v => T + (1 - v) * (H - T - B);
+  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img',
+    'aria-label': 'Rolling pass rate per session with lesson markers' });
+  for (const v of [0, .5, 1]) {
+    root.append(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: '#22223a' }));
+    const t = svg('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end', fill: '#9494a8', 'font-size': 11 });
+    t.textContent = Math.round(v * 100) + '%'; root.append(t);
+  }
+  // lesson markers: placed just before the first session that started after the lesson
+  lessons.forEach(l => {
+    let i = sess.findIndex(s => s.started_at > l.created_at);
+    const px = i === -1 ? W - R : (i === 0 ? L : (x(i - 1) + x(i)) / 2);
+    const line = svg('line', { x1: px, x2: px, y1: T, y2: H - B, stroke: '#a29bfe', 'stroke-dasharray': '3 4', 'stroke-width': 1.25 });
+    const hit = svg('rect', { x: px - 6, y: T, width: 12, height: H - T - B, fill: 'transparent', style: 'cursor:pointer' });
+    const credit = l.credit == null ? 'not measured' : (l.credit > 0 ? '+' : '') + l.credit.toFixed(2) + ` (n=${l.credit_n})`;
+    hit.addEventListener('mousemove', ev => showTip(ev, `Lesson: ${l.text}\nused ${l.uses}× · won ${l.wins}× · credit ${credit}`));
+    hit.addEventListener('mouseleave', hideTip);
+    hit.addEventListener('click', () => openEntry(l.entry_id));
+    root.append(line, hit);
+  });
+  const pts = sess.map((s, i) => [i, s.rolling_pass_rate]).filter(p => p[1] != null);
+  if (pts.length > 1) root.append(svg('polyline', { points: pts.map(p => `${x(p[0])},${y(p[1])}`).join(' '),
+    fill: 'none', stroke: '#e4e4ef', 'stroke-width': 2 }));
+  sess.forEach((s, i) => {
+    const cy = s.rolling_pass_rate == null ? H - B + 12 : y(s.rolling_pass_rate);
+    const fill = s.outcome === 'pass' ? '#00e676' : s.outcome === 'fail' ? '#ff5252' : '#5a5a72';
+    const c = svg('circle', { cx: x(i), cy, r: s.applied ? 5.5 : 4, fill, stroke: s.applied ? '#a29bfe' : '#0a0a0f',
+      'stroke-width': s.applied ? 2 : 1.5, style: 'cursor:pointer' });
+    c.addEventListener('mousemove', ev => showTip(ev,
+      `${s.started_at.slice(0, 16).replace('T', ' ')} · ${s.backend}\noutcome: ${s.outcome || 'not scored'} · ${s.turns} turns · ${s.tool_calls} tools · ${s.tool_errors} errors\n${s.applied} memory entries applied`));
+    c.addEventListener('mouseleave', hideTip);
+    c.addEventListener('click', () => openSession(s.session_id));
+    root.append(c);
+  });
+  const xl = svg('text', { x: L, y: H - 6, fill: '#9494a8', 'font-size': 11 });
+  xl.textContent = 'sessions, oldest to newest →'; root.append(xl);
+  const dot = (c, t, ring) => $('span', {}, $('span', { class: 'dot', style: `background:${c};${ring ? 'outline:2px solid #a29bfe' : ''}` }), t);
+  return $('div', { class: 'card' }, root, $('div', { class: 'legend' },
+    dot('#00e676', 'passed'), dot('#ff5252', 'failed'), dot('#5a5a72', 'not scored'),
+    dot('#5a5a72', 'memory applied', true), $('span', { text: '┊ a lesson became active · line = rolling pass rate (last 5 scored)' })));
+}
+
+function entryRow(e, withActions) {
+  const meta = [];
+  if (e.kind === 'lesson' || e.layer === 'state') meta.push(`used ${e.uses}× · won ${e.wins}×`);
+  if (e.credit != null) meta.push(`credit ${(e.credit > 0 ? '+' : '') + e.credit.toFixed(2)} (n=${e.credit_n})`);
+  meta.push(e.created_at.slice(0, 10), short(e.entry_id));
+  const text = (e.subject && e.kind === 'fact' ? e.subject + ': ' : '') + e.text;
+  const t = $('div', { class: 't' },
+    e.status === 'pending' ? $('span', { class: 'pill pending', text: 'pending' }) : null,
+    $('span', { text }), $('div', { class: 'm', text: meta.join(' · ') }));
+  const acts = $('div', { class: 'acts' });
+  if (withActions && e.status === 'pending') {
+    acts.append($('button', { class: 'ok', text: 'Accept', onclick: () => decide(e.entry_id, 'active') }),
+      $('button', { class: 'no', text: 'Reject', onclick: () => decide(e.entry_id, 'rejected') }));
+  }
+  acts.append($('button', { text: 'Evidence', onclick: () => openEntry(e.entry_id) }));
+  return $('div', { class: 'entry' }, t, acts);
+}
+
+function feed(d) {
+  const pending = d.entries.filter(e => e.status === 'pending');
+  const lessons = d.entries.filter(e => e.status === 'active' && e.kind === 'lesson');
+  const box = (title, list, empty) => $('div', { class: 'card' }, $('h2', { text: title }),
+    ...(list.length ? list.map(e => entryRow(e, true)) : [$('div', { class: 'empty', text: empty })]));
+  return $('div', { class: 'grid3' },
+    box(`Waiting for review (${pending.length})`, pending, 'Nothing is waiting. Proposals appear here after a session reflects.'),
+    box(`Lessons in use (${lessons.length})`, lessons, 'No accepted lessons yet.'));
+}
+
+function bank(d) {
+  const active = d.entries.filter(e => e.status === 'active');
+  const col = (title, hint, list) => $('div', { class: 'card' }, $('h2', { text: title }), $('p', { class: 'lead', text: hint }),
+    ...(list.length ? list.map(e => entryRow(e, false)) : [$('div', { class: 'empty', text: 'empty' })]));
+  return $('div', { class: 'grid3' },
+    col('State', 'what is true now', active.filter(e => e.layer === 'state')),
+    col('History', 'what changed, and when', active.filter(e => e.layer === 'history')),
+    col('Records', 'what was observed', active.filter(e => e.layer === 'record' && e.kind !== 'lesson')));
+}
+
+function consensus(d) {
+  if (!d.consensus.length) return $('div', { class: 'card empty', text: 'No consensus runs yet. Try: kaos consensus "<task>" --agents claude,codex --verify "<test command>"' });
+  const wrap = $('div', { style: 'display:grid;gap:12px' });
+  if (d.win_rates.length) {
+    wrap.append($('div', { class: 'card' }, ...d.win_rates.map(w =>
+      $('span', { class: 'pill win', text: `${w.agent}: won ${w.wins} of ${w.runs}` }))));
+  }
+  for (const r of d.consensus) {
+    const t = $('table', {}, $('tr', {}, ...['', 'agent', 'verification', 'judge rank', 'tool calls', 'errors', 'rounds'].map((h, i) => $('th', { text: h, class: i > 2 ? 'num' : '' }))));
+    const winLabel = (r.metadata || {}).winner_label;
+    [...r.candidates].sort((a, b) => a.label.localeCompare(b.label)).forEach(c => {
+      const v = c.error ? $('span', { class: 'pill fail', text: 'error' })
+        : c.passed == null ? $('span', { text: '—' })
+        : $('span', { class: 'pill ' + (c.passed ? 'pass' : 'fail'), text: c.passed ? 'pass' : 'fail' });
+      const row = $('tr', { class: c.session_id ? 'click' : '' },
+        $('td', { text: (c.label === winLabel ? '★ ' : '') + c.label }), $('td', { text: c.agent }), $('td', {}, v),
+        $('td', { class: 'num', text: c.rank == null ? '—' : String(c.rank + 1) }),
+        $('td', { class: 'num', text: String(c.tool_calls) }), $('td', { class: 'num', text: String(c.tool_errors) }),
+        $('td', { class: 'num', text: String(c.rounds) }));
+      if (c.session_id) row.addEventListener('click', () => openSession(c.session_id));
+      t.append(row);
+    });
+    wrap.append($('div', { class: 'card' },
+      $('div', {}, $('span', { class: 'pill', text: r.mode.replace('_', ' ') }),
+        $('span', { class: 'm', style: 'color:var(--fg3);font-size:12px', text: (r.started_at || '').slice(0, 16).replace('T', ' ') })),
+      $('div', { style: 'margin:6px 0 10px', text: r.task }), t,
+      $('div', { style: 'margin-top:10px;color:var(--fg2);font-size:13px', text: r.reason || (r.finished_at ? '' : 'still running or interrupted') })));
+  }
+  return wrap;
+}
+
+function probes(d) {
+  if (!d.probes.length) return $('div', { class: 'card empty', text: 'No probe verdicts logged in this database. `kaos experiment log` records them.' });
+  const t = $('table', {}, $('tr', {}, ...['when', 'probe', 'family', 'verdict', 'commit', 'lock'].map(h => $('th', { text: h }))));
+  for (const p of d.probes) {
+    const v = p.verdict || '—', cls = v.startsWith('ACCEPT') ? 'pass' : v.startsWith('REJECT') ? 'fail' : '';
+    t.append($('tr', {}, $('td', { text: (p.started_at || '').slice(0, 16).replace('T', ' ') }), $('td', { text: p.name }),
+      $('td', { text: p.family || '' }), $('td', {}, $('span', { class: 'pill ' + cls, text: v })),
+      $('td', { class: 'mono', text: (p.git_sha || '').slice(0, 8) }), $('td', { class: 'mono', text: (p.lock_sha256 || '').slice(0, 10) })));
+  }
+  return $('div', { class: 'card' }, t);
+}
+
+function sessions(d) {
+  const sess = [...d.curve.sessions].reverse();
+  if (!sess.length) return null;
+  const t = $('table', {}, $('tr', {}, ...['started', 'agent', 'turns', 'tools', 'errors', 'memory', 'outcome'].map((h, i) => $('th', { text: h, class: i > 1 && i < 6 ? 'num' : '' }))));
+  for (const s of sess.slice(0, 60)) {
+    const o = s.outcome ? $('span', { class: 'pill ' + s.outcome, text: s.outcome }) : $('span', { text: '—' });
+    const row = $('tr', { class: 'click' }, $('td', { text: s.started_at.slice(0, 16).replace('T', ' ') }), $('td', { text: s.backend }),
+      $('td', { class: 'num', text: String(s.turns) }), $('td', { class: 'num', text: String(s.tool_calls) }),
+      $('td', { class: 'num', text: String(s.tool_errors) }), $('td', { class: 'num', text: s.learning ? String(s.applied) : 'off' }), $('td', {}, o));
+    row.addEventListener('click', () => openSession(s.session_id));
+    t.append(row);
+  }
+  return $('div', { class: 'card' }, t);
+}
+
+const drawer = document.getElementById('drawer');
+function openDrawer(...kids) {
+  drawer.replaceChildren($('button', { class: 'close', text: 'Close', onclick: () => { drawer.style.display = 'none'; } }), ...kids);
+  drawer.style.display = 'block';
+}
+
+async function openEntry(id) {
+  const tr = await (await fetch(api('/api/rsi/entry/' + id))).json();
+  if (tr.error) return openDrawer($('p', { text: tr.error }));
+  const e = tr.entry;
+  const kids = [$('h3', { text: e.text }),
+    $('p', { class: 'lead', text: `${e.layer} / ${e.kind} · ${e.status} · used ${e.uses}× · won ${e.wins}×` })];
+  if (e.subject && e.kind === 'lesson') kids.push($('div', { class: 'step' }, $('div', { class: 'k', text: 'the agent’s stated evidence' }), $('pre', { text: e.subject })));
+  if (e.source_session) kids.push($('p', {}, $('a', { href: '#', text: 'Open the session that produced it →', onclick: ev => { ev.preventDefault(); openSession(e.source_session); } })));
+  kids.push($('h2', { text: 'Journal events it cites', style: 'margin-top:16px' }));
+  if (!tr.events.length) kids.push($('div', { class: 'empty', text: 'No source events were cited for this entry.' }));
+  for (const ev of tr.events) kids.push($('div', { class: 'step' }, $('div', { class: 'k', text: `event ${ev.event_id} · ${ev.event_type} · ${ev.timestamp}` }), $('pre', { text: JSON.stringify(ev.payload, null, 1) })));
+  kids.push($('h2', { text: 'Operations', style: 'margin-top:16px' }));
+  for (const op of tr.ops) kids.push($('div', { class: 'step ' + (op.accepted ? '' : 'bad') }, $('div', { class: 'k', text: `${op.operation} · ${op.created_at}${op.accepted ? '' : ' · rejected: ' + op.reject_reason}` })));
+  if (tr.supersedes.length) kids.push($('p', { class: 'lead', text: 'Replaces an earlier version: ' + tr.supersedes.map(short).join(', ') }));
+  openDrawer(...kids);
+}
+
+async function openSession(id) {
+  const r = await (await fetch(api('/api/rsi/session/' + id))).json();
+  if (r.error) return openDrawer($('p', { text: r.error }));
+  const s = r.session;
+  const kids = [$('h3', { text: `Session ${short(s.session_id)} · ${s.backend}` }),
+    $('p', { class: 'lead', text: `${(s.started_at || '').slice(0, 16).replace('T', ' ')} · ${s.turns} turns · ${s.tool_calls} tool calls · ${s.tool_errors} errors · outcome ${s.outcome || 'not scored'}${s.outcome_source ? ' (' + s.outcome_source + ')' : ''}` })];
+  if (r.applied.length) {
+    kids.push($('h2', { text: `Memory applied (${r.applied.length})` }));
+    for (const e of r.applied) kids.push($('div', { class: 'step' }, $('pre', { text: (e.subject && e.kind === 'fact' ? e.subject + ': ' : '') + e.text })));
+  }
+  kids.push($('h2', { text: 'Replay', style: 'margin-top:16px' }));
+  for (const st of r.steps) {
+    const d = st.data; let cls = '', label = st.type, body = '';
+    if (st.type === 'user_prompt') { cls = 'user'; label = d.internal ? 'kaos (internal prompt)' : 'you'; body = d.text; }
+    else if (st.type === 'assistant_message') { cls = 'assistant'; label = d.internal ? 'agent (internal reply)' : 'agent'; body = d.text; }
+    else if (st.type === 'tool') { cls = d.status === 'error' ? 'bad' : ''; label = `tool · ${d.kind}`; body = d.title + (d.error ? '\n' + d.error : ''); }
+    else if (st.type === 'verify') { cls = d.passed ? 'good' : 'bad'; label = 'verify ' + (d.passed ? 'passed' : 'failed'); body = d.command + (d.passed ? '' : '\n' + (d.tail || '')); }
+    else if (st.type === 'permission') { cls = d.allowed ? '' : 'bad'; label = d.allowed ? 'allowed' : 'denied'; body = d.title; }
+    else if (st.type === 'command') { cls = d.returncode ? 'bad' : ''; label = `command · exit ${d.returncode} · sandbox ${d.sandbox}`; body = d.command; }
+    else body = JSON.stringify(d);
+    kids.push($('div', { class: 'step ' + cls }, $('div', { class: 'k', text: label }), $('pre', { text: body || '' })));
+  }
+  openDrawer(...kids);
+}
+
+async function decide(id, status) {
+  const res = await fetch(api(`/api/rsi/entry/${id}/status`), { method: 'POST',
+    headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status }) });
+  if (!res.ok) alert((await res.json()).error || 'failed');
+  load();
+}
+
+async function load() {
+  const main = document.getElementById('main');
+  let d;
+  try { d = await (await fetch(api('/api/rsi/overview', SCOPE ? { scope: SCOPE } : {}))).json(); }
+  catch (e) { main.replaceChildren($('div', { class: 'card empty', text: 'Could not reach the KAOS UI server.' })); return; }
+  if (d.error || d.available === false) { main.replaceChildren($('div', { class: 'card empty', text: d.error || d.reason })); return; }
+  const sel = document.getElementById('scope');
+  sel.replaceChildren(...d.scopes.map(s => { const o = $('option', { value: s, text: s.split('/').slice(-2).join('/') }); o.title = s; if (s === d.scope) o.selected = true; return o; }));
+  sel.onchange = () => { SCOPE = sel.value; load(); };
+  if (!d.scope) { main.replaceChildren($('div', { class: 'card empty', text: 'No harness sessions in this database yet. Run `kaos chat` in a repository, then reload.' })); return; }
+  main.replaceChildren(
+    stats(d),
+    section('Improvement', 'Each dot is a session. A ring means memory from earlier sessions was applied. Dashed lines mark when a lesson became active; click anything for its evidence.', curve(d)),
+    section('Learning feed', 'Nothing reaches a future session until you accept it. Every entry links to the session and journal events that produced it.', feed(d)),
+    section('Memory bank', 'Three layers, after MemRSI: current state, dated history, and atomic records.', bank(d)),
+    section('Consensus', 'Several agents on one task. Tests decide first, a blind judge second; nothing is averaged.', consensus(d)),
+    section('Probe ledger', 'Every mechanism change must pass a pre-registered, hash-locked probe before it ships.', probes(d)),
+    section('Sessions', 'Click a session to replay it step by step.', sessions(d)));
+}
+load();
+</script>
+</body>
+</html>

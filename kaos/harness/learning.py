@@ -304,7 +304,7 @@ def improvement_curve(afs, scope: str | None = None, window: int = 5) -> dict:
     the data behind the RSI Studio curve."""
     q = ("SELECT session_id, scope, backend, started_at, turns, tool_calls, tool_errors, "
          "duration_ms, outcome, outcome_source, learning, applied_entries, "
-         "consensus_run_id FROM harness_sessions")
+         "consensus_run_id, metadata FROM harness_sessions")
     params: tuple = ()
     if scope:
         q += " WHERE scope = ?"
@@ -313,6 +313,13 @@ def improvement_curve(afs, scope: str | None = None, window: int = 5) -> dict:
     sessions = []
     recent: list[int] = []
     for r in afs.conn.execute(q, params).fetchall():
+        try:
+            meta = json.loads(r[13] or "{}")
+        except json.JSONDecodeError:
+            meta = {}
+        # judges, reviewers and credit replays are instruments, not user work
+        if meta.get("role") or meta.get("credit_for"):
+            continue
         applied = json.loads(r[11] or "[]")
         row = {"session_id": r[0], "scope": r[1], "backend": r[2], "started_at": r[3],
                "turns": r[4], "tool_calls": r[5], "tool_errors": r[6],

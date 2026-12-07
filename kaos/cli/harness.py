@@ -635,6 +635,31 @@ def sessions(ctx, db, cwd, all_scopes):
         console.print(f"consensus: {w['agent']} won {w['wins']}/{w['runs']}")
 
 
+@click.command("studio")
+@click.option("--db", default=None, help="Database (default: ~/.kaos/kaos.db)")
+@click.option("--port", default=8765)
+@click.option("--host", default="127.0.0.1")
+@click.option("--no-browser", is_flag=True)
+def studio(db, port, host, no_browser):
+    """Open RSI Studio: what was learned, the evidence, and whether it helped."""
+    import threading
+    import time
+    from urllib.parse import quote
+
+    from kaos.ui.server import run as run_ui
+    db_abs = str(Path(db or default_db()).resolve())
+    _afs(db_abs).close()        # make sure the schema is current before reading
+    url = f"http://{host}:{port}/rsi.html?db={quote(db_abs)}"
+    if not no_browser:
+        def _open():
+            time.sleep(1.2)
+            import webbrowser
+            webbrowser.open(url)
+        threading.Thread(target=_open, daemon=True).start()
+    console.print(f"[bold]RSI Studio[/bold] → {url}\n[dim]Ctrl+C to stop[/dim]")
+    run_ui(host=host, port=port, db=db_abs)
+
+
 def register(cli) -> None:
-    for cmd in (up, chat, consensus, lessons, sessions):
+    for cmd in (up, chat, consensus, lessons, sessions, studio):
         cli.add_command(cmd)
