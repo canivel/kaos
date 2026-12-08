@@ -18,7 +18,13 @@ from kaos.ccr.runner import ModelResponse, ToolCall
 from kaos.router.classifier import HeuristicClassifier, LLMClassifier
 from kaos.router.context import ContextCompressor
 from kaos.router.providers import LLMProvider, ProposerStalled, create_provider
+from kaos.router.resilience import (
+    Failure, Health, ModelCallError, classify, describe,
+)
 from kaos.router.vllm_client import VLLMClient
+
+# Seconds a call may wait out a limit / overload / network blip by default.
+DEFAULT_HEAL_BUDGET = 300.0
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +59,19 @@ def _plugin_providers() -> dict:
         return {}
 
 
+class _NoHealth:
+    """Ledger stand-in when healing is off: remembers nothing, writes nothing."""
+
+    def cooldown(self, model, **kw):
+        return 0.0
+
+    def failed(self, *a, **kw):
+        pass
+
+    def healed(self, *a, **kw):
+        pass
+
+
 class GEPARouter:
     """
     Intelligent request routing based on task complexity.
@@ -72,8 +91,18 @@ class GEPARouter:
         fallback_model: str | None = None,
         context_compression: bool = True,
         max_retries: int = 1,
+        heal_budget: float = 0.0,
     ):
         self.models = models
+        # Seconds one call may spend waiting out a rate limit, an overloaded
+        # service or a network blip before the normal retry/fallback policy
+        # takes over. 0 turns healing off. `from_config` defaults it on.
+        self.heal_budget = float(heal_budget or 0.0)
+        # The ledger is only read and written while healing is on.
+        self.health = Health() if self.heal_budget else _NoHealth()
+        # Called with a dict when the router waits and retries, so a client
+        # can show "model is rate-limited, retrying in 20s".
+        self.on_retry = None
         self.fallback_model = fallback_model or next(iter(models))
         self.max_retries = max_retries
         self.context_compression = context_compression
@@ -182,6 +211,7 @@ class GEPARouter:
             fallback_model=router_cfg.get("fallback_model"),
             context_compression=router_cfg.get("context_compression", True),
             max_retries=router_cfg.get("max_retries", 1),
+            heal_budget=float(router_cfg.get("heal_budget", DEFAULT_HEAL_BUDGET)),
         )
 
     async def route(
@@ -290,6 +320,7 @@ class GEPARouter:
 
         last_error: Exception | None = None
         failed_name = model_name
+        waited = 0.0                      # seconds this call spent healing
         for idx, cand in enumerate(candidates):
             cand_client = client if cand == model_name else self.clients[cand]
             cand_cfg = self.models.get(cand)
@@ -298,7 +329,21 @@ class GEPARouter:
             if idx > 0:
                 logger.info("Falling back to %s", cand)
 
-            for attempt in range(max(1, self.max_retries)):
+            # Another session may already have found this model limited.
+            cool = self.health.cooldown(cand) if self.heal_budget else 0.0
+            if cool > 0:
+                if waited + cool > self.heal_budget:
+                    if idx < len(candidates) - 1:
+                        continue          # the fallback may be free
+                else:
+                    self._notify(cand, "cooldown", cool, 0)
+                    await asyncio.sleep(cool)
+                    waited += cool
+
+            attempt = 0
+            heal_step = 0
+            healing_kind = None
+            while attempt < max(1, self.max_retries):
                 try:
                     response = await asyncio.wait_for(
                         cand_client.chat(
@@ -311,6 +356,10 @@ class GEPARouter:
                         ),
                         timeout=wall,
                     )
+                    if healing_kind:
+                        self.health.healed(cand, healing_kind, waited)
+                        logger.info("%s recovered after %.0fs (%s)",
+                                    cand, waited, healing_kind)
                     return self._parse_response(response)
                 except (ProposerStalled, TimeoutError):
                     # Taxonomy the caller depends on — propagate untouched.
@@ -320,33 +369,77 @@ class GEPARouter:
                 except Exception as e:
                     last_error = e
                     failed_name = cand
+                    failure = classify(e)
                     logger.warning(
-                        "Model call attempt %d/%d failed for %s: %s",
-                        attempt + 1, max(1, self.max_retries), cand, e,
+                        "Model call attempt %d/%d failed for %s (%s): %s",
+                        attempt + 1, max(1, self.max_retries), cand, failure.kind, e,
                     )
-                    if self._is_auth_error(e):
+                    if self._is_auth_error(e) or failure.kind == "auth":
                         # Try the next candidate (may use different creds),
                         # but never re-drive the same client.
+                        self.health.failed(cand, Failure("auth", None, failure.detail))
                         break
-                    if attempt < max(1, self.max_retries) - 1 and self.retry_backoff:
+                    if failure.kind in ("context", "bad_request"):
+                        # The same request fails the same way every time.
+                        self.health.failed(cand, failure)
+                        break
+                    # Heal: wait out a limit / overload / network blip without
+                    # spending a normal retry, while the budget lasts.
+                    if failure.healable and self.heal_budget:
+                        wait = self.health.next_wait(cand, failure, heal_step)
+                        if waited + wait <= self.heal_budget:
+                            self.health.failed(cand, failure, wait=wait)
+                            self._notify(cand, failure.kind, wait, heal_step + 1)
+                            await asyncio.sleep(wait)
+                            waited += wait
+                            heal_step += 1
+                            healing_kind = failure.kind
+                            continue
+                        # Not worth waiting: let other sessions know how long.
+                        self.health.failed(cand, failure,
+                                           wait=failure.retry_after or 0.0)
+                    else:
+                        self.health.failed(cand, failure)
+                    attempt += 1
+                    if attempt < max(1, self.max_retries) and self.retry_backoff:
                         await asyncio.sleep(
-                            min(self.retry_backoff * (2 ** attempt), 8.0)
+                            min(self.retry_backoff * (2 ** (attempt - 1)), 8.0)
                         )
 
         # Build an actionable error message
+        failure = classify(last_error) if last_error else Failure("unknown")
+        if last_error is not None and self._is_auth_error(last_error):
+            failure.kind = "auth"
         err_str = str(last_error)
         hint = ""
         if "Connection" in err_str or "refused" in err_str.lower():
             model_cfg = self.models.get(failed_name)
             endpoint = model_cfg.vllm_endpoint if model_cfg else "unknown"
             hint = f" Is the model server running at {endpoint}?"
-        elif self._is_auth_error(last_error) if last_error else False:
+        elif failure.kind == "auth":
             hint = " Check the API key env var in kaos.yaml (api_key_env)."
         elif "timeout" in err_str.lower():
             hint = " Try increasing the timeout in kaos.yaml."
-        raise RuntimeError(
-            f"Model call failed for '{failed_name}': {last_error}.{hint}"
+        advice = describe(failure, failed_name)
+        if advice:
+            hint += " " + advice
+        if waited:
+            hint += f" KAOS waited {waited:.0f}s and retried before giving up."
+        raise ModelCallError(
+            f"Model call failed for '{failed_name}': {last_error}.{hint}",
+            kind=failure.kind, model=failed_name,
+            retry_after=failure.retry_after, waited=waited,
         )
+
+    def _notify(self, model: str, kind: str, wait: float, step: int) -> None:
+        logger.warning("%s: %s — waiting %.0fs before retry %d", model, kind, wait, step)
+        if self.on_retry is None:
+            return
+        try:
+            self.on_retry({"model": model, "kind": kind, "wait": round(wait, 1),
+                           "retry": step})
+        except Exception:  # noqa: BLE001 — a UI callback must not fail the call
+            pass
 
     @staticmethod
     def _parse_response(response) -> ModelResponse:

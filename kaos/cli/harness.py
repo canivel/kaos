@@ -157,6 +157,9 @@ class StreamPrinter:
             sys.stdout.write(d["text"])
             sys.stdout.flush()
             self._mid_line = not d["text"].endswith("\n")
+        elif ev.type == "retry":
+            from kaos.router.resilience import retry_note
+            console.print(f"[dim]{retry_note(d)}[/dim]")
         elif ev.type == "memory" and not self.quiet_text:
             pick = (f"{d['lessons']} of {d['total_lessons']} lessons chosen for this task"
                     if d.get("ranked") else f"{d['lessons']} lessons")

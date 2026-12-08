@@ -344,6 +344,33 @@ reject, the three-layer bank with an evidence drawer per entry, consensus
 runs with the judge's reasoning, the probe ledger, and step-by-step replay of
 any session.
 
+## When a model call fails
+
+The KAOS agent's model calls go through the router, which now names each
+failure and acts on the name (`kaos/router/resilience.py`):
+
+| Failure | What KAOS does |
+| --- | --- |
+| usage or rate limit, overloaded service, network blip | waits and retries the same model, without using up a normal retry |
+| sign-in or API key refused | stops at once and says how to sign in again |
+| conversation too long, request rejected | stops at once: the same request would fail the same way |
+| anything else | the old policy: `router.max_retries`, then the fallback model |
+
+- **The wait.** KAOS uses the wait the provider asked for when there is one.
+  Otherwise it starts at 2 seconds and doubles, up to 60 seconds a step.
+- **The budget.** One call waits at most `router.heal_budget` seconds in total
+  (default 300; 0 turns this off). If a limit resets later than that, KAOS does
+  not wait at all and tells you when it resets.
+- **What it remembers.** `~/.kaos/model_health.json` keeps, per model, a count
+  of each failure, the wait that last worked (the next first wait), and a
+  cooldown. Other KAOS sessions read the cooldown, so they wait or use the
+  fallback model instead of hitting a limited model again.
+- **What you see.** The app, `kaos chat` and the plain CLI show a line such as
+  "the model hit its usage limit · retrying in 20s".
+
+This file is operating state. It is not part of the memory bank, and nothing
+in it reaches a prompt.
+
 ## Consensus
 
 Several agents on one task. Tests decide first, a blind judge second, and

@@ -240,6 +240,9 @@ class NativeBackend(Backend):
         from kaos.harness.tools import build_registry
         self._session = session
         self.tools = self._tools_override or build_registry(session.afs, session.workspace)
+        # Show the person when the router is waiting out a limit or an outage.
+        if hasattr(self.router, "on_retry"):
+            self.router.on_retry = lambda d: session._emit(Event("retry", dict(d)))
         saved = session.afs.get_state_or(session.agent_id, "native_conversation")
         if saved:
             self.conversation = saved

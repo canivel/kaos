@@ -761,8 +761,12 @@ class ClaudeCodeProvider(LLMProvider):
         stdout_text = b"".join(stdout_chunks).decode("utf-8", errors="replace")
         stderr_text = b"".join(stderr_chunks).decode("utf-8", errors="replace").strip()
         if rc != 0:
+            # The CLI reports the real reason (limit reached, API error) on
+            # stdout; stderr often holds only an unrelated warning.
+            said = " ".join(stdout_text.split())[-600:]
             raise RuntimeError(
-                f"claude --print failed (rc={rc}): {stderr_text}"
+                f"claude --print failed (rc={rc}): "
+                + " | ".join(part for part in (said, stderr_text) if part)
             )
         return stdout_text
 

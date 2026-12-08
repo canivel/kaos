@@ -28,6 +28,7 @@ from textual.widgets import Input, Markdown, OptionList, SelectionList, Static  
 from textual.widgets.option_list import Option  # noqa: E402
 
 from kaos.harness.session import Event, Permissions, Session  # noqa: E402
+from kaos.router.resilience import retry_note  # noqa: E402
 
 SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 MODES = ["ask", "auto", "readonly"]
@@ -462,6 +463,8 @@ class ChatApp(App[dict]):
                     for e in entries[:12]))
         elif ev.type == "usage":
             self._render_status()
+        elif ev.type == "retry":
+            self._note(f"[dim]{retry_note(d)}[/dim]")
         elif ev.type == "memory":
             pick = (f"{d['lessons']} of {d['total_lessons']} lessons chosen for this task"
                     if d.get("ranked") else f"{d['lessons']} lessons")

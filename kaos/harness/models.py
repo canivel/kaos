@@ -197,7 +197,7 @@ def router_for(config: dict | None = None, want: str | None = None):
     """A model router for the KAOS agent, or None when nothing is available.
     ``want`` adds one model by name even if it is not in the listed choices."""
     config = config or {}
-    from kaos.router.gepa import GEPARouter
+    from kaos.router.gepa import DEFAULT_HEAL_BUDGET, GEPARouter
     if config.get("_path") and config.get("models"):
         return GEPARouter.from_config(config["_path"])
     models = {}
@@ -209,4 +209,5 @@ def router_for(config: dict | None = None, want: str | None = None):
         cfg = model_config(want)
         if cfg is not None:
             models[want] = cfg
-    return GEPARouter(models=models, max_retries=2) if models else None
+    return GEPARouter(models=models, max_retries=2,
+                      heal_budget=DEFAULT_HEAL_BUDGET) if models else None

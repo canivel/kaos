@@ -12,6 +12,13 @@ coding agent" position of the v0.11 roadmap.
   WKWebView, Windows WebView2 via the new `[desktop]` extra; browser fallback). Onboarding,
   streamed conversations with tool rows and permission cards, a Changes panel (diff, tests,
   undo) and a Learning panel (what is in use, what the loop did and why, overrule buttons).
+- **Model calls heal themselves** (`kaos/router/resilience.py`). The router classifies each
+  failure. Rate limits, overloads and network blips are waited out and retried within
+  `router.heal_budget` seconds (default 300 from `kaos.yaml` and for the zero-config agent);
+  refused sign-ins and oversized requests stop at once with advice. `~/.kaos/model_health.json`
+  remembers the wait that worked and a cooldown shared across sessions. Clients show a
+  "retrying in Ns" line. The router now raises `ModelCallError` (a `RuntimeError` with `kind`).
+  **Fix:** a failed `claude --print` reported only stderr, which hid the real reason.
 - **Autopilot** (`kaos/harness/autopilot.py`) — learning now runs by itself. Default
   `harness.learning: auto`: sessions are scored with the project's known test command,
   lessons go into use without a review step, the dream cycle runs after every session,
