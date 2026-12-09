@@ -370,10 +370,24 @@ async def test_what_was_learned_is_shared_at_the_end_without_asking(team):
                 NativeBackend(ScriptedRouter([reply("hi")])), learning=False, remote=True,
                 on_event=events.append)
     async with s:
-        alice.learn("Use the staging bucket for fixtures.")
-        alice.learn("password = hunter2hunter2")
+        alice.learn("Something an earlier conversation learned.")     # not this one's
+        for text in ("Use the staging bucket for fixtures.", "password = hunter2hunter2"):
+            alice.bank.add(alice.scope, "record", text, kind="lesson", session_id=s.agent_id)
         autopilot._share_with_team(s, "auto")
-        assert len(list((alice.root / ".kaos/team/memory").glob("*/*.json"))) == 1
+        files = list((alice.root / ".kaos/team/memory").glob("*/*.json"))
+        assert len(files) == 1 and "staging bucket" in files[0].read_text()
+        # the earlier one stays private until the person chooses it; a share that is
+        # not committed yet can be taken back
+        left = shared.shareable(alice.bank, alice.scope, alice.root)
+        assert [e["text"] for e in left][0] == "Something an earlier conversation learned."
+        eid = json.loads(files[0].read_text())["entry_id"]
+        assert eid in shared.uncommitted(alice.root)
+        shared.take_back(alice.root, eid)
+        assert not list((alice.root / ".kaos/team/memory").glob("*/*.json"))
+        shared.share(alice.bank, alice.scope, alice.root, session_id=s.agent_id)
+        alice.commit()
+        with pytest.raises(shared.TeamError, match="already in a commit"):
+            shared.take_back(alice.root, eid)
         autopilot._share_with_team(s, "review")          # review mode: nothing by itself
     text = [e.data["text"] for e in events if e.type == "team"][-1]
     assert "Shared 1 learned here" in text and "1 kept private" in text

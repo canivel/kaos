@@ -294,8 +294,9 @@ async def wrap_up(session: "Session", config: dict | None = None,
 
 
 def _share_with_team(session: "Session", mode: str) -> None:
-    """In a team project, pass on what this person's KAOS holds as active
-    and the team does not have yet. The files travel with the next commit and
+    """In a team project, pass on what THIS conversation learned. What other
+    conversations learned earlier is not swept along: a person shares that
+    when they choose (`/share everything`, the app's Team panel). The files travel with the next commit and
     reach the others through the pull request. ``ask`` only says how many."""
     team = getattr(session, "team", None)
     if not team or mode != "auto" or team["memory"]["share"] == "off":
@@ -304,10 +305,10 @@ def _share_with_team(session: "Session", mode: str) -> None:
         from kaos.harness import shared
         root = session.workspace.root
         if team["memory"]["share"] == "ask":
-            n = len(shared.shareable(session.bank, session.scope, root))
+            n = len(shared.shareable(session.bank, session.scope, root, session.agent_id))
             text = f"{n} learned here can be shared with the team: `kaos team share`" if n else ""
         else:
-            res = shared.share(session.bank, session.scope, root)
+            res = shared.share(session.bank, session.scope, root, session_id=session.agent_id)
             shared.record_evidence(session.bank, session.scope, root)
             text = (f"Shared {len(res['shared'])} learned here with the team. It reaches "
                     f"everyone when your branch is merged (/pr).") if res["shared"] else ""

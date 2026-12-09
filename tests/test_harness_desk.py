@@ -459,7 +459,7 @@ def test_team_panel_start_share_forget_and_claims(client, desk, repo, tmp_path):
     assert t["summary"]["lessons"] == 1 and t["summary"]["people"] == 1
     assert t["entries"] == [{"entry_id": eid, "author": "Dana", "kind": "lesson",
                              "subject": "", "text": "Run make gen before the tests.",
-                             "needs_verification": True}]
+                             "needs_verification": True, "uncommitted": True}]
     assert t["not_shared"]["count"] == 1          # the secret stays private
 
     bad = client.post("/api/desk/team/forget", json={**q, "entry_id": "ZZZZZZ"})

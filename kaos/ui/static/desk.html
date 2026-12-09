@@ -1109,10 +1109,23 @@ async function drawTeam(pane, cwd, stillHere) {
   }
   kids.push(el('h3', { text: 'Team ' + T.team.name }),
     el('div', { class: 'note', text: T.summary.line + ' · sharing: ' + T.team.memory.share + (T.team.protect.length ? ' · ' + T.team.protect.join(', ') + ' is kept for merged work' : '') }));
-  if (T.not_shared.count) kids.push(el('div', { class: 'conn' },
-    el('div', { class: 'body', text: plural(T.not_shared.count, 'thing') + ' KAOS learned here ' + (T.not_shared.count === 1 ? 'is' : 'are') + ' not shared with the team yet.' }),
-    el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Share ' + T.not_shared.count + ' not shared yet',
-      onclick: () => act('share', {}, (r) => 'Shared ' + r.shared + '. It reaches everyone when your branch is merged.' + (r.refused.length ? ' ' + r.refused.length + ' kept private: ' + r.refused[0].why + '.' : '')) }))));
+  // What is yours and not shared: one row each, so you choose. Nothing is shared in bulk by a single click.
+  if (T.not_shared.count) {
+    const shared = (r) => (r.shared ? 'Shared. It reaches the team when your branch is merged; until you commit you can take it back.' : '') + (r.refused.length ? ' Kept private: ' + r.refused[0].why + '.' : '');
+    kids.push(el('h3', { text: 'Yours, not shared · ' + T.not_shared.count }),
+      el('div', { class: 'who', text: 'What KAOS learned in this project on your computer. Share the ones your team should have.' }));
+    for (const e of T.not_shared.entries) kids.push(el('div', { class: 'conn' },
+      el('div', { class: 'top' }, el('span', { class: 'tag', text: e.kind }), e.conversation ? el('span', { class: 'who', text: 'from: ' + e.conversation }) : null),
+      el('div', { class: 'body', text: e.text }),
+      el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'share', onclick: () => act('share', { ids: [e.entry_id] }, shared) }))));
+    if (T.not_shared.count > 1) {
+      const all = el('button', { class: 'btn', text: 'share all ' + T.not_shared.count, onclick: () => {
+        all.replaceWith(el('span', { class: 'who', text: 'Share all ' + T.not_shared.count + ' with the team? ' }),
+          el('button', { class: 'btn', text: 'yes, share all', onclick: () => act('share', {}, (r) => 'Shared ' + r.shared + '.' + (r.refused.length ? ' ' + r.refused.length + ' kept private: ' + r.refused[0].why + '.' : '')) }),
+          el('button', { class: 'btn', text: 'no', onclick: redraw })); } });
+      kids.push(el('div', { class: 'row' }, all));
+    }
+  }
 
   if (T.organisation && T.organisation.url) kids.push(el('div', { class: 'who', text: 'Organisation memory: ' + T.organisation.entries + ' entries from ' + T.organisation.url }));
   for (const e of (T.doubtful || [])) {
@@ -1140,7 +1153,9 @@ async function drawTeam(pane, cwd, stillHere) {
       el('div', { class: 'top' }, el('b', { text: e.author }), el('span', { class: 'tag', text: e.kind }),
         e.needs_verification ? el('span', { class: 'tag warn', text: 'not verified yet' }) : null),
       el('div', { class: 'body', text: (e.subject ? e.subject + ': ' : '') + e.text }),
-      el('div', { class: 'row' }, forget)));
+      el('div', { class: 'row' }, e.uncommitted
+        ? el('button', { class: 'btn', text: 'take back', title: 'Not committed yet: nobody else has it', onclick: () => act('take_back', { entry_id: e.entry_id }, () => 'Taken back. It is yours only again.') })
+        : forget)));
   }
 
   kids.push(el('h3', { text: 'In flight · ' + T.in_flight.length }));

@@ -928,16 +928,27 @@ class Commands:
         root = s.workspace.root
         if self._no_team():
             return
-        mine = shared.shareable(s.bank, s.scope, root)
-        if not mine:
-            self.say("Everything KAOS learned here is already shared with the team.", "dim")
-            return
-        if not arg:
+        everything = arg.strip() in ("everything", "project")
+        here = shared.shareable(s.bank, s.scope, root, s.agent_id)
+        rest = [e for e in shared.shareable(s.bank, s.scope, root) if e not in here]
+        if not arg or everything:
+            mine = here + rest if everything or not here else here
+            if not mine:
+                self.say("Everything KAOS learned in this project is already shared with "
+                         "the team.", "dim")
+                return
+            title = "Learned in this conversation, not shared yet:" if mine is here else \
+                "Learned in this project, not shared yet:"
+            more = f" {len(rest)} more from earlier conversations: /share everything." \
+                if mine is here and rest else ""
             self._choose("/share", [(e["entry_id"], e["text"][:150]) for e in mine[:30]],
-                         "Pick what to share: one or several, or type all.",
-                         words=("all",), multi=True, title="Not shared yet:")
+                         "Pick what to share: one or several, or type all (the ones "
+                         "listed)." + more, words=("all",), multi=True, title=title)
+            self._share_listed = [e["entry_id"] for e in mine[:30]]
             return
-        res = shared.share(s.bank, s.scope, root, None if arg.strip() == "all" else arg.split())
+        listed = getattr(self, "_share_listed", None) or [e["entry_id"] for e in here]
+        res = shared.share(s.bank, s.scope, root,
+                           listed if arg.strip() == "all" else arg.split())
         for e, why in res["refused"]:
             self.say(f"  kept private ({why}): {e['text'][:90]}", "warn")
         if res["shared"]:

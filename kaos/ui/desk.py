@@ -1134,12 +1134,25 @@ def _team_view(db_path: str, cwd: str) -> dict:
         live = sorted(shared.live(shared.ops(root)).values(), key=lambda e: e["op_id"],
                       reverse=True)
         mine = shared.shareable(bank, scope, root)
+        fresh = shared.uncommitted(root)
+
+        def talk(sid: str | None) -> str:
+            """The conversation an entry came from, in the person's own words."""
+            if not sid:
+                return ""
+            try:
+                first = (afs.get_state_or(sid, "transcript", []) or [{}])[0].get("text", "")
+            except Exception:  # noqa: BLE001
+                first = ""
+            return " ".join(str(first).split())[:70]
         out.update(
             summary={**shared.summary(root), "line": inflight.counts(shared.summary(root))},
-            entries=[pick(e) for e in live[:200]],
+            entries=[{**pick(e), "uncommitted": e["entry_id"] in fresh} for e in live[:200]],
             not_shared={"count": len(mine),
-                        "entries": [{"entry_id": e["entry_id"], "text": e["text"][:200]}
-                                    for e in mine[:20]]},
+                        "entries": [{"entry_id": e["entry_id"], "text": e["text"][:200],
+                                     "kind": e["kind"],
+                                     "conversation": talk(e["source_session"])}
+                                    for e in reversed(mine[-60:])]},
             disagreements=[[pick(e) for e in g] for g in shared.disagreements(root)],
             doubtful=[{**pick(e), "uses": e["uses"], "wins": e["wins"],
                        "members": e["members"]} for e in shared.doubtful(root)],
@@ -1176,6 +1189,9 @@ def _team_change(db_path: str, action: str, body: dict) -> dict:
             return {"shared": len(res["shared"]), "paths": res["paths"],
                     "refused": [{"text": e["text"][:200], "why": why}
                                 for e, why in res["refused"]]}
+        if action == "take_back":
+            res = shared.take_back(root, str(body.get("entry_id") or ""))
+            return {"took_back": res["entry"]["entry_id"]}
         res = shared.forget(bank, scope, root, str(body.get("entry_id") or ""),
                             str(body.get("reason") or ""))
         return {"forgot": res["entry"]["entry_id"], "path": res["path"]}
@@ -1205,7 +1221,7 @@ async def api_team_action(request: Request) -> JSONResponse:
     if action == "claims":
         inflight.set_claims(bool(body.get("on")))
         return JSONResponse({"claims_on": bool(body.get("on"))})
-    if action not in ("init", "share", "forget"):
+    if action not in ("init", "share", "forget", "take_back"):
         return _fail(KeyError("unknown team action"), 404)
     cwd = str(body.get("cwd") or "")
     if not cwd or not Path(cwd).expanduser().is_dir():

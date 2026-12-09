@@ -83,6 +83,11 @@ coding agent" position of the v0.11 roadmap.
   same notices for vendor agents, two read-only MCP tools (`harness_team`,
   `harness_team_in_flight`; the server now has 68 tools), and a pre-registered probe
   (`benchmarks/team_memory/`) whose binding run has not been executed.
+- **Sharing is by conversation, and can be taken back.** Automatic sharing now passes on
+  only what the conversation that just ended learned, not everything the project's memory
+  held. `/share` lists this conversation's (`/share everything` for the rest); the app's
+  Team panel has a share button per entry instead of one that shared all. A share that is
+  not committed yet has "take back".
 - **Fix: a slow connector no longer delays your message.** A conversation used to wait
   for every connector to start before anything was shown; one waiting for an app to open
   held the first message for about ten seconds. Connectors now start beside the

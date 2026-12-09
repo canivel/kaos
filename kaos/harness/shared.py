@@ -528,19 +528,51 @@ def _held(bank: MemoryBank, op_id: str) -> bool:
 
 # ── sharing ─────────────────────────────────────────────────────────
 
-def shareable(bank: MemoryBank, scope: str, root: Path | str) -> list[dict]:
-    """This person's active lessons and facts the team does not have yet."""
+def shareable(bank: MemoryBank, scope: str, root: Path | str,
+              session_id: str | None = None) -> list[dict]:
+    """This person's active lessons and facts the team does not have yet.
+    With ``session_id``, only what that one conversation learned."""
     have = {o["entry_id"] for o in ops(root) if o["operation"] in ("ADD", "UPDATE")}
     out = []
     for layer, kind in sorted(SHARED_KINDS):
         out += [e for e in bank.entries(scope, layer=layer, kind=kind, status="active")
-                if e["entry_id"] not in have and _ID.match(e["entry_id"])]
+                if e["entry_id"] not in have and _ID.match(e["entry_id"])
+                and (session_id is None or e["source_session"] == session_id)]
     return sorted(out, key=lambda e: e["entry_id"])
 
 
+def uncommitted(root: Path | str) -> set[str]:
+    """Entry ids whose team file is not in a commit yet: sharing them can
+    still be taken back by removing the file."""
+    out = set()
+    for op in ops(root):
+        if op["operation"] in ("ADD", "UPDATE") and \
+                _git(root, "cat-file", "-e", f"HEAD:./{op['path']}")[0] != 0:
+            out.add(op["entry_id"])
+    return out
+
+
+def take_back(root: Path | str, entry_id: str) -> dict:
+    """Undo a share that has not been committed: the file is removed and the
+    entry is the person's own again. Once it is in a commit, others may have
+    it, and ``forget`` is the way."""
+    hits = [o for o in ops(root) if o["operation"] in ("ADD", "UPDATE")
+            and (o["entry_id"] == entry_id or o["entry_id"].endswith(entry_id))]
+    if len(hits) != 1:
+        raise TeamError(f"No single team entry ends with '{entry_id}'.")
+    if hits[0]["entry_id"] not in uncommitted(root):
+        raise TeamError("This one is already in a commit, so teammates may have it. "
+                        "Use forget to remove it for everyone.")
+    if Path(hits[0]["path"]).name.startswith("fold-"):
+        raise TeamError("This entry is part of a folded file; use forget.")
+    (Path(root) / hits[0]["path"]).unlink(missing_ok=True)
+    return {"entry": hits[0]}
+
+
 def share(bank: MemoryBank, scope: str, root: Path | str,
-          entry_ids: list[str] | None = None) -> dict:
-    """Write team files for these entries (default: everything shareable).
+          entry_ids: list[str] | None = None, session_id: str | None = None) -> dict:
+    """Write team files for these entries (default: everything shareable, or
+    with ``session_id`` everything that one conversation learned).
     Returns ``{"shared": [...], "refused": [(entry, why)], "paths": [...]}``.
     Nothing is committed: the files travel with the person's next commit."""
     if load(root) is None:
@@ -548,7 +580,7 @@ def share(bank: MemoryBank, scope: str, root: Path | str,
     who = me(root)
     team_now = live(ops(root))
     out: dict = {"shared": [], "refused": [], "paths": []}
-    for e in shareable(bank, scope, root):
+    for e in shareable(bank, scope, root, session_id):
         if entry_ids is not None and not any(
                 e["entry_id"] == i or e["entry_id"].endswith(i) for i in entry_ids):
             continue
