@@ -33,6 +33,10 @@ EXEC_TOOLS = {"bash", "bash_stop", "git_commit", "git_branch"}
 NETWORK_TOOLS = {"web_fetch", "web_search"}
 # the agent's own task list, held in memory
 PLAN_TOOLS = {"todo_write", "todo_read"}
+# git remotes and GitHub with the person's own sign-in (kaos.harness.remote);
+# only a conversation a person is in gets them
+REMOTE_TOOLS = {"git_push", "git_pull", "git_fetch", "git_remote", "github"}   # = remote.REMOTE_TOOLS
+_REMOTE_HINT = re.compile(r"^\s*(gh\s|git\s+(push|pull|fetch|clone|remote\s+(add|set-url)|config)\b)")
 
 MAX_BG_READ = 30_000               # characters of background output shown per read
 TODO_STATUSES = ("pending", "in_progress", "done")
@@ -42,12 +46,16 @@ _TODO_ALIASES = {"completed": "done", "complete": "done", "todo": "pending",
                  "in-progress": "in_progress", "doing": "in_progress", "active": "in_progress"}
 
 
-def tool_kind(name: str) -> str:
+def tool_kind(name: str, args: dict | None = None) -> str:
     """The permission kind of a workspace tool: ``read`` / ``search`` /
     ``edit`` / ``execute`` / ``fetch`` (network) / ``think`` (task list), or
-    ``other`` for a tool this module does not define."""
+    ``other`` for a tool this module does not define. A remote tool's kind
+    depends on the call: looking at a pull request reads, opening one does not."""
     if name in ("glob", "grep"):
         return "search"
+    if name in REMOTE_TOOLS:
+        from kaos.harness import remote
+        return remote.kind(name, args)
     for kind, names in (("read", READ_TOOLS), ("edit", WRITE_TOOLS), ("execute", EXEC_TOOLS),
                         ("fetch", NETWORK_TOOLS), ("think", PLAN_TOOLS)):
         if name in names:
@@ -69,6 +77,7 @@ class WorkspaceTools:
         self.ws = workspace
         #: the agent's task list, ``[{"text", "status"}]`` — a UI may show it
         self.todos: list[dict] = []
+        self.remote = False       # set when the remote tools are registered too
         self._opener = opener          # tests inject one; None means the real network
 
     # read ────────────────────────────────────────────────────────────
@@ -151,7 +160,14 @@ class WorkspaceTools:
             bid = self.ws.start_background(command)
             return (f"Started in the background as {bid}. Read its output with "
                     f"bash_output(id=\"{bid}\") and stop it with bash_stop(id=\"{bid}\").")
-        return self.ws.run(command, timeout=min(int(timeout or 120), 1800)).render()
+        r = self.ws.run(command, timeout=min(int(timeout or 120), 1800))
+        out = r.render()
+        if r.returncode != 0 and self.remote and self.ws.sandbox != "none" \
+                and _REMOTE_HINT.match(command):
+            out += ("\n[shell commands run in a sandbox that keeps the person's git and "
+                    "GitHub sign-in out of reach and git's config read-only. Use the "
+                    "git_push, git_pull, git_fetch, git_remote or github tool instead.]")
+        return out
 
     @staticmethod
     def _bg_render(state: str, info: dict) -> str:
@@ -438,16 +454,21 @@ def tool_definitions(workspace: Workspace,
 
 
 def web_search_enabled() -> bool:
-    """Web search is off until a person switches it on (``harness.web_search:
-    true`` in kaos.yaml, or ``KAOS_WEB_SEARCH=1``): the keyless endpoint only
-    answers a client that presents itself as a browser, and that is a choice
-    for the person, not a default. ``web_fetch`` needs no such thing."""
-    return os.environ.get("KAOS_WEB_SEARCH", "").strip().lower() in ("1", "true", "on", "yes")
+    """Web search is on unless a person switches it off (``harness.web_search:
+    false`` in kaos.yaml, or ``KAOS_WEB_SEARCH=0``). It needs no key: it reads
+    a public search page, presenting itself as a browser because that page
+    answers nothing else. The person is asked before the first search in a
+    project, like for any site."""
+    return os.environ.get("KAOS_WEB_SEARCH", "").strip().lower() not in (
+        "0", "false", "off", "no")
 
 
-def build_registry(afs, workspace: Workspace, permission_policy=None) -> ToolRegistry:
+def build_registry(afs, workspace: Workspace, permission_policy=None, *,
+                   remote: bool = False) -> ToolRegistry:
     """A ToolRegistry holding only the workspace coding tools (the VFS
-    ``fs_*`` tools and the unsandboxed ``shell_exec`` are removed)."""
+    ``fs_*`` tools and the unsandboxed ``shell_exec`` are removed).
+    ``remote=True`` adds push, pull and GitHub with the person's own sign-in:
+    pass it only for a conversation a person is in."""
     reg = ToolRegistry(afs, permission_policy=permission_policy)
     reg._tools.clear()
     # the object behind the tools: ``reg.workspace_tools.todos`` is the task list
@@ -456,4 +477,9 @@ def build_registry(afs, workspace: Workspace, permission_policy=None) -> ToolReg
         if td.name == "web_search" and not web_search_enabled():
             continue
         reg.register(td)
+    if remote:
+        from kaos.harness import remote as _remote
+        reg.workspace_tools.remote = True
+        for td in _remote.tool_definitions(workspace):
+            reg.register(td)
     return reg

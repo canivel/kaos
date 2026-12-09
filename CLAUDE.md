@@ -59,6 +59,7 @@ kaos/harness/                → Coding harness (see docs/harness.md, docs/roadm
   workspace.py               → real working dir: containment, sandboxed shell, snapshots, worktrees
   tools.py                   → the KAOS agent's tools: files, sandboxed bash (+ background), git, web_fetch, todo; classes READ/WRITE/EXEC/NETWORK/PLAN_TOOLS
   web.py                     → web_fetch / web_search, standard library only, public addresses only
+  remote.py                  → git_push / git_pull / git_fetch / git_remote / github: fixed git and gh calls with the person's own sign-in, outside the sandbox, approved first
   permissions.py             → modes (ask/auto/readonly/plan), per-command rules saved per project (KAOS_HOME/permissions.json)
   commands.py                → slash commands shared by the terminal client, the plain prompt, the app and ACP
   team.py                    → swarm / teamwork / boost on the consensus builder's worktrees and blind reviewer
@@ -112,7 +113,10 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 - Permission rules (`KAOS_HOME/permissions.json`) are written only when a person answers "always" or uses `/permissions` / the app. Nothing an agent outputs may add or remove a rule. A compound shell line is auto-allowed only when every part matches a rule; a line with a substitution or a file redirect only by exact match. Keep `is_readonly_command` conservative: plan mode depends on it.
 - Hooks (`kaos/harness/hooks.py`) are read only from `KAOS_HOME/hooks.json` and kaos.yaml, never from a project's files. A `Session` gets hooks, like connectors, only when its caller passes them: benchmark arms, background credit, consensus and team workers, and sub-agents do not.
 - Slash commands (`kaos/harness/commands.py`) run only for a line a person typed. Agent output never reaches `Commands.run`.
-- `web_fetch` refuses non-public addresses and asks once per site; `web_search` is off unless a person turns it on (`harness.web_search`), because it presents as a browser to a keyless endpoint.
+- `web_fetch` refuses non-public addresses and asks once per site; `web_search` is on by default (user decision 2026-12-09) and asks once per project; `harness.web_search: false` or `KAOS_WEB_SEARCH=0` is the person's opt-out. It presents as a browser to a keyless endpoint; say so wherever it is documented.
+- Remote tools (`kaos/harness/remote.py`) are the only code that runs outside the sandbox on an agent's request (`Workspace.run_direct`: an argument list, never a shell line). Keep them to fixed shapes: validated branch, remote and URL; `gh` sub-commands from the allow-lists. Never allow `gh auth`, `secret`, `ssh-key`, `gpg-key`, `config`, `alias`, `extension`, a non-GET `gh api`, or a flag that reads a local file or opens a browser. KAOS never reads the git or GitHub sign-in. Only a `Session(remote=True)` gets them (the CLI, the app, the terminal client, ACP): benchmark arms, background credit, consensus and team workers, and sub-agents do not.
+- The file tools refuse `.git/hooks` and `.git/config`, the same two places the sandbox keeps read-only.
+- A deny rule wins in every mode, `auto` included.
 - Team workers, reviewers and sub-agents are consensus-style sessions: no connectors, no hooks, and no access to the evaluator, a verify command or the memory read path.
 - KAOS's MCP server exposes the harness read-mostly (`kaos/harness/mcp_tools.py`). The one write, `harness_lesson_propose`, always stores `pending`. Do not add MCP tools that activate a lesson, change the model order, approve a connector, add a permission rule or set a verify command.
 - `shell_exec` (the core runner's tool) goes through the workspace sandbox when one exists; `KAOS_SHELL_SANDBOX=none` is the person's opt-out.

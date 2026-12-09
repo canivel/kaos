@@ -185,7 +185,7 @@ editor. `/help` lists them.
 | --- | --- |
 | Conversation | `/help`, `/new`, `/resume`, `/rename <name>`, `/export [file]`, `/btw <question>` (a side question that is not added to the conversation), `/compact [what to keep]`, `/context`, `/usage` (also `/cost`, `/status`), `/exit` |
 | Model | `/model [numbers or names]`, `/agents` |
-| Work | `/plan [task]` then `/go`, `/mode ask\|auto\|readonly\|plan`, `/permissions [allow\|deny\|remove <rule>]`, `/undo`, `/diff`, `/verify <command>`, `/good`, `/bad`, `/goal <what must be true>`, `/init`, `/memory`, `/review [agent] [focus]`, `/commit [message]`, `/tasks`, `/todo` |
+| Work | `/plan [task]` then `/go`, `/mode ask\|auto\|readonly\|plan`, `/permissions [allow\|deny\|remove <rule>]`, `/undo`, `/diff`, `/verify <command>`, `/good`, `/bad`, `/goal <what must be true>`, `/init`, `/memory`, `/review [agent] [focus]`, `/commit [message]`, `/push`, `/pr [title]`, `/issue <number or URL>`, `/tasks`, `/todo` |
 | Team | `/second <agent>`, `/race <a,b> <task>`, `/converge <a,b> <task>`, `/swarm [n] [agents] <task>`, `/teamwork [reviewer] <task>`, `/boost [rounds] [challenger] <task>` |
 | Learning | `/lessons`, `/dream`, `/accept <id\|all>`, `/reject <id>`, `/learn on\|off` |
 | Connectors | `/connectors`, and `/<connector>:<prompt>` |
@@ -206,6 +206,12 @@ agent KAOS says so, because that agent manages its own context.
   (`/review codex`) and that agent reviews an isolated copy instead.
 - **`/commit`** asks the agent to commit this conversation's work. It never
   pushes.
+- **`/push`** commits what is left and pushes the branch. On the default
+  branch the agent asks you first.
+- **`/pr [title]`** makes a branch if you are on the default one, commits,
+  pushes and opens a pull request, then gives you its URL.
+- **`/issue 42`** reads the issue and its comments, says what it will do,
+  and does it on a new branch. `/pr` sends it when you are happy.
 
 ### Teams: swarm, teamwork, boost
 
@@ -234,12 +240,38 @@ Workers and reviewers get no connectors and no hooks. Every run is a row in
 | `read_file`, `glob`, `grep` | read and search the project |
 | `write_file`, `edit_file` | change files (a diff is shown before you approve) |
 | `bash` | a sandboxed shell command; `background: true` starts a server or watcher and returns at once, `bash_output` reads what it printed, `bash_stop` ends it. Background commands end with the conversation |
-| `git_status`, `git_diff`, `git_commit`, `git_branch` | everyday git; no push, and never `--no-verify` |
+| `git_status`, `git_diff`, `git_commit`, `git_branch` | everyday git in the sandbox; never `--no-verify` |
+| `git_push`, `git_pull`, `git_fetch`, `git_remote` | the remote, with your own git sign-in (see below) |
+| `github` | GitHub through your `gh` sign-in: pull requests (create, view, diff, checks, comment, review, merge), issues, Actions runs and workflows, repo view and fork, releases, search |
 | `web_fetch` | read a public web page as text. Local and private addresses are refused; you approve each site once |
-| `web_search` | off by default. `harness.web_search: true` in `kaos.yaml` (or `KAOS_WEB_SEARCH=1`) turns it on. It uses a keyless search page that only answers a client presenting itself as a browser, which is why it is your choice |
+| `web_search` | search the web, no key needed. You approve it once per project. `harness.web_search: false` in `kaos.yaml` (or `KAOS_WEB_SEARCH=0`) switches it off. It reads a public search page and presents itself as a browser, because that page answers nothing else |
 | `todo_write`, `todo_read` | the agent's task list, shown in the client (`/todo`) |
 | `task` | hands a research question to a sub-agent with a fresh context. The sub-agent can look, not change; only its answer comes back. Several asked for in one step run at the same time |
 | `mcp__<connector>__<tool>` | your connectors |
+
+#### Git and GitHub
+
+Shell commands run in a sandbox that cannot read your SSH keys or GitHub
+token and cannot change git's config. Pushing and GitHub therefore have their
+own tools. Each one runs `git` or `gh` directly, with your sign-in, after you
+approve it:
+
+- You are asked before every push, pull request, comment or merge, with the
+  exact branch or `gh` command. "Always" saves a rule for that one action
+  (`git:push*`, `github:pr create`). Reading (a pull request, its checks, an
+  issue) does not ask.
+- `/permissions deny git:push main` protects a branch. A deny rule holds in
+  every mode, `auto` included.
+- KAOS never reads the sign-in. If `gh` is missing or signed out the agent
+  tells you the one command to run (`gh auth login`).
+- Not available: anything that prints a credential (`gh auth`), changes the
+  account (`gh secret`, `gh ssh-key`), deletes a repository, posts a local
+  file (`--body-file`) or opens a browser.
+- Because these run outside the sandbox, a `pre-push` hook of the repository
+  runs there too, as it does when you push yourself. The agent's file tools
+  cannot write `.git/hooks` or `.git/config`.
+- Only a conversation you are in has these tools. Team workers, sub-agents,
+  background runs and benchmark arms do not.
 
 The KAOS agent reads `AGENTS.md` and `CLAUDE.md` at the project root, and your
 own `~/.kaos/AGENTS.md`, up to 24,000 characters in total. `/init` writes an
@@ -256,6 +288,8 @@ bash:git status*      the command, matched on its text
 bash:pytest*
 edit:*                file edits in this project
 connector:linear      every tool of one connector
+git:push*             pushing any branch (deny git:push main protects one)
+github:pr create      one GitHub action
 fetch:docs.python.org one web site
 ```
 

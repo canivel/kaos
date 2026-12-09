@@ -19,6 +19,8 @@ Rules are short strings a person can read and edit:
     edit:docs/*           edits under docs/
     connector:linear      every tool of one connector
     fetch:docs.python.org a web page from one site (fetch:search is web search)
+    git:push*             pushing any branch (git:push main, as a deny rule, protects one)
+    github:pr create      one GitHub action through the person's gh sign-in
 
 They live in ``KAOS_HOME/permissions.json`` keyed by project, are written only
 when a person answers "always" or uses the CLI/app, and are never written by
@@ -133,6 +135,9 @@ def call_key(tool: str | None, kind: str, args: Any) -> tuple[str, str]:
         return "bash", str(a.get("command") or tool or "")
     if kind.startswith("connector:"):
         return "connector", kind.partition(":")[2]
+    if tool in ("git_push", "git_pull", "git_fetch", "git_remote", "github"):
+        from kaos.harness import remote
+        return remote.subject(tool, a)
     if kind in ("edit", "delete", "move"):
         return "edit", str(a.get("path") or a.get("file_path") or "")
     if kind == "fetch":
@@ -261,13 +266,14 @@ class Permissions:
                      tool: str | None = None) -> bool:
         self.last_refusal = ""
         mutating = kind in MUTATING_KINDS or kind not in _SAFE_KINDS
-        if self.mode == "auto":
-            return True
         category, subject = call_key(tool, kind, detail)
         rules = self.rules()
+        # a deny rule wins over everything, the auto mode included
         if rules["deny"] and matches(category, subject, rules["deny"]):
             self.last_refusal = "a rule for this project denies it (see /permissions)"
             return False
+        if self.mode == "auto":
+            return True
         if not mutating:
             return True
         allowed = kind in self._always or matches(category, subject, rules["allow"])
@@ -319,4 +325,8 @@ def _remember(category: str, subject: str, kind: str) -> str:
         return "fetch:" + (subject or "*")
     if category == "edit":
         return "edit:*"
+    if category == "git":
+        return "git:" + subject.split(" ")[0] + "*"       # git:push* — any branch
+    if category == "github":
+        return "github:" + subject                        # github:pr create
     return kind + ":*"

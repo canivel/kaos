@@ -45,23 +45,42 @@ def log(repo) -> list[str]:
 # ── registration and classes ────────────────────────────────────────
 
 
-def test_web_search_is_off_until_a_person_switches_it_on(repo, tmp_path, monkeypatch):
+def test_web_search_is_on_until_a_person_switches_it_off(repo, tmp_path, monkeypatch):
     from kaos import Kaos
-    monkeypatch.delenv("KAOS_WEB_SEARCH", raising=False)
     afs = Kaos(str(tmp_path / "k.db"))
-    names = [t["function"]["name"]
-             for t in build_registry(afs, Workspace(repo, sandbox="none")).list_tools()]
-    assert "web_fetch" in names and "web_search" not in names
+
+    def names():
+        return [t["function"]["name"]
+                for t in build_registry(afs, Workspace(repo, sandbox="none")).list_tools()]
+    monkeypatch.delenv("KAOS_WEB_SEARCH", raising=False)
+    assert "web_fetch" in names() and "web_search" in names()
+    monkeypatch.setenv("KAOS_WEB_SEARCH", "0")
+    assert "web_fetch" in names() and "web_search" not in names()
+
+
+def test_kaos_yaml_can_switch_web_search_off(tmp_path, monkeypatch):
+    from kaos.cli.harness import load_config
+    monkeypatch.delenv("KAOS_WEB_SEARCH", raising=False)
+    cfg = tmp_path / "kaos.yaml"
+    cfg.write_text("harness:\n  web_search: true\n")
+    load_config(str(cfg))
+    assert toolsmod.web_search_enabled()
+    cfg.write_text("harness:\n  web_search: false\n")
+    load_config(str(cfg))
+    assert not toolsmod.web_search_enabled()
+    monkeypatch.delenv("KAOS_WEB_SEARCH", raising=False)
 
 
 def test_every_tool_is_registered_and_in_exactly_one_class(repo, tmp_path, monkeypatch):
     from kaos import Kaos
     monkeypatch.setenv("KAOS_WEB_SEARCH", "1")
     afs = Kaos(str(tmp_path / "k.db"))
-    reg = build_registry(afs, Workspace(repo, sandbox="none"))
+    reg = build_registry(afs, Workspace(repo, sandbox="none"), remote=True)
     names = [t["function"]["name"] for t in reg.list_tools()]
     classes = [toolsmod.READ_TOOLS, toolsmod.WRITE_TOOLS, toolsmod.EXEC_TOOLS,
-               toolsmod.NETWORK_TOOLS, toolsmod.PLAN_TOOLS]
+               toolsmod.NETWORK_TOOLS, toolsmod.PLAN_TOOLS, toolsmod.REMOTE_TOOLS]
+    from kaos.harness import remote
+    assert toolsmod.REMOTE_TOOLS == remote.REMOTE_TOOLS
     assert sorted(names) == sorted(set().union(*classes))
     for n in names:
         assert sum(n in c for c in classes) == 1, n
@@ -69,7 +88,9 @@ def test_every_tool_is_registered_and_in_exactly_one_class(repo, tmp_path, monke
     assert toolsmod.PLAN_TOOLS == {"todo_write", "todo_read"}
     assert {"bash_output", "git_status", "git_diff"} <= toolsmod.READ_TOOLS
     assert {"bash", "bash_stop", "git_commit", "git_branch"} <= toolsmod.EXEC_TOOLS
-    assert not any("push" in n or "pull" in n for n in names)
+    plain = [t["function"]["name"]
+             for t in build_registry(afs, Workspace(repo, sandbox="none")).list_tools()]
+    assert not any("push" in n or "pull" in n or n == "github" for n in plain)
     kinds = {n: tool_kind(n) for n in names}
     assert kinds["grep"] == "search" and kinds["git_diff"] == "read"
     assert kinds["edit_file"] == "edit" and kinds["git_commit"] == "execute"

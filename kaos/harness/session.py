@@ -32,6 +32,9 @@ from typing import Any, Awaitable, Callable
 from kaos.harness.acp import ACPClient, ACPError, AgentSpec, content_text
 from kaos.harness.bank import MemoryBank
 from kaos.harness.permissions import MUTATING_KINDS, Permissions  # noqa: F401 — re-exported
+from kaos.harness.remote import REMOTE_TOOLS as _REMOTE_TOOLS
+from kaos.harness.remote import fill as _remote_fill
+from kaos.harness.remote import title as _remote_title
 from kaos.harness.workspace import Workspace
 
 EventSink = Callable[["Event"], Any]
@@ -198,7 +201,13 @@ in that directory (sandbox: {sandbox}). Work in small verified steps:
 2. Make the smallest change that solves the task. Prefer edit_file over rewriting.
 3. Run the code or tests to check your work before you say it is done.
 4. Finish with a short, factual summary of what you changed and what you verified.
-{memory}"""
+{remote}{memory}"""
+
+REMOTE_NOTE = (
+    "For remotes and GitHub use git_push, git_pull, git_fetch, git_remote and github "
+    "(pull requests, issues, checks): they use the person's own sign-in, which shell "
+    "commands cannot reach. Work on a branch and open a pull request rather than "
+    "pushing to the default branch, unless the person asks otherwise.\n")
 
 PLAN_NOTE = (
     "PLAN MODE. Do not change anything yet. Explore with the read and search tools "
@@ -271,7 +280,7 @@ def expand_mentions(text: str, workspace: Workspace) -> tuple[str, list[str]]:
     return text + "\n\n" + "\n".join(blocks), attached
 
 
-def tool_kind(name: str) -> str:
+def tool_kind(name: str, args: dict | None = None) -> str:
     """The permission kind of a tool the built-in agent can call."""
     if name.startswith("mcp__"):
         # One "always allow" covers one connector, not all of them.
@@ -279,7 +288,7 @@ def tool_kind(name: str) -> str:
     if name == "task":
         return "think"
     from kaos.harness.tools import tool_kind as workspace_kind
-    return workspace_kind(name)
+    return workspace_kind(name, args)
 
 
 def _edit_preview(name: str, args: dict, workspace: Workspace, limit: int = 80) -> str:
@@ -334,7 +343,8 @@ class NativeBackend(Backend):
     async def start(self, session: "Session") -> None:
         from kaos.harness.tools import build_registry
         self._session = session
-        self.tools = self._tools_override or build_registry(session.afs, session.workspace)
+        self.tools = self._tools_override or build_registry(
+            session.afs, session.workspace, remote=session.remote and self.depth == 0)
         self._hub = None
         if session.connectors:
             from kaos.harness.connectors import ConnectorHub
@@ -361,7 +371,8 @@ class NativeBackend(Backend):
                     if session.skills else ("", [])
                 content = NATIVE_SYSTEM_PROMPT.format(
                     root=session.workspace.root, sandbox=session.workspace.sandbox,
-                    memory=memory) + extra
+                    memory=memory,
+                    remote=REMOTE_NOTE if session.remote and self.depth == 0 else "") + extra
             self.conversation = [{"role": "system", "content": content}]
             session.preface = ""      # already in the system prompt
 
@@ -640,8 +651,12 @@ class NativeBackend(Backend):
             if self._cancelled:
                 self._repair()
                 return "cancelled"
-            kind = tool_kind(tc.name)
+            if tc.name in _REMOTE_TOOLS and isinstance(tc.input, dict):
+                tc.input = _remote_fill(tc.name, tc.input, s.workspace)
+            kind = tool_kind(tc.name, tc.input)
             title = f"{tc.name} {json.dumps(tc.input)[:160]}"
+            if tc.name in _REMOTE_TOOLS:
+                title = _remote_title(tc.name, tc.input)      # plain words for the person
             s._emit(Event("tool_call", {"id": tc.id, "title": title, "kind": kind,
                                         "input": tc.input}))
             call_id = s._tool_started(kind, title, tc.input)
@@ -752,7 +767,11 @@ class Session:
         skills: bool = True,
         connectors: list | None = None,
         hooks=None,
+        remote: bool = False,
     ):
+        # Push, pull and GitHub with the person's own sign-in (kaos.harness.remote).
+        # False unless the caller says a person is in this conversation.
+        self.remote = remote
         # The person's own commands (kaos.harness.hooks). None means none:
         # benchmark arms, background runs and consensus workers pass nothing.
         self.hooks = hooks

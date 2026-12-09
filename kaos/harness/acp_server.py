@@ -178,7 +178,7 @@ class ACPServer:
             from kaos.harness.workspace import Workspace
             session = Session(self.afs, Workspace(params.get("cwd") or "."),
                               self.make_backend(), learning=self.learning,
-                              permissions=Permissions("ask"))
+                              permissions=Permissions("ask"), remote=True)
             await session.start()
             return self._open(session)
         if method == "session/load":
@@ -191,7 +191,7 @@ class ACPServer:
             cwd = params.get("cwd") or self.afs.status(sid)["config"].get("cwd") or "."
             session = Session(self.afs, Workspace(cwd), self.make_backend(),
                               learning=self.learning, permissions=Permissions("ask"),
-                              session_id=sid)
+                              session_id=sid, remote=True)
             await session.start()
             opened = self._open(session)
             for m in session.transcript:

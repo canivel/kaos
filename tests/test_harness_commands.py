@@ -172,3 +172,18 @@ async def test_commands_for_the_kaos_agent_say_so_under_a_vendor_agent(afs, repo
     d.session.backend.name = "acp:claude"
     await d.commands.run("/compact")
     assert "works with the KAOS agent" in d.text()
+
+
+async def test_push_pr_and_issue_hand_the_agent_one_clear_job(afs, repo):
+    d = Desk(afs, repo, [reply("pushed"), reply("opened"), reply("read it")])
+    async with d.session:
+        assert await d.commands.run("/issue") is True          # asks which one, no turn
+        assert "Which issue" in d.text() and not d.commands.is_long("/issue")
+        await d.commands.run("/push")
+        await d.commands.run("/pr Fix the login timeout")
+        await d.commands.run("/issue 42")
+    sent = [m["content"] for m in d.session.backend.conversation if m["role"] == "user"]
+    assert "default branch" in sent[0] and "ask me" in sent[0]
+    assert 'Use this title: "Fix the login timeout"' in sent[1] and "pull request URL" in sent[1]
+    assert "issue: 42" in sent[2] and "Do not push" in sent[2]
+    assert C.find("pull-request").name == "pr"

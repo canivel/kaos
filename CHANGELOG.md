@@ -24,6 +24,15 @@ coding agent" position of the v0.11 roadmap.
   `/init`, `/memory`, `/review`, `/commit`, `/export`, `/rename`, `/tasks`, `/todo`, plus
   the existing ones. They work in the terminal client, at the plain prompt, in the app's
   composer and from an editor over ACP.
+- **Git and GitHub with your own sign-in** (`kaos/harness/remote.py`). The KAOS agent can
+  push, pull, fetch and set a remote, and use GitHub through your `gh` sign-in: pull
+  requests, issues, checks, Actions. `/push`, `/pr [title]` and `/issue <number>` do the
+  common paths in one step. You approve each action; "always" saves a rule for that one
+  action, and `/permissions deny git:push main` protects a branch in every mode. KAOS never
+  reads the sign-in, and commands that print or change credentials are not available.
+- **Web search is on by default.** `harness.web_search: false` switches it off.
+- **Fix:** a deny rule now holds in `auto` mode too, and the file tools no longer write
+  `.git/hooks` or `.git/config`.
 - **Teams** (`kaos/harness/team.py`): `/swarm` (split, build in parallel copies, land,
   check, repair), `/teamwork` (milestones, each reviewed and checked) and `/boost` (a
   challenger tries to break the change), next to `/second`, `/race` and `/converge`.

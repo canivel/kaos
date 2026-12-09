@@ -31,6 +31,7 @@ import codecs
 import hashlib
 import os
 import platform
+import shlex
 import shutil
 import signal
 import subprocess
@@ -437,6 +438,13 @@ class Workspace:
 
     def write_text(self, path: str, content: str) -> int:
         p = self.resolve(path)
+        # the same two places a sandboxed command may not write: they run code
+        # or redirect git later, when the person (or git_push) uses the repository
+        for g in git_guard_paths([str(self.root)]):
+            if str(p) == g or str(p).startswith(g + os.sep):
+                raise WorkspaceError(
+                    f"{path} is git's own hooks or config. An agent does not change "
+                    "those; ask the person to.")
         p.parent.mkdir(parents=True, exist_ok=True)
         data = content.encode("utf-8")
         p.write_bytes(data)
@@ -514,15 +522,36 @@ class Workspace:
         ``pipefail`` makes a pipeline fail when any stage fails — used for
         verification, where ``pytest | tail`` must not report tail's exit 0."""
         workdir = self.resolve(cwd) if cwd else self.root
-        full_env = {**os.environ, **(env or {})}
+        return self._execute(self._wrap(command, pipefail), command, timeout, workdir,
+                             {**os.environ, **(env or {})}, self.sandbox)
+
+    def run_direct(self, argv: list[str], timeout: int = 300) -> CommandResult:
+        """Run one program with these exact arguments: no shell, no sandbox.
+
+        Only for the fixed git and GitHub calls in ``kaos.harness.remote``,
+        which need the person's own sign-in and are approved by the person
+        first. Never pass it text an agent wrote as a command line."""
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GH_PROMPT_DISABLED": "1",
+               "GH_NO_UPDATE_NOTIFIER": "1", "NO_COLOR": "1", "GIT_PAGER": "cat",
+               "GH_PAGER": "cat", "PAGER": "cat"}
+        return self._execute([str(a) for a in argv], shlex.join(str(a) for a in argv),
+                             timeout, self.root, env, "none")
+
+    def _execute(self, argv: list[str], command: str, timeout: int, workdir: Path,
+                 full_env: dict, sandbox: str) -> CommandResult:
         timed_out = interrupted = False
         # its own process group, so a timeout or interrupt() stops the whole
-        # tree (a test runner's children, a server it started), not just the shell
-        proc = subprocess.Popen(
-            self._wrap(command, pipefail), cwd=str(workdir), env=full_env,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-            errors="replace", stdin=subprocess.DEVNULL, start_new_session=True,
-        )
+        # tree (a test runner's children, a server it started), not just the shell.
+        # It also has no terminal, so nothing can stop to ask for a password.
+        try:
+            proc = subprocess.Popen(
+                argv, cwd=str(workdir), env=full_env,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                errors="replace", stdin=subprocess.DEVNULL, start_new_session=True,
+            )
+        except FileNotFoundError:
+            return CommandResult(127, f"{argv[0]}: not installed on this machine\n",
+                                 False, sandbox, False)
         with self._lock:
             self._foreground[proc] = False
         try:
@@ -542,10 +571,10 @@ class Workspace:
             out += ("" if not out or out.endswith("\n") else "\n") + "[interrupted]\n"
         elif timed_out:
             rc = 124
-        result = CommandResult(rc, out, timed_out, self.sandbox, interrupted)
+        result = CommandResult(rc, out, timed_out, sandbox, interrupted)
         self._journal("command", {
             "command": command[:2000], "returncode": rc, "timed_out": timed_out,
-            "interrupted": interrupted, "sandbox": self.sandbox, "output_chars": len(out),
+            "interrupted": interrupted, "sandbox": sandbox, "output_chars": len(out),
         })
         return result
 

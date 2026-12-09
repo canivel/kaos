@@ -44,8 +44,8 @@ def load_config(path: str | None) -> dict:
             with open(cand) as f:
                 data = yaml.safe_load(f) or {}
             data["_path"] = cand
-            if (data.get("harness") or {}).get("web_search"):
-                os.environ.setdefault("KAOS_WEB_SEARCH", "1")
+            if (data.get("harness") or {}).get("web_search") is False:
+                os.environ.setdefault("KAOS_WEB_SEARCH", "0")     # the person's opt-out
             return data
     return {}
 
@@ -369,7 +369,7 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
                               sandbox_agent=sandbox_agent, resume_session_id=resume_token),
         permissions=perms, on_event=None if as_json else printer, learning=learn,
         session_id=resume, connectors=_connectors.active(ws.root),
-        hooks=_hooks.load(config))
+        hooks=_hooks.load(config), remote=True)
     cards: list[dict] = []
     result = None
     try:

@@ -52,6 +52,32 @@ Stage only the files that belong to this work (never secrets, never unrelated \
 files), and commit with a clear message in the style of `git log`: a short \
 summary line, then why. {message}Do not push. Report the commit hash."""
 
+PUSH_PROMPT = """\
+Push this conversation's work. Check `git status` first: if there are changes \
+that belong to this work, commit them with a clear message (never secrets, never \
+unrelated files). If the current branch is the repository's default branch, stop \
+and ask me whether to push to it or to move the work to a new branch. Then push \
+the branch (git_push if you have it) and report the branch and remote."""
+
+PR_PROMPT = """\
+Open a pull request for this conversation's work. \
+1. Check `git status` and the current branch. If it is the default branch, \
+create a branch named for the work first. \
+2. Commit what belongs to this work (never secrets, never unrelated files). \
+3. Push the branch (git_push if you have it). \
+4. If a pull request for this branch already exists, report its URL and stop. \
+Otherwise open one (the github tool: pr create) against the default branch. \
+{title}The body says what changed, why, and how it was checked, in a few short \
+paragraphs or bullets written for a reviewer. \
+5. Report the pull request URL."""
+
+ISSUE_PROMPT = """\
+Work on this GitHub issue: {ref}
+Read it first, with its comments (the github tool: issue view <number> \
+--comments). Tell me in two or three sentences what it asks for and what you \
+plan to do, then do it on a new branch named for the issue. Check your work. \
+Do not push or open a pull request until I ask (/pr does both)."""
+
 GOAL_PROMPT = """\
 Keep working until this is true, then stop:
 {goal}
@@ -120,6 +146,11 @@ COMMANDS: list[Command] = [
     Command("memory", "", "the instruction files and lessons this conversation uses", "Work"),
     Command("review", "[agent] [focus]", "review the uncommitted changes", "Work", long=True),
     Command("commit", "[message]", "commit this conversation's work (no push)", "Work",
+            long=True),
+    Command("push", "", "commit what is left and push this branch", "Work", long=True),
+    Command("pr", "[title]", "push this branch and open a pull request on GitHub", "Work",
+            ("pull-request",), long=True),
+    Command("issue", "<number or URL>", "read a GitHub issue and work on it", "Work",
             long=True),
     Command("tasks", "", "background commands the agent started", "Work", ("bashes", "ps")),
     Command("todo", "", "the agent's task list", "Work"),
@@ -234,7 +265,7 @@ class Commands:
             return False
         if cmd.name == "goal" and arg in ("", "clear"):
             return False
-        if cmd.name in ("plan",) and not arg:
+        if cmd.name in ("plan", "issue") and not arg:
             return False
         if cmd.name == "verify" and not (arg or self.verify_cmd):
             return False
@@ -659,6 +690,29 @@ class Commands:
             return
         await self._turn(COMMIT_PROMPT.format(
             message=f'Use this message: "{arg}". ' if arg else ""))
+
+    def _needs_repo(self, what: str) -> bool:
+        if self.session.workspace.is_git_repo():
+            return False
+        self.say(f"This folder is not a git repository, so there is nothing to {what}. "
+                 "`git init` makes it one.", "warn")
+        return True
+
+    async def _push(self, arg: str) -> None:
+        if not self._needs_repo("push"):
+            await self._turn(PUSH_PROMPT)
+
+    async def _pr(self, arg: str) -> None:
+        if not self._needs_repo("open a pull request from"):
+            await self._turn(PR_PROMPT.format(
+                title=f'Use this title: "{arg}". ' if arg else ""))
+
+    async def _issue(self, arg: str) -> None:
+        if not arg:
+            self.say("Which issue? For example: /issue 42, or paste the issue's URL.", "warn")
+            return
+        if not self._needs_repo("work on an issue in"):
+            await self._turn(ISSUE_PROMPT.format(ref=arg.strip()))
 
     async def _tasks(self, arg: str) -> None:
         listing = getattr(self.session.workspace, "background", None)
