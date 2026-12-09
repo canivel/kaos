@@ -146,3 +146,102 @@ def test_healing_off_writes_no_ledger(tmp_path, monkeypatch):
 def test_retry_note():
     assert resilience.retry_note({"kind": "rate_limit", "wait": 19.6}) == \
         "the model hit its usage limit · retrying in 20s"
+
+
+# ── an order of models: the next one takes over ──────────────────────
+
+
+def _chain(tmp_path, monkeypatch, names=("a", "b", "c")):
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path))
+    models = {n: ModelConfig(name=n, provider="local",
+                             vllm_endpoint="http://localhost:1/v1", timeout=5.0) for n in names}
+    r = GEPARouter(models=models, max_retries=1, heal_budget=60.0)
+    r.order = list(names)
+    r.retry_backoff = 0.0
+    slept = []
+
+    async def fake_sleep(s):
+        slept.append(s)
+    monkeypatch.setattr("kaos.router.gepa.asyncio.sleep", fake_sleep)
+    return r, slept
+
+
+def _route(r, **config):
+    return asyncio.run(r.route("agent", [{"role": "user", "content": "hi"}], [], config))
+
+
+def test_order_uses_the_first_model_while_it_works(tmp_path, monkeypatch):
+    r, slept = _chain(tmp_path, monkeypatch)
+    for n in r.order:
+        r.clients[n] = Flaky()
+    assert _route(r).model == "a" and _route(r).model == "a"
+    assert r.clients["b"].calls == 0 and slept == []
+
+
+def test_a_limit_moves_to_the_next_model_without_waiting(tmp_path, monkeypatch):
+    r, slept = _chain(tmp_path, monkeypatch)
+    r.clients["a"] = Flaky(RuntimeError("usage limit reached, try again in 2 hours"))
+    r.clients["b"], r.clients["c"] = Flaky(), Flaky()
+    seen = []
+    r.on_retry = seen.append
+    assert _route(r).model == "b"
+    assert slept == []                                  # no waiting out the limit
+    assert seen[0]["kind"] == "switch" and seen[0]["to"] == "b"
+    assert "continuing with b" in resilience.retry_note(seen[0])
+    # The first model rests: the next call goes straight to the second.
+    assert _route(r).model == "b" and r.clients["a"].calls == 1
+    assert r.health.cooldown("a") > 3600
+
+
+def test_the_first_model_is_used_again_when_its_limit_resets(tmp_path, monkeypatch):
+    r, _ = _chain(tmp_path, monkeypatch)
+    r.clients["a"] = Flaky(RuntimeError("429 rate limit, retry after 30s"))
+    r.clients["b"], r.clients["c"] = Flaky(), Flaky()
+    assert _route(r).model == "b"
+    data = r.health._load()
+    data["a"]["cooldown_until"] = 0                     # time passes
+    r.health._save(data)
+    assert _route(r).model == "a"
+
+
+def test_a_blip_gets_one_short_retry_before_moving_on(tmp_path, monkeypatch):
+    r, slept = _chain(tmp_path, monkeypatch)
+    r.clients["a"] = Flaky(RuntimeError("529 overloaded"))
+    r.clients["b"] = Flaky()
+    assert _route(r).model == "a" and len(slept) == 1 and slept[0] < 10
+    r.clients["a"] = Flaky(RuntimeError("529 overloaded"), RuntimeError("529 overloaded"))
+    assert _route(r).model == "b"
+
+
+def test_failures_walk_the_whole_order(tmp_path, monkeypatch):
+    r, _ = _chain(tmp_path, monkeypatch)
+    r.clients["a"] = Flaky(RuntimeError("401 unauthorized"))
+    r.clients["b"] = Flaky(RuntimeError("usage limit reached"))
+    r.clients["c"] = Flaky()
+    assert _route(r).model == "c"
+
+
+def test_every_model_resting_says_when_to_come_back(tmp_path, monkeypatch):
+    r, _ = _chain(tmp_path, monkeypatch, names=("a", "b"))
+    r.heal_budget = 5.0
+    r.clients["a"] = Flaky(RuntimeError("usage limit reached, retry after 600s"))
+    r.clients["b"] = Flaky(RuntimeError("usage limit reached, retry after 900s"))
+    with pytest.raises(ModelCallError) as e:
+        _route(r)
+    assert e.value.kind == "rate_limit"
+    # Both are resting. One real attempt is made on the first choice: a rest
+    # is an estimate and must never lock a person out on a guess.
+    r.clients["a"], r.clients["b"] = Flaky(RuntimeError("usage limit reached")), Flaky()
+    with pytest.raises(ModelCallError) as e:
+        _route(r)
+    assert "resting" in str(e.value) and e.value.kind == "rate_limit"
+    assert r.clients["b"].calls == 0
+    assert _route(r).model == "a"                       # the limit had reset early
+    assert r.health.cooldown("a") == 0
+
+
+def test_a_chosen_model_still_falls_back_along_the_order(tmp_path, monkeypatch):
+    r, _ = _chain(tmp_path, monkeypatch)
+    r.clients["c"] = Flaky(RuntimeError("usage limit reached"))
+    r.clients["a"], r.clients["b"] = Flaky(), Flaky()
+    assert _route(r, force_model="c").model == "a"

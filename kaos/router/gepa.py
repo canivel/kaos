@@ -25,6 +25,11 @@ from kaos.router.vllm_client import VLLMClient
 
 # Seconds a call may wait out a limit / overload / network blip by default.
 DEFAULT_HEAL_BUDGET = 300.0
+# With an order of models: the longest wait worth taking before moving to the
+# next model, and how long a model rests when its failure did not say.
+QUICK_WAIT = 10.0
+LIMIT_REST = 300.0
+BLIP_REST = 60.0
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +108,10 @@ class GEPARouter:
         # Called with a dict when the router waits and retries, so a client
         # can show "model is rate-limited, retrying in 20s".
         self.on_retry = None
+        # The person's order of models (kaos.harness.models). The first is
+        # used for every call; the next takes over while an earlier one is
+        # limited or failing. Empty means classify-and-route as before.
+        self.order: list[str] = []
         self.fallback_model = fallback_model or next(iter(models))
         self.max_retries = max_retries
         self.context_compression = context_compression
@@ -233,6 +242,9 @@ class GEPARouter:
 
         if force_model and force_model in self.models:
             model_name = force_model
+        elif self.order:
+            # One model per conversation unless it fails: no classifier call.
+            model_name = self.order[0]
         else:
             task_desc = ""
             for msg in reversed(messages):
@@ -314,14 +326,21 @@ class GEPARouter:
         - Retries of the same client back off exponentially.
         """
         candidates = [model_name]
-        if self.fallback_model and self.fallback_model != model_name \
+        for name in self.order:
+            if name not in candidates and name in self.clients:
+                candidates.append(name)
+        if not self.order and self.fallback_model and self.fallback_model != model_name \
                 and self.fallback_model in self.clients:
             candidates.append(self.fallback_model)
 
         last_error: Exception | None = None
         failed_name = model_name
         waited = 0.0                      # seconds this call spent healing
+        cooling: dict[str, float] = {}
         for idx, cand in enumerate(candidates):
+            has_next = idx < len(candidates) - 1
+            # With an order, the next model is better than a long wait.
+            chained = bool(self.order) and has_next
             cand_client = client if cand == model_name else self.clients[cand]
             cand_cfg = self.models.get(cand)
             actual_model = cand_cfg.model_id if cand_cfg and cand_cfg.model_id else cand
@@ -332,8 +351,13 @@ class GEPARouter:
             # Another session may already have found this model limited.
             cool = self.health.cooldown(cand) if self.heal_budget else 0.0
             if cool > 0:
+                cooling[cand] = cool
+                if self.order and cool > QUICK_WAIT:
+                    if has_next:
+                        self._switch(cand, candidates[idx + 1], "cooldown")
+                    continue
                 if waited + cool > self.heal_budget:
-                    if idx < len(candidates) - 1:
+                    if has_next:
                         continue          # the fallback may be free
                 else:
                     self._notify(cand, "cooldown", cool, 0)
@@ -360,7 +384,9 @@ class GEPARouter:
                         self.health.healed(cand, healing_kind, waited)
                         logger.info("%s recovered after %.0fs (%s)",
                                     cand, waited, healing_kind)
-                    return self._parse_response(response)
+                    parsed = self._parse_response(response)
+                    parsed.model = cand      # which model actually answered
+                    return parsed
                 except (ProposerStalled, TimeoutError):
                     # Taxonomy the caller depends on — propagate untouched.
                     # (asyncio.TimeoutError IS TimeoutError on 3.11+, so the
@@ -385,6 +411,27 @@ class GEPARouter:
                         break
                     # Heal: wait out a limit / overload / network blip without
                     # spending a normal retry, while the budget lasts.
+                    if failure.healable and chained:
+                        # A limit means "use the next one"; a blip gets one
+                        # short retry first. Either way other sessions learn
+                        # to skip this model for a while.
+                        wait = self.health.next_wait(cand, failure, heal_step) \
+                            if self.heal_budget else 0.0
+                        if failure.kind != "rate_limit" and heal_step == 0 \
+                                and 0 < wait <= QUICK_WAIT:
+                            self.health.failed(cand, failure, wait=wait)
+                            self._notify(cand, failure.kind, wait, 1)
+                            await asyncio.sleep(wait)
+                            waited += wait
+                            heal_step += 1
+                            healing_kind = failure.kind
+                            continue
+                        rest = failure.retry_after or (
+                            LIMIT_REST if failure.kind == "rate_limit" else BLIP_REST)
+                        self.health.failed(cand, failure, wait=rest)
+                        cooling[cand] = rest
+                        self._switch(cand, candidates[idx + 1], failure.kind)
+                        break
                     if failure.healable and self.heal_budget:
                         wait = self.health.next_wait(cand, failure, heal_step)
                         if waited + wait <= self.heal_budget:
@@ -406,6 +453,35 @@ class GEPARouter:
                             min(self.retry_backoff * (2 ** (attempt - 1)), 8.0)
                         )
 
+        if last_error is None and cooling:
+            # Every model is resting and none was called. A rest is an
+            # estimate, so make one real attempt on the first choice rather
+            # than refuse on a guess.
+            first = candidates[0]
+            cfg = self.models.get(first)
+            try:
+                response = await asyncio.wait_for(
+                    self.clients[first].chat(
+                        model=cfg.model_id if cfg and cfg.model_id else first,
+                        messages=messages,
+                        temperature=config.get("temperature", 0.1),
+                        max_tokens=config.get("max_tokens", 4096),
+                        tools=tools or None, tool_choice="auto" if tools else None),
+                    timeout=(cfg.timeout if cfg else 300.0) + self.wall_margin)
+            except (ProposerStalled, TimeoutError):
+                raise
+            except Exception as e:  # noqa: BLE001
+                soonest = min(cooling.values())
+                raise ModelCallError(
+                    "Every model in your order is resting after a limit or a failure "
+                    f"({' '.join(str(e).split())[:200]}). The next one is free in about "
+                    f"{max(1, round(soonest / 60))} min. `kaos models` shows the order.",
+                    kind=classify(e).kind, model=first, retry_after=soonest,
+                    waited=waited) from e
+            self.health.healed(first, "rate_limit", 0.0)
+            parsed = self._parse_response(response)
+            parsed.model = first
+            return parsed
         # Build an actionable error message
         failure = classify(last_error) if last_error else Failure("unknown")
         if last_error is not None and self._is_auth_error(last_error):
@@ -430,6 +506,16 @@ class GEPARouter:
             kind=failure.kind, model=failed_name,
             retry_after=failure.retry_after, waited=waited,
         )
+
+    def _switch(self, model: str, to: str, why: str) -> None:
+        logger.warning("%s: %s — continuing with %s", model, why, to)
+        if self.on_retry is None:
+            return
+        try:
+            self.on_retry({"model": model, "kind": "switch", "to": to, "why": why,
+                           "wait": 0, "retry": 0})
+        except Exception:  # noqa: BLE001 — a UI callback must not fail the call
+            pass
 
     def _notify(self, model: str, kind: str, wait: float, step: int) -> None:
         logger.warning("%s: %s — waiting %.0fs before retry %d", model, kind, wait, step)
@@ -488,6 +574,9 @@ class GEPARouter:
                 "completion_tokens": out,
                 "total_tokens": tot,
             }
+            cost = getattr(u, "cost_usd", None)
+            if cost is not None:
+                usage["cost_usd"] = cost
 
         return ModelResponse(
             content=message.content or "",

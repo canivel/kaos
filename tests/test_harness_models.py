@@ -154,3 +154,47 @@ def test_the_nested_claude_gets_no_tools_of_its_own(tmp_path, monkeypatch, help_
     assert args[:len(expected)] == expected
     if expected == ["--disallowedTools"]:
         assert "Bash" in args[1] and "Edit" in args[1] and "Write" in args[1]
+
+
+# ── the person's order ───────────────────────────────────────────────
+
+
+@pytest.fixture
+def three(bare, monkeypatch, tmp_path):
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path))
+    monkeypatch.setattr(models, "_claude_cli", lambda: "/usr/bin/claude")
+    monkeypatch.setattr(models, "_codex_ready", lambda: True)
+    monkeypatch.setattr(models, "_codex_models", lambda: [
+        {"id": "gpt-x", "label": "GPT X", "note": ""}])
+    monkeypatch.setattr(models, "_codex_default", lambda: "gpt-x")
+    return tmp_path
+
+
+def test_default_order_is_one_model_per_sign_in(three):
+    assert models.order({}) == ["claude:claude-sonnet-5-5", "codex:gpt-x"]
+    assert models.needs_choice({}) is True
+    assert models.router_for({}).order == ["claude:claude-sonnet-5-5", "codex:gpt-x"]
+
+
+def test_saved_order_is_used_and_validated(three):
+    assert models.set_order(["codex:gpt-x", "claude:haiku", "codex:gpt-x"]) \
+        == ["codex:gpt-x", "claude:claude-haiku-5-5"]
+    assert models.needs_choice({}) is False
+    assert models.order({}) == ["codex:gpt-x", "claude:claude-haiku-5-5"]
+    router = models.router_for({})
+    assert router.order[0] == "codex:gpt-x"
+    picked = models.choices({})
+    assert picked["chosen"] and picked["order"] == router.order
+    assert {m["name"]: m["position"] for m in picked["models"]}["claude:claude-haiku-5-5"] == 2
+    with pytest.raises(ValueError, match="not a model available"):
+        models.set_order(["gemini:pro"])
+    with pytest.raises(ValueError, match="at least one"):
+        models.set_order([])
+    assert (three / "models.json").read_text().count("codex:gpt-x") == 1
+
+
+def test_a_model_that_went_away_drops_out_of_the_order(three, monkeypatch):
+    models.set_order(["codex:gpt-x", "claude:claude-opus-5-5"])
+    monkeypatch.setattr(models, "_codex_ready", lambda: False)
+    assert models.order({}) == ["claude:claude-opus-5-5"]
+    assert models.label("claude:claude-opus-5-5") == "Opus 5.5"
