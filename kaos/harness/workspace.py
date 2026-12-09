@@ -10,6 +10,11 @@ Workspace fixes that by making one real directory the single source of truth:
   temp dirs) via ``sandbox-exec`` on macOS or ``bwrap`` on Linux. When neither
   is usable the sandbox mode degrades to ``none`` and says so — it never
   claims a sandbox it does not have (``strict=True`` refuses to run instead).
+  Inside the sandbox the repository's ``.git/hooks`` and ``.git/config`` stay
+  read-only (they would run code later, outside it) and credentials
+  (``~/.ssh``, ``~/.aws``, ``~/.gnupg``, ``~/.config/gh``, ``~/.netrc``, saved
+  connector sign-ins) cannot be read. Background commands get the same rules
+  and are stopped by ``Workspace.close()``.
 - **Journal mirror.** File writes are mirrored into the agent's KAOS VFS and
   every command lands in the event journal, so the SQLite file stays the
   audit trail.
@@ -129,6 +134,43 @@ def detect_sandbox() -> str:
     return "none"
 
 
+def _real(paths) -> list[str]:
+    seen, out = set(), []
+    for p in paths:
+        for cand in (os.path.abspath(str(p)), os.path.realpath(str(p))):
+            if cand not in seen:
+                seen.add(cand)
+                out.append(cand)
+    return out
+
+
+def secret_paths() -> list[str]:
+    """Credentials a sandboxed command may not read: SSH, AWS and GnuPG keys,
+    the GitHub CLI's token, ``.netrc`` and saved connector sign-ins."""
+    home = Path.home()
+    paths = [home / ".ssh", home / ".aws", home / ".gnupg", home / ".config" / "gh",
+             home / ".netrc", home / ".kaos" / "connector_auth"]
+    if os.environ.get("KAOS_HOME"):
+        paths.append(Path(os.environ["KAOS_HOME"]) / "connector_auth")
+    return _real(paths)
+
+
+def git_guard_paths(writable: list[str]) -> list[str]:
+    """Inside the writable paths, what stays read-only: a repository's hooks
+    and its config. Both run code or redirect git *later*, outside the
+    sandbox, when the person next uses the repository. Ordinary git work
+    (add, commit, branch, stash) writes neither."""
+    out: list[str] = []
+    for p in writable:
+        base = Path(p)
+        git_dirs = [base / ".git"]
+        if base.name == ".git" or ((base / "HEAD").is_file() and (base / "objects").is_dir()):
+            git_dirs.append(base)          # the path is itself a git directory
+        for g in git_dirs:
+            out += [str(g / "hooks"), str(g / "config"), str(g / "config.worktree")]
+    return _real(out)
+
+
 def _seatbelt_profile(writable: list[str], network: bool) -> str:
     def q(p: str) -> str:
         return p.replace("\\", "\\\\").replace('"', '\\"')
@@ -141,9 +183,35 @@ def _seatbelt_profile(writable: list[str], network: bool) -> str:
         '(literal "/dev/urandom") (literal "/dev/tty") (subpath "/dev/fd") '
         '(regex #"^/dev/ttys[0-9]+$") (literal "/dev/ptmx"))'
     )
+    # later rules win: these hold even inside a writable path
+    guard = " ".join(f'(subpath "{q(p)}")' for p in git_guard_paths(writable))
+    if guard:
+        rules.append(f"(deny file-write* {guard})")
+    secrets = " ".join(f'(subpath "{q(p)}")' for p in secret_paths())
+    if secrets:
+        rules.append(f"(deny file-read* file-write* {secrets})")
     if not network:
         rules.append("(deny network*)")
     return "\n".join(rules)
+
+
+def _bwrap_args(writable: list[str], network: bool) -> list[str]:
+    args = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
+    for p in writable:
+        if os.path.exists(p):
+            args += ["--bind", p, p]
+    # later mounts win: these hold even inside a writable path
+    for p in git_guard_paths(writable):
+        if os.path.exists(p):
+            args += ["--ro-bind", p, p]
+    for p in secret_paths():
+        if os.path.isdir(p):
+            args += ["--tmpfs", p]                    # an empty directory in its place
+        elif os.path.exists(p):
+            args += ["--ro-bind", "/dev/null", p]     # an empty file in its place
+    if not network:
+        args.append("--unshare-net")
+    return args
 
 
 class Workspace:
@@ -275,13 +343,16 @@ class Workspace:
             return ["sandbox-exec", "-p",
                     _seatbelt_profile(self._writable_paths(), self.network), *shell]
         if self.sandbox == "bwrap":
-            args = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
-            for p in self._writable_paths():
-                if os.path.exists(p):
-                    args += ["--bind", p, p]
-            if not self.network:
-                args.append("--unshare-net")
-            return [*args, "--chdir", str(self.root), *shell]
+            writable = self._writable_paths()
+            # a mount can only protect what exists, so make sure the hooks
+            # directory does (git creates it empty on init anyway)
+            for p in git_guard_paths(writable):
+                if p.endswith(os.sep + "hooks") and os.path.isdir(os.path.dirname(p)):
+                    try:
+                        os.makedirs(p, exist_ok=True)
+                    except OSError:
+                        pass
+            return [*_bwrap_args(writable, self.network), "--chdir", str(self.root), *shell]
         return shell
 
     def run(self, command: str, timeout: int = 120, cwd: str | None = None,
