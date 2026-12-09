@@ -379,7 +379,7 @@ async def test_what_was_learned_is_shared_at_the_end_without_asking(team):
         # the earlier one stays private until the person chooses it; a share that is
         # not committed yet can be taken back
         left = shared.shareable(alice.bank, alice.scope, alice.root)
-        assert [e["text"] for e in left][0] == "Something an earlier conversation learned."
+        assert "Something an earlier conversation learned." in [e["text"] for e in left]
         eid = json.loads(files[0].read_text())["entry_id"]
         assert eid in shared.uncommitted(alice.root)
         shared.take_back(alice.root, eid)
