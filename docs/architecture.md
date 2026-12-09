@@ -364,7 +364,7 @@ The `ToolRegistry` (`kaos/ccr/tools.py`) manages built-in and custom tools:
 | `fs_mkdir` | Create a directory |
 | `state_get` | Read a KV state value |
 | `state_set` | Write a KV state value |
-| `shell_exec` | Execute a shell command (with timeout) |
+| `shell_exec` | Execute a shell command on the host with a timeout. OS-sandboxed (writes confined to the working directory and temp dirs) when `sandbox-exec` (macOS) or `bwrap` (Linux) works; otherwise a plain shell, and the tool description says so. `KAOS_SHELL_SANDBOX=none` turns the sandbox off, `strict` refuses to run without one. |
 
 Tools with names prefixed by `fs_` or `state_` automatically have `agent_id` injected, ensuring they operate on the correct agent's namespace.
 

@@ -108,6 +108,7 @@ class ClaudeCodeRunner:
         self.timeout_seconds = timeout_seconds
         self.max_parallel_agents = max_parallel_agents
         self.max_tool_iterations = max_tool_iterations
+        self.pause_poll_seconds = 1.0  # how often a paused agent checks back
         self._active_agents: dict[str, asyncio.Task] = {}
         self._semaphore = asyncio.Semaphore(max_parallel_agents)
 
@@ -163,24 +164,33 @@ class ClaudeCodeRunner:
         self.afs.set_state(agent_id, "task", task)
 
         start_time = time.time()
+        paused_seconds = 0.0  # time spent paused does not count as running
         usage_tracker = UsageTracker()
 
         try:
             for iteration in range(self.max_iterations):
-                # Check timeout
-                elapsed = time.time() - start_time
+                # Wait here while paused. A pause is not a step: it used to
+                # `continue` the loop, spending one of max_iterations per
+                # second, so an agent paused for ~100s failed with "Max
+                # iterations reached" without doing anything.
+                current_status = self.afs.status(agent_id)["status"]
+                if current_status == "paused":
+                    logger.info("Agent %s is paused, waiting...", agent_id)
+                    pause_started = time.time()
+                    while current_status == "paused":
+                        await asyncio.sleep(self.pause_poll_seconds)
+                        current_status = self.afs.status(agent_id)["status"]
+                    paused_seconds += time.time() - pause_started
+                    logger.info("Agent %s resumed (%s)", agent_id, current_status)
+
+                # Check timeout (running time only)
+                elapsed = time.time() - start_time - paused_seconds
                 if elapsed > self.timeout_seconds:
                     self.afs.fail(agent_id, error="Execution timeout")
                     raise TimeoutError(
                         f"Agent {agent_id} timed out after {elapsed:.0f}s"
                     )
 
-                # Check if paused
-                current_status = self.afs.status(agent_id)["status"]
-                if current_status == "paused":
-                    logger.info("Agent %s is paused, waiting...", agent_id)
-                    await asyncio.sleep(1)
-                    continue
                 if current_status == "killed":
                     logger.info("Agent %s was killed", agent_id)
                     return "Agent was killed"
