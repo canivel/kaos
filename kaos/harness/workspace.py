@@ -390,6 +390,49 @@ class Workspace:
         self._shadow("update-ref", "HEAD", snapshot)
         self._journal("snapshot_restore", {"snapshot": snapshot})
 
+    def has_snapshot(self, snapshot: str | None) -> bool:
+        """True when ``snapshot`` is a snapshot this workspace still holds."""
+        if not snapshot or not (self._shadow_dir / "HEAD").exists():
+            return False
+        return self._shadow("cat-file", "-e", f"{snapshot}^{{commit}}",
+                            check=False).returncode == 0
+
+    def _checkout_snapshot(self, snapshot: str, dest: Path,
+                           paths: list[str] | None = None) -> None:
+        """Write a snapshot's files (all, or just ``paths``) into ``dest``
+        through a throwaway index, so the shadow repository's own index and
+        HEAD are not touched."""
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**os.environ, **_SNAPSHOT_ENV, "GIT_DIR": str(self._shadow_dir),
+                   "GIT_WORK_TREE": str(dest), "GIT_INDEX_FILE": os.path.join(tmp, "index")}
+            for args in (["read-tree", snapshot],
+                         ["checkout-index", "-f", *(["--", *paths] if paths else ["-a"])]):
+                r = subprocess.run(["git", *args], cwd=str(dest), env=env,
+                                   capture_output=True, text=True, timeout=120)
+                if r.returncode != 0:
+                    raise WorkspaceError(
+                        f"snapshot git {args[0]} failed: {r.stderr.strip()}")
+
+    def restore_paths(self, snapshot: str, paths: list[str]) -> list[str]:
+        """Put only ``paths`` back to how they were in ``snapshot`` (a file
+        the snapshot does not have is removed). Everything else in the tree is
+        left exactly as it is. Returns the paths that were put back."""
+        self._ensure_shadow()
+        rels = sorted({self.rel(p) for p in paths})
+        if not rels:
+            return []
+        self.snapshot("pre-restore")           # the undo is itself undoable
+        known = set(self._shadow("ls-tree", "-r", "--name-only", "-z", snapshot,
+                                 "--", *rels).stdout.split("\0"))
+        keep = [r for r in rels if r in known]
+        if keep:
+            self._checkout_snapshot(snapshot, self.root, keep)
+        for r in rels:
+            if r not in known:
+                (self.root / r).unlink(missing_ok=True)
+        self._journal("snapshot_restore", {"snapshot": snapshot, "paths": rels})
+        return rels
+
     def apply_patch(self, patch: str) -> None:
         """Apply a unified diff produced by ``diff`` to this workspace."""
         if not patch.strip():
@@ -408,13 +451,19 @@ class Workspace:
                            capture_output=True, text=True, timeout=10)
         return r.returncode == 0 and r.stdout.strip() == "true"
 
-    def worktree(self, name: str) -> "Workspace":
+    def worktree(self, name: str, snapshot: str | None = None) -> "Workspace":
         """Create an isolated copy of this workspace for one candidate.
 
         In a git repo this is a detached ``git worktree`` seeded with the
         *current* working-tree state (including uncommitted changes). Outside
         git it is a plain directory copy.
+
+        With ``snapshot`` the copy holds the files exactly as that snapshot
+        recorded them instead — the state *before* a turn, for a replay that
+        must not start from a tree that already contains the answer.
         """
+        if snapshot is not None and not self.has_snapshot(snapshot):
+            raise WorkspaceError(f"no such snapshot in this workspace: {snapshot}")
         base = _kaos_home() / "worktrees" / hashlib.sha256(
             str(self.root).encode()).hexdigest()[:16]
         base.mkdir(parents=True, exist_ok=True)
@@ -427,6 +476,17 @@ class Workspace:
                 capture_output=True, text=True, timeout=120)
             if r.returncode != 0:
                 raise WorkspaceError(f"git worktree add failed: {r.stderr.strip()}")
+        if snapshot is not None:
+            dest.mkdir(parents=True, exist_ok=True)
+            for child in dest.iterdir():       # keep only the checkout's .git link
+                if child.name == ".git":
+                    continue
+                if child.is_dir() and not child.is_symlink():
+                    shutil.rmtree(child)
+                else:
+                    child.unlink()
+            self._checkout_snapshot(snapshot, dest)
+        elif self.is_git_repo():
             # carry over uncommitted work so every candidate starts from what
             # the user actually has on disk
             diff = subprocess.run(["git", "-C", str(self.root), "diff", "HEAD", "--binary"],

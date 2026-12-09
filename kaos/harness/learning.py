@@ -334,6 +334,40 @@ def store_reflection(bank: MemoryBank, scope: str, session_id: str, reflection: 
     return cards
 
 
+_READ_KINDS = ("read", "search", "think", "fetch")
+_PATH_KEYS = ("path", "file_path", "filePath", "abs_path", "notebook_path")
+
+
+def _tool_mark(session: "Session") -> int:
+    row = session.afs.conn.execute(
+        "SELECT COALESCE(MAX(rowid), 0) FROM tool_calls WHERE agent_id = ?",
+        (session.agent_id,)).fetchone()
+    return int(row[0] or 0)
+
+
+def _written_since(session: "Session", mark: int) -> list[str]:
+    """Workspace paths the session's own tool calls named for a write since
+    ``mark`` — the only changes that can be attributed to the agent."""
+    out: list[str] = []
+    for kind, raw in session.afs.conn.execute(
+            "SELECT tool_name, input FROM tool_calls WHERE agent_id = ? AND rowid > ?",
+            (session.agent_id, mark)).fetchall():
+        if kind in _READ_KINDS:
+            continue
+        try:
+            data = json.loads(raw or "{}")
+        except json.JSONDecodeError:
+            continue
+        for key in _PATH_KEYS:
+            value = data.get(key) if isinstance(data, dict) else None
+            if isinstance(value, str) and value:
+                try:
+                    out.append(session.workspace.rel(value))
+                except Exception:  # noqa: BLE001 — outside the workspace: not ours to restore
+                    pass
+    return out
+
+
 async def reflect(session: "Session", auto_accept: bool = False,
                   max_lessons: int = MAX_LESSONS, bar: str = DEFAULT_BAR,
                   procedures: int = 0) -> list[dict]:
@@ -346,6 +380,7 @@ async def reflect(session: "Session", auto_accept: bool = False,
     report, cited = diagnostic_report(session)
     saved = session.permissions
     session.permissions = Permissions("readonly")
+    mark = _tool_mark(session)
     try:
         result = await session.prompt(
             REFLECTION_PROMPT.format(
@@ -357,12 +392,22 @@ async def reflect(session: "Session", auto_accept: bool = False,
         return []
     finally:
         session.permissions = saved
-    # a reflection that touched files broke its contract — discard it
+    # Files changed during a step that must not change any. Who changed them
+    # cannot be told from the tree: the person may have kept working. So the
+    # reflection is refused (nothing is learned from it), only the files this
+    # session's own tool calls wrote are put back, and the rest is left
+    # exactly as it is and journaled. The whole tree is never rolled back
+    # here: that would also undo the person's edits.
     if result.changed_files:
+        restored: list[str] = []
         try:
-            session.workspace.restore(result.snapshot)
+            mine = sorted(set(_written_since(session, mark)) & set(result.changed_files))
+            restored = session.workspace.restore_paths(result.snapshot, mine)
         except Exception:  # noqa: BLE001
             pass
+        session._journal("reflection_discarded", {
+            "snapshot": result.snapshot, "restored": restored,
+            "left": [f for f in result.changed_files if f not in restored][:50]})
         return []
     reflection = parse_reflection(result.text)
     if not reflection:
@@ -390,6 +435,7 @@ async def measure_credit(
     *,
     trials: int = 1,
     on_progress: Callable[[str], None] | None = None,
+    snapshot: str | None = None,
 ) -> dict:
     """Leave-one-out credit for one bank entry.
 
@@ -397,6 +443,13 @@ async def measure_credit(
     preface and ``trials`` times with the bank replayed *without* the entry,
     scores each by ``verify_cmd``, and records (with − without) as credit.
     A positive number means the entry helped on this task.
+
+    ``snapshot`` is the workspace snapshot the replays start from. A replay
+    of a task that was already done here must pass the snapshot taken before
+    that turn: the current tree already holds the answer, so both arms would
+    pass and the measurement would say nothing. Without it the replays start
+    from the current tree (right for a task that has not been done yet).
+    Either way each arm works in its own worktree; the real tree is not touched.
     """
     from kaos.harness.session import Permissions, Session
     bank = MemoryBank(afs._get_conn)
@@ -405,7 +458,7 @@ async def measure_credit(
         raise ValueError(f"no such entry: {entry_id}")
 
     async def arm(label: str, without: str | None, i: int) -> dict:
-        wt = workspace.worktree(f"credit-{label}-{i}-{entry_id[-6:]}")
+        wt = workspace.worktree(f"credit-{label}-{i}-{entry_id[-6:]}", snapshot=snapshot)
         try:
             session = Session(afs, wt, backend_factory(), name=f"credit-{label}",
                               permissions=Permissions("auto"), learning=False,
@@ -438,7 +491,8 @@ async def measure_credit(
     delta = (sum(w) / len(w)) - (sum(wo) / len(wo))
     bank.record_credit(entry_id, delta)
     return {"entry_id": entry_id, "delta": delta, "with_pass": sum(w),
-            "without_pass": sum(wo), "trials": trials, "runs": runs}
+            "without_pass": sum(wo), "trials": trials, "runs": runs,
+            "snapshot": snapshot}
 
 
 # ── the improvement curve ───────────────────────────────────────────
