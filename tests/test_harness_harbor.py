@@ -325,8 +325,51 @@ async def test_shell_results_say_what_to_do_next(tmp_path, monkeypatch):
     over = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path), deadline=time.time() - 1)
     assert "budget is used up" in await over.bash("echo hi")
 
-    class Slow(LocalEnv):
+    class Broken(LocalEnv):
         async def exec(self, command, cwd=None, env=None, timeout_sec=None):
             raise TimeoutError("too slow")
-    out = await H.EnvironmentTools(Slow(tmp_path)).bash("sleep 999", timeout=1)
-    assert "did not finish within 1s" in out and "nohup" in out
+    out = await H.EnvironmentTools(Broken(tmp_path)).bash("sleep 999", timeout=1)
+    assert "shell call itself failed" in out and "job-0001.log" in out
+
+
+async def test_a_slow_command_keeps_running_and_hands_back_control(tmp_path, monkeypatch):
+    """A command that outlives its wait is not killed: the model gets what it
+    wrote so far, the log to follow, and can pick up the result later."""
+    from kaos.harness import harbor_agent as H
+    monkeypatch.setattr(H, "OUTPUT_DIR", str(tmp_path / "jobs"))
+    t = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path))
+    t0 = time.time()
+    out = await t.bash("echo started; sleep 3; echo finished > done.txt; echo end; exit 7",
+                       timeout=1)
+    assert time.time() - t0 < 3
+    assert out.startswith("started") and "still running after 1s" in out
+    assert "NOT stopped" in out and "job-0001.log" in out and "job-0001.rc" in out
+    assert not (tmp_path / "done.txt").exists()
+    later = await t.bash("sleep 3; cat done.txt; cat %s/job-0001.log; cat %s/job-0001.rc"
+                         % (H.OUTPUT_DIR, H.OUTPUT_DIR), timeout=20)
+    assert later.split() == ["finished", "started", "end", "7"]
+    # a finished command: exit code, output in order, nothing left behind
+    out = await t.bash("echo one; echo two >&2; echo three; exit 3")
+    assert out == "one\ntwo\nthree\n\n[exit code 3]"
+    assert sorted(x.name for x in (tmp_path / "jobs").iterdir()) == [
+        "job-0001.log", "job-0001.pid", "job-0001.rc", "job-0001.sh"]
+    # quoting, heredocs and a fresh shell each time survive the wrapper
+    out = await t.bash("cat <<'EOF'\n$HOME \"q\" 'x' \\n\nEOF\ncd / && pwd")
+    assert out == "$HOME \"q\" 'x' \\n\n/\n"
+    assert (await t.bash("pwd")).strip() == str(tmp_path.resolve())
+    # the wait is cut to a share of what is left of the task's time
+    late = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path), deadline=time.time() + 8)
+    t0 = time.time()
+    assert "still running after" in await late.bash("sleep 30", timeout=200)
+    assert time.time() - t0 < 12
+    await t.bash("pkill -f 'sleep 30' || true")
+
+
+def test_only_the_mark_on_its_own_last_line_confirms():
+    from kaos.harness import harbor_agent as H
+    assert H.says_done("TASK COMPLETE")
+    assert H.says_done("All eight checks passed.\n\n**TASK COMPLETE**\n")
+    assert not H.says_done("The task is not complete, so I am not replying TASK COMPLETE. "
+                           "The budget is used up.")
+    assert not H.says_done("TASK COMPLETE\nexcept for the reverse primer, which is unverified")
+    assert not H.says_done("") and not H.says_done(None)

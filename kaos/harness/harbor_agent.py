@@ -29,6 +29,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import shlex
 import tempfile
 import time
@@ -54,9 +55,10 @@ How to work:
    gave you its answer.
 3. Each shell call is a fresh shell: `cd` and exported variables do not carry
    over. Chain with `&&`, or put longer work in a script file and run it.
-4. For anything that runs longer than a couple of minutes, start it in the
-   background with its output in a log file (`nohup cmd > /tmp/x.log 2>&1 &`)
-   and poll the log, instead of blocking until the call times out.
+4. A command that takes longer than its timeout keeps running: the result
+   names its log file. Use that time for other work and check the log, instead
+   of waiting idle or starting the same thing again. Stop a job you no longer
+   need. Before you finish, make sure nothing you still need is half-run.
 5. If a tool or package is missing, install it. If an approach fails twice,
    stop and think of several different causes before trying again; do not
    keep making small variations of the same thing.
@@ -100,6 +102,14 @@ MAX_CONTINUES = 20             # fresh stretches of work after a step limit
 MAX_STALLS = 2                 # checks in a row answered without running anything
 RESERVE = 0.06                 # share of the time budget kept back at the end
 OUTPUT_DIR = "/tmp/kaos-output"   # in the task container: full text of long outputs
+MAX_WAIT = 300                 # seconds one shell call may hold the turn; the command runs on
+
+
+def says_done(text: str | None) -> bool:
+    """True when the reply's last line is the completion mark and nothing
+    else. "I am not replying TASK COMPLETE" is not a confirmation."""
+    lines = [ln.strip(" \t*`_#>.!") for ln in (text or "").splitlines() if ln.strip()]
+    return bool(lines) and lines[-1] == DONE_MARK
 
 
 def _clip(text: str, saved: str = "") -> str:
@@ -146,7 +156,8 @@ class EnvironmentTools:
         # ``deadline``: wall-clock time (time.time()) by which the task's
         # budget ends; near it, command results say how much is left
         self.deadline = deadline
-        self._saved = 0
+        self._jobs = 0
+        self._nonce = os.urandom(4).hex()
         self._last: tuple[str, str] | None = None
         self._repeats = 0
         self._init(environment, cwd)
@@ -162,25 +173,6 @@ class EnvironmentTools:
             out += ("\n" if out and not out.endswith("\n") else "") + r.stderr
         return r.return_code, out
 
-    async def _save_full(self, text: str) -> str:
-        """Keep the whole of a long output in the container, so the model can
-        grep or tail it instead of running the command again."""
-        self._saved += 1
-        target = f"{OUTPUT_DIR}/{self._saved:04d}.txt"
-        try:
-            await self.env.exec(f"mkdir -p {OUTPUT_DIR}", cwd=self.cwd, timeout_sec=30)
-            with tempfile.NamedTemporaryFile("w", suffix=".kaos", delete=False,
-                                             encoding="utf-8", errors="replace") as f:
-                f.write(text)
-                tmp = f.name
-            try:
-                await self.env.upload_file(tmp, target)
-            finally:
-                Path(tmp).unlink(missing_ok=True)
-            return target
-        except Exception:  # noqa: BLE001 — saving is a convenience
-            return ""
-
     def _time_note(self) -> str:
         if self.deadline is None:
             return ""
@@ -193,19 +185,64 @@ class EnvironmentTools:
                     f"leave the container in a valid final state.]")
         return ""
 
+    def _job_script(self, command: str, job: str, wait: int, mark: str) -> str:
+        """One shell line that starts ``command`` detached from this call,
+        waits up to ``wait`` seconds for it, and prints what it wrote so far.
+        The last line says how it ended (an exit code, or ``running``) and how
+        much it wrote. POSIX sh only: task images do not all have bash."""
+        keep = MAX_OUT * 2
+        return (
+            f"mkdir -p {OUTPUT_DIR} && J={job} && rm -f $J.rc && "
+            f"cat > $J.sh <<'{mark}'\n{command}\n{mark}\n"
+            "S=$(command -v bash || command -v sh); R=$(command -v setsid || true)\n"
+            # its own session when setsid exists, so the whole tree can be stopped
+            "$R sh -c 'echo $$ > \"$2.pid\"; \"$1\" \"$2.sh\"; echo $? > \"$2.rc\"' "
+            "_ \"$S\" \"$J\" > $J.log 2>&1 < /dev/null &\n"
+            f"E=$(( $(date +%s) + {int(wait)} ))\n"
+            "while [ ! -s $J.rc ] && [ $(date +%s) -lt $E ]; do "
+            "sleep 0.05 2>/dev/null || sleep 1; done\n"
+            "N=$(wc -c < $J.log | tr -d ' ')\n"
+            f"if [ \"$N\" -gt {keep * 2} ]; then head -c {keep} $J.log; "
+            f"printf '\\n{mark}CUT\\n'; tail -c {keep} $J.log; else cat $J.log; fi\n"
+            f"printf '\\n{mark} %s %s\\n' \"$(cat $J.rc 2>/dev/null || echo running)\" \"$N\"\n"
+            # a finished command with little output leaves nothing behind
+            f"if [ -s $J.rc ]; then rm -f $J.sh $J.pid $J.rc; "
+            f"[ \"$N\" -le {MAX_OUT} ] && rm -f $J.log; fi; true")
+
     async def bash(self, command: str, timeout: int = 120) -> str:
-        timeout = max(1, min(int(timeout or 120), 3600))
+        """Run a command and wait for it up to ``timeout`` seconds. A command
+        that takes longer is NOT stopped: it keeps running in the container
+        with its output in a log file, and the model gets control back."""
+        wait = max(1, min(int(timeout or 120), MAX_WAIT))
         if self.deadline is not None:
-            # never block past the end of the task's own budget
-            timeout = max(5, min(timeout, int(self.deadline - time.time()) + 30))
+            # never sit on one command for more than a quarter of what is left
+            left = self.deadline - time.time()
+            wait = max(5, min(wait, int(max(left, 0) / 4) + 5))
+        self._jobs += 1
+        job = f"{OUTPUT_DIR}/job-{self._jobs:04d}"
+        mark = f"KAOS_{self._nonce}_{self._jobs}"
         try:
-            rc, out = await self._sh(command, timeout)
-        except Exception as e:  # noqa: BLE001 — a timeout is information for the model
-            return (f"[the command did not finish within {timeout}s and was stopped "
-                    f"({type(e).__name__}). If it needs longer, start it in the background "
-                    f"with its output in a log file (nohup ... > /tmp/x.log 2>&1 &) and "
-                    f"poll the log; or pass a larger timeout (max 3600).]" + self._time_note())
-        saved = await self._save_full(out) if len(out) > MAX_OUT else ""
+            rc, raw = await self._sh(self._job_script(command, job, wait, mark), wait + 60)
+        except Exception as e:  # noqa: BLE001 — a failure to run is information for the model
+            return (f"[the shell call itself failed after {wait}s ({type(e).__name__}). "
+                    f"If the command was started, its output is in {job}.log.]"
+                    + self._time_note())
+        head, sep, tail = raw.rpartition(f"\n{mark} ")
+        if not sep:                        # the shell line did not run to its end
+            return (_clip(raw) or "[no output]") + f"\n[exit code {rc}]" + self._time_note()
+        state, _, size = tail.strip().partition(" ")
+        out = head.replace(f"\n{mark}CUT\n", "\n… [cut] …\n")
+        big = size.isdigit() and int(size) > MAX_OUT
+        if state == "running":
+            shown = _clip(out, f"{job}.log")
+            return ((shown + "\n" if shown else "")
+                    + f"[still running after {wait}s; it was NOT stopped. Its output goes on "
+                      f"in {job}.log, and {job}.rc will hold the exit code when it ends. "
+                      f"Do other work, or check with: tail -n 40 {job}.log; cat {job}.rc. "
+                      f"To stop it: kill -- -$(cat {job}.pid) 2>/dev/null || "
+                      f"kill $(cat {job}.pid)]" + self._time_note())
+        rc = int(state) if state.lstrip("-").isdigit() else rc
+        saved = f"{job}.log" if big else ""
         shown = _clip(out, saved)
         if rc != 0:
             shown += f"\n[exit code {rc}]"
@@ -302,11 +339,13 @@ class EnvironmentTools:
             "combined stdout/stderr plus the exit code when non-zero. Every call is a "
             "fresh shell: cd and exported variables do not carry over, so chain with && "
             "or run a script. Long output is cut in the middle and the full text saved "
-            "to a file named in the result. A command that outlives its timeout is "
-            "stopped: run long work in the background with a log file and poll it.",
+            "to a file named in the result. A command that takes longer than the "
+            "timeout is not stopped: it keeps running, the result names its log file "
+            "and how to check on it or stop it, and you can do other work meanwhile.",
             p(command={"type": "string"},
-              timeout={"type": "integer", "description": "Seconds (default 120, max 3600)"}),
-            ["command"], self.bash, timeout=3700)
+              timeout={"type": "integer",
+                       "description": f"Seconds to wait for it (default 120, max {MAX_WAIT})"}),
+            ["command"], self.bash, timeout=MAX_WAIT + 120)
         add("read_file", "Read a text file with line numbers.",
             p(path={"type": "string"}, offset={"type": "integer"}, limit={"type": "integer"}),
             ["path"], self.read_file)
@@ -582,7 +621,8 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
             result = await session.prompt(CHECK_PROMPT.format(time=time_line()))
             stop, text = result.stop_reason, result.text or text
             worked = session.tool_calls - before
-            if result.stop_reason == "end_turn" and DONE_MARK in (result.text or ""):
+            if (result.stop_reason == "end_turn" and says_done(result.text)
+                    and (worked or checks > 1)):
                 confirmed = True
                 break                      # checked again and found nothing left to do
             stalls = stalls + 1 if worked == 0 else 0
