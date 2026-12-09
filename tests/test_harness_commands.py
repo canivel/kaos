@@ -104,7 +104,11 @@ async def test_usage_context_compact_btw_and_export(afs, repo, tmp_path):
         await d.session.prompt("hi")
         for line in ("/usage", "/context", "/compact", "/btw what did I ask?", "/export"):
             await d.commands.run(line)
-        assert C.usage_line(d.session) == "Sonnet 5.5 · 1.5k in / 30 out · $0.02"
+        # on a sign-in the status line shows no amount; with an API key it does
+        assert C.usage_line(d.session) == "Sonnet 5.5 · 1.5k in / 30 out"
+        d.session.usage_total["model"] = "claude-api"
+        assert C.usage_line(d.session) == "claude-api · 1.5k in / 30 out · $0.02"
+        d.session.usage_total["model"] = "claude:claude-sonnet-5-5"
         before = len(d.session.backend.conversation)
     text = d.text()
     assert "1 model calls · 1.5k tokens in" in text and "$0.0200" in text

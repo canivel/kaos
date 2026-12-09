@@ -197,7 +197,9 @@ def usage_line(session: Session) -> str:
         parts.append(label(t["model"]))
     if t.get("input") or t.get("output"):
         parts.append(f"{_fmt_tokens(t['input'])} in / {_fmt_tokens(t['output'])} out")
-    if t.get("cost") is not None:
+    # On a sign-in the calls count against the plan, not a bill: no amount there.
+    if t.get("cost") is not None and not str(t.get("model") or "").startswith(
+            ("claude:", "codex:", "gemini:")):
         parts.append(f"${t['cost']:.2f}")
     return " · ".join(parts)
 
