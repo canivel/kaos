@@ -47,6 +47,28 @@ coding agent" position of the v0.11 roadmap.
   vendor-agent runs are skipped where the agent process would not be sandboxed.
 - **Install**: the `ui` and `desktop` extras include the model providers; a missing package
   prints its install line; `scripts/install.sh` installs the `kaos` command for your user.
+- **KAOS over MCP knows the harness** (`kaos/harness/mcp_tools.py`): `harness_lessons`,
+  `harness_sessions`, `harness_session_show`, `harness_models`, `harness_connectors`,
+  `harness_commands`, and `harness_lesson_propose`, which only ever stores a pending
+  proposal. The server now has 66 tools.
+- **Core fixes.** `kaos export` writes only the named agent and no longer leaves a full copy
+  behind (`--force` to overwrite); `kaos import` is one transaction that is complete or
+  fails; read-only commands before `kaos init` no longer create a database; `ls /a_b` no
+  longer matches `/axb`, and `..` cannot escape an agent's root; search has no silent
+  500-file cap; a paused agent does not spend its step budget; tools no longer block
+  other agents.
+- **Core security.** The web UI (`kaos ui`) answers only its own origin, only the database
+  it was started with, and only on loopback unless `--allow-remote`. **Behaviour change:**
+  `shell_exec` runs in the workspace sandbox when one exists (`KAOS_SHELL_SANDBOX=none`
+  restores the plain shell). Meta-harness candidates run in a child process with a timeout.
+- **Core commands.** `kaos spawn`, `kaos write`, `kaos cp`, `kaos files` (try the kernel
+  without a model); `kaos gc` (dry run by default) reclaims unreferenced blobs; `kaos
+  doctor` is an offline health check; `kaos --help` is grouped. MCP: `agent_spawn` can
+  run in the background with `agent_result` to follow or resume it; `kaos serve
+  --agent-scope` limits a server to one agent and its children.
+- **Housekeeping.** Tests and lint run on every push and pull request. The numbers in the
+  docs are computed from code (`scripts/doc_facts.py`) and a test fails when they drift.
+  **Removed:** the `fuse` extra and the FUSE claims; the module never existed.
 - **`kaos app`** — the desktop app: an OpenHands-style client in a native window (macOS
   WKWebView, Windows WebView2 via the new `[desktop]` extra; browser fallback). Onboarding,
   streamed conversations with tool rows and permission cards, a Changes panel (diff, tests,

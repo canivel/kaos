@@ -112,9 +112,11 @@ def _enforce_scope(name: str, args: dict[str, Any]) -> None:
     """Refuse a call that reaches outside the server's agent scope."""
     if _scope_root is None:
         return
-    if name in _UNSCOPABLE_TOOLS or name.startswith("mh_"):
+    if name in _UNSCOPABLE_TOOLS or name.startswith(("mh_", "harness_")):
         why = _UNSCOPABLE_TOOLS.get(
-            name, "it creates and reads agents outside the scope")
+            name, "it reads sessions and memory outside the scope"
+            if name.startswith("harness_")
+            else "it creates and reads agents outside the scope")
         raise PermissionError(
             f"{name} is not available on a scoped KAOS server: {why}. "
             f"This server is limited to agent {_scope_root} and its children.")
@@ -1254,7 +1256,18 @@ def _builtin_tool_list() -> list[Tool]:
                 "required": ["a_id", "b_id"],
             },
         ),
+
+        # ── The coding harness (kaos.harness.mcp_tools) ───────────
+        *_harness_tools(),
     ]
+
+
+def _harness_tools() -> list[Tool]:
+    """Read what the harness knows (lessons, sessions, models, connectors,
+    commands) and propose a lesson, which is always stored as pending."""
+    from kaos.harness.mcp_tools import TOOLS
+    return [Tool(name=t["name"], description=t["description"],
+                 inputSchema=t["input_schema"]) for t in TOOLS]
 
 
 def mcp_tool_count() -> int:
@@ -2637,6 +2650,10 @@ async def _dispatch(name: str, args: dict[str, Any]) -> str:
         return _dispatch_experiment_show(args)
     elif name == "experiment_compare":
         return _dispatch_experiment_compare(args)
+
+    elif name.startswith("harness_"):
+        from kaos.harness import mcp_tools
+        return mcp_tools.dispatch(_afs, name, args)
 
     else:
         from kaos.plugins import get_registry

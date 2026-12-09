@@ -2,7 +2,7 @@
 
 > How to expose KAOS as an MCP server for Claude Code and other MCP-compatible clients.
 
-![MCP Server Integration — 59 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
+![MCP Server Integration — 66 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
 
 > **v0.9.1 notes (MCP surface 50 -> 58 tools):**
 > - **All eight v0.9 surfaces now MCP-callable** — two days of real use after v0.9.0 confirmed the read-side of the experiment journal is a legitimate mid-conversation need ("what mechanisms have we evaluated?"), and the eval probe + doctor surfaces compose cleanly into agent-driven research workflows. v0.9.1 wraps all eight.
@@ -33,7 +33,7 @@
 
 KAOS implements the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP), allowing Claude Code and other MCP clients to spawn agents, read/write files, create checkpoints, run SQL queries, and orchestrate parallel agent execution through natural language.
 
-The MCP server is implemented in `kaos/mcp/server.py` using the `mcp` Python package. It wraps the `Kaos` and `ClaudeCodeRunner` instances, exposing **59 tools** across the following categories: Lifecycle, VFS, State, Checkpoints, Query, Memory, Shared-Log, Skills, Dream, Failure / Critical-Step, Ideal-State, Meta-Harness, Orchestration, and (v0.9.1) Doctor / Eval / Experiment.
+The MCP server is implemented in `kaos/mcp/server.py` using the `mcp` Python package. It wraps the `Kaos` and `ClaudeCodeRunner` instances, exposing **66 tools** across the following categories: Lifecycle, VFS, State, Checkpoints, Query, Memory, Shared-Log, Skills, Dream, Failure / Critical-Step, Ideal-State, Meta-Harness, Orchestration, (v0.9.1) Doctor / Eval / Experiment, and the coding harness (`harness_*`).
 
 **Surface evolution:** v0.5 shipped 18 tools (lifecycle + VFS + meta-harness). v0.6–v0.8 grew the surface to 50 as memory, shared-log, skills, neuroplasticity, failure-taxonomy, critical-step localizer, and ISA/ISC layers landed. **v0.9.0 held the surface flat at 50** while the new CLI groups stabilized. **v0.9.1 added 8 tools** (50 → 58) — the eight commands introduced in v0.9 are now MCP-callable so agents can run probes, query the experiments journal, and smoke-test providers without shelling out. The release after 2.1.1 added `agent_result` (58 → 59) and the `background` / `resume_agent_id` options of `agent_spawn`.
 
@@ -862,6 +862,29 @@ Diff two experiment rows by field. Useful for "what changed since the last run?"
 Returns: `{"a": {"exp_id": 41, "started_at": "..."}, "b": {...}, "changes": {"verdict": ["ACCEPT", "REJECT: G1"], "arms": ["differs", "differs"]}}`.
 
 ---
+
+## Harness tools
+
+The coding harness (`docs/harness.md`) is readable over MCP, so an assistant
+connected to `kaos serve` can use what KAOS learned in your projects. Reading is
+open. The one write stores a **pending** proposal that a person accepts; nothing
+here can put a lesson into use, change the order of models, approve a connector,
+add a permission rule or set a test command. These tools are not available on a
+server limited with `--agent-scope`.
+
+| Tool | What it returns |
+| --- | --- |
+| `harness_lessons` | What KAOS learned for a project (`cwd`): lessons and facts with uses and wins. `status`: `active` (default), `pending`, `all`. `query` ranks by relevance to a task. |
+| `harness_lesson_propose` | Stores `text` as a pending lesson or fact for a project. A person accepts it with `kaos lessons accept`, in the app, or with `/accept`. |
+| `harness_sessions` | Recent coding sessions (agent, turns, tool calls, outcome) and the pass rate with and without memory. |
+| `harness_session_show` | One session's transcript, by id or the short id `kaos sessions` prints. |
+| `harness_models` | The models the KAOS agent can think with and the order a person chose. |
+| `harness_connectors` | A project's connectors: name, source, on/off, approved, signed in. Never a secret. |
+| `harness_commands` | The slash commands of the KAOS clients and what each does. |
+
+A use that pays off: tell your assistant "before you start, call
+`harness_lessons` with this folder and the task as `query`", and it begins with
+what earlier sessions in that repository learned.
 
 ## Example Conversation Flows
 

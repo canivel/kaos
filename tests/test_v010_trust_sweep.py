@@ -34,7 +34,7 @@ class TestToolCountSSOT:
     def test_surface_is_59(self):
         # Pin the current surface. Adding/removing a tool must be a deliberate
         # change to this number AND the docs below — never silent drift.
-        assert mcp_tool_count() == 59
+        assert mcp_tool_count() == 66
 
     def test_no_duplicate_tool_names(self):
         names = [t.name for t in build_tool_list()]
@@ -93,7 +93,10 @@ class TestDocConsistency:
 class TestDispatchCoverage:
     def _dispatch_names(self) -> set[str]:
         from kaos.mcp import server
-        src = inspect.getsource(server._dispatch)
+        # the harness_* tools are dispatched by their own module; its
+        # branches count the same way, so drift is still caught for both
+        from kaos.harness import mcp_tools
+        src = inspect.getsource(server._dispatch) + inspect.getsource(mcp_tools.dispatch)
         return set(re.findall(r'name == "([a-z_]+)"', src))
 
     def test_every_registered_tool_has_a_dispatch_branch(self):

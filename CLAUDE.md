@@ -1,12 +1,12 @@
 # KAOS — Kernel for Agent Orchestration & Sandboxing
 
 ## Project Overview
-KAOS is a local-first multi-agent orchestration framework (v2.0.0). Every agent gets an isolated, auditable virtual filesystem backed by a single SQLite `.db` file. No fine-tuning, no LoRA, no embeddings, no GPU requirement, no mandatory external services.
+KAOS is a local-first multi-agent orchestration framework (v2.1.1). Every agent gets an isolated, auditable virtual filesystem backed by a single SQLite `.db` file. No fine-tuning, no LoRA, no embeddings, no GPU requirement, no mandatory external services.
 
 ## Package & CLI
 - PyPI distribution: `kaos-harness` (the bare `kaos` name on PyPI is an unrelated 2016 package)
 - Import: `kaos` (`from kaos import Kaos`)
-- Base install is slim (5 deps); heavy surfaces are extras: `[router]` (httpx providers), `[mcp]` (MCP server), `[ui]` (textual TUI), `[eval]`, `[all]`. Optional-dep imports go through `kaos._extras.require` so a missing extra prints the install line.
+- Base install is slim (4 deps); heavy surfaces are extras: `[router]` (httpx providers), `[mcp]` (MCP server), `[ui]` (textual TUI), `[eval]`, `[all]`. Optional-dep imports go through `kaos._extras.require` so a missing extra prints the install line.
 - Plugins: entry-point group `kaos.plugins` (see `kaos/plugins.py`) — third-party providers, benchmarks, MCP tool packs; `kaos plugins` lists them
 - CLI command: `kaos` (all commands support `--json` for structured output)
 - Main class: `Kaos` (not AgentFS)
@@ -31,19 +31,22 @@ kaos/schema.py               → SQLite schema (v10 — additive harness tables)
 kaos/blobs.py                → Content-addressable blob store
 kaos/events.py               → Append-only event journal
 kaos/checkpoints.py          → Checkpoint/restore
-kaos/isolation.py            → Isolation tiers (logical + FUSE)
+kaos/isolation.py            → Isolation (logical only; there is no FUSE tier)
 kaos/experiments.py          → ExperimentStore — journal of probe/mh_search runs (v0.9)
 kaos/eval/harness/           → Falsifiable-eval primitive (v0.9)
   types.py / stats.py / manifest.py / judge.py / verdict.py / probe.py
 kaos/ccr/runner.py           → Agent execution loop
 kaos/ccr/tools.py            → Tool registry
-kaos/router/gepa.py          → GEPA model router (5 providers)
-kaos/router/providers.py     → 5 providers (claude_code: structured tool calls via --json-schema with KAOS's own system prompt; idle/wall timeouts)
+kaos/router/gepa.py          → GEPA model router (7 providers; an order of models with switching at a limit)
+kaos/router/providers.py     → providers (claude_code: structured tool calls via --json-schema with KAOS's own system prompt; idle/wall timeouts)
 kaos/router/agent_sdk.py     → Claude Agent SDK provider (agent_sdk)
 kaos/router/cli_models.py    → Codex CLI / Gemini CLI as plain models (codex_cli, gemini_cli)
 kaos/router/classifier.py    → LLM + heuristic classifier
 kaos/router/vllm_client.py   → Raw httpx vLLM client
-kaos/mcp/server.py           → MCP server (58 tools, v0.9.1)
+kaos/mcp/server.py           → MCP server (66 tools: core + 7 read-mostly `harness_*`; counts come from scripts/doc_facts.py)
+kaos/transfer.py             → export / import of one agent (complete or fails loudly)
+kaos/metaharness/isolated.py → candidates run in a child process with a timeout
+scripts/doc_facts.py         → computes the numbers the docs state; tests/test_doc_facts.py enforces them
 kaos/cli/main.py             → CLI (now includes doctor/eval/experiment groups)
 kaos/metaharness/worker.py   → Detached worker for background mh_search
 kaos/metaharness/search.py   → Meta-Harness loop (catches ProposerStalled, v0.9)
@@ -111,6 +114,8 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 - Slash commands (`kaos/harness/commands.py`) run only for a line a person typed. Agent output never reaches `Commands.run`.
 - `web_fetch` refuses non-public addresses and asks once per site; `web_search` is off unless a person turns it on (`harness.web_search`), because it presents as a browser to a keyless endpoint.
 - Team workers, reviewers and sub-agents are consensus-style sessions: no connectors, no hooks, and no access to the evaluator, a verify command or the memory read path.
+- KAOS's MCP server exposes the harness read-mostly (`kaos/harness/mcp_tools.py`). The one write, `harness_lesson_propose`, always stores `pending`. Do not add MCP tools that activate a lesson, change the model order, approve a connector, add a permission rule or set a verify command.
+- `shell_exec` (the core runner's tool) goes through the workspace sandbox when one exists; `KAOS_SHELL_SANDBOX=none` is the person's opt-out.
 - A benchmark arm (`skills=False`, or its own tools/system prompt) gets no project instruction files and no `task` tool; do not change that without a new lock.
 - No benchmark number is claimed until its hash-locked probe has run and the verdict is logged.
 

@@ -919,7 +919,13 @@ def studio(db, port, host, no_browser):
             webbrowser.open(url)
         threading.Thread(target=_open, daemon=True).start()
     console.print(f"[bold]RSI Studio[/bold] → {url}\n[dim]Ctrl+C to stop[/dim]")
-    run_ui(host=host, port=port, db=db_abs)
+    try:
+        run_ui(host=host, port=port, db=db_abs)
+    except ValueError as e:
+        # the UI has no login, so it only listens on this machine
+        raise click.ClickException(
+            f"{e} RSI Studio has no login: keep --host 127.0.0.1, or reach it "
+            "through an SSH tunnel.") from e
 
 
 @click.command("app")
