@@ -10,6 +10,8 @@ Workspace fixes that by making one real directory the single source of truth:
   temp dirs) via ``sandbox-exec`` on macOS or ``bwrap`` on Linux. When neither
   is usable the sandbox mode degrades to ``none`` and says so — it never
   claims a sandbox it does not have (``strict=True`` refuses to run instead).
+  Windows has neither, so there it is always ``none``; what differs on Windows
+  (the shell, ending a process tree) lives in ``kaos.harness.hostos``.
   Inside the sandbox the repository's ``.git/hooks`` and ``.git/config`` stay
   read-only (they would run code later, outside it) and credentials
   (``~/.ssh``, ``~/.aws``, ``~/.gnupg``, ``~/.config/gh``, ``~/.netrc``, saved
@@ -42,6 +44,8 @@ import weakref
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from kaos.harness import hostos
 
 if TYPE_CHECKING:
     from kaos.core import Kaos
@@ -226,18 +230,18 @@ def _bwrap_args(writable: list[str], network: bool) -> list[str]:
 
 
 def _signal_tree(proc: subprocess.Popen, sig: int) -> None:
-    """Signal a process started with ``start_new_session=True`` and everything
+    """Signal a process started with ``hostos.spawn_kwargs()`` and everything
     in its group. Only while the leader is not reaped yet: until then its pid
-    (the group id) cannot have been given to an unrelated process."""
+    (the group id) cannot have been given to an unrelated process. On Windows
+    the tree is ended with taskkill whatever the signal."""
     if proc.returncode is not None:
         return
-    try:
-        if hasattr(os, "killpg"):
-            os.killpg(proc.pid, sig)
-        else:                                  # Windows: no process groups here
-            proc.kill()
-    except (ProcessLookupError, PermissionError, OSError):
-        pass
+    force = sig == getattr(signal, "SIGKILL", 9)
+    if not hostos.signal_tree(proc.pid, force=force) and hostos.is_windows():
+        try:
+            proc.kill()                        # taskkill failed: at least the leader
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
 
 
 def _kill_tree(proc: subprocess.Popen, grace: float = 2.0, reap: bool = True) -> None:
@@ -384,7 +388,8 @@ class Workspace:
         if strict and self.sandbox == "none":
             raise WorkspaceError(
                 "strict sandboxing requested but no sandbox mechanism is "
-                "available on this machine (need sandbox-exec or bwrap)"
+                "available on this machine (need sandbox-exec or bwrap"
+                + ("; Windows has neither)" if hostos.is_windows() else ")")
             )
         self._extra_writable = [str(Path(p).resolve()) for p in (extra_writable or [])]
         self.scope = scope_key(self.root)
@@ -423,10 +428,18 @@ class Workspace:
         real = p.resolve() if p.exists() else p.parent.resolve() / p.name
         if real != self.root and self.root not in real.parents:
             raise WorkspaceError(f"path escapes the workspace: {path}")
+        if hostos.is_windows() and any(
+                hostos.odd_windows_name(part) for part in real.relative_to(self.root).parts):
+            # `config::$DATA`, `config.` and `config ` all open `config` there:
+            # a name like that would walk past every check made on names
+            raise WorkspaceError(
+                f"{path}: a name with ':' or a trailing dot or space is not used here")
         return real
 
     def rel(self, path: str | os.PathLike) -> str:
-        return str(self.resolve(path).relative_to(self.root))
+        """The path inside the workspace, with forward slashes on every system
+        (the form git and the journal use)."""
+        return self.resolve(path).relative_to(self.root).as_posix()
 
     # ── files ────────────────────────────────────────────────────────
 
@@ -441,7 +454,7 @@ class Workspace:
         # the same two places a sandboxed command may not write: they run code
         # or redirect git later, when the person (or git_push) uses the repository
         for g in git_guard_paths([str(self.root)]):
-            if str(p) == g or str(p).startswith(g + os.sep):
+            if hostos.same_or_inside(p, g):
                 raise WorkspaceError(
                     f"{path} is git's own hooks or config. An agent does not change "
                     "those; ask the person to.")
@@ -455,7 +468,7 @@ class Workspace:
         """Mirror a written file into the agent's VFS (audit + checkpoints)."""
         if self.afs is None or self.agent_id is None:
             return
-        rel = "/" + str(p.relative_to(self.root))
+        rel = "/" + p.relative_to(self.root).as_posix()
         try:
             if len(data) <= MAX_MIRROR_BYTES:
                 self.afs.write(self.agent_id, rel, data)
@@ -493,12 +506,9 @@ class Workspace:
 
     def _wrap(self, command: str, pipefail: bool = False) -> list[str]:
         # non-login shell: the command sees exactly the environment KAOS was
-        # started in (an activated venv stays activated)
-        if os.path.exists("/bin/bash"):
-            shell = ["/bin/bash", "-c",
-                     ("set -o pipefail; " if pipefail else "") + command]
-        else:
-            shell = ["/bin/sh", "-c", command]
+        # started in (an activated venv stays activated). bash here, PowerShell
+        # (or Git Bash, when the person chose it) on Windows.
+        shell = hostos.shell_argv(command, pipefail)
         if self.sandbox == "seatbelt":
             return ["sandbox-exec", "-p",
                     _seatbelt_profile(self._writable_paths(), self.network), *shell]
@@ -525,6 +535,22 @@ class Workspace:
         return self._execute(self._wrap(command, pipefail), command, timeout, workdir,
                              {**os.environ, **(env or {})}, self.sandbox)
 
+    def run_argv(self, argv: list[str], timeout: int = 120) -> CommandResult:
+        """Run one program with these arguments under the same rules as
+        ``run`` (sandboxed when there is a sandbox, journaled). For KAOS's own
+        fixed commands, where quoting for the shell would be the only reason
+        to build a line: PowerShell and bash quote differently, so where the
+        shell is PowerShell the program is started without one."""
+        argv = [str(a) for a in argv]
+        if hostos.is_powershell():
+            try:
+                real = hostos.resolve_argv(argv)
+            except hostos.UnsafeBatchArgument as e:
+                return CommandResult(126, f"{e}\n", False, self.sandbox, False)
+            return self._execute(real, shlex.join(argv), timeout, self.root,
+                                 dict(os.environ), self.sandbox)
+        return self.run(shlex.join(argv), timeout=timeout)
+
     def run_direct(self, argv: list[str], timeout: int = 300) -> CommandResult:
         """Run one program with these exact arguments: no shell, no sandbox.
 
@@ -534,7 +560,11 @@ class Workspace:
         env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GH_PROMPT_DISABLED": "1",
                "GH_NO_UPDATE_NOTIFIER": "1", "NO_COLOR": "1", "GIT_PAGER": "cat",
                "GH_PAGER": "cat", "PAGER": "cat"}
-        return self._execute([str(a) for a in argv], shlex.join(str(a) for a in argv),
+        try:
+            real = hostos.resolve_argv(argv)      # gh/git by full path on Windows
+        except hostos.UnsafeBatchArgument as e:
+            return CommandResult(126, f"{e}\n", False, "none", False)
+        return self._execute(real, shlex.join(str(a) for a in argv),
                              timeout, self.root, env, "none")
 
     def _execute(self, argv: list[str], command: str, timeout: int, workdir: Path,
@@ -547,7 +577,8 @@ class Workspace:
             proc = subprocess.Popen(
                 argv, cwd=str(workdir), env=full_env,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                errors="replace", stdin=subprocess.DEVNULL, start_new_session=True,
+                encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
+                **hostos.spawn_kwargs(),
             )
         except FileNotFoundError:
             return CommandResult(127, f"{argv[0]}: not installed on this machine\n",
@@ -620,7 +651,7 @@ class Workspace:
             proc = subprocess.Popen(
                 self._wrap(command), cwd=str(workdir), env={**os.environ, **(env or {})},
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                stdin=subprocess.DEVNULL, start_new_session=True,
+                stdin=subprocess.DEVNULL, **hostos.spawn_kwargs(),
             )
             self._background[bid] = _Background(bid, command, proc)
             if self._finalizer is None:

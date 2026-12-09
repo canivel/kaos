@@ -102,7 +102,9 @@ def _gemini_models() -> list[str]:
     if _gemini_cache is None:
         found: list[str] = []
         try:
-            out = subprocess.run(["gemini", "--list-models"], capture_output=True, text=True,
+            from kaos.harness import hostos
+            out = subprocess.run(hostos.resolve_argv(["gemini", "--list-models"]),
+                                 capture_output=True, text=True,
                                  timeout=25, stdin=subprocess.DEVNULL).stdout
             found = [m for m in re.findall(r"^([A-Za-z0-9._-]+) \(", out, flags=re.M)]
         except Exception:  # noqa: BLE001

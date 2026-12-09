@@ -26,7 +26,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from kaos.harness import shared
+from kaos.harness import hostos, shared
 
 CLAIM_REFS = "refs/kaos/claims"
 STALE_SECONDS = 3600            # a claim with no heartbeat for this long is ignored
@@ -43,7 +43,7 @@ def _git(root, *args: str, timeout: int = 30, stdin: str | None = None) -> tuple
         r = subprocess.run(
             ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout,
             input=stdin, stdin=None if stdin is not None else subprocess.DEVNULL,
-            env={**os.environ, **_ENV}, start_new_session=True)
+            env={**os.environ, **_ENV}, **hostos.spawn_kwargs())
         return r.returncode, r.stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return 1, ""

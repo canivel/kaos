@@ -623,7 +623,7 @@ class ChatApp(App[dict]):
                 out = []
             if not out:
                 root = self.workspace.root
-                out = [str(p.relative_to(root)) for p in list(root.glob("*"))
+                out = [p.relative_to(root).as_posix() for p in list(root.glob("*"))
                        + list(root.glob("*/*")) if p.is_file()]
             self._files = sorted(out)[:20000]
         return self._files

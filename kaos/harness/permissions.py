@@ -37,6 +37,8 @@ import shlex
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from kaos.harness import hostos
+
 AskFn = Callable[[dict], Awaitable[Any]]
 
 MODES = ("ask", "auto", "readonly", "plan")
@@ -67,8 +69,34 @@ _SPLIT = re.compile(r"\s*(?:&&|\|\||;|\||\n)\s*")
 # Redirects that write nothing anyone keeps: `2>&1`, `>/dev/null`.
 _HARMLESS = re.compile(r"\s*\d?>&\d|\s*[12&]?>\s*/dev/null")
 
+# PowerShell (the shell on Windows) reads more as code than bash does: `(...)`
+# and `{...}` run commands, `$x.Method()` calls one, `&` starts a program, a
+# backtick escapes. A line with any of them is never generalised or taken as
+# read-only. Its own "nowhere" redirect is `2>$null`.
+_UNSAFE_PS = re.compile(r"[`(){}$&]")
+_HARMLESS_PS = re.compile(r"\s*\d?>&\d|\s*[12*]?>\s*\$null\b", re.I)
+# What only looks, under PowerShell: cmdlets, their aliases, and a few programs.
+# Deliberately short. A name not here is not read-only.
+_READ_ONLY_PS = {
+    "get-childitem", "gci", "ls", "dir", "get-content", "gc", "cat", "type",
+    "get-location", "gl", "pwd", "get-item", "gi", "get-date", "get-command", "gcm",
+    "select-string", "sls", "select-object", "select", "sort-object", "sort",
+    "measure-object", "measure", "group-object", "group", "format-table", "ft",
+    "format-list", "fl", "out-string", "write-output", "echo", "write", "test-path",
+    "resolve-path", "rvpa", "split-path", "join-path", "compare-object", "compare", "diff",
+    "get-filehash", "get-unique", "whoami", "hostname", "findstr", "rg", "fd", "jq", "tree",
+}
 
-def _unsafe(command: str) -> bool:
+
+def _powershell(shell: str | None) -> bool:
+    return hostos.is_powershell() if shell is None else shell in ("pwsh", "powershell")
+
+
+def _unsafe(command: str, shell: str | None = None) -> bool:
+    if _powershell(shell):
+        text = _HARMLESS_PS.sub("", command)
+        return bool(_UNSAFE_SHELL.search(text)
+                    or _UNSAFE_PS.search(text.replace("&&", " ")))
     return bool(_UNSAFE_SHELL.search(_HARMLESS.sub("", command)))
 
 
@@ -76,9 +104,10 @@ def _home() -> Path:
     return Path(os.environ.get("KAOS_HOME") or Path.home() / ".kaos")
 
 
-def segments(command: str) -> list[str]:
+def segments(command: str, shell: str | None = None) -> list[str]:
     """The simple commands a shell line is made of."""
-    return [p for p in _SPLIT.split(_HARMLESS.sub("", command).strip()) if p]
+    harmless = _HARMLESS_PS if _powershell(shell) else _HARMLESS
+    return [p for p in _SPLIT.split(harmless.sub("", command).strip()) if p]
 
 
 def _words(segment: str) -> list[str]:
@@ -91,18 +120,35 @@ def _words(segment: str) -> list[str]:
     return words
 
 
-def is_readonly_command(command: str) -> bool:
+def is_readonly_command(command: str, shell: str | None = None) -> bool:
     """True when every part of a shell line only reads. Conservative: an
-    unknown program, a redirect or a substitution is not read-only."""
-    if not command.strip() or _unsafe(command):
+    unknown program, a redirect or a substitution is not read-only.
+
+    ``shell`` is the shell the line is for (``bash``, ``sh``, ``pwsh``,
+    ``powershell``); by default the one this machine runs commands through.
+    PowerShell has its own, shorter list and refuses more (see ``_UNSAFE_PS``)."""
+    if not command.strip() or _unsafe(command, shell):
         return False
-    for seg in segments(command):
+    ps = _powershell(shell)
+    for seg in segments(command, shell):
         words = _words(seg)
         if not words:
             return False
-        prog = os.path.basename(words[0])
-        if prog in _READ_ONLY:
-            continue
+        if ps:
+            # a bare name only: `.\ls.exe` or `C:\x\cat.exe` is some other program.
+            # (shlex has already eaten backslashes, so look at the text itself.)
+            first = seg.split()[0]
+            if re.search(r"[\\/:]", first):
+                return False
+            prog = words[0].lower().removesuffix(".exe")
+            if prog in _READ_ONLY_PS:
+                continue
+        else:
+            prog = os.path.basename(words[0])
+            if prog == "env" and len(words) > 1:
+                return False                   # `env rm -rf x` runs rm
+            if prog in _READ_ONLY:
+                continue
         subs = _READ_ONLY_TWO.get(prog)
         rest = " ".join(words[1:3])
         if subs and (words[1:2] and words[1] in subs or rest in subs):
@@ -122,6 +168,10 @@ def command_pattern(command: str) -> str:
     words = _words(parts[0])
     if not words:
         return command.strip()
+    if hostos.is_powershell():
+        # as typed: shlex reads a backslash as an escape and would turn
+        # `.\build.ps1` into another name
+        words = parts[0].split()
     head = words[:2] if os.path.basename(words[0]) in _TWO_WORD and len(words) > 1 \
         and not words[1].startswith("-") else words[:1]
     return " ".join(head) + "*"
@@ -200,10 +250,7 @@ class RuleStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(data, indent=1))
-        try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass
+        hostos.restrict_to_owner(tmp)
         os.replace(tmp, self.path)
 
     def add(self, scope: str, effect: str, rule: str) -> dict:

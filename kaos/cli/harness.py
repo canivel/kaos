@@ -53,6 +53,8 @@ def load_config(path: str | None) -> dict:
                 os.environ.setdefault("KAOS_LSP", "0")            # the person's opt-out
             elif isinstance(lsp, dict) and lsp.get("wait") is not None:
                 os.environ.setdefault("KAOS_LSP_WAIT", str(lsp["wait"]))
+            from kaos.harness import hostos
+            hostos.configure(data)                 # harness.shell (used on Windows)
             return data
     return {}
 

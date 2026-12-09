@@ -15,10 +15,10 @@ from __future__ import annotations
 import fnmatch
 import os
 import re
-import shlex
 from pathlib import Path
 
 from kaos.ccr.tools import ToolDefinition, ToolRegistry
+from kaos.harness import hostos
 from kaos.harness.workspace import Workspace, WorkspaceError
 
 _SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".kaos",
@@ -218,7 +218,7 @@ class WorkspaceTools:
             raise WorkspaceError(
                 "This directory is not a git repository. Run `git init` with bash "
                 "first if you want one.")
-        return self.ws.run("git " + " ".join(shlex.quote(a) for a in args), timeout=timeout)
+        return self.ws.run_argv(["git", *args], timeout=timeout)
 
     def git_status(self) -> str:
         out = self._git("status", "--short", "--branch").render()
@@ -379,7 +379,9 @@ def tool_definitions(workspace: Workspace,
                         f"(sandbox: {workspace.sandbox}; writes outside the "
                         f"workspace are blocked when sandboxed). For a command "
                         f"that keeps running (a dev server, a watcher) pass "
-                        f"background=true: it returns an id at once.",
+                        f"background=true: it returns an id at once."
+                        + (" " + hostos.shell_description()
+                           if hostos.shell_description() else ""),
             parameters={"type": "object", "properties": s(
                 command={"type": "string"},
                 timeout={"type": "integer", "description": "Seconds", "default": 120},

@@ -53,7 +53,7 @@ The server binds to loopback only and every call needs a per-launch token
 embedded in the page; requests with a non-loopback Host are refused.
 
 Verified on macOS (a real Claude conversation end to end, and the native
-window). Not yet run on Windows. There is no packaged installer yet: the app
+window). Not yet run on Windows (see [Windows](#windows)). There is no packaged installer yet: the app
 needs a Python install.
 
 ## Bring your own agent
@@ -479,6 +479,7 @@ What every session gets, whatever the agent:
   `git remote add` and `git push -u` are yours to run. Where neither works the
   mode is reported as `none`; it never claims a sandbox it does not have.
   `--sandbox-agent` wraps the whole vendor agent process in the same profile.
+  Windows has no such mechanism: see [Windows](#windows).
 - **Undo.** A shadow git repository outside your project snapshots the tree
   before every turn. Your own `.git` is never touched.
 - **A journal.** Every prompt, reply, tool call, permission decision,
@@ -877,6 +878,61 @@ async def main():
 asyncio.run(main())
 ```
 
+## Windows
+
+**Status: written, not yet run on Windows.** The code was written on macOS.
+Each Windows choice sits behind a small function in `kaos/harness/hostos.py`,
+and `tests/test_harness_hostos.py` checks the exact program, arguments,
+process flags and kill command KAOS would hand to Windows. That proves what
+KAOS asks for, not that Windows does it. CI has a `windows-latest` job that
+reports without failing the pipeline until it has been green once; test files
+that need a POSIX system are skipped there with their reason (`conftest.py`).
+
+What is different there:
+
+- **The shell is PowerShell.** `pwsh` (PowerShell 7) when it is installed, else
+  `powershell.exe` (Windows PowerShell 5.1), started with `-NoProfile
+  -NonInteractive -Command`. The `bash` tool keeps its name and its description
+  tells the model which shell it has. Prefer Git Bash? Set it once:
+
+  ```yaml
+  harness:
+    shell: bash        # or: set KAOS_SHELL=bash
+  ```
+
+  It is used when Git for Windows' `bash.exe` is found; WSL's `bash.exe` is
+  never taken for it. Otherwise KAOS stays on PowerShell.
+- **There is no sandbox.** Windows has no `sandbox-exec` or `bwrap`, so the
+  mode is `none` and `kaos up`, the app and the terminal client say so. A
+  shell command can write anywhere your account can and can read your SSH
+  keys. What still holds: the file tools only touch paths inside the
+  workspace, refuse `.git/hooks` and `.git/config` (and names Windows reads as
+  those, such as `config::$DATA` or `config.`), and the permission modes and
+  rules apply as everywhere else. `strict` sandboxing refuses to start.
+- **Nothing runs unattended.** Background credit (replaying a task with and
+  without a lesson) only runs inside a working sandbox, so on Windows it is
+  off. Measure a lesson yourself with `kaos lessons credit`.
+- **Plan mode and "always" rules are stricter under PowerShell.** Only a short
+  list of cmdlets and aliases counts as read-only (`Get-ChildItem`,
+  `Get-Content`, `Select-String`, `git status` …). A line with `( )`, `{ }`,
+  `$`, `&` or a backtick is never read-only and an "always" answer saves that
+  exact line, because PowerShell runs code in those places.
+- **Stopping a command** ends its whole process tree with `taskkill /T /F`
+  (timeouts, Esc, background commands, closing an agent). There is no polite
+  stop first. A child whose parent already exited can be missed: `taskkill`
+  finds a tree through its parents.
+- **Owner-only files.** `permissions.json` and saved connector sign-ins are
+  not given a mode (`chmod` means nothing on Windows). They are as private as
+  the user profile that holds `KAOS_HOME` (`%USERPROFILE%\.kaos`); if you move
+  `KAOS_HOME`, put it somewhere only you can read.
+- **Programs.** `claude`, `codex`, `gemini`, `npx` and `gh` are found by their
+  full path (`.cmd` and `.exe`). KAOS never starts a shell to run them. A
+  `.cmd` program is run by `cmd.exe`, so KAOS refuses to pass it an argument
+  that `cmd.exe` would read as syntax (`"`, `%`, `&`, `|`, `<`, `>`, `^`, `!`).
+- **Your hooks** (`hooks.json`) run through `cmd.exe`, as any `shell=True`
+  command does on Windows. Call `pwsh -File hook.ps1` from one if you want
+  PowerShell.
+
 ## What is not built yet
 
 - a Terminal-Bench score, and the probe that would justify claiming learning helps
@@ -887,9 +943,11 @@ asyncio.run(main())
   packaging workflow, which has not run yet; nothing is code-signed
 - streaming for a Codex, Gemini or Agent SDK model used by the KAOS agent (their
   replies still arrive in one piece; see "Replies as they are written")
+- Windows is written and unit-tested but has not been run on a real machine
+  (see [Windows](#windows))
 - more than four sub-agents at a time (`task` calls asked for in one step run together, four at most)
 - editor diagnostics (LSP) fed back to the agent
 - MCP servers passed by an editor over ACP
 - desktop (computer) control
 - routing new tasks by consensus win rates (the rates are recorded, not yet used)
-- Windows sandboxing
+- Windows sandboxing (commands there run unsandboxed and say so)

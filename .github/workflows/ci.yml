@@ -35,6 +35,14 @@ jobs:
         include:
           - os: macos-latest
             python: "3.12"
+          # Windows: written and unit-tested from macOS (tests/test_harness_hostos.py),
+          # not yet proven on a real machine. Test files that need a POSIX system are
+          # skipped with their reason (conftest.py). Until this job has been green
+          # once it reports its result without failing the pipeline.
+          - os: windows-latest
+            python: "3.12"
+            experimental: true
+    continue-on-error: ${{ matrix.experimental == true }}
     env:
       # never touch a real ~/.kaos, and no background dream cycle in tests
       KAOS_HOME: ${{ runner.temp }}/kaos-home

@@ -24,6 +24,8 @@ import os
 import shutil
 import tempfile
 
+from kaos.harness import hostos
+
 from kaos.router.providers import LLMProvider, LLMResponse, parse_tool_response, \
     serialize_conversation
 
@@ -57,9 +59,9 @@ class _CLIModel(LLMProvider):
         with tempfile.TemporaryDirectory(prefix="kaos-model-") as workdir:
             out_file = os.path.join(workdir, ".last-message")
             proc = await asyncio.create_subprocess_exec(
-                *self._command(wanted or self.model_id, workdir, out_file),
+                *hostos.resolve_argv(self._command(wanted or self.model_id, workdir, out_file)),
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE, cwd=workdir, start_new_session=os.name != "nt")
+                stderr=asyncio.subprocess.PIPE, cwd=workdir, **hostos.spawn_kwargs())
             try:
                 out, err = await asyncio.wait_for(
                     proc.communicate(prompt.encode("utf-8")), self.timeout)
@@ -79,14 +81,12 @@ class _CLIModel(LLMProvider):
 
 
 def _kill(proc) -> None:
-    try:
-        if os.name != "nt":
-            import signal
-            os.killpg(proc.pid, signal.SIGKILL)
-        else:
+    # the whole tree: on Windows the CLI is a .cmd shim with node under it
+    if not hostos.signal_tree(proc.pid, force=True):
+        try:
             proc.kill()
-    except (ProcessLookupError, PermissionError, OSError):
-        pass
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
 
 
 class CodexCLIProvider(_CLIModel):

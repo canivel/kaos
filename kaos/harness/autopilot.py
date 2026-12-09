@@ -626,6 +626,10 @@ def unconfined_reason(agent: str, workspace: "Workspace", config: dict | None = 
     sandbox, which is asked of the ACP client itself so this cannot drift
     from what really happens at launch."""
     if workspace.sandbox == "none":
+        from kaos.harness import hostos
+        if hostos.is_windows():
+            return ("there is no sandbox on Windows; background replays are not run "
+                    "unconfined. Measure a lesson yourself with `kaos lessons credit`.")
         return "no sandbox on this machine; background replays are not run unconfined"
     if agent == "native" or agent.startswith("native:"):
         return None
@@ -695,11 +699,8 @@ def spawn_background(cwd: str, agent: str, db: str, config_file: str | None = No
         log = open(home / "autopilot.log", "ab")  # noqa: SIM115 — handed to the child
         kwargs: dict = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": log,
                         "cwd": cwd, "env": {**os.environ, "KAOS_NO_BACKGROUND": "1"}}
-        if os.name == "nt":
-            kwargs["creationflags"] = 0x00000008 | 0x00000200   # DETACHED | NEW_PROCESS_GROUP
-        else:
-            kwargs["start_new_session"] = True
-        subprocess.Popen(cmd, **kwargs)  # noqa: S603
+        from kaos.harness import hostos
+        subprocess.Popen(cmd, **kwargs, **hostos.spawn_kwargs(detached=True))  # noqa: S603
         log.close()
         return True
     except Exception:  # noqa: BLE001

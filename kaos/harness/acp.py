@@ -20,10 +20,10 @@ import asyncio
 import json
 import logging
 import os
-import shutil
-import signal
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
+
+from kaos.harness import hostos
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ class AgentSpec:
     description: str = ""
 
     def available(self) -> bool:
-        return shutil.which(self.command[0]) is not None
+        return hostos.which(self.command[0]) is not None
 
 
 def _home(*parts: str) -> str:
@@ -104,7 +104,7 @@ def detect_agents(config: dict | None = None) -> list[dict]:
     for name, spec in load_agents(config).items():
         launcher_ok = spec.available()
         needs = _REQUIRES.get(name)
-        vendor_ok = shutil.which(needs) is not None if needs else launcher_ok
+        vendor_ok = hostos.which(needs) is not None if needs else launcher_ok
         out.append({
             "name": name, "command": " ".join(spec.command),
             "available": bool(launcher_ok and vendor_ok),
@@ -173,11 +173,13 @@ class ACPClient:
     async def start(self) -> dict:
         env = {**os.environ, **self.spec.env}
         try:
+            # the launch command is the person's own (or a known agent's), so a
+            # .cmd launcher such as npx is started as it is written
             self.proc = await asyncio.create_subprocess_exec(
-                *self._argv(), cwd=self.cwd, env=env,
+                *hostos.resolve_argv(self._argv(), strict=False), cwd=self.cwd, env=env,
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE, limit=STREAM_LIMIT,
-                start_new_session=True,
+                **hostos.spawn_kwargs(),
             )
         except FileNotFoundError as e:
             raise ACPError(
@@ -215,18 +217,15 @@ class ACPClient:
                 pass
         if proc is not None:
             # launchers (npx) leave grandchildren holding the pipes; the agent
-            # runs in its own process group so the whole tree goes at once
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except (ProcessLookupError, PermissionError, OSError):
-                pass
+            # runs in its own process group so the whole tree goes at once.
+            # On Windows a tree can only be found through a leader that is
+            # still alive, so nothing is sent once it has been collected.
+            if not hostos.is_windows() or proc.returncode is None:
+                hostos.signal_tree(proc.pid)
             try:
                 await asyncio.wait_for(proc.wait(), timeout=2)
             except (asyncio.TimeoutError, ProcessLookupError, OSError):
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError, OSError):
-                    pass
+                hostos.signal_tree(proc.pid, force=True)
         for t in (self._reader_task, self._stderr_task, *self._tasks):
             if t and not t.done():
                 t.cancel()
