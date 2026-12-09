@@ -188,3 +188,26 @@ async def test_push_pr_and_issue_hand_the_agent_one_clear_job(afs, repo):
     assert 'Use this title: "Fix the login timeout"' in sent[1] and "pull request URL" in sent[1]
     assert "issue: 42" in sent[2] and "Do not push" in sent[2]
     assert C.find("pull-request").name == "pr"
+
+
+async def test_a_bare_number_answers_the_model_list(afs, repo, monkeypatch):
+    monkeypatch.setattr(models, "_claude_cli", lambda: "/usr/bin/claude")
+    monkeypatch.setattr(models, "_codex_ready", lambda: False)
+    monkeypatch.setattr(models, "_gemini_ready", lambda: False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    router = models.router_for({})
+    d = Desk(afs, repo, [])
+    d.session.backend.router = router
+    async with d.session:
+        assert d.commands.answer("3") is None                 # nothing was asked
+        before = [m["name"] for m in models.choices({})["models"]]
+        await d.commands.run("/model")
+        assert "Type a number" in d.text() and "1st choice" in d.text()
+        line = d.commands.answer("2, 1")
+        assert line == "/model 2, 1"
+        await d.commands.run(line)
+        assert d.commands.answer("2") is None                 # answered once
+        await d.commands.run("/model")
+        assert d.commands.answer("fix the bug in 3 files") is None    # a prompt, not a pick
+        assert d.commands.answer("3") is None                 # and the question is withdrawn
+    assert router.order == [before[1], before[0]]

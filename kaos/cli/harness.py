@@ -441,6 +441,7 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
                 if not line:
                     continue
                 work = None
+                line = cmds.answer(line) or line
                 try:
                     if line.startswith("/") and not _connectors.is_prompt(
                             line, session.connector_status):

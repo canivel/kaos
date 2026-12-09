@@ -311,6 +311,17 @@ class Commands:
             return False
         return cmd.long
 
+    def answer(self, line: str) -> str | None:
+        """A list that asked for a number (``/model``) is answered by typing
+        just the number. Returns the full command for such a line, else None.
+        Anything else typed first withdraws the question. Clients call this
+        on every line a person sends, before deciding it is a prompt."""
+        pending, self._pending = getattr(self, "_pending", ""), ""
+        text = line.strip()
+        if pending and text and all(t.isdigit() for t in text.replace(",", " ").split()):
+            return f"{pending} {text}"
+        return None
+
     async def run(self, line: str) -> bool:
         """Run a slash command. False when the line is not one of ours (a
         client may then try a connector prompt or say "unknown command")."""
@@ -585,13 +596,18 @@ class Commands:
             self._hook("model_changed")
             return
         current = self.session.usage_total.get("model")
+        ordinal = {1: "1st choice", 2: "2nd choice", 3: "3rd choice"}
         for i, m in enumerate(rows, 1):
-            pos = {0: "   "}.get(m["position"], f"{m['position']}. ")
+            pos = ("  · " + ordinal.get(m["position"], f"{m['position']}th choice")) \
+                if m["position"] else ""
             mark = "  ← answering now" if m["name"] == current else ""
-            self.say(f"  {i:>2}  {pos}{m['label']:<18} {m['source']}{mark}",
+            self.say(f"  {i:>2}  {m['label']:<18} {m['source']}{pos}{mark}",
                      "ok" if m["position"] == 1 else "")
-        self.say("The first is used; the next takes over when it hits a limit. "
-                 "Change with /model 2 1 (numbers from the left column).", "dim")
+        if data["editable"]:
+            self.say("Type a number to use that model, or several in the order you want "
+                     "(for example: 3 1). The next one takes over when one hits a limit.",
+                     "dim")
+            self._pending = "/model"        # a bare "3" or "3 1" answers this list
 
     async def _agents(self, arg: str) -> None:
         from kaos.harness.acp import detect_agents

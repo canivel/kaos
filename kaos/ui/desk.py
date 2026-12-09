@@ -404,6 +404,8 @@ class Desk:
         if conv.busy:
             raise ValueError("the agent is still working")
         from kaos.harness import commands as _commands
+        if conv.cmds is not None:
+            text = conv.cmds.answer(text) or text
         is_command = text.startswith("/") and conv.cmds is not None \
             and _commands.parse(text)[0] is not None \
             and not connectors.is_prompt(text, conv.session.connector_status)

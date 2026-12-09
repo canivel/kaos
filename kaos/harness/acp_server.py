@@ -237,6 +237,8 @@ class ACPServer:
             self._prompts[sid] = task
             try:
                 cmds = self._commands.get(sid)
+                if cmds is not None:
+                    text = cmds.answer(text) or text
                 if text.startswith("/") and cmds is not None:
                     from kaos.harness import commands as _c
                     from kaos.harness import connectors as _k

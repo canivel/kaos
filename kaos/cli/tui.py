@@ -709,6 +709,7 @@ class ChatApp(App[dict]):
 
     async def _dispatch(self, text: str) -> None:
         status = self.session.connector_status if self.session else []
+        text = self.cmds.answer(text) or text      # "3" after a /model list
         if text.startswith("/") and not _connectors.is_prompt(text, status):
             await self._command(text)
         else:
