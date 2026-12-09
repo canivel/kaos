@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from kaos.harness import budget as _budget
 from kaos.harness.acp import ACPClient, ACPError, AgentSpec, content_text
 from kaos.harness.bank import MemoryBank
 from kaos.harness.permissions import MUTATING_KINDS, Permissions  # noqa: F401 — re-exported
@@ -46,7 +47,7 @@ class Event:
     """Something that happened in a turn, streamed to the UI as it happens."""
     type: str   # text | thought | tool_call | tool_update | permission | usage |
                 # plan | turn_start | turn_end | info | error | retry | model |
-                # compact | todo | connectors | memory | skills | lsp
+                # compact | todo | connectors | memory | skills | lsp | budget
     data: dict = field(default_factory=dict)
 
 
@@ -189,6 +190,8 @@ class ACPBackend(Backend):
                                       "title": u.get("title")}))
 
     async def prompt(self, text: str) -> str:
+        if self._session._budget_gate():      # a vendor agent is checked between turns
+            return "budget"
         return await self.client.prompt(self.session_id, text, self._on_update)
 
     async def cancel(self) -> None:
@@ -600,6 +603,8 @@ class NativeBackend(Backend):
         """Answer a quick question with the conversation as context, without
         adding it to the conversation and without tools."""
         s = self._session
+        if s.ledger is not None and s.ledger.gate():
+            return s.ledger.gate() or ""
         messages = [*self.conversation, {"role": "user", "content":
                     "(A side question. Answer briefly from what you already know of "
                     "this session; you cannot use tools for it.)\n" + question}]
@@ -645,6 +650,9 @@ class NativeBackend(Backend):
             if self._cancelled:
                 self._repair()
                 return "cancelled"
+            if s._budget_gate():              # a person's ceiling: stop before the call
+                self._persist()
+                return "budget"
             if self.context_used()["share"] >= self.COMPACT_AT:
                 await self.compact(auto=True)
             live: list[str] = []          # text of this call already shown
@@ -846,7 +854,13 @@ class Session:
         connectors: list | None = None,
         hooks=None,
         remote: bool = False,
+        budget: dict | None = None,
     ):
+        # Ceilings a person set (kaos.harness.budget.from_config). None means
+        # none: benchmark arms and background runs pass nothing. A session
+        # created by another one (sub-agent, team worker) shares its ledger.
+        self.budget = budget
+        self.ledger = _budget.current()
         # Push, pull and GitHub with the person's own sign-in (kaos.harness.remote).
         # False unless the caller says a person is in this conversation.
         self.remote = remote
@@ -985,7 +999,27 @@ class Session:
             backend.answered_by = model
         if usage:
             self._usage = dict(usage)
+        if self.ledger is not None:
+            self.ledger.record(self.agent_id, response)       # durable, per agent
         self._emit(Event("usage", {**dict(usage), "total": dict(t)}))
+
+    def _budget_say(self, level: str, text: str) -> None:
+        """A budget notice for the person, shown even during an internal turn."""
+        self._journal("budget_" + level, {"text": text})
+        muted, self._muted = self._muted, False
+        self._emit(Event("budget", {"level": level, "text": text}))
+        self._muted = muted
+
+    def _budget_gate(self) -> str | None:
+        """Asked before every model call. ``"budget"`` when a ceiling a person
+        set is reached: the person is told how to continue, no call is made."""
+        note = self.ledger.gate() if self.ledger is not None else None
+        if not note:
+            return None
+        self._turn_text.append(("\n\n" if self._turn_text else "") + note)
+        if self.ledger.owner == self.agent_id:    # a worker's starter tells the person
+            self._budget_say("stop", note)
+        return "budget"
 
     def _tool_started(self, kind: str, title: str, raw_input: Any) -> str:
         self.tool_calls += 1
@@ -1025,6 +1059,7 @@ class Session:
             self.transcript = self.afs.get_state_or(self.agent_id, "transcript", [])
             self.turn_snapshots = self.afs.get_state_or(self.agent_id, "turn_snapshots", [])
         self.afs.set_status(self.agent_id, "running")
+        self.ledger = _budget.for_session(self)
         self.workspace.bind(self.afs, self.agent_id)
         self.start_snapshot = self.afs.get_state_or(self.agent_id, "start_snapshot") \
             or self.workspace.snapshot(f"session-start {self.agent_id}")
@@ -1092,7 +1127,8 @@ class Session:
         self._muted = internal          # internal turns are not shown to the user
         interrupted = False
         try:
-            stop = await self.backend.prompt(sent)
+            with _budget.within(self.ledger):     # agents started in this turn draw from it
+                stop = await self.backend.prompt(sent)
         except asyncio.CancelledError:
             # The client abandoned the turn. It still happened: record it, so
             # /undo and the transcript line up with what the person saw.

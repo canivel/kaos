@@ -39,6 +39,8 @@ def _note(ev: Event) -> str:
         return "team: " + str(d.get("text") or "")
     if ev.type == "lsp":
         return "diagnostics: " + str(d.get("server") or "")
+    if ev.type == "budget":
+        return "budget: " + str(d.get("text") or "")
     if ev.type == "compact":
         return "older turns summarised to free room"
     if ev.type == "attached":
@@ -47,6 +49,14 @@ def _note(ev: Event) -> str:
 
 
 class ACPServer:
+    def _budget(self) -> dict | None:
+        """The person's ceilings from kaos.yaml (kaos.harness.budget)."""
+        from kaos.harness import budget
+        try:
+            return budget.from_config(self.config)
+        except budget.BudgetError:
+            return None
+
     def __init__(self, afs, make_backend, *, learning: bool = True, auto_accept: bool = False,
                  reader: asyncio.StreamReader | None = None, writer=None,
                  config: dict | None = None):
@@ -122,7 +132,7 @@ class ACPServer:
                      "status": {"done": "completed"}.get(i.get("status"),
                                                          i.get("status") or "pending")}
                     for i in d.get("items") or []]})
-            elif ev.type in ("retry", "compact", "model", "attached", "team", "lsp"):
+            elif ev.type in ("retry", "compact", "model", "attached", "team", "lsp", "budget"):
                 note = _note(ev)
                 if note:
                     self._notify(sid, {"sessionUpdate": "agent_thought_chunk",
@@ -187,7 +197,8 @@ class ACPServer:
             from kaos.harness.workspace import Workspace
             session = Session(self.afs, Workspace(params.get("cwd") or "."),
                               self.make_backend(), learning=self.learning,
-                              permissions=Permissions("ask"), remote=True)
+                              permissions=Permissions("ask"), remote=True,
+                              budget=self._budget())
             await session.start()
             return self._open(session)
         if method == "session/load":
@@ -200,7 +211,7 @@ class ACPServer:
             cwd = params.get("cwd") or self.afs.status(sid)["config"].get("cwd") or "."
             session = Session(self.afs, Workspace(cwd), self.make_backend(),
                               learning=self.learning, permissions=Permissions("ask"),
-                              session_id=sid, remote=True)
+                              session_id=sid, remote=True, budget=self._budget())
             await session.start()
             opened = self._open(session)
             for m in session.transcript:

@@ -38,6 +38,19 @@ coding agent" position of the v0.11 roadmap.
 - **Fix:** on a Claude sign-in, Haiku sometimes told the person about `StructuredOutput` or
   tried a tool by its own name first and gave up. The provider's instructions now say that
   `text` is all the person reads and that the schema call is the only call to make.
+- **Usage per agent, and budgets you set** (`kaos/harness/budget.py`, `kaos usage`,
+  `kaos budget`, `/budget`, `kaos chat --budget`, `harness.budget`). Every model call is
+  journaled per agent (tokens, model, and the cost when the provider reported one); the
+  calls of the sub-agents and team workers a conversation starts roll up to it. `kaos ls`,
+  `kaos sessions`, the app's conversation list and `/usage` show it, and `kaos usage` gives
+  today, the last 7 days, by project and by model (`--json` too). A ceiling per conversation
+  and per day, in tokens, dollars and/or model calls: one warning at 80%, and at 100% the
+  turn stops before the next model call with the conversation still usable and the way on
+  spelled out (`/budget 4m`, `/budget off`). Sub-agents and team workers draw from the same
+  budget. Core agents take `--budget` on `kaos run` / `kaos spawn` and `budget` in MCP
+  `agent_spawn`'s config. Only a person changes a budget; no agent tool and no MCP tool can.
+  A sign-in model shows tokens and calls, never a list price as a bill. With no budget set
+  nothing changes. No schema change: usage lives in the event journal.
 - **An order of models** (`kaos models`, the app's Settings, `/model`). You choose the
   models and their order; KAOS uses the first, carries on with the next when one hits its
   limit or keeps failing, and returns to the first when its limit resets. Asked once on the

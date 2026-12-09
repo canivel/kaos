@@ -160,7 +160,9 @@ kaos chat --plan                  # look and propose a plan first; /go builds it
 kaos chat -p "fix the failing test" --verify "pytest -q"    # headless; exit code = outcome
 kaos chat --continue              # the most recent conversation in this folder
 kaos chat --resume 3f9a2c1d       # by id, or the short id `kaos sessions` prints
-kaos sessions                     # history and the improvement curve for this repo
+kaos sessions                     # history, the improvement curve, what each used
+kaos chat --budget 2m             # a ceiling: 2m or 500k tokens, $5, "40 calls"
+kaos usage                        # today, the last 7 days, by project, by model
 ```
 
 `kaos chat` opens a full-screen client in the style of Claude Code and
@@ -181,6 +183,7 @@ is also what you get when output is piped):
 - `ctrl+b` toggles the session panel: memory applied to this session, files
   changed, and lessons waiting for review
 - the status line shows the model answering, tokens in and out, and cost
+- a budget warning (80%) or stop (100%) appears as a `budget` line
 - when you finish, a review screen lists what the session proposed to
   remember; tick what future sessions should be told
 
@@ -192,7 +195,7 @@ editor. `/help` lists them.
 
 | Group | Commands |
 | --- | --- |
-| Conversation | `/help`, `/new`, `/resume`, `/rename <name>`, `/export [file]`, `/btw <question>` (a side question that is not added to the conversation), `/compact [what to keep]`, `/context`, `/usage` (also `/cost`, `/status`), `/exit` |
+| Conversation | `/help`, `/new`, `/resume`, `/rename <name>`, `/export [file]`, `/btw <question>` (a side question that is not added to the conversation), `/compact [what to keep]`, `/context`, `/usage` (also `/cost`, `/status`), `/budget [amount\|off]`, `/exit` |
 | Model | `/model [numbers or names]`, `/agents` |
 | Work | `/plan [task]` then `/go`, `/mode ask\|auto\|readonly\|plan`, `/permissions [allow\|deny\|remove <rule>]`, `/undo`, `/diff`, `/verify <command>`, `/good`, `/bad`, `/goal <what must be true>`, `/init`, `/memory`, `/review [agent] [focus]`, `/commit [message]`, `/push`, `/pr [title]`, `/issue <number or URL>`, `/tasks`, `/todo` |
 | Team | `/second <agent>`, `/race <a,b> <task>`, `/converge <a,b> <task>`, `/swarm [n] [agents] <task>`, `/teamwork [reviewer] <task>`, `/boost [rounds] [challenger] <task>` |
@@ -222,6 +225,69 @@ agent KAOS says so, because that agent manages its own context.
   pushes and opens a pull request, then gives you its URL.
 - **`/issue 42`** reads the issue and its comments, says what it will do,
   and does it on a new branch. `/pr` sends it when you are happy.
+
+### Usage and budgets
+
+Every model call is on the record, per agent: tokens in and out, the model
+that answered, and the cost when the provider reported a real one. The calls
+of the sub-agents (`task`), team workers (`/swarm`, `/teamwork`, `/boost`) and
+reviewers a conversation starts are counted under that conversation.
+
+```bash
+kaos usage                 # today, the last 7 days, by day, project and model
+kaos usage --days 30
+kaos --json usage          # the same as JSON
+kaos sessions              # each conversation, with what it used
+kaos ls                    # every agent, with what it used
+```
+
+`/usage` in a conversation shows the same for that conversation, the app shows
+it in the conversation list. Dollars appear only where a provider reported a
+cost. A model you use through a sign-in (Claude Code, Codex, Gemini) counts
+against your plan, not a bill, so KAOS shows its tokens and calls and never
+adds a list price to a total.
+
+A budget is a ceiling you set. KAOS enforces it, not the model.
+
+```bash
+kaos chat --budget 2m          # tokens: 2m, 500k
+kaos chat --budget '$5'        # dollars (only counts real reported costs)
+kaos chat --budget "40 calls"  # model calls
+```
+
+```yaml
+# kaos.yaml
+harness:
+  budget:
+    conversation: {tokens: 2_000_000}   # each conversation, with the agents it starts
+    day: {usd: 20}                      # everything on this machine's database, per day
+```
+
+In a conversation, `/budget` shows where you are, `/budget 4m` sets or raises
+the ceiling, `/budget off` removes it, and `/budget day <amount|off>` does the
+same for the day's ceiling in this conversation. The app has the field in
+Settings ("Budget per conversation").
+
+- **At 80%** you get one warning.
+- **At 100%** the turn stops before the next model call. A tool call that was
+  already asked for finishes first; nothing is cut off midway. The conversation
+  stays open, and KAOS says how to go on: `/budget 4m`, or `/budget off`.
+- Sub-agents and team workers draw from the conversation's budget. When it is
+  reached they stop too.
+- The day's ceiling counts every recorded call since local midnight, the
+  background measurement runs included. Those runs (`harness.auto.credit_per_day`)
+  are skipped once the day's ceiling is used.
+- A resumed conversation keeps the ceiling you last set for it.
+- Only you change a budget: the flag, `/budget`, the app, kaos.yaml,
+  `kaos budget`. The agent has no tool for it, and neither has an MCP client.
+- With no budget set, nothing changes. Benchmark arms get none.
+
+Limits to know about. A dollar ceiling cannot stop a sign-in model, which
+reports no bill: use tokens or calls there (KAOS tells you when you set one).
+A vendor agent (`-a claude`, `-a codex`) does not report its tokens per call,
+so its own use is not counted; a ceiling is checked between its turns and
+still holds for the KAOS-agent workers it is teamed with. `kaos consensus` run
+by itself has no conversation to draw from and is not limited.
 
 ### Your team: shared memory, no collisions
 

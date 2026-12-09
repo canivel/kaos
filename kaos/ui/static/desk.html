@@ -510,7 +510,7 @@ async function refresh() {
   for (const c of S.recent) {
     box.append(el('button', { class: 'conv' + (cur && cur.id === c.id ? ' on' : ''), onclick: () => openConv(c.id) },
       el('div', { class: 't' }, el('i', { class: 'dot ' + (c.live ? 'live' : (c.outcome || '')) }), c.title),
-      el('div', { class: 'm', text: (c.cwd.split(/[\\/]/).pop() || c.cwd) + ' · ' + c.agent.replace(/^native:?/, 'kaos ').trim() + ' · ' + c.turns + 't' })));
+      el('div', { class: 'm', text: (c.cwd.split(/[\\/]/).pop() || c.cwd) + ' · ' + c.agent.replace(/^native:?/, 'kaos ').trim() + ' · ' + c.turns + 't' + usedText(c.usage) })));
   }
   const ag = S.agents.find(a => a.name === S.prefs.agent);
   $('home-lead').textContent = ag ? 'Working with ' + ag.label + (S.prefs.agent === 'native' ? (S.prefs.model ? ' on ' + S.prefs.model : (ag.order || []).length ? ' on ' + ag.order.map(n => (ag.models.find(x => x.name === n) || { label: n }).label).join(', then ') : '') : '') + (S.prefs.consensus && S.prefs.second_agent ? ', reviewed by ' + label(S.prefs.second_agent) : '') + '. It learns from every conversation.' : 'Choose an agent in Settings to begin.';
@@ -520,6 +520,13 @@ async function refresh() {
   renderBar();
 }
 
+// tokens and calls for the conversation list; dollars only when a provider reported a real cost
+function usedText(u) {
+  if (!u || !u.calls) return '';
+  const n = u.tokens >= 1e6 ? (u.tokens / 1e6).toFixed(1).replace(/\.0$/, '') + 'm' : u.tokens >= 1e3 ? (u.tokens / 1e3).toFixed(1).replace(/\.0$/, '') + 'k' : String(u.tokens);
+  return ' · ' + n + ' tok' + (u.usd != null ? ' · $' + Number(u.usd).toFixed(2) : '');
+}
+
 // ── onboarding / settings ────────────────────────────────────────
 const STEP_NAMES = ['Agent', 'Engine', 'Learning', 'Launch'];
 function wizard(step, draft, isSettings) {
@@ -527,6 +534,7 @@ function wizard(step, draft, isSettings) {
   const avail = S.agents.filter(a => a.available);
   draft = draft || { agent: S.prefs.agent || (avail[0] && avail[0].name) || null, second_agent: S.prefs.second_agent,
     consensus: S.prefs.consensus, learning: S.prefs.learning, mode: S.prefs.mode, model: S.prefs.model,
+    budget: S.prefs.budget || '',
     depth: S.budget.depth, tuning: S.budget.tuning };
   const go = (n) => wizard(n, draft, isSettings);
   const LAST = isSettings ? 2 : 3;
@@ -535,7 +543,7 @@ function wizard(step, draft, isSettings) {
   const close = async (save) => {
     if (save) await api('budget', { depth: draft.depth, tuning: draft.tuning });
     if (save && draft.agent === 'native' && draft.order && draft.order.length) { try { await api('models', { order: draft.order }); draft.model = null; } catch (e) { alert(e.message); return; } }
-    await api('prefs', save ? { ...draft, onboarded: true } : { onboarded: true });
+    try { await api('prefs', save ? { ...draft, onboarded: true } : { onboarded: true }); } catch (e) { alert(e.message); return; }
     o.classList.add('hidden'); await refresh(); $('first').focus(); };
   // every choice is a row of pills; the chosen one's explanation sits under the row
   const pills = (opts, value, on) => { const cur = opts.find(o => o[0] === value); return el('div', {}, el('div', { class: 'pills' }, opts.map(([v, t]) => el('button', { class: 'pickm' + (v === value ? ' on' : ''), text: t, onclick: () => { on(v); go(step); } }))), el('div', { class: 'picknote', text: (cur && cur[2]) || '' })); };
@@ -592,7 +600,10 @@ function wizard(step, draft, isSettings) {
       el('div', { class: 'field' }, el('label', { text: 'Learning' }),
         pills([['auto', 'Automatic', 'KAOS learns after each conversation and retires what does not help. How deep it goes is the next step.'], ['review', 'Ask me first', 'New lessons wait for your approval before the agent sees them.'], ['off', 'Off', 'Nothing is remembered between conversations.']], draft.learning, (v) => { draft.learning = v; })),
       el('div', { class: 'field' }, el('label', { text: 'Permissions' }),
-        pills([['ask', 'Ask first', 'The agent asks before it edits a file or runs a command.'], ['auto', 'Allow everything', 'The agent edits and runs commands without asking. The sandbox still applies.'], ['readonly', 'Read only', 'The agent can read and search but cannot change anything.']], draft.mode, (v) => { draft.mode = v; })));
+        pills([['ask', 'Ask first', 'The agent asks before it edits a file or runs a command.'], ['auto', 'Allow everything', 'The agent edits and runs commands without asking. The sandbox still applies.'], ['readonly', 'Read only', 'The agent can read and search but cannot change anything.']], draft.mode, (v) => { draft.mode = v; })),
+      el('div', { class: 'field' }, el('label', { text: 'Budget per conversation' }),
+        el('input', { type: 'text', value: draft.budget || null, placeholder: 'no ceiling · e.g. 2m (tokens), $5, 40 calls', spellcheck: 'false', autocomplete: 'off', oninput: (e) => { draft.budget = e.target.value.trim(); } }),
+        el('div', { class: 'note', text: 'A conversation and the agents it starts stop before the next model call when they reach it. You get one warning at 80%. /budget changes it in a conversation.' })));
     next = () => go(2);
   } else if (step === 2) {
     title = 'How KAOS learns'; lead = 'KAOS gets better at your projects by itself. This loop runs after every conversation; you never have to start it.';
@@ -721,6 +732,7 @@ function handle(ev) {
     case 'skills': add(el('div', { class: 'note', text: 'skills shown to the agent: ' + (d.skills || []).map(s => s.name).join(', ') })); break;
     case 'team': add(el('div', { class: 'note', text: 'team · ' + (d.text || '') })); break;
     case 'lsp': add(el('div', { class: 'note', text: 'diagnostics: ' + String(d.server || '') })); break;
+    case 'budget': add(el('div', { class: 'note warn', text: 'budget · ' + (d.text || '') })); break;
     case 'retry': add(el('div', { class: 'note' + (d.kind === 'switch' ? ' warn' : ''), text: d.note || 'the model call failed · retrying' })); break;
     case 'model': if (cur.model && cur.model !== d.name) add(el('div', { class: 'note', text: 'now answering: ' + (d.label || d.name) })); cur.model = d.name; break;
     case 'compact': add(el('div', { class: 'note', text: 'older turns summarised to free room (about ' + (d.before || 0).toLocaleString() + ' → ' + (d.after || 0).toLocaleString() + ' tokens)' })); break;

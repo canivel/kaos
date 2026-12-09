@@ -186,7 +186,7 @@ def _builtin_tool_list() -> list[Tool]:
                 "properties": {
                     "name": {"type": "string", "description": "Name for the agent (required unless resuming)"},
                     "task": {"type": "string", "description": "Task description for the agent to execute (required unless resuming)"},
-                    "config": {"type": "object", "description": "Agent configuration (model, temperature, etc.)", "default": {}},
+                    "config": {"type": "object", "description": "Agent configuration (model, temperature, etc.). budget: a ceiling for this agent and the agents it starts, e.g. '2m' (tokens), '$5', '40 calls' or {tokens, usd, calls}; it is fixed at spawn", "default": {}},
                     "background": {"type": "boolean", "default": False,
                                    "description": "Return at once with the agent_id; get the outcome with agent_result"},
                     "resume_agent_id": {"type": "string",
@@ -1548,6 +1548,9 @@ async def _dispatch(name: str, args: dict[str, Any]) -> str:
                 raise ValueError(
                     "agent_spawn needs name and task (or resume_agent_id to "
                     "continue an interrupted run).")
+            if (args.get("config") or {}).get("budget") is not None:
+                from kaos.harness.budget import normalise
+                normalise(args["config"]["budget"])       # refuse one KAOS cannot read
             agent_id = _afs.spawn(name=args["name"], config=args.get("config", {}),
                                   parent_id=_scoped_parent())
             coro = _ccr.run_agent(agent_id, args["task"])

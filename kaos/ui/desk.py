@@ -75,6 +75,14 @@ def _usage_line(session: Session) -> str:
         return ""
 
 
+def _budget_info(session: Session) -> dict | None:
+    """What this conversation and the agents it started used, and its ceilings."""
+    try:
+        return session.ledger.status() if session.ledger is not None else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _context(session: Session) -> float | None:
     """How full the model's context is, 0..1, when it is known."""
     used = getattr(session.backend, "context_used", None)
@@ -162,7 +170,7 @@ class Conversation:
                 "applied": len(s.applied_entries), "skills": s.skill_cards,
                 "usage_total": dict(s.usage_total), "usage_line": _usage_line(s),
                 "todo": list(s.todo), "goal": self.cmds.goal if self.cmds else None,
-                "context": _context(s)}
+                "context": _context(s), "budget": _budget_info(s)}
 
 
 class Desk:
@@ -187,7 +195,7 @@ class Desk:
 
     def prefs(self) -> dict:
         base = {"onboarded": False, "agent": None, "second_agent": None, "consensus": False,
-                "model": None,
+                "model": None, "budget": "",
                 "learning": autopilot.settings(self.config)["mode"], "mode": "ask",
                 "folders": []}
         try:
@@ -214,6 +222,11 @@ class Desk:
             p["learning"] = changes["learning"]
         if changes.get("mode") in ("ask", "auto", "readonly", "plan"):
             p["mode"] = changes["mode"]
+        if "budget" in changes:
+            # the ceiling for each new conversation, as the person typed it
+            from kaos.harness import budget as _budget
+            typed = str(changes["budget"] or "").strip()
+            p["budget"] = typed if typed and _budget.parse(typed) else ""
         self.prefs_path.parent.mkdir(parents=True, exist_ok=True)
         self.prefs_path.write_text(json.dumps(p, indent=2))
         return p
@@ -325,10 +338,18 @@ class Desk:
         if not cwd or not root.is_dir():
             raise ValueError(f"folder not found: {cwd}")
         ws = Workspace(str(root))
+        from kaos.harness import budget as _budget
+        try:
+            ceilings = _budget.from_config(self.config, prefs.get("budget") or None)
+            # the setting is the default for new conversations; a resumed one
+            # keeps what the person last set for it
+            ceilings["explicit"] = False
+        except _budget.BudgetError:
+            ceilings = {"conversation": None, "day": None, "explicit": False}
         session = Session(self.afs, ws, self._backend(agent, resume_token),
                           learning=prefs["learning"] != "off", session_id=resume,
                           connectors=connectors.active(ws.root),
-                          hooks=_hooks.load(self.config), remote=True)
+                          hooks=_hooks.load(self.config), remote=True, budget=ceilings)
         conv = Conversation(self, session, agent, str(ws.root))
         session.on_event = conv.on_event
         session.permissions = Permissions(prefs["mode"], ask=conv.ask)
@@ -420,7 +441,10 @@ class Desk:
                 cb = ConsensusBuilder(self.afs, s.workspace, config=self.config,
                                       router=get_router(self.config),
                                       backend_factory=self.backend_factory)
-                res = await cb.second_opinion(s, text, reviewer, verify_cmd=conv.verify_cmd)
+                from kaos.harness import budget as _budget
+                with _budget.within(s.ledger):        # the reviewer draws from this budget
+                    res = await cb.second_opinion(s, text, reviewer,
+                                                  verify_cmd=conv.verify_cmd)
                 conv.emit("consensus", {"reviewer": reviewer, "reason": res.reason,
                                         "issues": list((res.review or {}).get("issues") or []),
                                         "verdict": (res.review or {}).get("verdict")})
@@ -570,6 +594,11 @@ class Desk:
             "ON a.agent_id = h.session_id WHERE h.turns > 0 "
             "ORDER BY h.started_at DESC LIMIT ?", (limit * 3,)).fetchall()
         out = []
+        try:
+            from kaos.harness import budget as _budget
+            used = _budget.usage_by_agent(self.afs)
+        except Exception:  # noqa: BLE001 — the list still shows without it
+            used = {}
         for r in rows:
             try:
                 meta, cfg = json.loads(r[6] or "{}"), json.loads(r[7] or "{}")
@@ -586,7 +615,7 @@ class Desk:
             out.append({"id": r[0], "title": title or "(no prompt)", "cwd": cfg.get("cwd", ""),
                         "agent": r[2].split(":", 1)[-1], "started_at": r[3], "turns": r[4],
                         "outcome": r[5], "live": bool(live and not live.closed),
-                        "busy": bool(live and live.busy)})
+                        "busy": bool(live and live.busy), "usage": used.get(r[0])})
             if len(out) >= limit:
                 break
         return out
@@ -693,7 +722,10 @@ async def api_budget(request: Request) -> JSONResponse:
 async def api_prefs(request: Request) -> JSONResponse:
     if (bad := _guard(request)):
         return bad
-    return JSONResponse(_desk(request).save_prefs(await _body(request)))
+    try:
+        return JSONResponse(_desk(request).save_prefs(await _body(request)))
+    except ValueError as e:               # a budget KAOS could not read
+        return _fail(e)
 
 
 async def api_models(request: Request) -> JSONResponse:

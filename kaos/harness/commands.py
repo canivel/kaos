@@ -148,6 +148,8 @@ COMMANDS: list[Command] = [
     Command("context", "", "how full the model's memory is", "Conversation"),
     Command("usage", "", "tokens, cost and model for this conversation", "Conversation",
             ("cost", "status", "stats")),
+    Command("budget", "[amount|off]", "see or set the ceiling: /budget 2m, $5, 40 calls",
+            "Conversation", ("limit", "ceiling")),
     Command("exit", "", "finish the conversation", "Conversation", ("quit",)),
     # model
     Command("model", "[numbers or names]", "see or change the models and their order", "Model",
@@ -322,7 +324,17 @@ class Commands:
             return True
         handler: Callable[[str], Awaitable[None]] = getattr(self, "_" + cmd.name.replace("-", "_"))
         try:
-            await handler(arg)
+            if cmd.long:
+                # agents this command starts (workers, reviewers) draw from the
+                # conversation's budget and are counted under it
+                from kaos.harness import budget as _budget
+                with _budget.within(self.session.ledger):
+                    await handler(arg)
+                note = self.session.ledger.gate() if self.session.ledger else None
+                if note and cmd.name in ("race", "converge", "swarm"):
+                    self.say(note, "warn")
+            else:
+                await handler(arg)
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 — a command must never end the conversation
@@ -336,8 +348,10 @@ class Commands:
             from kaos.harness.consensus import ConsensusBuilder
             cb = ConsensusBuilder(self.afs, self.session.workspace, config=self.config,
                                   router=self.router, sandbox_agent=self.sandbox_agent)
-            res = await cb.second_opinion(self.session, text, reviewer,
-                                          verify_cmd=self.verify_cmd)
+            from kaos.harness import budget as _budget
+            with _budget.within(self.session.ledger):
+                res = await cb.second_opinion(self.session, text, reviewer,
+                                              verify_cmd=self.verify_cmd)
             self.say(f"second opinion ({reviewer}): {res.reason}", "title")
             for issue in res.review.get("issues", []):
                 self.say(f"  - {issue}", "")
@@ -469,9 +483,66 @@ class Commands:
             if u.get("used"):
                 self.say(f"context: {_fmt_tokens(int(u['used']))} tokens"
                          + (f" · cost {u['cost']}" if u.get("cost") else ""), "")
+        if s.ledger is not None:
+            from kaos.harness import budget as _budget
+            used = _budget.usage_of(self.afs, s.ledger.owner)
+            if used["started"]["calls"]:
+                n = used["started"]["agents"]
+                self.say(f"with the {n} agent{'s' if n != 1 else ''} it started "
+                         f"(sub-agents, team workers): {_budget.fmt_usage(used['total'])}", "")
+            for line in s.ledger.status_lines():
+                self.say(line, "")
         self.say(f"permissions: {s.permissions.mode} · sandbox: {s.workspace.sandbox} · "
                  f"learning: {'on' if s.learning else 'off'}"
                  + (f" · outcome: {s.outcome}" if s.outcome else ""), "dim")
+
+    async def _budget(self, arg: str) -> None:
+        """See or set the ceiling. Only a line a person typed gets here."""
+        from kaos.harness import budget as B
+        s, ledger = self.session, self.session.ledger
+        if ledger is None:
+            self.say("This conversation has not started yet.", "dim")
+            return
+        words = arg.split(None, 1)
+        scope = "conversation"
+        if words and words[0].lower() in ("day", "daily", "today"):
+            scope, arg = "day", (words[1] if len(words) > 1 else "")
+        if not arg.strip():
+            self.say("This conversation and the agents it started: "
+                     + B.fmt_usage(ledger.spent), "")
+            self.say("Today, every conversation: " + B.fmt_usage(ledger.day_spent()), "")
+            lines = ledger.status_lines()
+            for line in lines:
+                self.say(line, "")
+            if not ledger.conversation:
+                self.say("No ceiling on this conversation. /budget 2m sets one in tokens, "
+                         "/budget $5 in dollars, /budget 40 calls in model calls.", "dim")
+            else:
+                self.say("/budget <amount> changes it · /budget off removes it · "
+                         "/budget day <amount|off> is the ceiling per day.", "dim")
+            return
+        try:
+            limits = B.parse(arg)
+        except B.BudgetError as e:
+            self.say(str(e), "warn")
+            return
+        if scope == "day":
+            ledger.day = limits
+            self.say(f"Ceiling per day, for this conversation: {B.describe(limits)}. "
+                     "To keep it, set harness.budget.day in kaos.yaml.", "ok")
+        else:
+            ledger.conversation = limits
+            B.set_agent_budget(self.afs, ledger.owner, limits, by="you")
+            self.say(f"Ceiling for this conversation: {B.describe(limits)}."
+                     + (" One warning at 80%; at 100% the turn stops before the next "
+                        "model call." if limits else ""), "ok")
+        if limits and ledger.gate():
+            self.say("That is not above what is already used, so the next turn will stop "
+                     "at once.", "warn")
+        note = ledger.dollar_note(s.usage_total.get("model") or getattr(s.backend, "model", "")
+                                  or "")
+        if note:
+            self.say(note, "warn")
 
     async def _exit(self, arg: str) -> None:
         self._hook("exit")

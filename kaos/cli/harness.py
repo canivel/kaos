@@ -207,6 +207,9 @@ class StreamPrinter:
         elif ev.type == "lsp":
             self._nl()
             console.print(f"[dim]diagnostics: {escape(str(d.get('server') or ''))}[/dim]")
+        elif ev.type == "budget":
+            self._nl()
+            console.print(f"[yellow]budget[/yellow] {escape(str(d.get('text') or ''))}")
         elif ev.type == "model":
             if getattr(self, "_model", "") and d.get("name") != self._model:
                 from kaos.harness.models import label
@@ -323,8 +326,13 @@ async def _read_prompt() -> str:
 
 
 async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox_agent,
-                auto_accept, config, as_json, plain=False, resume_last=False):
+                auto_accept, config, as_json, plain=False, resume_last=False, budget=None):
     from kaos.harness import autopilot
+    from kaos.harness import budget as _budget
+    try:
+        ceilings = _budget.from_config(config, budget)
+    except _budget.BudgetError as e:
+        raise click.ClickException(str(e)) from e
     from kaos.harness.session import Permissions, Session, make_backend
     from kaos.harness.workspace import Workspace
 
@@ -370,7 +378,8 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
                                       sandbox_agent=sandbox_agent,
                                       resume_session_id=resume_token),
                 mode=mode, learning=learn, verify_cmd=verify_cmd, auto_accept=auto_accept,
-                config=config, router=router, resume=resume, sandbox_agent=sandbox_agent)
+                config=config, router=router, resume=resume, sandbox_agent=sandbox_agent,
+                budget=ceilings)
             summary = await app.run_async() or {}
             if learn and auto_accept:
                 autopilot.spawn_background(str(ws.root), agent, afs.db_path)
@@ -388,7 +397,7 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
                               sandbox_agent=sandbox_agent, resume_session_id=resume_token),
         permissions=perms, on_event=None if as_json else printer, learning=learn,
         session_id=resume, connectors=_connectors.active(ws.root),
-        hooks=_hooks.load(config), remote=True)
+        hooks=_hooks.load(config), remote=True, budget=ceilings)
     cards: list[dict] = []
     result = None
     try:
@@ -486,6 +495,10 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
             "changed_files": result.changed_files if result else [],
             "outcome": session.outcome, "tool_calls": session.tool_calls,
             "tool_errors": session.tool_errors, "proposals": cards,
+            "usage": _budget.usage_of(afs, session.agent_id)["total"]
+            if session.agent_id else None,
+            "budget": session.ledger.status() if session.ledger and session.ledger.limited
+            else None,
             "autopilot": loop}, indent=2, default=str))
     else:
         console.print(f"\n[dim]session {session.agent_id} saved · "
@@ -518,10 +531,13 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
 @click.option("--sandbox-agent", is_flag=True,
               help="Run the whole agent process inside the workspace sandbox")
 @click.option("--plain", is_flag=True, help="Line-by-line prompt instead of the full-screen client")
+@click.option("--budget", default=None,
+              help="Ceiling for this conversation and the agents it starts: 2m or 500k "
+                   "(tokens), $5, '40 calls', or off. /budget changes it later")
 @click.option("--config-file", default=None, help="kaos.yaml path")
 @click.pass_context
 def chat(ctx, db, cwd, agent, prompt, mode, no_learn, review, auto_accept, resume, resume_last,
-         verify_cmd, sandbox_agent, plain, config_file):
+         verify_cmd, sandbox_agent, plain, budget, config_file):
     """Start a coding session with your own agent, journaled by KAOS."""
     from kaos.harness.autopilot import settings
     config = load_config(config_file)
@@ -537,7 +553,7 @@ def chat(ctx, db, cwd, agent, prompt, mode, no_learn, review, auto_accept, resum
     as_json = _as_json(ctx) and prompt is not None
     outcome = asyncio.run(_chat(db, cwd, agent, prompt, mode, not no_learn, resume,
                                 verify_cmd, sandbox_agent, auto_accept, config, as_json,
-                                plain, resume_last))
+                                plain, resume_last, budget))
     if prompt is not None and outcome == "fail":
         ctx.exit(1)
 
@@ -874,6 +890,80 @@ def lessons_credit(ctx, entry, task, verify_cmd, agent, trials, config_file):
                       f"{out['without_pass']}/{trials} pass · credit {out['delta']:+.2f}")
 
 
+# ── kaos usage ──────────────────────────────────────────────────────
+
+
+def _used_cell(t: dict | None) -> str:
+    """What one agent used, for a table: tokens, calls, and dollars only when
+    a provider reported a real cost."""
+    if not t or not t.get("calls"):
+        return "—"
+    from kaos.harness.budget import fmt_tokens
+    cell = f"{fmt_tokens(t['tokens'])} · {t['calls']} calls"
+    if t.get("agents", 1) > 1:
+        cell += f" · {t['agents']} agents"
+    if t.get("usd") is not None:
+        cell += f" · ${t['usd']:.2f}"
+    return cell
+
+
+@click.command("usage")
+@click.option("--db", default=None, help="Database (default: ~/.kaos/kaos.db)")
+@click.option("--days", default=7, show_default=True, help="How many days back")
+@click.option("--config-file", default=None, help="kaos.yaml path")
+@click.pass_context
+def usage(ctx, db, days, config_file):
+    """What your agents used: today, the last days, by project and by model.
+
+    Tokens and model calls for everything; dollars only where the provider
+    reported a real cost (a sign-in counts against your plan, not a bill).
+    """
+    from kaos.harness import budget as _budget
+    afs = _afs(db)
+    data = _budget.report(afs, days)
+    try:
+        day = _budget.from_config(load_config(config_file))["day"]
+    except _budget.BudgetError:
+        day = None
+    data["budget"] = {"day": day}
+    afs.close()
+    if _as_json(ctx):
+        click.echo(json.dumps(data, indent=2))
+        return
+    console.print(f"[bold]Today[/bold]  {escape(_budget.fmt_usage(data['today']))}")
+    if day:
+        for kind, limit in day.items():
+            spent = data["today"]["usd"] or 0.0 if kind == "usd" else data["today"][kind]
+            console.print(f"[dim]  ceiling per day: {escape(_budget._of(kind, spent, limit))} "
+                          f"({spent / limit:.0%})[/dim]")
+    console.print(f"[bold]Last {data['period']['days']} days[/bold]  "
+                  f"{escape(_budget.fmt_usage(data['period']))}")
+    if not data["period"]["calls"]:
+        console.print("[dim]Nothing recorded yet. Usage is counted from the first model "
+                      "call after this version was installed.[/dim]")
+        return
+    for title, key, name in (("By day", "by_day", "day"), ("By project", "by_project", "project"),
+                             ("By model", "by_model", "model")):
+        t = Table(title=title, title_justify="left")
+        for col in (name, "calls", "tokens", "in", "out", "cost"):
+            t.add_column(col, justify="left" if col == name else "right")
+        for r in data[key]:
+            label = str(r[name] or "(unknown)")
+            if key == "by_model":
+                try:
+                    from kaos.harness.models import label as _label
+                    label = _label(label) or label
+                except Exception:  # noqa: BLE001
+                    pass
+            cost = f"${r['usd']:.2f}" if r["usd"] is not None else (
+                "on your plan" if r["plan_calls"] else "—")
+            t.add_row(escape(label), str(r["calls"]), _budget.fmt_tokens(r["tokens"]),
+                      _budget.fmt_tokens(r["input"]), _budget.fmt_tokens(r["output"]), cost)
+        console.print(t)
+    console.print("[dim]A ceiling: `kaos chat --budget 2m`, /budget in a conversation, or "
+                  "harness.budget in kaos.yaml.[/dim]")
+
+
 # ── kaos sessions ───────────────────────────────────────────────────
 
 
@@ -891,19 +981,24 @@ def sessions(ctx, db, cwd, all_scopes):
     scope = None if all_scopes else scope_key(cwd or ".")
     data = improvement_curve(afs, scope)
     data["win_rates"] = win_rates(afs, scope)
+    from kaos.harness import budget as _budget
+    used = _budget.usage_by_agent(afs)
+    for s in data["sessions"]:
+        s["usage"] = used.get(s["session_id"])
     afs.close()
     if _as_json(ctx):
         click.echo(json.dumps(data, indent=2))
         return
     t = Table(title=f"Sessions · {escape(scope or 'all repositories')}")
     for col in ("session", "started", "backend", "turns", "tools", "errors", "memory",
-                "outcome", "rolling pass"):
+                "outcome", "rolling pass", "used"):
         t.add_column(col)
     for s in data["sessions"][-40:]:
         o = {"pass": "[green]pass[/green]", "fail": "[red]fail[/red]"}.get(s["outcome"], "—")
         t.add_row(s["session_id"][-8:], s["started_at"][:16], s["backend"], str(s["turns"]),
                   str(s["tool_calls"]), str(s["tool_errors"]), str(s["applied"]), o,
-                  "—" if s["rolling_pass_rate"] is None else f"{s['rolling_pass_rate']:.0%}")
+                  "—" if s["rolling_pass_rate"] is None else f"{s['rolling_pass_rate']:.0%}",
+                  _used_cell(s.get("usage")))
     console.print(t)
     sm = data["summary"]
 
@@ -1670,6 +1765,6 @@ def setup_cmd(ctx, yes, check):
 
 
 def register(cli) -> None:
-    for cmd in (up, chat, consensus, lessons, sessions, studio, desk_app, acp_server,
+    for cmd in (up, chat, consensus, lessons, sessions, usage, studio, desk_app, acp_server,
                 connectors_group, models_group, team_group, setup_cmd):
         cli.add_command(cmd)

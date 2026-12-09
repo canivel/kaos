@@ -182,7 +182,8 @@ class ChatApp(App[dict]):
     def __init__(self, afs, workspace, backend, *, mode: str = "ask", learning: bool = True,
                  verify_cmd: str | None = None, auto_accept: bool = False,
                  config: dict | None = None, router=None, resume: str | None = None,
-                 sandbox_agent: bool = False, side: bool = True):
+                 sandbox_agent: bool = False, side: bool = True,
+                 budget: dict | None = None):
         super().__init__()
         self.afs, self.workspace, self.backend = afs, workspace, backend
         self.auto_accept = auto_accept
@@ -191,7 +192,8 @@ class ChatApp(App[dict]):
                                permissions=Permissions(mode, ask=self._ask),
                                on_event=self._on_event, session_id=resume,
                                connectors=_connectors.active(workspace.root),
-                               hooks=_hooks.load(self.config), remote=True)
+                               hooks=_hooks.load(self.config), remote=True,
+                               budget=budget)
         if hasattr(backend, "plan"):
             backend.plan = mode == "plan"
         self.cmds = _commands.Commands(
@@ -541,6 +543,9 @@ class ChatApp(App[dict]):
                 self._note(f"[dim]{line}[/dim]")
         elif ev.type == "retry":
             self._note(f"[dim]{retry_note(d)}[/dim]")
+        elif ev.type == "budget":
+            from rich.markup import escape as _esc
+            self._note(f"[yellow]budget[/yellow] {_esc(str(d.get('text') or ''))}")
         elif ev.type == "team":
             from rich.markup import escape as _esc
             self._note(f"[cyan]team[/cyan] [dim]{_esc(str(d.get('text') or ''))}[/dim]")
