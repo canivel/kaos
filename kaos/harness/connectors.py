@@ -682,11 +682,19 @@ class ConnectorHub:
         self._auth = _auth
         self._links: dict[str, _Link] = {}
 
-    async def connect(self) -> list[dict]:
-        """Connect to every connector at once. Returns ``status()``."""
+    async def connect(self, on_ready=None) -> list[dict]:
+        """Connect to every connector at once. Returns ``status()``.
+        ``on_ready()`` is called each time one of them is in (or has failed),
+        so a quick connector is usable while a slow one is still starting."""
         links = [_Link(c, self._auth) for c in self.connectors]
-        await asyncio.gather(*(link.open(self.timeout) for link in links))
-        self._links = {link.connector.name: link for link in links}
+
+        async def one(link: _Link) -> None:
+            await link.open(self.timeout)
+            self._links[link.connector.name] = link
+            if on_ready is not None:
+                on_ready()
+        await asyncio.gather(*(one(link) for link in links))
+        self._links = {link.connector.name: link for link in links}     # in the person's order
         return self.status()
 
     def status(self) -> list[dict]:

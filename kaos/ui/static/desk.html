@@ -790,6 +790,7 @@ function handle(ev) {
       if (tab === 'learning' && !cur.replay) renderPane();
       break; }
     case 'choice': drawChoice(d); break;
+    case 'info_note': add(el('div', { class: 'note', text: d.text || '' })); break;
     case 'queued': add(el('div', { class: 'note', text: 'waiting for the agent to finish, then sent: ' + d.text })); break;
     case 'error': add(el('div', { class: 'note err', text: d.message })); break;
     case 'note': add(el('div', { class: 'note pre' + (d.style ? ' ' + (d.style === 'diff' ? '' : d.style) : ''), text: d.text })); break;
@@ -962,7 +963,12 @@ async function send() {
   closeChoice();
   $('input').value = ''; grow($('input'));
   try {
-    if (!cur.info.live) { const info = await api('conversations', { resume: cur.id, cwd: cur.info.cwd, text }); await openConv(info.id); }
+    if (!cur.info.live) {
+      // reopening takes a moment (the agent and its connectors start): show the message at once
+      add(userMsg(text)); const wait = add(el('div', { class: 'note', text: 'reopening this conversation…' })); setBusy(true);
+      try { const info = await api('conversations', { resume: cur.id, cwd: cur.info.cwd, text }); await openConv(info.id); }
+      catch (e) { wait.remove(); setBusy(false); throw e; }
+    }
     else await api('conversations/' + cur.id + '/prompt', { text });
   } catch (e) { add(el('div', { class: 'note err', text: e.message })); }
 }

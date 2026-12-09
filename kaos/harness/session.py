@@ -375,10 +375,11 @@ class NativeBackend(Backend):
         if session.connectors:
             from kaos.harness.connectors import ConnectorHub
             self._hub = ConnectorHub(session.connectors)
-            status = await self._hub.connect()
-            for td in self._hub.tools():
-                self.tools.register(td)
-            session._connectors_ready(status)
+            # Connectors start beside the conversation. One that is slow (a
+            # server waiting for an app to open, a remote that does not answer)
+            # must not hold up the person's first message.
+            self._connecting = asyncio.create_task(self._connect(session))
+            await self._connectors_settled(self.CONNECT_WAIT_START)
         if self._tools_override is None and session.skills and self.depth == 0:
             self.tools.register(self._task_tool())
             self._lsp = self._attach_lsp()
@@ -488,7 +489,44 @@ class NativeBackend(Backend):
             except Exception:  # noqa: BLE001
                 pass
 
+    CONNECT_WAIT_START = 1.0     # seconds a conversation waits for its connectors to start
+    CONNECT_WAIT_PROMPT = 3.0    # and how long the first model call waits for the rest
+
+    async def _connect(self, session: "Session") -> None:
+        def arrived() -> None:                 # one connector is in: its tools are usable now
+            for td in self._hub.tools():
+                self.tools.register(td)
+            if len(self._hub.status()) < len(self._hub.connectors):
+                session._connectors_ready(self._hub.status())
+        try:
+            status = await self._hub.connect(arrived)
+            for td in self._hub.tools():
+                self.tools.register(td)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 — a connector never stops a conversation
+            status = [{"name": c.name, "ok": False, "tools": [], "error": str(e)[:200]}
+                      for c in session.connectors]
+        session._connectors_ready(status)
+
+    async def _connectors_settled(self, wait: float) -> bool:
+        """Give the connectors up to ``wait`` seconds. True when they are in;
+        when not, they join the conversation as soon as they are ready and the
+        model sees their tools from its next step."""
+        task = getattr(self, "_connecting", None)
+        if task is None or task.done():
+            return True
+        await asyncio.wait({task}, timeout=wait)
+        return task.done()
+
     async def close(self) -> None:
+        task = getattr(self, "_connecting", None)
+        if task is not None and not task.done():
+            task.cancel()
+            try:
+                await task
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001
+                pass
         hub, self._hub = getattr(self, "_hub", None), None
         lsp, self._lsp = getattr(self, "_lsp", None), None
         if lsp is not None:
@@ -646,6 +684,11 @@ class NativeBackend(Backend):
         s = self._session
         config = self._config()
         retried_context = False
+        if not await self._connectors_settled(self.CONNECT_WAIT_PROMPT) \
+                and not getattr(self, "_connect_noted", False):
+            self._connect_noted = True
+            s._emit(Event("info_note", {"text": "A connector is still starting; it joins "
+                                                "this conversation when it is ready."}))
         for _ in range(self.max_iterations):
             if self._cancelled:
                 self._repair()

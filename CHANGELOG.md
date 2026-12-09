@@ -83,6 +83,11 @@ coding agent" position of the v0.11 roadmap.
   same notices for vendor agents, two read-only MCP tools (`harness_team`,
   `harness_team_in_flight`; the server now has 68 tools), and a pre-registered probe
   (`benchmarks/team_memory/`) whose binding run has not been executed.
+- **Fix: a slow connector no longer delays your message.** A conversation used to wait
+  for every connector to start before anything was shown; one waiting for an app to open
+  held the first message for about ten seconds. Connectors now start beside the
+  conversation, each joins when it is ready, and the app shows your message at once when
+  you reopen a conversation.
 - **A + button beside the message box** in the app, on the home screen and in a
   conversation: find a file or folder of the project by typing and attach it, open
   Connectors or Team, and in a conversation pick the model, the permission mode, a second

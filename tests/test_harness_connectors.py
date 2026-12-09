@@ -364,3 +364,56 @@ def test_sign_in_is_only_for_remote_approved_connectors(home):
     root = _project(home, {"remote": {"type": "http", "url": "https://example.com/mcp"}})
     with pytest.raises(C.ConnectorError, match="approve"):
         asyncio.run(C.login(C.find("remote", root)))
+
+
+async def test_a_slow_connector_does_not_hold_up_the_conversation(tmp_path, monkeypatch):
+    """Connectors start beside the conversation: the session is ready at once,
+    a quick connector's tools are in as soon as it answers, and the slow one
+    joins later."""
+    import asyncio
+    import time
+
+    from kaos.harness import connectors as K
+    from kaos.harness import session as S
+
+    class FakeLink:
+        def __init__(self, c, _auth):
+            self.connector, self.session, self.tools, self.prompts = c, None, [], []
+            self.error, self.needs_login, self.has_resources = "", False, False
+
+        async def open(self, timeout):
+            await asyncio.sleep(2.0 if self.connector.name == "slow" else 0.05)
+            self.session = object()
+
+        async def close(self):
+            pass
+    monkeypatch.setattr(K, "_Link", FakeLink)
+    monkeypatch.setattr(K.ConnectorHub, "tools", lambda self: [])
+    monkeypatch.setattr(S.NativeBackend, "CONNECT_WAIT_START", 0.3)
+
+    class C:
+        active = True
+
+        def __init__(self, name):
+            self.name = name
+    events = []
+
+    class Sess:
+        connectors = [C("quick"), C("slow")]
+
+        def _connectors_ready(self, status):
+            events.append([s["name"] for s in status])
+    b = S.NativeBackend(router=None)
+    b._hub = K.ConnectorHub(Sess.connectors)
+
+    class Reg:
+        def register(self, td):
+            pass
+    b.tools = Reg()
+    t0 = time.time()
+    b._connecting = asyncio.create_task(b._connect(Sess()))
+    assert await b._connectors_settled(0.3) is False            # did not wait for the slow one
+    assert time.time() - t0 < 1.0 and events == [["quick"]]     # the quick one is already in
+    assert await b._connectors_settled(5) is True
+    assert events[-1] == ["quick", "slow"]
+    await b.close()

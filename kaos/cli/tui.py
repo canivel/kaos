@@ -605,6 +605,8 @@ class ChatApp(App[dict]):
         elif ev.type == "budget":
             from rich.markup import escape as _esc
             self._note(f"[yellow]budget[/yellow] {_esc(str(d.get('text') or ''))}")
+        elif ev.type == "info_note":
+            self._note(f"[dim]{escape(str(d.get('text') or ''))}[/dim]")
         elif ev.type == "team":
             from rich.markup import escape as _esc
             self._note(f"[cyan]team[/cyan] [dim]{_esc(str(d.get('text') or ''))}[/dim]")
