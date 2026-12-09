@@ -2,6 +2,8 @@
 Runs without Harbor: the 'environment' is a local directory."""
 import asyncio
 import json
+from pathlib import Path
+import time
 import shutil
 import subprocess
 from types import SimpleNamespace
@@ -38,7 +40,8 @@ class ScriptedRouter:
 
     async def route(self, agent_id, messages, tools, config):
         self.seen.append(json.loads(json.dumps(messages)))
-        return self.replies.pop(0)
+        # once the script is used up, the completion check gets its answer
+        return self.replies.pop(0) if self.replies else reply("TASK COMPLETE")
 
 
 def reply(content="", calls=()):
@@ -237,3 +240,93 @@ async def test_task_skills_are_named_in_the_instruction(tmp_path):
     assert "web-perf: Measure and fix layout shift." in sent
     assert str(skills / "perf" / "SKILL.md") in sent
     assert [m["content"] for m in plain.seen[0] if m.get("role") == "user"] == ["fix the page"]
+
+
+# ── the run ends when the work is done, not when the model first stops ──
+
+async def test_a_model_that_stops_early_is_sent_back_until_the_work_is_checked(tmp_path):
+    from kaos.harness import harbor_agent as H
+    work = tmp_path / "work"
+    work.mkdir()
+    afs = Kaos(str(tmp_path / "trial.db"))
+    router = ScriptedRouter([
+        reply(calls=[("write_file", {"path": "out.txt", "content": "half\n"})]),
+        reply("Wrote out.txt. Not done: the second half is missing."),      # gives up
+        reply(calls=[("bash", {"command": "echo rest >> out.txt && cat out.txt"})]),
+        reply("Now both halves are there."),                                 # stops again
+        reply("TASK COMPLETE"),                                              # checked, nothing left
+    ])
+    out = await H.run_task(afs, router, LocalEnv(work), "Write both halves to out.txt",
+                           cwd=str(work), scratch=str(tmp_path))
+    assert (work / "out.txt").read_text() == "half\nrest\n"
+    assert out["checks"] == 2 and out["confirmed"] is True and out["tool_calls"] == 2
+    sent = [m["content"] for m in router.seen[-1] if m["role"] == "user"]
+    assert sent[0].startswith("Write both halves") and "TASK COMPLETE" in sent[1]
+    assert "caveat, limitation" in sent[1] and "hidden tests" in sent[1]
+    afs.close()
+
+
+async def test_the_check_gives_up_on_a_model_that_only_talks_and_can_be_switched_off(tmp_path):
+    from kaos.harness import harbor_agent as H
+    afs = Kaos(str(tmp_path / "trial.db"))
+    router = ScriptedRouter([reply("I think it is fine.")] * 6)
+    out = await H.run_task(afs, router, LocalEnv(tmp_path), "do it", cwd=str(tmp_path),
+                           scratch=str(tmp_path))
+    assert out["checks"] == H.MAX_STALLS and out["confirmed"] is False
+    assert len(router.seen) == 1 + H.MAX_STALLS
+    plain = ScriptedRouter([reply("done")])
+    out = await H.run_task(afs, plain, LocalEnv(tmp_path), "do it", cwd=str(tmp_path),
+                           scratch=str(tmp_path), completion_check=False)
+    assert out["checks"] == 0 and len(plain.seen) == 1
+    afs.close()
+
+
+async def test_the_agent_is_told_its_time_and_is_not_sent_back_when_it_is_used_up(tmp_path):
+    from kaos.harness import harbor_agent as H
+    task = tmp_path / "task"
+    (task / "environment").mkdir(parents=True)
+    (task / "task.toml").write_text("[agent]\ntimeout_sec = 7200.0\n")
+    env = LocalEnv(tmp_path)
+    env.environment_dir = task / "environment"
+    assert H.task_time_budget(env) == 7200.0 and H.task_time_budget(LocalEnv(tmp_path)) is None
+    afs = Kaos(str(tmp_path / "trial.db"))
+    router = ScriptedRouter([reply("stopped early")])
+    out = await H.run_task(afs, router, env, "do it", cwd=str(tmp_path), scratch=str(tmp_path))
+    first = [m["content"] for m in router.seen[0] if m["role"] == "user"][0]
+    assert "1 h 52 min of wall-clock" in first and out["time_budget_sec"] == 7200.0
+    assert "of the task's 2 h 0 min are left" in \
+        [m["content"] for m in router.seen[1] if m["role"] == "user"][1]
+    # with the time used up there is no check: the state is what it is
+    spent = ScriptedRouter([reply("stopped")])
+    out = await H.run_task(afs, spent, env, "do it", cwd=str(tmp_path), scratch=str(tmp_path),
+                           time_budget_sec=0.001)
+    assert out["checks"] == 0 and len(spent.seen) == 1
+    afs.close()
+
+
+async def test_shell_results_say_what_to_do_next(tmp_path, monkeypatch):
+    from kaos.harness import harbor_agent as H
+    monkeypatch.setattr(H, "MAX_OUT", 400)
+    monkeypatch.setattr(H, "OUTPUT_DIR", str(tmp_path / "saved"))
+    t = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path))
+    long = await t.bash("seq 1 2000")
+    assert "characters cut from the middle; the full output is in" in long
+    saved = long.split("full output is in ")[1].split("]")[0]
+    assert Path(saved).read_text().split()[-1] == "2000" and long.startswith("1\n2\n")
+    # the same command with the same result, three times: a note, not a wall
+    for _ in range(2):
+        again = await t.bash("echo same")
+    assert "exact command" not in again
+    assert "run this exact command 3 times" in await t.bash("echo same")
+    assert "exact command" not in await t.bash("echo different")
+    # near the end of the budget every result says so; a blocked call explains itself
+    late = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path), deadline=time.time() + 300)
+    assert "left. Finish what is in progress" in await late.bash("echo hi")
+    over = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path), deadline=time.time() - 1)
+    assert "budget is used up" in await over.bash("echo hi")
+
+    class Slow(LocalEnv):
+        async def exec(self, command, cwd=None, env=None, timeout_sec=None):
+            raise TimeoutError("too slow")
+    out = await H.EnvironmentTools(Slow(tmp_path)).bash("sleep 999", timeout=1)
+    assert "did not finish within 1s" in out and "nohup" in out

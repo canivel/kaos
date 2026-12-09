@@ -41,25 +41,97 @@ MAX_OUT = 30_000
 
 BENCH_SYSTEM_PROMPT = """\
 You are an autonomous engineer working in a Linux container through a shell.
-There is no human to ask: decide, act, and verify on your own.
+There is no human to ask and nobody reads your messages: only the final state
+of the container counts. It is graded by hidden tests, pass or fail, with no
+credit for partial work, for a good explanation, or for a described plan.
 
-Method:
-1. Inspect before acting: list files, read what is relevant, check which tools exist.
-2. Work in small steps and look at every command's output before the next one.
-3. Prefer simple, observable commands. For long-running work, run it in the
-   background and poll, rather than blocking past the timeout.
-4. The task is graded by hidden tests on the final state of the container.
-   Before finishing, re-read the task and verify each requirement by running
-   something that would fail if it were not met.
-5. When everything is verified, reply with a short summary and stop calling tools.
+How to work:
+1. Explore first: list files, read what is relevant, check which tools and
+   versions exist. Re-read the task statement and write down every requirement,
+   including exact paths, names, formats and numeric thresholds.
+2. Work in small steps and read every command's output before the next one.
+   Combine related commands in one call; do not repeat a command that already
+   gave you its answer.
+3. Each shell call is a fresh shell: `cd` and exported variables do not carry
+   over. Chain with `&&`, or put longer work in a script file and run it.
+4. For anything that runs longer than a couple of minutes, start it in the
+   background with its output in a log file (`nohup cmd > /tmp/x.log 2>&1 &`)
+   and poll the log, instead of blocking until the call times out.
+5. If a tool or package is missing, install it. If an approach fails twice,
+   stop and think of several different causes before trying again; do not
+   keep making small variations of the same thing.
+6. Verify by execution, not by reasoning: for each requirement run something
+   that would fail if it were not met, and look at the real output files.
+7. Do not stop while a requirement is unmet, unverified, worked around or only
+   approximated. "I could not" is a reason to try another way, not an ending.
+   Use the time you have: a slower correct solution beats a fast partial one.
+8. Leave the container in its final state: required files in place, services
+   the task asks for running, no half-applied changes.
+When every requirement is verified, reply with a short summary and stop
+calling tools.
 """
 
+# Sent when the model stops calling tools. A claim of completion is not
+# evidence: the model has to check each requirement again, by running
+# something, before the run is allowed to end.
+CHECK_PROMPT = """\
+You stopped calling tools, but the run only ends when the task is really done.
+Nobody reads your summary: hidden tests grade the container, pass or fail.
 
-def _clip(text: str) -> str:
+Go back to the task statement and take its requirements one by one. For each,
+run a command now whose output would show a failure if the requirement were not
+met (check real output files, exact paths and formats, thresholds). Do not rely
+on what you remember from earlier output.
+
+Anything unmet, unverified, worked around, approximated, or mentioned in your
+last message as a caveat, limitation, assumption or "not done" is unfinished
+work. Continue on it now; if the last approach failed, try a different one.
+{time}
+Only when every requirement has just been verified by a command, reply with
+the single line: TASK COMPLETE"""
+
+CONTINUE_PROMPT = """\
+You reached the step limit for one stretch of work, not the end of the task.
+Continue from where you are.{time}"""
+
+DONE_MARK = "TASK COMPLETE"
+MAX_CHECK_ROUNDS = 8           # completion checks per trial
+MAX_CONTINUES = 20             # fresh stretches of work after a step limit
+MAX_STALLS = 2                 # checks in a row answered without running anything
+RESERVE = 0.06                 # share of the time budget kept back at the end
+OUTPUT_DIR = "/tmp/kaos-output"   # in the task container: full text of long outputs
+
+
+def _clip(text: str, saved: str = "") -> str:
     if len(text) <= MAX_OUT:
         return text
     half = MAX_OUT // 2
-    return text[:half] + f"\n… [{len(text) - MAX_OUT} chars elided] …\n" + text[-half:]
+    where = f"; the full output is in {saved}" if saved else ""
+    return (text[:half] + f"\n… [{len(text) - MAX_OUT} characters cut from the middle{where}] …\n"
+            + text[-half:])
+
+
+def _minutes(seconds: float) -> str:
+    m = int(max(0, seconds) // 60)
+    return f"{m // 60} h {m % 60} min" if m >= 90 else f"{m} min"
+
+
+def task_time_budget(environment: Any) -> float | None:
+    """The wall-clock limit the task gives its agent (``[agent] timeout_sec``
+    in the task's own task.toml), or None when it cannot be read. Only that
+    one number is read; the agent is told how long it has, as a person given
+    the task would be."""
+    try:
+        import tomllib
+        env_dir = Path(str(getattr(environment, "environment_dir", "") or ""))
+        for cand in (env_dir.parent / "task.toml", env_dir / "task.toml"):
+            if cand.is_file():
+                data = tomllib.loads(cand.read_text(encoding="utf-8"))
+                value = (data.get("agent") or {}).get("timeout_sec")
+                return float(value) if value and float(value) > 0 else None
+    except Exception:  # noqa: BLE001
+        pass
+    return None
 
 
 class EnvironmentTools:
@@ -67,7 +139,19 @@ class EnvironmentTools:
     (anything with ``async exec(command, cwd, env, timeout_sec)`` and
     ``async upload_file(source, target)``)."""
 
-    def __init__(self, environment: Any, cwd: str | None = None):
+    REPEAT_LIMIT = 3      # the same command with the same result this often gets a note
+
+    def __init__(self, environment: Any, cwd: str | None = None,
+                 deadline: float | None = None):
+        # ``deadline``: wall-clock time (time.time()) by which the task's
+        # budget ends; near it, command results say how much is left
+        self.deadline = deadline
+        self._saved = 0
+        self._last: tuple[str, str] | None = None
+        self._repeats = 0
+        self._init(environment, cwd)
+
+    def _init(self, environment: Any, cwd: str | None = None):
         self.env = environment
         self.cwd = cwd
 
@@ -78,16 +162,62 @@ class EnvironmentTools:
             out += ("\n" if out and not out.endswith("\n") else "") + r.stderr
         return r.return_code, out
 
+    async def _save_full(self, text: str) -> str:
+        """Keep the whole of a long output in the container, so the model can
+        grep or tail it instead of running the command again."""
+        self._saved += 1
+        target = f"{OUTPUT_DIR}/{self._saved:04d}.txt"
+        try:
+            await self.env.exec(f"mkdir -p {OUTPUT_DIR}", cwd=self.cwd, timeout_sec=30)
+            with tempfile.NamedTemporaryFile("w", suffix=".kaos", delete=False,
+                                             encoding="utf-8", errors="replace") as f:
+                f.write(text)
+                tmp = f.name
+            try:
+                await self.env.upload_file(tmp, target)
+            finally:
+                Path(tmp).unlink(missing_ok=True)
+            return target
+        except Exception:  # noqa: BLE001 — saving is a convenience
+            return ""
+
+    def _time_note(self) -> str:
+        if self.deadline is None:
+            return ""
+        left = self.deadline - time.time()
+        if left <= 0:
+            return ("\n[time: the task's budget is used up. Make sure the container is in "
+                    "a valid final state right now and stop.]")
+        if left <= 600:
+            return (f"\n[time: about {_minutes(left)} left. Finish what is in progress and "
+                    f"leave the container in a valid final state.]")
+        return ""
+
     async def bash(self, command: str, timeout: int = 120) -> str:
         timeout = max(1, min(int(timeout or 120), 3600))
+        if self.deadline is not None:
+            # never block past the end of the task's own budget
+            timeout = max(5, min(timeout, int(self.deadline - time.time()) + 30))
         try:
             rc, out = await self._sh(command, timeout)
         except Exception as e:  # noqa: BLE001 — a timeout is information for the model
-            return f"[command failed or timed out after {timeout}s: {type(e).__name__}: {e}]"
-        out = _clip(out)
+            return (f"[the command did not finish within {timeout}s and was stopped "
+                    f"({type(e).__name__}). If it needs longer, start it in the background "
+                    f"with its output in a log file (nohup ... > /tmp/x.log 2>&1 &) and "
+                    f"poll the log; or pass a larger timeout (max 3600).]" + self._time_note())
+        saved = await self._save_full(out) if len(out) > MAX_OUT else ""
+        shown = _clip(out, saved)
         if rc != 0:
-            out += f"\n[exit code {rc}]"
-        return out or "[no output]"
+            shown += f"\n[exit code {rc}]"
+        shown = shown or "[no output]"
+        key = (command.strip(), shown)
+        self._repeats = self._repeats + 1 if key == self._last else 1
+        self._last = key
+        if self._repeats >= self.REPEAT_LIMIT:
+            shown += (f"\n[you have run this exact command {self._repeats} times with the "
+                      f"same result. Running it again will not change anything: step back "
+                      f"and try a different approach.]")
+        return shown + self._time_note()
 
     async def read_file(self, path: str, offset: int = 1, limit: int = 2000) -> str:
         start = max(1, int(offset or 1))
@@ -169,7 +299,11 @@ class EnvironmentTools:
                 handler=handler, is_async=True, timeout_seconds=timeout))
 
         add("bash", "Run a shell command in the task container. Output is the "
-            "combined stdout/stderr plus the exit code when non-zero.",
+            "combined stdout/stderr plus the exit code when non-zero. Every call is a "
+            "fresh shell: cd and exported variables do not carry over, so chain with && "
+            "or run a script. Long output is cut in the middle and the full text saved "
+            "to a file named in the result. A command that outlives its timeout is "
+            "stopped: run long work in the background with a log file and poll it.",
             p(command={"type": "string"},
               timeout={"type": "integer", "description": "Seconds (default 120, max 3600)"}),
             ["command"], self.bash, timeout=3700)
@@ -362,10 +496,12 @@ def frozen_preface(bank_db: str, scope: str) -> tuple[str, list[str], str]:
 
 async def run_task(afs, router, environment, instruction: str, *, memory: str = "off",
                    bank_db: str | None = None, bank_scope: str = "terminal-bench",
-                   model: str | None = None, max_iterations: int = 120,
+                   model: str | None = None, max_iterations: int = 500,
                    cwd: str | None = None, scratch: str | None = None,
                    task_name: str = "", mcp_servers: list | None = None,
-                   mcp_headers: dict | None = None, skills_dir: str | None = None) -> dict:
+                   mcp_headers: dict | None = None, skills_dir: str | None = None,
+                   time_budget_sec: float | None = None,
+                   completion_check: bool = True) -> dict:
     """One benchmark trial. Framework-agnostic so it can be tested without
     Harbor; ``KaosAgent.run`` is a thin wrapper around it."""
     from kaos.harness.session import NativeBackend, Permissions, Session
@@ -380,7 +516,13 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
     if memory == "frozen":
         preface, applied, library_sha = frozen_preface(bank_db, bank_scope)
 
-    tools = EnvironmentTools(environment, cwd).registry(afs)
+    t0 = time.time()
+    budget = time_budget_sec if time_budget_sec and time_budget_sec > 0 \
+        else task_time_budget(environment)
+    # work stops a little before the task's own limit, so the last thing that
+    # happens is the agent tidying up and not the harness being cut off
+    deadline = t0 + budget * (1 - RESERVE) if budget else None
+    tools = EnvironmentTools(environment, cwd, deadline).registry(afs)
     # What the task itself provides, the same in every arm: its MCP servers
     # (as tools) and its skills (named in the instruction).
     task_connectors = EnvironmentConnectors(environment, mcp_servers or [], mcp_headers)
@@ -398,16 +540,54 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                       metadata={"bench": True, "arm": memory, "task": task_name,
                                 "library_sha256": library_sha})
     session.scope = bank_scope
-    t0 = time.time()
     await session.start()
     if connector_status:
         session._connectors_ready(connector_status)        # journaled with the trial
     session.preface = preface                  # read-only injection for the FULL arm
     session.applied_entries = applied
-    proposals = 0
+    proposals = checks = stalls = continues = 0
+    confirmed = False
     try:
-        result = await session.prompt(instruction)
+        def time_line() -> str:
+            if deadline is None:
+                return ""
+            return (f"\nTime: about {_minutes(deadline - time.time())} of the task's "
+                    f"{_minutes(budget)} are left. Use them; there is no reward for "
+                    f"finishing early.\n")
+
+        def out_of_time() -> bool:
+            return deadline is not None and time.time() >= deadline
+
+        first = instruction
+        if budget:
+            first += (f"\n\n[You have about {_minutes(budget * (1 - RESERVE))} of wall-clock "
+                      f"time for this task. Plan for it: use the time to get it fully right.]")
+        result = await session.prompt(first)
         stop, text = result.stop_reason, result.text
+        # The run does not end because the model stopped: it ends when a
+        # completion check finds nothing left to do, when checks stop
+        # producing work, or when the time is used up.
+        while completion_check and not out_of_time():
+            if result.stop_reason == "max_turn_requests":
+                continues += 1
+                if continues > MAX_CONTINUES:
+                    break
+                result = await session.prompt(CONTINUE_PROMPT.format(time=time_line()))
+                stop, text = result.stop_reason, result.text or text
+                continue
+            if result.stop_reason != "end_turn" or checks >= MAX_CHECK_ROUNDS:
+                break
+            checks += 1
+            before = session.tool_calls
+            result = await session.prompt(CHECK_PROMPT.format(time=time_line()))
+            stop, text = result.stop_reason, result.text or text
+            worked = session.tool_calls - before
+            if result.stop_reason == "end_turn" and DONE_MARK in (result.text or ""):
+                confirmed = True
+                break                      # checked again and found nothing left to do
+            stalls = stalls + 1 if worked == 0 else 0
+            if stalls >= MAX_STALLS:
+                break                      # asked twice, ran nothing: it has no more to give
         if memory == "learn":
             proposals = await _learn_into_library(session, bank_db, bank_scope, task_name)
     finally:
@@ -418,7 +598,9 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
             "arm": memory, "library_sha256": library_sha, "applied": len(applied),
             "proposals": proposals, "task": task_name,
             "connectors": connector_status,
-            "seconds": round(time.time() - t0, 1), "usage": usage}
+            "seconds": round(time.time() - t0, 1), "usage": usage,
+            "checks": checks, "continues": continues, "confirmed": confirmed,
+            "time_budget_sec": budget}
 
 
 async def _learn_into_library(session, bank_db: str, scope: str, task_name: str) -> int:
@@ -469,7 +651,9 @@ def _make_agent_class():
 
         def __init__(self, logs_dir, model_name=None, *args, kaos_config: str | None = None,
                      memory: str = "off", bank_db: str | None = None,
-                     bank_scope: str = "terminal-bench", max_iterations: int | str = 120,
+                     bank_scope: str = "terminal-bench", max_iterations: int | str = 500,
+                     time_budget_sec: float | str | None = None,
+                     completion_check: bool | str = True,
                      **kwargs):
             super().__init__(logs_dir, model_name, *args, skip_model_parsing=True, **kwargs)
             self._kaos_config = kaos_config
@@ -477,6 +661,8 @@ def _make_agent_class():
             self._bank_db = bank_db
             self._bank_scope = bank_scope
             self._max_iterations = int(max_iterations)
+            self._time_budget = float(time_budget_sec) if time_budget_sec else None
+            self._completion_check = str(completion_check).lower() not in ("false", "0", "no")
 
         @staticmethod
         def name() -> str:
@@ -516,7 +702,9 @@ def _make_agent_class():
                     task_name=str(getattr(environment, "environment_name", "") or ""),
                     mcp_servers=list(getattr(self, "mcp_servers", None) or []),
                     mcp_headers=self._kaos_mcp_headers(),
-                    skills_dir=getattr(self, "skills_dir", None))
+                    skills_dir=getattr(self, "skills_dir", None),
+                    time_budget_sec=self._time_budget,
+                    completion_check=self._completion_check)
             finally:
                 afs.close()
             (Path(self.logs_dir) / "kaos_run.json").write_text(json.dumps(out, indent=2))
@@ -526,7 +714,8 @@ def _make_agent_class():
             context.metadata = {**(getattr(context, "metadata", None) or {}),
                                 "kaos": {k: out[k] for k in (
                                     "session_id", "arm", "library_sha256", "applied",
-                                    "tool_calls", "tool_errors", "stop_reason")}}
+                                    "tool_calls", "tool_errors", "stop_reason",
+                                    "checks", "confirmed")}}
 
     return KaosAgent
 
