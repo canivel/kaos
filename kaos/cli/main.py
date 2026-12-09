@@ -93,16 +93,118 @@ def _json_err(ctx, msg: str):
     return False
 
 
-@click.group()
+# `kaos --help`: commands by what you are trying to do, not one flat list.
+# name -> the short line shown (commands keep their own full help text).
+# A command registered elsewhere and not listed here shows up under "More".
+HELP_GROUPS: list[tuple[str, dict[str, str]]] = [
+    ("Start", {
+        "init": "Create a database (kaos.db) in this folder",
+        "setup": "Guided setup: pick models, write kaos.yaml",
+        "doctor": "Check this machine and database (offline)",
+        "up": "Which agents, logins and sandbox you have",
+        "demo": "See it work on sample data, no model needed",
+        "connect": "Wire KAOS into a tool you already use",
+    }),
+    ("Agents", {
+        "run": "Give an agent a task and run it",
+        "parallel": "Run several agents at once",
+        "spawn": "Create an empty agent (no model needed)",
+        "ls": "List agents",
+        "status": "Details of one agent",
+        "logs": "What an agent said and did",
+        "kill": "Stop an agent",
+        "checkpoint": "Save an agent's state",
+        "checkpoints": "List an agent's saved states",
+        "restore": "Go back to a saved state",
+        "diff": "Compare two saved states",
+    }),
+    ("Files", {
+        "files": "List an agent's files",
+        "read": "Print one of an agent's files",
+        "write": "Write a file into an agent",
+        "cp": "Copy files in or out of an agent",
+        "search": "Search inside every agent's files",
+        "index": "Build an index.md of an agent's files",
+        "query": "Ask the database in SQL (read-only)",
+        "export": "Save one agent to its own file",
+        "import": "Load agents from an exported file",
+    }),
+    ("Learning & eval", {
+        "memory": "Notes agents share: write, search",
+        "skills": "Reusable how-tos agents save and find",
+        "lessons": "What KAOS learned in this repository",
+        "dream": "Review past runs and learn from them",
+        "bench": "Validated learning shared across a team",
+        "mh": "Search for a better agent harness",
+        "eval": "Pre-registered, falsifiable probes",
+        "experiment": "Journal of probe and benchmark runs",
+        "ideal-state": "Say what 'done' means, then check it",
+        "log": "Shared log agents coordinate through",
+        "journal": "Record events from other tools",
+    }),
+    ("Harness", {
+        "chat": "Code with your own agent, journaled",
+        "app": "Open the desktop app",
+        "consensus": "Several agents, one task, best result",
+        "sessions": "Past sessions and the improvement curve",
+        "studio": "What was learned, and the evidence",
+        "connectors": "MCP servers your agent can use",
+        "acp": "Run KAOS as an agent inside your editor",
+    }),
+    ("Admin", {
+        "serve": "Start the MCP server",
+        "ui": "Open the web dashboard",
+        "dashboard": "Live terminal dashboard",
+        "gc": "Free disk space (dry run by default)",
+        "obsidian": "Export to an Obsidian vault",
+        "plugins": "List installed plugins",
+    }),
+]
+
+
+class GroupedHelp(click.Group):
+    """A click group whose --help lists commands under named headings."""
+
+    def format_commands(self, ctx, formatter):
+        commands = {}
+        for name in self.list_commands(ctx):
+            cmd = self.get_command(ctx, name)
+            if cmd is not None and not cmd.hidden:
+                commands[name] = cmd
+        if not commands:
+            return
+        width = max(len(n) for n in commands)
+        limit = max(formatter.width - 6 - width, 30)
+        shown: set[str] = set()
+        for title, entries in HELP_GROUPS:
+            rows = [(n, text) for n, text in entries.items() if n in commands]
+            shown.update(n for n, _ in rows)
+            if rows:
+                with formatter.section(title):
+                    formatter.write_dl(rows)
+        rest = [(n, c.get_short_help_str(limit)) for n, c in commands.items()
+                if n not in shown]
+        if rest:
+            with formatter.section("More"):
+                formatter.write_dl(rest)
+
+    def format_epilog(self, ctx, formatter):
+        formatter.write_paragraph()
+        formatter.write_text(
+            "New here? Try:  kaos demo --print   then   kaos init && kaos doctor")
+        formatter.write_text("Help for one command:  kaos COMMAND --help")
+
+
+@click.group(cls=GroupedHelp)
 @click.version_option(version=_kaos_version, prog_name="kaos")
 @click.option("--json", "json_output", is_flag=True, default=False,
               help="Output structured JSON (auto-enabled when piped)")
 @click.pass_context
 def cli(ctx, json_output):
-    """KAOS — Kernel for Agent Orchestration & Sandboxing.
+    """KAOS — run AI agents on your machine, with everything on the record.
 
-    Every agent gets an isolated, auditable, portable virtual
-    filesystem backed by SQLite. Embrace the KAOS.
+    Each agent gets its own files, history and checkpoints in one SQLite
+    file (kaos.db). Most commands take --db PATH; all support --json.
     """
     ctx.ensure_object(dict)
     ctx.obj["json"] = json_output or not sys.stdout.isatty()
@@ -129,9 +231,158 @@ def setup(output: str):
     run_setup(output_path=output)
 
 
-@cli.group("doctor")
-def doctor_group():
-    """Smoke-test infrastructure (providers, proposer, etc.)."""
+DOCTOR_EXTRAS = [
+    # (extra, modules it needs, what it is for)
+    ("router", ["httpx"], "model providers (kaos run)"),
+    ("mcp", ["mcp"], "MCP server (kaos serve)"),
+    ("ui", ["starlette", "uvicorn", "textual"], "web UI and dashboards"),
+    ("agent-sdk", ["claude_agent_sdk"], "Claude Agent SDK provider"),
+    ("desktop", ["webview"], "desktop app window (kaos app)"),
+]
+DOCTOR_MODEL_CLIS = ["claude", "codex", "gemini"]
+
+
+def _doctor_checks(db: str, config_file: str) -> list[dict]:
+    """Offline health checks. Reads only; never creates or migrates anything."""
+    import importlib.util
+    import shutil
+
+    from kaos.schema import SCHEMA_VERSION
+
+    checks: list[dict] = []
+
+    def add(name, status, detail, fix=None, **extra):
+        checks.append({"name": name, "status": status, "detail": detail,
+                       "fix": fix, **extra})
+
+    v = sys.version_info
+    py = f"{v.major}.{v.minor}.{v.micro}"
+    if (v.major, v.minor) >= (3, 11):
+        add("python", "ok", py)
+    else:
+        add("python", "fail", f"{py} is too old", "Install Python 3.11 or newer")
+    add("kaos", "ok", f"{_kaos_version} ({Path(__file__).resolve().parents[1]})")
+
+    for extra, modules, purpose in DOCTOR_EXTRAS:
+        missing = [m for m in modules if importlib.util.find_spec(m) is None]
+        if not missing:
+            add(f"extra: {extra}", "ok", f"installed — {purpose}")
+        else:
+            add(f"extra: {extra}", "warn",
+                f"not installed ({', '.join(missing)}) — needed for {purpose}",
+                f"pip install 'kaos-harness[{extra}]'")
+
+    if not Path(db).exists():
+        add("database", "warn", f"none at {db}",
+            "kaos init" if db == DEFAULT_DB else f"kaos init --db {db}")
+    else:
+        conn = None
+        try:
+            conn = sqlite3.connect(f"file:{Path(db).resolve()}?mode=ro", uri=True)
+            version = conn.execute(
+                "SELECT MAX(version) FROM schema_version").fetchone()[0]
+            agents = conn.execute("SELECT COUNT(*) FROM agents").fetchone()[0]
+            size = Path(db).stat().st_size
+            add("database", "ok", f"{db} — {agents} agent(s), {_human_bytes(size)}")
+            if version == SCHEMA_VERSION:
+                add("schema", "ok", f"v{version} (current)", version=version)
+            elif version is not None and version < SCHEMA_VERSION:
+                add("schema", "warn",
+                    f"v{version}; this KAOS uses v{SCHEMA_VERSION} and will upgrade "
+                    "it the next time a command writes to it",
+                    "Back up the file first if you want the old version kept",
+                    version=version)
+            else:
+                add("schema", "fail",
+                    f"v{version} is newer than this KAOS (v{SCHEMA_VERSION})",
+                    "Upgrade: pip install -U kaos-harness", version=version)
+            problems = [r[0] for r in conn.execute("PRAGMA integrity_check(10)")]
+            if problems == ["ok"]:
+                add("integrity", "ok", "SQLite integrity check passed")
+            else:
+                add("integrity", "fail", "; ".join(problems)[:300],
+                    "Restore from a backup, or salvage with: sqlite3 "
+                    f"{db} .recover")
+        except sqlite3.DatabaseError as e:
+            add("database", "fail", f"{db} cannot be read as a KAOS database ({e})",
+                "Point --db at a KAOS database, or create one with: kaos init")
+        finally:
+            if conn is not None:
+                conn.close()
+
+    if Path(config_file).exists():
+        add("config", "ok", config_file)
+    else:
+        add("config", "warn", f"no {config_file} (only `kaos run` and `kaos mh` need it)",
+            "kaos setup")
+
+    found = {c: shutil.which(c) for c in DOCTOR_MODEL_CLIS}
+    have = [c for c, path in found.items() if path]
+    if have:
+        missing = [c for c in DOCTOR_MODEL_CLIS if c not in have]
+        add("model CLIs", "ok",
+            "on PATH: " + ", ".join(have)
+            + (f" (not found: {', '.join(missing)})" if missing else ""),
+            clis=found)
+    else:
+        add("model CLIs", "warn",
+            f"none of {', '.join(DOCTOR_MODEL_CLIS)} is on PATH",
+            "Install one (e.g. Claude Code), or configure an API model with: kaos setup",
+            clis=found)
+
+    try:
+        from kaos.harness.workspace import detect_sandbox
+        sandbox = detect_sandbox()
+    except Exception:  # noqa: BLE001
+        sandbox = "none"
+    if sandbox != "none":
+        add("sandbox", "ok", f"{sandbox} — agent-run commands can only write "
+                             "inside their working directory", sandbox=sandbox)
+    else:
+        add("sandbox", "warn", "none — commands an agent runs are not confined",
+            "macOS has sandbox-exec built in; on Linux install bubblewrap (bwrap)",
+            sandbox=sandbox)
+    return checks
+
+
+@cli.group("doctor", invoke_without_command=True)
+@click.option("--db", default=DEFAULT_DB, help="Database file path")
+@click.option("--config-file", default=DEFAULT_CONFIG, help="Config file path")
+@click.pass_context
+def doctor_group(ctx, db: str, config_file: str):
+    """Check this machine and database. Offline: nothing is sent or changed.
+
+    One line per check: ok, warn (works, with a limit) or fail (fix this
+    first), each with what to do next. Exits 1 if anything failed.
+    `kaos doctor proposer` additionally calls your configured models.
+    """
+    if ctx.invoked_subcommand is not None:
+        return
+    checks = _doctor_checks(db, config_file)
+    failed = [c for c in checks if c["status"] == "fail"]
+    warned = [c for c in checks if c["status"] == "warn"]
+    if ctx.obj.get("json"):
+        click.echo(json.dumps({"ok": not failed, "failed": len(failed),
+                               "warnings": len(warned), "checks": checks},
+                              indent=2, default=str))
+    else:
+        marks = {"ok": "[green]ok  [/green]", "warn": "[yellow]warn[/yellow]",
+                 "fail": "[red]fail[/red]"}
+        from rich.markup import escape
+        for c in checks:
+            line = f"{marks[c['status']]}  {c['name']:<16} {escape(str(c['detail']))}"
+            if c["fix"] and c["status"] != "ok":
+                line += f"  [dim]→ {escape(c['fix'])}[/dim]"
+            console.print(line, soft_wrap=True)
+        if failed:
+            console.print(f"\n[red]{len(failed)} problem(s) to fix[/red]"
+                          + (f", {len(warned)} warning(s)" if warned else ""))
+        elif warned:
+            console.print(f"\n[green]Ready.[/green] {len(warned)} optional item(s) above.")
+        else:
+            console.print("\n[green]Everything looks good.[/green]")
+    if failed:
+        raise SystemExit(1)
 
 
 @doctor_group.command("proposer")
@@ -1283,6 +1534,215 @@ def read_file(ctx, agent_id: str, path: str, db: str):
             console.print(f"[red]{e}[/red]")
     finally:
         afs.close()
+
+
+@cli.command("spawn")
+@click.argument("name")
+@click.option("--db", default=DEFAULT_DB, help="Database file path")
+@click.pass_context
+def spawn_agent(ctx, name: str, db: str):
+    """Create an empty agent called NAME. No model needed.
+
+    A way to try the core by hand: then `kaos write`, `kaos cp`, `kaos read`,
+    `kaos checkpoint` work on it like on any agent.
+    """
+    created = not Path(db).exists()
+    afs = _get_afs(db)
+    try:
+        agent_id = afs.spawn(name)
+    finally:
+        afs.close()
+    if _json_out(ctx, {"agent_id": agent_id, "name": name, "db": db,
+                       "created_db": created}):
+        return
+    if created:
+        console.print(f"[dim]Created database {db}[/dim]")
+    console.print(f"[green]Spawned agent[/green] {name}  [dim]{agent_id}[/dim]")
+    console.print(f"[dim]Next: kaos write {name} /notes.txt \"hello\"[/dim]")
+
+
+@cli.command("files")
+@click.argument("agent")
+@click.argument("path", default="/")
+@click.option("--db", default=DEFAULT_DB, help="Database file path")
+@click.pass_context
+def list_files(ctx, agent: str, path: str, db: str):
+    """List the files of AGENT (id or name) under PATH (default /)."""
+    afs = _get_afs(db, create=False)
+    agent_id = _resolve_agent(ctx, afs, agent)
+    try:
+        entries = afs.ls(agent_id, path)
+    except ValueError as e:
+        afs.close()
+        _fail(ctx, str(e))
+    afs.close()
+    if _json_out(ctx, entries):
+        return
+    if not entries:
+        console.print(f"[dim]Nothing in {path}[/dim]")
+        return
+    for e in entries:
+        if e["is_dir"]:
+            console.print(f"[cyan]{e['path']}/[/cyan]")
+        else:
+            console.print(f"{e['path']}  [dim]{e['size']} bytes, v{e['version']}[/dim]")
+
+
+@cli.command("write")
+@click.argument("agent")
+@click.argument("path")
+@click.argument("text", required=False)
+@click.option("--from", "from_file", type=click.Path(dir_okay=False),
+              help="Take the content from this local file ('-' for stdin)")
+@click.option("--db", default=DEFAULT_DB, help="Database file path")
+@click.pass_context
+def write_file(ctx, agent: str, path: str, text: str | None, from_file: str | None,
+               db: str):
+    """Write a file into AGENT's filesystem at PATH.
+
+    \b
+    kaos write alice /notes.txt "hello"
+    kaos write alice /report.md --from ./report.md
+    echo hi | kaos write alice /notes.txt
+    """
+    if text is not None and from_file is not None:
+        _fail(ctx, "Give the text or --from FILE, not both")
+    if from_file is not None and from_file != "-":
+        if not Path(from_file).is_file():
+            _fail(ctx, f"No such file: {from_file}")
+        content = Path(from_file).read_bytes()
+    elif text is not None:
+        content = text.encode("utf-8")
+    elif from_file == "-" or not sys.stdin.isatty():
+        content = click.get_binary_stream("stdin").read()
+    else:
+        _fail(ctx, "Nothing to write — give the text, --from FILE, or pipe it in")
+    afs = _get_afs(db, create=False)
+    agent_id = _resolve_agent(ctx, afs, agent)
+    try:
+        afs.write(agent_id, path, content)
+        info = afs.stat(agent_id, path)
+    except ValueError as e:
+        afs.close()
+        _fail(ctx, str(e))
+    afs.close()
+    if _json_out(ctx, {"agent_id": agent_id, "path": info["path"],
+                       "size": info["size"], "version": info["version"]}):
+        return
+    console.print(f"[green]Wrote[/green] {info['path']}  "
+                  f"[dim]{info['size']} bytes, version {info['version']}[/dim]")
+
+
+def _split_agent_path(spec: str) -> tuple[str, str] | None:
+    """'alice:/notes.txt' -> ('alice', '/notes.txt'); a local path -> None.
+    A one-letter prefix is a Windows drive (C:/x), never an agent."""
+    agent, sep, path = spec.partition(":")
+    if not sep or len(agent) < 2 or "/" in agent or "\\" in agent:
+        return None
+    return agent, path or "/"
+
+
+@cli.command("cp")
+@click.argument("src")
+@click.argument("dst")
+@click.option("-r", "--recursive", is_flag=True, default=False,
+              help="Copy a whole directory")
+@click.option("--db", default=DEFAULT_DB, help="Database file path")
+@click.pass_context
+def cp_files(ctx, src: str, dst: str, recursive: bool, db: str):
+    """Copy files into or out of an agent. Agent paths are AGENT:/path.
+
+    \b
+    kaos cp ./report.md alice:/docs/report.md     into an agent
+    kaos cp alice:/docs/report.md ./out.md        out of an agent
+    kaos cp -r ./src alice:/src                   a whole directory
+    kaos cp -r alice:/src ./copy-of-src
+    kaos cp alice:/a.txt bob:/a.txt               between agents
+    """
+    a_src, a_dst = _split_agent_path(src), _split_agent_path(dst)
+    if a_src is None and a_dst is None:
+        _fail(ctx, "One side must be an agent path like alice:/notes.txt "
+                   "(for two local paths use your shell's cp)")
+    afs = _get_afs(db, create=False)
+
+    def fail(msg: str):
+        afs.close()
+        _fail(ctx, msg)
+
+    copied: list[dict] = []
+    try:
+        # what to copy: [(relative name, bytes)]
+        if a_src is not None:
+            src_agent = _resolve_agent(ctx, afs, a_src[0])
+            src_path = afs._normalize_path(a_src[1])
+            if not afs.exists(src_agent, src_path):
+                fail(f"No such file in {a_src[0]}: {src_path} — "
+                     f"see: kaos files {a_src[0]}")
+            src_is_dir = afs.stat(src_agent, src_path)["is_dir"]
+            base = src_path.rstrip("/").rsplit("/", 1)[-1]
+            if src_is_dir:
+                if not recursive:
+                    fail(f"{src_path} is a directory — add -r to copy it")
+                prefix = src_path.rstrip("/") + "/"
+                rows = afs.conn.execute(
+                    "SELECT path FROM files WHERE agent_id = ? AND deleted = 0 "
+                    "AND is_dir = 0 AND path > ? AND path < ? ORDER BY path",
+                    (src_agent, prefix, prefix[:-1] + "0")).fetchall()
+                items = [(r[0][len(prefix):], afs.read(src_agent, r[0])) for r in rows]
+            else:
+                items = [("", afs.read(src_agent, src_path))]
+        else:
+            local = Path(src)
+            if not local.exists():
+                fail(f"No such file: {src}")
+            src_is_dir, base = local.is_dir(), local.resolve().name
+            if src_is_dir:
+                if not recursive:
+                    fail(f"{src} is a directory — add -r to copy it")
+                items = [(f.relative_to(local).as_posix(), f.read_bytes())
+                         for f in sorted(local.rglob("*")) if f.is_file()]
+            else:
+                items = [("", local.read_bytes())]
+
+        # where it goes
+        if a_dst is not None:
+            dst_agent = _resolve_agent(ctx, afs, a_dst[0])
+            raw = a_dst[1]
+            target = afs._normalize_path(raw)
+            into_dir = raw.endswith("/") or (
+                afs.exists(dst_agent, target) and afs.stat(dst_agent, target)["is_dir"])
+            if into_dir and not (src_is_dir and not afs.exists(dst_agent, target)):
+                target = target.rstrip("/") + "/" + base
+            for rel, data in items:
+                path = target if not rel else target.rstrip("/") + "/" + rel
+                afs.write(dst_agent, path, data)
+                copied.append({"to": f"{a_dst[0]}:{afs._normalize_path(path)}",
+                               "size": len(data)})
+        else:
+            target_p = Path(dst)
+            if (dst.endswith(("/", os.sep)) or target_p.is_dir()) and not (
+                    src_is_dir and not target_p.exists()):
+                target_p = target_p / base
+            for rel, data in items:
+                out = target_p if not rel else target_p / rel
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_bytes(data)
+                copied.append({"to": str(out), "size": len(data)})
+    except ValueError as e:
+        fail(str(e))
+    except OSError as e:
+        fail(f"Could not copy: {e}")
+    afs.close()
+
+    if _json_out(ctx, {"copied": copied}):
+        return
+    total = sum(c["size"] for c in copied)
+    if len(copied) == 1:
+        console.print(f"[green]Copied[/green] to {copied[0]['to']}  "
+                      f"[dim]{total} bytes[/dim]")
+    else:
+        console.print(f"[green]Copied {len(copied)} files[/green] to {dst}  "
+                      f"[dim]{total} bytes[/dim]")
 
 
 @cli.command("logs")

@@ -242,7 +242,7 @@ search process. Each candidate is loaded in a child Python process
 problem exceeds the per-problem timeout — the next problem gets a fresh
 process. A candidate that hangs, calls `sys.exit`, or crashes the interpreter
 costs one failed problem, not the search. `llm(...)` calls are answered by the
-search process, so credentials never enter the child's code path.
+search process, which holds the router and its providers.
 
 This is process isolation with an enforced timeout, **not a security sandbox**:
 the child runs as the same user with the same file and network access.
