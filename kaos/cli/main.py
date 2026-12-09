@@ -149,6 +149,7 @@ HELP_GROUPS: list[tuple[str, dict[str, str]]] = [
         "sessions": "Past sessions and the improvement curve",
         "studio": "What was learned, and the evidence",
         "connectors": "MCP servers your agent can use",
+        "models": "Which models the agent uses, in order",
         "acp": "Run KAOS as an agent inside your editor",
     }),
     ("Admin", {

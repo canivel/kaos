@@ -119,6 +119,9 @@ line-length = 100
 "kaos/metaharness/benchmarks/arc_agi3.py" = ["E701", "E741"]
 "tests/eval_compaction_quality.py" = ["E701", "E702", "E741"]
 "tests/test_v092_storage_p0.py" = ["E702"]
+# pytest fixtures imported from another test module look "redefined" when a
+# test names them as arguments
+"tests/test_harness_*.py" = ["F811"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
