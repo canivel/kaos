@@ -16,7 +16,6 @@ from kaos.dream.phases.failures import FailuresReport
 from kaos.dream.phases.policies import PoliciesReport
 from kaos.dream.phases.replay import ReplayReport
 from kaos.dream.phases.weights import WeightsReport
-from kaos.dream.signals import now_utc
 
 
 def render_digest(

@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from kaos.core import Kaos
-from kaos.skills import Skill, SkillStore
+from kaos.skills import SkillStore
 
 
 @pytest.fixture
@@ -314,7 +314,7 @@ class TestSkillCrossAgent:
 
     def test_any_agent_can_read_saved_skill(self, afs, sk):
         agent_a = afs.spawn("agent-a")
-        agent_b = afs.spawn("agent-b")
+        afs.spawn("agent-b")
 
         sid = sk.save(
             name="shared_skill",

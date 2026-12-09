@@ -35,7 +35,7 @@ from kaos._extras import require
 require("starlette", "ui", "The web dashboard")
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response, StreamingResponse
+from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -250,13 +250,6 @@ async def api_stats(request: Request) -> JSONResponse:
     """GET /api/stats?db=PATH — aggregate dashboard stats."""
     db = _db_path(request)
     try:
-        agents = _rows(db, """
-            SELECT status, COUNT(*) as count
-            FROM agents
-            GROUP BY status
-        """)
-        status_counts = {r["status"]: r["count"] for r in agents}
-
         totals = _one(db, """
             SELECT
                 COUNT(*) as total_agents,
@@ -591,7 +584,6 @@ def _wave_title(names: list[str]) -> str:
     """Derive a human-readable wave title from agent names."""
     if not names:
         return "Wave"
-    name_set = set(names)
     counts: dict[str, int] = {}
     for n in names:
         counts[n] = counts.get(n, 0) + 1
@@ -692,7 +684,7 @@ async def api_graph(request: Request) -> JSONResponse:
         """)
 
         # ── Group into waves (batch_minute groups ≥ 2 agents) ────────────
-        from collections import Counter, defaultdict
+        from collections import defaultdict
         minute_agents: dict[str, list] = defaultdict(list)
         for a in agents:
             if a.get("batch_minute"):

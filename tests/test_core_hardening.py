@@ -4,6 +4,7 @@ VFS path correctness, and search without a silent cap."""
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import time
 
@@ -206,6 +207,7 @@ def test_import_rejects_a_file_that_is_not_a_kaos_database(tmp_path):
     ["log", "tail"],
     ["experiment", "list"],
     ["export", "x", "-o", "out.db"],
+    ["gc"],
 ])
 def test_read_only_commands_do_not_create_a_database(tmp_path, args):
     db = tmp_path / "kaos.db"
@@ -338,3 +340,91 @@ def test_search_scans_a_shared_blob_once_and_is_quick(vfs):
     assert [h["path"] for h in hits] == ["/one.txt"]
     assert len(calls) == 2  # two distinct blobs, 1501 files
     assert elapsed < 2.0
+
+
+# ── 12. kaos gc ──────────────────────────────────────────────────────
+
+
+def _gc_db(tmp_path):
+    db = tmp_path / "kaos.db"
+    k = Kaos(str(db), compression="none")
+    keep = k.spawn("keep")
+    gone = k.spawn("gone")
+    k.write(keep, "/live.txt", b"L" * 1000)
+    k.write(keep, "/old.txt", b"checkpointed " * 100)
+    cp = k.checkpoint(keep, "c1")
+    k.write(keep, "/old.txt", b"middle version " * 100)   # history, no checkpoint
+    k.write(keep, "/old.txt", b"newest")
+    k.write(gone, "/big.bin", os.urandom(300_000))
+    k.close()
+    conn = sqlite3.connect(db)
+    from kaos.transfer import delete_agent_rows
+    delete_agent_rows(conn, gone)
+    conn.commit()
+    conn.close()
+    return db, keep, cp
+
+
+def test_gc_is_a_dry_run_by_default(tmp_path):
+    db, _keep, _cp = _gc_db(tmp_path)
+    r = _run("--json", "gc", "--db", db)
+    assert r.exit_code == 0, r.output
+    rep = json.loads(r.output)
+    assert rep["applied"] is False
+    assert rep["blobs_unreferenced"] == 1
+    assert rep["blob_bytes_unreferenced"] == 300_000
+    k = Kaos(str(db))
+    assert k.conn.execute("SELECT COUNT(*) FROM blobs").fetchone()[0] == rep["blobs_total"]
+    k.close()
+
+
+def test_gc_apply_frees_space_and_keeps_everything_referenced(tmp_path):
+    db, keep, cp = _gc_db(tmp_path)
+    size_before = db.stat().st_size
+    r = _run("--json", "gc", "--apply", "--db", db)
+    assert r.exit_code == 0, r.output
+    rep = json.loads(r.output)
+    assert rep["applied"] and rep["vacuumed"]
+    assert db.stat().st_size <= size_before - 250_000
+    k = Kaos(str(db))
+    assert k.read(keep, "/live.txt") == b"L" * 1000
+    assert k.read(keep, "/old.txt") == b"newest"
+    assert len(k.file_history(keep, "/old.txt")) == 3      # history untouched
+    k.restore(keep, cp)
+    assert k.read(keep, "/old.txt") == b"checkpointed " * 100
+    assert k.conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    k.close()
+    again = json.loads(_run("--json", "gc", "--db", db).output)
+    assert again["blobs_unreferenced"] == 0
+
+
+def test_gc_prune_history_keeps_what_checkpoints_need(tmp_path):
+    db, keep, cp = _gc_db(tmp_path)
+    dry = json.loads(_run("--json", "gc", "--prune-history", "--db", db).output)
+    assert dry["history_rows"] == 1 and dry["blobs_unreferenced"] == 2
+    rep = json.loads(_run("--json", "gc", "--apply", "--prune-history", "--db", db).output)
+    assert rep["history_rows_pruned"] == 1
+    k = Kaos(str(db))
+    versions = [h["version"] for h in k.file_history(keep, "/old.txt")]
+    assert versions == [1, 3]            # the un-checkpointed middle one is gone
+    assert k.read(keep, "/old.txt") == b"newest"
+    k.restore(keep, cp)
+    assert k.read(keep, "/old.txt") == b"checkpointed " * 100
+    k.write(keep, "/old.txt", b"after gc")
+    assert k.read(keep, "/old.txt") == b"after gc"
+    k.close()
+
+
+def test_gc_refuses_when_a_checkpoint_is_unreadable(tmp_path):
+    db, _keep, cp = _gc_db(tmp_path)
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE checkpoints SET file_manifest = 'not json' WHERE checkpoint_id = ?",
+                 (cp,))
+    conn.commit()
+    n = conn.execute("SELECT COUNT(*) FROM blobs").fetchone()[0]
+    conn.close()
+    r = _run("gc", "--apply", "--db", db)
+    assert r.exit_code == 1 and "Nothing was removed" in r.output
+    conn = sqlite3.connect(db)
+    assert conn.execute("SELECT COUNT(*) FROM blobs").fetchone()[0] == n
+    conn.close()

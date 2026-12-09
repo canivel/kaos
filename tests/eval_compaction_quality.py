@@ -11,7 +11,6 @@ Each domain has its own archive data and diagnostic questions covering
 direct facts, comparison, causal reasoning, and synthesis.
 """
 
-import json
 import sys
 
 from kaos.metaharness.compactor import Compactor

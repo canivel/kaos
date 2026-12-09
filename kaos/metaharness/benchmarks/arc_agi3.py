@@ -17,7 +17,6 @@ improvements to the choose_action logic embedded inside run().
 from __future__ import annotations
 
 import hashlib
-import json
 import random
 import time
 import traceback
@@ -165,7 +164,7 @@ def run_agent_on_game(agent_code: str, env_info, arcade, time_budget=120, max_ac
         # Call agent
         try:
             action_val, data = choose_fn(grid, avail_vals, state)
-        except Exception as e:
+        except Exception:
             # Fallback to random
             action_val = random.choice(avail_vals)
             data = None

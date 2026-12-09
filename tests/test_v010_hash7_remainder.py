@@ -11,10 +11,7 @@ Two sub-items the v0.10 panel left open:
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
 
-import pytest
 
 from kaos import Kaos
 from kaos.skills import SkillStore

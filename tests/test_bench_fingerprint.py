@@ -6,7 +6,6 @@ on a workload whose consumed axis is absent/unknown — hard gate, no partial cr
 
 from __future__ import annotations
 
-import pytest
 
 from kaos.bench.fingerprint import (
     CTX_FULL_THRESHOLD,

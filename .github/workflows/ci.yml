@@ -1,0 +1,48 @@
+name: ci
+
+# Tests and lint on every push and pull request. The same two commands a
+# contributor runs locally:
+#   uv run ruff check kaos tests
+#   uv run python -m pytest tests/ -q
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - run: uv sync --extra dev --extra benchmarks
+      - run: uv run ruff check kaos tests
+
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12"]
+        include:
+          - os: macos-latest
+            python: "3.12"
+    env:
+      # never touch a real ~/.kaos, and no background dream cycle in tests
+      KAOS_HOME: ${{ runner.temp }}/kaos-home
+      KAOS_DREAM_AUTO: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --extra dev --extra benchmarks
+      - run: uv run python -m pytest tests/ -q -ra

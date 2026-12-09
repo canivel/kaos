@@ -88,7 +88,6 @@ def counterfactual_lift_lb(
 
     Returns (lower_bound | None, detail). None = not computable (floors unmet).
     """
-    buckets: dict[str, list[tuple[int, int, int, int]]] = {}
     per: dict[str, dict[str, list[TelemetryRow]]] = {}
     for r in exposed:
         per.setdefault(r.task_hash, {}).setdefault("e", []).append(r)

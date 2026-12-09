@@ -14,7 +14,6 @@ import asyncio
 import importlib.util
 import json
 import logging
-import sys
 import time
 import traceback
 from typing import Any, TYPE_CHECKING
@@ -289,7 +288,7 @@ class HarnessEvaluator:
 
             # Run in the current event loop if possible, else create one
             try:
-                loop = _aio.get_running_loop()
+                _aio.get_running_loop()
                 # We're in an async context — run in executor to avoid blocking
                 import concurrent.futures
                 with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:

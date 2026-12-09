@@ -60,9 +60,6 @@ dev = [
     "ruff>=0.4",
     "kaos-harness[all]",
 ]
-fuse = [
-    "fusepy>=3.0",
-]
 benchmarks = [
     "numpy>=1.24",
 ]
@@ -108,6 +105,17 @@ exclude = [
 [tool.ruff]
 target-version = "py311"
 line-length = 100
+
+[tool.ruff.lint.per-file-ignores]
+# imports that must follow an optional-extra check or a stdout fix-up
+"kaos/mcp/server.py" = ["E402"]
+"kaos/ui/server.py" = ["E402"]
+"kaos/cli/dashboard.py" = ["E402"]
+"kaos/bench/remote.py" = ["E402"]
+# compact one-liners kept as written
+"kaos/metaharness/benchmarks/arc_agi3.py" = ["E701", "E741"]
+"tests/eval_compaction_quality.py" = ["E701", "E702", "E741"]
+"tests/test_v092_storage_p0.py" = ["E702"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

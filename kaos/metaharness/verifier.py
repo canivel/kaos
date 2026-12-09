@@ -21,7 +21,6 @@ expecting different behavior today.
 
 from __future__ import annotations
 
-import json
 import logging
 from collections import Counter
 from dataclasses import dataclass, field
@@ -183,7 +182,6 @@ class SurrogateVerifier:
                 key = "empty prediction"
             else:
                 # Wrong prediction pattern
-                scores = f.get("scores", {})
                 key = f"wrong prediction: '{predicted}'"
 
             if key not in patterns:

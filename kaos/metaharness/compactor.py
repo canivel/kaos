@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -302,11 +302,6 @@ class Compactor:
         )
         harness_data = harness_data[:self.max_harnesses_in_digest]
 
-        # Identify frontier harness IDs
-        frontier_ids = set()
-        if frontier_data:
-            frontier_ids = {p["harness_id"] for p in frontier_data.get("points", [])}
-
         parts: list[str] = []
 
         # ── Frontier ──
@@ -328,14 +323,6 @@ class Compactor:
 
         # ── Per-harness ──
         for h in harness_data:
-            hid = h.get("harness_id", "?")
-            scores = h.get("scores", {})
-            source = h.get("source", "")
-            per_problem = h.get("per_problem", [])
-            error = h.get("error")
-            is_frontier = hid in frontier_ids
-            verifier_diag = h.get("diagnosis")
-
             if tier == 0:
                 # L0: Full verbose
                 parts.append(self._digest_verbose(h, metrics))

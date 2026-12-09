@@ -961,15 +961,12 @@ def serve(db: str, port: int, host: str, transport: str, config_file: str):
         # corrupting the protocol. Fix: redirect sys.stdout to stderr
         # for all Python code, but pass the ORIGINAL stdout to
         # stdio_server so MCP responses go to the right place.
-        import io
         _original_stdout = sys.stdout
         sys.stdout = sys.stderr
         logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
-        from mcp.server.stdio import stdio_server
         asyncio.run(_run_stdio(mcp_server, _original_stdout))
     else:
         console.print(f"[cyan]Listening on {host}:{port}[/cyan]")
-        from mcp.server.sse import SseServerTransport
         asyncio.run(_run_sse(mcp_server, host, port))
 
 
@@ -1398,6 +1395,69 @@ def search_files(ctx, query_text: str, agent: str, db: str, limit: int):
         afs.close()
 
 
+def _human_bytes(n: int) -> str:
+    size = float(n)
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024 or unit == "GB":
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{n} B"
+
+
+@cli.command("gc")
+@click.option("--db", default=DEFAULT_DB, help="Database file path")
+@click.option("--apply", "do_apply", is_flag=True, default=False,
+              help="Actually delete and shrink the file (default: only report)")
+@click.option("--prune-history", is_flag=True, default=False,
+              help="Also drop old file versions that no checkpoint needs")
+@click.option("--no-vacuum", is_flag=True, default=False,
+              help="With --apply: skip the VACUUM that returns space to the disk")
+@click.pass_context
+def gc_cmd(ctx, db: str, do_apply: bool, prune_history: bool, no_vacuum: bool):
+    """Free space: remove file contents that nothing refers to any more.
+
+    Dry run by default — it prints what would be freed and changes nothing.
+    Checkpoints stay restorable: anything a checkpoint needs is kept.
+    """
+    afs = _get_afs(db, create=False)
+    try:
+        report = afs.gc(apply=do_apply, prune_history=prune_history,
+                        vacuum=not no_vacuum)
+    except (ValueError, sqlite3.Error) as e:
+        afs.close()
+        _fail(ctx, f"gc did not run: {e}")
+    afs.close()
+    if _json_out(ctx, report):
+        return
+    n, size = report["blobs_unreferenced"], report["blob_bytes_unreferenced"]
+    console.print(
+        f"{report['blobs_total']} stored contents "
+        f"({_human_bytes(report['blob_bytes_total'])} compressed); "
+        f"{n} unused ({_human_bytes(size)}).")
+    if not prune_history and report["history_rows"]:
+        console.print(
+            f"[dim]{report['history_rows']} old file version(s) are kept as history; "
+            "--prune-history would release those no checkpoint needs.[/dim]")
+    if not do_apply:
+        if n or (prune_history and report["history_rows"]):
+            extra = " --prune-history" if prune_history else ""
+            console.print(f"Dry run, nothing changed. To free it: kaos gc --apply{extra}")
+        else:
+            console.print("[green]Nothing to free.[/green]")
+        return
+    saved = report["db_bytes_before"] - report["db_bytes_after"]
+    console.print(
+        f"[green]Removed {n} unused contents"
+        + (f" and {report['history_rows_pruned']} old file versions"
+           if prune_history else "")
+        + f".[/green] Database: {_human_bytes(report['db_bytes_before'])} → "
+          f"{_human_bytes(report['db_bytes_after'])} (freed {_human_bytes(max(saved, 0))})")
+    if report.get("vacuum_error"):
+        console.print(
+            f"[yellow]The file was not compacted ({report['vacuum_error']}). "
+            "Close other KAOS processes and run: kaos gc --apply[/yellow]")
+
+
 # ── Meta-Harness Commands ────────────────────────────────────────
 
 
@@ -1718,7 +1778,6 @@ def mh_stats(ctx, search_agent_id: str, db: str):
     difference and its 95%% bootstrap CI, flagging which apparent improvements
     are within noise. Reads the archive only — never mutates the search.
     """
-    from kaos import Kaos
     from kaos.metaharness.stats import compute_search_stats
 
     afs = _get_afs(db, create=False)
@@ -1812,7 +1871,7 @@ def mh_search(ctx, benchmark, iterations, candidates, seed, proposer_model,
             return
         console.print(f"[green]Worker launched[/green] (PID {proc.pid})")
         console.print(f"  Log: {log_path}")
-        console.print(f"  Poll with: kaos mh status <search_agent_id>")
+        console.print("  Poll with: kaos mh status <search_agent_id>")
         return
 
     # Foreground mode — run in-process
@@ -1841,7 +1900,7 @@ def mh_search(ctx, benchmark, iterations, candidates, seed, proposer_model,
     bench = get_benchmark(benchmark)
 
     if not ctx.obj.get("json"):
-        console.print(f"[cyan]Starting meta-harness search[/cyan]")
+        console.print("[cyan]Starting meta-harness search[/cyan]")
         console.print(f"  Benchmark: {benchmark}")
         console.print(f"  Iterations: {iterations}")
         console.print(f"  Candidates/iter: {candidates}")
@@ -1923,13 +1982,13 @@ def mh_inspect(search_agent_id, harness_id, db):
 
         # Scores
         scores = json.loads(afs.read(search_agent_id, f"{base}/scores.json"))
-        console.print(f"\n[bold]Scores:[/bold]")
+        console.print("\n[bold]Scores:[/bold]")
         for k, v in scores.items():
             console.print(f"  {k}: {v:.4f}")
 
         # Metadata
         meta = json.loads(afs.read(search_agent_id, f"{base}/metadata.json"))
-        console.print(f"\n[bold]Metadata:[/bold]")
+        console.print("\n[bold]Metadata:[/bold]")
         console.print(f"  Iteration: {meta.get('iteration', '?')}")
         console.print(f"  Parents: {meta.get('parent_ids', [])}")
         console.print(f"  Duration: {meta.get('duration_ms', 0)}ms")
@@ -1939,7 +1998,7 @@ def mh_inspect(search_agent_id, harness_id, db):
         # Trace summary
         try:
             trace_data = afs.read(search_agent_id, f"{base}/trace.jsonl").decode()
-            lines = [l for l in trace_data.split("\n") if l.strip()]
+            lines = [ln for ln in trace_data.split("\n") if ln.strip()]
             console.print(f"\n[bold]Trace:[/bold] {len(lines)} entries")
             for line in lines[:10]:
                 entry = json.loads(line)
@@ -2113,7 +2172,7 @@ def mh_lint(ctx, search_agent_id, db):
             for issue in issues_found:
                 console.print(f"  - {issue}")
         else:
-            console.print(f"\n[green]Clean — no issues found[/green]")
+            console.print("\n[green]Clean — no issues found[/green]")
     except ValueError as e:
         if not _json_err(ctx, str(e)):
             console.print(f"[red]{e}[/red]")
@@ -2868,7 +2927,7 @@ def dream_consolidate(ctx, db: str, apply: bool):
         applied = " [green](applied)[/green]" if p.applied else ""
         console.print(f"  {marker} {p.kind}: {p.rationale}{applied}")
     if pol.total_promoted or pol.skipped_existing:
-        console.print(f"\n[bold]Policies[/bold]")
+        console.print("\n[bold]Policies[/bold]")
         console.print(f"  promoted {pol.total_promoted}  "
                       f"skipped {pol.skipped_existing} (already known)")
 

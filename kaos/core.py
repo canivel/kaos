@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 from pathlib import PurePosixPath
@@ -819,6 +820,106 @@ class Kaos:
             "files_scanned": scanned,
             "files_total": len(rows),
         }
+
+    # ── Garbage collection ───────────────────────────────────────────
+
+    def gc(self, apply: bool = False, prune_history: bool = False,
+           vacuum: bool = True) -> dict:
+        """Reclaim blobs that nothing refers to any more.
+
+        A blob is kept while any file row (live or an old version) or any
+        checkpoint manifest names its hash. ``prune_history=True`` first
+        drops old file versions that no checkpoint needs, which is what
+        frees space in a database where files were overwritten many times —
+        at the cost of ``file_history`` for those versions.
+
+        ``apply=False`` (the default) changes nothing and reports what would
+        be freed. With ``apply=True`` the rows are deleted in one transaction
+        and the file is then VACUUMed so the space returns to the disk.
+        """
+        conn = self.conn
+        if conn.in_transaction:
+            conn.commit()
+        bad = conn.execute(
+            "SELECT COUNT(*) FROM checkpoints WHERE NOT json_valid(file_manifest)"
+        ).fetchone()[0]
+        if bad:
+            raise ValueError(
+                f"{bad} checkpoint(s) have an unreadable file list, so it is not "
+                "safe to decide which blobs are unused. Nothing was removed.")
+
+        def db_bytes() -> int:
+            try:
+                return os.path.getsize(self.db_path)
+            except OSError:
+                return 0
+
+        report: dict = {
+            "applied": False, "prune_history": prune_history,
+            "db_bytes_before": db_bytes(), "vacuumed": False,
+        }
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.execute("DROP TABLE IF EXISTS temp._gc_keep")
+            conn.execute("CREATE TEMP TABLE _gc_keep (h TEXT PRIMARY KEY)")
+            conn.execute(
+                "INSERT OR IGNORE INTO _gc_keep "
+                "SELECT json_extract(j.value, '$.content_hash') "
+                "FROM checkpoints c, json_each(c.file_manifest) j "
+                "WHERE json_extract(j.value, '$.content_hash') IS NOT NULL")
+            # old versions no checkpoint needs
+            prunable = (
+                "deleted = 1 AND is_dir = 0 AND NOT EXISTS ("
+                "  SELECT 1 FROM checkpoints c, json_each(c.file_manifest) j "
+                "  WHERE c.agent_id = files.agent_id "
+                "  AND json_extract(j.value, '$.path') = files.path "
+                "  AND json_extract(j.value, '$.version') = files.version)")
+            report["history_rows"] = conn.execute(
+                f"SELECT COUNT(*) FROM files WHERE {prunable}").fetchone()[0]
+            if prune_history:
+                conn.execute(
+                    "INSERT OR IGNORE INTO _gc_keep SELECT content_hash FROM files "
+                    f"WHERE content_hash IS NOT NULL AND NOT ({prunable})")
+            else:
+                conn.execute(
+                    "INSERT OR IGNORE INTO _gc_keep SELECT content_hash FROM files "
+                    "WHERE content_hash IS NOT NULL")
+            unused = ("content_hash NOT IN (SELECT h FROM _gc_keep)")
+            total = conn.execute(
+                "SELECT COUNT(*), COALESCE(SUM(LENGTH(content)), 0) FROM blobs"
+            ).fetchone()
+            free = conn.execute(
+                "SELECT COUNT(*), COALESCE(SUM(LENGTH(content)), 0) FROM blobs "
+                f"WHERE {unused}").fetchone()
+            report.update({
+                "blobs_total": total[0], "blob_bytes_total": total[1],
+                "blobs_unreferenced": free[0], "blob_bytes_unreferenced": free[1],
+                "history_rows_pruned": 0,
+            })
+            if apply:
+                if prune_history:
+                    report["history_rows_pruned"] = conn.execute(
+                        f"DELETE FROM files WHERE {prunable}").rowcount
+                conn.execute(f"DELETE FROM blobs WHERE {unused}")
+                report["applied"] = True
+            conn.execute("DROP TABLE temp._gc_keep")
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+
+        if apply and vacuum:
+            try:
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                conn.execute("VACUUM")
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                report["vacuumed"] = True
+            except sqlite3.OperationalError as exc:
+                # another process has the database open; the rows are gone
+                # and the pages will be reused, the file just did not shrink
+                report["vacuum_error"] = str(exc)
+        report["db_bytes_after"] = db_bytes()
+        return report
 
     # ── Agent lookup ─────────────────────────────────────────────────
 

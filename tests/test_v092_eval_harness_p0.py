@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
 
 from kaos.eval.harness import (
     ArmResults, GateOutcome, Probe, QueryResult, compute_verdict, sha256_file,

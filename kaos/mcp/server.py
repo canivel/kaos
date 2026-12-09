@@ -1518,7 +1518,6 @@ async def _dispatch(name: str, args: dict[str, Any]) -> str:
         search = MetaHarnessSearch(_afs, _ccr.router, bench, config)
 
         # Step 1: init archive + evaluate seeds
-        import asyncio as _asyncio
         search.search_agent_id = search._init_archive()
         seeds = search._load_seeds()
 
@@ -1769,7 +1768,7 @@ async def _dispatch(name: str, args: dict[str, Any]) -> str:
                 h["source"] = ""
             try:
                 pp = _afs.read(search_agent_id, f"/harnesses/{hid}/per_problem.jsonl").decode()
-                h["per_problem"] = [json.loads(l) for l in pp.strip().split("\n") if l.strip()]
+                h["per_problem"] = [json.loads(ln) for ln in pp.strip().split("\n") if ln.strip()]
             except FileNotFoundError:
                 h["per_problem"] = []
             harness_data.append(h)

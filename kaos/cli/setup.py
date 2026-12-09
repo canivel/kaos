@@ -14,7 +14,6 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-import click
 import yaml
 from rich.console import Console
 from rich.panel import Panel
