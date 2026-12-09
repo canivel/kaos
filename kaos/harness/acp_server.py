@@ -35,6 +35,8 @@ def _note(ev: Event) -> str:
     if ev.type == "retry":
         from kaos.router.resilience import retry_note
         return retry_note(d)
+    if ev.type == "team":
+        return "team: " + str(d.get("text") or "")
     if ev.type == "compact":
         return "older turns summarised to free room"
     if ev.type == "attached":
@@ -113,7 +115,7 @@ class ACPServer:
                      "status": {"done": "completed"}.get(i.get("status"),
                                                          i.get("status") or "pending")}
                     for i in d.get("items") or []]})
-            elif ev.type in ("retry", "compact", "model", "attached"):
+            elif ev.type in ("retry", "compact", "model", "attached", "team"):
                 note = _note(ev)
                 if note:
                     self._notify(sid, {"sessionUpdate": "agent_thought_chunk",

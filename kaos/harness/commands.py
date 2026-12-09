@@ -78,6 +78,32 @@ Read it first, with its comments (the github tool: issue view <number> \
 plan to do, then do it on a new branch named for the issue. Check your work. \
 Do not push or open a pull request until I ask (/pr does both)."""
 
+SYNC_PROMPT = """\
+Bring this branch up to date with the team's work.
+{facts}
+Do this: 1. Commit or stash nothing of mine without telling me; if there are \
+uncommitted changes, commit the ones that belong to this work first. \
+2. Replay this branch on {base} (git rebase {base}); if a rebase is not \
+possible here, merge {base} instead. 3. Resolve each conflict by reading both \
+sides and keeping what both intended; never drop a teammate's change to make \
+it compile. 4. Run the project's checks. 5. Tell me what conflicted, how you \
+resolved it, and anything I should raise with the teammate. Do not push."""
+
+HANDOFF_PROMPT = """\
+Write a handoff note so {to} can continue this work without asking me. Put it \
+in the file {path} and nowhere else. Use these headings: Asked for; Done; \
+Checked (what you ran and what it showed); Not done yet; Open questions; \
+Where to start. Begin with a line "As of {now}, branch {branch}". Be specific: \
+file paths, commands, exact error text. Say plainly what you did not verify. \
+Then tell me the file is ready (/pr sends it with the branch)."""
+
+PICKUP_PROMPT = """\
+Continue someone else's work from their handoff note: {path}
+Read it. It was true when it was written, which may not be now: before you \
+rely on anything in it, check it (does the branch still look like that, do the \
+checks still give that result). Then tell me in a few sentences where things \
+stand and what you will do first, and start."""
+
 GOAL_PROMPT = """\
 Keep working until this is true, then stop:
 {goal}
@@ -167,6 +193,16 @@ COMMANDS: list[Command] = [
             "Team", long=True),
     Command("boost", "[rounds] [challenger] <task>", "build it, then a challenger tries to "
             "break it", "Team", long=True),
+    # the people on the project
+    Command("team", "", "your team: shared memory and who is changing what", "Your team",
+            ("who",), long=True),
+    Command("share", "[id or all]", "share what KAOS learned here with your team", "Your team"),
+    Command("sync", "", "get the team's latest and check for conflicts with work in flight",
+            "Your team", long=True),
+    Command("handoff", "[to whom]", "write a handoff note so someone else can continue",
+            "Your team", long=True),
+    Command("pickup", "", "continue from the newest handoff note on this branch", "Your team",
+            long=True),
     # learning and connectors
     Command("lessons", "", "what KAOS has learned for this project", "Learning"),
     Command("dream", "", "review recurring failures and weak lessons", "Learning"),
@@ -306,7 +342,7 @@ class Commands:
             return None
         return await self.session.prompt(text)
 
-    def _team(self, progress: bool = True):
+    def _team_runner(self, progress: bool = True):
         from kaos.harness.team import Team
 
         def on_event(label: str, ev) -> None:
@@ -714,6 +750,126 @@ class Commands:
         if not self._needs_repo("work on an issue in"):
             await self._turn(ISSUE_PROMPT.format(ref=arg.strip()))
 
+    # ── the people on the project ─────────────────────────────────────
+
+    def _no_team(self) -> bool:
+        from kaos.harness import shared
+        if shared.load(self.session.workspace.root) is not None:
+            return False
+        self.say("This project has no team yet. `kaos team init` starts one: it adds a "
+                 "small folder to the repository, and committing it is all your teammates "
+                 "need.", "dim")
+        return True
+
+    async def _team(self, arg: str) -> None:
+        from kaos.harness import inflight
+        s = self.session
+        root = s.workspace.root
+        await asyncio.to_thread(inflight.fetch, root)
+        for style, line in await asyncio.to_thread(inflight.report, root, s.bank, s.scope):
+            self.say(line, style)
+
+    async def _share(self, arg: str) -> None:
+        from kaos.harness import shared
+        s = self.session
+        root = s.workspace.root
+        if self._no_team():
+            return
+        mine = shared.shareable(s.bank, s.scope, root)
+        if not mine:
+            self.say("Everything KAOS learned here is already shared with the team.", "dim")
+            return
+        if not arg:
+            self.say("Not shared yet:", "title")
+            for e in mine[:30]:
+                self.say(f"  {e['entry_id'][-6:]} {e['text'][:150]}", "")
+            self.say("/share all, or /share <id>", "dim")
+            return
+        res = shared.share(s.bank, s.scope, root, None if arg.strip() == "all" else arg.split())
+        for e, why in res["refused"]:
+            self.say(f"  kept private ({why}): {e['text'][:90]}", "warn")
+        if res["shared"]:
+            self.say(f"Shared {len(res['shared'])} with the team. The files are in "
+                     f"{shared.TEAM_DIR}/memory and reach everyone when your branch is "
+                     f"merged (/pr).", "")
+        elif not res["refused"]:
+            self.say(f"Nothing matches '{arg}'. /share lists what can be shared.", "warn")
+        self._hook("changed")
+
+    async def _sync(self, arg: str) -> None:
+        from kaos.harness import inflight, shared
+        s = self.session
+        root = s.workspace.root
+        if self._needs_repo("sync"):
+            return
+        reached = await asyncio.to_thread(inflight.fetch, root)
+        if not reached:
+            self.say("Could not reach the remote (or there is none); checking against what "
+                     "this machine already has.", "dim")
+        got = shared.sync(s.bank, s.scope, root)
+        if got["imported"] or got["activated"] or got["removed"]:
+            self.say(f"Team memory: {got['imported'] + got['activated']} new, "
+                     f"{got['removed']} removed.", "")
+        base = shared.default_ref(root)
+        default = shared.default_branch(root)
+        if not base:
+            self.say("This repository has no main branch to sync with yet.", "dim")
+            return
+        behind = inflight._git(root, "rev-list", "--count", f"HEAD..{base}")[1]
+        behind = int(behind) if behind.isdigit() else 0
+        me = shared.me(root)
+        branch = inflight._git(root, "symbolic-ref", "--short", "-q", "HEAD")[1]
+        items = await asyncio.to_thread(inflight.in_flight, root, branch, me["id"])
+        mine = set(inflight._git(root, "diff", "--name-only", f"{base}...HEAD")[1].splitlines())
+        mine |= set(s.workspace.changed_files(s.start_snapshot)) if s.start_snapshot else set()
+        facts = []
+        if behind:
+            facts.append(f"- {default} has {behind} commit(s) this branch does not have.")
+        clash = await asyncio.to_thread(inflight.conflicts, root, items)
+        for c in clash:
+            facts.append(f"- It would conflict with {c['who']}'s branch {c['branch']} in: "
+                         f"{', '.join(c['conflicts'][:8]) or 'some files'}. That branch is "
+                         f"not merged yet: do not merge it, but shape your change so the "
+                         f"two fit, and tell me.")
+        for it in items:
+            both = sorted(mine & set(it["files"]))
+            if both and it not in clash and not any(c["branch"] == it["branch"] for c in clash):
+                facts.append(f"- {it['who']} ({it['branch']}"
+                             f"{'' if it['pushed'] else ', not pushed yet'}) is also changing: "
+                             f"{', '.join(both[:8])}. No textual conflict so far.")
+        for f in facts:
+            self.say(f, "warn" if "conflict with" in f else "")
+        if not behind:
+            self.say(f"Up to date with {default}."
+                     + ("" if facts else " Nobody else's work in flight overlaps yours."), "")
+            return
+        await self._turn(SYNC_PROMPT.format(facts="\n".join(facts), base=f"origin/{default}"
+                                            if base.startswith("refs/remotes/") else default))
+
+    async def _handoff(self, arg: str) -> None:
+        import time as _time
+
+        from kaos.harness import inflight, shared
+        root = self.session.workspace.root
+        if self._needs_repo("hand off"):
+            return
+        branch = inflight._git(root, "symbolic-ref", "--short", "-q", "HEAD")[1] or "detached"
+        slug = "".join(c if c.isalnum() else "-" for c in branch).strip("-")[:50]
+        path = f"{shared.TEAM_DIR}/handoffs/{_time.strftime('%Y%m%d-%H%M%S')}-{slug}.md"
+        await self._turn(HANDOFF_PROMPT.format(
+            to=arg.strip() or "a teammate", path=path, branch=branch,
+            now=_time.strftime("%Y-%m-%d %H:%M %Z").strip()))
+
+    async def _pickup(self, arg: str) -> None:
+        from kaos.harness import shared
+        root = self.session.workspace.root
+        notes = sorted((shared.team_dir(root) / "handoffs").glob("*.md"))
+        if not notes:
+            self.say("There is no handoff note on this branch. Someone writes one with "
+                     "/handoff; check out their branch (or git_pull) and try again.", "warn")
+            return
+        await self._turn(PICKUP_PROMPT.format(path=str(notes[-1].relative_to(root))))
+
     async def _tasks(self, arg: str) -> None:
         listing = getattr(self.session.workspace, "background", None)
         rows = listing() if callable(listing) else []
@@ -751,7 +907,7 @@ class Commands:
             self.say(f"usage: /{mode} claude,codex <task>   (repeat an agent to sample it "
                      "twice). Agents here: " + ", ".join(self._available()), "dim")
             return
-        team = self._team()
+        team = self._team_runner()
         fn = team.converge if mode == "converge" else team.race
         res = await fn(task, names, verify_cmd=self.verify_cmd)
         for c in res.candidates:
@@ -781,7 +937,7 @@ class Commands:
         names = names or [self._me()]
         self.say(f"Swarm: up to {workers} workers ({', '.join(names)}), each in its own copy "
                  "of the project.", "title")
-        res = await self._team().swarm(task, names, workers=workers,
+        res = await self._team_runner().swarm(task, names, workers=workers,
                                        verify_cmd=self.verify_cmd)
         for u in res.units:
             state = {True: "landed", False: "NOT landed", None: "no changes"}[u["landed"]]
@@ -801,7 +957,7 @@ class Commands:
             return
         reviewer = names[0] if names else self._me()
         self.say(f"Teamwork: milestones built here, each reviewed by {reviewer}.", "title")
-        res = await self._team().teamwork(self.session, task, reviewer,
+        res = await self._team_runner().teamwork(self.session, task, reviewer,
                                           verify_cmd=self.verify_cmd)
         for m in res.units:
             state = "failed its check" if m["passed"] is False else "done"
@@ -823,7 +979,7 @@ class Commands:
         challenger = names[0] if names else self._me()
         self.say(f"Boost: build it, then {challenger} tries to break it "
                  f"(up to {rounds} rounds).", "title")
-        res = await self._team().boost(self.session, task, challenger, rounds=rounds,
+        res = await self._team_runner().boost(self.session, task, challenger, rounds=rounds,
                                        verify_cmd=self.verify_cmd)
         for issue in res.units[0]["issues"]:
             self.say(f"  raised: {issue}", "")

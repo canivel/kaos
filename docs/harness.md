@@ -187,6 +187,7 @@ editor. `/help` lists them.
 | Model | `/model [numbers or names]`, `/agents` |
 | Work | `/plan [task]` then `/go`, `/mode ask\|auto\|readonly\|plan`, `/permissions [allow\|deny\|remove <rule>]`, `/undo`, `/diff`, `/verify <command>`, `/good`, `/bad`, `/goal <what must be true>`, `/init`, `/memory`, `/review [agent] [focus]`, `/commit [message]`, `/push`, `/pr [title]`, `/issue <number or URL>`, `/tasks`, `/todo` |
 | Team | `/second <agent>`, `/race <a,b> <task>`, `/converge <a,b> <task>`, `/swarm [n] [agents] <task>`, `/teamwork [reviewer] <task>`, `/boost [rounds] [challenger] <task>` |
+| Your team | `/team` (shared memory and who is changing what), `/share [id\|all]`, `/sync`, `/handoff [to whom]`, `/pickup` |
 | Learning | `/lessons`, `/dream`, `/accept <id\|all>`, `/reject <id>`, `/learn on\|off` |
 | Connectors | `/connectors`, and `/<connector>:<prompt>` |
 
@@ -212,6 +213,56 @@ agent KAOS says so, because that agent manages its own context.
   pushes and opens a pull request, then gives you its URL.
 - **`/issue 42`** reads the issue and its comments, says what it will do,
   and does it on a new branch. `/pr` sends it when you are happy.
+
+### Your team: shared memory, no collisions
+
+For several people on one repository, each with their own KAOS and their own
+subscription. There is no server and no account: everything travels through
+git. The design is in `docs/roadmap/teams.md`.
+
+**Start:** `kaos team init`, then commit the `.kaos/team/` folder. **Join:**
+nothing to do. `kaos chat` in a repository that has the folder says
+"Team payments: 14 lessons and 3 facts from 3 people" and uses them.
+
+What happens by itself in a team project:
+
+| What | How |
+| --- | --- |
+| What KAOS learns is shared | at the end of a conversation each new lesson or fact becomes one small file in `.kaos/team/memory/`. It travels with your next commit and reaches the others when the branch is merged, so the pull request is the team's review |
+| Teammates' lessons reach you | imported at the start of a conversation. A file on the default branch is in use; one that exists only on someone's unmerged branch waits as pending |
+| Work stays off the default branch | the first change in a conversation moves it to a branch named after you and the task (`maria/fix-login-timeout`). Pushing the default branch is denied by the team file |
+| You hear about overlap before it hurts | before the agent first changes a file, it is told if a teammate's pushed branch, or a conversation of theirs that is running now, changes the same file |
+| Teammates hear about your work | while a conversation changes files, KAOS publishes the branch name and the file names (nothing else) to a git ref only you write. It is withdrawn when the conversation ends. `kaos team claims off` stops it for you |
+
+Files in `.kaos/team/memory/` are added and never edited, with unique names,
+so two people sharing at the same time cannot conflict in git. A correction
+is a new file naming what it replaces.
+
+- **`/team`** (or `kaos team`): the memory, who shared what, what the team
+  disagrees on, and who has what in flight.
+- **`/share`** lists what is not shared yet; `/share all` or `/share <id>`
+  shares it now. Text that looks like a key, token or password is refused.
+- **`kaos team forget <id>`** removes an entry for everyone.
+- **`/sync`** fetches, imports the team's memory, trial-merges your branch
+  with each overlapping branch in flight (nothing is changed), and when the
+  default branch has moved asks the agent to bring your branch up to date.
+- **`/handoff [to whom]`** writes a note (asked for, done, checked, not done,
+  open questions) into `.kaos/team/handoffs/` on the branch. **`/pickup`**
+  starts from the newest note and re-checks what it relies on.
+- **When two people record different values for the same fact**, the newest
+  is used and both are listed under "the team disagrees" until someone
+  removes one.
+
+`.kaos/team/team.json` holds the settings: `memory.share` (`auto`, `ask`,
+`off`), `protect` (branches nobody pushes to directly), `claims`, `branches`,
+and an optional `verify` suggestion, which each person still confirms once.
+A team file can only make permissions tighter. It cannot add an allow rule,
+a hook or a verify command that runs unconfirmed.
+
+Limits today: the overlap notice and the automatic branch work with the KAOS
+agent; with a vendor agent (Claude Code, Codex over ACP) their edits still
+show up in your claim, but they are not told about overlap. The app has no
+Team panel yet; the conversation shows the team's lines.
 
 ### Teams: swarm, teamwork, boost
 

@@ -677,6 +677,10 @@ class NativeBackend(Backend):
                 result, ok = (f"Error: blocked by the person's hook: {why}" if blocked
                               else f"Error: not allowed: {why}."), False
             else:
+                team_note = ""
+                if kind == "edit" and s.team_link:
+                    team_note = await asyncio.to_thread(
+                        s.team_link.before_edit, str(tc.input.get("path") or ""))
                 try:
                     tool = self.tools.get(tc.name)
                     if tc.id in ahead:
@@ -688,6 +692,8 @@ class NativeBackend(Backend):
                         raw = await self._guard(asyncio.to_thread(
                             self._run_tool, s.agent_id, tc.name, dict(tc.input)))
                     result, ok = (raw if isinstance(raw, str) else json.dumps(raw)), True
+                    if team_note:
+                        result += "\n" + team_note
                 except asyncio.CancelledError:
                     s._tool_finished(call_id, False, "stopped by the person")
                     s._emit(Event("tool_update", {"id": tc.id, "ok": False,
@@ -772,6 +778,10 @@ class Session:
         # Push, pull and GitHub with the person's own sign-in (kaos.harness.remote).
         # False unless the caller says a person is in this conversation.
         self.remote = remote
+        # The team this project belongs to (kaos.harness.shared), and this
+        # conversation's link to it. Set in start(), for the same callers only.
+        self.team: dict | None = None
+        self.team_link = None
         # The person's own commands (kaos.harness.hooks). None means none:
         # benchmark arms, background runs and consensus workers pass nothing.
         self.hooks = hooks
@@ -833,6 +843,20 @@ class Session:
             return eid
         except Exception:  # noqa: BLE001
             return None
+
+    def _join_team(self) -> None:
+        """A project with a team file: import its memory and link up. Never
+        stops a conversation from starting."""
+        try:
+            from kaos.harness import inflight, shared
+            self.team = shared.load(self.workspace.root)
+            if self.team is None:
+                return
+            self.team_link = inflight.Link(
+                self, self.team, say=lambda text: self._emit(Event("team", {"text": text})))
+            self._team_line = self.team_link.start()
+        except Exception:  # noqa: BLE001
+            self.team = self.team_link = None
 
     async def _decide(self, title: str, kind: str, detail: Any = None, *,
                       tool: str | None = None, preview: str = "") -> bool:
@@ -928,6 +952,8 @@ class Session:
             else:
                 self.preface, self.applied_entries = build_preface(self.bank, self.scope)
 
+        if self.remote:
+            self._join_team()
         await self.backend.start(self)
         if self.backend.resume_token():
             self.afs.set_state(self.agent_id, "backend_session", self.backend.resume_token())
@@ -947,6 +973,8 @@ class Session:
             "session_id": self.agent_id, "backend": self.backend.name,
             "sandbox": self.workspace.sandbox, "learning": self.learning,
             "applied_entries": len(self.applied_entries), "resumed": self._resumed}))
+        if getattr(self, "_team_line", ""):
+            self._emit(Event("team", {"text": self._team_line}))
         return self
 
     async def prompt(self, text: str, *, internal: bool = False) -> TurnResult:
@@ -967,6 +995,8 @@ class Session:
             sent = f"{self.preface}\n\n{text}"
             self.preface = ""
         self._journal("user_prompt", {"text": text[:8000], "internal": internal})
+        if self.team_link and not internal and not self.team_link.task:
+            self.team_link.task = text
         self._emit(Event("turn_start", {"turn": self.turns + 1}))
         self._muted = internal          # internal turns are not shown to the user
         interrupted = False
@@ -1001,6 +1031,9 @@ class Session:
             self.afs.set_state(self.agent_id, "turn_snapshots", self.turn_snapshots)
         self._sync_row()
         self.afs.heartbeat(self.agent_id)
+        if self.team_link:
+            self.team_link.files.update(changed)      # a vendor agent's edits count too
+            self.team_link.after_turn()
         self._emit(Event("turn_end", {"stop_reason": stop, "changed_files": changed,
                                       "tool_calls": result.tool_calls,
                                       "duration_ms": result.duration_ms}))
@@ -1117,6 +1150,8 @@ class Session:
         if self._closed:
             return
         self._closed = True
+        if self.team_link:
+            await asyncio.to_thread(self.team_link.close)     # withdraw the live claim
         try:
             await self.backend.close()
         finally:

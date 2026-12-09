@@ -1,7 +1,12 @@
 # Teams: shared memory and shared work without conflicts
 
-Status: **plan, nothing built yet** (2026-12-09). Decisions that are yours are
-listed at the end.
+Status (2026-12-09): **phases 1 to 3 are built** (team file, shared memory,
+branch per conversation, overlap notices, `/sync`, claims, handoffs). Phase 4
+and the items under "Not built yet" remain. How to use it: `docs/harness.md`,
+"Your team".
+
+Decisions taken (2026-12-09): git in the repository is the only transport;
+sharing is automatic; live claims are on; a branch per conversation is on.
 
 ## What this is for
 
@@ -264,13 +269,21 @@ alone".
 | Claims leak what people are working on | off by default; same audience as the repository |
 | Stale handoff taken as truth | `observed_at` shown; the agent is told to re-check |
 
-## Decisions that are yours
+## Not built yet
 
-1. **Git in the repository as the only transport** (recommended), or a team
-   server as well. Git needs no hosting and no account; a server would give
-   instant updates.
-2. **Sharing default:** ask with one key each time (recommended), or share
-   every proven lesson automatically.
-3. **Live claims** on by default, or opt-in (recommended).
-4. **Branch per conversation** on by default in team projects (recommended),
-   or only suggested.
+- Phase 4: evidence shared across members, retirement proposals, an
+  organisation layer, folding old files into a snapshot, MCP tools.
+- A Team panel in the app.
+- Overlap notices and the automatic branch for vendor agents over ACP.
+- `/issue` assigning the issue to you.
+- The probe for "team memory makes a teammate's agent better". No such claim
+  is made until it has run.
+
+## How the built version differs from the plan above
+
+- **Sharing is automatic** (`memory.share: auto`): every active lesson and
+  fact is shared at the end of a conversation, not only proven ones. An entry
+  whose conversation did not pass a check carries `needs_verification`.
+- **Claims carry the branch and file names only**, not a task line, because
+  they are published without asking.
+- **Claims are on** for a new team; one person can switch theirs off.

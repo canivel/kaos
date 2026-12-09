@@ -151,7 +151,10 @@ def verify_question(afs, scope: str, root: str | Path, config: dict | None = Non
     ``{"suggested": command|None}``, or None when there is nothing to ask."""
     if known_verify(afs, scope, config) or project_verify(scope)["declined"]:
         return None
-    return {"suggested": detect_verify(root)}
+    # a team file may suggest the command; a person still confirms it here
+    from kaos.harness import shared
+    team = shared.load(root)
+    return {"suggested": (team or {}).get("verify") or detect_verify(root)}
 
 
 def known_verify(afs, scope: str, config: dict | None = None) -> str | None:
@@ -218,7 +221,36 @@ async def wrap_up(session: "Session", config: dict | None = None,
     except Exception:  # noqa: BLE001
         out["cards"] = []
     session._wrapped_at = session.turns
+    _share_with_team(session, mode)
     return out
+
+
+def _share_with_team(session: "Session", mode: str) -> None:
+    """In a team project, pass on what this person's KAOS holds as active
+    and the team does not have yet. The files travel with the next commit and
+    reach the others through the pull request. ``ask`` only says how many."""
+    team = getattr(session, "team", None)
+    if not team or mode != "auto" or team["memory"]["share"] == "off":
+        return
+    try:
+        from kaos.harness import shared
+        root = session.workspace.root
+        if team["memory"]["share"] == "ask":
+            n = len(shared.shareable(session.bank, session.scope, root))
+            text = f"{n} learned here can be shared with the team: `kaos team share`" if n else ""
+        else:
+            res = shared.share(session.bank, session.scope, root)
+            text = (f"Shared {len(res['shared'])} learned here with the team. It reaches "
+                    f"everyone when your branch is merged (/pr).") if res["shared"] else ""
+            if res["refused"]:
+                text += (" " if text else "") + (
+                    f"{len(res['refused'])} kept private: "
+                    f"{res['refused'][0][1]}.")
+        if text:
+            from kaos.harness.session import Event
+            session._emit(Event("team", {"text": text}))
+    except Exception:  # noqa: BLE001 — sharing is an extra, never a blocker
+        pass
 
 
 def cycle(afs, scope: str, mode: str = "auto") -> dict:

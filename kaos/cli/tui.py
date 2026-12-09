@@ -534,6 +534,9 @@ class ChatApp(App[dict]):
                 self._note(f"[dim]{line}[/dim]")
         elif ev.type == "retry":
             self._note(f"[dim]{retry_note(d)}[/dim]")
+        elif ev.type == "team":
+            from rich.markup import escape as _esc
+            self._note(f"[cyan]team[/cyan] [dim]{_esc(str(d.get('text') or ''))}[/dim]")
         elif ev.type == "memory":
             pick = (f"{d['lessons']} of {d['total_lessons']} lessons chosen for this task"
                     if d.get("ranked") else f"{d['lessons']} lessons")

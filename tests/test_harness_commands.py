@@ -46,7 +46,8 @@ def test_every_command_has_a_handler_and_unique_names():
     assert C.find("/COST").name == "usage" and C.find("rewind").name == "undo"
     assert C.parse("/swarm 3 do it")[1] == "3 do it" and C.parse("/nope")[0] is None
     groups = [line for style, line in C.help_text() if style == "title"]
-    assert groups == ["Conversation", "Model", "Work", "Team", "Learning", "Connectors"]
+    assert groups == ["Conversation", "Model", "Work", "Team", "Your team", "Learning",
+                      "Connectors"]
     assert ("/btw" in dict(C.menu())) and ("/btw" not in dict(C.menu(native=False)))
 
 
@@ -155,7 +156,7 @@ async def test_swarm_command_reports_each_unit(afs, repo):
     split = json.dumps({"units": [{"name": "fix", "brief": "fix add", "files": ["calc.py"]}]})
     queue = [[reply(split)], [write("calc.py", GOOD), reply("done")]]
     from kaos.harness.team import Team
-    d.commands._team = lambda progress=True: Team(
+    d.commands._team_runner = lambda progress=True: Team(
         afs, d.session.workspace,
         backend_factory=lambda a: NativeBackend(ScriptedRouter(queue.pop(0))))
     async with d.session:

@@ -24,6 +24,12 @@ coding agent" position of the v0.11 roadmap.
   `/init`, `/memory`, `/review`, `/commit`, `/export`, `/rename`, `/tasks`, `/todo`, plus
   the existing ones. They work in the terminal client, at the plain prompt, in the app's
   composer and from an editor over ACP.
+- **Your team** (`kaos team`, `kaos/harness/shared.py`, `kaos/harness/inflight.py`). Several
+  people on one repository share what their agents learn, through git and with no server.
+  Lessons become add-only files under `.kaos/team/memory/` that cannot conflict and are
+  reviewed in pull requests. A conversation moves its work to its own branch, is told when a
+  teammate is changing the same file, and publishes which files it is changing. `/team`,
+  `/share`, `/sync`, `/handoff` and `/pickup`. See `docs/roadmap/teams.md`.
 - **Git and GitHub with your own sign-in** (`kaos/harness/remote.py`). The KAOS agent can
   push, pull, fetch and set a remote, and use GitHub through your `gh` sign-in: pull
   requests, issues, checks, Actions. `/push`, `/pr [title]` and `/issue <number>` do the

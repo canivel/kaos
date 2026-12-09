@@ -240,6 +240,9 @@ class Permissions:
         self.store = store
         self._always: set[str] = set()     # kinds allowed for this conversation
         self._session_rules: list[str] = []
+        # deny rules from the project's team file (kaos.harness.shared): they
+        # can only make things tighter, and are never saved as the person's own
+        self.extra_deny: list[str] = []
         self.last_refusal = ""
 
     def bind(self, scope: str) -> None:
@@ -254,7 +257,8 @@ class Permissions:
             {"allow": [], "deny": []}
         return {"allow": saved["allow"] + [r for r in self._session_rules
                                            if r not in saved["allow"]],
-                "deny": saved["deny"]}
+                "deny": saved["deny"] + [r for r in self.extra_deny
+                                         if r not in saved["deny"]]}
 
     def allow(self, rule: str, *, save: bool = True) -> None:
         if save and self.store and self.scope:

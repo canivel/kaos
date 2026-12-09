@@ -188,6 +188,9 @@ class StreamPrinter:
         elif ev.type == "retry":
             from kaos.router.resilience import retry_note
             console.print(f"[dim]{retry_note(d)}[/dim]")
+        elif ev.type == "team":
+            self._nl()
+            console.print(f"[cyan]team[/cyan] [dim]{escape(str(d.get('text') or ''))}[/dim]")
         elif ev.type == "model":
             if getattr(self, "_model", "") and d.get("name") != self._model:
                 from kaos.harness.models import label
@@ -1417,7 +1420,134 @@ def models_reset():
     console.print("Back to the default order.")
 
 
+# ── kaos team ───────────────────────────────────────────────────────
+
+_STYLES = {"title": "bold", "dim": "dim", "warn": "yellow"}
+
+
+def _team_root(cwd: str | None) -> Path:
+    """The repository's top folder: the team folder lives there."""
+    import subprocess
+    start = Path(cwd or ".").resolve()
+    try:
+        top = subprocess.run(["git", "-C", str(start), "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        top = ""
+    return Path(top) if top else start
+
+
+@click.group("team", invoke_without_command=True)
+@click.option("--db", default=None)
+@click.option("--cwd", default=None, help="Repository (default: current directory)")
+@click.pass_context
+def team_group(ctx, db, cwd):
+    """Your team on this project: shared memory, and who is changing what."""
+    from kaos.harness.bank import MemoryBank
+    from kaos.harness.workspace import scope_key
+    ctx.ensure_object(dict)
+    afs = _afs(db)
+    root = _team_root(cwd)
+    ctx.obj.update(afs=afs, bank=MemoryBank(afs._get_conn), scope=scope_key(root), root=root)
+    if ctx.invoked_subcommand is None:
+        ctx.invoke(team_status)
+
+
+@team_group.command("status")
+@click.pass_context
+def team_status(ctx):
+    """The team's memory and the work in flight."""
+    from kaos.harness import inflight, shared
+    o = ctx.obj
+    if shared.load(o["root"]) is not None:
+        inflight.fetch(o["root"])
+        shared.sync(o["bank"], o["scope"], o["root"])
+    if _as_json(ctx):
+        team = shared.load(o["root"])
+        click.echo(json.dumps({
+            "team": team, "summary": shared.summary(o["root"]) if team else None,
+            "entries": list(shared.live(shared.ops(o["root"])).values()) if team else [],
+            "in_flight": inflight.in_flight(o["root"], my_id=shared.me(o["root"])["id"])
+            if team else []}, indent=2))
+        return
+    for style, line in inflight.report(o["root"], o["bank"], o["scope"]):
+        console.print(escape(line), style=_STYLES.get(style))
+
+
+@team_group.command("init")
+@click.option("--name", default=None, help="The team's name (default: the folder's)")
+@click.pass_context
+def team_init(ctx, name):
+    """Start a team in this repository."""
+    from kaos.harness import shared
+    o = ctx.obj
+    try:
+        team = shared.init(o["root"], name)
+    except shared.TeamError as e:
+        raise click.ClickException(str(e)) from e
+    console.print(f"Team [bold]{escape(team['name'])}[/bold] is set up in "
+                  f"{shared.TEAM_DIR}/.")
+    if team["protect"]:
+        console.print(f"  · {', '.join(team['protect'])} is kept for merged work: agents "
+                      f"work on a branch and send a pull request")
+    console.print("  · what KAOS learns here is shared with the team automatically")
+    console.print("  · teammates' agents see which files yours is changing "
+                  "(`kaos team claims off` stops that for you)")
+    console.print(f"\nCommit the folder and push: that is all your teammates need.\n"
+                  f"  git add {shared.TEAM_DIR} && git commit -m \"Start the KAOS team\"")
+
+
+@team_group.command("share")
+@click.argument("ids", nargs=-1)
+@click.pass_context
+def team_share(ctx, ids):
+    """Share what KAOS learned here with the team (all of it, or the ids given)."""
+    from kaos.harness import shared
+    o = ctx.obj
+    try:
+        res = shared.share(o["bank"], o["scope"], o["root"], list(ids) or None)
+    except shared.TeamError as e:
+        raise click.ClickException(str(e)) from e
+    for e, why in res["refused"]:
+        console.print(f"[yellow]kept private[/yellow] ({escape(why)}): {escape(e['text'][:90])}")
+    if res["shared"]:
+        console.print(f"Shared {len(res['shared'])} with the team. Commit "
+                      f"{shared.TEAM_DIR}/memory with your work; it reaches everyone when "
+                      f"the branch is merged.")
+    elif not res["refused"]:
+        console.print("[dim]Nothing new to share.[/dim]")
+
+
+@team_group.command("forget")
+@click.argument("entry_id")
+@click.option("--reason", default="", help="Why, for your teammates")
+@click.pass_context
+def team_forget(ctx, entry_id, reason):
+    """Remove an entry from the team's memory, for everyone."""
+    from kaos.harness import shared
+    o = ctx.obj
+    try:
+        res = shared.forget(o["bank"], o["scope"], o["root"], entry_id, reason)
+    except shared.TeamError as e:
+        raise click.ClickException(str(e)) from e
+    console.print(f"Removed: {escape(res['entry']['text'][:120])}\n"
+                  f"Commit {escape(res['path'])}; it is gone for everyone when merged.\n"
+                  f"[dim]The text stays in git history. If it was a secret, rotate the "
+                  f"secret.[/dim]")
+
+
+@team_group.command("claims")
+@click.argument("state", type=click.Choice(["on", "off"]))
+def team_claims(state):
+    """Whether teammates' agents see which files yours is changing."""
+    from kaos.harness import inflight
+    inflight.set_claims(state == "on")
+    console.print("Teammates see which files your conversations are changing."
+                  if state == "on" else
+                  "Your conversations no longer tell the team which files they change.")
+
+
 def register(cli) -> None:
     for cmd in (up, chat, consensus, lessons, sessions, studio, desk_app, acp_server,
-                connectors_group, models_group):
+                connectors_group, models_group, team_group):
         cli.add_command(cmd)
