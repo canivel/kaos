@@ -193,21 +193,128 @@ def custom_families(config: dict | None = None) -> list[dict]:
     return [{"family": f, "label": _FAMILY_LABEL[f], "source": _SOURCE[f]} for f in families()]
 
 
+# ── the person's order ───────────────────────────────────────────────
+#
+# The KAOS agent thinks with the first model in the order. When that model
+# hits its limit or keeps failing, the router carries on with the next one and
+# comes back to the first when its limit has reset. The order is a plain list
+# of model names in KAOS_HOME/models.json: a preference, never a credential.
+
+MAX_ORDER = 8
+
+
+def _order_path() -> Path:
+    return Path(os.environ.get("KAOS_HOME") or Path.home() / ".kaos") / "models.json"
+
+
+def saved_order() -> list[str]:
+    """The order the person chose, exactly as saved (may name models that are
+    not available right now). Empty when they never chose."""
+    try:
+        data = json.loads(_order_path().read_text())
+        names = data.get("order") if isinstance(data, dict) else None
+        return [ALIASES.get(n, n) for n in names if isinstance(n, str)][:MAX_ORDER] \
+            if isinstance(names, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def default_order(items: list[dict] | None = None) -> list[str]:
+    """One model per sign-in, best default first: what KAOS uses until the
+    person chooses."""
+    seen: set[str] = set()
+    out = []
+    for item in catalog() if items is None else items:
+        if item["family"] not in seen:
+            seen.add(item["family"])
+            out.append(item["name"])
+    return out
+
+
+def order(config: dict | None = None) -> list[str]:
+    """The models to use, in order, limited to those available here."""
+    if (config or {}).get("models"):
+        names = list(config["models"])
+        wanted = ((config.get("router") or {}).get("order")
+                  or (config.get("harness") or {}).get("models") or [])
+        first = [n for n in wanted if n in names]
+        return first or names[:1]
+    out = [n for n in saved_order() if model_config(n) is not None]
+    return out or default_order()
+
+
+def set_order(names: list[str]) -> list[str]:
+    """Save the person's order. Unknown or unavailable names are refused, so a
+    typo is caught now instead of at the first limit."""
+    clean: list[str] = []
+    for n in names:
+        n = ALIASES.get(str(n).strip(), str(n).strip())
+        if not n or n in clean:
+            continue
+        if model_config(n) is None:
+            raise ValueError(f"'{n}' is not a model available on this machine. "
+                             "Run `kaos models` to see the choices.")
+        clean.append(n)
+    if not clean:
+        raise ValueError("choose at least one model")
+    path = _order_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"order": clean[:MAX_ORDER]}, indent=1))
+    os.replace(tmp, path)
+    return clean[:MAX_ORDER]
+
+
+def needs_choice(config: dict | None = None) -> bool:
+    """True when there is something to choose and the person has not chosen."""
+    if (config or {}).get("models") or saved_order():
+        return False
+    return len(catalog()) > 1
+
+
+def label(name: str) -> str:
+    """A short name for a model: ``Sonnet 5.5``, ``gpt-6.1-sol``."""
+    for mid, text, _ in CLAUDE_MODELS:
+        if name == f"claude:{mid}":
+            return text
+    return name.partition(":")[2] or name
+
+
+def choices(config: dict | None = None) -> dict:
+    """Everything a picker needs: the models here, the order in use, and
+    whether the person chose it."""
+    items = describe(config)
+    current = order(config)
+    for item in items:
+        item["position"] = current.index(item["name"]) + 1 if item["name"] in current else 0
+    # the models in use first, in their order; the rest as listed
+    items = sorted(items, key=lambda m: m["position"] or 99)
+    return {"models": items, "order": current,
+            "chosen": bool(saved_order()) or bool((config or {}).get("models")),
+            "editable": not (config or {}).get("models"),
+            "signed_out": [] if (config or {}).get("models") else missing_families()}
+
+
 def router_for(config: dict | None = None, want: str | None = None):
     """A model router for the KAOS agent, or None when nothing is available.
     ``want`` adds one model by name even if it is not in the listed choices."""
     config = config or {}
     from kaos.router.gepa import DEFAULT_HEAL_BUDGET, GEPARouter
     if config.get("_path") and config.get("models"):
-        return GEPARouter.from_config(config["_path"])
+        router = GEPARouter.from_config(config["_path"])
+        wanted = (config.get("router") or {}).get("order") \
+            or (config.get("harness") or {}).get("models")
+        if wanted:
+            router.order = [n for n in wanted if n in router.models]
+        return router
     models = {}
-    for item in catalog():
-        cfg = model_config(item["name"])
-        if cfg is not None:
-            models[item["name"]] = cfg
-    if want and want not in models:
-        cfg = model_config(want)
-        if cfg is not None:
-            models[want] = cfg
-    return GEPARouter(models=models, max_retries=2,
-                      heal_budget=DEFAULT_HEAL_BUDGET) if models else None
+    for name in [i["name"] for i in catalog()] + saved_order() + ([want] if want else []):
+        if name not in models:
+            cfg = model_config(name)
+            if cfg is not None:
+                models[name] = cfg
+    if not models:
+        return None
+    router = GEPARouter(models=models, max_retries=2, heal_budget=DEFAULT_HEAL_BUDGET)
+    router.order = [n for n in order(config) if n in models]
+    return router

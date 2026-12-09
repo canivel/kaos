@@ -454,6 +454,7 @@ benchmarks = [
     { name = "numpy" },
 ]
 desktop = [
+    { name = "httpx" },
     { name = "pywebview" },
     { name = "starlette" },
     { name = "textual" },
@@ -478,6 +479,7 @@ router = [
     { name = "httpx" },
 ]
 ui = [
+    { name = "httpx" },
     { name = "starlette" },
     { name = "textual" },
     { name = "uvicorn" },
@@ -490,6 +492,7 @@ requires-dist = [
     { name = "httpx", marker = "extra == 'router'", specifier = ">=0.27" },
     { name = "kaos-harness", extras = ["all"], marker = "extra == 'dev'" },
     { name = "kaos-harness", extras = ["mcp", "router", "ui", "eval", "agent-sdk"], marker = "extra == 'all'" },
+    { name = "kaos-harness", extras = ["router"], marker = "extra == 'ui'" },
     { name = "kaos-harness", extras = ["ui"], marker = "extra == 'desktop'" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.0,<2" },
     { name = "numpy", marker = "extra == 'benchmarks'", specifier = ">=1.24" },

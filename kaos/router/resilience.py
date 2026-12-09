@@ -237,10 +237,18 @@ class Health:
 _WHY = {"rate_limit": "the model hit its usage limit",
         "overloaded": "the model service is overloaded",
         "network": "the model service could not be reached",
-        "cooldown": "the model is cooling down after a limit"}
+        "cooldown": "the model is resting after a limit"}
+
+
+def _short(model: str) -> str:
+    return str(model).rpartition(":")[2] or str(model)
 
 
 def retry_note(event: dict) -> str:
     """The line a client shows while the router waits before a retry."""
+    if event.get("kind") == "switch":
+        why = _WHY.get(event.get("why", ""), "the model call failed")
+        return (f"{_short(event.get('model', ''))}: {why.replace('the model ', '', 1)}"
+                f" · continuing with {_short(event.get('to', ''))}")
     why = _WHY.get(event.get("kind", ""), "the model call failed")
     return f"{why} · retrying in {max(1, round(float(event.get('wait', 0))))}s"

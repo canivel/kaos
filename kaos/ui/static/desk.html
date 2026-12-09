@@ -114,7 +114,17 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
 @keyframes blink { 50% { opacity: .15; } }
 .tool pre { margin: 2px 0 6px 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #080a0e; font: 12px/1.45 var(--mono); max-height: 260px; overflow: auto; white-space: pre-wrap; color: var(--dim); }
 .note { color: var(--faint); font: 12px/1.5 var(--mono); margin: 0 0 12px; }
-.note.err { color: var(--bad); }
+.note.err, .note.error { color: var(--bad); }
+.note.ok { color: var(--good); } .note.warn { color: var(--warn); } .note.title { color: var(--text, #e8ecf3); font-weight: 600; }
+.note.pre, .cardx pre.diff { white-space: pre-wrap; }
+.cardx pre.diff { font: 12px/1.5 var(--mono); margin: 8px 0 0; max-height: 260px; overflow: auto; color: var(--dim); }
+.cardx.todo li { list-style: none; margin-left: -18px; font: 13px/1.5 var(--mono); } .cardx.todo li.done { color: var(--faint); text-decoration: line-through; }
+#composer .col { position: relative; }
+#slashmenu { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); border: 1px solid var(--line2); background: var(--card); border-radius: 10px; padding: 6px; max-height: 300px; overflow: auto; z-index: 5; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+#slashmenu button { display: flex; gap: 12px; width: 100%; text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: 6px; font: 12.5px/1.4 var(--mono); color: inherit; }
+#slashmenu button:hover, #slashmenu button.on { background: rgba(198,255,61,.08); }
+#slashmenu b { color: var(--lime); flex: none; min-width: 108px; } #slashmenu span { color: var(--faint); }
+.pickm .n { display: inline-block; min-width: 15px; margin-right: 6px; color: #0b0e13; background: var(--lime); border-radius: 4px; text-align: center; font-weight: 700; }
 .cardx { border: 1px solid var(--line2); background: var(--card); border-radius: var(--r); padding: 12px 14px; margin: 0 0 16px; font-size: 14px; }
 .cardx h4 { margin: 0 0 7px; font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .cardx.ask { border-color: rgba(255,181,71,.45); } .cardx.ask h4 { color: var(--warn); }
@@ -324,7 +334,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
     <div id="head" class="hidden">
       <div class="grow"><div class="title" id="h-title"></div><div class="sub" id="h-sub"></div></div>
       <select class="pill" id="h-mode" title="What the agent may do without asking">
-        <option value="ask">ask before changes</option><option value="auto">allow everything</option><option value="readonly">read only</option>
+        <option value="ask">ask before changes</option><option value="auto">allow everything</option><option value="readonly">read only</option><option value="plan">plan first</option>
       </select>
       <button class="ghost" id="h-panel">panel</button>
     </div>
@@ -342,7 +352,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
       <div class="suggs" id="suggs"></div>
     </div></div>
     <div id="log" class="hidden"><div class="col" id="stream"></div></div>
-    <div id="composer" class="hidden"><div class="col"><div class="box"><span class="pr">›</span><textarea id="input" rows="1" placeholder="Message the agent…"></textarea><button class="send" id="sendbtn" title="Send">↵</button></div></div></div>
+    <div id="composer" class="hidden"><div class="col"><div id="slashmenu" class="hidden"></div><div class="box"><span class="pr">›</span><textarea id="input" rows="1" placeholder="Message the agent…"></textarea><button class="send" id="sendbtn" title="Send">↵</button></div></div></div>
   </main>
   <aside id="panel">
     <div class="tabs"><button data-tab="changes" class="on">Changes</button><button data-tab="learning">Learning</button><button data-tab="connectors">Connectors</button></div>
@@ -428,13 +438,18 @@ function renderBar() {
   const bar = $('bar'); const cell = (...k) => el('span', {}, ...k);
   const mode = S.prefs.learning;
   if (!cur || !cur.info) {
-    const m = S.prefs.agent === 'native' && S.prefs.model ? ' · ' + S.prefs.model : '';
+    const nat = S.agents.find(a => a.name === 'native') || {};
+    const chain = (nat.order || []).map(n => (nat.models.find(x => x.name === n) || { label: n }).label).join(' → ');
+    const m = S.prefs.agent === 'native' ? (S.prefs.model ? ' · ' + S.prefs.model : chain ? ' · ' + chain : '') : '';
     bar.replaceChildren(cell(el('b', { text: S.prefs.agent ? label(S.prefs.agent) + m : 'no agent' })), cell('sandbox ', el('b', { text: S.sandbox })),
       cell('learning ', el('b', { class: mode === 'off' ? '' : 'acc', text: mode }), mode === 'off' ? '' : ' · depth ' + S.budget.depth), cell('ready'));
     return;
   }
   const i = cur.info, model = modelOf(i.agent);
-  bar.replaceChildren(...[cell(el('b', { text: label(i.agent) + (model ? ' · ' + model : '') })), cell('sandbox ', el('b', { text: i.sandbox || '—' })), cell('perm ', el('b', { text: i.mode || 'ask' })),
+  const ctx = typeof i.context === 'number' ? Math.round(i.context * 100) : null;
+  bar.replaceChildren(...[cell(el('b', { text: label(i.agent) + (model && !i.usage_line ? ' · ' + model : '') })),
+    i.usage_line ? cell(i.usage_line) : null, ctx !== null && ctx >= 1 ? cell('context ', el('b', { class: ctx >= 60 ? 'no' : '', text: ctx + '%' })) : null,
+    i.goal ? cell('goal ', el('b', { class: 'acc', text: 'on' })) : null, cell('sandbox ', el('b', { text: i.sandbox || '—' })), cell('perm ', el('b', { text: i.mode || 'ask' })),
     cell('learning ', el('b', { class: mode === 'off' ? '' : 'acc', text: mode })), cell(plural(i.turns || 0, 'turn') + ' · ' + plural(i.tool_calls || 0, 'tool')),
     i.outcome ? cell('tests ', el('b', { class: i.outcome === 'pass' ? 'ok' : 'no', text: i.outcome })) : null,
     cell(i.busy ? el('b', { class: 'acc', text: 'working' }) : i.live ? 'idle' : 'finished')].filter(Boolean));
@@ -458,7 +473,7 @@ async function refresh() {
       el('div', { class: 'm', text: (c.cwd.split(/[\\/]/).pop() || c.cwd) + ' · ' + c.agent.replace(/^native:?/, 'kaos ').trim() + ' · ' + c.turns + 't' })));
   }
   const ag = S.agents.find(a => a.name === S.prefs.agent);
-  $('home-lead').textContent = ag ? 'Working with ' + ag.label + (S.prefs.agent === 'native' && S.prefs.model ? ' on ' + S.prefs.model : '') + (S.prefs.consensus && S.prefs.second_agent ? ', reviewed by ' + label(S.prefs.second_agent) : '') + '. It learns from every conversation.' : 'Choose an agent in Settings to begin.';
+  $('home-lead').textContent = ag ? 'Working with ' + ag.label + (S.prefs.agent === 'native' ? (S.prefs.model ? ' on ' + S.prefs.model : (ag.order || []).length ? ' on ' + ag.order.map(n => (ag.models.find(x => x.name === n) || { label: n }).label).join(', then ') : '') : '') + (S.prefs.consensus && S.prefs.second_agent ? ', reviewed by ' + label(S.prefs.second_agent) : '') + '. It learns from every conversation.' : 'Choose an agent in Settings to begin.';
   const f = $('folders'); f.replaceChildren();
   for (const p of S.prefs.folders) f.append(el('button', { class: 'chip', text: p.replace(S.home, '~'), title: p, onclick: () => { $('cwd').value = p; } }));
   if (!$('cwd').value && S.prefs.folders.length) $('cwd').value = S.prefs.folders[0];
@@ -479,6 +494,7 @@ function wizard(step, draft, isSettings) {
   let title, lead, next;
   const close = async (save) => {
     if (save) await api('budget', { depth: draft.depth, tuning: draft.tuning });
+    if (save && draft.agent === 'native' && draft.order && draft.order.length) { try { await api('models', { order: draft.order }); draft.model = null; } catch (e) { alert(e.message); return; } }
     await api('prefs', save ? { ...draft, onboarded: true } : { onboarded: true });
     o.classList.add('hidden'); await refresh(); $('first').focus(); };
   // every choice is a row of pills; the chosen one's explanation sits under the row
@@ -501,24 +517,29 @@ function wizard(step, draft, isSettings) {
     if (draft.agent === 'native') {
       const listed = (name) => native.models.some(m => m.name === name);
       const typed = (name) => !!name && native.custom.some(f => name.startsWith(f.family + ':'));
-      if (!listed(draft.model) && !typed(draft.model)) draft.model = (native.models[0] || {}).name || null;
+      // an order, not one model: the first is used, the next takes over at a limit
+      if (!draft.order) draft.order = (native.order && native.order.length ? native.order : [(native.models[0] || {}).name]).filter(Boolean).slice();
+      const pos = (name) => draft.order.indexOf(name) + 1;
+      const toggle = (name) => { const i = draft.order.indexOf(name); if (i >= 0) { if (draft.order.length > 1) draft.order.splice(i, 1); } else draft.order.push(name); draft.model = null; draft.other = null; go(1); };
+      const canOrder = native.order_editable !== false;
       const box = el('div');
       const fams = []; for (const m of native.models) if (!fams.includes(m.family)) fams.push(m.family);
       for (const fam of fams) {
         const row = el('div', { class: 'fam' }, el('span', { class: 'name', text: fam === 'claude-api' ? 'api' : fam }));
-        for (const m of native.models.filter(x => x.family === fam)) row.append(el('button', { class: 'pickm' + (draft.model === m.name ? ' on' : ''), text: m.label, title: m.note || m.source, onclick: () => { draft.model = m.name; draft.other = null; go(1); } }));
+        for (const m of native.models.filter(x => x.family === fam)) row.append(el('button', { class: 'pickm' + (pos(m.name) ? ' on' : ''), disabled: !canOrder, title: (m.note || m.source) + (pos(m.name) ? ' · click to remove from your order' : ' · click to add to your order'), onclick: () => toggle(m.name) }, pos(m.name) ? el('span', { class: 'n', text: String(pos(m.name)) }) : null, m.label));
         if (native.custom.some(f => f.family === fam)) {
-          const isTyped = typed(draft.model) && draft.model.startsWith(fam + ':') && !listed(draft.model);
-          row.append(el('button', { class: 'pickm' + (isTyped ? ' on' : ''), text: isTyped ? draft.model.slice(fam.length + 1) : 'other…', title: 'Type any model id this login can use', onclick: () => { draft.other = draft.other === fam ? null : fam; go(1); } }));
-          if (draft.other === fam) row.append(el('input', { type: 'text', placeholder: 'model id, then return', spellcheck: 'false', value: isTyped ? draft.model.slice(fam.length + 1) : '',
-            onchange: (e) => { const v = e.target.value.trim(); if (v) { draft.model = fam + ':' + v; draft.other = null; go(1); } } }));
+          for (const name of draft.order.filter(n => n.startsWith(fam + ':') && !listed(n))) row.append(el('button', { class: 'pickm on', title: 'A model id you typed · click to remove', onclick: () => toggle(name) }, el('span', { class: 'n', text: String(pos(name)) }), name.slice(fam.length + 1)));
+          row.append(el('button', { class: 'pickm', text: 'other…', title: 'Type any model id this login can use', onclick: () => { draft.other = draft.other === fam ? null : fam; go(1); } }));
+          if (draft.other === fam) row.append(el('input', { type: 'text', placeholder: 'model id, then return', spellcheck: 'false',
+            onchange: (e) => { const v = e.target.value.trim(); if (v && !draft.order.includes(fam + ':' + v)) draft.order.push(fam + ':' + v); draft.other = null; go(1); } }));
         }
         box.append(row);
       }
       for (const f of native.signed_out || []) box.append(el('div', { class: 'fam' }, el('span', { class: 'name', text: f.family }), el('span', { class: 'pickm off', text: 'not signed in', title: 'Sign in to the ' + f.label + ' CLI in a terminal, then reopen KAOS' })));
-      const chosen = native.models.find(m => m.name === draft.model);
-      body.append(el('div', { class: 'field' }, el('label', { text: 'Model the KAOS agent thinks with' }), box,
-        el('div', { class: 'picknote' }, chosen ? (chosen.label + (chosen.note ? ': ' + chosen.note.replace(/\.$/, '') : '')) : (draft.model ? 'A model id you typed. KAOS passes it to the vendor program as it is.' : ''), draft.model ? el('code', { text: draft.model }) : null),
+      const nameOf = (n) => (native.models.find(m => m.name === n) || { label: n.split(':').slice(1).join(':') }).label;
+      body.append(el('div', { class: 'field' }, el('label', { text: 'Models the KAOS agent thinks with, in order' }), box,
+        el('div', { class: 'picknote' }, draft.order.map(nameOf).join('  →  '), draft.order.length > 1 ? el('button', { class: 'link', style: 'margin-left:10px', text: 'start over', onclick: () => { draft.order = [draft.order[0]]; go(1); } }) : null),
+        el('div', { class: 'hint', text: canOrder ? 'Click models in the order you want them. KAOS uses number 1. If it hits its limit or keeps failing, KAOS carries on with number 2, and so on, and goes back to number 1 when its limit has reset. Add a model from a second sign-in so work never stops at a limit.' : 'These models come from kaos.yaml; set router.order there to choose the order.' }),
         el('div', { class: 'hint', text: 'The KAOS agent does the work with its own tools; the model only decides what to do next. A Claude, Codex or Gemini login is used by running that vendor’s own program, so KAOS never reads or stores the login.' })));
     } else {
       body.append(el('div', { class: 'field' }, el('label', { text: 'Authentication' }), el('div', { class: 'pills' }, el('span', { class: 'pickm on', text: 'Your ' + label(draft.agent) + ' login' })),
@@ -563,7 +584,7 @@ function wizard(step, draft, isSettings) {
     title = 'Ready'; lead = 'Next is the screen where every conversation starts: choose a folder, describe the task, press return.';
     const row = (k, v) => el('div', { class: 'fam' }, el('span', { class: 'name', text: k }), el('span', { class: 'mono', style: 'font-size:13px', text: v }));
     body.append(el('div', { class: 'field' },
-      row('agent', label(draft.agent) + (draft.agent === 'native' && draft.model ? ' · ' + draft.model : '')),
+      row('agent', label(draft.agent) + (draft.agent === 'native' && draft.order ? ' · ' + draft.order.map(n => n.split(':').slice(1).join(':')).join(' → ') : '')),
       row('review', draft.consensus && draft.second_agent ? label(draft.second_agent) : 'none'),
       row('learning', draft.learning === 'off' ? 'off' : draft.learning + ' · depth ' + draft.depth + (draft.tuning ? ' · suggestions on' : '')),
       row('perms', draft.mode), row('sandbox', S.sandbox)),
@@ -601,7 +622,7 @@ function setInfo(info) {
   $('h-sub').textContent = (info.cwd || '').replace(S.home, '~');
   $('h-mode').value = info.mode || 'ask';
   setBusy(!!info.busy);
-  $('input').placeholder = info.live ? 'Message the agent…' : 'This conversation is finished. Send a message to continue it.';
+  $('input').placeholder = info.live ? 'Message the agent…  / for commands · @file to attach' : 'This conversation is finished. Send a message to continue it.';
   renderBar();
 }
 function setBusy(b) {
@@ -649,13 +670,21 @@ function handle(ev) {
       const row = el('div', { class: 'row' });
       const answer = (decision) => { row.replaceChildren(el('span', { class: 'note', text: decision === 'deny' ? 'denied' : 'allowed' })); api('conversations/' + cur.id + '/permission', { id: d.id, decision }).catch(() => {}); };
       row.append(el('button', { class: 'btn primary', text: 'Allow', onclick: () => answer('allow') }),
-        el('button', { class: 'btn', text: 'Always allow ' + d.kind, onclick: () => answer('always') }),
+        el('button', { class: 'btn', text: d.remember ? 'Always allow ' + d.remember.split(':').slice(1).join(':') + ' here' : 'Always allow ' + d.kind, title: d.remember ? 'Saved for this project as the rule ' + d.remember + '. See /permissions.' : '', onclick: () => answer('always') }),
         el('button', { class: 'btn', text: 'Deny', onclick: () => answer('deny') }));
-      cur.asks.set(d.id, add(el('div', { class: 'cardx ask' }, el('h4', { text: 'Permission · ' + (d.kind === 'execute' ? 'run a command' : d.kind) }), el('div', { class: 'cmd', text: d.title }), row)));
+      cur.asks.set(d.id, add(el('div', { class: 'cardx ask' }, el('h4', { text: 'Permission · ' + (d.kind === 'execute' ? 'run a command' : d.kind) }), el('div', { class: 'cmd', text: d.title }), d.preview ? el('pre', { class: 'diff', text: d.preview }) : null, row)));
       cur.text = null; break; }
     case 'ask_done': { const n = cur.asks.get(d.id); if (n && n.querySelector('.btn')) n.querySelector('.row').replaceChildren(el('span', { class: 'note', text: 'no longer needed' })); break; }
     case 'skills': add(el('div', { class: 'note', text: 'skills shown to the agent: ' + (d.skills || []).map(s => s.name).join(', ') })); break;
-    case 'retry': add(el('div', { class: 'note', text: ({ rate_limit: 'the model hit its usage limit', overloaded: 'the model service is overloaded', network: 'the model service could not be reached', cooldown: 'the model is cooling down after a limit' }[d.kind] || 'the model call failed') + ' · retrying in ' + Math.max(1, Math.round(d.wait)) + 's' })); break;
+    case 'retry': add(el('div', { class: 'note' + (d.kind === 'switch' ? ' warn' : ''), text: d.note || 'the model call failed · retrying' })); break;
+    case 'model': if (cur.model && cur.model !== d.name) add(el('div', { class: 'note', text: 'now answering: ' + (d.label || d.name) })); cur.model = d.name; break;
+    case 'compact': add(el('div', { class: 'note', text: 'older turns summarised to free room (about ' + (d.before || 0).toLocaleString() + ' → ' + (d.after || 0).toLocaleString() + ' tokens)' })); break;
+    case 'attached': add(el('div', { class: 'note', text: 'attached ' + (d.files || []).join(', ') })); break;
+    case 'permission': if (!d.allowed) add(el('div', { class: 'note warn', text: 'not allowed: ' + String(d.title || '').slice(0, 140) + (d.why ? ' (' + d.why + ')' : '') })); break;
+    case 'todo': {
+      if (cur.todoCard) cur.todoCard.remove();
+      cur.todoCard = add(el('div', { class: 'cardx todo' }, el('h4', { text: 'Task list' }), el('ul', {}, (d.items || []).map(t => el('li', { class: t.status === 'done' ? 'done' : '', text: (t.status === 'done' ? '✓ ' : t.status === 'in_progress' ? '› ' : '○ ') + t.text })))));
+      break; }
     case 'connectors': {
       cur.connectors = d.connectors;
       const ok = d.connectors.filter(c => c.ok !== false), bad = d.connectors.filter(c => c.ok === false);
@@ -692,7 +721,7 @@ function handle(ev) {
       if (tab === 'learning' && !cur.replay) renderPane();
       break; }
     case 'error': add(el('div', { class: 'note err', text: d.message })); break;
-    case 'note': add(el('div', { class: 'note', text: d.text })); break;
+    case 'note': add(el('div', { class: 'note pre' + (d.style ? ' ' + (d.style === 'diff' ? '' : d.style) : ''), text: d.text })); break;
     case 'idle': case 'closed': if (cur.replay) break; setInfo(d.info); renderPane(); refresh(); break;
   }
   bump();
@@ -941,7 +970,25 @@ $('connbtn').onclick = openConnectors;
 $('go').onclick = () => startConv($('first').value);
 $('first').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); startConv($('first').value); } });
 $('sendbtn').onclick = send;
-$('input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+// slash commands: the same set the terminal client has (kaos.harness.commands)
+async function slashMenu() {
+  const box = $('slashmenu'), v = $('input').value;
+  if (!cur || !v.startsWith('/') || /\s/.test(v)) { box.classList.add('hidden'); return; }
+  if (!S.commands) { try { S.commands = (await api('commands')).commands; } catch (e) { S.commands = []; } }
+  const prompts = [];
+  for (const c of (cur.connectors || [])) for (const p of (c.prompts || [])) prompts.push({ name: p, usage: '', help: 'prompt from the ' + c.name + ' connector' });
+  const hits = S.commands.concat(prompts).filter(c => c.name.startsWith(v)).slice(0, 12);
+  if (!hits.length) { box.classList.add('hidden'); return; }
+  box.replaceChildren(...hits.map((c, i) => el('button', { class: i === 0 ? 'on' : '', onclick: () => { $('input').value = c.name + ' '; box.classList.add('hidden'); $('input').focus(); } },
+    el('b', { text: c.name }), el('span', { text: (c.usage ? c.usage + '  ' : '') + c.help }))));
+  box.classList.remove('hidden');
+}
+$('input').addEventListener('input', slashMenu);
+$('input').addEventListener('keydown', (e) => {
+  const box = $('slashmenu'), open = !box.classList.contains('hidden');
+  if (open && e.key === 'Tab') { e.preventDefault(); box.querySelector('button.on').click(); return; }
+  if (open && e.key === 'Escape') { e.stopPropagation(); box.classList.add('hidden'); return; }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); box.classList.add('hidden'); send(); } });
 $('input').addEventListener('input', (e) => grow(e.target));
 $('h-mode').onchange = (e) => cur && api('conversations/' + cur.id + '/mode', { mode: e.target.value }).then(setInfo).catch(() => {});
 $('h-panel').onclick = () => $('app').classList.toggle('nopanel');

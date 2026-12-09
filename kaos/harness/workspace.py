@@ -10,6 +10,11 @@ Workspace fixes that by making one real directory the single source of truth:
   temp dirs) via ``sandbox-exec`` on macOS or ``bwrap`` on Linux. When neither
   is usable the sandbox mode degrades to ``none`` and says so — it never
   claims a sandbox it does not have (``strict=True`` refuses to run instead).
+  Inside the sandbox the repository's ``.git/hooks`` and ``.git/config`` stay
+  read-only (they would run code later, outside it) and credentials
+  (``~/.ssh``, ``~/.aws``, ``~/.gnupg``, ``~/.config/gh``, ``~/.netrc``, saved
+  connector sign-ins) cannot be read. Background commands get the same rules
+  and are stopped by ``Workspace.close()``.
 - **Journal mirror.** File writes are mirrored into the agent's KAOS VFS and
   every command lands in the event journal, so the SQLite file stays the
   audit trail.
@@ -22,12 +27,17 @@ Workspace fixes that by making one real directory the single source of truth:
 
 from __future__ import annotations
 
+import codecs
 import hashlib
 import os
 import platform
 import shutil
+import signal
 import subprocess
 import tempfile
+import threading
+import time
+import weakref
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -37,6 +47,8 @@ if TYPE_CHECKING:
 
 MAX_MIRROR_BYTES = 1_000_000
 MAX_OUTPUT_CHARS = 30_000
+MAX_BACKGROUND = 8                 # background commands running at once
+MAX_BACKGROUND_OUTPUT = 200_000    # unread characters kept per background command
 
 _SNAPSHOT_ENV = {
     "GIT_AUTHOR_NAME": "kaos",
@@ -56,6 +68,7 @@ class CommandResult:
     output: str
     timed_out: bool = False
     sandbox: str = "none"
+    interrupted: bool = False
 
     def render(self) -> str:
         out = self.output
@@ -63,7 +76,9 @@ class CommandResult:
             half = MAX_OUTPUT_CHARS // 2
             out = (out[:half] + f"\n… [{len(out) - MAX_OUTPUT_CHARS} chars elided] …\n"
                    + out[-half:])
-        if self.timed_out:
+        if self.interrupted:
+            pass                            # the output already ends with [interrupted]
+        elif self.timed_out:
             out += "\n[command timed out]"
         elif self.returncode != 0:
             out += f"\n[exit code {self.returncode}]"
@@ -129,6 +144,43 @@ def detect_sandbox() -> str:
     return "none"
 
 
+def _real(paths) -> list[str]:
+    seen, out = set(), []
+    for p in paths:
+        for cand in (os.path.abspath(str(p)), os.path.realpath(str(p))):
+            if cand not in seen:
+                seen.add(cand)
+                out.append(cand)
+    return out
+
+
+def secret_paths() -> list[str]:
+    """Credentials a sandboxed command may not read: SSH, AWS and GnuPG keys,
+    the GitHub CLI's token, ``.netrc`` and saved connector sign-ins."""
+    home = Path.home()
+    paths = [home / ".ssh", home / ".aws", home / ".gnupg", home / ".config" / "gh",
+             home / ".netrc", home / ".kaos" / "connector_auth"]
+    if os.environ.get("KAOS_HOME"):
+        paths.append(Path(os.environ["KAOS_HOME"]) / "connector_auth")
+    return _real(paths)
+
+
+def git_guard_paths(writable: list[str]) -> list[str]:
+    """Inside the writable paths, what stays read-only: a repository's hooks
+    and its config. Both run code or redirect git *later*, outside the
+    sandbox, when the person next uses the repository. Ordinary git work
+    (add, commit, branch, stash) writes neither."""
+    out: list[str] = []
+    for p in writable:
+        base = Path(p)
+        git_dirs = [base / ".git"]
+        if base.name == ".git" or ((base / "HEAD").is_file() and (base / "objects").is_dir()):
+            git_dirs.append(base)          # the path is itself a git directory
+        for g in git_dirs:
+            out += [str(g / "hooks"), str(g / "config"), str(g / "config.worktree")]
+    return _real(out)
+
+
 def _seatbelt_profile(writable: list[str], network: bool) -> str:
     def q(p: str) -> str:
         return p.replace("\\", "\\\\").replace('"', '\\"')
@@ -141,9 +193,169 @@ def _seatbelt_profile(writable: list[str], network: bool) -> str:
         '(literal "/dev/urandom") (literal "/dev/tty") (subpath "/dev/fd") '
         '(regex #"^/dev/ttys[0-9]+$") (literal "/dev/ptmx"))'
     )
+    # later rules win: these hold even inside a writable path
+    guard = " ".join(f'(subpath "{q(p)}")' for p in git_guard_paths(writable))
+    if guard:
+        rules.append(f"(deny file-write* {guard})")
+    secrets = " ".join(f'(subpath "{q(p)}")' for p in secret_paths())
+    if secrets:
+        rules.append(f"(deny file-read* file-write* {secrets})")
     if not network:
         rules.append("(deny network*)")
     return "\n".join(rules)
+
+
+def _bwrap_args(writable: list[str], network: bool) -> list[str]:
+    args = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
+    for p in writable:
+        if os.path.exists(p):
+            args += ["--bind", p, p]
+    # later mounts win: these hold even inside a writable path
+    for p in git_guard_paths(writable):
+        if os.path.exists(p):
+            args += ["--ro-bind", p, p]
+    for p in secret_paths():
+        if os.path.isdir(p):
+            args += ["--tmpfs", p]                    # an empty directory in its place
+        elif os.path.exists(p):
+            args += ["--ro-bind", "/dev/null", p]     # an empty file in its place
+    if not network:
+        args.append("--unshare-net")
+    return args
+
+
+def _signal_tree(proc: subprocess.Popen, sig: int) -> None:
+    """Signal a process started with ``start_new_session=True`` and everything
+    in its group. Only while the leader is not reaped yet: until then its pid
+    (the group id) cannot have been given to an unrelated process."""
+    if proc.returncode is not None:
+        return
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(proc.pid, sig)
+        else:                                  # Windows: no process groups here
+            proc.kill()
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
+def _kill_tree(proc: subprocess.Popen, grace: float = 2.0, reap: bool = True) -> None:
+    """Ask the whole tree to stop, then make it. With ``reap=False`` the
+    caller's own ``communicate``/``wait`` collects the process (another thread
+    is already waiting on it)."""
+    _signal_tree(proc, signal.SIGTERM)
+    if not reap:
+        # the waiting thread reaps; make sure it has something to reap
+        timer = threading.Timer(grace, _signal_tree, (proc, getattr(signal, "SIGKILL", 9)))
+        timer.daemon = True
+        timer.start()
+        return
+    deadline = time.monotonic() + grace
+    while time.monotonic() < deadline and not _exited(proc):
+        time.sleep(0.05)
+    _signal_tree(proc, getattr(signal, "SIGKILL", signal.SIGTERM))   # stragglers too
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def _exited(proc: subprocess.Popen) -> bool:
+    """Has the process ended? Asked without reaping it where the system
+    allows, so its group can still be signalled safely afterwards."""
+    if proc.returncode is not None:
+        return True
+    if hasattr(os, "waitid"):
+        try:
+            return os.waitid(os.P_PID, proc.pid,
+                             os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+        except (ChildProcessError, OSError):
+            pass
+    return proc.poll() is not None
+
+
+def _drain(proc: subprocess.Popen) -> str:
+    """What a killed foreground command printed before it died."""
+    try:
+        out, _ = proc.communicate(timeout=5)
+        return out or ""
+    except subprocess.TimeoutExpired as e:      # something escaped the group and holds the pipe
+        raw = e.stdout or ""
+        if proc.stdout:
+            proc.stdout.close()
+        return raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw
+
+
+class _Background:
+    """One background command: its process and a bounded buffer of what it
+    printed since the last read."""
+
+    def __init__(self, bid: str, command: str, proc: subprocess.Popen):
+        self.id, self.command, self.proc = bid, command, proc
+        self._buf = ""
+        self._dropped = 0
+        self._lock = threading.Lock()
+        self.reader = threading.Thread(target=self._pump, name=f"kaos-{bid}", daemon=True)
+        self.reader.start()
+
+    def _pump(self) -> None:
+        decode = codecs.getincrementaldecoder("utf-8")("replace")
+        fd = self.proc.stdout.fileno()
+        while True:
+            try:
+                chunk = os.read(fd, 8192)
+            except (OSError, ValueError):
+                break
+            if not chunk:
+                break
+            text = decode.decode(chunk)
+            with self._lock:
+                self._buf += text
+                over = len(self._buf) - MAX_BACKGROUND_OUTPUT
+                if over > 0:                    # keep the newest output
+                    self._buf = self._buf[over:]
+                    self._dropped += over
+
+    def read(self) -> tuple[str, int]:
+        with self._lock:
+            out, dropped = self._buf, self._dropped
+            self._buf, self._dropped = "", 0
+        return out, dropped
+
+    def running(self) -> bool:
+        return not _exited(self.proc)
+
+    def returncode(self) -> int | None:
+        if not _exited(self.proc):
+            return None
+        if self.proc.returncode is None and hasattr(os, "waitid"):
+            try:
+                info = os.waitid(os.P_PID, self.proc.pid,
+                                 os.WEXITED | os.WNOHANG | os.WNOWAIT)
+                if info is not None:
+                    return info.si_status if info.si_code == os.CLD_EXITED \
+                        else -info.si_status
+            except (ChildProcessError, OSError):
+                pass
+        return self.proc.poll()
+
+    def stop(self) -> None:
+        _kill_tree(self.proc)
+        self.reader.join(timeout=2)
+        try:
+            if self.proc.stdout:
+                self.proc.stdout.close()
+        except OSError:
+            pass
+
+
+def _stop_all(background: dict) -> None:
+    for b in list(background.values()):
+        try:
+            b.stop()
+        except Exception:  # noqa: BLE001 — stop the others regardless
+            pass
+    background.clear()
 
 
 class Workspace:
@@ -175,6 +387,14 @@ class Workspace:
             )
         self._extra_writable = [str(Path(p).resolve()) for p in (extra_writable or [])]
         self.scope = scope_key(self.root)
+        # run() works in a worker thread while interrupt()/close() are called
+        # from the event loop: everything below is guarded by this lock
+        self._lock = threading.RLock()
+        self._foreground: dict[subprocess.Popen, bool] = {}    # proc -> interrupted
+        self._background: dict[str, _Background] = {}
+        self._bg_seq = 0
+        self._closed = False
+        self._finalizer = None
 
     # ── binding ──────────────────────────────────────────────────────
 
@@ -275,13 +495,16 @@ class Workspace:
             return ["sandbox-exec", "-p",
                     _seatbelt_profile(self._writable_paths(), self.network), *shell]
         if self.sandbox == "bwrap":
-            args = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
-            for p in self._writable_paths():
-                if os.path.exists(p):
-                    args += ["--bind", p, p]
-            if not self.network:
-                args.append("--unshare-net")
-            return [*args, "--chdir", str(self.root), *shell]
+            writable = self._writable_paths()
+            # a mount can only protect what exists, so make sure the hooks
+            # directory does (git creates it empty on init anyway)
+            for p in git_guard_paths(writable):
+                if p.endswith(os.sep + "hooks") and os.path.isdir(os.path.dirname(p)):
+                    try:
+                        os.makedirs(p, exist_ok=True)
+                    except OSError:
+                        pass
+            return [*_bwrap_args(writable, self.network), "--chdir", str(self.root), *shell]
         return shell
 
     def run(self, command: str, timeout: int = 120, cwd: str | None = None,
@@ -292,24 +515,147 @@ class Workspace:
         verification, where ``pytest | tail`` must not report tail's exit 0."""
         workdir = self.resolve(cwd) if cwd else self.root
         full_env = {**os.environ, **(env or {})}
-        timed_out = False
+        timed_out = interrupted = False
+        # its own process group, so a timeout or interrupt() stops the whole
+        # tree (a test runner's children, a server it started), not just the shell
+        proc = subprocess.Popen(
+            self._wrap(command, pipefail), cwd=str(workdir), env=full_env,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            errors="replace", stdin=subprocess.DEVNULL, start_new_session=True,
+        )
+        with self._lock:
+            self._foreground[proc] = False
         try:
-            proc = subprocess.run(
-                self._wrap(command, pipefail), cwd=str(workdir), env=full_env,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
-            )
-            rc, out = proc.returncode, proc.stdout or ""
-        except subprocess.TimeoutExpired as e:
-            timed_out, rc = True, 124
-            raw = e.stdout or b""
-            out = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw
-        result = CommandResult(rc, out, timed_out, self.sandbox)
+            try:
+                out, _ = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                _kill_tree(proc)
+                out = _drain(proc)
+            rc = proc.returncode
+        finally:
+            with self._lock:
+                interrupted = self._foreground.pop(proc, False)
+        out = out or ""
+        if interrupted:
+            timed_out, rc = False, 130
+            out += ("" if not out or out.endswith("\n") else "\n") + "[interrupted]\n"
+        elif timed_out:
+            rc = 124
+        result = CommandResult(rc, out, timed_out, self.sandbox, interrupted)
         self._journal("command", {
             "command": command[:2000], "returncode": rc, "timed_out": timed_out,
-            "sandbox": self.sandbox, "output_chars": len(out),
+            "interrupted": interrupted, "sandbox": self.sandbox, "output_chars": len(out),
         })
         return result
+
+    def interrupt(self) -> int:
+        """Stop the foreground command(s) running in ``run`` right now, with
+        everything they started. The interrupted ``run`` returns exit code
+        130 and the output so far followed by ``[interrupted]``. Safe to call
+        from another thread, and when nothing is running. Background commands
+        are not touched (``close`` stops those). Returns how many were stopped."""
+        with self._lock:
+            procs = list(self._foreground)
+            for p in procs:
+                self._foreground[p] = True
+        for p in procs:
+            _kill_tree(p, reap=False)      # run()'s own thread collects it
+        return len(procs)
+
+    # ── background commands ──────────────────────────────────────────
+
+    def start_background(self, command: str, cwd: str | None = None,
+                         env: dict | None = None) -> str:
+        """Start a long-running command (a dev server, a watcher) under the
+        same sandbox as ``run`` and return its id at once. Read it with
+        ``background_output`` and end it with ``stop_background``; ``close``
+        ends all of them."""
+        workdir = self.resolve(cwd) if cwd else self.root
+        with self._lock:
+            if self._closed:
+                raise WorkspaceError("this workspace is closed; no new background commands")
+            running = [b for b in self._background.values() if b.running()]
+            if len(running) >= MAX_BACKGROUND:
+                raise WorkspaceError(
+                    f"{MAX_BACKGROUND} background commands are already running "
+                    f"({', '.join(b.id for b in running)}). Stop one with bash_stop first.")
+            # make room: forget finished commands, oldest first
+            for old in [b for b in self._background.values() if not b.running()]:
+                if len(self._background) < MAX_BACKGROUND:
+                    break
+                old.stop()
+                del self._background[old.id]
+            self._bg_seq += 1
+            bid = f"bg{self._bg_seq}"
+            proc = subprocess.Popen(
+                self._wrap(command), cwd=str(workdir), env={**os.environ, **(env or {})},
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL, start_new_session=True,
+            )
+            self._background[bid] = _Background(bid, command, proc)
+            if self._finalizer is None:
+                # last resort when nobody calls close(): at garbage collection or exit
+                self._finalizer = weakref.finalize(self, _stop_all, self._background)
+        self._journal("command", {"command": command[:2000], "background": bid,
+                                  "sandbox": self.sandbox})
+        return bid
+
+    def _bg(self, bid: str) -> "_Background":
+        with self._lock:
+            b = self._background.get(str(bid).strip())
+            known = ", ".join(self._background) or "none"
+        if b is None:
+            raise WorkspaceError(f"no background command with id '{bid}'. Known ids: {known}.")
+        return b
+
+    def background_output(self, bid: str) -> dict:
+        """Output since the last read, and whether the command still runs:
+        ``{"id", "command", "running", "returncode", "output", "dropped"}``.
+        ``dropped`` counts characters lost because nobody read in time."""
+        b = self._bg(bid)
+        if not b.running():
+            b.reader.join(timeout=1)       # let the last lines arrive
+        output, dropped = b.read()
+        return {"id": b.id, "command": b.command, "running": b.running(),
+                "returncode": b.returncode(), "output": output, "dropped": dropped}
+
+    def stop_background(self, bid: str) -> dict:
+        """Stop one background command and everything it started. Returns the
+        same shape as ``background_output`` with the last of its output."""
+        b = self._bg(bid)
+        was_running = b.running()
+        b.stop()
+        output, dropped = b.read()
+        with self._lock:
+            self._background.pop(b.id, None)
+        self._journal("command_stopped", {"background": b.id, "was_running": was_running})
+        return {"id": b.id, "command": b.command, "running": False,
+                "returncode": b.returncode(), "output": output, "dropped": dropped,
+                "was_running": was_running}
+
+    def background(self) -> list[dict]:
+        """The background commands this workspace holds (for a UI)."""
+        with self._lock:
+            items = list(self._background.values())
+        return [{"id": b.id, "command": b.command, "running": b.running(),
+                 "returncode": b.returncode()} for b in items]
+
+    def close(self) -> None:
+        """Stop every background command. Idempotent, safe to call when there
+        are none and from any thread. The workspace's files and snapshots stay
+        usable; only new background commands are refused afterwards."""
+        with self._lock:
+            self._closed = True
+            items = list(self._background.values())
+            self._background.clear()
+        _stop_all({b.id: b for b in items})
+
+    def __enter__(self) -> "Workspace":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
 
     # ── snapshots (shadow git) ───────────────────────────────────────
 
@@ -390,6 +736,49 @@ class Workspace:
         self._shadow("update-ref", "HEAD", snapshot)
         self._journal("snapshot_restore", {"snapshot": snapshot})
 
+    def has_snapshot(self, snapshot: str | None) -> bool:
+        """True when ``snapshot`` is a snapshot this workspace still holds."""
+        if not snapshot or not (self._shadow_dir / "HEAD").exists():
+            return False
+        return self._shadow("cat-file", "-e", f"{snapshot}^{{commit}}",
+                            check=False).returncode == 0
+
+    def _checkout_snapshot(self, snapshot: str, dest: Path,
+                           paths: list[str] | None = None) -> None:
+        """Write a snapshot's files (all, or just ``paths``) into ``dest``
+        through a throwaway index, so the shadow repository's own index and
+        HEAD are not touched."""
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**os.environ, **_SNAPSHOT_ENV, "GIT_DIR": str(self._shadow_dir),
+                   "GIT_WORK_TREE": str(dest), "GIT_INDEX_FILE": os.path.join(tmp, "index")}
+            for args in (["read-tree", snapshot],
+                         ["checkout-index", "-f", *(["--", *paths] if paths else ["-a"])]):
+                r = subprocess.run(["git", *args], cwd=str(dest), env=env,
+                                   capture_output=True, text=True, timeout=120)
+                if r.returncode != 0:
+                    raise WorkspaceError(
+                        f"snapshot git {args[0]} failed: {r.stderr.strip()}")
+
+    def restore_paths(self, snapshot: str, paths: list[str]) -> list[str]:
+        """Put only ``paths`` back to how they were in ``snapshot`` (a file
+        the snapshot does not have is removed). Everything else in the tree is
+        left exactly as it is. Returns the paths that were put back."""
+        self._ensure_shadow()
+        rels = sorted({self.rel(p) for p in paths})
+        if not rels:
+            return []
+        self.snapshot("pre-restore")           # the undo is itself undoable
+        known = set(self._shadow("ls-tree", "-r", "--name-only", "-z", snapshot,
+                                 "--", *rels).stdout.split("\0"))
+        keep = [r for r in rels if r in known]
+        if keep:
+            self._checkout_snapshot(snapshot, self.root, keep)
+        for r in rels:
+            if r not in known:
+                (self.root / r).unlink(missing_ok=True)
+        self._journal("snapshot_restore", {"snapshot": snapshot, "paths": rels})
+        return rels
+
     def apply_patch(self, patch: str) -> None:
         """Apply a unified diff produced by ``diff`` to this workspace."""
         if not patch.strip():
@@ -408,13 +797,19 @@ class Workspace:
                            capture_output=True, text=True, timeout=10)
         return r.returncode == 0 and r.stdout.strip() == "true"
 
-    def worktree(self, name: str) -> "Workspace":
+    def worktree(self, name: str, snapshot: str | None = None) -> "Workspace":
         """Create an isolated copy of this workspace for one candidate.
 
         In a git repo this is a detached ``git worktree`` seeded with the
         *current* working-tree state (including uncommitted changes). Outside
         git it is a plain directory copy.
+
+        With ``snapshot`` the copy holds the files exactly as that snapshot
+        recorded them instead — the state *before* a turn, for a replay that
+        must not start from a tree that already contains the answer.
         """
+        if snapshot is not None and not self.has_snapshot(snapshot):
+            raise WorkspaceError(f"no such snapshot in this workspace: {snapshot}")
         base = _kaos_home() / "worktrees" / hashlib.sha256(
             str(self.root).encode()).hexdigest()[:16]
         base.mkdir(parents=True, exist_ok=True)
@@ -427,6 +822,17 @@ class Workspace:
                 capture_output=True, text=True, timeout=120)
             if r.returncode != 0:
                 raise WorkspaceError(f"git worktree add failed: {r.stderr.strip()}")
+        if snapshot is not None:
+            dest.mkdir(parents=True, exist_ok=True)
+            for child in dest.iterdir():       # keep only the checkout's .git link
+                if child.name == ".git":
+                    continue
+                if child.is_dir() and not child.is_symlink():
+                    shutil.rmtree(child)
+                else:
+                    child.unlink()
+            self._checkout_snapshot(snapshot, dest)
+        elif self.is_git_repo():
             # carry over uncommitted work so every candidate starts from what
             # the user actually has on disk
             diff = subprocess.run(["git", "-C", str(self.root), "diff", "HEAD", "--binary"],

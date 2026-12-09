@@ -66,6 +66,7 @@ class LLMUsage:
     input_tokens: int = 0
     output_tokens: int = 0
     total_tokens: int = 0
+    cost_usd: float | None = None     # what the provider itself reported, if it did
 
 @dataclass
 class LLMResponse:
@@ -472,12 +473,7 @@ class ClaudeCodeProvider(LLMProvider):
         if cached is not None:
             return cached
         args: list[str] = []
-        try:
-            import subprocess
-            out = subprocess.run(self._resolve_cmd() + ["--help"], capture_output=True,
-                                 text=True, timeout=20).stdout
-        except Exception:  # noqa: BLE001
-            out = ""
+        out = self._help()
         if "--tools" in out:
             args += ["--tools", ""]
         elif "--disallowedTools" in out or "--disallowed-tools" in out:
@@ -489,6 +485,26 @@ class ClaudeCodeProvider(LLMProvider):
             args.append("--strict-mcp-config")
         self._isolation_cache = args
         return args
+
+    def _help(self) -> str:
+        """The CLI's ``--help`` text, read once: it says which flags exist."""
+        cached = getattr(self, "_help_cache", None)
+        if cached is None:
+            try:
+                import subprocess
+                cached = subprocess.run(self._resolve_cmd() + ["--help"], capture_output=True,
+                                        text=True, timeout=20).stdout
+            except Exception:  # noqa: BLE001
+                cached = ""
+            self._help_cache = cached
+        return cached
+
+    def _structured(self) -> bool:
+        """True when the CLI can take our system prompt and return a
+        schema-checked reply. Older CLIs fall back to the text protocol."""
+        out = self._help()
+        return all(flag in out for flag in
+                   ("--system-prompt", "--json-schema", "stream-json"))
 
     def _resolve_cmd(self) -> list[str]:
         """Return [executable, ...] resolving .CMD wrappers on Windows.
@@ -624,24 +640,29 @@ class ClaudeCodeProvider(LLMProvider):
         tools: list[dict] | None = None,
         tool_choice: str | None = None,
     ) -> LLMResponse:
-        prompt = self._serialize_conversation(messages, tools)
-        prompt_bytes = prompt.encode("utf-8")
-
-        cmd = self._resolve_cmd() + ["--print"] + self._isolation_args()
         effective_model = model or self.model_id
-        if effective_model:
-            cmd += ["--model", effective_model]
-
         # Strip CLAUDECODE so nested claude --print doesn't refuse to start.
         env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
+        if self._structured():
+            return await self._chat_structured(effective_model, messages, tools, env)
 
+        prompt = self._serialize_conversation(messages, tools)
+        prompt_bytes = prompt.encode("utf-8")
+        cmd = self._resolve_cmd() + ["--print"] + self._isolation_args()
+        if effective_model:
+            cmd += ["--model", effective_model]
+        stdout_text = await self._run_with_retries(cmd, prompt_bytes, env)
+        return self._parse(stdout_text)
+
+    async def _run_with_retries(self, cmd: list[str], prompt_bytes: bytes, env: dict,
+                                cwd: str | None = None) -> str:
         # Retry with backoff on empty responses (rate limiting). Stalls and
         # wall timeouts propagate immediately — those are not rate-limit cases.
         max_retries = 3
         for attempt in range(max_retries):
-            stdout_text = await self._run_streaming_once(cmd, prompt_bytes, env)
+            stdout_text = await self._run_streaming_once(cmd, prompt_bytes, env, cwd=cwd)
             if stdout_text.strip():
-                return self._parse(stdout_text)
+                return stdout_text
             if attempt < max_retries - 1:
                 wait = 5 * (attempt + 1)
                 logger.warning(
@@ -650,17 +671,170 @@ class ClaudeCodeProvider(LLMProvider):
                     attempt + 1, max_retries, wait,
                 )
                 await asyncio.sleep(wait)
+        raise RuntimeError(
+            "claude --print returned empty response after 3 attempts. "
+            "This happens when an active Claude Code session is consuming "
+            "the API quota. Either close the active session first, or use "
+            "provider: anthropic with an ANTHROPIC_API_KEY for independent quota."
+        )
+
+    # ── structured transport ─────────────────────────────────────
+    #
+    # The CLI gets KAOS's own system prompt (replacing Claude Code's), runs in
+    # an empty directory with no tools, settings or MCP servers of its own,
+    # and must answer through a JSON schema: what it says, and which tools it
+    # asks the caller to run. Nothing is parsed out of free text.
+
+    REPLY_SCHEMA = {
+        "type": "object",
+        "properties": {
+            "text": {"type": "string"},
+            "tool_calls": {"type": "array", "items": {
+                "type": "object",
+                "properties": {"name": {"type": "string"},
+                               "arguments": {"type": "object"}},
+                "required": ["name", "arguments"]}},
+        },
+        "required": ["text", "tool_calls"],
+    }
+
+    @staticmethod
+    def _system_text(messages: list[dict], tools: list[dict] | None) -> str:
+        parts = [str(m.get("content") or "") for m in messages if m.get("role") == "system"]
+        parts.append(
+            "Notes about how you are run. Any working directory, platform, date or "
+            "git details that appear outside these instructions describe the host "
+            "program, not your workspace: ignore them.")
+        if tools:
+            lines = []
+            for t in tools:
+                fn = t.get("function", {})
+                lines.append(f"- {fn.get('name', '')}: {fn.get('description', '')}\n"
+                             f"  parameters (JSON Schema): {json.dumps(fn.get('parameters', {}))}")
+            parts.append(
+                "HOW YOU USE TOOLS (read carefully)\n"
+                "The tools listed below are real and available to you, but they are "
+                "not functions you can call directly: calling `bash` or `read_file` as "
+                "a function fails with \"No such tool available\". The only function "
+                "you can call is StructuredOutput, and it is how every tool is used.\n"
+                "To use a tool, call StructuredOutput with the request in `tool_calls`, "
+                "for example:\n"
+                '  {"text": "", "tool_calls": [{"name": "' + (
+                    tools[0].get("function", {}).get("name", "tool")) + '", '
+                '"arguments": {...}}]}\n'
+                "The system then runs every call you listed, in order, and gives you "
+                "the results in the next message as [TOOL RESULT] blocks. List several "
+                "calls at once when they do not depend on each other.\n"
+                "`text` is what you say to the person; it may be empty while you work. "
+                "Leave `tool_calls` empty only when the task is finished or you need "
+                "an answer from the person; `text` is then your final message.\n\n"
+                "TOOLS\n" + "\n".join(lines))
+        return "\n\n".join(p for p in parts if p)
+
+    @staticmethod
+    def _turns_text(messages: list[dict]) -> str:
+        parts: list[str] = []
+        names: dict[str, str] = {}
+        for msg in messages:
+            role, content = msg.get("role", ""), msg.get("content") or ""
+            if role == "user":
+                parts.append(f"[USER]\n{content}\n[/USER]")
+            elif role == "assistant":
+                if content:
+                    parts.append(f"[ASSISTANT]\n{content}\n[/ASSISTANT]")
+                for tc in msg.get("tool_calls") or []:
+                    fn = tc.get("function", {})
+                    names[tc.get("id", "")] = fn.get("name", "")
+                    parts.append(f"[ASSISTANT TOOL CALL id={tc.get('id', '')} "
+                                 f"name={fn.get('name', '')}]\n{fn.get('arguments', '{}')}\n"
+                                 "[/ASSISTANT TOOL CALL]")
+            elif role == "tool":
+                tid = msg.get("tool_call_id", "")
+                parts.append(f"[TOOL RESULT id={tid} name={names.get(tid, '')}]\n{content}\n"
+                             "[/TOOL RESULT]")
+        parts.append("[Continue from here with your next reply.]")
+        return "\n\n".join(parts)
+
+    async def _chat_structured(self, model: str, messages: list[dict],
+                               tools: list[dict] | None, env: dict) -> LLMResponse:
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix="kaos-model-") as workdir:
+            sp = os.path.join(workdir, "system.txt")
+            with open(sp, "w", encoding="utf-8") as f:
+                f.write(self._system_text(messages, tools) or "You are a helpful assistant.")
+            cmd = self._resolve_cmd() + ["--print"] + self._isolation_args()
+            if "--setting-sources" in self._help():
+                cmd += ["--setting-sources", ""]      # no user hooks or plugins
+            if model:
+                cmd += ["--model", model]
+            cmd += ["--output-format", "stream-json", "--verbose"]
+            if "--system-prompt-file" in self._help() or "--system-prompt[-file]" in self._help():
+                cmd += ["--system-prompt-file", sp]
             else:
-                raise RuntimeError(
-                    "claude --print returned empty response after 3 attempts. "
-                    "This happens when an active Claude Code session is consuming "
-                    "the API quota. Either close the active session first, or use "
-                    "provider: anthropic with an ANTHROPIC_API_KEY for independent quota."
-                )
-        raise RuntimeError("claude --print failed")
+                with open(sp, encoding="utf-8") as f:
+                    cmd += ["--system-prompt", f.read()]
+            if tools:
+                cmd += ["--json-schema", json.dumps(self.REPLY_SCHEMA)]
+            out = await self._run_with_retries(
+                cmd, self._turns_text(messages).encode("utf-8"), env, cwd=workdir)
+        return self._parse_stream(out, bool(tools))
+
+    def _parse_stream(self, out: str, want_tools: bool) -> LLMResponse:
+        """Read the CLI's event stream: the last ``result`` event is the reply."""
+        result: dict | None = None
+        for line in out.splitlines():
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(ev, dict) and ev.get("type") == "result":
+                result = ev
+        if result is None:
+            # Not an event stream after all (a wrapper, an old CLI): text protocol.
+            return self._parse(out)
+        said = str(result.get("result") or "")
+        if result.get("is_error"):
+            raise RuntimeError(f"claude --print failed: {' '.join(said.split())[-600:]}")
+        usage = None
+        u = result.get("usage")
+        if isinstance(u, dict):
+            inp = sum(int(u.get(k) or 0) for k in (
+                "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+            outp = int(u.get("output_tokens") or 0)
+            cost = result.get("total_cost_usd")
+            usage = LLMUsage(input_tokens=inp, output_tokens=outp, total_tokens=inp + outp,
+                             cost_usd=float(cost) if isinstance(cost, (int, float)) else None)
+        reply = result.get("structured_output")
+        if not isinstance(reply, dict) and want_tools:
+            try:
+                reply = json.loads(said)
+            except ValueError:
+                reply = None
+        if not isinstance(reply, dict) or "tool_calls" not in reply and "text" not in reply:
+            response = self._parse(said)
+            response.usage = usage
+            return response
+        calls = []
+        for tc in reply.get("tool_calls") or []:
+            if not isinstance(tc, dict) or not tc.get("name"):
+                continue
+            args = tc.get("arguments")
+            calls.append({"id": "call_" + os.urandom(4).hex(), "type": "function",
+                          "function": {"name": str(tc["name"]),
+                                       "arguments": json.dumps(args if isinstance(args, dict)
+                                                               else {})}})
+        return LLMResponse(
+            choices=[LLMChoice(
+                message=LLMMessage(role="assistant", content=str(reply.get("text") or "") or None,
+                                   tool_calls=calls or None),
+                finish_reason="tool_calls" if calls else "end_turn")],
+            usage=usage)
 
     async def _run_streaming_once(
-        self, cmd: list[str], prompt_bytes: bytes, env: dict,
+        self, cmd: list[str], prompt_bytes: bytes, env: dict, cwd: str | None = None,
     ) -> str:
         """Single subprocess invocation with INCREMENTAL stdout reads
         gated by an idle-timeout and a wall-timeout.
@@ -685,6 +859,7 @@ class ClaudeCodeProvider(LLMProvider):
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             env=env,
+            cwd=cwd,
         )
         # Send prompt and close stdin so the CLI knows input is complete.
         try:

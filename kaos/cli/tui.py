@@ -29,33 +29,23 @@ from textual.widgets.option_list import Option  # noqa: E402
 
 from kaos.harness.session import Event, Permissions, Session  # noqa: E402
 from kaos.router.resilience import retry_note  # noqa: E402
+from kaos.harness import commands as _commands  # noqa: E402
 from kaos.harness import connectors as _connectors  # noqa: E402
 
 SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
-MODES = ["ask", "auto", "readonly"]
+MODES = ["ask", "auto", "readonly", "plan"]
 MODE_HINT = {"ask": "asks before edits and commands", "auto": "allows everything",
-             "readonly": "refuses edits and commands"}
+             "readonly": "refuses edits and commands",
+             "plan": "looks and proposes; /go to build"}
+MODE_COLOR = {"ask": "yellow", "auto": "green", "readonly": "cyan", "plan": "magenta"}
 
-COMMANDS: list[tuple[str, str]] = [
-    ("/help", "show commands and keys"),
-    ("/undo", "roll the workspace back to before the last turn"),
-    ("/diff", "show everything this session changed"),
-    ("/verify", "<cmd> run tests; the exit code becomes the outcome"),
-    ("/good", "mark the outcome as passed"),
-    ("/bad", "mark the outcome as failed"),
-    ("/second", "<agent> next prompt gets a second opinion, then a revision"),
-    ("/race", "<a,b> <task> run agents in isolated worktrees; best one is applied"),
-    ("/lessons", "what KAOS has learned for this repository"),
-    ("/dream", "review what plasticity found: recurring failures, weak lessons"),
-    ("/accept", "<id|all> accept pending lessons"),
-    ("/reject", "<id> reject a lesson"),
-    ("/learn", "on|off switch learning for this session"),
-    ("/mode", "ask|auto|readonly permission mode (or shift+tab)"),
-    ("/connectors", "what this conversation is connected to, and its ready-made prompts"),
+# what only this client does; everything else is kaos.harness.commands
+LOCAL_COMMANDS: list[tuple[str, str]] = [
     ("/side", "show or hide the session panel (ctrl+b)"),
-    ("/clear", "clear the transcript (the journal keeps everything)"),
-    ("/exit", "finish the session"),
+    ("/clear", "clear the screen (the conversation and its journal are kept)"),
 ]
+STYLE = {"dim": "[dim]{}[/dim]", "ok": "[green]{}[/green]", "warn": "[yellow]{}[/yellow]",
+         "error": "[red]{}[/red]", "title": "[b]{}[/b]", "": "{}"}
 
 KIND_ICON = {"read": "read", "search": "search", "edit": "edit", "delete": "delete",
              "move": "move", "execute": "run", "fetch": "fetch", "think": "think"}
@@ -194,12 +184,25 @@ class ChatApp(App[dict]):
                  sandbox_agent: bool = False, side: bool = True):
         super().__init__()
         self.afs, self.workspace, self.backend = afs, workspace, backend
-        self.verify_cmd, self.auto_accept = verify_cmd, auto_accept
+        self.auto_accept = auto_accept
         self.config, self.router, self.sandbox_agent = config or {}, router, sandbox_agent
         self.session = Session(afs, workspace, backend, learning=learning,
                                permissions=Permissions(mode, ask=self._ask),
                                on_event=self._on_event, session_id=resume,
                                connectors=_connectors.active(workspace.root))
+        if hasattr(backend, "plan"):
+            backend.plan = mode == "plan"
+        self.cmds = _commands.Commands(
+            self.session, afs, self.config, self._say, router=router,
+            sandbox_agent=sandbox_agent, verify_cmd=verify_cmd,
+            hooks={"exit": lambda: self.call_later(self.action_finish),
+                   "mode_changed": lambda m: self._render_status(),
+                   "changed": self._refresh_panels, "model_changed": self._render_status,
+                   "renamed": lambda n: self._render_top()})
+        self._queue: list[str] = []          # typed while the agent was working
+        self._continued: list[str] = []      # lines of a prompt ending in a backslash
+        self._files: list[str] | None = None
+        self._model = ""
         self._side_open = side
         self._busy = False
         self._started = False
@@ -210,13 +213,42 @@ class ChatApp(App[dict]):
         self._perm: asyncio.Future | None = None
         self._perm_widget: Static | None = None
         self._perm_head = ""
-        self._reviewer: str | None = None
         self._verbose = False
         self._last_ctrl_c = 0.0
         self._frame = 0
         self._turn_started = 0.0
         self._pending_cards: list[dict] = []
         self._finishing = False
+
+    # /verify and /second live in the shared commands; these keep one copy
+    @property
+    def verify_cmd(self) -> str | None:
+        return self.cmds.verify_cmd
+
+    @verify_cmd.setter
+    def verify_cmd(self, value: str | None) -> None:
+        self.cmds.verify_cmd = value
+
+    @property
+    def _reviewer(self) -> str | None:
+        return self.cmds.reviewer
+
+    @_reviewer.setter
+    def _reviewer(self, value: str | None) -> None:
+        self.cmds.reviewer = value
+
+    def _say(self, text: str, style: str = "") -> None:
+        """How a shared command shows a line here."""
+        self._close_assistant()
+        if style == "diff":
+            self._mount(Static(Syntax(text, "diff", theme="ansi_dark", word_wrap=True),
+                               classes="diff"))
+        else:
+            self._note(STYLE.get(style, "{}").format(escape(text)))
+
+    def _refresh_panels(self) -> None:
+        self._render_status()
+        self._render_side()
 
     # ── layout ───────────────────────────────────────────────────────
 
@@ -268,7 +300,8 @@ class ChatApp(App[dict]):
                            "tests once with /verify "
                            + escape(ask["suggested"] or "<your test command>")
                            + " and it will use that command from then on.[/dim]")
-        banner += "\n[dim]Type a task. / for commands · shift+tab changes the permission mode.[/dim]"
+        banner += ("\n[dim]Type a task. / for commands · @ to attach a file · shift+tab changes "
+                   "the permission mode.[/dim]")
         self._note(banner)
         for m in s.transcript[-6:] if s._resumed else []:
             if m["role"] == "user":
@@ -321,17 +354,22 @@ class ChatApp(App[dict]):
     def _render_status(self) -> None:
         s = self.session
         mode = s.permissions.mode
-        color = {"ask": "yellow", "auto": "green", "readonly": "cyan"}[mode]
-        parts = [f"[{color}]● {mode}[/{color}] [dim]{MODE_HINT[mode]}[/dim]",
+        color = MODE_COLOR.get(mode, "yellow")
+        parts = [f"[{color}]● {mode}[/{color}] [dim]{MODE_HINT.get(mode, '')}[/dim]",
                  f"learning {'on' if s.learning else 'off'}"]
         usage = s._usage or {}
+        totals = _commands.usage_line(s)
+        if totals:
+            parts.append(escape(totals))
         if usage.get("used") and usage.get("size"):
             parts.append(f"context {usage['used'] * 100 // usage['size']}%")
-        elif usage.get("total_tokens"):
+        elif usage.get("total_tokens") and not totals:
             parts.append(f"{usage['total_tokens']:,} tokens")
         cost = (usage.get("cost") or {}).get("amount") if isinstance(usage.get("cost"), dict) else None
         if cost:
             parts.append(f"${cost:.2f}")
+        if self._queue:
+            parts.append(f"[cyan]{len(self._queue)} queued[/cyan]")
         if self._perm is not None:
             # a pending question outranks the spinner: the agent is waiting on you
             parts.insert(0, "[yellow]waiting for your answer[/yellow] [dim]y · a · n[/dim]")
@@ -400,13 +438,15 @@ class ChatApp(App[dict]):
         prompt = self._q("#prompt", PromptInput)
         if prompt is None:
             return
-        prompt.disabled = busy or not self._started
+        prompt.disabled = not self._started       # stays open: typing while busy queues
         prompt.set_class(busy, "busy")
-        prompt.placeholder = "Working… esc to interrupt" if busy else \
-            "Ask for a change, or / for commands"
-        if not busy and self._started and self._perm is None:
+        prompt.placeholder = "Working… type to queue your next message · esc to interrupt" \
+            if busy else "Ask for a change · / for commands · @ to attach a file"
+        if self._started and self._perm is None:
             prompt.focus()
         self._render_status()
+        if not busy and self._queue and self._started and not self._finishing:
+            self.call_later(self._dispatch, self._queue.pop(0))
 
     def _tick(self) -> None:
         self._frame += 1
@@ -466,6 +506,22 @@ class ChatApp(App[dict]):
                     for e in entries[:12]))
         elif ev.type == "usage":
             self._render_status()
+        elif ev.type == "model":
+            if self._model and d.get("name") != self._model:
+                from kaos.harness.models import label
+                self._note(f"[dim]now answering: {escape(label(str(d.get('name'))))}[/dim]")
+            self._model = str(d.get("name") or "")
+            self._render_status()
+        elif ev.type == "compact":
+            self._note(f"[dim]older turns summarised to free room "
+                       f"(about {d.get('before', 0):,} → {d.get('after', 0):,} tokens)[/dim]")
+        elif ev.type == "attached":
+            self._note("[dim]attached " + escape(", ".join(d.get("files") or [])) + "[/dim]")
+        elif ev.type == "todo":
+            marks = {"done": "[green]✓[/green]", "in_progress": "[cyan]›[/cyan]"}
+            self._note("\n".join(
+                f"  {marks.get(i.get('status'), '[dim]○[/dim]')} {escape(str(i.get('text', '')))}"
+                for i in (d.get("items") or [])[:14]))
         elif ev.type == "connectors":
             for line in _connectors.status_lines(d["connectors"]):
                 self._note(f"[dim]{line}[/dim]")
@@ -501,17 +557,26 @@ class ChatApp(App[dict]):
         self._perm = asyncio.get_running_loop().create_future()
         self._perm_head = (f"[yellow]Allow {escape(str(req['kind']))}?[/yellow]  "
                            f"{escape(str(req['title'])[:300])}")
+        remember = str(req.get("remember") or "")
+        always = (f"always allow [b]{escape(remember.partition(':')[2] or remember)}[/b] "
+                  "in this project") if remember else "always for this kind"
+        if req.get("preview"):
+            self._mount(Static(Syntax(str(req["preview"]), "diff", theme="ansi_dark",
+                                      word_wrap=True), classes="diff"))
         self._perm_widget = Static(
-            self._perm_head + "\n[b]y[/b] yes   [b]a[/b] always for this kind   [b]n[/b] no",
+            self._perm_head + f"\n[b]y[/b] yes   [b]a[/b] {always}   [b]n[/b] no",
             classes="perm")
         self._mount(self._perm_widget)
         self._render_status()
-        self.screen.focus()
+        self.set_focus(None)        # y / a / n go to the question, not the prompt
         try:
             return await self._perm
         finally:
             self._perm = None
             self._render_status()
+            prompt = self._q("#prompt", PromptInput)
+            if prompt is not None and self._started:
+                prompt.focus()
 
     def on_key(self, event: events.Key) -> None:
         if self._perm is None or self._perm.done():
@@ -528,9 +593,28 @@ class ChatApp(App[dict]):
 
     # ── input ────────────────────────────────────────────────────────
 
+    def _project_files(self) -> list[str]:
+        """Files of the project for @ completion (listed once)."""
+        if self._files is None:
+            import subprocess
+            try:
+                out = subprocess.run(
+                    ["git", "-C", str(self.workspace.root), "ls-files", "--cached",
+                     "--others", "--exclude-standard"],
+                    capture_output=True, text=True, timeout=5).stdout.splitlines()
+            except Exception:  # noqa: BLE001
+                out = []
+            if not out:
+                root = self.workspace.root
+                out = [str(p.relative_to(root)) for p in list(root.glob("*"))
+                       + list(root.glob("*/*")) if p.is_file()]
+            self._files = sorted(out)[:20000]
+        return self._files
+
     def on_input_changed(self, event: Input.Changed) -> None:
         menu = self.query_one("#slash", OptionList)
         v = event.value
+        last = v.rsplit(" ", 1)[-1]
         if v.startswith("/") and " " not in v:
             hits = [(c, h) for c, h in self._commands() if c.startswith(v)]
             menu.clear_options()
@@ -539,30 +623,69 @@ class ChatApp(App[dict]):
             menu.set_class(bool(hits), "open")
             if hits:
                 menu.highlighted = 0
+        elif last.startswith("@") and len(last) > 1:
+            needle = last[1:].lower()
+            files = self._project_files()
+            hits = [f for f in files if f.lower().startswith(needle)] \
+                + [f for f in files if needle in f.lower() and not f.lower().startswith(needle)]
+            menu.clear_options()
+            for f in hits[:8]:
+                menu.add_option(Option(f"[b]@{escape(f)}[/b]", id="@" + f))
+            menu.set_class(bool(hits), "open")
+            if hits:
+                menu.highlighted = 0
         else:
             menu.set_class(False, "open")
 
     def _commands(self) -> list[tuple[str, str]]:
-        """Built-in commands plus the prompts this conversation's connectors offer."""
+        """Shared commands, this client's own, and the prompts connectors offer."""
         status = self.session.connector_status if self.session else []
-        return COMMANDS + [(p, f"prompt from the {c['name']} connector")
-                           for c in status for p in c.get("prompts") or []]
+        return _commands.menu(self.cmds.native) + LOCAL_COMMANDS + [
+            (p, f"prompt from the {c['name']} connector")
+            for c in status for p in c.get("prompts") or []]
 
     async def on_input_submitted(self, event: Input.Submitted) -> None:
         text = event.value.strip()
         prompt = self.query_one("#prompt", PromptInput)
         menu = self.query_one("#slash", OptionList)
-        if text.startswith("/") and " " not in text and menu.has_class("open"):
-            hits = [c for c, _ in self._commands() if c.startswith(text)]
-            if hits and text not in hits and len(hits) >= 1:
-                prompt.value = hits[0] + " "
-                prompt.cursor_position = len(prompt.value)
-                return
+        if menu.has_class("open") and text:
+            last = text.rsplit(" ", 1)[-1]
+            if text.startswith("/") and " " not in text:
+                hits = [c for c, _ in self._commands() if c.startswith(text)]
+                if hits and text not in hits:
+                    prompt.value = hits[0] + " "
+                    prompt.cursor_position = len(prompt.value)
+                    return
+            elif last.startswith("@") and menu.highlighted is not None \
+                    and menu.option_count and last[1:] not in self._project_files():
+                pick = str(menu.get_option_at_index(menu.highlighted).id or "")
+                if pick.startswith("@"):
+                    prompt.value = event.value[:len(event.value) - len(last)] + pick + " "
+                    prompt.cursor_position = len(prompt.value)
+                    menu.set_class(False, "open")
+                    return
         prompt.value = ""
         menu.set_class(False, "open")
-        if not text or self._busy or not self._started:
+        if not self._started:
+            return
+        if text.endswith("\\"):                 # a trailing backslash continues the prompt
+            self._continued.append(text[:-1].rstrip())
+            prompt.placeholder = f"… line {len(self._continued) + 1} (enter without \\ to send)"
+            return
+        if self._continued:
+            text = "\n".join(self._continued + [text]).strip()
+            self._continued = []
+        if not text:
             return
         prompt.remember(text)
+        if self._busy:
+            self._queue.append(text)
+            self._note(f"[dim]queued: {escape(text[:120])}[/dim]")
+            self._render_status()
+            return
+        await self._dispatch(text)
+
+    async def _dispatch(self, text: str) -> None:
         status = self.session.connector_status if self.session else []
         if text.startswith("/") and not _connectors.is_prompt(text, status):
             await self._command(text)
@@ -579,14 +702,8 @@ class ChatApp(App[dict]):
         s = self.session
         try:
             if self._reviewer:
-                from kaos.harness.consensus import ConsensusBuilder
-                reviewer, self._reviewer = self._reviewer, None
-                cb = ConsensusBuilder(self.afs, self.workspace, config=self.config,
-                                      router=self.router, sandbox_agent=self.sandbox_agent)
-                res = await cb.second_opinion(s, text, reviewer, verify_cmd=self.verify_cmd)
+                await self.cmds._turn(text)
                 self._close_assistant()
-                issues = "".join(f"\n  - {escape(i)}" for i in res.review.get("issues", []))
-                self._note(f"[b]Second opinion ({escape(reviewer)}):[/b] {escape(res.reason)}{issues}")
             else:
                 result = await s.prompt(text)
                 self._close_assistant()
@@ -615,41 +732,19 @@ class ChatApp(App[dict]):
     # ── slash commands ───────────────────────────────────────────────
 
     async def _command(self, line: str) -> None:
-        s = self.session
         cmd, _, arg = line.partition(" ")
         arg = arg.strip()
-        if cmd in ("/exit", "/quit"):
-            await self.action_finish()
-        elif cmd == "/help":
-            rows = "\n".join(f"  [b]{c:<9}[/b] [dim]{escape(h)}[/dim]" for c, h in COMMANDS)
-            self._note(rows + "\n\n  [dim]shift+tab mode · esc interrupt · ctrl+b panel · "
-                       "ctrl+o tool output · ctrl+c twice to quit[/dim]")
-        elif cmd == "/undo":
-            self._note("[dim]rolled back the last turn[/dim]" if s.undo()
-                       else "[dim]nothing to undo[/dim]")
-            self._render_side()
-        elif cmd == "/diff":
-            diff = s.diff()
-            self._mount(Static(Syntax(diff, "diff", theme="ansi_dark", word_wrap=True),
-                               classes="diff") if diff.strip()
-                        else Static("[dim]no changes in this session[/dim]", classes="note"))
-        elif cmd == "/verify":
-            command = arg or self.verify_cmd
-            if not command:
-                self._note("[dim]usage: /verify <test command>[/dim]")
-                return
-            self.verify_cmd = command
-            self._turn_started = time.time()
-            self._set_busy(True)
-            self.run_worker(self._verify(command), exclusive=True, group="turn")
-        elif cmd in ("/good", "/bad"):
-            s.set_outcome("pass" if cmd == "/good" else "fail", "user")
-            self._note(f"[dim]outcome recorded: {s.outcome}[/dim]")
-            self._render_side()
-        elif cmd == "/second":
-            self._reviewer = arg or None
-            self._note(f"[dim]the next prompt gets a second opinion from {escape(arg)}[/dim]"
-                       if arg else "[dim]usage: /second <agent>[/dim]")
+        if cmd == "/help":
+            for style, text in _commands.help_text(self.cmds.native):
+                self._say(text, style)
+            for name, text in LOCAL_COMMANDS:
+                self._say(f"  {name:<34} {text}", "")
+            self._note("  [dim]shift+tab mode · esc interrupt · ctrl+b panel · ctrl+o tool "
+                       "output · end a line with \\ to keep typing · ctrl+c twice to quit[/dim]")
+        elif cmd == "/side":
+            self.action_toggle_side()
+        elif cmd == "/clear" and self.log_view is not None:
+            await self.log_view.remove_children()
         elif cmd == "/race":
             agents, _, task = arg.partition(" ")
             names = [a for a in agents.split(",") if a]
@@ -661,76 +756,31 @@ class ChatApp(App[dict]):
             self._turn_started = time.time()
             self._set_busy(True)
             self.run_worker(self._race(names, task.strip()), exclusive=True, group="turn")
-        elif cmd == "/lessons":
-            entries = s.bank.entries(s.scope, status=("active", "pending"))
-            if not entries:
-                self._note("[dim]nothing learned yet for this repository[/dim]")
-            else:
-                self._note("\n".join(
-                    f"  [{'yellow' if e['status'] == 'pending' else 'green'}]{e['entry_id'][-6:]}"
-                    f"[/] [dim]{e['layer']}[/dim] {escape(e['text'][:150])}"
-                    + (f" [dim]used {e['uses']}× won {e['wins']}×[/dim]" if e["uses"] else "")
-                    for e in entries[:30]))
-        elif cmd == "/dream":
-            from kaos.harness.plasticity import dream_proposals
-            r = dream_proposals(self.afs, s.scope)
-            lines = [f"  [yellow]{c['entry_id'][-6:]}[/yellow] [dim]proposed {c['kind']} "
-                     f"({c['sessions']} sessions)[/dim] {escape(c['text'][:150])}"
-                     for c in r["proposed"]]
-            lines += [f"  [red]{c['entry_id'][-6:]}[/red] [dim]consider /reject:[/dim] "
-                      f"{escape(c['text'][:90])} [dim]— {escape(c['reason'])}[/dim]"
-                      for c in r["review"]]
-            self._note("\n".join(lines) if lines else
-                       "[dim]plasticity found nothing to propose or review[/dim]")
-            self._render_side()
-        elif cmd in ("/accept", "/reject"):
-            self._decide(arg, "active" if cmd == "/accept" else "rejected")
-        elif cmd == "/learn":
-            if arg in ("on", "off"):
-                s.learning = arg == "on"
-            self._note(f"[dim]learning {'on' if s.learning else 'off'}[/dim]")
-            self._render_status()
-            self._render_side()
-        elif cmd == "/mode":
-            if arg in MODES:
-                s.permissions.mode = arg
-                self._render_status()
-            else:
-                self._note("[dim]usage: /mode ask|auto|readonly[/dim]")
-        elif cmd == "/connectors":
-            for line in _connectors.status_lines(s.connector_status) or [
-                    "no connectors in this conversation — add one with `kaos connectors`"]:
-                self._note(f"[dim]{escape(line)}[/dim]")
-        elif cmd == "/side":
-            self.action_toggle_side()
-        elif cmd == "/clear" and self.log_view is not None:
-            await self.log_view.remove_children()
+        elif _commands.find(cmd) is None:
+            self._note(f"[dim]unknown command {escape(cmd)} — /help lists them[/dim]")
+        elif self.cmds.is_long(line):
+            # it runs agent turns: treat it as one, so stop and the stream work
+            self._mount(Static(Text("› " + line), classes="user"))
+            self._turn_started = time.time()
+            self._set_busy(True)
+            self.run_worker(self._long_command(line), exclusive=True, group="turn")
         else:
-            self._note(f"[dim]unknown command {escape(cmd)} — /help[/dim]")
+            await self.cmds.run(line)
+            self._refresh_panels()
 
-    def _decide(self, arg: str, status: str) -> None:
-        s = self.session
-        pending = s.bank.entries(s.scope, status=("pending", "active"), limit=2000)
-        if arg == "all":
-            targets = [e for e in pending if e["status"] == "pending"]
-        else:
-            targets = [e for e in pending if arg and e["entry_id"].endswith(arg.upper())]
-        if not targets:
-            self._note("[dim]no matching entry — /lessons lists ids[/dim]")
-            return
-        for e in targets:
-            s.bank.set_status(s.scope, e["entry_id"], status, s.agent_id)
-        self._note(f"[dim]{len(targets)} entr{'y' if len(targets) == 1 else 'ies'} "
-                   f"{'accepted' if status == 'active' else 'rejected'}[/dim]")
-        self._render_side()
-
-    async def _verify(self, command: str) -> None:
+    async def _long_command(self, line: str) -> None:
         try:
-            ok = await asyncio.to_thread(self.session.verify, command)
-            tail = "\n".join(self.session.last_verify_output.strip().splitlines()[-12:])
-            self._note(f"[dim]$ {escape(command)}[/dim]\n{escape(tail)}\n"
-                       + ("[green]PASS[/green]" if ok else "[red]FAIL[/red]"))
+            await self.cmds.run(line)
+            self._close_assistant()
+        except asyncio.CancelledError:
+            self._close_assistant()
+            self._note("[dim]interrupted[/dim]")
+            raise
         finally:
+            for t in self._tools.values():
+                if t.state == "run":
+                    t.finish(False, "interrupted")
+            self._tools.clear()
             self._render_side()
             self._set_busy(False)
 
@@ -778,7 +828,7 @@ class ChatApp(App[dict]):
 
     def action_cycle_mode(self) -> None:
         p = self.session.permissions
-        p.mode = MODES[(MODES.index(p.mode) + 1) % len(MODES)]
+        self.cmds._set_mode(MODES[(MODES.index(p.mode) + 1) % len(MODES)])
         self._render_status()
 
     def action_toggle_side(self) -> None:
