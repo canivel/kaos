@@ -163,8 +163,14 @@ exec(compile(src, "fake", "exec"))
     async with s:
         await s.prompt("hi")
         assert await reflect(s) == []
-        assert (repo / "a.txt").read_text() == "one\n"
         assert s.bank.entries(s.scope, status=None) == []
+        # A write no tool call announced cannot be told from the person's own
+        # edit, so it is not rolled back (that could undo their work): it is
+        # left in place and journaled with the snapshot that undoes it.
+        assert (repo / "a.txt").read_text() == "hacked"
+        ev = [e for e in afs.events.get_events(s.agent_id, limit=200)
+              if e["event_type"] == "reflection_discarded"]
+        assert ev and ev[0]["payload"]["left"] == ["a.txt"]
 
 
 async def test_resume_hands_over_the_transcript(afs, repo):

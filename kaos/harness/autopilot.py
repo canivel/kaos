@@ -33,6 +33,7 @@ config or from what a person ran, never from a reflection; the read path
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -42,8 +43,11 @@ from typing import TYPE_CHECKING
 
 from kaos.harness.bank import MemoryBank
 
+log = logging.getLogger(__name__)
+
 if TYPE_CHECKING:
     from kaos.harness.session import Session
+    from kaos.harness.workspace import Workspace
 
 MODES = ("auto", "review", "off")
 DEFAULT_CREDIT_PER_DAY = 1
@@ -543,9 +547,14 @@ def _credit_runs_today(afs) -> int:
     return int(row[0] or 0)
 
 
-def credit_candidate(afs, scope: str) -> dict | None:
+def credit_candidate(afs, scope: str, workspace: "Workspace | None" = None) -> dict | None:
     """The newest active lesson never measured whose source session has both
-    a task (its first prompt) and a verify command to replay."""
+    a task (its first prompt) and a verify command to replay.
+
+    ``snapshot`` is the tree as it was before that first prompt — where a
+    replay has to start. With ``workspace``, a lesson whose starting point
+    that workspace no longer holds is passed over: replaying it on today's
+    tree, which already contains the fix, would measure nothing."""
     bank = MemoryBank(afs._get_conn)
     for e in bank.lessons(scope):
         src = e["source_session"]
@@ -563,9 +572,41 @@ def credit_candidate(afs, scope: str) -> dict | None:
                 task = p.get("text")
             elif etype == "verify":
                 verify = p.get("command")
-        if task and verify:
-            return {"entry_id": e["entry_id"], "text": e["text"], "task": task,
-                    "verify": verify, "source_session": src}
+        if not (task and verify):
+            continue
+        turns = afs.get_state_or(src, "turn_snapshots", []) or []
+        snapshot = turns[0] if turns else afs.get_state_or(src, "start_snapshot")
+        if workspace is not None and not workspace.has_snapshot(snapshot):
+            continue
+        return {"entry_id": e["entry_id"], "text": e["text"], "task": task,
+                "verify": verify, "source_session": src, "snapshot": snapshot}
+    return None
+
+
+def unconfined_reason(agent: str, workspace: "Workspace", config: dict | None = None) -> str | None:
+    """Why an unattended run of ``agent`` would not be confined on this
+    machine, or None when it would be.
+
+    The KAOS agent acts only through the workspace tools, so a working
+    workspace sandbox confines it. A vendor agent is its own program with its
+    own tools: it is confined only when its whole process starts inside the
+    sandbox, which is asked of the ACP client itself so this cannot drift
+    from what really happens at launch."""
+    if workspace.sandbox == "none":
+        return "no sandbox on this machine; background replays are not run unconfined"
+    if agent == "native" or agent.startswith("native:"):
+        return None
+    from kaos.harness.acp import ACPClient, load_agents
+    spec = load_agents(config).get(agent)
+    if spec is None:
+        return None                       # unknown name: make_backend says so
+    argv = ACPClient(spec, str(workspace.root), workspace=workspace,
+                     sandbox_agent=True)._argv()
+    if argv == list(spec.command):
+        return (f"KAOS cannot confine the {agent} agent with the {workspace.sandbox} "
+                f"sandbox on this system, so its background replays are skipped. "
+                f"Measure a lesson yourself with `kaos lessons credit`, or use the "
+                f"KAOS agent (native).")
     return None
 
 
@@ -579,12 +620,13 @@ async def credit_job(afs, workspace, agent: str, config: dict | None = None,
         return {"ran": False, "why": f"learning mode is {cfg['mode']}"}
     if cfg["credit_per_day"] <= 0:
         return {"ran": False, "why": "credit measurement is switched off"}
-    if workspace.sandbox == "none":
-        return {"ran": False, "why": "no sandbox on this machine; background replays "
-                                     "are not run unconfined"}
+    why = unconfined_reason(agent, workspace, config)
+    if why:
+        log.warning("background replay skipped: %s", why)
+        return {"ran": False, "why": why}
     if _credit_runs_today(afs) >= cfg["credit_per_day"]:
         return {"ran": False, "why": "today's measurement budget is used"}
-    cand = credit_candidate(afs, workspace.scope)
+    cand = credit_candidate(afs, workspace.scope, workspace)
     if cand is None:
         return {"ran": False, "why": "no lesson is waiting to be measured"}
     from kaos.harness.learning import measure_credit
@@ -593,7 +635,8 @@ async def credit_job(afs, workspace, agent: str, config: dict | None = None,
     def factory():
         return make_backend(agent, config=config, router=router, sandbox_agent=True)
     result = await measure_credit(afs, workspace, cand["entry_id"], cand["task"],
-                                  cand["verify"], factory, trials=1)
+                                  cand["verify"], factory, trials=1,
+                                  snapshot=cand["snapshot"])
     return {"ran": True, "result": result, "cycle": cycle(afs, workspace.scope, "auto")}
 
 
