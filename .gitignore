@@ -34,3 +34,4 @@ kaos.yaml
 
 # Claude Code local settings + hook state (never commit)
 .claude/
+.DS_Store
