@@ -109,7 +109,8 @@ HELP_GROUPS: list[tuple[str, dict[str, str]]] = [
         "run": "Give an agent a task and run it",
         "parallel": "Run several agents at once",
         "spawn": "Create an empty agent (no model needed)",
-        "ls": "List agents",
+        "ls": "List agents and what each used",
+        "budget": "See or set an agent's spending ceiling",
         "status": "Details of one agent",
         "logs": "What an agent said and did",
         "kill": "Stop an agent",
@@ -147,6 +148,7 @@ HELP_GROUPS: list[tuple[str, dict[str, str]]] = [
         "app": "Open the desktop app",
         "consensus": "Several agents, one task, best result",
         "sessions": "Past sessions and the improvement curve",
+        "usage": "Tokens and calls: today, by project, by model",
         "studio": "What was learned, and the evidence",
         "connectors": "MCP servers your agent can use",
         "models": "Which models the agent uses, in order",
@@ -811,11 +813,17 @@ def experiment_compare(ctx, a_id: int, b_id: int, db: str):
 @click.option("--intake-only", is_flag=True, default=False,
               help="Run only the intake step and print the questions as JSON. Does not spawn "
                    "an agent. Useful for scripting or previewing.")
+@click.option("--budget", default=None,
+              help="Ceiling for this agent and the agents it starts: 2m or 500k (tokens), "
+                   "$5, '40 calls'. The run stops before the next model call at 100%.")
 def run(task: str, name: str, db: str, config_file: str, model: str,
-        checkpoint_interval: int, ask: bool, answers: str, intake_only: bool):
+        checkpoint_interval: int, ask: bool, answers: str, intake_only: bool,
+        budget: str | None = None):
     """Spawn and run an agent with a task."""
     from kaos.router.gepa import GEPARouter
     from kaos.ccr.runner import ClaudeCodeRunner
+
+    ceiling = _parse_budget(budget)
 
     afs = _get_afs(db)
 
@@ -860,6 +868,8 @@ def run(task: str, name: str, db: str, config_file: str, model: str,
     agent_config = {}
     if model:
         agent_config["force_model"] = model
+    if ceiling:
+        agent_config["budget"] = ceiling
 
     agent_id = afs.spawn(name=name, config=agent_config)
     console.print(f"[cyan]Spawned agent:[/cyan] {agent_id} ({name})")
@@ -929,6 +939,19 @@ def list_agents(ctx, db: str, status: str):
     """List all agents."""
     afs = _get_afs(db, create=False)
     agents = afs.list_agents(status_filter=status)
+    try:
+        # tokens and model calls per agent, with the agents it started rolled up
+        from kaos.harness import budget as _budget
+        used = _budget.usage_by_agent(afs)
+        ceilings = dict(afs.conn.execute(
+            "SELECT agent_id, json_extract(config, '$.budget') FROM agents "
+            "WHERE json_extract(config, '$.budget') IS NOT NULL").fetchall())
+        for agent in agents:
+            agent["usage"] = used.get(agent["agent_id"])
+            if ceilings.get(agent["agent_id"]):
+                agent["budget"] = _budget.stored(afs, agent["agent_id"])[1]
+    except Exception:  # noqa: BLE001 — the listing never depends on it
+        pass
 
     if _json_out(ctx, agents):
         afs.close()
@@ -943,6 +966,7 @@ def list_agents(ctx, db: str, status: str):
     table.add_column("Name", style="bold")
     table.add_column("Status")
     table.add_column("Created")
+    table.add_column("Used")
 
     for agent in agents:
         status_text = Text(agent["status"])
@@ -958,6 +982,7 @@ def list_agents(ctx, db: str, status: str):
             agent["name"],
             status_text,
             agent["created_at"][:19] if agent["created_at"] else "",
+            _used_text(agent.get("usage"), agent.get("budget")),
         )
 
     console.print(table)
@@ -1546,24 +1571,85 @@ def read_file(ctx, agent_id: str, path: str, db: str):
         afs.close()
 
 
+def _parse_budget(text: str | None) -> dict | None:
+    """A ceiling as a person types it (``2m``, ``$5``, ``40 calls``, ``off``)."""
+    if text is None:
+        return None
+    from kaos.harness.budget import BudgetError, parse
+    try:
+        return parse(text)
+    except BudgetError as e:
+        raise click.ClickException(str(e)) from e
+
+
+def _used_text(usage: dict | None, budget: dict | None = None) -> str:
+    """Tokens and model calls; dollars only when a provider reported a cost."""
+    from kaos.harness.budget import describe, fmt_tokens
+    if not usage or not usage.get("calls"):
+        return f"— / {describe(budget)}" if budget else "—"
+    text = f"{fmt_tokens(usage['tokens'])} · {usage['calls']} calls"
+    if usage.get("agents", 1) > 1:
+        text += f" · {usage['agents']} agents"
+    if usage.get("usd") is not None:
+        text += f" · ${usage['usd']:.2f}"
+    return text + (f" / {describe(budget)}" if budget else "")
+
+
+@cli.command("budget")
+@click.argument("agent")
+@click.argument("amount", required=False)
+@click.option("--db", default=DEFAULT_DB, help="Database file path")
+@click.pass_context
+def agent_budget(ctx, agent: str, amount: str | None, db: str):
+    """See or set an agent's ceiling: `kaos budget AGENT 4m` (or $5, '40 calls', off).
+
+    The ceiling covers the agent and the agents it starts. KAOS checks it
+    before every model call. Only you change it: there is no tool for an
+    agent to do so. For a conversation, type /budget in it instead.
+    """
+    from kaos.harness import budget as _budget
+    afs = _get_afs(db, create=False)
+    try:
+        agent_id = _resolve_agent(ctx, afs, agent)
+        if amount is not None:
+            _budget.set_agent_budget(afs, agent_id, _parse_budget(amount), by="you")
+        limits = _budget.stored(afs, agent_id)[1]
+        used = _budget.usage_of(afs, agent_id)
+    finally:
+        afs.close()
+    if _json_out(ctx, {"agent_id": agent_id, "budget": limits, "usage": used}):
+        return
+    console.print(f"[bold]{agent_id}[/bold]  used: {_budget.fmt_usage(used['total'])}")
+    if used["started"]["calls"]:
+        console.print(f"[dim]  of which the agents it started: "
+                      f"{_budget.fmt_usage(used['started'])}[/dim]")
+    console.print(f"ceiling: {_budget.describe(limits)}")
+    if amount is None and not limits:
+        console.print(f"[dim]Set one with: kaos budget {agent} 2m   ($5 and '40 calls' "
+                      "work too)[/dim]")
+
+
 @cli.command("spawn")
 @click.argument("name")
 @click.option("--db", default=DEFAULT_DB, help="Database file path")
+@click.option("--budget", default=None,
+              help="Ceiling for this agent and the agents it starts: 2m, 500k, $5, '40 calls'")
 @click.pass_context
-def spawn_agent(ctx, name: str, db: str):
+def spawn_agent(ctx, name: str, db: str, budget: str | None = None):
     """Create an empty agent called NAME. No model needed.
 
     A way to try the core by hand: then `kaos write`, `kaos cp`, `kaos read`,
     `kaos checkpoint` work on it like on any agent.
     """
+    ceiling = _parse_budget(budget)
     created = not Path(db).exists()
     afs = _get_afs(db)
     try:
-        agent_id = afs.spawn(name)
+        agent_id = afs.spawn(name, config={"budget": ceiling} if ceiling else None)
     finally:
         afs.close()
     if _json_out(ctx, {"agent_id": agent_id, "name": name, "db": db,
-                       "created_db": created}):
+                       "created_db": created, **({"budget": ceiling} if ceiling else {})}):
         return
     if created:
         console.print(f"[dim]Created database {db}[/dim]")

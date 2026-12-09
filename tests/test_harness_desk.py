@@ -501,3 +501,27 @@ def test_team_panel_needs_the_token_and_shows_work_in_flight(desk, repo, tmp_pat
         page = c.get("/desk").text
         assert 'data-tab="team"' in page and 'id="teambtn"' in page
         assert "innerHTML" not in page.replace("no innerHTML anywhere", "")
+
+
+def test_budget_setting_reaches_new_conversations_and_bad_amounts_are_refused(
+        client, desk, repo):
+    assert client.get("/api/desk/state").json()["prefs"]["budget"] == ""
+    bad = client.post("/api/desk/prefs", json={"budget": "plenty"})
+    assert bad.status_code == 400 and "could not read 'plenty'" in bad.json()["error"]
+    p = client.post("/api/desk/prefs", json={"agent": "fake", "mode": "auto",
+                                             "learning": "off", "budget": "2m"}).json()
+    assert p["budget"] == "2m"
+    cid = client.post("/api/desk/conversations",
+                      json={"cwd": str(repo), "text": "change a.txt"}).json()["id"]
+    snap = wait(client, cid, idle)
+    assert snap["info"]["budget"]["conversation"] == {"tokens": 2_000_000}
+    assert desk.conversations[cid].session.ledger.conversation == {"tokens": 2_000_000}
+    # /budget typed in the composer changes it; the list has a place for usage
+    client.post(f"/api/desk/conversations/{cid}/prompt", json={"text": "/budget 40 calls"})
+    wait(client, cid, lambda s: any(
+        e["type"] == "note" and "40 calls" in str(e["data"].get("text")) for e in s["events"]))
+    assert desk.conversations[cid].session.ledger.conversation == {"calls": 40}
+    assert "usage" in client.get("/api/desk/state").json()["recent"][0]
+    assert client.post("/api/desk/prefs", json={"budget": "off"}).json()["budget"] == ""
+    page = client.get("/desk").text
+    assert "Budget per conversation" in page and "case 'budget'" in page

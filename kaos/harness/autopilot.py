@@ -659,6 +659,10 @@ async def credit_job(afs, workspace, agent: str, config: dict | None = None,
         return {"ran": False, "why": why}
     if _credit_runs_today(afs) >= cfg["credit_per_day"]:
         return {"ran": False, "why": "today's measurement budget is used"}
+    from kaos.harness import budget as _budget
+    used_up = _budget.day_reached(afs, config)    # harness.budget.day, set by a person
+    if used_up:
+        return {"ran": False, "why": used_up}
     cand = credit_candidate(afs, workspace.scope, workspace)
     if cand is None:
         return {"ran": False, "why": "no lesson is waiting to be measured"}

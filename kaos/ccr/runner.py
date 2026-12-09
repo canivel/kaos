@@ -192,6 +192,7 @@ class ClaudeCodeRunner:
         usage_tracker = UsageTracker()
 
         try:
+            ledger = self._ledger(agent_id)
             for iteration in range(first_iteration, self.max_iterations):
                 # Wait here while paused. A pause is not a step: it used to
                 # `continue` the loop, spending one of max_iterations per
@@ -219,6 +220,11 @@ class ClaudeCodeRunner:
                     logger.info("Agent %s was killed", agent_id)
                     return "Agent was killed"
 
+                # A ceiling a person set: stop before the call, never mid tool call.
+                halt = ledger.gate()
+                if halt:
+                    return self._budget_stop(agent_id, halt, usage_tracker)
+
                 # Route to appropriate model via GEPA
                 response = await self.router.route(
                     agent_id=agent_id,
@@ -229,6 +235,7 @@ class ClaudeCodeRunner:
 
                 # Track usage per turn
                 usage_tracker.record(response.usage)
+                ledger.record(agent_id, response)
 
                 # Process assistant message
                 if response.content:
@@ -342,6 +349,27 @@ class ClaudeCodeRunner:
             if self.bench_hooks is not None:
                 self.bench_hooks.on_task_end(agent_id, succeeded=False)
             raise
+
+    def _ledger(self, agent_id: str):
+        """The agent's account (kaos.harness.budget): every model call is
+        journaled per agent; a ``budget`` in the agent's config is its ceiling,
+        and a child draws from its top-level parent's."""
+        from kaos.harness import budget
+
+        def say(level: str, text: str) -> None:
+            logger.warning("Agent %s budget: %s", agent_id, text)
+            self.afs.events.log(agent_id, "budget_" + level, {"text": text})
+            self.afs.conn.commit()
+        return budget.for_agent(self.afs, agent_id, self.router, say)
+
+    def _budget_stop(self, agent_id: str, note: str, usage_tracker: UsageTracker) -> str:
+        """The budget is used: end the run where it can be resumed from."""
+        self.afs.events.log(agent_id, "budget_stop", {"text": note})
+        self.afs.set_state(agent_id, "usage", usage_tracker.to_dict())
+        self.afs.fail(agent_id, error=note)
+        if self.bench_hooks is not None:
+            self.bench_hooks.on_task_end(agent_id, succeeded=False)
+        return note
 
     async def run_parallel(self, tasks: list[dict]) -> list[str]:
         """

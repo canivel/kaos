@@ -53,6 +53,9 @@ kaos run "Find security vulnerabilities" --name security --db ./project.db
 Options:
 - `--name`, `-n` — agent name (auto-generated if omitted)
 - `--db` — database path (default: `./kaos.db`)
+- `--budget` — a ceiling for this agent and the agents it starts: `2m` or `500k`
+  (tokens), `$5`, `"40 calls"`. KAOS checks it before every model call; at 100%
+  the run ends before the next call and can be resumed after `kaos budget`
 
 ### `kaos parallel`
 Run multiple agents simultaneously. Each `-t name "prompt"` pair is one agent.
@@ -73,13 +76,46 @@ Options:
 ## Inspecting Agents
 
 ### `kaos ls`
-List all agents with status, file count, and tool call count.
+List all agents with their status and what each has used (tokens, model calls,
+dollars only when a provider reported a cost). An agent that started others
+shows their use too. With `--json` each agent has a `usage` object and, when
+one is set, its `budget`.
 
 ```bash
 kaos ls
 kaos ls --db ./project.db
 kaos --json ls | jq '.[] | select(.status == "failed")'
+kaos --json ls | jq '.[] | {name, tokens: .usage.tokens}'
 ```
+
+### `kaos usage`
+What your agents used: today, the last days, by day, by project and by model.
+Tokens and model calls for everything; dollars only where the provider reported
+a real cost (a sign-in counts against your plan, not a bill).
+
+```bash
+kaos usage
+kaos usage --days 30
+kaos --json usage | jq '.by_model'
+```
+
+The default database is the harness one (`~/.kaos/kaos.db`, or `./kaos.db`
+when it exists); `--db` picks another.
+
+### `kaos budget`
+See or set one agent's ceiling. It covers the agent and the agents it starts.
+
+```bash
+kaos budget my-agent           # what it used, and its ceiling
+kaos budget my-agent 4m        # tokens (also 500k, $5, "40 calls")
+kaos budget my-agent off       # remove it
+```
+
+Only a person changes a budget: there is no agent tool and no MCP tool for it.
+`kaos spawn NAME --budget 2m` and `kaos run ... --budget 2m` set one at the
+start, as does `config: {budget: "2m"}` in MCP `agent_spawn`. For a harness
+conversation use `kaos chat --budget 2m` or `/budget` (see
+[the harness guide](harness.md#usage-and-budgets)).
 
 ### `kaos status`
 Detailed status for one agent.
