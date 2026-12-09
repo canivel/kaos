@@ -42,6 +42,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from kaos.ccr.tools import ToolDefinition
+from kaos.harness import hostos
 
 USER_FILE = "connectors.json"
 PROJECT_FILE = ".mcp.json"
@@ -137,10 +138,7 @@ def _write_user(data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=1))
-    try:
-        os.chmod(tmp, 0o600)          # may hold tokens a person typed in
-    except OSError:
-        pass
+    hostos.restrict_to_owner(tmp)     # may hold tokens a person typed in
     os.replace(tmp, path)
 
 
@@ -311,10 +309,8 @@ class _TokenStore:
     def write(self, data: dict) -> None:
         data["url"] = self.url
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            os.chmod(self.path.parent, 0o700)
-        except OSError:
-            pass
+        # owner-only; on Windows the user profile's access list is the protection
+        hostos.restrict_to_owner(self.path.parent, directory=True)
         tmp = self.path.with_suffix(".tmp")
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as f:

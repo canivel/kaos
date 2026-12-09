@@ -333,7 +333,8 @@ def test_sign_in_end_to_end_with_refresh_and_no_browser_in_a_conversation():
         assert info["ok"] and info["tools"] == ["whoami"], info
         assert len(opened) == 1 and C.signed_in(c) and c.public()["signed_in"]
         saved = C._auth_path("guarded")
-        assert oct(saved.stat().st_mode & 0o777) == "0o600"
+        if sys.platform != "win32":    # Windows: the user profile's access list instead
+            assert oct(saved.stat().st_mode & 0o777) == "0o600"
         assert "access_token" not in json.dumps(c.public())
 
         again = asyncio.run(C.test(c, timeout=15))            # no browser this time

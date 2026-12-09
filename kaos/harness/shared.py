@@ -32,6 +32,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from kaos._ids import new_ulid
+from kaos.harness import hostos
 from kaos.harness.bank import MAX_TEXT, MemoryBank
 
 TEAM_DIR = ".kaos/team"
@@ -627,12 +628,12 @@ def org_fetch(team: dict | None, timeout: int = 60) -> bool:
             r = subprocess.run(["git", *quiet, "clone", "-q", "--depth", "1", "--no-tags",
                                 "--no-recurse-submodules", team["organisation"], str(d)],
                                capture_output=True, timeout=timeout, env=env,
-                               stdin=subprocess.DEVNULL, start_new_session=True)
+                               stdin=subprocess.DEVNULL, **hostos.spawn_kwargs())
             return r.returncode == 0
         r = subprocess.run(["git", "-C", str(d), *quiet, "fetch", "-q", "--depth", "1",
                             "--no-tags", "origin", "HEAD"], capture_output=True,
                            timeout=timeout, env=env, stdin=subprocess.DEVNULL,
-                           start_new_session=True)
+                           **hostos.spawn_kwargs())
         if r.returncode != 0:
             return False
         return subprocess.run(["git", "-C", str(d), *quiet, "reset", "-q", "--hard",

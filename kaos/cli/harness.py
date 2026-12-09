@@ -46,6 +46,8 @@ def load_config(path: str | None) -> dict:
             data["_path"] = cand
             if (data.get("harness") or {}).get("web_search") is False:
                 os.environ.setdefault("KAOS_WEB_SEARCH", "0")     # the person's opt-out
+            from kaos.harness import hostos
+            hostos.configure(data)                 # harness.shell (used on Windows)
             return data
     return {}
 

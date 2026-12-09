@@ -245,7 +245,8 @@ async def test_always_saves_a_rule_for_that_command_in_this_project(afs, repo, t
     assert [a["remember"] for a in asked] == ["bash:git status*", "bash:touch*"]
     saved = RuleStore().get(s.scope)["allow"]
     assert saved == ["bash:git status*", "bash:touch*"]
-    assert oct(os.stat(RuleStore().path).st_mode & 0o777) == "0o600"
+    if os.name != "nt":                # Windows: the user profile's access list instead
+        assert oct(os.stat(RuleStore().path).st_mode & 0o777) == "0o600"
 
     # a later conversation in the same project starts with those rules
     router2 = ScriptedRouter([reply(calls=[("bash", {"command": "git status"})]), reply("ok")])
