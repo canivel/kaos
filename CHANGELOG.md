@@ -15,6 +15,18 @@ coding agent" position of the v0.11 roadmap.
   schema (text plus tool calls). The reply also carries token counts and cost. **Fix:** with
   Haiku the old text format produced no tool calls at all, and the CLI's own prompt leaked
   its host directory into the task.
+- **The same transport for Codex and Gemini sign-ins** (`kaos/router/cli_models.py`). The
+  `codex_cli` and `gemini_cli` providers no longer ask the model to write tool calls as
+  text. Codex answers through `--output-schema`, with KAOS's system prompt, none of your
+  Codex config, rules, MCP servers or tools, and token counts on every reply. Gemini has no
+  schema flag, so its JSON reply is asked for and checked by KAOS; a deny-all policy takes
+  its tools away and `GEMINI_SYSTEM_MD` replaces its prompt. A CLI too old for the flags
+  keeps the text format. Failures (limit, sign-in, bad model id, outage) carry the CLI's
+  own words, so the order of models can switch. **Fix:** in plan mode Gemini still had ten
+  tools of its own, among them web search and sub-agents; Codex ran with your whole
+  config and offered its `exec` tool. Not hidden: your global `~/.codex/AGENTS.md` and
+  `~/.gemini/GEMINI.md` still reach the model, and Gemini was checked against the real CLI
+  offline, not the live service.
 - **An order of models** (`kaos models`, the app's Settings, `/model`). You choose the
   models and their order; KAOS uses the first, carries on with the next when one hits its
   limit or keeps failing, and returns to the first when its limit resets. Asked once on the
