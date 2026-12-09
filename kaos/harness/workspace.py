@@ -91,9 +91,17 @@ class CommandResult:
 
 
 def scope_key(root: str | os.PathLike) -> str:
-    """Stable identifier for 'this repository' — what lessons and memory are
-    scoped to. The git toplevel when there is one, else the resolved path."""
+    """What lessons and memory are kept under for this folder: its project's
+    scope when the folder belongs to a project (``kaos.harness.projects``),
+    else the repository's top folder, else the folder itself."""
     p = Path(root).resolve()
+    try:
+        from kaos.harness import projects
+        project = projects.find(p)
+        if project is not None:
+            return str(project["scope"])
+    except Exception:  # noqa: BLE001 — an unreadable list never breaks a workspace
+        pass
     try:
         top = subprocess.run(
             ["git", "-C", str(p), "rev-parse", "--path-format=absolute",
@@ -913,8 +921,10 @@ class Workspace:
                             ignore=shutil.ignore_patterns(".kaos", "*.db", "*.db-wal",
                                                           "*.db-shm", "node_modules",
                                                           ".venv", "__pycache__"))
-        return Workspace(dest, self.afs, None, sandbox=self.sandbox,
+        copy = Workspace(dest, self.afs, None, sandbox=self.sandbox,
                          network=self.network, extra_writable=self._extra_writable)
+        copy.scope = self.scope         # a copy of a project is that project
+        return copy
 
     def remove_worktree(self, dest: "Path | Workspace | None" = None) -> None:
         target = dest.root if isinstance(dest, Workspace) else Path(dest or self.root)

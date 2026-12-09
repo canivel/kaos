@@ -138,7 +138,8 @@ def test_conversation_permission_changes_and_automatic_learning(client, desk, re
                 json={"id": ask["id"], "decision": "allow"})
     snap = wait(client, cid, idle)
     types = [e["type"] for e in snap["events"]]
-    assert types[:3] == ["info", "note", "user"] and "text" in types
+    assert types[:4] == ["info", "info_note", "note", "user"] and "text" in types
+    assert "New project: repo" in snap["events"][1]["data"]["text"]
     assert "tool_call" in types
     assert (repo / "a.txt").read_text() == "two\n"
     assert "".join(e["data"]["text"] for e in snap["events"]

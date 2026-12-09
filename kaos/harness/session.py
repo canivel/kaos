@@ -929,6 +929,23 @@ class Session:
         self.agent_id: str | None = session_id
         self.metadata = metadata or {}
         self.bank = MemoryBank(afs._get_conn)
+        self.project: dict | None = None
+        self._project_note = ""
+        if remote:
+            # the folder a person opens is its project (kaos.harness.projects)
+            try:
+                from kaos.harness import projects
+                self.project, created = projects.ensure(workspace.root)
+                moved = projects.adopt(afs, self.project)
+                workspace.scope = str(self.project["scope"])
+                if created:
+                    self._project_note = (
+                        f"New project: {self.project['name']} (this folder)."
+                        + (f" {moved} earlier conversation(s) here came with it." if moved
+                           else "") + " /project shows it; `kaos project add <folder>` "
+                        "groups another folder into it.")
+            except Exception:  # noqa: BLE001
+                self.project = None
         self.scope = workspace.scope
         self.preface = ""
         self.applied_entries: list[str] = []
@@ -1139,6 +1156,8 @@ class Session:
             "session_id": self.agent_id, "backend": self.backend.name,
             "sandbox": self.workspace.sandbox, "learning": self.learning,
             "applied_entries": len(self.applied_entries), "resumed": self._resumed}))
+        if self._project_note:
+            self._emit(Event("info_note", {"text": self._project_note}))
         if getattr(self, "_team_line", ""):
             self._emit(Event("team", {"text": self._team_line}))
         return self

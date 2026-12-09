@@ -72,7 +72,8 @@ async def test_turn_with_permission_streaming_and_review(env):
                          "state": [], "history": []}), mode="ask")
     async with app.run_test(size=(120, 40)) as pilot:
         await settle(pilot, app)
-        assert "1 memory entries" in str(app.query_one("#log").children[0].render())
+        assert any("1 memory entries" in str(c.render())
+                   for c in app.query_one("#log").children[:3])
         assert "Run make gen first" in str(app.query_one("#side", Static).render())
 
         await pilot.click("#prompt")

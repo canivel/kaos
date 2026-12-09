@@ -46,3 +46,16 @@ def pytest_collection_modifyitems(config, items):
         why = _POSIX_ONLY.get(Path(str(item.fspath)).name)
         if why:
             item.add_marker(pytest.mark.skip(reason=f"POSIX only: {why}"))
+
+
+# ── the person's own settings folder is never a test's ───────────────
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _kaos_home_is_never_the_real_one(tmp_path_factory, monkeypatch):
+    """A test that does not choose a KAOS_HOME gets an empty one. Without this
+    a conversation started in a test would register its temporary folder as a
+    project in the real ~/.kaos."""
+    if not os.environ.get("KAOS_HOME"):
+        monkeypatch.setenv("KAOS_HOME", str(tmp_path_factory.mktemp("kaos-home")))
