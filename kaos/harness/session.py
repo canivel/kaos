@@ -46,7 +46,7 @@ class Event:
     """Something that happened in a turn, streamed to the UI as it happens."""
     type: str   # text | thought | tool_call | tool_update | permission | usage |
                 # plan | turn_start | turn_end | info | error | retry | model |
-                # compact | todo | connectors | memory | skills
+                # compact | todo | connectors | memory | skills | lsp
     data: dict = field(default_factory=dict)
 
 
@@ -363,6 +363,7 @@ class NativeBackend(Backend):
             session._connectors_ready(status)
         if self._tools_override is None and session.skills and self.depth == 0:
             self.tools.register(self._task_tool())
+            self._lsp = self._attach_lsp()
         # Show the person when the router is waiting out a limit or an outage.
         if hasattr(self.router, "on_retry"):
             self.router.on_retry = lambda d: session._emit(Event("retry", dict(d)))
@@ -383,6 +384,23 @@ class NativeBackend(Backend):
                     remote=REMOTE_NOTE if session.remote and self.depth == 0 else "") + extra
             self.conversation = [{"role": "system", "content": content}]
             session.preface = ""      # already in the system prompt
+
+    def _attach_lsp(self):
+        """Language-server diagnostics after edits (kaos.harness.lsp), for a
+        conversation with its own tools. The person sees one line when a server
+        starts. Never stops a conversation from starting."""
+        s, loop = self._session, asyncio.get_running_loop()
+
+        def started(spec) -> None:
+            s._journal("lsp", {"server": spec.name})
+            s._emit(Event("lsp", {"server": spec.name}))
+        try:
+            from kaos.harness import lsp
+            # a server starts in a tool's worker thread; tell the person from the loop
+            return lsp.attach(self.tools, s.workspace,
+                              on_start=lambda spec: loop.call_soon_threadsafe(started, spec))
+        except Exception:  # noqa: BLE001
+            return None
 
     def _task_tool(self):
         """``task``: hand a self-contained question to a sub-agent with a fresh
@@ -449,6 +467,9 @@ class NativeBackend(Backend):
 
     async def close(self) -> None:
         hub, self._hub = getattr(self, "_hub", None), None
+        lsp, self._lsp = getattr(self, "_lsp", None), None
+        if lsp is not None:
+            await asyncio.to_thread(lsp.close)    # language servers end with the conversation
         if hub is not None:
             await hub.close()
 

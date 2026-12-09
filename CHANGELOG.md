@@ -8,6 +8,17 @@ All notable changes to KAOS are documented here.
 (`docs/harness.md`, `docs/roadmap/v3-harness.md`). This supersedes the "do not build a
 coding agent" position of the v0.11 roadmap.
 
+- **Errors right after an edit** (`kaos/harness/lsp.py`). When the KAOS agent writes or edits
+  a file, the tool result now lists what a language server found in it: syntax errors, type
+  errors, unknown names, as `path:line:col severity message [source]`, errors first, ten
+  lines at most, nothing when the file is clean. KAOS uses a server already on your PATH
+  (basedpyright, pyright, ruff, pylsp, typescript-language-server, gopls, rust-analyzer) and
+  never installs one; `kaos doctor` shows what it found. The server starts on the first edit
+  of a matching file, inside the same sandbox as shell commands, and ends with the
+  conversation. An edit waits at most 2.5 seconds for it (`KAOS_LSP_WAIT`); a server that
+  crashes or is slow three times in a row is switched off for the conversation. A new read
+  tool, `diagnostics(path)`, asks again. Off with `harness.lsp: false` or `KAOS_LSP=0`.
+  Benchmark arms and sub-agents are unchanged. No new dependency.
 - **A real tool-calling transport for the KAOS agent on a Claude sign-in**
   (`kaos/router/providers.py`). The `claude_code` provider no longer asks the model to write
   tool calls as text. The CLI gets KAOS's own system prompt in place of Claude Code's, runs

@@ -37,6 +37,8 @@ def _note(ev: Event) -> str:
         return retry_note(d)
     if ev.type == "team":
         return "team: " + str(d.get("text") or "")
+    if ev.type == "lsp":
+        return "diagnostics: " + str(d.get("server") or "")
     if ev.type == "compact":
         return "older turns summarised to free room"
     if ev.type == "attached":
@@ -115,7 +117,7 @@ class ACPServer:
                      "status": {"done": "completed"}.get(i.get("status"),
                                                          i.get("status") or "pending")}
                     for i in d.get("items") or []]})
-            elif ev.type in ("retry", "compact", "model", "attached", "team"):
+            elif ev.type in ("retry", "compact", "model", "attached", "team", "lsp"):
                 note = _note(ev)
                 if note:
                     self._notify(sid, {"sessionUpdate": "agent_thought_chunk",

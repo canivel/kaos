@@ -344,6 +344,23 @@ def _doctor_checks(db: str, config_file: str) -> list[dict]:
         add("sandbox", "warn", "none — commands an agent runs are not confined",
             "macOS has sandbox-exec built in; on Linux install bubblewrap (bwrap)",
             sandbox=sandbox)
+
+    try:
+        from kaos.harness import lsp
+        servers = lsp.available()
+    except Exception:  # noqa: BLE001
+        servers = {}
+    if servers:
+        add("diagnostics", "ok",
+            "the KAOS agent sees errors after each edit from: "
+            + ", ".join(f"{name} ({language})" for language, name in servers.items()),
+            servers=servers)
+    else:
+        add("diagnostics", "warn",
+            "no language server on PATH — the KAOS agent will not see type errors "
+            "right after an edit",
+            "Optional: put one on PATH (pyright, ruff, typescript-language-server, "
+            "gopls, rust-analyzer); KAOS never installs one", servers=servers)
     return checks
 
 

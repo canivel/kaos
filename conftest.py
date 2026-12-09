@@ -6,8 +6,13 @@ repo root in v2.0) but keep their historical top-level module names
 their internal imports, and the experiments-journal references stay stable.
 """
 
+import os
 import sys
 from pathlib import Path
+
+# Tests never start a language server found on the machine that runs them;
+# the ones about diagnostics switch it on with their own fake server.
+os.environ["KAOS_LSP"] = "0"
 
 _BENCH = str(Path(__file__).resolve().parent / "benchmarks")
 if _BENCH not in sys.path:

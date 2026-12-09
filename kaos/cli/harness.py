@@ -46,6 +46,11 @@ def load_config(path: str | None) -> dict:
             data["_path"] = cand
             if (data.get("harness") or {}).get("web_search") is False:
                 os.environ.setdefault("KAOS_WEB_SEARCH", "0")     # the person's opt-out
+            lsp = (data.get("harness") or {}).get("lsp")
+            if lsp is False:
+                os.environ.setdefault("KAOS_LSP", "0")            # the person's opt-out
+            elif isinstance(lsp, dict) and lsp.get("wait") is not None:
+                os.environ.setdefault("KAOS_LSP_WAIT", str(lsp["wait"]))
             return data
     return {}
 
@@ -191,6 +196,9 @@ class StreamPrinter:
         elif ev.type == "team":
             self._nl()
             console.print(f"[cyan]team[/cyan] [dim]{escape(str(d.get('text') or ''))}[/dim]")
+        elif ev.type == "lsp":
+            self._nl()
+            console.print(f"[dim]diagnostics: {escape(str(d.get('server') or ''))}[/dim]")
         elif ev.type == "model":
             if getattr(self, "_model", "") and d.get("name") != self._model:
                 from kaos.harness.models import label

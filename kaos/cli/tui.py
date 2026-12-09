@@ -519,6 +519,8 @@ class ChatApp(App[dict]):
                        f"(about {d.get('before', 0):,} → {d.get('after', 0):,} tokens)[/dim]")
         elif ev.type == "attached":
             self._note("[dim]attached " + escape(", ".join(d.get("files") or [])) + "[/dim]")
+        elif ev.type == "lsp":
+            self._note(f"[dim]diagnostics: {escape(str(d.get('server') or ''))}[/dim]")
         elif ev.type == "hook":
             self._note(f"[dim]hook: {escape(str(d.get('text'))[:600])}[/dim]")
         elif ev.type == "subagent":

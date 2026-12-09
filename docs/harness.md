@@ -307,7 +307,8 @@ Workers and reviewers get no connectors and no hooks. Every run is a row in
 | Tool | What it does |
 | --- | --- |
 | `read_file`, `glob`, `grep` | read and search the project |
-| `write_file`, `edit_file` | change files (a diff is shown before you approve) |
+| `write_file`, `edit_file` | change files (a diff is shown before you approve). When a language server is installed, the result lists the errors it found in that file (see below) |
+| `diagnostics` | ask the language server again for one file's errors and warnings. Only there when a language server was found |
 | `bash` | a sandboxed shell command; `background: true` starts a server or watcher and returns at once, `bash_output` reads what it printed, `bash_stop` ends it. Background commands end with the conversation |
 | `git_status`, `git_diff`, `git_commit`, `git_branch` | everyday git in the sandbox; never `--no-verify` |
 | `git_push`, `git_pull`, `git_fetch`, `git_remote` | the remote, with your own git sign-in (see below) |
@@ -341,6 +342,47 @@ approve it:
   cannot write `.git/hooks` or `.git/config`.
 - Only a conversation you are in has these tools. Team workers, sub-agents,
   background runs and benchmark arms do not.
+
+#### Errors right after an edit
+
+When the KAOS agent changes a file, it is told at once what a language server
+says about it: syntax errors, type errors, names that do not exist. It then
+fixes them in the same turn instead of finding out from a failed test run.
+
+```
+edited app/models.py (1 replacement(s))
+
+[language server (pyright): 1 error, 1 warning in app/models.py]
+app/models.py:41:16 error "nmae" is not a known attribute of "User" [Pyright reportAttributeAccessIssue]
+app/models.py:3:8 warning Import "os" is not accessed [Pyright reportUnusedImport]
+```
+
+- **Nothing to set up.** KAOS uses a server that is already on your PATH and
+  never installs one. `kaos doctor` shows which were found.
+
+  | Files | Server, first one found |
+  | --- | --- |
+  | `.py`, `.pyi` | `basedpyright-langserver`, `pyright-langserver`, `ruff server`, `pylsp` |
+  | `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.mts`, `.cts` | `typescript-language-server` |
+  | `.go` | `gopls` |
+  | `.rs` | `rust-analyzer` |
+
+- **It starts on the first edit** of a matching file, once per conversation,
+  and ends with the conversation. You see one line when it does
+  (`diagnostics: pyright`).
+- **It never holds up an edit.** The agent waits at most 2.5 seconds for the
+  answer (`harness.lsp: {wait: 4}` in `kaos.yaml`, or `KAOS_LSP_WAIT=4`). A
+  server that crashes, hangs or is slow three times in a row is switched off
+  for the rest of the conversation. The edit itself always succeeds.
+- **It stays quiet when the file is clean.** Errors come first, then warnings,
+  ten lines at most. Hints are left out.
+- **It runs in the sandbox.** A language server loads the project's
+  configuration and plugins, so it is started the way a shell command is:
+  writes confined to the project, your credentials unreadable. On a machine
+  with no sandbox it runs unconfined, like the agent's shell commands there.
+- **Off switch:** `harness.lsp: false` in `kaos.yaml`, or `KAOS_LSP=0`.
+- Only the KAOS agent in a conversation gets this. Sub-agents (they cannot
+  edit) and benchmark arms do not; vendor agents over ACP bring their own.
 
 The KAOS agent reads `AGENTS.md` and `CLAUDE.md` at the project root, and your
 own `~/.kaos/AGENTS.md`, up to 24,000 characters in total. `/init` writes an

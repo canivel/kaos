@@ -76,6 +76,9 @@ def test_every_tool_is_registered_and_in_exactly_one_class(repo, tmp_path, monke
     monkeypatch.setenv("KAOS_WEB_SEARCH", "1")
     afs = Kaos(str(tmp_path / "k.db"))
     reg = build_registry(afs, Workspace(repo, sandbox="none"), remote=True)
+    # `diagnostics` is only added for a conversation that has a language server
+    assert "diagnostics" not in [t["function"]["name"] for t in reg.list_tools()]
+    reg.register(toolsmod.diagnostics_tool(reg.workspace_tools))
     names = [t["function"]["name"] for t in reg.list_tools()]
     classes = [toolsmod.READ_TOOLS, toolsmod.WRITE_TOOLS, toolsmod.EXEC_TOOLS,
                toolsmod.NETWORK_TOOLS, toolsmod.PLAN_TOOLS, toolsmod.REMOTE_TOOLS]
@@ -93,6 +96,7 @@ def test_every_tool_is_registered_and_in_exactly_one_class(repo, tmp_path, monke
     assert not any("push" in n or "pull" in n or n == "github" for n in plain)
     kinds = {n: tool_kind(n) for n in names}
     assert kinds["grep"] == "search" and kinds["git_diff"] == "read"
+    assert kinds["diagnostics"] == "read"
     assert kinds["edit_file"] == "edit" and kinds["git_commit"] == "execute"
     assert kinds["web_search"] == "fetch" and kinds["todo_write"] == "think"
     assert tool_kind("mcp__x__y") == "other"
