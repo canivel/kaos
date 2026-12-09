@@ -312,6 +312,7 @@ class NativeBackend(Backend):
     # Share of the model's context that may fill before older turns are summarised.
     COMPACT_AT = 0.7
     KEEP_RECENT = 10
+    MAX_PARALLEL_TASKS = 4          # sub-agents started together in one step
 
     def __init__(self, router, *, model: str | None = None, max_iterations: int = 60,
                  tools=None, system_prompt: str | None = None):
@@ -612,67 +613,90 @@ class NativeBackend(Backend):
             if not response.tool_calls:
                 self._persist()
                 return response.stop_reason or "end_turn"
-            for tc in response.tool_calls:
-                if self._cancelled:
-                    self._repair()
-                    return "cancelled"
-                kind = tool_kind(tc.name)
-                title = f"{tc.name} {json.dumps(tc.input)[:160]}"
-                s._emit(Event("tool_call", {"id": tc.id, "title": title, "kind": kind,
-                                            "input": tc.input}))
-                call_id = s._tool_started(kind, title, tc.input)
-                preview = _edit_preview(tc.name, tc.input, s.workspace) \
-                    if kind == "edit" and s.permissions.mode == "ask" else ""
-                allowed = await s._decide(title, kind, tc.input, tool=tc.name,
-                                          preview=preview)
-                blocked = ""
-                if allowed and s.hooks:
-                    go, blocked = await asyncio.to_thread(
-                        s.hooks.pre_tool, tc.name, dict(tc.input), str(s.workspace.root))
-                    allowed = go
-                if not allowed:
-                    why = blocked or s.permissions.last_refusal \
-                        or "the person denied permission"
-                    s._emit(Event("permission", {"title": title, "kind": kind,
-                                                 "allowed": False, "why": why}))
-                    result, ok = (f"Error: blocked by the person's hook: {why}" if blocked
-                                  else f"Error: not allowed: {why}."), False
-                else:
-                    try:
-                        tool = self.tools.get(tc.name)
-                        if tool is not None and tool.is_async:
-                            raw = await self._guard(asyncio.wait_for(
-                                tool.handler(**dict(tc.input)), tool.timeout_seconds))
-                        else:
-                            raw = await self._guard(asyncio.to_thread(
-                                self._run_tool, s.agent_id, tc.name, dict(tc.input)))
-                        result, ok = (raw if isinstance(raw, str) else json.dumps(raw)), True
-                    except asyncio.CancelledError:
-                        s._tool_finished(call_id, False, "stopped by the person")
-                        s._emit(Event("tool_update", {"id": tc.id, "ok": False,
-                                                      "output": "stopped"}))
-                        raise
-                    except Exception as e:  # noqa: BLE001 — fed back to the model
-                        result, ok = f"Error: {type(e).__name__}: {e}", False
-                    if s.hooks:
-                        extra = await asyncio.to_thread(
-                            s.hooks.post_tool, tc.name, dict(tc.input), ok, result,
-                            str(s.workspace.root))
-                        if extra:
-                            result += "\n\n[from the person's hook]\n" + extra
-                s._tool_finished(call_id, ok, result)
-                s._emit(Event("tool_update", {"id": tc.id, "ok": ok,
-                                              "output": result[:4000]}))
-                self.conversation.append({"role": "tool", "content": result,
-                                          "tool_call_id": tc.id})
-                if tc.name == "todo_write" and ok:
-                    held = getattr(getattr(self.tools, "workspace_tools", None), "todos", None)
-                    s.todo = [dict(t) for t in held] if held is not None \
-                        else _todo_items(self.tools, tc.input)
-                    s._emit(Event("todo", {"items": s.todo}))
+            # Several sub-agents asked for in one step run at the same time;
+            # their answers are still handed back in the order asked.
+            ahead: dict[str, asyncio.Future] = {}
+            sub = self.tools.get("task")
+            wanted = [tc for tc in response.tool_calls if tc.name == "task"]
+            if sub is not None and len(wanted) > 1 and not s.hooks:
+                for tc in wanted[:self.MAX_PARALLEL_TASKS]:
+                    ahead[tc.id] = asyncio.ensure_future(sub.handler(**dict(tc.input)))
+            try:
+                stopped = await self._run_calls(response.tool_calls, ahead)
+            finally:
+                for fut in ahead.values():
+                    fut.cancel()
+            if stopped:
+                return stopped
             self._compact()
             self._persist()
         return "max_turn_requests"
+
+    async def _run_calls(self, calls, ahead: dict) -> str | None:
+        """Run the tool calls of one step in order. Returns a stop reason when
+        the turn was stopped, else None."""
+        s = self._session
+        for tc in calls:
+            if self._cancelled:
+                self._repair()
+                return "cancelled"
+            kind = tool_kind(tc.name)
+            title = f"{tc.name} {json.dumps(tc.input)[:160]}"
+            s._emit(Event("tool_call", {"id": tc.id, "title": title, "kind": kind,
+                                        "input": tc.input}))
+            call_id = s._tool_started(kind, title, tc.input)
+            preview = _edit_preview(tc.name, tc.input, s.workspace) \
+                if kind == "edit" and s.permissions.mode == "ask" else ""
+            allowed = await s._decide(title, kind, tc.input, tool=tc.name,
+                                      preview=preview)
+            blocked = ""
+            if allowed and s.hooks:
+                go, blocked = await asyncio.to_thread(
+                    s.hooks.pre_tool, tc.name, dict(tc.input), str(s.workspace.root))
+                allowed = go
+            if not allowed:
+                why = blocked or s.permissions.last_refusal \
+                    or "the person denied permission"
+                s._emit(Event("permission", {"title": title, "kind": kind,
+                                             "allowed": False, "why": why}))
+                result, ok = (f"Error: blocked by the person's hook: {why}" if blocked
+                              else f"Error: not allowed: {why}."), False
+            else:
+                try:
+                    tool = self.tools.get(tc.name)
+                    if tc.id in ahead:
+                        raw = await self._guard(ahead.pop(tc.id))
+                    elif tool is not None and tool.is_async:
+                        raw = await self._guard(asyncio.wait_for(
+                            tool.handler(**dict(tc.input)), tool.timeout_seconds))
+                    else:
+                        raw = await self._guard(asyncio.to_thread(
+                            self._run_tool, s.agent_id, tc.name, dict(tc.input)))
+                    result, ok = (raw if isinstance(raw, str) else json.dumps(raw)), True
+                except asyncio.CancelledError:
+                    s._tool_finished(call_id, False, "stopped by the person")
+                    s._emit(Event("tool_update", {"id": tc.id, "ok": False,
+                                                  "output": "stopped"}))
+                    raise
+                except Exception as e:  # noqa: BLE001 — fed back to the model
+                    result, ok = f"Error: {type(e).__name__}: {e}", False
+                if s.hooks:
+                    extra = await asyncio.to_thread(
+                        s.hooks.post_tool, tc.name, dict(tc.input), ok, result,
+                        str(s.workspace.root))
+                    if extra:
+                        result += "\n\n[from the person's hook]\n" + extra
+            s._tool_finished(call_id, ok, result)
+            s._emit(Event("tool_update", {"id": tc.id, "ok": ok,
+                                          "output": result[:4000]}))
+            self.conversation.append({"role": "tool", "content": result,
+                                      "tool_call_id": tc.id})
+            if tc.name == "todo_write" and ok:
+                held = getattr(getattr(self.tools, "workspace_tools", None), "todos", None)
+                s.todo = [dict(t) for t in held] if held is not None \
+                    else _todo_items(self.tools, tc.input)
+                s._emit(Event("todo", {"items": s.todo}))
+        return None
 
     def _run_tool(self, agent_id: str, name: str, args: dict):
         tool = self.tools.get(name)

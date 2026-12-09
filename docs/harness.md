@@ -238,7 +238,7 @@ Workers and reviewers get no connectors and no hooks. Every run is a row in
 | `web_fetch` | read a public web page as text. Local and private addresses are refused; you approve each site once |
 | `web_search` | off by default. `harness.web_search: true` in `kaos.yaml` (or `KAOS_WEB_SEARCH=1`) turns it on. It uses a keyless search page that only answers a client presenting itself as a browser, which is why it is your choice |
 | `todo_write`, `todo_read` | the agent's task list, shown in the client (`/todo`) |
-| `task` | hands a research question to a sub-agent with a fresh context. The sub-agent can look, not change; only its answer comes back |
+| `task` | hands a research question to a sub-agent with a fresh context. The sub-agent can look, not change; only its answer comes back. Several asked for in one step run at the same time |
 | `mcp__<connector>__<tool>` | your connectors |
 
 The KAOS agent reads `AGENTS.md` and `CLAUDE.md` at the project root, and your
@@ -706,7 +706,7 @@ asyncio.run(main())
   or pip; it has not been run against a published release that has these features)
 - streaming the KAOS agent's text token by token (vendor agents stream; the
   KAOS agent shows each step when it completes)
-- running several sub-agents at the same time (`task` calls run one after another)
+- more than four sub-agents at a time (`task` calls asked for in one step run together, four at most)
 - editor diagnostics (LSP) fed back to the agent
 - MCP servers passed by an editor over ACP
 - desktop (computer) control

@@ -405,3 +405,32 @@ async def test_a_sub_agent_answers_in_its_own_context_and_cannot_change_files(af
     assert any(e.type == "subagent" for e in events)
     rows = afs.conn.execute("SELECT backend FROM harness_sessions").fetchall()
     assert len(rows) == 2                                 # the sub-agent is on record too
+
+
+async def test_sub_agents_asked_for_together_run_at_the_same_time(afs, repo):
+    import time as _time
+    started: list[float] = []
+
+    class Timed(ScriptedRouter):
+        async def route(self, agent_id, messages, tools, config):
+            if "sub-agent" in str(messages[-1].get("content")):
+                started.append(_time.time())
+                await asyncio.sleep(0.4)
+                return reply(f"answer {len(started)}")
+            return await super().route(agent_id, messages, tools, config)
+    router = Timed([
+        reply(calls=[("task", {"description": "one", "prompt": "q1"}),
+                     ("task", {"description": "two", "prompt": "q2"}),
+                     ("read_file", {"path": "a.txt"})]),
+        reply("both answered")])
+    s = Session(afs, ws(repo), NativeBackend(router), permissions=Permissions("auto"),
+                learning=False)
+    t0 = _time.time()
+    async with s:
+        r = await s.prompt("ask two things")
+    assert r.text == "both answered" and len(started) == 2
+    assert abs(started[0] - started[1]) < 0.3            # started together, not in turn
+    assert _time.time() - t0 < 1.6
+    results = [m["content"] for m in router.seen[-1] if m["role"] == "tool"]
+    assert results[0].startswith("answer") and results[1].startswith("answer")
+    assert "one" in results[2]                            # a.txt, in the order asked
