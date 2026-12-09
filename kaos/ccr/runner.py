@@ -116,11 +116,17 @@ class ClaudeCodeRunner:
         """Register a custom tool available to all agents."""
         self.tools.register(tool)
 
-    async def run_agent(self, agent_id: str, task: str) -> str:
+    async def run_agent(self, agent_id: str, task: str | None,
+                        resume: bool = False) -> str:
         """
         Main agent loop — plan, act, observe, repeat.
 
         Returns the agent's final output.
+
+        ``resume=True`` continues an interrupted run: the conversation and
+        step counter saved after the last completed step are loaded instead
+        of starting over (``task`` may then be None). A step that was cut off
+        midway is redone from its beginning.
         """
         # Validate that at least one provider is configured
         clients = getattr(self.router, "clients", None)
@@ -134,6 +140,12 @@ class ClaudeCodeRunner:
 
         agent_info = self.afs.status(agent_id)
         config = agent_info["config"]
+        if task is None:
+            task = self.afs.get_state_or(agent_id, "task")
+        if not task:
+            raise ValueError(
+                f"Agent {agent_id} has no task: pass one, or resume an agent "
+                "that was started with a task")
 
         # Set agent to running
         self.afs.set_status(agent_id, "running", pid=os.getpid())
@@ -154,21 +166,33 @@ class ClaudeCodeRunner:
             if _bench_inj:
                 system_prompt += _bench_inj
 
-        # Initialize conversation in state
-        conversation = [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": task},
-        ]
-        self.afs.set_state(agent_id, "conversation", conversation)
-        self.afs.set_state(agent_id, "iteration", 0)
-        self.afs.set_state(agent_id, "task", task)
+        saved = self.afs.get_state_or(agent_id, "conversation") if resume else None
+        if saved:
+            conversation = saved
+            first_iteration = int(self.afs.get_state_or(agent_id, "iteration", 0) or 0)
+            # a run that stopped at the step limit gets a fresh allowance
+            if first_iteration >= self.max_iterations:
+                first_iteration = 0
+            self.afs.events.log(agent_id, "agent_resume_run",
+                                {"from_iteration": first_iteration})
+            self.afs.conn.commit()
+        else:
+            # Initialize conversation in state
+            first_iteration = 0
+            conversation = [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": task},
+            ]
+            self.afs.set_state(agent_id, "conversation", conversation)
+            self.afs.set_state(agent_id, "iteration", 0)
+            self.afs.set_state(agent_id, "task", task)
 
         start_time = time.time()
         paused_seconds = 0.0  # time spent paused does not count as running
         usage_tracker = UsageTracker()
 
         try:
-            for iteration in range(self.max_iterations):
+            for iteration in range(first_iteration, self.max_iterations):
                 # Wait here while paused. A pause is not a step: it used to
                 # `continue` the loop, spending one of max_iterations per
                 # second, so an agent paused for ~100s failed with "Max

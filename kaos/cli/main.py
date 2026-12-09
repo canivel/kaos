@@ -1169,7 +1169,11 @@ def import_agent(ctx, file_path: str, db: str, merge: bool):
 @click.option("--host", default="127.0.0.1", help="MCP server host")
 @click.option("--transport", default="stdio", type=click.Choice(["stdio", "sse"]), help="Transport")
 @click.option("--config-file", default=DEFAULT_CONFIG, help="Config file path")
-def serve(db: str, port: int, host: str, transport: str, config_file: str):
+@click.option("--agent-scope", default=None, envvar="KAOS_MCP_AGENT_SCOPE",
+              help="Limit the server to one agent (id or name) and the agents it "
+                   "spawns. Default: every agent in the database.")
+def serve(db: str, port: int, host: str, transport: str, config_file: str,
+          agent_scope: str | None):
     """Start the Kaos MCP server."""
     from kaos.mcp.server import init_server
     from kaos.router.gepa import GEPARouter
@@ -1204,7 +1208,11 @@ def serve(db: str, port: int, host: str, transport: str, config_file: str):
         router.clients["claude-sonnet"] = _provider
 
     ccr = ClaudeCodeRunner(afs, router)
-    mcp_server = init_server(afs, ccr)
+    try:
+        mcp_server = init_server(afs, ccr, agent_scope=agent_scope)
+    except ValueError as e:
+        click.echo(f"Error: {e}", err=True)
+        raise SystemExit(1)
 
     if transport == "stdio":
         # The MCP protocol uses stdout for JSON-RPC responses.
