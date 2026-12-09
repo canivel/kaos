@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import json
 
 import pytest
 
 from kaos.core import Kaos
 from kaos.dream.phases.consolidation import (
-    DEFAULT_MERGE_JACCARD_THRESHOLD,
     DEFAULT_PROMOTE_MIN_HITS,
-    DEFAULT_PRUNE_MIN_USES,
     run as run_consolidation,
 )
 from kaos.dream.phases.policies import run as run_policies

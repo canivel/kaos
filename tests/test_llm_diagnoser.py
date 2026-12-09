@@ -11,7 +11,6 @@ import pytest
 from kaos.core import Kaos
 from kaos.dream.auto import fingerprint_of
 from kaos.dream.diagnosis import (
-    Diagnosis,
     LLMDiagnoser,
     _safe_parse_llm_json,
     diagnose,

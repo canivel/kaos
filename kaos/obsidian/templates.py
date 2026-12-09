@@ -15,7 +15,6 @@ from kaos.obsidian.renderer import (
     frontmatter,
     short_id,
     tag_list,
-    wikilink,
 )
 
 

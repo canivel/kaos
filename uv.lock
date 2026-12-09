@@ -337,12 +337,6 @@ wheels = [
 ]
 
 [[package]]
-name = "fusepy"
-version = "3.0.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/04/0b/4506cb2e831cea4b0214d3625430e921faaa05a7fb520458c75a2dbd2152/fusepy-3.0.1.tar.gz", hash = "sha256:72ff783ec2f43de3ab394e3f7457605bf04c8cf288a2f4068b4cde141d4ee6bd", size = 11519, upload-time = "2018-09-17T00:14:52.666Z" }
-
-[[package]]
 name = "h11"
 version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -478,9 +472,6 @@ dev = [
     { name = "textual" },
     { name = "uvicorn" },
 ]
-fuse = [
-    { name = "fusepy" },
-]
 mcp = [
     { name = "mcp" },
 ]
@@ -498,7 +489,6 @@ ui = [
 requires-dist = [
     { name = "claude-agent-sdk", marker = "extra == 'agent-sdk'", specifier = ">=0.2" },
     { name = "click", specifier = ">=8.1" },
-    { name = "fusepy", marker = "extra == 'fuse'", specifier = ">=3.0" },
     { name = "httpx", marker = "extra == 'router'", specifier = ">=0.27" },
     { name = "kaos-harness", extras = ["all"], marker = "extra == 'dev'" },
     { name = "kaos-harness", extras = ["mcp", "router", "ui", "eval", "agent-sdk"], marker = "extra == 'all'" },
@@ -518,7 +508,7 @@ requires-dist = [
     { name = "uvicorn", marker = "extra == 'ui'", specifier = ">=0.29" },
     { name = "zstandard", specifier = ">=0.22" },
 ]
-provides-extras = ["mcp", "router", "agent-sdk", "ui", "desktop", "eval", "all", "dev", "fuse", "benchmarks"]
+provides-extras = ["mcp", "router", "agent-sdk", "ui", "desktop", "eval", "all", "dev", "benchmarks"]
 
 [[package]]
 name = "linkify-it-py"

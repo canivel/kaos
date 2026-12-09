@@ -15,12 +15,10 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
 
 from kaos.dream.signals import (
     coldness,
     now_utc,
-    recency_weight,
     weighted_score,
 )
 

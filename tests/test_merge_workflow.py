@@ -6,7 +6,6 @@ This module exercises list_pending_merges / accept_merge / reject_merge.
 
 from __future__ import annotations
 
-import json
 
 import pytest
 

@@ -11,9 +11,7 @@ Covers, all without any LLM call:
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-import pytest
 
 from kaos import Kaos
 from kaos.metaharness.proposer import ProposerAgent

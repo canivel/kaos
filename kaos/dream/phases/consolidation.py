@@ -27,7 +27,6 @@ import json
 import re
 import sqlite3
 from dataclasses import dataclass, field
-from typing import Any
 
 
 @dataclass
@@ -233,7 +232,7 @@ def _find_promotions(conn: sqlite3.Connection, min_hits: int) -> list[Proposal]:
                 "hits": r["n"],
                 "source_agent_id": r["agent_id"],
             },
-            rationale=f"Memory '{r['key'] or f'#{r['memory_id']}'}' retrieved "
+            rationale=f"Memory '{r['key'] or '#' + str(r['memory_id'])}' retrieved "
                       f"{r['n']} times — strong signal to promote into a reusable skill.",
         ))
     return out

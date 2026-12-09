@@ -184,18 +184,53 @@ kaos kill <agent-id>
 ```
 
 ### `kaos export`
-Export a single agent's complete state to a standalone database file.
+Export one agent (id or name) to a standalone database file holding only that
+agent: files with their history, state, tool calls, events and checkpoints.
+The file appears only when the export is complete; `--force` overwrites.
 
 ```bash
-kaos export <agent-id> --output agent-snapshot.db
+kaos export <agent> --output agent-snapshot.db
 ```
 
 ### `kaos import`
-Import an agent from an exported database file.
+Import every agent from an exported database file. All-or-nothing: either every
+row arrives, or nothing changes and the error says what was missing. An agent
+that is already present is skipped (`--merge`, the default) or overwritten
+(`--replace`).
 
 ```bash
 kaos import agent-snapshot.db
+kaos import agent-snapshot.db --replace
 ```
+
+### `kaos gc`
+Free disk space. A dry run unless `--apply` is given.
+
+```bash
+kaos gc                           # what would be freed; changes nothing
+kaos gc --apply                   # delete unused contents and VACUUM the file
+kaos gc --apply --prune-history   # also drop old file versions no checkpoint needs
+```
+
+---
+
+## Try the core without a model
+
+```bash
+kaos init
+kaos spawn alice                                # an empty agent
+kaos write alice /notes.txt "hello"             # text, --from FILE, or stdin
+kaos cp ./report.md alice:/docs/report.md       # into an agent
+kaos cp -r ./src alice:/src                     # a whole directory
+kaos cp alice:/docs/report.md ./out.md          # out of an agent
+kaos files alice /docs                          # list an agent's files
+kaos read alice /notes.txt
+kaos checkpoint alice --label before-edit
+```
+
+`spawn`, `write`, `cp`, `files`, `read`, `search --agent` and `export` accept an
+agent name, a full id, or a unique id prefix. Paths are rooted at `/`; `..` is
+resolved and a path that would leave the agent's root is refused.
 
 ---
 
@@ -209,6 +244,11 @@ kaos ui
 kaos ui --port 9000
 kaos ui --db ./project.db --no-browser
 ```
+
+The UI has no login, so it is deliberately narrow: it listens on `127.0.0.1`
+only (`--allow-remote` to override), serves only the database given with
+`--db` (add more with `--allow-db PATH`), sends no CORS headers, and refuses
+requests from other web origins or addressed to another host name.
 
 See [Dashboard guide](dashboard.md) for details.
 
@@ -225,7 +265,9 @@ kaos dashboard --db ./project.db
 ## MCP Server
 
 ### `kaos serve`
-Start the MCP server (58 tools) for Claude Code and other MCP-compatible clients.
+Start the MCP server (59 tools) for Claude Code and other MCP-compatible clients.
+
+`--agent-scope NAME` (or `KAOS_MCP_AGENT_SCOPE`) limits the server to one agent and the agents it spawns: file and agent tools refuse any other agent, and `agent_query` and the `mh_*` tools are unavailable. Without it every agent is reachable, as before.
 
 ```bash
 kaos serve --transport stdio       # for Claude Code / most clients
@@ -255,9 +297,27 @@ See [Meta-Harness guide](meta-harness.md) for details.
 
 ---
 
-## Doctor (v0.9)
+## Doctor
 
-Provider health smoke checks. Catches the P0 #11 failure mode (proposer hang on CLI subprocess) before it blocks a meta-harness search.
+### `kaos doctor`
+Offline health check. Nothing is sent anywhere and nothing is changed (a
+missing database is not created, an old one is not upgraded).
+
+```bash
+kaos doctor
+kaos doctor --db ./project.db
+kaos --json doctor            # {"ok": ..., "checks": [{name, status, detail, fix}]}
+```
+
+One line per check, each `ok`, `warn` (works, with a limit) or `fail` (fix this
+first) and what to do next: Python version, KAOS version, installed extras,
+database, schema version, SQLite integrity, config file, model CLIs on `PATH`
+(`claude`, `codex`, `gemini`), and whether an OS sandbox is available. Exits 1
+if any check failed.
+
+The subcommand below additionally calls your configured models. It catches the
+P0 #11 failure mode (proposer hang on CLI subprocess) before it blocks a
+meta-harness search.
 
 ### `kaos doctor proposer`
 Sends a tiny "Reply with OK" prompt to every configured provider and reports latency + stream health. Exits non-zero if any provider fails to respond within the bounds.
@@ -363,3 +423,5 @@ kaos experiment compare 41 42
 |---|---|---|
 | `KAOS_DB` | `./kaos.db` | Default database path |
 | `KAOS_CONFIG` | `./kaos.yaml` | Config file path |
+| `KAOS_MCP_AGENT_SCOPE` | unset | Limit `kaos serve` to one agent (id or name) and its children |
+| `KAOS_SHELL_SANDBOX` | `auto` | `shell_exec`: `auto` (OS sandbox when available), `none`, or `strict` (refuse without one) |

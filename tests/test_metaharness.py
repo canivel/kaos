@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
 
 from kaos.metaharness.harness import HarnessCandidate, EvaluationResult, SearchConfig
 from kaos.metaharness.pareto import compute_pareto, dominates, ParetoFrontier

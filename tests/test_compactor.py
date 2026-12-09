@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import pytest
 
 from kaos.metaharness.compactor import Compactor, CompactionMetrics, compact_conversation

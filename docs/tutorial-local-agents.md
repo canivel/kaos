@@ -41,7 +41,7 @@ Here's the architecture:
           ▼
 ┌──────────────────────────────┐
 │       KAOS MCP Server        │  ← Orchestration layer
-│  58 tools: spawn, read,      │
+│  59 tools: spawn, read,      │
 │  write, checkpoint, query,   │
 │  pause, resume, mh_search... │
 └─────────┬────────────────────┘
@@ -603,17 +603,10 @@ database:
   path: ./kaos.db              # Database file path
   wal_mode: true               # WAL mode for concurrent reads (recommended)
   busy_timeout_ms: 5000        # SQLite busy timeout
-  max_blob_size_mb: 100        # Max file size in blob store
   compression: zstd            # Blob compression: zstd | none
-  gc_interval_minutes: 30      # Blob garbage collection interval
 
 isolation:
-  mode: logical                # logical (default) | fuse (Linux only)
-  fuse_mount_base: /tmp/kaos   # FUSE mount point base (Linux only)
-  cgroups:
-    enabled: false             # cgroup resource limits (Linux only)
-    memory_limit_mb: 4096
-    cpu_shares: 1024
+  mode: logical                # SQL-scoped per-agent filesystems (the only mode)
 
 models:
   <model-name>:

@@ -2,7 +2,7 @@
 
 > How to expose KAOS as an MCP server for Claude Code and other MCP-compatible clients.
 
-![MCP Server Integration — 58 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
+![MCP Server Integration — 59 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
 
 > **v0.9.1 notes (MCP surface 50 -> 58 tools):**
 > - **All eight v0.9 surfaces now MCP-callable** — two days of real use after v0.9.0 confirmed the read-side of the experiment journal is a legitimate mid-conversation need ("what mechanisms have we evaluated?"), and the eval probe + doctor surfaces compose cleanly into agent-driven research workflows. v0.9.1 wraps all eight.
@@ -33,9 +33,9 @@
 
 KAOS implements the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP), allowing Claude Code and other MCP clients to spawn agents, read/write files, create checkpoints, run SQL queries, and orchestrate parallel agent execution through natural language.
 
-The MCP server is implemented in `kaos/mcp/server.py` using the `mcp` Python package. It wraps the `Kaos` and `ClaudeCodeRunner` instances, exposing **58 tools** across the following categories: Lifecycle, VFS, State, Checkpoints, Query, Memory, Shared-Log, Skills, Dream, Failure / Critical-Step, Ideal-State, Meta-Harness, Orchestration, and (v0.9.1) Doctor / Eval / Experiment.
+The MCP server is implemented in `kaos/mcp/server.py` using the `mcp` Python package. It wraps the `Kaos` and `ClaudeCodeRunner` instances, exposing **59 tools** across the following categories: Lifecycle, VFS, State, Checkpoints, Query, Memory, Shared-Log, Skills, Dream, Failure / Critical-Step, Ideal-State, Meta-Harness, Orchestration, and (v0.9.1) Doctor / Eval / Experiment.
 
-**Surface evolution:** v0.5 shipped 18 tools (lifecycle + VFS + meta-harness). v0.6–v0.8 grew the surface to 50 as memory, shared-log, skills, neuroplasticity, failure-taxonomy, critical-step localizer, and ISA/ISC layers landed. **v0.9.0 held the surface flat at 50** while the new CLI groups stabilized. **v0.9.1 added 8 tools** (50 → 58) — the eight commands introduced in v0.9 are now MCP-callable so agents can run probes, query the experiments journal, and smoke-test providers without shelling out.
+**Surface evolution:** v0.5 shipped 18 tools (lifecycle + VFS + meta-harness). v0.6–v0.8 grew the surface to 50 as memory, shared-log, skills, neuroplasticity, failure-taxonomy, critical-step localizer, and ISA/ISC layers landed. **v0.9.0 held the surface flat at 50** while the new CLI groups stabilized. **v0.9.1 added 8 tools** (50 → 58) — the eight commands introduced in v0.9 are now MCP-callable so agents can run probes, query the experiments journal, and smoke-test providers without shelling out. The release after 2.1.1 added `agent_result` (58 → 59) and the `background` / `resume_agent_id` options of `agent_spawn`.
 
 ---
 
@@ -180,21 +180,63 @@ Claude Code should list all 50 KAOS tools.
 
 ---
 
+## Limiting a server to one agent
+
+By default every tool can reach every agent in the database. To hand an MCP
+client a narrower server, start it with a scope:
+
+```bash
+kaos serve --agent-scope team-a          # an agent id or name
+KAOS_MCP_AGENT_SCOPE=team-a kaos serve   # the same, from the environment
+```
+
+A scoped server only reads, writes and controls that agent and its descendants
+(agents whose `parent_id` chain leads to it):
+
+- any tool given another agent's id (`agent_read`, `agent_write`, `agent_ls`,
+  `agent_status`, `agent_kill`, checkpoints, `agent_result`,
+  `agent_memory_write`, ...) answers with a `PermissionError`;
+- `agent_status` without an id lists only agents in scope;
+- agents created through it (`agent_spawn`, `agent_spawn_only`,
+  `agent_parallel`) become children of the scope agent, so they stay reachable;
+- `agent_query` (SQL over every agent's data) and the `mh_*` tools (which
+  create their own top-level agents) are unavailable.
+
+The shared stores — memory search/read, skills, the shared log — are shared by
+design and are not filtered by the scope. The scope is a guard inside the
+server process, not a separate database: anyone with the `.db` file can read
+all of it.
+
 ## Available Tools
 
 ### agent_spawn
 
 Spawn a new agent with an isolated virtual filesystem and immediately run a task.
 
+By default the call returns when the agent has finished. A long task can
+outlast an MCP client's tool timeout (about a minute in most clients), so for
+anything non-trivial pass `background: true`: the call returns the `agent_id`
+at once and [`agent_result`](#agent_result) reports progress and the outcome.
+
 **Parameters:**
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `name` | string | yes | Name for the agent. |
-| `task` | string | yes | Task description for the agent to execute. |
+| `name` | string | yes, unless resuming | Name for the agent. |
+| `task` | string | yes, unless resuming | Task description for the agent to execute. |
 | `config` | object | no | Agent configuration (model, temperature, etc.). Default: `{}`. |
+| `background` | boolean | no | Return immediately with `agent_id`; follow with `agent_result`. Default: `false`. |
+| `resume_agent_id` | string | no | Continue this interrupted or failed agent from its last saved step, instead of starting a new one. |
 
-**Returns:** JSON with `agent_id` and `result`.
+**Returns:** JSON with `agent_id` and `result` (blocking), or `agent_id`,
+`status: "running"` and the `agent_result` call to make next (background).
+
+**Resuming.** The runner saves the conversation after every completed step. If
+the server stops mid-run, the agent is left marked `running` with nothing
+running it; `agent_result` reports that as `interrupted: true`, and
+`agent_spawn` with `resume_agent_id` carries on from the last saved step (a
+step that was cut off midway is redone). A `failed` run can be retried the
+same way. A `completed` or `killed` agent cannot be resumed.
 
 **Example:**
 ```json
@@ -210,6 +252,41 @@ Spawn a new agent with an isolated virtual filesystem and immediately run a task
 {
   "agent_id": "01HXY...",
   "result": "I've written 12 unit tests covering..."
+}
+```
+
+---
+
+### agent_result
+
+Status and outcome of a run started with `agent_spawn`.
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `agent_id` | string | yes | The `agent_id` returned by `agent_spawn`. |
+| `wait_seconds` | number | no | Wait up to this long for the run to finish (capped at 45). Default: `0` (answer immediately). |
+
+**Returns:** JSON with `agent_id`, `name`, `status`, `done`, `iteration`, and:
+`result` when completed (large results are shortened, with the full text in the
+agent's `/result.txt`), `error` when failed, `interrupted: true` when the run
+stopped without finishing, and `next` — the call to make next.
+
+**Example:**
+```json
+{"agent_id": "01HXY...", "wait_seconds": 30}
+```
+
+**Response (still running):**
+```json
+{
+  "agent_id": "01HXY...",
+  "name": "test-writer",
+  "status": "running",
+  "done": false,
+  "iteration": 4,
+  "next": "agent_result(agent_id='01HXY...', wait_seconds=30)"
 }
 ```
 

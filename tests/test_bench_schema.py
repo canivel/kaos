@@ -10,7 +10,7 @@ import sqlite3
 
 import pytest
 
-from kaos.bench.schema import bench_id, init_bench_db, open_bench
+from kaos.bench.schema import bench_id, open_bench
 
 
 @pytest.fixture

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 from pathlib import PurePosixPath
@@ -274,9 +275,25 @@ class Kaos:
 
     @staticmethod
     def _normalize_path(path: str) -> str:
-        """Normalize a path to a canonical POSIX form."""
-        p = PurePosixPath("/" + path.strip("/"))
-        return str(p)
+        """Normalize a path to a canonical POSIX form, rooted at ``/``.
+
+        ``.`` and empty segments are dropped and ``..`` is resolved, so
+        ``/a/../b`` and ``/b`` are the same file. A path that would climb
+        above the agent's root is refused rather than clamped.
+        """
+        parts: list[str] = []
+        for part in str(path).split("/"):
+            if part in ("", "."):
+                continue
+            if part == "..":
+                if not parts:
+                    raise ValueError(
+                        f"Path escapes the agent's root: {path!r} "
+                        "(paths are relative to '/')")
+                parts.pop()
+                continue
+            parts.append(part)
+        return "/" + "/".join(parts)
 
     def read(self, agent_id: str, path: str) -> bytes:
         """Read a file from an agent's virtual filesystem."""
@@ -366,16 +383,19 @@ class Kaos:
         """List files and directories at a path."""
         path = self._normalize_path(path)
         prefix = path.rstrip("/") + "/"
-        if path == "/":
-            prefix = "/"
 
+        # Direct children only. A byte-range on the prefix (not LIKE): LIKE
+        # treats `_` and `%` in a directory name as wildcards and ignores
+        # ASCII case, so `ls /a_b` used to list `/axb` too. '0' is the byte
+        # after '/', which makes [prefix, prefix[:-1] + '0') exactly "starts
+        # with prefix" — and the range can use the (agent_id, path) index.
         rows = self.conn.execute(
             "SELECT path, is_dir, size, modified_at, version FROM files "
             "WHERE agent_id = ? AND deleted = 0 "
-            "AND path LIKE ? AND path != ? "
-            "AND path NOT LIKE ? "
+            "AND path > ? AND path < ? "
+            "AND instr(substr(path, ?), '/') = 0 "
             "ORDER BY path",
-            (agent_id, prefix + "%", path, prefix + "%/%"),
+            (agent_id, prefix, prefix[:-1] + "0", len(prefix) + 1),
         ).fetchall()
 
         return [
@@ -733,10 +753,23 @@ class Kaos:
         """Full-text search across file contents.
 
         Searches all non-deleted files (optionally scoped to one agent).
-        Returns matches with path, agent_id, and matching line.
+        Returns matches with path, agent_id, and matching line. Use
+        ``search_detailed`` to also learn whether the result was cut at
+        ``limit``.
         """
-        results = []
-        query_lower = query.lower()
+        return self.search_detailed(query, agent_id=agent_id, limit=limit)["results"]
+
+    def search_detailed(self, query: str, agent_id: str | None = None,
+                        limit: int = 50) -> dict:
+        """Case-insensitive substring search over every live file.
+
+        Returns ``{"results", "truncated", "files_scanned", "files_total"}``.
+        ``truncated`` is True when more matches exist than ``limit`` allowed —
+        there is no cap on how many files are looked at. Each distinct blob is
+        decompressed and scanned once, however many files share it.
+        """
+        results: list[dict] = []
+        needle = query.lower()
 
         sql = (
             "SELECT agent_id, path, content_hash FROM files "
@@ -746,25 +779,181 @@ class Kaos:
         if agent_id:
             sql += " AND agent_id = ?"
             params.append(agent_id)
-        sql += " ORDER BY path LIMIT 500"
+        sql += " ORDER BY path, agent_id"
 
         rows = self.conn.execute(sql, params).fetchall()
+        # content_hash -> [(line_no, text)], so shared blobs are scanned once
+        hits_by_blob: dict[str, list[tuple[int, str]]] = {}
+        truncated = False
+        scanned = 0
         for aid, path, content_hash in rows:
+            scanned += 1
+            hits = hits_by_blob.get(content_hash)
+            if hits is None:
+                hits = []
+                try:
+                    content = self.blobs.retrieve(content_hash).decode(
+                        "utf-8", errors="replace")
+                except Exception:
+                    content = ""
+                # one whole-blob test first: most files do not match at all
+                if needle in content.lower():
+                    for i, line in enumerate(content.split("\n"), 1):
+                        if needle in line.lower():
+                            hits.append((i, line.strip()[:200]))
+                hits_by_blob[content_hash] = hits
+            for line_no, text in hits:
+                if len(results) >= limit:
+                    truncated = True
+                    break
+                results.append({
+                    "agent_id": aid,
+                    "path": path,
+                    "line": line_no,
+                    "content": text,
+                })
+            if truncated:
+                break
+        return {
+            "results": results,
+            "truncated": truncated,
+            "files_scanned": scanned,
+            "files_total": len(rows),
+        }
+
+    # ── Garbage collection ───────────────────────────────────────────
+
+    def gc(self, apply: bool = False, prune_history: bool = False,
+           vacuum: bool = True) -> dict:
+        """Reclaim blobs that nothing refers to any more.
+
+        A blob is kept while any file row (live or an old version) or any
+        checkpoint manifest names its hash. ``prune_history=True`` first
+        drops old file versions that no checkpoint needs, which is what
+        frees space in a database where files were overwritten many times —
+        at the cost of ``file_history`` for those versions.
+
+        ``apply=False`` (the default) changes nothing and reports what would
+        be freed. With ``apply=True`` the rows are deleted in one transaction
+        and the file is then VACUUMed so the space returns to the disk.
+        """
+        conn = self.conn
+        if conn.in_transaction:
+            conn.commit()
+        bad = conn.execute(
+            "SELECT COUNT(*) FROM checkpoints WHERE NOT json_valid(file_manifest)"
+        ).fetchone()[0]
+        if bad:
+            raise ValueError(
+                f"{bad} checkpoint(s) have an unreadable file list, so it is not "
+                "safe to decide which blobs are unused. Nothing was removed.")
+
+        def db_bytes() -> int:
             try:
-                content = self.blobs.retrieve(content_hash).decode("utf-8", errors="replace")
-                for i, line in enumerate(content.split("\n"), 1):
-                    if query_lower in line.lower():
-                        results.append({
-                            "agent_id": aid,
-                            "path": path,
-                            "line": i,
-                            "content": line.strip()[:200],
-                        })
-                        if len(results) >= limit:
-                            return results
-            except Exception:
-                continue
-        return results
+                return os.path.getsize(self.db_path)
+            except OSError:
+                return 0
+
+        report: dict = {
+            "applied": False, "prune_history": prune_history,
+            "db_bytes_before": db_bytes(), "vacuumed": False,
+        }
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.execute("DROP TABLE IF EXISTS temp._gc_keep")
+            conn.execute("CREATE TEMP TABLE _gc_keep (h TEXT PRIMARY KEY)")
+            conn.execute(
+                "INSERT OR IGNORE INTO _gc_keep "
+                "SELECT json_extract(j.value, '$.content_hash') "
+                "FROM checkpoints c, json_each(c.file_manifest) j "
+                "WHERE json_extract(j.value, '$.content_hash') IS NOT NULL")
+            # old versions no checkpoint needs
+            prunable = (
+                "deleted = 1 AND is_dir = 0 AND NOT EXISTS ("
+                "  SELECT 1 FROM checkpoints c, json_each(c.file_manifest) j "
+                "  WHERE c.agent_id = files.agent_id "
+                "  AND json_extract(j.value, '$.path') = files.path "
+                "  AND json_extract(j.value, '$.version') = files.version)")
+            report["history_rows"] = conn.execute(
+                f"SELECT COUNT(*) FROM files WHERE {prunable}").fetchone()[0]
+            if prune_history:
+                conn.execute(
+                    "INSERT OR IGNORE INTO _gc_keep SELECT content_hash FROM files "
+                    f"WHERE content_hash IS NOT NULL AND NOT ({prunable})")
+            else:
+                conn.execute(
+                    "INSERT OR IGNORE INTO _gc_keep SELECT content_hash FROM files "
+                    "WHERE content_hash IS NOT NULL")
+            unused = ("content_hash NOT IN (SELECT h FROM _gc_keep)")
+            total = conn.execute(
+                "SELECT COUNT(*), COALESCE(SUM(LENGTH(content)), 0) FROM blobs"
+            ).fetchone()
+            free = conn.execute(
+                "SELECT COUNT(*), COALESCE(SUM(LENGTH(content)), 0) FROM blobs "
+                f"WHERE {unused}").fetchone()
+            report.update({
+                "blobs_total": total[0], "blob_bytes_total": total[1],
+                "blobs_unreferenced": free[0], "blob_bytes_unreferenced": free[1],
+                "history_rows_pruned": 0,
+            })
+            if apply:
+                if prune_history:
+                    report["history_rows_pruned"] = conn.execute(
+                        f"DELETE FROM files WHERE {prunable}").rowcount
+                conn.execute(f"DELETE FROM blobs WHERE {unused}")
+                report["applied"] = True
+            conn.execute("DROP TABLE temp._gc_keep")
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+
+        if apply and vacuum:
+            try:
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                conn.execute("VACUUM")
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                report["vacuumed"] = True
+            except sqlite3.OperationalError as exc:
+                # another process has the database open; the rows are gone
+                # and the pages will be reused, the file just did not shrink
+                report["vacuum_error"] = str(exc)
+        report["db_bytes_after"] = db_bytes()
+        return report
+
+    # ── Agent lookup ─────────────────────────────────────────────────
+
+    def resolve_agent(self, ref: str) -> str:
+        """Turn what a person typed into an agent_id.
+
+        Accepts a full id, a unique id prefix (4+ characters), or an agent
+        name (the newest agent with that name). Raises ValueError with a
+        next step when nothing — or more than one id prefix — matches.
+        """
+        ref = (ref or "").strip()
+        row = self.conn.execute(
+            "SELECT agent_id FROM agents WHERE agent_id = ?", (ref,)
+        ).fetchone()
+        if row:
+            return row[0]
+        row = self.conn.execute(
+            "SELECT agent_id FROM agents WHERE name = ? "
+            "ORDER BY created_at DESC, agent_id DESC LIMIT 1", (ref,)
+        ).fetchone()
+        if row:
+            return row[0]
+        if len(ref) >= 4:
+            rows = self.conn.execute(
+                "SELECT agent_id FROM agents WHERE substr(agent_id, 1, ?) = ? LIMIT 3",
+                (len(ref), ref),
+            ).fetchall()
+            if len(rows) == 1:
+                return rows[0][0]
+            if len(rows) > 1:
+                raise ValueError(
+                    f"'{ref}' matches more than one agent — use more of the id "
+                    "(see: kaos ls)")
+        raise ValueError(f"Agent not found: {ref} — list agents with: kaos ls")
 
     # ── Internal Helpers ─────────────────────────────────────────────
 

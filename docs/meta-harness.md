@@ -234,6 +234,22 @@ The paper's reference implementation uses a flat filesystem. KAOS provides:
 
 ---
 
+## How Candidates Are Run
+
+A candidate harness is code a model wrote, so it is never executed inside the
+search process. Each candidate is loaded in a child Python process
+(`kaos/metaharness/isolated.py`), given one problem at a time, and killed if a
+problem exceeds the per-problem timeout — the next problem gets a fresh
+process. A candidate that hangs, calls `sys.exit`, or crashes the interpreter
+costs one failed problem, not the search. `llm(...)` calls are answered by the
+search process, which holds the router and its providers.
+
+This is process isolation with an enforced timeout, **not a security sandbox**:
+the child runs as the same user with the same file and network access.
+Problem inputs and results cross the process boundary as JSON;
+`HarnessEvaluator(..., isolation="inprocess")` restores the old in-process
+behaviour for benchmarks whose inputs are not JSON-serialisable.
+
 ## Proposer Tools
 
 The proposer agent has access to four archive tools for reading the search history:
@@ -313,7 +329,7 @@ print(result.summary())
 
 ### MCP Tool
 
-The `mh_resume` tool is available via the MCP server (58 tools total):
+The `mh_resume` tool is available via the MCP server (59 tools total):
 
 ```json
 {

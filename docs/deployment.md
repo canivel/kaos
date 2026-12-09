@@ -26,7 +26,7 @@
 | Python | 3.11 | 3.12+ |
 | uv | 0.4+ | latest |
 | SQLite | 3.35+ (WAL2 support) | system default |
-| OS | Linux, macOS, Windows | Linux (for Tier 2 isolation) |
+| OS | Linux, macOS, Windows | Linux or macOS (OS sandbox for agent-run commands) |
 
 ### Optional (for LLM agent execution)
 
@@ -35,7 +35,6 @@
 | NVIDIA GPU(s) | Running local vLLM inference |
 | CUDA 12.1+ | vLLM GPU backend |
 | vLLM 0.4+ | Local model serving |
-| fusepy | Tier 2 FUSE isolation (Linux only) |
 | uvicorn + starlette | SSE transport for MCP server |
 
 ### Install uv
@@ -72,14 +71,6 @@ uv sync --extra dev
 ```
 
 This adds pytest, pytest-asyncio, pytest-cov, and ruff.
-
-### Install with FUSE support (Linux only)
-
-```bash
-uv sync --extra fuse
-```
-
-This adds the `fusepy` package for Tier 2 FUSE-based isolation.
 
 ### Verify installation
 
@@ -219,17 +210,11 @@ database:
   path: ./kaos.db              # Path to the SQLite database file
   wal_mode: true                # Enable WAL mode (recommended for concurrency)
   busy_timeout_ms: 5000         # How long to wait on lock contention (ms)
-  max_blob_size_mb: 100         # Maximum size for a single blob
   compression: zstd             # Blob compression: "zstd" or "none"
-  gc_interval_minutes: 30       # How often to garbage-collect orphaned blobs
 
 # ── Isolation Settings ───────────────────────────────────────
 isolation:
-  mode: logical                 # "logical" (default), "fuse", or "namespace"
-  fuse_mount_base: /tmp/kaos # Base directory for FUSE mounts (Linux only)
-  cgroups:
-    enabled: false              # Enable cgroups v2 resource limits
-    memory_limit_mb: 4096       # Per-agent memory limit
+  mode: logical                 # the only mode: SQL-scoped per-agent filesystems
     cpu_shares: 1024            # CPU scheduling weight
 
 # ── Model Endpoints ──────────────────────────────────────────
@@ -290,8 +275,7 @@ logging:
 
 **Isolation mode** (`isolation.mode`):
 - `logical` (default): SQL-scoped isolation. Zero overhead. Works on all platforms.
-- `fuse`: FUSE-mounted VFS per agent. Requires Linux + fusepy. Use when agents need to run arbitrary processes that expect a real filesystem.
-- `namespace`: Full Linux namespace isolation with optional cgroups. Requires Linux + root. Use for untrusted agent workloads.
+- There is no FUSE or namespace mode (older docs described one; it was never implemented). To confine the commands an agent runs, KAOS uses the OS sandbox described in [harness.md](harness.md).
 
 **Classifier model** (`router.classifier_model`):
 - Set this to your smallest/fastest model. Classification uses a short prompt with `max_tokens=10`, so even a 7B model is fast and accurate.
@@ -517,24 +501,19 @@ PRAGMA temp_store=MEMORY;        -- In-memory temp tables
 
 ### Garbage collection
 
-Orphaned blobs accumulate when files are overwritten or deleted. Run garbage collection periodically:
-
-```python
-from kaos import Kaos
-
-afs = Kaos("kaos.db")
-removed = afs.blobs.gc()
-print(f"Removed {removed} orphaned blobs")
-afs.close()
-```
-
-Or via SQL:
+File contents are stored once per distinct content. Contents that no file
+version and no checkpoint refers to any more (for example after an agent was
+replaced by `kaos import --replace`) are reclaimed with `kaos gc`:
 
 ```bash
-kaos query "SELECT COUNT(*) as orphaned FROM blobs WHERE ref_count <= 0"
+kaos gc                           # dry run: what would be freed, nothing changes
+kaos gc --apply                   # delete unused contents, then VACUUM the file
+kaos gc --apply --prune-history   # also drop old file versions no checkpoint needs
 ```
 
-The `gc_interval_minutes` configuration controls automatic GC scheduling (planned for future implementation).
+Overwriting or deleting a file keeps the old version as history, so those
+contents are only freed with `--prune-history`. Anything a checkpoint needs
+is always kept. There is no automatic or scheduled GC.
 
 ---
 
@@ -569,17 +548,6 @@ The `gc_interval_minutes` configuration controls automatic GC scheduling (planne
 3. If using Docker, ensure service names resolve correctly (use `http://vllm-7b:8000/v1` not `localhost`).
 4. Check vLLM logs for GPU memory errors or model loading failures.
 
-### FUSE mount fails
-
-**Cause:** FUSE isolation requires Linux and the fusepy package.
-
-**Solutions:**
-1. Verify you are on Linux: `uname -s`
-2. Install fusepy: `uv sync --extra fuse`
-3. Ensure FUSE kernel module is loaded: `lsmod | grep fuse`
-4. Check mount permissions -- may require `user_allow_other` in `/etc/fuse.conf`.
-5. On non-Linux platforms, use `isolation.mode: logical`.
-
 ### "Only SELECT queries are allowed via query()"
 
 **Cause:** The `query()` method and `agent_query` MCP tool only allow read-only SQL.
@@ -602,7 +570,7 @@ The `gc_interval_minutes` configuration controls automatic GC scheduling (planne
 
 **Solutions:**
 1. Reduce `ccr.max_parallel_agents`.
-2. Run blob garbage collection: `afs.blobs.gc()`
+2. Run blob garbage collection: `kaos gc --apply` (add `--prune-history` to drop old file versions)
 3. Export completed agents to separate databases: `kaos export <agent_id> -o archive.db`
 4. Increase SQLite page cache with `PRAGMA cache_size` for read performance, but this increases memory.
 
