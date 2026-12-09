@@ -29,9 +29,51 @@ DEFAULT_DB = os.environ.get("KAOS_DB", "./kaos.db")
 DEFAULT_CONFIG = os.environ.get("KAOS_CONFIG", "./kaos.yaml")
 
 
-def _get_afs(db: str) -> Kaos:
-    """Get or create an Kaos instance."""
+def _no_db_message(db: str) -> str:
+    init_cmd = "kaos init" if db == DEFAULT_DB else f"kaos init --db {db}"
+    return f"No KAOS database at {db} — create one with: {init_cmd}"
+
+
+def _require_db(db: str) -> None:
+    """Stop with a one-line hint when ``db`` does not exist yet.
+
+    Commands that only look at things must not leave an empty database
+    behind just because they were run in the wrong directory."""
+    if db == ":memory:" or Path(db).exists():
+        return
+    ctx = click.get_current_context(silent=True)
+    msg = _no_db_message(db)
+    if ctx is not None and ctx.obj and ctx.obj.get("json"):
+        click.echo(json.dumps({"error": msg}))
+    else:
+        click.echo(msg, err=True)
+    raise SystemExit(1)
+
+
+def _get_afs(db: str, create: bool = True) -> Kaos:
+    """Open the database. ``create=False`` (read-only commands) refuses to
+    create a missing one and says how to make it instead."""
+    if not create:
+        _require_db(db)
     return Kaos(db_path=db)
+
+
+def _fail(ctx, msg: str) -> None:
+    """One line saying what happened and what to do next, then exit 1."""
+    if ctx is not None and ctx.obj and ctx.obj.get("json"):
+        click.echo(json.dumps({"error": msg}))
+    else:
+        click.echo(f"Error: {msg}", err=True)
+    raise SystemExit(1)
+
+
+def _resolve_agent(ctx, afs: Kaos, ref: str) -> str:
+    """Agent id from an id, a unique id prefix, or a name — or exit 1."""
+    try:
+        return afs.resolve_agent(ref)
+    except ValueError as e:
+        afs.close()
+        _fail(ctx, str(e))
 
 
 def _json_out(ctx, data):
@@ -413,6 +455,8 @@ def experiment_list(ctx, name: str | None, family: str | None,
     """List recent experiments, newest first."""
     from kaos.experiments import ExperimentStore
 
+    _require_db(db)
+
     with ExperimentStore(db) as store:
         rows = store.list(name=name, family=family,
                           verdict_prefix=verdict_prefix, limit=limit)
@@ -450,6 +494,8 @@ def experiment_show(ctx, exp_id: int, db: str):
 
     from kaos.experiments import ExperimentStore
 
+    _require_db(db)
+
     with ExperimentStore(db) as store:
         exp = store.get(exp_id)
     if exp is None:
@@ -473,6 +519,8 @@ def experiment_compare(ctx, a_id: int, b_id: int, db: str):
     """Diff two experiment rows by field. Useful for 'what changed
     since the last run?'."""
     from kaos.experiments import ExperimentStore
+
+    _require_db(db)
 
     with ExperimentStore(db) as store:
         try:
@@ -626,7 +674,7 @@ def parallel(db: str, config_file: str, task: tuple):
 @click.pass_context
 def list_agents(ctx, db: str, status: str):
     """List all agents."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     agents = afs.list_agents(status_filter=status)
 
     if _json_out(ctx, agents):
@@ -669,7 +717,7 @@ def list_agents(ctx, db: str, status: str):
 @click.pass_context
 def query(ctx, sql: str, db: str):
     """Run a read-only SQL query against the agent database."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         results = afs.query(sql)
         if _json_out(ctx, results):
@@ -700,7 +748,7 @@ def query(ctx, sql: str, db: str):
 @click.pass_context
 def checkpoint(ctx, agent_id: str, label: str, db: str):
     """Create a checkpoint for an agent."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         cp_id = afs.checkpoint(agent_id, label=label)
         if _json_out(ctx, {"checkpoint_id": cp_id, "agent_id": agent_id, "label": label}):
@@ -721,7 +769,7 @@ def checkpoint(ctx, agent_id: str, label: str, db: str):
 @click.option("--db", default=DEFAULT_DB, help="Database file path")
 def restore(agent_id: str, checkpoint_id: str, db: str):
     """Restore an agent to a previous checkpoint."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         afs.restore(agent_id, checkpoint_id)
         console.print(f"[green]Agent {agent_id} restored to checkpoint {checkpoint_id}[/green]")
@@ -740,7 +788,7 @@ def diff(agent_id: str, from_cp: str, to_cp: str, db: str):
     """Compare two checkpoints of an agent."""
     from kaos.cli.diff import render_diff
 
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         result = afs.diff_checkpoints(agent_id, from_cp, to_cp)
         render_diff(result, console)
@@ -756,7 +804,7 @@ def diff(agent_id: str, from_cp: str, to_cp: str, db: str):
 @click.pass_context
 def checkpoints(ctx, agent_id: str, db: str):
     """List all checkpoints for an agent."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     cps = afs.list_checkpoints(agent_id)
 
     if _json_out(ctx, cps):
@@ -786,82 +834,82 @@ def checkpoints(ctx, agent_id: str, db: str):
 
 
 @cli.command("export")
-@click.argument("agent_id")
+@click.argument("agent")
 @click.option("-o", "--output", required=True, help="Output file path")
 @click.option("--db", default=DEFAULT_DB, help="Database file path")
-def export_agent(agent_id: str, output: str, db: str):
-    """Export an agent to a standalone database file."""
-    import shutil
-    import sqlite3
+@click.option("--force", is_flag=True, default=False,
+              help="Overwrite the output file if it exists")
+@click.pass_context
+def export_agent(ctx, agent: str, output: str, db: str, force: bool):
+    """Export one agent (id or name) to a standalone database file.
 
-    afs = _get_afs(db)
+    The file holds only that agent: its files, state, tool calls, events and
+    checkpoints. It appears at the output path only once it is complete.
+    """
+    from kaos.transfer import TransferError, export_agents
 
-    # Verify agent exists
-    try:
-        afs.status(agent_id)
-    except ValueError:
-        console.print(f"[red]Agent not found: {agent_id}[/red]")
-        return
-
-    # Create a new database with just this agent's data
-    shutil.copy2(db, output)
-
-    # Remove other agents from the copy
-    export_conn = sqlite3.connect(output)
-    other_agents = export_conn.execute(
-        "SELECT agent_id FROM agents WHERE agent_id != ?", (agent_id,)
-    ).fetchall()
-
-    for (other_id,) in other_agents:
-        for table in ("files", "tool_calls", "state", "events", "checkpoints"):
-            export_conn.execute(f"DELETE FROM {table} WHERE agent_id = ?", (other_id,))
-        export_conn.execute("DELETE FROM agents WHERE agent_id = ?", (other_id,))
-
-    # Clean up orphaned blobs
-    export_conn.execute(
-        "DELETE FROM blobs WHERE content_hash NOT IN (SELECT content_hash FROM files WHERE content_hash IS NOT NULL)"
-    )
-    export_conn.execute("VACUUM")
-    export_conn.commit()
-    export_conn.close()
-
-    console.print(f"[green]Exported agent {agent_id[:12]}... to {output}[/green]")
+    afs = _get_afs(db, create=False)
+    agent_id = _resolve_agent(ctx, afs, agent)
     afs.close()
+    try:
+        report = export_agents(db, [agent_id], output, overwrite=force)
+    except TransferError as e:
+        _fail(ctx, f"Export failed, nothing was written: {e}")
+    if _json_out(ctx, report):
+        return
+    rows = report["rows"]
+    console.print(
+        f"[green]Exported {agent_id[:12]}… to {output}[/green] "
+        f"({rows['files']} file rows, {rows['events']} events, "
+        f"{rows['checkpoints']} checkpoints, {report['bytes']:,} bytes)")
+    console.print(f"[dim]Load it elsewhere with: kaos import {output}[/dim]")
 
 
 @cli.command("import")
 @click.argument("file_path")
 @click.option("--db", default=DEFAULT_DB, help="Database file path")
-@click.option("--merge/--replace", default=True, help="Merge or replace existing data")
-def import_agent(file_path: str, db: str, merge: bool):
-    """Import an agent from a standalone database file."""
-    import sqlite3
+@click.option("--merge/--replace", default=True,
+              help="--merge (default) skips agents already here; "
+                   "--replace overwrites them with the imported copy")
+@click.pass_context
+def import_agent(ctx, file_path: str, db: str, merge: bool):
+    """Import every agent from a KAOS database file (see: kaos export).
+
+    All-or-nothing: either every file, event and checkpoint arrives, or the
+    database is left as it was and the error says what was missing.
+    """
+    from kaos.transfer import TransferError, copy_agents, open_readonly
 
     if not Path(file_path).exists():
-        console.print(f"[red]File not found: {file_path}[/red]")
-        return
-
-    afs = _get_afs(db)
-    source = sqlite3.connect(file_path)
-
-    agents = source.execute("SELECT agent_id, name FROM agents").fetchall()
-    for agent_id, name in agents:
-        console.print(f"[cyan]Importing agent:[/cyan] {agent_id[:12]}... ({name})")
-
-    # Attach source database
-    afs.conn.execute(f"ATTACH DATABASE '{file_path}' AS import_db")
-
+        _fail(ctx, f"File not found: {file_path}")
+    if Path(file_path).resolve() == Path(db).resolve():
+        _fail(ctx, "That file is the database you are importing into")
     try:
-        for table in ("agents", "blobs", "files", "tool_calls", "state", "events", "checkpoints"):
-            afs.conn.execute(f"INSERT OR IGNORE INTO {table} SELECT * FROM import_db.{table}")
-        afs.conn.commit()
-        console.print(f"[green]Import complete — {len(agents)} agent(s) imported[/green]")
-    except Exception as e:
-        console.print(f"[red]Import failed: {e}[/red]")
-    finally:
-        afs.conn.execute("DETACH DATABASE import_db")
+        source = open_readonly(file_path)
+    except TransferError as e:
+        _fail(ctx, str(e))
+    afs = _get_afs(db)
+    try:
+        report = copy_agents(source, afs.conn, replace=not merge)
+    except (TransferError, sqlite3.Error) as e:
         source.close()
         afs.close()
+        _fail(ctx, f"Import failed, nothing was changed: {e}")
+    source.close()
+    afs.close()
+
+    if _json_out(ctx, report):
+        return
+    for a in report["imported"]:
+        console.print(f"[cyan]Imported agent:[/cyan] {a['agent_id'][:12]}… ({a['name']})")
+    for a in report["skipped"]:
+        console.print(f"[yellow]Skipped (already here):[/yellow] "
+                      f"{a['agent_id'][:12]}… ({a['name']}) — use --replace to overwrite")
+    rows = report["rows"]
+    console.print(
+        f"[green]Import complete — {len(report['imported'])} agent(s), "
+        f"{rows['files']} file rows, {rows['events']} events, "
+        f"{rows['checkpoints']} checkpoints[/green]")
 
 
 @cli.command()
@@ -968,7 +1016,7 @@ def dashboard(db: str):
     """Launch the TUI dashboard for real-time agent monitoring."""
     from kaos.cli.dashboard import KaosDashboard
 
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     app = KaosDashboard(afs)
     app.run()
     afs.close()
@@ -1165,7 +1213,7 @@ def demo(port: int, host: str, no_browser: bool, print_only: bool):
 @click.pass_context
 def kill(ctx, agent_id: str, db: str):
     """Kill a running agent."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         afs.kill(agent_id)
         if _json_out(ctx, {"agent_id": agent_id, "status": "killed"}):
@@ -1184,7 +1232,7 @@ def kill(ctx, agent_id: str, db: str):
 @click.pass_context
 def status(ctx, agent_id: str, db: str):
     """Get detailed status of an agent."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         info = afs.status(agent_id)
         if _json_out(ctx, info):
@@ -1204,7 +1252,8 @@ def status(ctx, agent_id: str, db: str):
 @click.pass_context
 def read_file(ctx, agent_id: str, path: str, db: str):
     """Read a file from an agent's virtual filesystem."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
+    agent_id = _resolve_agent(ctx, afs, agent_id)
     try:
         content = afs.read(agent_id, path)
         text = content.decode("utf-8", errors="replace")
@@ -1229,7 +1278,7 @@ def read_file(ctx, agent_id: str, path: str, db: str):
 @click.pass_context
 def logs(ctx, agent_id: str, db: str, tail: int):
     """View an agent's conversation history and event log."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         # Try conversation first
         conversation = afs.get_state_or(agent_id, "conversation")
@@ -1279,7 +1328,7 @@ def logs(ctx, agent_id: str, db: str, tail: int):
 @click.pass_context
 def build_index(ctx, agent_id: str, db: str):
     """Build an /index.md for an agent's VFS."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         content = afs.build_index(agent_id)
         if ctx.obj.get("json"):
@@ -1300,14 +1349,22 @@ def build_index(ctx, agent_id: str, db: str):
 @click.option("--limit", "-n", default=50, help="Max results")
 @click.pass_context
 def search_files(ctx, query_text: str, agent: str, db: str, limit: int):
-    """Full-text search across agent VFS file contents."""
-    afs = _get_afs(db)
+    """Search the text of every agent's files (case-insensitive)."""
+    afs = _get_afs(db, create=False)
     try:
-        results = afs.search(query_text, agent_id=agent, limit=limit)
-        if _json_out(ctx, results):
+        if agent:
+            agent = _resolve_agent(ctx, afs, agent)
+        found = afs.search_detailed(query_text, agent_id=agent, limit=limit)
+        results = found["results"]
+        more = (f"Showing the first {len(results)} matches — there are more. "
+                f"Raise the limit with: -n {limit * 4}")
+        if ctx.obj.get("json"):
+            click.echo(json.dumps(results, indent=2, default=str))
+            if found["truncated"]:
+                click.echo(more, err=True)
             return
         if not results:
-            console.print("[dim]No matches[/dim]")
+            console.print(f"[dim]No matches in {found['files_total']} file(s)[/dim]")
             return
         from rich.table import Table as _T
         table = _T(title=f"Search: {query_text}")
@@ -1318,6 +1375,8 @@ def search_files(ctx, query_text: str, agent: str, db: str, limit: int):
         for r in results:
             table.add_row(r["agent_id"][:12] + "...", r["path"], str(r["line"]), r["content"][:60])
         console.print(table)
+        if found["truncated"]:
+            console.print(f"[yellow]{more}[/yellow]")
     finally:
         afs.close()
 
@@ -1645,7 +1704,7 @@ def mh_stats(ctx, search_agent_id: str, db: str):
     from kaos import Kaos
     from kaos.metaharness.stats import compute_search_stats
 
-    afs = Kaos(db_path=db)
+    afs = _get_afs(db, create=False)
     try:
         stats = compute_search_stats(afs, search_agent_id)
     finally:
@@ -1798,7 +1857,7 @@ def mh_search(ctx, benchmark, iterations, candidates, seed, proposer_model,
 @click.pass_context
 def mh_frontier(ctx, search_agent_id, db):
     """Show the Pareto frontier of a meta-harness search."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         data = afs.read(search_agent_id, "/pareto/frontier.json")
         frontier = json.loads(data)
@@ -1836,7 +1895,7 @@ def mh_frontier(ctx, search_agent_id, db):
 @click.option("--db", default=DEFAULT_DB, help="Database file path")
 def mh_inspect(search_agent_id, harness_id, db):
     """Inspect a specific harness — source, scores, and trace summary."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         base = f"/harnesses/{harness_id}"
 
@@ -1885,7 +1944,7 @@ def mh_inspect(search_agent_id, harness_id, db):
 @click.pass_context
 def mh_status(ctx, search_agent_id, db):
     """Show the status of a meta-harness search."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         info = afs.status(search_agent_id)
         iteration = afs.get_state_or(search_agent_id, "current_iteration", 0)
@@ -1940,7 +1999,7 @@ def mh_resume(search_agent_id, benchmark, db, config_file):
     import kaos.metaharness.benchmarks.paper_datasets  # noqa: F401
     from kaos.router.gepa import GEPARouter
 
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
 
     if not Path(config_file).exists():
         console.print(f"[red]Config file not found:[/red] {config_file}")
@@ -1965,7 +2024,7 @@ def mh_resume(search_agent_id, benchmark, db, config_file):
 @click.pass_context
 def mh_lint(ctx, search_agent_id, db):
     """Health-check a search archive for issues."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         info = afs.status(search_agent_id)
         harness_dirs = afs.ls(search_agent_id, "/harnesses")
@@ -2050,7 +2109,7 @@ def mh_lint(ctx, search_agent_id, db):
 @click.pass_context
 def mh_knowledge(ctx, db):
     """Show the persistent knowledge base — discoveries from all prior searches."""
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         knowledge_id = afs.get_or_create_singleton("kaos-knowledge")
         files = afs.ls(knowledge_id, "/discoveries") if afs.exists(knowledge_id, "/discoveries") else []
@@ -2220,7 +2279,9 @@ def memory_search(ctx, query: str, limit: int, mem_type: str, agent: str,
     """Full-text search across shared memory (FTS5 + porter stemming,
     optionally plasticity-weighted)."""
     from kaos.memory import MemoryStore
-    afs = _get_afs(db)
+    if fmt == "inject" and not Path(db).exists():
+        return  # nothing to recall yet; hooks must stay silent
+    afs = _get_afs(db, create=False)
     try:
         mem = MemoryStore(afs.conn)
         try:
@@ -2273,7 +2334,7 @@ def memory_search(ctx, query: str, limit: int, mem_type: str, agent: str,
 def memory_ls(ctx, agent: str, mem_type: str, limit: int, db: str):
     """List memory entries (most recent first)."""
     from kaos.memory import MemoryStore
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         mem = MemoryStore(afs.conn)
         entries = mem.list(agent_id=agent, type=mem_type, limit=limit)
@@ -2310,7 +2371,7 @@ def shared_log_group():
 def log_tail(ctx, count: int, log_type: str, agent: str, db: str):
     """Show the last N entries from the shared coordination log."""
     from kaos.shared_log import SharedLog
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         log = SharedLog(afs.conn)
         if log_type or agent:
@@ -2344,7 +2405,7 @@ def log_tail(ctx, count: int, log_type: str, agent: str, db: str):
 def log_ls(ctx, db: str):
     """Show shared log statistics."""
     from kaos.shared_log import SharedLog
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         log = SharedLog(afs.conn)
         stats = log.stats()
@@ -2408,7 +2469,7 @@ def skills_search(ctx, query: str, limit: int, tag: str, rank: str, db: str):
     """Full-text search across the skill library (FTS5 + BM25, optionally
     plasticity-weighted)."""
     from kaos.skills import SkillStore
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         sk = SkillStore(afs.conn)
         hits = sk.search(query=query, limit=limit, tag=tag, rank=rank)
@@ -2444,7 +2505,7 @@ def skills_search(ctx, query: str, limit: int, tag: str, rank: str, db: str):
 def skills_ls(ctx, tag: str, agent: str, order: str, limit: int, db: str):
     """List skills in the library (most recent first)."""
     from kaos.skills import SkillStore
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         sk = SkillStore(afs.conn)
         skills = sk.list(tag=tag, source_agent_id=agent, order_by=order, limit=limit)
@@ -2673,7 +2734,7 @@ def dream_runs(ctx, db: str, limit: int):
         console.print(f"[red]Database not found: {db}[/red]")
         ctx.exit(1)
         return
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         runs = list_runs(afs.conn, limit=limit)
     finally:
@@ -2707,7 +2768,7 @@ def dream_related(ctx, kind: str, identifier: str, db: str, limit: int):
         console.print(f"[red]Database not found: {db}[/red]")
         ctx.exit(1)
         return
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         ent_id = _resolve_identifier(afs.conn, kind, identifier)
         if ent_id is None:
@@ -3115,7 +3176,7 @@ def dream_failures(ctx, db: str, min_count: int, taxonomy_class: str | None):
         console.print(f"[red]Database not found: {db}[/red]")
         ctx.exit(1)
         return
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         report = run_failures(afs.conn, min_count_for_recurring=min_count)
     finally:
@@ -3123,7 +3184,7 @@ def dream_failures(ctx, db: str, min_count: int, taxonomy_class: str | None):
     # Also fetch category + taxonomy info per fp_id. taxonomy_* columns
     # arrived in v8; fall back gracefully on older databases.
     import sqlite3 as _sq
-    afs2 = _get_afs(db)
+    afs2 = _get_afs(db, create=False)
     try:
         conn = afs2.conn
         conn.row_factory = _sq.Row
@@ -3210,7 +3271,7 @@ def dream_show(ctx, run_id: int, db: str):
         console.print(f"[red]Database not found: {db}[/red]")
         ctx.exit(1)
         return
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         run = get_run(afs.conn, run_id)
     finally:
@@ -3327,7 +3388,7 @@ def isa_mark(ctx, isc_id: int, status: str, taxonomy: str, reason: str,
 def isa_show(ctx, isa_id: int, finalize: bool, db: str):
     """Show an ISA and its criteria."""
     from kaos.ideal_state import IdealStateStore
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         store = IdealStateStore(afs.conn)
         if finalize:
@@ -3366,7 +3427,7 @@ def isa_show(ctx, isa_id: int, finalize: bool, db: str):
 def isa_list(ctx, agent: str, open_only: bool, db: str):
     """List ISAs."""
     from kaos.ideal_state import IdealStateStore
-    afs = _get_afs(db)
+    afs = _get_afs(db, create=False)
     try:
         store = IdealStateStore(afs.conn)
         isas = (store.list_open(agent) if open_only
