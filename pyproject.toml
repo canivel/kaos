@@ -34,6 +34,9 @@ agent-sdk = [
     "claude-agent-sdk>=0.2",
 ]
 ui = [
+    # `kaos chat` and `kaos app` default to the built-in KAOS agent, whose
+    # model providers speak raw httpx: without it the agent has no model
+    "kaos-harness[router]",
     "textual>=0.50",
     # web dashboard (kaos ui / kaos demo) — previously undeclared, worked only
     # via mcp's transitive deps; caught by the v2.0 clean-install test
