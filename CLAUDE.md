@@ -63,6 +63,7 @@ kaos/harness/                → Coding harness (see docs/harness.md, docs/roadm
   models.py                  → zero-config models for the KAOS agent (Claude Code login via claude_code provider, or ANTHROPIC_API_KEY)
   autopilot.py               → the loop by itself: auto-verify, wrap-up, keep-or-revert cycle, background credit
   plasticity.py              → bridge to kaos.skills / kaos.dream (skills → session, outcomes → skills, dream → pending)
+  connectors.py              → connectors: MCP servers for the agent (yours + project .mcp.json with approval), ConnectorHub
   consensus.py               → second opinion / race / converge (tests first, blind judge second)
   harbor_agent.py            → KAOS as a Harbor agent (Terminal-Bench)
 kaos/cli/tui.py              → full-screen chat client for `kaos chat` (Textual)
@@ -94,6 +95,7 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 - A procedure (bank kind `procedure`) is only stored from a session whose outcome is `pass`, and reaches sessions only as a project-scoped skill (`harness-procedure` tag), never through the memory block.
 - Only `autopilot.cycle` adopts or retires bank entries automatically, and only in `auto` mode; `plasticity.dream_proposals` itself never does.
 - A CLI used as a *model* (the `claude_code` provider) must run with no tools of its own (`--tools ""`, `--strict-mcp-config`); otherwise it acts outside KAOS's permissions, journal and sandbox.
+- Connectors (`kaos/harness/connectors.py`, MCP servers): a connector from a project's `.mcp.json` never starts until a person approved that exact definition on this machine (`connectors.approve`, called only from the app or CLI). `Connector.public()` is the only view the UI and CLI show; it never returns an `env` or header value. A `Session` gets connectors only when its caller passes them: benchmark arms, background credit and consensus do not.
 - Agent-authored text is untrusted: the UI sets it with `textContent` only.
 - No benchmark number is claimed until its hash-locked probe has run and the verdict is logged.
 

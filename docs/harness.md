@@ -344,6 +344,50 @@ reject, the three-layer bank with an evidence drawer per entry, consensus
 runs with the judge's reasoning, the probe ledger, and step-by-step replay of
 any session.
 
+## Connectors
+
+A connector is an MCP server the agent can use: a local command or a URL.
+It is how you give the agent your own tools, data and services.
+
+```bash
+kaos connectors                                   # list
+kaos connectors add files -- npx -y @modelcontextprotocol/server-filesystem .
+kaos connectors add tracker --url https://example.com/mcp \
+     -H 'Authorization=Bearer ${TRACKER_TOKEN}'
+kaos connectors test files                        # connect once, list its tools
+kaos connectors off files                         # keep it, stop using it
+kaos connectors remove files
+```
+
+In the app, the same things are on the **Connectors** tab of a conversation.
+
+| Where it is defined | Who it applies to | Needs approval |
+| --- | --- | --- |
+| `~/.kaos/connectors.json` (yours) | every project | no, you added it |
+| `.mcp.json` in the project (the file Claude clients read) | that project | yes, once per machine |
+
+- **Project connectors do nothing until you allow them.** A repository can
+  ship a `.mcp.json`, and it names a command to run on your computer. KAOS
+  shows the command and waits for `kaos connectors approve NAME` or the
+  button in the app. The approval is for that exact definition: if the file
+  changes what runs, KAOS asks again.
+- **Secrets.** Write a value as `${NAME}` and KAOS reads it from your
+  environment when it connects, so it is not saved. Values you do type are
+  stored in `~/.kaos/connectors.json` (readable only by you). The app and
+  `kaos connectors` show the names of secrets, never the values.
+- **How the agent gets them.** The KAOS agent connects itself and sees each
+  tool as `mcp__<connector>__<tool>`. It asks before the first use; "always"
+  covers that one connector. An agent you bring over ACP (Claude Code, Codex,
+  Gemini) is handed the same list and connects by itself.
+- **When they apply.** A conversation uses the connectors that were on when
+  it started. A connector that fails to start is reported in the
+  conversation and skipped.
+- **Not included.** Benchmark runs, background replays and consensus runs
+  start without connectors.
+
+Not built yet: sign-in (OAuth) for remote connectors, a catalogue of
+ready-made connectors, and resources or prompts (only tools are used).
+
 ## When a model call fails
 
 The KAOS agent's model calls go through the router, which now names each

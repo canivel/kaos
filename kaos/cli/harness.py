@@ -13,6 +13,8 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from kaos.harness import connectors as _connectors
+
 console = Console()
 
 
@@ -157,6 +159,9 @@ class StreamPrinter:
             sys.stdout.write(d["text"])
             sys.stdout.flush()
             self._mid_line = not d["text"].endswith("\n")
+        elif ev.type == "connectors":
+            for line in _connectors.status_lines(d["connectors"]):
+                console.print(f"[dim]{escape(line)}[/dim]")
         elif ev.type == "retry":
             from kaos.router.resilience import retry_note
             console.print(f"[dim]{retry_note(d)}[/dim]")
@@ -279,7 +284,7 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
         afs, ws, make_backend(agent, config=config, router=router,
                               sandbox_agent=sandbox_agent, resume_session_id=resume_token),
         permissions=perms, on_event=None if as_json else printer, learning=learn,
-        session_id=resume)
+        session_id=resume, connectors=_connectors.active(ws.root))
     cards: list[dict] = []
     result = None
     try:
@@ -897,6 +902,154 @@ def acp_server(agent, db, no_learn, review, auto_accept, sandbox_agent, config_f
         afs.close()
 
 
+def _pairs(items) -> dict:
+    out = {}
+    for item in items:
+        key, sep, value = item.partition("=")
+        if not sep or not key:
+            raise click.BadParameter(f"expected KEY=VALUE, got '{item}'")
+        out[key] = value
+    return out
+
+
+@click.group("connectors", invoke_without_command=True)
+@click.option("--cwd", default=".", help="Project folder (for its .mcp.json).")
+@click.pass_context
+def connectors_group(ctx, cwd):
+    """MCP servers the agent can use: yours and the project's."""
+    ctx.ensure_object(dict)
+    ctx.obj["root"] = str(Path(cwd).resolve())
+    if ctx.invoked_subcommand is None:
+        ctx.invoke(connectors_ls)
+
+
+@connectors_group.command("ls")
+@click.pass_context
+def connectors_ls(ctx):
+    """List connectors and whether each is in use."""
+    items = [c.public() for c in _connectors.load(ctx.obj["root"])]
+    if ctx.obj.get("json"):
+        click.echo(json.dumps(items))
+        return
+    if not items:
+        console.print("No connectors. Add one with: kaos connectors add NAME -- COMMAND ARGS")
+        return
+    table = Table(box=None)
+    for col in ("name", "state", "from", "runs", "secrets"):
+        table.add_column(col)
+    for c in items:
+        state = "needs approval" if not c["approved"] else "on" if c["enabled"] else "off"
+        runs = c["url"] if c["transport"] == "http" else " ".join([c["command"], *c["args"]])
+        table.add_row(c["name"], state, "you" if c["scope"] == "user" else ".mcp.json",
+                      escape(runs), ", ".join(c["env"] + c["headers"]))
+    console.print(table)
+
+
+@connectors_group.command("add")
+@click.argument("name")
+@click.argument("command", nargs=-1)
+@click.option("--url", default="", help="URL of a remote (HTTP) MCP server.")
+@click.option("--env", "-e", multiple=True, help="KEY=VALUE for a command. ${NAME} reads your environment.")
+@click.option("--header", "-H", multiple=True, help="KEY=VALUE header for a URL. ${NAME} reads your environment.")
+def connectors_add(name, command, url, env, header):
+    """Add one of your connectors.
+
+    \b
+    kaos connectors add files -- npx -y @modelcontextprotocol/server-filesystem .
+    kaos connectors add tracker --url https://example.com/mcp -H 'Authorization=Bearer ${TRACKER_TOKEN}'
+    """
+    try:
+        if url:
+            c = _connectors.Connector(name=name, transport="http", url=url,
+                                      headers=_pairs(header))
+        else:
+            c = _connectors.Connector(name=name, command=command[0] if command else "",
+                                      args=list(command[1:]), env=_pairs(env))
+        _connectors.add(c)
+    except _connectors.ConnectorError as e:
+        raise click.ClickException(str(e))
+    console.print(f"Added [bold]{escape(name)}[/bold]. Check it with: kaos connectors test {escape(name)}")
+
+
+@connectors_group.command("remove")
+@click.argument("name")
+def connectors_remove(name):
+    """Remove one of your connectors."""
+    try:
+        _connectors.remove(name)
+    except _connectors.ConnectorError as e:
+        raise click.ClickException(str(e))
+    console.print(f"Removed {escape(name)}.")
+
+
+def _connector_switch(ctx, name, fn, done):
+    try:
+        fn(name, ctx.obj["root"])
+    except _connectors.ConnectorError as e:
+        raise click.ClickException(str(e))
+    console.print(done)
+
+
+@connectors_group.command("on")
+@click.argument("name")
+@click.pass_context
+def connectors_on(ctx, name):
+    """Turn a connector on."""
+    _connector_switch(ctx, name, lambda n, r: _connectors.set_enabled(n, True, r),
+                      f"{escape(name)} is on for new conversations.")
+
+
+@connectors_group.command("off")
+@click.argument("name")
+@click.pass_context
+def connectors_off(ctx, name):
+    """Turn a connector off without removing it."""
+    _connector_switch(ctx, name, lambda n, r: _connectors.set_enabled(n, False, r),
+                      f"{escape(name)} is off.")
+
+
+@connectors_group.command("approve")
+@click.argument("name")
+@click.option("--revoke", is_flag=True, help="Stop allowing it.")
+@click.pass_context
+def connectors_approve(ctx, name, revoke):
+    """Allow a connector that the project's .mcp.json defines.
+
+    Shows what will run and asks first: the file came with the project.
+    """
+    try:
+        c = _connectors.find(name, ctx.obj["root"])
+        if not revoke:
+            runs = c.url if c.transport == "http" else " ".join([c.command, *c.args])
+            console.print(f"{escape(name)} will run: [bold]{escape(runs)}[/bold]")
+            if not click.confirm("Allow this on your computer?", default=False):
+                return
+        _connectors.approve(name, ctx.obj["root"], not revoke)
+    except _connectors.ConnectorError as e:
+        raise click.ClickException(str(e))
+    console.print(f"{escape(name)} is {'no longer allowed' if revoke else 'allowed'}.")
+
+
+@connectors_group.command("test")
+@click.argument("name")
+@click.pass_context
+def connectors_test(ctx, name):
+    """Connect once and list the tools a connector offers."""
+    try:
+        info = asyncio.run(_connectors.test(_connectors.find(name, ctx.obj["root"])))
+    except _connectors.ConnectorError as e:
+        raise click.ClickException(str(e))
+    if ctx.obj.get("json"):
+        click.echo(json.dumps(info))
+        return
+    if not info["ok"]:
+        raise click.ClickException(f"{name} did not connect: {info['error']}")
+    console.print(f"[bold]{escape(name)}[/bold] works · {len(info['tools'])} tools")
+    for t in info["tool_details"]:
+        console.print(f"  {escape(t['name'])}  [dim]{escape(t['description'][:90])}[/dim]")
+
+
 def register(cli) -> None:
-    for cmd in (up, chat, consensus, lessons, sessions, studio, desk_app, acp_server):
+    for cmd in (up, chat, consensus, lessons, sessions, studio, desk_app, acp_server,
+                connectors_group):
         cli.add_command(cmd)

@@ -167,6 +167,19 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
 .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 10px 9px; font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
 .tabs button.on { color: var(--text); border-bottom-color: var(--lime); }
 .tabs button[data-tab=learning].on { border-bottom-color: var(--violet); }
+.tabs button[data-tab=connectors].on { border-bottom-color: var(--text); }
+.conn { border: 1px solid var(--line2); background: var(--card); border-radius: var(--r); padding: 11px 12px; margin-bottom: 9px; }
+.conn .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.conn .top b { font: 600 13.5px var(--mono); }
+.conn .tag { white-space: nowrap; font: 10.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); border: 1px solid var(--line2); border-radius: 4px; padding: 3px 5px; }
+.conn .tag.on { color: var(--lime); border-color: var(--lime); }
+.conn .tag.warn { color: var(--warn); border-color: var(--warn); }
+.conn .what { font: 12px/1.5 var(--mono); color: var(--dim); margin: 7px 0; word-break: break-all; }
+.conn .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.conn .row .btn, .connform .btn { font: 11.5px var(--mono); padding: 5px 9px; }
+.conn .res { font: 12px/1.5 var(--mono); color: var(--faint); margin-top: 8px; white-space: pre-wrap; }
+.connform input { width: 100%; background: var(--card); border: 1px solid var(--line2); border-radius: var(--r); padding: 7px 9px; margin-bottom: 7px; font: 12.5px var(--mono); outline: none; }
+.connform input:focus { border-color: var(--lime); }
 .tabs .badge { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); margin-left: 6px; vertical-align: 1px; }
 .pane { flex: 1; overflow-y: auto; padding: 14px; font-size: 13.5px; }
 .pane h3 { margin: 18px 0 8px; font: 500 10.5px/1 var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .14em; }
@@ -319,7 +332,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
     <div id="composer" class="hidden"><div class="col"><div class="box"><span class="pr">›</span><textarea id="input" rows="1" placeholder="Message the agent…"></textarea><button class="send" id="sendbtn" title="Send">↵</button></div></div></div>
   </main>
   <aside id="panel">
-    <div class="tabs"><button data-tab="changes" class="on">Changes</button><button data-tab="learning">Learning</button></div>
+    <div class="tabs"><button data-tab="changes" class="on">Changes</button><button data-tab="learning">Learning</button><button data-tab="connectors">Connectors</button></div>
     <div class="pane" id="pane"></div>
   </aside>
   <footer id="bar"></footer>
@@ -630,6 +643,13 @@ function handle(ev) {
     case 'ask_done': { const n = cur.asks.get(d.id); if (n && n.querySelector('.btn')) n.querySelector('.row').replaceChildren(el('span', { class: 'note', text: 'no longer needed' })); break; }
     case 'skills': add(el('div', { class: 'note', text: 'skills shown to the agent: ' + (d.skills || []).map(s => s.name).join(', ') })); break;
     case 'retry': add(el('div', { class: 'note', text: ({ rate_limit: 'the model hit its usage limit', overloaded: 'the model service is overloaded', network: 'the model service could not be reached', cooldown: 'the model is cooling down after a limit' }[d.kind] || 'the model call failed') + ' · retrying in ' + Math.max(1, Math.round(d.wait)) + 's' })); break;
+    case 'connectors': {
+      cur.connectors = d.connectors;
+      const ok = d.connectors.filter(c => c.ok !== false), bad = d.connectors.filter(c => c.ok === false);
+      if (ok.length) add(el('div', { class: 'note', text: 'connectors: ' + ok.map(c => c.name + (c.ok ? ' (' + plural(c.tools.length, 'tool') + ')' : '')).join(', ') }));
+      for (const c of bad) add(el('div', { class: 'note err', text: 'connector ' + c.name + ' did not connect: ' + c.error }));
+      break;
+    }
     case 'memory': add(el('div', { class: 'note', text: 'memory: ' + (d.ranked ? d.lessons + ' of ' + plural(d.total_lessons, 'lesson') + ' chosen for this task' : plural(d.lessons, 'lesson')) + ', ' + (d.facts < d.total_facts ? d.facts + ' of ' : '') + plural(d.total_facts, 'project fact') + (d.related ? ', ' + plural(d.related, 'related note') : '') + ' · about ' + Math.round(d.chars / 4) + ' tokens, sent once' })); break;
     case 'info': if (d.applied_entries) add(el('div', { class: 'note', text: 'memory: ' + plural(d.applied_entries, 'thing') + ' KAOS learned earlier in this project ' + (d.applied_entries === 1 ? 'is' : 'are') + ' in use' })); break;
     case 'plan': if ((d.entries || []).length) add(el('div', { class: 'cardx' }, el('h4', { text: 'Plan' }), el('ul', {}, d.entries.map(e => el('li', { text: (e.status === 'completed' ? '✓ ' : e.status === 'in_progress' ? '▸ ' : '') + (e.content || '') }))))); cur.text = null; break;
@@ -732,6 +752,58 @@ async function drawPane() {
       kids.push(box);
     }
     pane.replaceChildren(...kids);
+  } else if (tab === 'connectors') {
+    const cwd = cur.info.cwd;
+    const C = await api('connectors?cwd=' + encodeURIComponent(cwd)).catch(() => null);
+    if (!cur || cur.id !== id || tab !== 'connectors') return;
+    if (!C) { pane.replaceChildren(el('div', { class: 'empty', text: 'Could not read connectors.' })); return; }
+    const results = cur.connTests || (cur.connTests = {});
+    const act = async (op, name, extra) => {
+      try { const r = await api('connectors', { op, name, cwd, ...(extra || {}) }); if (r.test) results[name] = r.test; }
+      catch (e) { results[name] = { ok: false, error: e.message, tools: [] }; }
+      renderPane();
+    };
+    const kids = [el('div', { class: 'note', text: 'Connectors are MCP servers the agent can use: your tools, data and services. A change applies to the next conversation you start.' })];
+    const live = {}; for (const st of (cur.connectors || [])) live[st.name] = st;
+    const card = (c) => {
+      const r = results[c.name], st = live[c.name];
+      const state = !c.approved ? el('span', { class: 'tag warn', text: 'needs approval' }) : c.enabled ? el('span', { class: 'tag on', text: 'on' }) : el('span', { class: 'tag', text: 'off' });
+      const what = c.transport === 'http' ? c.url : [c.command, ...c.args].join(' ');
+      const secrets = [...c.env, ...c.headers];
+      const buttons = [];
+      if (!c.approved) buttons.push(el('button', { class: 'btn primary', text: 'allow this command', onclick: () => act('approve', c.name) }));
+      else {
+        buttons.push(el('button', { class: 'btn', text: c.enabled ? 'turn off' : 'turn on', onclick: () => act(c.enabled ? 'disable' : 'enable', c.name) }));
+        buttons.push(el('button', { class: 'btn', text: 'test', onclick: () => { results[c.name] = { pending: true }; renderPane(); act('test', c.name); } }));
+        if (c.scope === 'project') buttons.push(el('button', { class: 'btn', text: 'stop allowing', onclick: () => act('revoke', c.name) }));
+      }
+      if (c.scope === 'user') buttons.push(el('button', { class: 'btn', text: 'remove', onclick: () => act('remove', c.name) }));
+      const lines = [];
+      if (st) lines.push(st.ok === true ? 'in this conversation: ' + plural(st.tools.length, 'tool') : st.ok === null ? 'handed to the agent for this conversation' : 'not connected in this conversation: ' + st.error);
+      if (r) lines.push(r.pending ? 'testing…' : r.ok ? 'works · ' + plural(r.tools.length, 'tool') + (r.tools.length ? ': ' + r.tools.slice(0, 12).join(', ') + (r.tools.length > 12 ? ', …' : '') : '') : 'failed: ' + r.error);
+      return el('div', { class: 'conn' },
+        el('div', { class: 'top' }, el('b', { text: c.name }), state, el('span', { class: 'tag', text: c.scope === 'project' ? 'from ' + C.project_file : 'yours' })),
+        el('div', { class: 'what', text: what + (secrets.length ? '  ·  secrets: ' + secrets.join(', ') : '') }),
+        !c.approved ? el('div', { class: 'note', text: 'This project asks to run the command above on your computer. It does nothing until you allow it.' }) : null,
+        el('div', { class: 'row' }, ...buttons),
+        lines.length ? el('div', { class: 'res', text: lines.join('\n') }) : null);
+    };
+    kids.push(el('h3', { text: 'Connectors · ' + C.connectors.length }));
+    if (!C.connectors.length) kids.push(el('div', { class: 'empty', text: 'None yet. Add one below, or put a ' + C.project_file + ' file in the project.' }));
+    for (const c of C.connectors) kids.push(card(c));
+    const f = { name: el('input', { placeholder: 'name, e.g. github', spellcheck: 'false' }), target: el('input', { placeholder: 'command (npx -y some-mcp-server) or URL (https://…)', spellcheck: 'false' }), secret: el('input', { placeholder: 'optional secrets: TOKEN=${MY_TOKEN} OTHER=value', spellcheck: 'false' }) };
+    const err = el('div', { class: 'note err' });
+    const addNew = async () => {
+      const target = f.target.value.trim(), pairs = {};
+      for (const part of f.secret.value.trim().split(/\s+/).filter(Boolean)) { const i = part.indexOf('='); if (i > 0) pairs[part.slice(0, i)] = part.slice(i + 1); }
+      const isUrl = /^https?:\/\//.test(target), words = target.split(/\s+/).filter(Boolean);
+      const body = isUrl ? { transport: 'http', url: target, headers: pairs } : { transport: 'stdio', command: words[0] || '', args: words.slice(1), env: pairs };
+      try { await api('connectors', { op: 'add', name: f.name.value.trim(), cwd, ...body }); renderPane(); } catch (e) { err.textContent = e.message; }
+    };
+    kids.push(el('h3', { text: 'Add a connector' }), el('div', { class: 'connform' }, f.name, f.target, f.secret,
+      el('div', { class: 'note', text: 'Write a secret as ${NAME} to read it from your environment instead of saving it. For a URL, secrets are sent as headers; for a command, as environment variables.' }),
+      el('button', { class: 'btn primary', text: 'add', onclick: addNew }), err));
+    pane.replaceChildren(...kids);
   } else {
     const L = await api('learning?cwd=' + encodeURIComponent(cur.info.cwd)).catch(() => null);
     if (!cur || cur.id !== id || tab !== 'learning') return;
@@ -799,7 +871,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur && c
   try { await refresh(); } catch (e) { document.body.replaceChildren(el('p', { style: 'padding:40px', text: 'KAOS could not start: ' + e.message })); return; }
   show('home');
   const link = new URLSearchParams(location.hash.slice(1));     // #c=<conversation>&tab=learning
-  if (link.get('tab') === 'learning') { tab = 'learning'; for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x.dataset.tab === tab); }
+  if (['learning', 'connectors'].includes(link.get('tab'))) { tab = link.get('tab'); for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x.dataset.tab === tab); }
   if (!S.prefs.onboarded) wizard(Number(link.get('step')) || 0);
   else if (link.get('c')) openConv(link.get('c')).catch(() => {});
   else $('first').focus();

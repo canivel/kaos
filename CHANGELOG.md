@@ -12,6 +12,11 @@ coding agent" position of the v0.11 roadmap.
   WKWebView, Windows WebView2 via the new `[desktop]` extra; browser fallback). Onboarding,
   streamed conversations with tool rows and permission cards, a Changes panel (diff, tests,
   undo) and a Learning panel (what is in use, what the loop did and why, overrule buttons).
+- **Connectors** (`kaos/harness/connectors.py`, `kaos connectors`, the app's Connectors tab).
+  Give the agent MCP servers: your own (`~/.kaos/connectors.json`) and the project's
+  `.mcp.json`, which needs your approval per machine and per definition. The KAOS agent
+  uses their tools as `mcp__<connector>__<tool>` and asks first; ACP agents are handed the
+  same list. Secret values are never shown, and `${NAME}` reads them from the environment.
 - **Model calls heal themselves** (`kaos/router/resilience.py`). The router classifies each
   failure. Rate limits, overloads and network blips are waited out and retried within
   `router.heal_budget` seconds (default 300 from `kaos.yaml` and for the zero-config agent);

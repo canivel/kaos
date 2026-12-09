@@ -31,7 +31,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, StreamingResponse
 from starlette.routing import Route
 
-from kaos.harness import autopilot
+from kaos.harness import autopilot, connectors
 from kaos.harness.bank import MemoryBank
 from kaos.harness.session import Event, Permissions, Session, make_backend
 from kaos.harness.workspace import Workspace, scope_key
@@ -251,7 +251,8 @@ class Desk:
             raise ValueError(f"folder not found: {cwd}")
         ws = Workspace(str(root))
         session = Session(self.afs, ws, self._backend(agent, resume_token),
-                          learning=prefs["learning"] != "off", session_id=resume)
+                          learning=prefs["learning"] != "off", session_id=resume,
+                          connectors=connectors.active(ws.root))
         conv = Conversation(self, session, agent, str(ws.root))
         session.on_event = conv.on_event
         session.permissions = Permissions(prefs["mode"], ask=conv.ask)
@@ -732,6 +733,48 @@ async def api_learning(request: Request) -> JSONResponse:
     return JSONResponse(_desk(request).learning(cwd), )
 
 
+def _connector_list(cwd: str | None) -> dict:
+    root = cwd if cwd and Path(cwd).is_dir() else None
+    return {"connectors": [c.public() for c in connectors.load(root)],
+            "project_file": connectors.PROJECT_FILE}
+
+
+async def api_connectors(request: Request) -> JSONResponse:
+    """List connectors, or change one. Every change here is a person's click."""
+    if (bad := _guard(request)):
+        return bad
+    if request.method == "GET":
+        return JSONResponse(_connector_list(request.query_params.get("cwd")))
+    body = await _body(request)
+    op, name, cwd = body.get("op"), str(body.get("name") or ""), body.get("cwd") or None
+    root = cwd if cwd and Path(cwd).is_dir() else None
+    out: dict = {}
+    try:
+        if op == "add":
+            pairs = lambda v: {str(k): str(x) for k, x in (v or {}).items()}  # noqa: E731
+            connectors.add(connectors.Connector(
+                name=name, transport=str(body.get("transport") or "stdio"),
+                command=str(body.get("command") or ""),
+                args=[str(a) for a in (body.get("args") or [])],
+                env=pairs(body.get("env")), url=str(body.get("url") or ""),
+                headers=pairs(body.get("headers"))))
+        elif op == "remove":
+            connectors.remove(name)
+        elif op in ("enable", "disable"):
+            connectors.set_enabled(name, op == "enable", root)
+        elif op in ("approve", "revoke"):
+            if root is None:
+                raise connectors.ConnectorError("open the project folder first")
+            connectors.approve(name, root, op == "approve")
+        elif op == "test":
+            out["test"] = await connectors.test(connectors.find(name, root))
+        else:
+            raise connectors.ConnectorError(f"unknown operation: {op}")
+    except Exception as e:  # noqa: BLE001 — shown to the person
+        return _fail(e if isinstance(e, ValueError) else ValueError(f"{type(e).__name__}: {e}"))
+    return JSONResponse({**_connector_list(cwd), **out})
+
+
 async def api_entry(request: Request) -> JSONResponse:
     """A person overrides the loop: put a retired lesson back, or remove one."""
     if (bad := _guard(request)):
@@ -760,6 +803,7 @@ def routes() -> list[Route]:
         Route("/api/desk/budget", api_budget, methods=["POST"]),
         Route("/api/desk/pick-folder", api_pick_folder, methods=["POST"]),
         Route("/api/desk/learning", api_learning),
+        Route("/api/desk/connectors", api_connectors, methods=["GET", "POST"]),
         Route("/api/desk/learning/entry", api_entry, methods=["POST"]),
         Route("/api/desk/conversations", api_open, methods=["POST"]),
         Route("/api/desk/conversations/{id}", api_conversation),

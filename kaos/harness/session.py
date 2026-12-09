@@ -125,7 +125,15 @@ class ACPBackend(Backend):
         if self._resume and await self.client.load_session(self._resume):
             self.session_id, self.resumed = self._resume, True
         else:
-            self.session_id = await self.client.new_session()
+            servers = []
+            if session.connectors:
+                from kaos.harness.connectors import to_acp
+                servers = to_acp(session.connectors)
+            self.session_id = await self.client.new_session(mcp_servers=servers)
+            if servers:
+                # The agent connects by itself; KAOS only knows what it handed over.
+                session._connectors_ready([{"name": m["name"], "ok": None, "tools": [],
+                                            "error": ""} for m in servers])
 
     def resume_token(self) -> str | None:
         return self.session_id
@@ -240,6 +248,14 @@ class NativeBackend(Backend):
         from kaos.harness.tools import build_registry
         self._session = session
         self.tools = self._tools_override or build_registry(session.afs, session.workspace)
+        self._hub = None
+        if session.connectors:
+            from kaos.harness.connectors import ConnectorHub
+            self._hub = ConnectorHub(session.connectors)
+            status = await self._hub.connect()
+            for td in self._hub.tools():
+                self.tools.register(td)
+            session._connectors_ready(status)
         # Show the person when the router is waiting out a limit or an outage.
         if hasattr(self.router, "on_retry"):
             self.router.on_retry = lambda d: session._emit(Event("retry", dict(d)))
@@ -256,6 +272,11 @@ class NativeBackend(Backend):
 
     async def cancel(self) -> None:
         self._cancelled = True
+
+    async def close(self) -> None:
+        hub, self._hub = getattr(self, "_hub", None), None
+        if hub is not None:
+            await hub.close()
 
     async def prompt(self, text: str) -> str:
         s = self._session
@@ -288,6 +309,9 @@ class NativeBackend(Backend):
                 kind = {"read_file": "read", "glob": "search", "grep": "search",
                         "write_file": "edit", "edit_file": "edit",
                         "bash": "execute"}.get(tc.name, "other")
+                if tc.name.startswith("mcp__"):
+                    # One "always allow" covers one connector, not all of them.
+                    kind = "connector:" + tc.name[5:].partition("__")[0]
                 title = f"{tc.name} {json.dumps(tc.input)[:160]}"
                 s._emit(Event("tool_call", {"id": tc.id, "title": title, "kind": kind,
                                             "input": tc.input}))
@@ -358,7 +382,12 @@ class Session:
         session_id: str | None = None,
         metadata: dict | None = None,
         skills: bool = True,
+        connectors: list | None = None,
     ):
+        # MCP servers this conversation may use (kaos.harness.connectors).
+        # None means none: callers that want them pass connectors.active(root).
+        self.connectors = list(connectors or [])
+        self.connector_status: list[dict] = []
         self.afs = afs
         self.workspace = workspace
         self.backend = backend
@@ -626,6 +655,11 @@ class Session:
              int((time.time() - self._started) * 1000),
              json.dumps({**self.metadata, "usage": self._usage}), self.agent_id))
         self.afs.conn.commit()
+
+    def _connectors_ready(self, status: list[dict]) -> None:
+        self.connector_status = status
+        self._journal("connectors", {"connectors": status})
+        self._emit(Event("connectors", {"connectors": status}))
 
     async def close(self) -> None:
         if self._closed:

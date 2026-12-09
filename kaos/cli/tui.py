@@ -29,6 +29,7 @@ from textual.widgets.option_list import Option  # noqa: E402
 
 from kaos.harness.session import Event, Permissions, Session  # noqa: E402
 from kaos.router.resilience import retry_note  # noqa: E402
+from kaos.harness import connectors as _connectors  # noqa: E402
 
 SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 MODES = ["ask", "auto", "readonly"]
@@ -196,7 +197,8 @@ class ChatApp(App[dict]):
         self.config, self.router, self.sandbox_agent = config or {}, router, sandbox_agent
         self.session = Session(afs, workspace, backend, learning=learning,
                                permissions=Permissions(mode, ask=self._ask),
-                               on_event=self._on_event, session_id=resume)
+                               on_event=self._on_event, session_id=resume,
+                               connectors=_connectors.active(workspace.root))
         self._side_open = side
         self._busy = False
         self._started = False
@@ -463,6 +465,9 @@ class ChatApp(App[dict]):
                     for e in entries[:12]))
         elif ev.type == "usage":
             self._render_status()
+        elif ev.type == "connectors":
+            for line in _connectors.status_lines(d["connectors"]):
+                self._note(f"[dim]{line}[/dim]")
         elif ev.type == "retry":
             self._note(f"[dim]{retry_note(d)}[/dim]")
         elif ev.type == "memory":

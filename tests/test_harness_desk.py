@@ -315,3 +315,32 @@ def test_quitting_with_a_conversation_open_on_screen_does_not_hang(desk, repo):
     assert stop(desk, server, thread, echo=lambda *_: None, wait=30) is True
     assert time.time() - t0 < 15
     assert thread.daemon and desk.conversations[cid].closed
+
+
+def test_connectors_api(client, desk, repo):
+    """The app lists, adds, switches, approves and removes connectors, never
+    returns a secret value, and needs the token."""
+    with TestClient(create_app(desk)) as anon:
+        assert anon.get("/api/desk/connectors").status_code == 403
+    (repo / ".mcp.json").write_text(json.dumps(
+        {"mcpServers": {"proj": {"command": "proj-mcp", "args": ["--ro"]}}}))
+    cwd = str(repo)
+    post = lambda **body: client.post("/api/desk/connectors", json={"cwd": cwd, **body})  # noqa: E731
+
+    r = post(op="add", name="web", transport="http", url="https://example.com/mcp",
+             headers={"Authorization": "Bearer sk-live-1"})
+    assert r.status_code == 200 and "sk-live-1" not in r.text
+    by = {c["name"]: c for c in r.json()["connectors"]}
+    assert by["web"]["active"] and by["web"]["headers"] == ["Authorization"]
+    assert by["proj"]["scope"] == "project" and not by["proj"]["approved"]
+
+    assert post(op="test", name="proj").status_code == 400       # not approved yet
+    by = {c["name"]: c for c in post(op="approve", name="proj").json()["connectors"]}
+    assert by["proj"]["active"]
+    by = {c["name"]: c for c in post(op="disable", name="web").json()["connectors"]}
+    assert not by["web"]["active"]
+    assert post(op="remove", name="proj").status_code == 400     # defined by the project
+    names = [c["name"] for c in post(op="remove", name="web").json()["connectors"]]
+    assert names == ["proj"]
+    assert post(op="add", name="bad name", command="x").status_code == 400
+    assert client.get("/api/desk/connectors", params={"cwd": cwd}).json()["project_file"] == ".mcp.json"
