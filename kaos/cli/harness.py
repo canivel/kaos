@@ -46,6 +46,8 @@ def load_config(path: str | None) -> dict:
             data["_path"] = cand
             if (data.get("harness") or {}).get("web_search") is False:
                 os.environ.setdefault("KAOS_WEB_SEARCH", "0")     # the person's opt-out
+            if (data.get("harness") or {}).get("stream") is False:
+                os.environ.setdefault("KAOS_STREAM", "0")         # replies in one piece
             return data
     return {}
 
@@ -182,6 +184,10 @@ class StreamPrinter:
             sys.stdout.write(d["text"])
             sys.stdout.flush()
             self._mid_line = not d["text"].endswith("\n")
+        elif ev.type == "text_discard":
+            if not self.quiet_text:
+                self._nl()
+                console.print("[dim](that partial reply is discarded; the answer starts again)[/dim]")
         elif ev.type == "connectors":
             for line in _connectors.status_lines(d["connectors"]):
                 console.print(f"[dim]{escape(line)}[/dim]")

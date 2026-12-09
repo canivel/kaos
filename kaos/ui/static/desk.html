@@ -652,6 +652,9 @@ function handle(ev) {
       const t = cur.text; t.raw += d.text || '';
       if (!t.pending) { t.pending = true; requestAnimationFrame(() => { t.pending = false; const stick = atBottom(); t.node.replaceChildren(md(t.raw)); if (stick) $('log').scrollTop = $('log').scrollHeight; }); }
       break; }
+    case 'text_discard':
+      if (cur.text) { cur.text.raw = ''; cur.text.node.replaceChildren(); }
+      break;
     case 'tool_call': {
       let t = cur.tools.get(String(d.id));
       if (!t) {

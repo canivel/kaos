@@ -323,6 +323,21 @@ def _edit_preview(name: str, args: dict, workspace: Workspace, limit: int = 80) 
         return ""
 
 
+def stream_enabled() -> bool:
+    """Reply text is shown as it is generated unless the person turned that
+    off (``harness.stream: false`` in kaos.yaml, or ``KAOS_STREAM=0``)."""
+    return os.environ.get("KAOS_STREAM", "").strip().lower() not in (
+        "0", "false", "no", "off")
+
+
+def _takes_delta(router) -> bool:
+    import inspect
+    try:
+        return "on_delta" in inspect.signature(router.route).parameters
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
 class NativeBackend(Backend):
     """The KAOS loop: model router + workspace coding tools."""
 
@@ -366,6 +381,11 @@ class NativeBackend(Backend):
         # Show the person when the router is waiting out a limit or an outage.
         if hasattr(self.router, "on_retry"):
             self.router.on_retry = lambda d: session._emit(Event("retry", dict(d)))
+        # Reply text as it is written. A benchmark arm (its own tools or
+        # prompt, or no skills) and a sub-agent keep the one-piece reply.
+        self._stream = (self._tools_override is None and self._system_prompt is None
+                        and bool(session.skills) and self.depth == 0
+                        and stream_enabled() and _takes_delta(self.router))
         saved = session.afs.get_state_or(session.agent_id, "native_conversation")
         if saved:
             self.conversation = saved
@@ -606,10 +626,13 @@ class NativeBackend(Backend):
                 return "cancelled"
             if self.context_used()["share"] >= self.COMPACT_AT:
                 await self.compact(auto=True)
+            live: list[str] = []          # text of this call already shown
+            more = {"on_delta": lambda text, _live=live: self._delta(text, _live)} \
+                if getattr(self, "_stream", False) else {}
             try:
                 response = await self._guard(self.router.route(
                     agent_id=s.agent_id, messages=self.conversation,
-                    tools=self.tools.list_tools(), config=config))
+                    tools=self.tools.list_tools(), config=config, **more))
             except Exception as e:  # noqa: BLE001
                 # Too long for the model: summarise once and try again.
                 if getattr(e, "kind", "") == "context" and not retried_context \
@@ -622,7 +645,14 @@ class NativeBackend(Backend):
             if response.content:
                 shown = response.content + ("\n\n" if response.tool_calls else "")
                 s._turn_text.append(shown)
-                s._emit(Event("text", {"text": shown}))
+                # what was streamed is not said twice; the reply is the authority
+                if live and not shown.startswith("".join(live)):
+                    self._delta(None, live)
+                rest = shown[len("".join(live)):]
+                if rest:
+                    s._emit(Event("text", {"text": rest}))
+            elif live:
+                self._delta(None, live)
             if response.tool_calls:
                 msg["tool_calls"] = [{
                     "id": tc.id, "type": "function",
@@ -650,6 +680,19 @@ class NativeBackend(Backend):
             self._compact()
             self._persist()
         return "max_turn_requests"
+
+    def _delta(self, text: str | None, live: list[str]) -> None:
+        """A piece of the reply as the model writes it (``None``: what was
+        shown for this call is void, e.g. the model failed and another one
+        answers). Display only: the transcript takes the finished reply."""
+        s = self._session
+        if text is None:
+            if live:
+                live.clear()
+                s._emit(Event("text_discard", {}))
+        elif text and not self._cancelled:
+            live.append(text)
+            s._emit(Event("text", {"text": text}))
 
     async def _run_calls(self, calls, ahead: dict) -> str | None:
         """Run the tool calls of one step in order. Returns a stop reason when

@@ -15,6 +15,18 @@ coding agent" position of the v0.11 roadmap.
   schema (text plus tool calls). The reply also carries token counts and cost. **Fix:** with
   Haiku the old text format produced no tool calls at all, and the CLI's own prompt leaked
   its host directory into the task.
+- **The KAOS agent's replies appear as they are written** (`kaos/router/gepa.py`,
+  `kaos/router/providers.py`, `kaos/harness/session.py`). `route(..., on_delta=)` hands the
+  text over piece by piece: from a Claude sign-in (the CLI's partial messages; only the
+  `text` field of the schema-checked reply is read out of the partial JSON), the Anthropic
+  API and any OpenAI-compatible or local server (SSE over httpx). Codex CLI, Gemini CLI and
+  the Agent SDK provider still answer in one piece. If a model fails part-way and the next
+  one in your order answers, a `text_discard` event withdraws the partial text first. The
+  transcript, journal and usage totals are unchanged; benchmark arms, sub-agents and
+  internal turns do not stream. Off with `harness.stream: false` or `KAOS_STREAM=0`.
+- **Fix:** on a Claude sign-in, Haiku sometimes told the person about `StructuredOutput` or
+  tried a tool by its own name first and gave up. The provider's instructions now say that
+  `text` is all the person reads and that the schema call is the only call to make.
 - **An order of models** (`kaos models`, the app's Settings, `/model`). You choose the
   models and their order; KAOS uses the first, carries on with the next when one hits its
   limit or keeps failing, and returns to the first when its limit resets. Asked once on the

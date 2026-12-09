@@ -346,6 +346,33 @@ The KAOS agent reads `AGENTS.md` and `CLAUDE.md` at the project root, and your
 own `~/.kaos/AGENTS.md`, up to 24,000 characters in total. `/init` writes an
 `AGENTS.md` for a project that has none. `@path` in a prompt attaches that file.
 
+### Replies as they are written
+
+The KAOS agent's text appears while the model writes it, in the terminal, the
+full-screen client, the app and an editor over ACP. Nothing needs setting up.
+
+| Model | Streams |
+| --- | --- |
+| a Claude sign-in (`claude_code`) | yes: the CLI's partial messages; only the `text` of the schema-checked reply is shown, never the tool-call JSON |
+| the Anthropic API, an OpenAI-compatible API, a local server (vLLM, ollama, llama.cpp) | yes: server-sent events over httpx |
+| Codex CLI, Gemini CLI, the Agent SDK provider, a plugin provider without `on_delta` | no: the reply arrives in one piece, as before |
+
+- What is streamed is for reading only. The transcript, the journal, compaction
+  and the usage totals take the finished reply, exactly as before.
+- If a model fails after it wrote part of a reply and the next model in your
+  order takes over, the partial text is withdrawn first (a `text_discard`
+  event): the app and the full-screen client remove it, the terminal and an
+  editor print a one-line note. The same happens if the finished reply is not
+  what was streamed.
+- Stopping a turn works while text is streaming.
+- Summaries (`/compact`), `/btw`, sub-agents and benchmark arms do not stream.
+- To get replies in one piece again: `harness.stream: false` in `kaos.yaml`, or
+  `KAOS_STREAM=0`.
+
+For a provider of your own, accept `on_delta` in `chat(...)` and call it with
+each piece of text; `on_delta(None)` withdraws what you sent. `GEPARouter.route`
+takes the same `on_delta`.
+
 ### Permissions
 
 In `ask` mode the agent asks before a change, a command, a web fetch or a
@@ -807,8 +834,8 @@ asyncio.run(main())
 - a packaged installer (.app / .exe) for the desktop app; Windows is untested
   (`scripts/install.sh` installs the `kaos` command for your user with uv, pipx
   or pip; it has not been run against a published release that has these features)
-- streaming the KAOS agent's text token by token (vendor agents stream; the
-  KAOS agent shows each step when it completes)
+- streaming for a Codex, Gemini or Agent SDK model used by the KAOS agent (their
+  replies still arrive in one piece; see "Replies as they are written")
 - more than four sub-agents at a time (`task` calls asked for in one step run together, four at most)
 - editor diagnostics (LSP) fed back to the agent
 - MCP servers passed by an editor over ACP

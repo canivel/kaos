@@ -100,7 +100,13 @@ class LLMProvider(ABC):
         tools: list[dict] | None = None,
         tool_choice: str | None = None,
     ) -> LLMResponse:
-        """Send a chat completion request."""
+        """Send a chat completion request.
+
+        A provider that can stream also takes ``on_delta``: a callable given
+        each piece of reply text as it is generated (display only; the
+        returned response is still the whole reply), and ``None`` when what
+        it was given so far must be thrown away. The router passes it only
+        to a ``chat`` that names the parameter."""
 
     @abstractmethod
     async def close(self) -> None:
@@ -129,7 +135,8 @@ class OpenAIProvider(LLMProvider):
             self._client = httpx.AsyncClient(timeout=self.timeout, headers=headers)
         return self._client
 
-    async def chat(self, model, messages, temperature=0.1, max_tokens=4096, tools=None, tool_choice=None) -> LLMResponse:
+    async def chat(self, model, messages, temperature=0.1, max_tokens=4096, tools=None,
+                   tool_choice=None, on_delta=None) -> LLMResponse:
         client = await self._get_client()
         payload: dict[str, Any] = {
             "model": model,
@@ -141,9 +148,9 @@ class OpenAIProvider(LLMProvider):
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice or "auto"
 
-        response = await client.post(f"{self.base_url}/chat/completions", json=payload)
-        response.raise_for_status()
-        return self._parse(response.json())
+        from kaos.router.vllm_client import post_chat
+        return self._parse(await post_chat(
+            client, f"{self.base_url}/chat/completions", payload, on_delta))
 
     @staticmethod
     def _parse(data: dict) -> LLMResponse:
@@ -212,7 +219,8 @@ class AnthropicProvider(LLMProvider):
             )
         return self._client
 
-    async def chat(self, model, messages, temperature=0.1, max_tokens=4096, tools=None, tool_choice=None) -> LLMResponse:
+    async def chat(self, model, messages, temperature=0.1, max_tokens=4096, tools=None,
+                   tool_choice=None, on_delta=None) -> LLMResponse:
         client = await self._get_client()
 
         # Convert OpenAI-format messages to Anthropic format
@@ -275,9 +283,63 @@ class AnthropicProvider(LLMProvider):
                 for t in tools
             ]
 
-        response = await client.post("https://api.anthropic.com/v1/messages", json=payload)
+        if on_delta is not None:
+            return self._parse(await self._stream(client, payload, on_delta))
+        response = await client.post(self.URL, json=payload)
         response.raise_for_status()
         return self._parse(response.json())
+
+    URL = "https://api.anthropic.com/v1/messages"
+
+    async def _stream(self, client, payload: dict, on_delta) -> dict:
+        """The same call with ``stream: true``: text is handed to ``on_delta``
+        as it arrives and the events are put back together into the body a
+        plain call returns."""
+        blocks: dict[int, dict] = {}
+        partial: dict[int, list[str]] = {}
+        data: dict[str, Any] = {"content": [], "usage": {}}
+        async with client.stream("POST", self.URL, json={**payload, "stream": True}) as response:
+            if response.status_code >= 400:
+                await response.aread()      # so the error carries the server's reason
+                response.raise_for_status()
+            async for line in response.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                try:
+                    ev = json.loads(line[5:])
+                except ValueError:
+                    continue
+                kind = ev.get("type") if isinstance(ev, dict) else None
+                if kind == "message_start":
+                    data["usage"].update((ev.get("message") or {}).get("usage") or {})
+                elif kind == "content_block_start":
+                    blocks[ev.get("index", 0)] = dict(ev.get("content_block") or {})
+                elif kind == "content_block_delta":
+                    idx, delta = ev.get("index", 0), ev.get("delta") or {}
+                    block = blocks.setdefault(idx, {"type": "text", "text": ""})
+                    if delta.get("type") == "text_delta" and delta.get("text"):
+                        block["text"] = (block.get("text") or "") + delta["text"]
+                        on_delta(delta["text"])
+                    elif delta.get("type") == "input_json_delta":
+                        partial.setdefault(idx, []).append(delta.get("partial_json") or "")
+                elif kind == "message_delta":
+                    if (ev.get("delta") or {}).get("stop_reason"):
+                        data["stop_reason"] = ev["delta"]["stop_reason"]
+                    data["usage"].update({k: v for k, v in (ev.get("usage") or {}).items()
+                                          if v is not None})
+                elif kind == "error":
+                    err = ev.get("error") or {}
+                    raise RuntimeError(f"anthropic stream error: {err.get('type', '')}: "
+                                       f"{err.get('message', '')}")
+        for idx in sorted(blocks):
+            block = blocks[idx]
+            if block.get("type") == "tool_use":
+                try:
+                    block["input"] = json.loads("".join(partial.get(idx, [])) or "{}")
+                except ValueError:
+                    block["input"] = {}
+            data["content"].append(block)
+        return data
 
     @staticmethod
     def _parse(data: dict) -> LLMResponse:
@@ -334,6 +396,176 @@ class LocalProvider(OpenAIProvider):
 
 
 # ── Claude Code subprocess provider ──────────────────────────────
+
+class PartialTextField:
+    """Reads one top-level string field out of a JSON object that arrives in
+    pieces, and returns the decoded characters as they become available.
+
+    The schema-checked reply is ``{"text": ..., "tool_calls": [...]}`` and it
+    is generated left to right, so the person can read ``text`` while the
+    rest is still being written. Only that field's value is ever returned:
+    keys, other values and anything nested (the tool calls) are skipped,
+    wherever the field sits in the object. Display only; the whole reply is
+    still parsed from the finished JSON.
+    """
+
+    _ESC = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n",
+            "r": "\r", "t": "\t"}
+
+    def __init__(self, field: str = "text"):
+        self.field = field
+        self.depth = 0
+        self.in_str = False
+        self.esc = False
+        self.hex: str | None = None         # digits of a \uXXXX in progress
+        self.high = ""                      # a high surrogate waiting for its pair
+        self.is_key = False                 # the string being read is a key at depth 1
+        self.capture = False                # ... or the value of our field
+        self.key: list[str] = []
+        self.last_key = ""
+        self.want_key = False               # at depth 1, the next string is a key
+        self.want_value = False             # at depth 1, just after a colon
+
+    def feed(self, chunk: str) -> str:
+        out: list[str] = []
+        for ch in chunk:
+            if self.in_str:
+                self._in_string(ch, out)
+            elif ch == '"':
+                self.in_str = True
+                self.is_key = self.depth == 1 and self.want_key
+                self.capture = (self.depth == 1 and self.want_value
+                                and self.last_key == self.field)
+                self.key = []
+                self.want_value = False
+            elif ch in "{[":
+                self.depth += 1
+                self.want_key = self.depth == 1 and ch == "{"
+                self.want_value = False
+            elif ch in "}]":
+                self.depth -= 1
+            elif self.depth == 1:
+                if ch == ":":
+                    self.want_value = True
+                elif ch == ",":
+                    self.want_key, self.want_value = True, False
+        return "".join(out)
+
+    def _in_string(self, ch: str, out: list[str]) -> None:
+        if self.hex is not None:
+            self.hex += ch
+            if len(self.hex) == 4:
+                try:
+                    self._char(chr(int(self.hex, 16)), out)
+                except ValueError:
+                    self._char("\ufffd", out)
+                self.hex = None
+        elif self.esc:
+            self.esc = False
+            if ch == "u":
+                self.hex = ""
+            else:
+                self._char(self._ESC.get(ch, ch), out)
+        elif ch == "\\":
+            self.esc = True
+        elif ch == '"':
+            self._char("", out)             # a lone high surrogate is dropped here
+            self.in_str = False
+            if self.is_key:
+                self.last_key, self.want_key = "".join(self.key), False
+            self.is_key = self.capture = False
+        else:
+            self._char(ch, out)
+
+    def _char(self, ch: str, out: list[str]) -> None:
+        if self.high:
+            high, self.high = self.high, ""
+            if ch and 0xDC00 <= ord(ch) <= 0xDFFF:
+                ch = chr(0x10000 + ((ord(high) - 0xD800) << 10) + (ord(ch) - 0xDC00))
+            else:
+                ch = "\ufffd" + ch
+        elif ch and 0xD800 <= ord(ch) <= 0xDBFF:
+            self.high = ch
+            return
+        elif ch and 0xDC00 <= ord(ch) <= 0xDFFF:
+            ch = "\ufffd"
+        if not ch:
+            return
+        if self.capture:
+            out.append(ch)
+        elif self.is_key:
+            self.key.append(ch)
+
+
+class CLIStreamText:
+    """Turns the claude CLI's ``stream-json`` output, fed as raw bytes while
+    the process runs, into ``on_delta(text)`` calls.
+
+    With a schema-checked reply the text is the ``text`` field of the
+    ``StructuredOutput`` call's partial JSON; anything else the model writes
+    (its thinking, a stray sentence outside the call, the tool calls) is not
+    shown. If the model starts the call again, ``on_delta(None)`` says the
+    text so far is void. Without a schema the reply's text blocks are passed
+    on as they are.
+    """
+
+    def __init__(self, on_delta, structured: bool):
+        self.on_delta = on_delta
+        self.structured = structured
+        self._buf = b""
+        self._field: PartialTextField | None = None
+        self._index = None
+        self.sent = False
+
+    def feed(self, chunk: bytes) -> None:
+        self._buf += chunk
+        *lines, self._buf = self._buf.split(b"\n")
+        for raw in lines:
+            raw = raw.strip()
+            if b"stream_event" not in raw:
+                continue
+            try:
+                ev = json.loads(raw.decode("utf-8", errors="replace"))
+            except ValueError:
+                continue
+            if isinstance(ev, dict) and ev.get("type") == "stream_event" \
+                    and not ev.get("parent_tool_use_id") and isinstance(ev.get("event"), dict):
+                self._event(ev["event"])
+
+    def reset(self) -> None:
+        """The call is being run again: drop what was shown."""
+        self._buf, self._field, self._index = b"", None, None
+        if self.sent:
+            self.sent = False
+            self.on_delta(None)
+
+    def _emit(self, text: str) -> None:
+        if text:
+            self.sent = True
+            self.on_delta(text)
+
+    def _event(self, ev: dict) -> None:
+        kind, index = ev.get("type"), ev.get("index")
+        if kind == "content_block_start":
+            block = ev.get("content_block") or {}
+            if self.structured and block.get("type") == "tool_use" \
+                    and block.get("name") == "StructuredOutput":
+                if self.sent:               # a second attempt at the reply
+                    self.sent = False
+                    self.on_delta(None)
+                self._field, self._index = PartialTextField("text"), index
+            elif not self.structured and block.get("type") == "text":
+                self._index = index
+                self._emit(str(block.get("text") or ""))
+        elif kind == "content_block_delta" and index == self._index:
+            delta = ev.get("delta") or {}
+            if self._field is not None and delta.get("type") == "input_json_delta":
+                self._emit(self._field.feed(str(delta.get("partial_json") or "")))
+            elif not self.structured and delta.get("type") == "text_delta":
+                self._emit(str(delta.get("text") or ""))
+        elif kind == "content_block_stop" and index == self._index:
+            self._field, self._index = None, None
+
 
 TOOL_CALL_RE = re.compile(
     r'<tool_call\s+id="([^"]+)"\s+name="([^"]+)">\s*(.*?)\s*</tool_call>',
@@ -639,12 +871,14 @@ class ClaudeCodeProvider(LLMProvider):
         max_tokens: int = 4096,
         tools: list[dict] | None = None,
         tool_choice: str | None = None,
+        on_delta=None,
     ) -> LLMResponse:
         effective_model = model or self.model_id
         # Strip CLAUDECODE so nested claude --print doesn't refuse to start.
         env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
         if self._structured():
-            return await self._chat_structured(effective_model, messages, tools, env)
+            return await self._chat_structured(effective_model, messages, tools, env,
+                                               on_delta=on_delta)
 
         prompt = self._serialize_conversation(messages, tools)
         prompt_bytes = prompt.encode("utf-8")
@@ -655,12 +889,15 @@ class ClaudeCodeProvider(LLMProvider):
         return self._parse(stdout_text)
 
     async def _run_with_retries(self, cmd: list[str], prompt_bytes: bytes, env: dict,
-                                cwd: str | None = None) -> str:
+                                cwd: str | None = None, watch=None) -> str:
         # Retry with backoff on empty responses (rate limiting). Stalls and
         # wall timeouts propagate immediately — those are not rate-limit cases.
         max_retries = 3
         for attempt in range(max_retries):
-            stdout_text = await self._run_streaming_once(cmd, prompt_bytes, env, cwd=cwd)
+            if watch is not None:
+                watch.reset()
+            more = {"on_chunk": watch.feed} if watch is not None else {}
+            stdout_text = await self._run_streaming_once(cmd, prompt_bytes, env, cwd=cwd, **more)
             if stdout_text.strip():
                 return stdout_text
             if attempt < max_retries - 1:
@@ -727,7 +964,18 @@ class ClaudeCodeProvider(LLMProvider):
                 "calls at once when they do not depend on each other.\n"
                 "`text` is what you say to the person; it may be empty while you work. "
                 "Leave `tool_calls` empty only when the task is finished or you need "
-                "an answer from the person; `text` is then your final message.\n\n"
+                "an answer from the person; `text` is then your final message.\n"
+                "The person reads `text` and nothing else, and knows nothing of how "
+                "your reply is delivered. In `text`, never mention StructuredOutput, "
+                "`tool_calls`, JSON, the reply format or how tools are called, and "
+                "never apologise for or explain a failed call: write only what you "
+                "would say to them about their task.\n"
+                "Make StructuredOutput your first and only function call in every "
+                "reply. Do not try a tool by its own name first to see whether it "
+                "works: it does not, and the attempt is wasted. If you ever see "
+                "\"No such tool available\", the tool is fine: you called it by its "
+                "own name by mistake. Say nothing about that to the person and put "
+                "the same request in `tool_calls`.\n\n"
                 "TOOLS\n" + "\n".join(lines))
         return "\n\n".join(p for p in parts if p)
 
@@ -756,7 +1004,8 @@ class ClaudeCodeProvider(LLMProvider):
         return "\n\n".join(parts)
 
     async def _chat_structured(self, model: str, messages: list[dict],
-                               tools: list[dict] | None, env: dict) -> LLMResponse:
+                               tools: list[dict] | None, env: dict,
+                               on_delta=None) -> LLMResponse:
         import tempfile
         with tempfile.TemporaryDirectory(prefix="kaos-model-") as workdir:
             sp = os.path.join(workdir, "system.txt")
@@ -768,6 +1017,12 @@ class ClaudeCodeProvider(LLMProvider):
             if model:
                 cmd += ["--model", model]
             cmd += ["--output-format", "stream-json", "--verbose"]
+            watch = None
+            if on_delta is not None and "--include-partial-messages" in self._help():
+                # the reply as it is written, for display; the result event
+                # at the end is still what the caller gets
+                cmd.append("--include-partial-messages")
+                watch = CLIStreamText(on_delta, structured=bool(tools))
             if "--system-prompt-file" in self._help() or "--system-prompt[-file]" in self._help():
                 cmd += ["--system-prompt-file", sp]
             else:
@@ -776,7 +1031,8 @@ class ClaudeCodeProvider(LLMProvider):
             if tools:
                 cmd += ["--json-schema", json.dumps(self.REPLY_SCHEMA)]
             out = await self._run_with_retries(
-                cmd, self._turns_text(messages).encode("utf-8"), env, cwd=workdir)
+                cmd, self._turns_text(messages).encode("utf-8"), env, cwd=workdir,
+                watch=watch)
         return self._parse_stream(out, bool(tools))
 
     def _parse_stream(self, out: str, want_tools: bool) -> LLMResponse:
@@ -835,6 +1091,7 @@ class ClaudeCodeProvider(LLMProvider):
 
     async def _run_streaming_once(
         self, cmd: list[str], prompt_bytes: bytes, env: dict, cwd: str | None = None,
+        on_chunk=None,
     ) -> str:
         """Single subprocess invocation with INCREMENTAL stdout reads
         gated by an idle-timeout and a wall-timeout.
@@ -915,6 +1172,11 @@ class ClaudeCodeProvider(LLMProvider):
                 if not chunk:        # EOF — process finished writing
                     break
                 stdout_chunks.append(chunk)
+                if on_chunk is not None:
+                    try:
+                        on_chunk(chunk)     # display only: never fails the call
+                    except Exception:  # noqa: BLE001
+                        on_chunk = None
         finally:
             # Always reap the process so we don't leak children.
             if proc.returncode is None:
