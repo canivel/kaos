@@ -287,6 +287,8 @@ def choices(config: dict | None = None) -> dict:
     current = order(config)
     for item in items:
         item["position"] = current.index(item["name"]) + 1 if item["name"] in current else 0
+    # the models in use first, in their order; the rest as listed
+    items = sorted(items, key=lambda m: m["position"] or 99)
     return {"models": items, "order": current,
             "chosen": bool(saved_order()) or bool((config or {}).get("models")),
             "editable": not (config or {}).get("models"),

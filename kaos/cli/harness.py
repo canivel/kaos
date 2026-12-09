@@ -256,6 +256,13 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
         cwd = cwd or afs.status(resume)["config"].get("cwd")
         resume_token = afs.get_state_or(resume, "backend_session")
     agent = pick_agent(config, agent)
+    if agent == "native" and interactive and sys.stdin.isatty() and sys.stdout.isatty():
+        from kaos.harness import models as _models
+        try:
+            if _models.needs_choice(config):
+                choose_models(config)       # asked once; Enter keeps the default
+        except (click.Abort, EOFError):
+            pass
     router = get_router(config, agent) if agent.startswith("native") else None
     ws = Workspace(cwd or ".")
     if interactive and not plain and sys.stdin.isatty() and sys.stdout.isatty():
@@ -1213,7 +1220,145 @@ def connectors_test(ctx, name):
         raise SystemExit(1)
 
 
+# ── kaos models ─────────────────────────────────────────────────────
+
+
+def _model_rows(config: dict) -> tuple[dict, list[dict]]:
+    from kaos.harness import models as _models
+    from kaos.router.resilience import Health
+    data = _models.choices(config)
+    health = Health()
+    for m in data["models"]:
+        rest = health.cooldown(m["name"])
+        m["resting_minutes"] = max(1, round(rest / 60)) if rest > 0 else 0
+    return data, data["models"]
+
+
+def _print_models(data: dict) -> None:
+    t = Table(title="Models the KAOS agent can think with")
+    for col in ("#", "order", "model", "through", "note"):
+        t.add_column(col)
+    for i, m in enumerate(data["models"], 1):
+        pos = {0: "", 1: "[green]1st[/green]", 2: "2nd", 3: "3rd"}.get(
+            m["position"], f"{m['position']}th")
+        note = m.get("note") or ""
+        if m.get("resting_minutes"):
+            note = f"[yellow]resting ~{m['resting_minutes']} min after a limit[/yellow] " + note
+        t.add_row(str(i), pos, f"{escape(m['label'])} [dim]{escape(m['name'])}[/dim]",
+                  escape(m["source"]), note)
+    console.print(t)
+    for f in data["signed_out"]:
+        console.print(f"[dim]{f['label']} is not signed in on this machine: sign in with its "
+                      "own program and it appears here.[/dim]")
+
+
+def choose_models(config: dict) -> list[str]:
+    """Ask once which models to use and in which order. Enter keeps the default."""
+    from kaos.harness import models as _models
+    data, rows = _model_rows(config)
+    _print_models(data)
+    default = " ".join(str(i) for name in data["order"]
+                       for i, m in enumerate(rows, 1) if m["name"] == name)
+    console.print(
+        "\nKAOS uses the [bold]first[/bold] model. If it hits its limit or keeps failing, "
+        "KAOS carries on with the next one and returns to the first when it is free again.")
+    while True:
+        answer = click.prompt("Type the numbers in the order you want them",
+                              default=default, show_default=True).replace(",", " ")
+        try:
+            picked = [rows[int(tok) - 1]["name"] for tok in answer.split()]
+            if not picked or min(int(t) for t in answer.split()) < 1:
+                raise IndexError
+            saved = _models.set_order(picked)
+            break
+        except (ValueError, IndexError):
+            console.print(f"[yellow]Use numbers from 1 to {len(rows)}, for example: "
+                          f"{default or '1'}[/yellow]")
+    console.print("Order saved: " + " → ".join(escape(_models.label(n)) for n in saved)
+                  + "  [dim](change it any time with `kaos models choose`)[/dim]")
+    return saved
+
+
+@click.group("models", invoke_without_command=True)
+@click.option("--config-file", default=None)
+@click.pass_context
+def models_group(ctx, config_file):
+    """Which models the KAOS agent thinks with, and in which order."""
+    ctx.ensure_object(dict)
+    ctx.obj["config"] = load_config(config_file)
+    if ctx.invoked_subcommand is None:
+        ctx.invoke(models_ls)
+
+
+@models_group.command("ls")
+@click.pass_context
+def models_ls(ctx):
+    """List the models on this machine and the order in use."""
+    data, rows = _model_rows(ctx.obj["config"])
+    if _as_json(ctx):
+        click.echo(json.dumps(data, indent=2))
+        return
+    if not rows:
+        console.print("[yellow]No model is available yet.[/yellow] Sign in to Claude Code "
+                      "(`claude`), Codex (`codex`) or Gemini (`gemini`) with its own program, "
+                      "or set ANTHROPIC_API_KEY, then run `kaos models` again.")
+        return
+    _print_models(data)
+    if not data["editable"]:
+        console.print("[dim]These come from kaos.yaml. Set `router.order: [a, b]` there to "
+                      "choose the order.[/dim]")
+    elif not data["chosen"]:
+        console.print("\nThis is the default order. Choose your own: [bold]kaos models choose[/bold]")
+    else:
+        console.print("\nChange the order: [bold]kaos models choose[/bold]")
+
+
+@models_group.command("choose")
+@click.pass_context
+def models_choose(ctx):
+    """Pick the models to use and their order."""
+    config = ctx.obj["config"]
+    if config.get("models"):
+        raise click.ClickException("kaos.yaml lists the models here. Set `router.order: "
+                                   "[a, b]` in it to choose the order.")
+    from kaos.harness import models as _models
+    if not _models.catalog():
+        raise click.ClickException("No model is available yet. Run `kaos models` to see why.")
+    choose_models(config)
+
+
+@models_group.command("use")
+@click.argument("names", nargs=-1, required=True)
+@click.pass_context
+def models_use(ctx, names):
+    """Set the order directly: kaos models use claude:sonnet codex:default"""
+    from kaos.harness import models as _models
+    if ctx.obj["config"].get("models"):
+        raise click.ClickException("kaos.yaml lists the models here; set `router.order` in it.")
+    try:
+        saved = _models.set_order(list(names))
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+    if _as_json(ctx):
+        click.echo(json.dumps({"order": saved}))
+    else:
+        console.print("Order saved: " + " → ".join(escape(_models.label(n)) for n in saved))
+
+
+@models_group.command("reset")
+def models_reset():
+    """Forget your order and any resting models; go back to the default."""
+    from kaos.harness import models as _models
+    from kaos.router.resilience import Health
+    for path in (_models._order_path(), Health().path):
+        try:
+            path.unlink()
+        except OSError:
+            pass
+    console.print("Back to the default order.")
+
+
 def register(cli) -> None:
     for cmd in (up, chat, consensus, lessons, sessions, studio, desk_app, acp_server,
-                connectors_group):
+                connectors_group, models_group):
         cli.add_command(cmd)

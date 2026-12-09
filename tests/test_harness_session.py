@@ -250,4 +250,5 @@ async def test_native_backend_denied_tool_is_reported_to_the_model(afs, repo):
     s = Session(afs, ws(repo), NativeBackend(router), permissions=Permissions("readonly"))
     async with s:
         await s.prompt("x")
-    assert "denied permission" in [m for m in router.seen[-1] if m["role"] == "tool"][0]["content"]
+    assert "not allowed: the conversation is read-only" in [
+        m for m in router.seen[-1] if m["role"] == "tool"][0]["content"]

@@ -20,26 +20,30 @@ Whatever the backend, the Session does the same things around it:
 from __future__ import annotations
 
 import asyncio
+import difflib
 import json
+import os
+import re
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from kaos.harness.acp import ACPClient, ACPError, AgentSpec, content_text
 from kaos.harness.bank import MemoryBank
+from kaos.harness.permissions import MUTATING_KINDS, Permissions  # noqa: F401 — re-exported
 from kaos.harness.workspace import Workspace
 
 EventSink = Callable[["Event"], Any]
 AskFn = Callable[[dict], Awaitable[bool]]
-
-MUTATING_KINDS = {"edit", "delete", "move", "execute"}
 
 
 @dataclass
 class Event:
     """Something that happened in a turn, streamed to the UI as it happens."""
     type: str   # text | thought | tool_call | tool_update | permission | usage |
-                # plan | turn_start | turn_end | info | error
+                # plan | turn_start | turn_end | info | error | retry | model |
+                # compact | todo | connectors | memory | skills
     data: dict = field(default_factory=dict)
 
 
@@ -52,38 +56,6 @@ class TurnResult:
     tool_calls: int = 0
     tool_errors: int = 0
     duration_ms: int = 0
-
-
-class Permissions:
-    """Decides tool permission requests.
-
-    mode: ``ask`` (call ``ask`` for mutating actions), ``auto`` (allow
-    everything), ``readonly`` (refuse anything that edits or executes).
-    """
-
-    def __init__(self, mode: str = "ask", ask: AskFn | None = None):
-        if mode not in ("ask", "auto", "readonly"):
-            raise ValueError(f"unknown permission mode: {mode}")
-        self.mode = mode
-        self.ask = ask
-        self._always: set[str] = set()
-
-    async def decide(self, title: str, kind: str, detail: Any = None) -> bool:
-        mutating = kind in MUTATING_KINDS or kind not in (
-            "read", "search", "think", "fetch")
-        if self.mode == "auto" or not mutating:
-            return True
-        if self.mode == "readonly":
-            return False
-        if kind in self._always:
-            return True
-        if self.ask is None:
-            return False
-        answer = await self.ask({"title": title, "kind": kind, "detail": detail})
-        if answer == "always":
-            self._always.add(kind)
-            return True
-        return bool(answer)
 
 
 # ── backends ────────────────────────────────────────────────────────
@@ -144,7 +116,7 @@ class ACPBackend(Backend):
         options = params.get("options") or []
         title = tool.get("title") or "tool call"
         kind = tool.get("kind") or "other"
-        allowed = await s.permissions.decide(title, kind, tool.get("rawInput"))
+        allowed = await s._decide(title, kind, tool.get("rawInput"))
         s._emit(Event("permission", {"title": title, "kind": kind, "allowed": allowed}))
         s._journal("permission", {"title": title[:500], "kind": kind, "allowed": allowed})
         want = ("allow_once", "allow_always") if allowed else ("reject_once", "reject_always")
@@ -228,9 +200,128 @@ in that directory (sandbox: {sandbox}). Work in small verified steps:
 4. Finish with a short, factual summary of what you changed and what you verified.
 {memory}"""
 
+PLAN_NOTE = (
+    "PLAN MODE. Do not change anything yet. Explore with the read and search tools "
+    "(read-only shell commands such as `git log` or `ls` are allowed), then reply with "
+    "a short numbered plan: the files you will change, what changes in each, how you "
+    "will verify it, and any question you need answered first. The person will approve "
+    "or adjust the plan before you make changes.")
+
+# Instruction files a project keeps for coding agents, most specific last.
+INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md", ".kaos/AGENTS.md")
+MAX_INSTRUCTION_CHARS = 24_000
+MAX_MENTION_CHARS = 60_000
+_MENTION = re.compile(r"(?<![\w@])@([\w./~\-]+[\w/\-])")
+
+
+def project_instructions(root: Path | str) -> tuple[str, list[str]]:
+    """The project's own instructions for coding agents (``AGENTS.md``,
+    ``CLAUDE.md``) and the person's (``KAOS_HOME/AGENTS.md``): the block to add
+    to the system prompt and the files it came from. They are project content,
+    trusted as much as the code the agent reads."""
+    root = Path(root)
+    home = Path(os.environ.get("KAOS_HOME") or Path.home() / ".kaos")
+    blocks, used, seen, room = [], [], set(), MAX_INSTRUCTION_CHARS
+    for label, path in [("your instructions", home / "AGENTS.md")] + [
+            (name, root / name) for name in INSTRUCTION_FILES]:
+        try:
+            if not path.is_file() or path.stat().st_size > 2_000_000:
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            continue
+        if not text or text in seen or room <= 0:
+            continue
+        seen.add(text)
+        clipped = text[:room]
+        room -= len(clipped)
+        blocks.append(f"<instructions from=\"{label}\">\n{clipped}"
+                      + ("\n… [cut: file is longer]" if len(clipped) < len(text) else "")
+                      + "\n</instructions>")
+        used.append(label)
+    if not blocks:
+        return "", []
+    return ("\n\nThe project and the person keep these instructions for coding agents. "
+            "Follow them.\n" + "\n".join(blocks)), used
+
+
+def expand_mentions(text: str, workspace: Workspace) -> tuple[str, list[str]]:
+    """Attach the files a prompt names with ``@path``. Returns the prompt with
+    the file contents appended and the paths that were attached."""
+    attached, blocks, room = [], [], MAX_MENTION_CHARS
+    for m in _MENTION.finditer(text):
+        rel = m.group(1)
+        if rel in attached or len(attached) >= 8:
+            continue
+        try:
+            path = workspace.resolve(rel)
+            if not path.is_file() or path.stat().st_size > 400_000:
+                continue
+            body = path.read_text(encoding="utf-8", errors="strict")
+        except Exception:  # noqa: BLE001 — not a readable text file in the workspace
+            continue
+        body = body[:room]
+        room -= len(body)
+        attached.append(rel)
+        blocks.append(f"<file path=\"{rel}\">\n{body}\n</file>")
+        if room <= 0:
+            break
+    if not blocks:
+        return text, []
+    return text + "\n\n" + "\n".join(blocks), attached
+
+
+def tool_kind(name: str) -> str:
+    """The permission kind of a built-in tool, from the sets in tools.py."""
+    from kaos.harness import tools as T
+    if name.startswith("mcp__"):
+        # One "always allow" covers one connector, not all of them.
+        return "connector:" + name[5:].partition("__")[0]
+    if name in ("glob", "grep"):
+        return "search"
+    if name in getattr(T, "NETWORK_TOOLS", ("web_fetch", "web_search")):
+        return "fetch"
+    if name in getattr(T, "PLAN_TOOLS", ("todo_write", "todo_read")) or name == "task":
+        return "think"
+    if name in T.READ_TOOLS:
+        return "read"
+    if name in T.WRITE_TOOLS:
+        return "edit"
+    if name in T.EXEC_TOOLS:
+        return "execute"
+    return "other"
+
+
+def _edit_preview(name: str, args: dict, workspace: Workspace, limit: int = 80) -> str:
+    """A unified diff of what an edit would change, for the permission question."""
+    try:
+        path = str(args.get("path") or "")
+        if name == "edit_file":
+            old, new = str(args.get("old_string") or ""), str(args.get("new_string") or "")
+        elif name == "write_file":
+            new = str(args.get("content") or "")
+            target = workspace.resolve(path)
+            if not target.exists():
+                head = "\n".join("+" + ln for ln in new.splitlines()[:limit])
+                return f"new file {path} ({len(new.splitlines())} lines)\n{head}"
+            old = target.read_text(encoding="utf-8", errors="replace")
+        else:
+            return ""
+        lines = list(difflib.unified_diff(old.splitlines(), new.splitlines(),
+                                          f"a/{path}", f"b/{path}", lineterm="", n=2))
+        if len(lines) > limit:
+            lines = lines[:limit] + [f"… [{len(lines) - limit} more lines]"]
+        return "\n".join(lines)
+    except Exception:  # noqa: BLE001 — a preview is a courtesy
+        return ""
+
 
 class NativeBackend(Backend):
     """The KAOS loop: model router + workspace coding tools."""
+
+    # Share of the model's context that may fill before older turns are summarised.
+    COMPACT_AT = 0.7
+    KEEP_RECENT = 10
 
     def __init__(self, router, *, model: str | None = None, max_iterations: int = 60,
                  tools=None, system_prompt: str | None = None):
@@ -243,6 +334,10 @@ class NativeBackend(Backend):
         self._session: Session | None = None
         self.conversation: list[dict] = []
         self._cancelled = False
+        self._current: asyncio.Future | None = None
+        self.answered_by = ""                 # the model that gave the last reply
+        self.instruction_files: list[str] = []
+        self.plan = False                     # plan mode: look, then propose
 
     async def start(self, session: "Session") -> None:
         from kaos.harness.tools import build_registry
@@ -264,19 +359,150 @@ class NativeBackend(Backend):
             self.conversation = saved
         else:
             memory = ("\n" + session.preface) if session.preface else ""
-            content = (self._system_prompt + memory) if self._system_prompt else \
-                NATIVE_SYSTEM_PROMPT.format(root=session.workspace.root,
-                                            sandbox=session.workspace.sandbox, memory=memory)
+            if self._system_prompt:
+                content = self._system_prompt + memory
+            else:
+                # A benchmark arm (its own prompt, or no skills) gets no project files.
+                extra, self.instruction_files = project_instructions(session.workspace.root) \
+                    if session.skills else ("", [])
+                content = NATIVE_SYSTEM_PROMPT.format(
+                    root=session.workspace.root, sandbox=session.workspace.sandbox,
+                    memory=memory) + extra
             self.conversation = [{"role": "system", "content": content}]
             session.preface = ""      # already in the system prompt
 
     async def cancel(self) -> None:
+        """Stop now: the model call or tool in flight is abandoned, not awaited."""
         self._cancelled = True
+        task = self._current
+        if task is not None and not task.done():
+            task.cancel()
+        stop = getattr(self._session.workspace if self._session else None, "interrupt", None)
+        if stop is not None:
+            try:
+                stop()                # kill the shell command that is running
+            except Exception:  # noqa: BLE001
+                pass
 
     async def close(self) -> None:
         hub, self._hub = getattr(self, "_hub", None), None
         if hub is not None:
             await hub.close()
+
+    async def _guard(self, coro):
+        """Await ``coro`` so that ``cancel()`` can abandon it."""
+        self._current = asyncio.ensure_future(coro)
+        try:
+            return await self._current
+        finally:
+            self._current = None
+
+    def _repair(self) -> None:
+        """After a stop: every tool call the model asked for gets a result, so
+        the conversation stays one a model will accept."""
+        answered = {m.get("tool_call_id") for m in self.conversation if m.get("role") == "tool"}
+        for m in list(self.conversation):
+            for tc in m.get("tool_calls") or []:
+                if tc["id"] not in answered:
+                    answered.add(tc["id"])
+                    self.conversation.append({
+                        "role": "tool", "tool_call_id": tc["id"],
+                        "content": "[not run: the person stopped the turn]"})
+        self._persist()
+
+    def _config(self) -> dict:
+        return {"force_model": self.model} if self.model else {}
+
+    def _context_limit(self) -> int:
+        models = getattr(self.router, "models", {}) or {}
+        name = self.answered_by or self.model or next(
+            iter(getattr(self.router, "order", None) or models or [""]), "")
+        cfg = models.get(name)
+        return int(getattr(cfg, "max_context", 0) or 200_000)
+
+    def context_used(self) -> dict:
+        """How full the model's context is: ``{tokens, limit, share}`` (estimated
+        from the text; a model's own count replaces it when it reports one)."""
+        chars = sum(len(str(m.get("content") or "")) + sum(
+            len(tc["function"].get("arguments") or "") for tc in m.get("tool_calls") or [])
+            for m in self.conversation)
+        tokens, limit = int(chars / 3.5), self._context_limit()
+        return {"tokens": tokens, "limit": limit, "share": round(tokens / limit, 3),
+                "messages": len(self.conversation)}
+
+    async def compact(self, instructions: str = "", *, auto: bool = False) -> dict:
+        """Replace the older part of the conversation with a summary written by
+        the model. The system prompt and the most recent exchange stay as they
+        are. Returns ``{compacted, before, after}`` (token estimates)."""
+        s = self._session
+        before = self.context_used()["tokens"]
+        cut = len(self.conversation) - self.KEEP_RECENT
+        while cut > 1 and self.conversation[cut].get("role") != "user":
+            cut -= 1                  # never split a tool call from its result
+        if cut <= 1:
+            # no user turn far enough back: keep only the latest assistant step
+            cut = len(self.conversation) - 1
+            while cut > 1 and self.conversation[cut].get("role") != "assistant":
+                cut -= 1
+            if cut <= 2:
+                return {"compacted": False, "before": before, "after": before}
+        older = self.conversation[1:cut]
+        lines = []
+        for m in older:
+            role, body = m.get("role"), str(m.get("content") or "")
+            for tc in m.get("tool_calls") or []:
+                lines.append(f"[assistant ran {tc['function']['name']}] "
+                             f"{tc['function'].get('arguments', '')[:600]}")
+            if body:
+                lines.append(f"[{role}] {body[:3000]}")
+        ask = [
+            {"role": "system", "content":
+                "You write the handover notes for a coding session that continues after "
+                "you. Be factual and complete; never invent."},
+            {"role": "user", "content":
+                "Summarise the session so far for the agent that continues it. Cover: "
+                "what the person asked for (their exact words where it matters); what "
+                "was found out about the code; every file changed and how; commands run "
+                "and their results; decisions made and why; what is still to do; "
+                "anything the person said to do or avoid.\n"
+                + (f"Also: {instructions}\n" if instructions else "")
+                + "\n<session>\n" + "\n".join(lines)[-180_000:] + "\n</session>"}]
+        response = await self._guard(self.router.route(
+            agent_id=s.agent_id, messages=ask, tools=[], config=self._config()))
+        s._add_usage(response)
+        summary = (response.content or "").strip()
+        if not summary:
+            return {"compacted": False, "before": before, "after": before}
+        original = self.conversation
+        self.conversation = [
+            self.conversation[0],
+            {"role": "user", "content":
+                "<summary_of_earlier_conversation>\n" + summary
+                + "\n</summary_of_earlier_conversation>\nThe earlier turns were "
+                "summarised to save room. Continue from here."},
+            {"role": "assistant", "content": "Understood. Continuing from that summary."},
+            *self.conversation[cut:]]
+        after = self.context_used()["tokens"]
+        if after >= before:
+            self.conversation = original      # nothing gained: keep the real turns
+            return {"compacted": False, "before": before, "after": before}
+        self._persist()
+        info = {"compacted": True, "before": before, "after": after, "auto": auto}
+        s._journal("compact", info)
+        s._emit(Event("compact", info))
+        return info
+
+    async def side_question(self, question: str) -> str:
+        """Answer a quick question with the conversation as context, without
+        adding it to the conversation and without tools."""
+        s = self._session
+        messages = [*self.conversation, {"role": "user", "content":
+                    "(A side question. Answer briefly from what you already know of "
+                    "this session; you cannot use tools for it.)\n" + question}]
+        response = await self._guard(self.router.route(
+            agent_id=s.agent_id, messages=messages, tools=[], config=self._config()))
+        s._add_usage(response)
+        return (response.content or "").strip()
 
     async def prompt(self, text: str) -> str:
         s = self._session
@@ -293,21 +519,47 @@ class NativeBackend(Backend):
                 return "end_turn"
             if expanded:
                 text = expanded
+        text, attached = expand_mentions(text, s.workspace)
+        if attached:
+            s._emit(Event("attached", {"files": attached}))
+        if self.plan:
+            text = f"{PLAN_NOTE}\n\n{text}"
         self.conversation.append({"role": "user", "content": text})
-        config = {"force_model": self.model} if self.model else {}
-        for _ in range(self.max_iterations):
+        try:
+            return await self._loop()
+        except asyncio.CancelledError:
+            self._repair()
             if self._cancelled:
                 return "cancelled"
-            response = await self.router.route(
-                agent_id=s.agent_id, messages=self.conversation,
-                tools=self.tools.list_tools(), config=config)
-            if response.usage:
-                s._usage = dict(response.usage)
-                s._emit(Event("usage", dict(response.usage)))
+            raise
+
+    async def _loop(self) -> str:
+        s = self._session
+        config = self._config()
+        retried_context = False
+        for _ in range(self.max_iterations):
+            if self._cancelled:
+                self._repair()
+                return "cancelled"
+            if self.context_used()["share"] >= self.COMPACT_AT:
+                await self.compact(auto=True)
+            try:
+                response = await self._guard(self.router.route(
+                    agent_id=s.agent_id, messages=self.conversation,
+                    tools=self.tools.list_tools(), config=config))
+            except Exception as e:  # noqa: BLE001
+                # Too long for the model: summarise once and try again.
+                if getattr(e, "kind", "") == "context" and not retried_context \
+                        and (await self.compact(auto=True))["compacted"]:
+                    retried_context = True
+                    continue
+                raise
+            s._add_usage(response)
             msg: dict = {"role": "assistant", "content": response.content or ""}
             if response.content:
-                s._turn_text.append(response.content)
-                s._emit(Event("text", {"text": response.content}))
+                shown = response.content + ("\n\n" if response.tool_calls else "")
+                s._turn_text.append(shown)
+                s._emit(Event("text", {"text": shown}))
             if response.tool_calls:
                 msg["tool_calls"] = [{
                     "id": tc.id, "type": "function",
@@ -318,31 +570,38 @@ class NativeBackend(Backend):
                 self._persist()
                 return response.stop_reason or "end_turn"
             for tc in response.tool_calls:
-                kind = {"read_file": "read", "glob": "search", "grep": "search",
-                        "write_file": "edit", "edit_file": "edit",
-                        "bash": "execute"}.get(tc.name, "other")
-                if tc.name.startswith("mcp__"):
-                    # One "always allow" covers one connector, not all of them.
-                    kind = "connector:" + tc.name[5:].partition("__")[0]
+                if self._cancelled:
+                    self._repair()
+                    return "cancelled"
+                kind = tool_kind(tc.name)
                 title = f"{tc.name} {json.dumps(tc.input)[:160]}"
                 s._emit(Event("tool_call", {"id": tc.id, "title": title, "kind": kind,
                                             "input": tc.input}))
                 call_id = s._tool_started(kind, title, tc.input)
-                allowed = await s.permissions.decide(title, kind, tc.input)
+                preview = _edit_preview(tc.name, tc.input, s.workspace) \
+                    if kind == "edit" and s.permissions.mode == "ask" else ""
+                allowed = await s._decide(title, kind, tc.input, tool=tc.name,
+                                          preview=preview)
                 if not allowed:
+                    why = s.permissions.last_refusal or "the person denied permission"
                     s._emit(Event("permission", {"title": title, "kind": kind,
-                                                 "allowed": False}))
-                    result, ok = "Error: the user denied permission for this action.", False
+                                                 "allowed": False, "why": why}))
+                    result, ok = f"Error: not allowed: {why}.", False
                 else:
                     try:
                         tool = self.tools.get(tc.name)
                         if tool is not None and tool.is_async:
-                            raw = await asyncio.wait_for(
-                                tool.handler(**dict(tc.input)), tool.timeout_seconds)
+                            raw = await self._guard(asyncio.wait_for(
+                                tool.handler(**dict(tc.input)), tool.timeout_seconds))
                         else:
-                            raw = await asyncio.to_thread(
-                                self._run_tool, s.agent_id, tc.name, dict(tc.input))
+                            raw = await self._guard(asyncio.to_thread(
+                                self._run_tool, s.agent_id, tc.name, dict(tc.input)))
                         result, ok = (raw if isinstance(raw, str) else json.dumps(raw)), True
+                    except asyncio.CancelledError:
+                        s._tool_finished(call_id, False, "stopped by the person")
+                        s._emit(Event("tool_update", {"id": tc.id, "ok": False,
+                                                      "output": "stopped"}))
+                        raise
                     except Exception as e:  # noqa: BLE001 — fed back to the model
                         result, ok = f"Error: {type(e).__name__}: {e}", False
                 s._tool_finished(call_id, ok, result)
@@ -350,6 +609,8 @@ class NativeBackend(Backend):
                                               "output": result[:4000]}))
                 self.conversation.append({"role": "tool", "content": result,
                                           "tool_call_id": tc.id})
+                if tc.name == "todo_write" and ok:
+                    s._emit(Event("todo", {"items": _todo_items(self.tools, tc.input)}))
             self._compact()
             self._persist()
         return "max_turn_requests"
@@ -375,6 +636,18 @@ class NativeBackend(Backend):
     def _persist(self) -> None:
         s = self._session
         s.afs.set_state(s.agent_id, "native_conversation", self.conversation)
+
+
+def _todo_items(registry, args: dict) -> list[dict]:
+    items = args.get("items") if isinstance(args, dict) else None
+    out = []
+    for it in items if isinstance(items, list) else []:
+        if isinstance(it, dict) and it.get("text"):
+            out.append({"text": str(it["text"])[:300],
+                        "status": str(it.get("status") or "pending")})
+        elif isinstance(it, str):
+            out.append({"text": it[:300], "status": "pending"})
+    return out
 
 
 # ── the session ─────────────────────────────────────────────────────
@@ -429,6 +702,10 @@ class Session:
         self._muted = False
         self.last_verify_output = ""
         self._usage: dict = {}
+        # running totals for this conversation, shown by the clients
+        self.usage_total: dict = {"input": 0, "output": 0, "cost": None, "calls": 0,
+                                  "model": ""}
+        self.todo: list[dict] = []
         self._started = time.time()
         self._resumed = session_id is not None
         self._closed = False
@@ -450,6 +727,47 @@ class Session:
             return eid
         except Exception:  # noqa: BLE001
             return None
+
+    async def _decide(self, title: str, kind: str, detail: Any = None, *,
+                      tool: str | None = None, preview: str = "") -> bool:
+        """Ask the permission layer, with this project's saved rules attached."""
+        perms = self.permissions
+        if hasattr(perms, "bind"):
+            perms.bind(self.scope)
+        if preview and perms.ask is not None and not getattr(perms, "_previews", False):
+            inner = perms.ask
+
+            async def ask(req: dict, _inner=inner):
+                return await _inner({**req, "preview": perms._preview})
+            perms.ask, perms._previews = ask, True
+        perms._preview = preview
+        try:
+            return await perms.decide(title, kind, detail, tool=tool)
+        except TypeError:
+            return await perms.decide(title, kind, detail)      # a custom decider
+
+    def _add_usage(self, response) -> None:
+        """Count one model call: tokens, cost when the provider reports it,
+        and which model answered."""
+        usage = getattr(response, "usage", None) or {}
+        model = getattr(response, "model", "") or ""
+        t = self.usage_total
+        t["calls"] += 1
+        t["input"] += int(usage.get("prompt_tokens") or 0)
+        t["output"] += int(usage.get("completion_tokens") or 0)
+        if usage.get("cost_usd") is not None:
+            t["cost"] = round((t["cost"] or 0.0) + float(usage["cost_usd"]), 6)
+        if model and model != t["model"]:
+            if t["model"]:
+                self._journal("model_switch", {"from": t["model"], "to": model})
+            t["model"] = model
+            self._emit(Event("model", {"name": model}))
+        backend = self.backend
+        if model and hasattr(backend, "answered_by"):
+            backend.answered_by = model
+        if usage:
+            self._usage = dict(usage)
+        self._emit(Event("usage", {**dict(usage), "total": dict(t)}))
 
     def _tool_started(self, kind: str, title: str, raw_input: Any) -> str:
         self.tool_calls += 1
@@ -545,8 +863,13 @@ class Session:
         self._journal("user_prompt", {"text": text[:8000], "internal": internal})
         self._emit(Event("turn_start", {"turn": self.turns + 1}))
         self._muted = internal          # internal turns are not shown to the user
+        interrupted = False
         try:
             stop = await self.backend.prompt(sent)
+        except asyncio.CancelledError:
+            # The client abandoned the turn. It still happened: record it, so
+            # /undo and the transcript line up with what the person saw.
+            stop, interrupted = "cancelled", True
         except (ACPError, Exception) as e:  # noqa: BLE001
             self._muted = False
             self._journal("error", {"error": f"{type(e).__name__}: {e}"[:2000]})
@@ -575,6 +898,8 @@ class Session:
         self._emit(Event("turn_end", {"stop_reason": stop, "changed_files": changed,
                                       "tool_calls": result.tool_calls,
                                       "duration_ms": result.duration_ms}))
+        if interrupted:
+            raise asyncio.CancelledError
         return result
 
     async def cancel(self) -> None:
@@ -665,7 +990,8 @@ class Session:
             "duration_ms = ?, metadata = ? WHERE session_id = ?",
             (self.turns, self.tool_calls, self.tool_errors,
              int((time.time() - self._started) * 1000),
-             json.dumps({**self.metadata, "usage": self._usage}), self.agent_id))
+             json.dumps({**self.metadata, "usage": self._usage,
+                         "usage_total": self.usage_total}), self.agent_id))
         self.afs.conn.commit()
 
     def _connectors_ready(self, status: list[dict]) -> None:
@@ -680,6 +1006,12 @@ class Session:
         try:
             await self.backend.close()
         finally:
+            shut = getattr(self.workspace, "close", None)
+            if shut is not None:
+                try:
+                    shut()            # background shell commands end with the session
+                except Exception:  # noqa: BLE001
+                    pass
             if self.agent_id:
                 self._sync_row()
                 self.afs.conn.execute(
@@ -725,6 +1057,47 @@ def _transcript_digest(transcript: list[dict], max_chars: int = 6000) -> str:
         lines.append(f"[{m['role']}] {m['text'][:800]}")
     lines.append("</previous_conversation>")
     return "\n".join(lines)[:max_chars]
+
+
+def resolve_session(afs, token: str | None = None, *, cwd: str | None = None) -> str | None:
+    """A full session id from what a person types: the id, its last characters
+    (as `kaos sessions` prints them), or nothing for the most recent session in
+    ``cwd``. Returns None when nothing matches; raises ValueError when several do."""
+    conn = afs.conn
+    if token:
+        if conn.execute("SELECT 1 FROM harness_sessions WHERE session_id = ?",
+                        (token,)).fetchone():
+            return token
+        rows = conn.execute(
+            "SELECT session_id FROM harness_sessions WHERE session_id LIKE ? ESCAPE '\\' "
+            "ORDER BY started_at DESC LIMIT 5",
+            ("%" + token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_"),)
+        ).fetchall()
+        if len(rows) > 1:
+            raise ValueError(f"'{token}' matches {len(rows)} sessions; type more of the id")
+        return rows[0][0] if rows else None
+    if cwd is not None:
+        from kaos.harness.workspace import scope_key
+        row = conn.execute(
+            "SELECT session_id FROM harness_sessions WHERE scope = ? AND turns > 0 "
+            "ORDER BY started_at DESC LIMIT 1", (scope_key(cwd),)).fetchone()
+    else:
+        row = conn.execute("SELECT session_id FROM harness_sessions WHERE turns > 0 "
+                           "ORDER BY started_at DESC LIMIT 1").fetchone()
+    return row[0] if row else None
+
+
+def transcript_markdown(session: "Session") -> str:
+    """The conversation as a Markdown document a person can keep or share."""
+    lines = [f"# KAOS conversation {session.agent_id}", "",
+             f"- project: `{session.workspace.root}`", f"- agent: {session.backend.name}",
+             f"- turns: {session.turns}"
+             + (f" · outcome: {session.outcome}" if session.outcome else ""), ""]
+    for m in session.transcript:
+        lines += [f"## {'You' if m['role'] == 'user' else 'Agent'}", "", m.get("text") or "", ""]
+        if m.get("changed_files"):
+            lines += ["Changed: " + ", ".join(f"`{f}`" for f in m["changed_files"]), ""]
+    return "\n".join(lines)
 
 
 def make_backend(agent: str, *, config: dict | None = None, router=None,
