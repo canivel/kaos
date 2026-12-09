@@ -437,6 +437,14 @@ def tool_definitions(workspace: Workspace,
     ]
 
 
+def web_search_enabled() -> bool:
+    """Web search is off until a person switches it on (``harness.web_search:
+    true`` in kaos.yaml, or ``KAOS_WEB_SEARCH=1``): the keyless endpoint only
+    answers a client that presents itself as a browser, and that is a choice
+    for the person, not a default. ``web_fetch`` needs no such thing."""
+    return os.environ.get("KAOS_WEB_SEARCH", "").strip().lower() in ("1", "true", "on", "yes")
+
+
 def build_registry(afs, workspace: Workspace, permission_policy=None) -> ToolRegistry:
     """A ToolRegistry holding only the workspace coding tools (the VFS
     ``fs_*`` tools and the unsandboxed ``shell_exec`` are removed)."""
@@ -445,5 +453,7 @@ def build_registry(afs, workspace: Workspace, permission_policy=None) -> ToolReg
     # the object behind the tools: ``reg.workspace_tools.todos`` is the task list
     reg.workspace_tools = WorkspaceTools(workspace)
     for td in tool_definitions(workspace, reg.workspace_tools):
+        if td.name == "web_search" and not web_search_enabled():
+            continue
         reg.register(td)
     return reg

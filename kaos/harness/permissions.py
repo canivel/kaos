@@ -18,7 +18,7 @@ Rules are short strings a person can read and edit:
     edit:*                any file edit or write in this project
     edit:docs/*           edits under docs/
     connector:linear      every tool of one connector
-    fetch:*               web fetch and search
+    fetch:docs.python.org a web page from one site (fetch:search is web search)
 
 They live in ``KAOS_HOME/permissions.json`` keyed by project, are written only
 when a person answers "always" or uses the CLI/app, and are never written by
@@ -39,7 +39,7 @@ AskFn = Callable[[dict], Awaitable[Any]]
 
 MODES = ("ask", "auto", "readonly", "plan")
 MUTATING_KINDS = {"edit", "delete", "move", "execute"}
-_SAFE_KINDS = ("read", "search", "think", "fetch")
+_SAFE_KINDS = ("read", "search", "think")
 
 # Programs whose first argument is the real command (`git status`, `uv run`).
 _TWO_WORD = {"git", "npm", "pnpm", "yarn", "uv", "cargo", "go", "docker", "kubectl",
@@ -136,7 +136,12 @@ def call_key(tool: str | None, kind: str, args: Any) -> tuple[str, str]:
     if kind in ("edit", "delete", "move"):
         return "edit", str(a.get("path") or a.get("file_path") or "")
     if kind == "fetch":
-        return "fetch", str(a.get("url") or a.get("query") or "")
+        # the site, so "always" covers one site and not the whole internet
+        url = str(a.get("url") or "")
+        if url:
+            from urllib.parse import urlsplit
+            return "fetch", (urlsplit(url).hostname or url).lower()
+        return "fetch", "search" if a.get("query") else ""
     return kind, ""
 
 
@@ -265,6 +270,13 @@ class Permissions:
             return False
         if not mutating:
             return True
+        allowed = kind in self._always or matches(category, subject, rules["allow"])
+        if category == "fetch" and self.mode in ("ask", "plan"):
+            # reading the web changes nothing here, but it can carry data out:
+            # a person approves each site once
+            if allowed:
+                return True
+            return await self._ask_person(title, kind, detail, category, subject, tool)
         if self.mode == "readonly":
             self.last_refusal = "the conversation is read-only (change it with /mode)"
             return False
@@ -274,8 +286,12 @@ class Permissions:
             self.last_refusal = ("plan mode: nothing is changed or run until the person "
                                  "approves the plan")
             return False
-        if kind in self._always or matches(category, subject, rules["allow"]):
+        if allowed:
             return True
+        return await self._ask_person(title, kind, detail, category, subject, tool)
+
+    async def _ask_person(self, title: str, kind: str, detail: Any, category: str,
+                          subject: str, tool: str | None) -> bool:
         if self.ask is None:
             self.last_refusal = "nobody is here to approve it"
             return False
@@ -299,6 +315,8 @@ def _remember(category: str, subject: str, kind: str) -> str:
         return "bash:" + command_pattern(subject)
     if category == "connector":
         return "connector:" + subject
-    if category in ("edit", "fetch"):
-        return category + ":*"
+    if category == "fetch":
+        return "fetch:" + (subject or "*")
+    if category == "edit":
+        return "edit:*"
     return kind + ":*"

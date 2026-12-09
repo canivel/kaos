@@ -43,6 +43,8 @@ def load_config(path: str | None) -> dict:
             with open(cand) as f:
                 data = yaml.safe_load(f) or {}
             data["_path"] = cand
+            if (data.get("harness") or {}).get("web_search"):
+                os.environ.setdefault("KAOS_WEB_SEARCH", "1")
             return data
     return {}
 
@@ -55,8 +57,12 @@ def get_router(config: dict, agent: str | None = None):
     want = agent.split(":", 1)[1] if agent and agent.startswith("native:") else None
     try:
         return router_for(config, want)
-    except ImportError:
-        return None             # no [router] extra
+    except ImportError as e:
+        # no [router] extra: say how to get it instead of "needs a model router"
+        raise click.ClickException(
+            "The KAOS agent needs one more package to reach a model. Install it with:\n"
+            "  pip install 'kaos-harness[router]'\n"
+            f"({e})") from e
 
 
 def pick_agent(config: dict, requested: str | None) -> str:
@@ -105,6 +111,7 @@ def up(ctx, config_file):
     agents = detect_agents(config)
     data = {"agents": agents, "sandbox": detect_sandbox(), "db": default_db(),
             "native_models": sorted((config.get("models") or {}).keys()),
+            "default_agent": None,
             "config": config.get("_path")}
     if _as_json(ctx):
         click.echo(json.dumps(data, indent=2))
@@ -117,17 +124,31 @@ def up(ctx, config_file):
         status = "[green]ready[/green]" if a["available"] \
             else f"[dim]missing {escape(str(a['missing']))}[/dim]"
         t.add_row(a["name"], status, escape(a["command"]))
-    if data["native_models"]:
+    from kaos.harness import models as _models
+    try:
+        order = _models.order(config) if _models.describe(config) else []
+    except ImportError:
+        order = []
+    if order:
         t.add_row("native", "[green]ready[/green]",
-                  "models: " + ", ".join(data["native_models"]))
+                  "the KAOS agent, thinking with " + " → ".join(
+                      escape(_models.label(n)) for n in order) + "  (kaos models)")
+    else:
+        t.add_row("native", "[dim]no model yet[/dim]",
+                  "sign in to Claude Code, Codex or Gemini, or set ANTHROPIC_API_KEY")
     console.print(t)
     sb = data["sandbox"]
     console.print(f"sandbox: {'[green]' + sb + '[/green]' if sb != 'none' else '[yellow]none — commands run unsandboxed[/yellow]'}")
     console.print(f"database: {data['db']}")
     ready = [a["name"] for a in agents if a["available"]]
-    if ready:
+    if order or ready:
+        try:
+            first = pick_agent(config, None)
+        except click.ClickException:
+            first = ready[0]
         console.print(f"\nStart a session:  [bold]kaos chat[/bold]  "
-                      f"(uses {ready[0]}; pick with -a)")
+                      f"(uses {'the KAOS agent' if first == 'native' else first}; "
+                      "pick another with -a)")
         if len(ready) > 1:
             console.print(f"Race two agents:  [bold]kaos consensus \"<task>\" "
                           f"--agents {ready[0]},{ready[1]} --verify \"<test cmd>\"[/bold]")
@@ -166,6 +187,24 @@ class StreamPrinter:
         elif ev.type == "retry":
             from kaos.router.resilience import retry_note
             console.print(f"[dim]{retry_note(d)}[/dim]")
+        elif ev.type == "model":
+            if getattr(self, "_model", "") and d.get("name") != self._model:
+                from kaos.harness.models import label
+                self._nl()
+                console.print(f"[dim]now answering: {escape(label(str(d.get('name'))))}[/dim]")
+            self._model = str(d.get("name") or "")
+        elif ev.type == "compact":
+            self._nl()
+            console.print(f"[dim]older turns summarised to free room (about "
+                          f"{d.get('before', 0):,} → {d.get('after', 0):,} tokens)[/dim]")
+        elif ev.type == "attached":
+            console.print("[dim]attached " + escape(", ".join(d.get("files") or [])) + "[/dim]")
+        elif ev.type == "todo":
+            self._nl()
+            for i in (d.get("items") or [])[:14]:
+                box = {"done": "[green]✓[/green]", "in_progress": "[cyan]›[/cyan]"}.get(
+                    i.get("status"), "[dim]○[/dim]")
+                console.print(f"{self.prefix}  {box} {escape(str(i.get('text', '')))}")
         elif ev.type == "memory" and not self.quiet_text:
             pick = (f"{d['lessons']} of {d['total_lessons']} lessons chosen for this task"
                     if d.get("ranked") else f"{d['lessons']} lessons")
@@ -182,7 +221,10 @@ class StreamPrinter:
             console.print(f"{self.prefix}[red]  ✗ {escape((d.get('output') or 'failed')[:300])}[/red]")
         elif ev.type == "permission" and not d.get("allowed"):
             self._nl()
-            console.print(f"{self.prefix}[yellow]  denied: {escape(str(d.get('title'))[:140])}[/yellow]")
+            console.print(f"{self.prefix}[yellow]  not allowed: "
+                          f"{escape(str(d.get('title'))[:140])}"
+                          + (f" [dim]({escape(str(d['why']))})[/dim]" if d.get("why") else "")
+                          + "[/yellow]")
         elif ev.type == "error":
             self._nl()
             console.print(f"{self.prefix}[red]error: {escape(str(d.get('message')))}[/red]")
@@ -214,43 +256,68 @@ def print_cards(cards: list[dict]) -> None:
 
 # ── kaos chat ───────────────────────────────────────────────────────
 
-HELP = """\
-/undo               roll the workspace back to before the last turn
-/diff               show everything this session changed
-/verify <cmd>       run tests; the exit code becomes the session outcome
-/good  /bad         mark the outcome yourself
-/second <agent>     next prompt: have <agent> review the change, then revise
-/lessons            list what KAOS has learned for this repo
-/accept <id|all>    accept pending lessons     /reject <id>   reject one
-/learn on|off       switch learning for this session
-/connectors         what this conversation is connected to; /name:prompt runs a connector's prompt
-/exit               end the session (reflects first when learning is on)"""
+STYLE = {"dim": "[dim]{}[/dim]", "ok": "[green]{}[/green]", "warn": "[yellow]{}[/yellow]",
+         "error": "[red]{}[/red]", "title": "[bold]{}[/bold]", "": "{}"}
+
+
+def _say(text: str, style: str = "") -> None:
+    """How a shared slash command shows a line at the plain prompt."""
+    if style == "diff":
+        from rich.syntax import Syntax
+        console.print(Syntax(text, "diff", theme="ansi_dark", word_wrap=True))
+    else:
+        console.print(STYLE.get(style, "{}").format(escape(text)))
 
 
 async def _ask_permission(req: dict) -> bool | str:
     console.print(f"\n[yellow]Allow {escape(str(req['kind']))}?[/yellow] "
                   f"{escape(str(req['title'])[:300])}")
-    ans = (await asyncio.to_thread(input, "  [y]es / [n]o / [a]lways this kind: ")).strip().lower()
+    if req.get("preview"):
+        _say(str(req["preview"]), "diff")
+    remember = str(req.get("remember") or "")
+    always = f"[a]lways allow `{remember.partition(':')[2] or remember}` in this project" \
+        if remember else "[a]lways this kind"
+    ans = (await asyncio.to_thread(input, f"  [y]es / [n]o / {always}: ")).strip().lower()
     if ans.startswith("a"):
         return "always"
     return ans.startswith("y")
 
 
+async def _read_prompt() -> str:
+    """One prompt from the person. A line ending in a backslash continues."""
+    lines: list[str] = []
+    while True:
+        line = await asyncio.to_thread(input, "\n› " if not lines else "… ")
+        if line.rstrip().endswith("\\"):
+            lines.append(line.rstrip()[:-1].rstrip())
+            continue
+        lines.append(line)
+        return "\n".join(lines).strip()
+
+
 async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox_agent,
-                auto_accept, config, as_json, plain=False):
+                auto_accept, config, as_json, plain=False, resume_last=False):
     from kaos.harness import autopilot
-    from kaos.harness.consensus import ConsensusBuilder
     from kaos.harness.session import Permissions, Session, make_backend
     from kaos.harness.workspace import Workspace
 
     afs = _afs(db)
     interactive = prompt is None
     resume_token = None
-    if resume:
+    if resume or resume_last:
+        from kaos.harness.session import resolve_session
+        try:
+            found = resolve_session(afs, resume, cwd=None if resume else (cwd or "."))
+        except ValueError as e:
+            raise click.ClickException(str(e)) from e
+        if found is None:
+            raise click.ClickException(
+                f"No conversation matches '{resume}'. `kaos sessions` lists them."
+                if resume else "No earlier conversation in this folder yet. "
+                               "Start one with `kaos chat`.")
+        resume = found
         row = afs.conn.execute(
             "SELECT backend FROM harness_sessions WHERE session_id = ?", (resume,)).fetchone()
-        if row is None:
-            raise click.ClickException(f"no such session: {resume}")
         if agent is None:
             agent = row[0].split(":", 1)[1] if row[0].startswith("acp:") else row[0]
         cwd = cwd or afs.status(resume)["config"].get("cwd")
@@ -320,73 +387,44 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
                 if not as_json:
                     console.print(f"\nverify: {'[green]PASS[/green]' if ok else '[red]FAIL[/red]'}")
         else:
-            console.print("[dim]/help for commands, /exit to finish[/dim]")
-            reviewer = None
-            while True:
+            from kaos.harness.commands import Commands, usage_line
+            console.print("[dim]/help for commands · @path attaches a file · end a line "
+                          "with \\ to keep typing · /exit to finish[/dim]")
+            leaving: list[bool] = []
+            cmds = Commands(session, afs, config, _say, router=router,
+                            sandbox_agent=sandbox_agent, verify_cmd=verify_cmd,
+                            hooks={"exit": lambda: leaving.append(True)})
+            if hasattr(session.backend, "plan"):
+                session.backend.plan = mode == "plan"
+            while not leaving:
                 try:
-                    line = (await asyncio.to_thread(input, "\n› ")).strip()
+                    line = await _read_prompt()
                 except (EOFError, KeyboardInterrupt):
                     break
                 if not line:
                     continue
-                if line in ("/exit", "/quit"):
-                    break
-                if line == "/help":
-                    console.print(HELP)
-                elif line == "/undo":
-                    console.print("undone" if session.undo() else "nothing to undo")
-                elif line == "/diff":
-                    console.print(escape(session.diff() or "(no changes)"))
-                elif line.startswith("/verify"):
-                    cmd = line[len("/verify"):].strip() or verify_cmd
-                    if not cmd:
-                        console.print("usage: /verify <command>")
-                        continue
-                    verify_cmd = cmd
-                    ok = session.verify(cmd)
-                    console.print(escape(session.last_verify_output[-1500:]))
-                    console.print("[green]PASS[/green]" if ok else "[red]FAIL[/red]")
-                elif line in ("/good", "/bad"):
-                    session.set_outcome("pass" if line == "/good" else "fail", "user")
-                    console.print(f"outcome: {session.outcome}")
-                elif line.startswith("/second"):
-                    reviewer = line[len("/second"):].strip() or None
-                    console.print(f"next prompt gets a second opinion from {reviewer}"
-                                  if reviewer else "usage: /second <agent>")
-                elif line == "/lessons":
-                    _print_entries(session.bank.entries(
-                        session.scope, status=("active", "pending")))
-                elif line.startswith("/accept") or line.startswith("/reject"):
-                    _decide(session.bank, session.scope, line.split()[1:],
-                            "active" if line.startswith("/accept") else "rejected",
-                            session.agent_id)
-                elif line.startswith("/learn"):
-                    session.learning = line.endswith("on")
-                    console.print(f"learning {'on' if session.learning else 'off'}")
-                elif line == "/connectors":
-                    for text in _connectors.status_lines(session.connector_status) or [
-                            "no connectors in this conversation — see `kaos connectors`"]:
-                        console.print(escape(text))
-                elif line.startswith("/") and not _connectors.is_prompt(
-                        line, session.connector_status):
-                    console.print("unknown command — /help")
-                else:
-                    try:
-                        if reviewer:
-                            cb = ConsensusBuilder(afs, ws, config=config, router=router,
-                                                  sandbox_agent=sandbox_agent)
-                            res = await cb.second_opinion(session, line, reviewer,
-                                                          verify_cmd=verify_cmd)
-                            console.print(f"\n[bold]second opinion:[/bold] {escape(res.reason)}")
-                            for i in res.review.get("issues", []):
-                                console.print(f"  - {escape(i)}")
-                            reviewer = None
-                        else:
-                            await session.prompt(line)
-                    except KeyboardInterrupt:
-                        await session.cancel()
-                    except Exception as e:  # noqa: BLE001
-                        console.print(f"[red]{escape(type(e).__name__)}: {escape(str(e))}[/red]")
+                work = None
+                try:
+                    if line.startswith("/") and not _connectors.is_prompt(
+                            line, session.connector_status):
+                        work = asyncio.ensure_future(cmds.run(line))
+                        if not await work:
+                            console.print(f"unknown command {escape(line.split()[0])} — "
+                                          "/help lists them")
+                    else:
+                        work = asyncio.ensure_future(cmds._turn(line))
+                        await work
+                        line_usage = usage_line(session)
+                        if line_usage:
+                            console.print(f"[dim]{escape(line_usage)}[/dim]")
+                except (KeyboardInterrupt, asyncio.CancelledError):
+                    await session.cancel()          # ctrl+c stops the turn, not the chat
+                    if work is not None and not work.done():
+                        work.cancel()
+                    console.print("[dim]stopped[/dim]")
+                except Exception as e:  # noqa: BLE001
+                    console.print(f"[red]{escape(type(e).__name__)}: {escape(str(e))}[/red]")
+            verify_cmd = cmds.verify_cmd
         if session.learning and session.turns:
             if not as_json:
                 console.print("\n[dim]reflecting…[/dim]")
@@ -432,15 +470,21 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
 @click.option("--db", default=None, help="Database (default: ~/.kaos/kaos.db)")
 @click.option("--cwd", default=None, help="Project directory (default: current)")
 @click.option("-a", "--agent", default=None,
-              help="claude | codex | gemini | opencode | openhands | copilot | native[:model]")
+              help="native (the KAOS agent, default) | claude | codex | gemini | opencode | "
+                   "openhands | copilot | native:<model>")
 @click.option("-p", "--prompt", default=None, help="Run one prompt headlessly and exit")
 @click.option("--auto", "mode", flag_value="auto", help="Allow every action without asking")
 @click.option("--readonly", "mode", flag_value="readonly", help="Refuse edits and commands")
+@click.option("--plan", "mode", flag_value="plan",
+              help="Look and propose a plan first; /go builds it")
 @click.option("--no-learn", is_flag=True, help="Learning off: journaled wrapper only")
 @click.option("--review", is_flag=True,
               help="Hold proposed lessons for your review instead of using them automatically")
 @click.option("--auto-accept", is_flag=True, hidden=True)
-@click.option("--resume", default=None, help="Session id to resume")
+@click.option("--resume", default=None,
+              help="Conversation to resume: its id or the short id `kaos sessions` prints")
+@click.option("-c", "--continue", "resume_last", is_flag=True,
+              help="Resume the most recent conversation in this folder")
 @click.option("--verify", "verify_cmd", default=None,
               help="Test command; its exit code becomes the outcome")
 @click.option("--sandbox-agent", is_flag=True,
@@ -448,8 +492,8 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
 @click.option("--plain", is_flag=True, help="Line-by-line prompt instead of the full-screen client")
 @click.option("--config-file", default=None, help="kaos.yaml path")
 @click.pass_context
-def chat(ctx, db, cwd, agent, prompt, mode, no_learn, review, auto_accept, resume, verify_cmd,
-         sandbox_agent, plain, config_file):
+def chat(ctx, db, cwd, agent, prompt, mode, no_learn, review, auto_accept, resume, resume_last,
+         verify_cmd, sandbox_agent, plain, config_file):
     """Start a coding session with your own agent, journaled by KAOS."""
     from kaos.harness.autopilot import settings
     config = load_config(config_file)
@@ -465,7 +509,7 @@ def chat(ctx, db, cwd, agent, prompt, mode, no_learn, review, auto_accept, resum
     as_json = _as_json(ctx) and prompt is not None
     outcome = asyncio.run(_chat(db, cwd, agent, prompt, mode, not no_learn, resume,
                                 verify_cmd, sandbox_agent, auto_accept, config, as_json,
-                                plain))
+                                plain, resume_last))
     if prompt is not None and outcome == "fail":
         ctx.exit(1)
 

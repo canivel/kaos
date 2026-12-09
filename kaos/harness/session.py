@@ -272,24 +272,14 @@ def expand_mentions(text: str, workspace: Workspace) -> tuple[str, list[str]]:
 
 
 def tool_kind(name: str) -> str:
-    """The permission kind of a built-in tool, from the sets in tools.py."""
-    from kaos.harness import tools as T
+    """The permission kind of a tool the built-in agent can call."""
     if name.startswith("mcp__"):
         # One "always allow" covers one connector, not all of them.
         return "connector:" + name[5:].partition("__")[0]
-    if name in ("glob", "grep"):
-        return "search"
-    if name in getattr(T, "NETWORK_TOOLS", ("web_fetch", "web_search")):
-        return "fetch"
-    if name in getattr(T, "PLAN_TOOLS", ("todo_write", "todo_read")) or name == "task":
+    if name == "task":
         return "think"
-    if name in T.READ_TOOLS:
-        return "read"
-    if name in T.WRITE_TOOLS:
-        return "edit"
-    if name in T.EXEC_TOOLS:
-        return "execute"
-    return "other"
+    from kaos.harness.tools import tool_kind as workspace_kind
+    return workspace_kind(name)
 
 
 def _edit_preview(name: str, args: dict, workspace: Workspace, limit: int = 80) -> str:
@@ -610,7 +600,9 @@ class NativeBackend(Backend):
                 self.conversation.append({"role": "tool", "content": result,
                                           "tool_call_id": tc.id})
                 if tc.name == "todo_write" and ok:
-                    s.todo = _todo_items(self.tools, tc.input)
+                    held = getattr(getattr(self.tools, "workspace_tools", None), "todos", None)
+                    s.todo = [dict(t) for t in held] if held is not None \
+                        else _todo_items(self.tools, tc.input)
                     s._emit(Event("todo", {"items": s.todo}))
             self._compact()
             self._persist()
@@ -1108,7 +1100,10 @@ def make_backend(agent: str, *, config: dict | None = None, router=None,
     from kaos.harness.acp import load_agents
     if agent == "native" or agent.startswith("native:"):
         if router is None:
-            raise ValueError("the native backend needs a model router (kaos.yaml)")
+            raise ValueError(
+                "the KAOS agent has no model to think with: sign in to Claude Code, Codex "
+                "or Gemini with its own program, set ANTHROPIC_API_KEY, or list models in "
+                "kaos.yaml. `kaos models` shows what is available")
         return NativeBackend(router, model=agent.split(":", 1)[1] if ":" in agent else None)
     agents = load_agents(config)
     if agent not in agents:

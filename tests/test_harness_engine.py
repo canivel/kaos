@@ -310,3 +310,22 @@ async def test_resume_by_short_id_or_most_recent(afs, repo):
     assert resolve_session(afs, cwd="/nowhere") is None
     md = transcript_markdown(s)
     assert "## You" in md and "second" in md and "## Agent" in md
+
+
+async def test_a_web_fetch_asks_once_per_site(afs, repo):
+    asked = []
+
+    async def ask(req):
+        asked.append(req["remember"])
+        return "always"
+    perms = Permissions("ask", ask=ask)
+    perms.bind("scope-x")
+    for url in ("https://docs.python.org/3/", "https://docs.python.org/3/library/os.html",
+                "https://example.com/"):
+        assert await perms.decide("web_fetch", "fetch", {"url": url}, tool="web_fetch")
+    assert asked == ["fetch:docs.python.org", "fetch:example.com"]
+    # a read-only conversation with nobody to ask does not reach the web
+    quiet = Permissions("readonly")
+    quiet.bind("scope-y")
+    assert not await quiet.decide("web_fetch", "fetch", {"url": "https://x.dev"},
+                                  tool="web_fetch")

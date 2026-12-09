@@ -66,6 +66,28 @@ def _clip(v: Any) -> Any:
     return v
 
 
+def _usage_line(session: Session) -> str:
+    try:
+        from kaos.harness.commands import usage_line
+        return usage_line(session)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _context(session: Session) -> float | None:
+    """How full the model's context is, 0..1, when it is known."""
+    used = getattr(session.backend, "context_used", None)
+    try:
+        if used is not None and getattr(session.backend, "conversation", None):
+            return used()["share"]
+        u = session._usage
+        if u.get("used") and u.get("size"):
+            return round(int(u["used"]) / int(u["size"]), 3)
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
 class Conversation:
     def __init__(self, desk: "Desk", session: Session, agent: str, cwd: str):
         self.desk, self.session, self.agent, self.cwd = desk, session, agent, cwd
@@ -77,7 +99,21 @@ class Conversation:
         self.closed = False
         self.last_active = time.time()
         self.title = ""
-        self.verify_cmd: str | None = None
+        self.cmds = None                      # kaos.harness.commands.Commands, set on open
+
+    # the test command lives in the shared commands, so /verify and the
+    # Tests button agree
+    @property
+    def verify_cmd(self) -> str | None:
+        return self.cmds.verify_cmd if self.cmds is not None else self._verify_cmd
+
+    @verify_cmd.setter
+    def verify_cmd(self, value: str | None) -> None:
+        self._verify_cmd = value
+        if self.cmds is not None:
+            self.cmds.verify_cmd = value
+
+    _verify_cmd: str | None = None
 
     @property
     def id(self) -> str:
@@ -89,14 +125,26 @@ class Conversation:
         self.changed.set()
 
     def on_event(self, ev: Event) -> None:
-        self.emit(ev.type, dict(ev.data))
+        data = dict(ev.data)
+        if ev.type == "retry":
+            from kaos.router.resilience import retry_note
+            data["note"] = retry_note(data)
+        elif ev.type == "model":
+            try:
+                from kaos.harness.models import label
+                data["label"] = label(str(data.get("name") or ""))
+            except Exception:  # noqa: BLE001
+                data["label"] = str(data.get("name") or "")
+        self.emit(ev.type, data)
 
     async def ask(self, req: dict) -> bool | str:
         rid = secrets.token_hex(6)
         fut: asyncio.Future = asyncio.get_running_loop().create_future()
         self.asks[rid] = fut
         self.emit("ask", {"id": rid, "title": str(req.get("title") or ""),
-                          "kind": str(req.get("kind") or "other")})
+                          "kind": str(req.get("kind") or "other"),
+                          "remember": str(req.get("remember") or ""),
+                          "preview": str(req.get("preview") or "")[:6000]})
         try:
             return await fut
         finally:
@@ -110,7 +158,10 @@ class Conversation:
                 "turns": s.turns, "tool_calls": s.tool_calls, "tool_errors": s.tool_errors,
                 "outcome": s.outcome, "mode": s.permissions.mode, "sandbox": s.workspace.sandbox,
                 "learning": s.learning, "verify": self.verify_cmd, "usage": s._usage,
-                "applied": len(s.applied_entries), "skills": s.skill_cards}
+                "applied": len(s.applied_entries), "skills": s.skill_cards,
+                "usage_total": dict(s.usage_total), "usage_line": _usage_line(s),
+                "todo": list(s.todo), "goal": self.cmds.goal if self.cmds else None,
+                "context": _context(s)}
 
 
 class Desk:
@@ -160,7 +211,7 @@ class Desk:
                 p[k] = str(changes[k]) if changes[k] else None
         if changes.get("learning") in autopilot.MODES:
             p["learning"] = changes["learning"]
-        if changes.get("mode") in ("ask", "auto", "readonly"):
+        if changes.get("mode") in ("ask", "auto", "readonly", "plan"):
             p["mode"] = changes["mode"]
         self.prefs_path.parent.mkdir(parents=True, exist_ok=True)
         self.prefs_path.write_text(json.dumps(p, indent=2))
@@ -180,9 +231,16 @@ class Desk:
         models = self.models()
         label, blurb = AGENT_BLURB["native"]
         if models:
-            blurb += f" Thinks with {models[0]['label']} through {models[0]['source']}."
+            first = next((m for m in models if m["name"] == (self.model_order()[0] or [""])[0]),
+                         models[0])
+            blurb += f" Thinks with {first['label']} through {first['source']}."
+        order, chosen = self.model_order()
+        if len(order) > 1:
+            blurb += " If that one hits its limit, it carries on with the next in your order."
         out.append({"name": "native", "label": label, "description": blurb,
                     "available": bool(models), "recommended": True, "models": models,
+                    "order": order, "order_chosen": chosen,
+                    "order_editable": not self.config.get("models"),
                     "custom": self._custom_families(), "signed_out": self._signed_out(),
                     "missing": None if models else
                     "Claude Code, Codex or Gemini signed in, an ANTHROPIC_API_KEY, "
@@ -192,6 +250,22 @@ class Desk:
             out.append({"name": a["name"], "label": label, "description": blurb,
                         "available": a["available"], "missing": a["missing"]})
         return out
+
+    def model_order(self) -> tuple[list[str], bool]:
+        """The models the KAOS agent uses, in order, and whether a person chose them."""
+        try:
+            from kaos.harness import models as m
+            return m.order(self.config), bool(m.saved_order())
+        except Exception:  # noqa: BLE001
+            return [], False
+
+    def set_model_order(self, names: list) -> list[str]:
+        from kaos.harness import models as m
+        if self.config.get("models"):
+            raise ValueError("kaos.yaml lists the models here; set router.order in it")
+        saved = m.set_order([str(n) for n in names if n])
+        self.save_prefs({"model": None})        # the order decides from now on
+        return saved
 
     def _custom_families(self) -> list[dict]:
         try:
@@ -256,7 +330,17 @@ class Desk:
         conv = Conversation(self, session, agent, str(ws.root))
         session.on_event = conv.on_event
         session.permissions = Permissions(prefs["mode"], ask=conv.ask)
+        if hasattr(session.backend, "plan"):
+            session.backend.plan = prefs["mode"] == "plan"
         await session.start()
+        from kaos.harness.commands import Commands
+        conv.cmds = Commands(
+            session, self.afs, self.config,
+            lambda text, style="": conv.emit("note", {"text": text, "style": style}),
+            router=getattr(session.backend, "router", None),
+            hooks={"exit": lambda: self._later(self.finish(conv)),
+                   "new": lambda: conv.emit("note", {
+                       "text": "Use “New conversation” in the sidebar to start a fresh one."})})
         conv.verify_cmd = autopilot.known_verify(self.afs, session.scope, self.config)
         if session.learning and not resume:
             # once per project: how should KAOS score its own work here?
@@ -280,24 +364,55 @@ class Desk:
         self._ensure_janitor()
         return conv
 
+    def _later(self, coro) -> None:
+        t = asyncio.create_task(coro)
+        self._background.add(t)
+        t.add_done_callback(self._background.discard)
+
+    def commands(self, native: bool = True) -> list[dict]:
+        """The slash commands, for the composer's menu."""
+        from kaos.harness.commands import COMMANDS
+        return [{"name": "/" + c.name, "usage": c.usage, "help": c.help, "group": c.group}
+                for c in COMMANDS if native or not c.native]
+
     def prompt(self, conv: Conversation, text: str) -> None:
         if conv.closed:
             raise ValueError("this conversation is finished")
         if conv.busy:
             raise ValueError("the agent is still working")
+        from kaos.harness import commands as _commands
+        is_command = text.startswith("/") and conv.cmds is not None \
+            and _commands.parse(text)[0] is not None \
+            and not connectors.is_prompt(text, conv.session.connector_status)
         conv.busy = True
         conv.last_active = time.time()
-        if not conv.title:
+        if not conv.title and not is_command:
             conv.title = text.strip().splitlines()[0][:80]
         conv.emit("user", {"text": text})
-        conv.task = asyncio.create_task(self._turn(conv, text))
+        conv.task = asyncio.create_task(
+            self._command(conv, text) if is_command else self._turn(conv, text))
+
+    async def _command(self, conv: Conversation, line: str) -> None:
+        """A slash command typed in the composer (kaos.harness.commands)."""
+        try:
+            await conv.cmds.run(line)
+        except asyncio.CancelledError:
+            conv.emit("note", {"text": "stopped"})
+        except Exception as e:  # noqa: BLE001
+            conv.emit("error", {"message": f"{type(e).__name__}: {e}"})
+        finally:
+            conv.busy = False
+            conv.last_active = time.time()
+            conv.emit("idle", {"info": conv.info()})
 
     async def _turn(self, conv: Conversation, text: str) -> None:
         prefs = self.prefs()
         s = conv.session
         try:
             reviewer = prefs["second_agent"] if prefs["consensus"] else None
-            if reviewer and reviewer != conv.agent:
+            if conv.cmds is not None and conv.cmds.reviewer:       # /second, for one prompt
+                await conv.cmds._turn(text)
+            elif reviewer and reviewer != conv.agent:
                 from kaos.harness.consensus import ConsensusBuilder
                 from kaos.cli.harness import get_router
                 cb = ConsensusBuilder(self.afs, s.workspace, config=self.config,
@@ -579,6 +694,26 @@ async def api_prefs(request: Request) -> JSONResponse:
     return JSONResponse(_desk(request).save_prefs(await _body(request)))
 
 
+async def api_models(request: Request) -> JSONResponse:
+    """The order of models the KAOS agent uses. A person sets it."""
+    if (bad := _guard(request)):
+        return bad
+    d = _desk(request)
+    if request.method == "POST":
+        try:
+            d.set_model_order((await _body(request)).get("order") or [])
+        except (TypeError, ValueError) as e:
+            return _fail(e)
+    order, chosen = d.model_order()
+    return JSONResponse({"order": order, "chosen": chosen, "models": d.models()})
+
+
+async def api_commands(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    return JSONResponse({"commands": _desk(request).commands()})
+
+
 async def api_pick_folder(request: Request) -> JSONResponse:
     if (bad := _guard(request)):
         return bad
@@ -684,10 +819,15 @@ async def api_action(request: Request) -> JSONResponse:
                                                                        False))
         elif action == "cancel":
             await conv.session.cancel()
+            if conv.task is not None and not conv.task.done():
+                conv.task.cancel()            # also ends a /swarm or /goal in progress
         elif action == "mode":
-            if body.get("mode") not in ("ask", "auto", "readonly"):
-                raise ValueError("mode must be ask, auto or readonly")
-            conv.session.permissions.mode = body["mode"]
+            if body.get("mode") not in ("ask", "auto", "readonly", "plan"):
+                raise ValueError("mode must be ask, auto, readonly or plan")
+            if conv.cmds is not None:
+                conv.cmds._set_mode(body["mode"])
+            else:
+                conv.session.permissions.mode = body["mode"]
         elif action == "undo":
             if conv.busy:
                 raise ValueError("the agent is still working")
@@ -830,6 +970,8 @@ def routes() -> list[Route]:
         Route("/api/desk/state", api_state),
         Route("/api/desk/prefs", api_prefs, methods=["POST"]),
         Route("/api/desk/budget", api_budget, methods=["POST"]),
+        Route("/api/desk/models", api_models, methods=["GET", "POST"]),
+        Route("/api/desk/commands", api_commands),
         Route("/api/desk/pick-folder", api_pick_folder, methods=["POST"]),
         Route("/api/desk/learning", api_learning),
         Route("/api/desk/connectors", api_connectors, methods=["GET", "POST"]),

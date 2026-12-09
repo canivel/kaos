@@ -371,3 +371,41 @@ def test_connectors_catalog_import_and_sign_out(client, tmp_path, monkeypatch):
     assert data["imported"] == ["notes"] and data["importable"] == []
     assert post(op="login", name="notes").status_code == 400      # runs here: no sign-in
     assert post(op="logout", name="github").status_code == 200
+
+
+def test_model_order_is_chosen_in_the_app(client, desk, monkeypatch):
+    monkeypatch.setattr("kaos.harness.models._claude_cli", lambda: "/usr/bin/claude")
+    native = client.get("/api/desk/state").json()["agents"][0]
+    assert native["order"] == ["claude:claude-sonnet-5-5"] and native["order_chosen"] is False
+    r = client.post("/api/desk/models",
+                    json={"order": ["claude:claude-haiku-5-5", "claude:claude-opus-5-5"]}).json()
+    assert r["order"] == ["claude:claude-haiku-5-5", "claude:claude-opus-5-5"] and r["chosen"]
+    native = client.get("/api/desk/state").json()["agents"][0]
+    assert native["order"][0] == "claude:claude-haiku-5-5"
+    assert "Haiku 5.5" in native["description"] and "next in your order" in native["description"]
+    assert client.get("/api/desk/state").json()["prefs"]["model"] is None
+    bad = client.post("/api/desk/models", json={"order": ["gemini:nope"]})
+    assert bad.status_code == 400 and "not a model available" in bad.json()["error"]
+
+
+def test_slash_commands_run_in_the_app(client, desk, repo):
+    listed = client.get("/api/desk/commands").json()["commands"]
+    assert {"/swarm", "/plan", "/goal", "/usage", "/permissions"} <= {c["name"] for c in listed}
+    client.post("/api/desk/prefs", json={"agent": "fake", "mode": "auto"})
+    cid = client.post("/api/desk/conversations",
+                      json={"cwd": str(repo), "text": "change a.txt"}).json()["id"]
+    wait(client, cid, idle)
+    before = len(client.get(f"/api/desk/conversations/{cid}").json()["events"])
+    for line in ("/usage", "/permissions allow bash:pytest*", "/mode plan", "/rename Tidy up"):
+        assert client.post(f"/api/desk/conversations/{cid}/prompt",
+                           json={"text": line}).status_code == 200
+        wait(client, cid, lambda s: not s["info"]["busy"])
+    snap = client.get(f"/api/desk/conversations/{cid}").json()
+    notes = [e["data"]["text"] for e in snap["events"][before:] if e["type"] == "note"]
+    assert any("1 turns" in n for n in notes)
+    assert any("Saved for this project: allow bash:pytest*" in n for n in notes)
+    assert snap["info"]["mode"] == "plan" and snap["info"]["turns"] == 1   # no agent turn spent
+    assert "usage_total" in snap["info"] and "todo" in snap["info"]
+    # the mode selector knows plan too
+    assert client.post(f"/api/desk/conversations/{cid}/mode",
+                       json={"mode": "ask"}).json()["mode"] == "ask"

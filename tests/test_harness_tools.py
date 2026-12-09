@@ -45,8 +45,18 @@ def log(repo) -> list[str]:
 # ── registration and classes ────────────────────────────────────────
 
 
-def test_every_tool_is_registered_and_in_exactly_one_class(repo, tmp_path):
+def test_web_search_is_off_until_a_person_switches_it_on(repo, tmp_path, monkeypatch):
     from kaos import Kaos
+    monkeypatch.delenv("KAOS_WEB_SEARCH", raising=False)
+    afs = Kaos(str(tmp_path / "k.db"))
+    names = [t["function"]["name"]
+             for t in build_registry(afs, Workspace(repo, sandbox="none")).list_tools()]
+    assert "web_fetch" in names and "web_search" not in names
+
+
+def test_every_tool_is_registered_and_in_exactly_one_class(repo, tmp_path, monkeypatch):
+    from kaos import Kaos
+    monkeypatch.setenv("KAOS_WEB_SEARCH", "1")
     afs = Kaos(str(tmp_path / "k.db"))
     reg = build_registry(afs, Workspace(repo, sandbox="none"))
     names = [t["function"]["name"] for t in reg.list_tools()]
