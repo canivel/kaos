@@ -31,10 +31,10 @@ class TestToolCountSSOT:
         assert mcp_tool_count() == len(tools)
         assert len(mcp_tool_names()) == len(tools)
 
-    def test_surface_is_58(self):
+    def test_surface_is_59(self):
         # Pin the current surface. Adding/removing a tool must be a deliberate
         # change to this number AND the docs below — never silent drift.
-        assert mcp_tool_count() == 58
+        assert mcp_tool_count() == 59
 
     def test_no_duplicate_tool_names(self):
         names = [t.name for t in build_tool_list()]

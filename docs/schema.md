@@ -1,10 +1,10 @@
 # KAOS SQLite Schema Reference
 
-> Reference for the KAOS database: the 8 core tables in depth, plus a summary of every table added by migrations v2–v9.
+> Reference for the KAOS database: the 8 core tables in depth, plus a summary of every table added by migrations v2–v10.
 
-Schema version: **9** (defined in `kaos/schema.py`) — **26 tables + 2 FTS5 indexes** total. Migrations are strictly additive and applied automatically by `init_schema()`; a v1 database opened today upgrades in place with no data loss.
+Schema version: **10** (defined in `kaos/schema.py`) — **30 tables + 2 FTS5 indexes** total (computed by `scripts/doc_facts.py`; a test fails if this line drifts). Migrations are strictly additive and applied automatically by `init_schema()`; a v1 database opened today upgrades in place with no data loss.
 
-## Tables added by migrations (v2 → v9)
+## Tables added by migrations (v2 → v10)
 
 | Migration | Tables / columns | Owned by | Purpose |
 |---|---|---|---|
@@ -16,6 +16,7 @@ Schema version: **9** (defined in `kaos/schema.py`) — **26 tables + 2 FTS5 ind
 | **v7** (v0.8.2) | `llm_diagnosis_cache`; `consolidation_proposals.status` | `kaos/dream/` | Memoised LLM diagnoses (one model call per unique fingerprint); explicit proposal lifecycle |
 | **v8** (v0.8.3) | `critical_steps`, `ideal_states`, `ideal_state_criteria`; `skill_uses.quality`, taxonomy columns, `shared_log` quorum columns | `kaos/dream/`, `kaos/ideal_state.py` | Critical-step localization, Ideal State Artifacts/Criteria, continuous quality score, reasoning-class failure taxonomy, Aegean forward-compat |
 | **v9** (v0.9) | `experiments` | `kaos/experiments.py` | Append-only journal of probe/benchmark runs: `git_sha`, `lock_sha256`, arms, gates, verdict — the queryable record behind `kaos experiment` |
+| **v10** (v2.x) | `harness_sessions`, `memory_bank`, `memory_bank_ops`, `consensus_runs` | `kaos/harness/` | Coding-harness sessions and their outcomes, the memory bank with its logged operations, and consensus runs (see [harness.md](harness.md)) |
 
 The deep-dive sections below cover the 8 **core** tables (v1), which remain the foundation every other table references.
 
@@ -39,7 +40,7 @@ The deep-dive sections below cover the 8 **core** tables (v1), which remain the 
 
 ## Overview
 
-KAOS stores all data in a single SQLite database file using WAL (Write-Ahead Logging) mode. The schema consists of 8 tables organized around the concept of isolated agents:
+KAOS stores all data in a single SQLite database file using WAL (Write-Ahead Logging) mode. The core of the schema is 8 tables organized around the concept of isolated agents:
 
 ```
 agents  ----<  files         (1:N - each agent has many files)

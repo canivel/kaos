@@ -62,13 +62,13 @@ kaos parallel -t security "find vulnerabilities in auth.py" \
 
 ![KAOS — parallel agents, Gantt dashboard, live events](docs/demos/kaos_03_parallel_agents.gif)
 
-[![Version](https://img.shields.io/badge/version-2.1.0-blueviolet)]()
+[![Version](https://img.shields.io/badge/version-2.1.1-blueviolet)]()
 [![Python](https://img.shields.io/badge/python-3.11+-blue)]()
 [![License](https://img.shields.io/badge/license-MIT-blue)]()
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21533588.svg)](https://doi.org/10.5281/zenodo.21533588)
 [![Discipline](https://img.shields.io/badge/mechanisms%20evaluated-15%20·%200%20shipped%20on%20hope-fd79a8)]()
 [![Research](https://img.shields.io/badge/research%20integrations-9-brightgreen)]()
-[![MCP tools](https://img.shields.io/badge/MCP%20tools-58-00DC82)]()
+[![MCP tools](https://img.shields.io/badge/MCP%20tools-59-00DC82)]()
 
 **A local-first multi-agent harness.** Every agent runs in an isolated, auditable runtime backed by one SQLite file — a flight recorder for your fleet. Its memory self-tunes with use (neuroplasticity — usage-weighted memory and skill ranking). And it is the only framework whose own mechanisms must pass **pre-registered, falsifiable kill gates** before they ship. Measured, not claimed.
 
@@ -76,20 +76,20 @@ kaos parallel -t security "find vulnerabilities in auth.py" \
 
 ## Install what you need
 
-The base install is deliberately small — the flight recorder (isolated agent filesystems, checkpoints, event journal) and the brain (cross-agent memory, skills) on 5 dependencies:
+The base install is deliberately small — the flight recorder (isolated agent filesystems, checkpoints, event journal) and the brain (cross-agent memory, skills) on 4 dependencies:
 
 | Install | You get |
 |---|---|
 | `pip install kaos-harness` | core: isolation, checkpoints, audit, memory, skills, CLI |
 | `kaos-harness[router]` | model providers — Claude Code, Anthropic, OpenAI-compatible, local vLLM |
-| `kaos-harness[mcp]` | the 58-tool MCP server for Claude Code / Cursor |
+| `kaos-harness[mcp]` | the 59-tool MCP server for Claude Code / Cursor |
 | `kaos-harness[agent-sdk]` | in-process Claude Agent SDK provider — no CLI quota contention alongside an active session |
 | `kaos-harness[ui]` | dashboards — web (Gantt timeline, `kaos ui`/`kaos demo`) and terminal TUI |
 | `kaos-harness[all]` | everything above |
 
 Any command that needs a missing extra tells you the exact install line. Third parties extend KAOS through the `kaos.plugins` entry-point group (providers, benchmarks, MCP tool packs — see `kaos plugins`).
 
-**From an MCP assistant instead:** open Claude Code (or Cursor) in your project and say `use github.com/canivel/kaos on this project` — it installs KAOS, runs `kaos setup`, and registers the MCP server (58 tools). Your next prompt can just be *"with kaos, review this module with three agents in parallel."*
+**From an MCP assistant instead:** open Claude Code (or Cursor) in your project and say `use github.com/canivel/kaos on this project` — it installs KAOS, runs `kaos setup`, and registers the MCP server (59 tools). Your next prompt can just be *"with kaos, review this module with three agents in parallel."*
 
 <details>
 <summary>Developing KAOS itself?</summary>
@@ -301,12 +301,14 @@ The web dashboard shows each execution wave as a **Gantt timeline**: one horizon
 
 ## Model providers
 
-KAOS routes every inference call through the GEPA router — **G**eneralized **E**xecution **P**lanning &amp; **A**llocation: a task-complexity classifier plus a routing table, with retry/fallback and wall-clock ceilings. (Naming note: it is *not* the GEPA genetic-Pareto prompt-evolution algorithm — no prompt optimization happens in the router.) It supports **5 providers** (raw `httpx` under the hood — no OpenAI SDK, no LiteLLM, no vendor lock-in):
+KAOS routes every inference call through the GEPA router — **G**eneralized **E**xecution **P**lanning &amp; **A**llocation: a task-complexity classifier plus a routing table, with retry/fallback and wall-clock ceilings. (Naming note: it is *not* the GEPA genetic-Pareto prompt-evolution algorithm — no prompt optimization happens in the router.) It supports **7 providers** (raw `httpx` under the hood — no OpenAI SDK, no LiteLLM, no vendor lock-in):
 
 | Provider | How it's called | API key | Typical use |
 |---|---|---|---|
 | `claude_code` | Claude Code CLI subprocess (uses your existing CLI login) | none | default when you already have Claude Code installed |
 | `agent_sdk` | Claude Agent SDK in-process (no subprocess, no rate-limit contention) | none | recommended when you run alongside an active Claude Code session |
+| `codex_cli` | Codex CLI subprocess as a plain model, in its read-only sandbox (uses your existing CLI login) | none | a second model family without an API key |
+| `gemini_cli` | Gemini CLI subprocess as a plain model, in its read-only plan mode (uses your existing CLI login) | none | a second model family without an API key |
 | `anthropic` | Anthropic `/v1/messages` via httpx | `ANTHROPIC_API_KEY` | production, explicit billing |
 | `openai` | OpenAI / Azure / any OpenAI-compatible endpoint | `OPENAI_API_KEY` | GPT, local vLLM served as OpenAI-compatible |
 | `local` | vLLM / ollama / llama.cpp `/v1/chat/completions` | none | fully local, zero cost per call |
@@ -547,7 +549,7 @@ kaos serve                         # stdio (default — for Claude Code / Cursor
 kaos serve --transport sse --port 8788   # SSE over HTTP
 ```
 
-Exposes **58 tools** to any MCP client: 18 agent lifecycle/VFS/checkpoint/query/parallel, 5 skill, 3 cross-agent memory, 5 shared-log, 9 meta-harness (including CORAL co-evolution and skill distillation), and **8 neuroplasticity** (`dream_run`, `dream_related`, `failure_lookup`, `failure_list`, `dream_consolidate`, `failure_diagnose`, `failure_fix_outcome`, `systemic_alerts`). See [`docs/mcp-integration.md`](docs/mcp-integration.md).
+Exposes **59 tools** to any MCP client: agent lifecycle, files, checkpoints, SQL query and parallel runs (`agent_spawn` can run in the background, with `agent_result` to follow or resume it); skills; cross-agent memory; shared log; meta-harness (including CORAL co-evolution and skill distillation); neuroplasticity (`dream_run`, `dream_related`, `failure_lookup`, `failure_list`, `dream_consolidate`, `failure_diagnose`, `failure_fix_outcome`, `systemic_alerts`); ideal-state; and doctor / eval / experiment. `kaos serve --agent-scope NAME` limits a server to one agent and the agents it spawns. See [`docs/mcp-integration.md`](docs/mcp-integration.md).
 
 ---
 
@@ -624,14 +626,14 @@ results = asyncio.run(ccr.run_parallel([
 | [Checkpoints](docs/checkpoints.md) | Snapshot, restore, diff — with examples |
 | [CLI Reference](docs/cli-reference.md) | Every command and flag — including `kaos eval`, `kaos experiment`, `kaos doctor` (v0.9) |
 | [Falsifiable Eval](docs/falsifiable-eval.md) | The kill-switch primitive: probe lifecycle, lock discipline, stats, CI gating, the ledger |
-| [MCP Integration](docs/mcp-integration.md) | Claude Code / Cursor setup, all 58 tools |
+| [MCP Integration](docs/mcp-integration.md) | Claude Code / Cursor setup, all 59 tools |
 | [Neuroplasticity](docs/neuroplasticity.md) | Inline plasticity, failure intelligence, measured gains + overhead |
 | [Meta-Harness](docs/meta-harness.md) | Automated harness optimization, CORAL co-evolution |
 | [Cross-Agent Memory](docs/memory.md) | FTS5 searchable memory across agents and sessions |
 | [Skill Library](docs/skills.md) | FTS5 cross-agent procedural skill templates with usage tracking |
 | [Shared Log](docs/shared-log.md) | LogAct intent/vote/decide coordination protocol |
 | [Architecture](docs/architecture.md) | Internals, subsystem design |
-| [Schema](docs/schema.md) | All 26 SQLite tables + 2 FTS5 indexes (schema v9) |
+| [Schema](docs/schema.md) | All 30 SQLite tables + 2 FTS5 indexes (schema v10) |
 | [Deployment](docs/deployment.md) | vLLM, production config |
 
 Full docs index → [`docs/`](docs/)
