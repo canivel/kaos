@@ -2,7 +2,6 @@
 import json
 import sys
 
-import pytest
 
 from kaos.harness import commands as C
 from kaos.harness import models

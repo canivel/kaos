@@ -176,3 +176,55 @@ async def test_agent_that_cannot_start_shows_a_usable_error(env):
         assert any("Could not start the agent" in t for _, t in texts(app))
         await pilot.press("ctrl+c")
         await pilot.pause(0.5)
+
+
+async def test_shared_commands_queueing_and_file_completion(env):
+    afs, ws, repo = env
+    app = ChatApp(afs, ws, backend(FAKE_ACTIONS=[{"sleep": 0.6}, {"say": "ok "}]),
+                  mode="auto", learning=False)
+    async with app.run_test(size=(140, 44)) as pilot:
+        await settle(pilot, app)
+        await pilot.click("#prompt")
+        prompt = app.query_one("#prompt", PromptInput)
+
+        # a shared command that only this conversation's commands layer knows
+        await type_text(pilot, "/usage")
+        await pilot.press("enter")
+        await pilot.pause(0.2)
+        await pilot.press("enter")
+        await pilot.pause(0.3)
+        assert any("0 turns" in t for _, t in texts(app))
+        prompt.value = "/mode plan"
+        await pilot.press("enter")
+        await pilot.pause(0.2)
+        assert app.session.permissions.mode == "plan"
+        assert "plan" in str(app.query_one("#status", Static).render())
+        prompt.value = "/permissions allow bash:pytest*"
+        await pilot.press("enter")
+        await pilot.pause(0.2)
+        assert any("Saved for this project: allow bash:pytest*" in t for _, t in texts(app))
+
+        # @ completes a project file
+        await type_text(pilot, "look at @cal")
+        await pilot.pause(0.2)
+        menu = app.query_one("#slash", OptionList)
+        assert menu.has_class("open")
+        await pilot.press("enter")
+        assert prompt.value == "look at @calc.py "
+
+        # a message typed while the agent works is queued and sent afterwards
+        await pilot.press("enter")
+        await pilot.pause(0.2)
+        assert app._busy
+        prompt.value = "and then this"
+        await pilot.press("enter")
+        await pilot.pause(0.1)
+        assert app._queue == ["and then this"]
+        assert any("queued: and then this" in t for _, t in texts(app))
+        for _ in range(80):
+            await pilot.pause(0.1)
+            if app.session.turns == 2 and not app._busy:
+                break
+        assert app.session.turns == 2 and app._queue == []
+        users = [t for k, t in texts(app) if k == "user"]
+        assert users[-1].endswith("and then this")

@@ -218,7 +218,33 @@ def test_failures_walk_the_whole_order(tmp_path, monkeypatch):
     r.clients["a"] = Flaky(RuntimeError("401 unauthorized"))
     r.clients["b"] = Flaky(RuntimeError("usage limit reached"))
     r.clients["c"] = Flaky()
+    seen = []
+    r.on_retry = seen.append
     assert _route(r).model == "c"
+    assert [(e["model"], e["to"], e["why"]) for e in seen] \
+        == [("a", "b", "auth"), ("b", "c", "rate_limit")]
+    assert "sign-in was refused · continuing with b" in resilience.retry_note(seen[0])
+    # a refused sign-in or a wrong model id is not tried again on every step
+    assert _route(r).model == "c" and r.clients["a"].calls == 1
+
+
+def test_a_model_that_keeps_failing_is_rested_and_the_person_is_told(tmp_path, monkeypatch):
+    r, _ = _chain(tmp_path, monkeypatch, names=("a", "b"))
+    r.clients["a"] = Flaky(RuntimeError("boom"), RuntimeError("404 model not found"))
+    r.clients["b"] = Flaky()
+    seen = []
+    r.on_retry = seen.append
+    assert _route(r).model == "b" and seen[0]["why"] == "unknown"
+    assert _route(r).model == "b" and r.clients["a"].calls == 1
+
+
+def test_a_refusal_is_not_taken_to_another_model(tmp_path, monkeypatch):
+    r, _ = _chain(tmp_path, monkeypatch, names=("a", "b"))
+    r.clients["a"] = Flaky(RuntimeError("safeguards flagged this message"))
+    r.clients["b"] = Flaky()
+    with pytest.raises(ModelCallError) as e:
+        _route(r)
+    assert e.value.kind == "refused" and r.clients["b"].calls == 0
 
 
 def test_every_model_resting_says_when_to_come_back(tmp_path, monkeypatch):

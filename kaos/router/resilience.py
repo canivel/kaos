@@ -218,6 +218,14 @@ class Health:
             rec["cooldown_until"] = max(float(rec.get("cooldown_until", 0)), now + wait)
         self._save(data)
 
+    def rest(self, model: str, seconds: float, *, now: float | None = None) -> None:
+        """Keep every session off ``model`` for ``seconds``."""
+        now = time.time() if now is None else now
+        data = self._load()
+        rec = data.setdefault(model, {})
+        rec["cooldown_until"] = max(float(rec.get("cooldown_until", 0)), now + seconds)
+        self._save(data)
+
     def healed(self, model: str, kind: str, waited: float) -> None:
         """A retry worked after ``waited`` seconds: start there next time."""
         data = self._load()
@@ -237,7 +245,11 @@ class Health:
 _WHY = {"rate_limit": "the model hit its usage limit",
         "overloaded": "the model service is overloaded",
         "network": "the model service could not be reached",
-        "cooldown": "the model is resting after a limit"}
+        "cooldown": "the model is resting after a limit",
+        "auth": "the model's sign-in was refused",
+        "bad_request": "the model rejected the request (check its id)",
+        "context": "the conversation is too long for the model",
+        "unknown": "the model keeps failing"}
 
 
 def _short(model: str) -> str:

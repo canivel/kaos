@@ -1,0 +1,65 @@
+"""The harness tools on KAOS's own MCP server."""
+import json
+
+import pytest
+
+from kaos.harness import mcp_tools
+from kaos.harness.bank import MemoryBank
+from kaos.harness.permissions import Permissions
+from kaos.harness.session import NativeBackend, Session
+from kaos.harness.workspace import scope_key
+from tests.test_harness_session import ScriptedRouter, _kaos_home, afs, repo, reply, ws  # noqa: F401
+
+
+def call(afs, name, **args):
+    return json.loads(mcp_tools.dispatch(afs, name, args))
+
+
+def test_tools_are_declared_plainly():
+    assert {t["name"] for t in mcp_tools.TOOLS} == mcp_tools.NAMES
+    assert all(t["name"].startswith("harness_") and t["description"]
+               and t["input_schema"]["type"] == "object" for t in mcp_tools.TOOLS)
+
+
+def test_a_proposed_lesson_is_pending_until_a_person_accepts(afs, repo):
+    bank = MemoryBank(afs._get_conn)
+    bank.add(scope_key(str(repo)), "record", "Run make gen before the tests", kind="lesson")
+    out = call(afs, "harness_lesson_propose", cwd=str(repo),
+               text="The API tests need the local database started first")
+    assert out["stored"] and out["status"] == "pending" and "accept" in out["note"]
+    active = call(afs, "harness_lessons", cwd=str(repo))["entries"]
+    assert [e["text"] for e in active] == ["Run make gen before the tests"]
+    pending = call(afs, "harness_lessons", cwd=str(repo), status="pending")["entries"]
+    assert pending[0]["text"].startswith("The API tests need") and pending[0]["status"] == "pending"
+    # what a conversation is handed does not include it
+    assert "local database" not in bank.render(scope_key(str(repo)))
+    with pytest.raises(ValueError, match="too short"):
+        call(afs, "harness_lesson_propose", cwd=str(repo), text="short")
+
+
+async def test_sessions_and_a_transcript_can_be_read(afs, repo):
+    s = Session(afs, ws(repo), NativeBackend(ScriptedRouter([reply("All done.")])),
+                permissions=Permissions("auto"), learning=False)
+    async with s:
+        await s.prompt("tidy the readme")
+    listed = call(afs, "harness_sessions", cwd=str(repo))
+    assert listed["sessions"][0]["id"] == s.agent_id[-8:] and listed["sessions"][0]["turns"] == 1
+    shown = call(afs, "harness_session_show", session_id=s.agent_id[-8:])
+    assert [t["text"] for t in shown["turns"]] == ["tidy the readme", "All done."]
+    with pytest.raises(ValueError, match="no such session"):
+        call(afs, "harness_session_show", session_id="zzzz")
+
+
+def test_models_connectors_and_commands_are_read_only_views(afs, repo, monkeypatch):
+    from kaos.harness import models
+    monkeypatch.setattr(models, "_claude_cli", lambda: "/usr/bin/claude")
+    monkeypatch.setattr(models, "_codex_ready", lambda: False)
+    monkeypatch.setattr(models, "_gemini_ready", lambda: False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    m = call(afs, "harness_models")
+    assert m["order"] == ["claude:claude-sonnet-5-5"] and not m["chosen_by_a_person"]
+    assert call(afs, "harness_connectors", cwd=str(repo)) == {"connectors": []}
+    names = {c["name"] for c in call(afs, "harness_commands")["commands"]}
+    assert {"/swarm", "/plan", "/goal"} <= names
+    with pytest.raises(ValueError, match="unknown harness tool"):
+        mcp_tools.dispatch(afs, "harness_set_order", {})

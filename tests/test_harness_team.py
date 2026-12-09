@@ -2,7 +2,6 @@
 import json
 import sys
 
-import pytest
 
 from kaos.harness.session import NativeBackend, Permissions, Session
 from kaos.harness.team import Team, Unit, _files_overlap

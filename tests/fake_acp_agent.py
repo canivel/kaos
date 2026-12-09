@@ -49,7 +49,10 @@ def say(sid, text):
 def run_actions(sid, cwd, actions, n):
     for i, act in enumerate(actions):
         tcid = f"t{n}-{i}"
-        if "say" in act:
+        if "sleep" in act:
+            import time
+            time.sleep(float(act["sleep"]))
+        elif "say" in act:
             say(sid, act["say"])
         elif "write" in act:
             path, content = act["write"]

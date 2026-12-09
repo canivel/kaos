@@ -30,6 +30,7 @@ DEFAULT_HEAL_BUDGET = 300.0
 QUICK_WAIT = 10.0
 LIMIT_REST = 300.0
 BLIP_REST = 60.0
+AUTH_REST = 600.0        # a refused sign-in or an unknown model id: fix needed
 
 logger = logging.getLogger(__name__)
 
@@ -400,14 +401,38 @@ class GEPARouter:
                         "Model call attempt %d/%d failed for %s (%s): %s",
                         attempt + 1, max(1, self.max_retries), cand, failure.kind, e,
                     )
+                    if failure.kind == "refused" and self.order:
+                        # A safeguard declined the request. That is the
+                        # provider's decision: say so, and do not take the
+                        # same request to another model to get around it.
+                        self.health.failed(cand, failure)
+                        raise ModelCallError(
+                            f"Model call failed for '{cand}': {e}. "
+                            + describe(failure, cand),
+                            kind="refused", model=cand, waited=waited) from e
                     if self._is_auth_error(e) or failure.kind == "auth":
                         # Try the next candidate (may use different creds),
                         # but never re-drive the same client.
-                        self.health.failed(cand, Failure("auth", None, failure.detail))
+                        auth = Failure("auth", None, failure.detail)
+                        if chained:
+                            # resting it spares every later step a failed call
+                            auth.kind = "auth"
+                            self._rest(cand, auth, AUTH_REST)
+                            cooling[cand] = AUTH_REST
+                            self._switch(cand, candidates[idx + 1], "auth")
+                        else:
+                            self.health.failed(cand, auth)
                         break
                     if failure.kind in ("context", "bad_request", "refused"):
                         # The same request fails the same way every time.
-                        self.health.failed(cand, failure)
+                        if chained and failure.kind == "bad_request":
+                            self._rest(cand, failure, AUTH_REST)
+                            cooling[cand] = AUTH_REST
+                            self._switch(cand, candidates[idx + 1], "bad_request")
+                        else:
+                            self.health.failed(cand, failure)
+                            if chained:
+                                self._switch(cand, candidates[idx + 1], failure.kind)
                         break
                     # Heal: wait out a limit / overload / network blip without
                     # spending a normal retry, while the budget lasts.
@@ -448,6 +473,12 @@ class GEPARouter:
                     else:
                         self.health.failed(cand, failure)
                     attempt += 1
+                    if attempt >= max(1, self.max_retries) and chained:
+                        # it keeps failing: use the next one, and give this
+                        # one a short rest so the next step does not repeat it
+                        self._rest(cand, failure, BLIP_REST)
+                        cooling[cand] = BLIP_REST
+                        self._switch(cand, candidates[idx + 1], failure.kind)
                     if attempt < max(1, self.max_retries) and self.retry_backoff:
                         await asyncio.sleep(
                             min(self.retry_backoff * (2 ** (attempt - 1)), 8.0)
@@ -506,6 +537,14 @@ class GEPARouter:
             kind=failure.kind, model=failed_name,
             retry_after=failure.retry_after, waited=waited,
         )
+
+    def _rest(self, model: str, failure: Failure, seconds: float) -> None:
+        """Record a failure and keep every session off this model for a while,
+        whatever kind of failure it was."""
+        self.health.failed(model, failure)
+        rest = getattr(self.health, "rest", None)
+        if rest is not None:
+            rest(model, seconds)
 
     def _switch(self, model: str, to: str, why: str) -> None:
         logger.warning("%s: %s — continuing with %s", model, why, to)

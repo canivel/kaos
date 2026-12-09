@@ -1,0 +1,177 @@
+"""The harness, as tools on KAOS's own MCP server (`kaos serve`).
+
+An agent that talks to KAOS over MCP (Claude Code, Cursor, any MCP client) can
+read what the harness knows and propose to it, with the same limits as
+everywhere else:
+
+- reading is open: lessons, sessions, a transcript, the models and their order,
+  connectors (names and state only, never a secret), the slash commands;
+- the one write is ``harness_lesson_propose``, and what it stores is *pending*.
+  A person accepts it (`kaos lessons accept`, the app, `/accept`). An agent
+  cannot put a lesson into use, change the order of models, approve a
+  connector, add a permission rule or set a verify command through MCP.
+
+``TOOLS`` are plain dicts so this module does not need the ``mcp`` package.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+_CWD = {"type": "string",
+        "description": "The project folder (absolute path). Default: the server's folder."}
+
+TOOLS: list[dict[str, Any]] = [
+    {"name": "harness_lessons",
+     "description": "What KAOS has learned for a project: lessons and project facts, with "
+                    "how often each was used and how often the work then passed its tests.",
+     "input_schema": {"type": "object", "properties": {
+         "cwd": _CWD,
+         "status": {"type": "string", "enum": ["active", "pending", "all"],
+                    "default": "active"},
+         "query": {"type": "string",
+                   "description": "Rank by relevance to this task instead of listing all"},
+         "limit": {"type": "integer", "default": 40}}}},
+    {"name": "harness_lesson_propose",
+     "description": "Propose something worth remembering for a project. It is stored as "
+                    "PENDING and is not used until a person accepts it.",
+     "input_schema": {"type": "object", "properties": {
+         "cwd": _CWD,
+         "text": {"type": "string", "description": "One specific, reusable sentence"},
+         "kind": {"type": "string", "enum": ["lesson", "fact"], "default": "lesson"},
+         "subject": {"type": "string", "description": "For a fact: what it is about"}},
+         "required": ["text"]}},
+    {"name": "harness_sessions",
+     "description": "Recent coding sessions in a project (or everywhere): agent, turns, "
+                    "tool calls, outcome, and the pass rate with and without memory.",
+     "input_schema": {"type": "object", "properties": {
+         "cwd": _CWD, "all": {"type": "boolean", "default": False},
+         "limit": {"type": "integer", "default": 20}}}},
+    {"name": "harness_session_show",
+     "description": "The transcript of one session: what was asked, what the agent "
+                    "replied, which files each turn changed.",
+     "input_schema": {"type": "object", "properties": {
+         "session_id": {"type": "string",
+                        "description": "The id, or the short id `kaos sessions` prints"},
+         "max_chars": {"type": "integer", "default": 12000}},
+         "required": ["session_id"]}},
+    {"name": "harness_models",
+     "description": "The models the KAOS agent can think with on this machine and the "
+                    "order a person chose (the first is used; the next takes over at a "
+                    "limit). Read-only.",
+     "input_schema": {"type": "object", "properties": {}}},
+    {"name": "harness_connectors",
+     "description": "The connectors (MCP servers) set up for a project: name, where it "
+                    "comes from, whether it is on, approved and signed in. Never a secret.",
+     "input_schema": {"type": "object", "properties": {"cwd": _CWD}}},
+    {"name": "harness_commands",
+     "description": "The slash commands of the KAOS clients (/plan, /swarm, /goal, …) "
+                    "with what each does.",
+     "input_schema": {"type": "object", "properties": {}}},
+]
+
+NAMES = {t["name"] for t in TOOLS}
+
+
+def _scope(cwd: str | None) -> str:
+    from kaos.harness.workspace import scope_key
+    return scope_key(str(Path(cwd or ".").expanduser()))
+
+
+def _entry(e: dict) -> dict:
+    return {"id": e["entry_id"][-6:], "kind": e["kind"], "layer": e["layer"],
+            "status": e["status"], "subject": e.get("subject") or "", "text": e["text"],
+            "uses": e.get("uses", 0), "wins": e.get("wins", 0)}
+
+
+def dispatch(afs, name: str, args: dict[str, Any]) -> str:
+    """Run one harness tool. Returns JSON text."""
+    from kaos.harness.bank import MemoryBank
+    args = args or {}
+    if name == "harness_lessons":
+        bank, scope = MemoryBank(afs._get_conn), _scope(args.get("cwd"))
+        limit = max(1, min(int(args.get("limit") or 40), 200))
+        if args.get("query"):
+            rows = bank.search(scope, str(args["query"]), limit=limit)
+        else:
+            status = {"active": "active", "pending": "pending",
+                      "all": ("active", "pending")}.get(args.get("status") or "active",
+                                                        "active")
+            rows = bank.entries(scope, status=status, limit=limit)
+        return json.dumps({"scope": scope, "entries": [_entry(e) for e in rows]}, indent=1)
+
+    if name == "harness_lesson_propose":
+        text = " ".join(str(args.get("text") or "").split())
+        if len(text) < 12:
+            raise ValueError("text is too short to be a reusable lesson")
+        kind = args.get("kind") if args.get("kind") in ("lesson", "fact") else "lesson"
+        bank, scope = MemoryBank(afs._get_conn), _scope(args.get("cwd"))
+        res = bank.add(scope, "record" if kind == "lesson" else "state", text[:600],
+                       kind=kind, subject=str(args.get("subject") or "")[:80],
+                       status="pending")          # always pending: a person decides
+        ok = res.accepted
+        return json.dumps({
+            "stored": bool(ok), "status": "pending",
+            "entry_id": (res.entry_id or "")[-6:],
+            "note": "Held for review. A person accepts it with `kaos lessons accept`, "
+                    "in the app, or with /accept in a conversation."
+                    if ok else str(res.reason or "refused")}, indent=1)
+
+    if name == "harness_sessions":
+        from kaos.harness.learning import improvement_curve
+        data = improvement_curve(afs, None if args.get("all") else _scope(args.get("cwd")))
+        limit = max(1, min(int(args.get("limit") or 20), 200))
+        rows = [{"id": s["session_id"][-8:], "started": s["started_at"][:16],
+                 "agent": s["backend"], "turns": s["turns"], "tool_calls": s["tool_calls"],
+                 "tool_errors": s["tool_errors"], "outcome": s["outcome"],
+                 "memory_entries": s["applied"]} for s in data["sessions"][-limit:]]
+        return json.dumps({"sessions": rows, "summary": data["summary"]}, indent=1,
+                          default=str)
+
+    if name == "harness_session_show":
+        from kaos.harness.session import resolve_session
+        sid = resolve_session(afs, str(args.get("session_id") or ""))
+        if sid is None:
+            raise ValueError("no such session; harness_sessions lists them")
+        transcript = afs.get_state_or(sid, "transcript", [])
+        room = max(500, min(int(args.get("max_chars") or 12000), 60000))
+        turns = []
+        for m in transcript:
+            body = str(m.get("text") or "")[:room]
+            room -= len(body)
+            turns.append({"role": m.get("role"), "text": body,
+                          **({"changed_files": m["changed_files"]}
+                             if m.get("changed_files") else {})})
+            if room <= 0:
+                break
+        row = afs.conn.execute(
+            "SELECT backend, outcome, scope FROM harness_sessions WHERE session_id = ?",
+            (sid,)).fetchone()
+        return json.dumps({"session_id": sid, "agent": row[0], "outcome": row[1],
+                           "project": row[2], "turns": turns,
+                           "truncated": len(turns) < len(transcript)}, indent=1)
+
+    if name == "harness_models":
+        from kaos.harness import models
+        data = models.choices({})
+        return json.dumps({
+            "order": data["order"], "chosen_by_a_person": data["chosen"],
+            "models": [{"name": m["name"], "label": m["label"], "through": m["source"],
+                        "position": m["position"]} for m in data["models"]],
+            "note": "The order is changed by a person: `kaos models choose`."}, indent=1)
+
+    if name == "harness_connectors":
+        from kaos.harness import connectors
+        root = str(Path(args.get("cwd") or ".").expanduser())
+        rows = [c.public() for c in connectors.load(root)]
+        return json.dumps({"connectors": rows}, indent=1, default=str)
+
+    if name == "harness_commands":
+        from kaos.harness.commands import COMMANDS
+        return json.dumps({"commands": [
+            {"name": "/" + c.name, "usage": c.usage, "help": c.help, "group": c.group}
+            for c in COMMANDS]}, indent=1)
+
+    raise ValueError(f"unknown harness tool: {name}")
