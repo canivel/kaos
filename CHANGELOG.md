@@ -83,6 +83,10 @@ coding agent" position of the v0.11 roadmap.
   same notices for vendor agents, two read-only MCP tools (`harness_team`,
   `harness_team_in_flight`; the server now has 68 tools), and a pre-registered probe
   (`benchmarks/team_memory/`) whose binding run has not been executed.
+- **A team setup guide in the app.** Team → "Set up a team" walks through four steps: start
+  or join a team, add this project, invite people (with the line to send them and a Copy
+  button), and what happens by itself from then on. It shows what is already done, so it
+  can be closed and reopened; "Invite people" in the Team panel opens it at that step.
 - **Projects, and teams you invite people to** (`kaos project`, `kaos team create / link /
   invite / join / members / remove`, the app's Team panel). A project is the folder you
   open; memory is kept per project, so a folder inside a repository no longer shares the

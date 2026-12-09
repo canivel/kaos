@@ -251,7 +251,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
 .suggest .nums { font: 11px/1.5 var(--mono); color: var(--faint); margin-bottom: 9px; }
 
 /* ── onboarding ────────────────────────────────────── */
-#onb { position: fixed; inset: 0; background: var(--ink); z-index: 10; display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+#onb, #teamwiz { position: fixed; inset: 0; background: var(--ink); z-index: 10; display: grid; grid-template-columns: 300px minmax(0, 1fr); }
 .rail { border-right: 1px solid var(--line); background: var(--panel); padding: 26px 24px; display: flex; flex-direction: column; }
 .rail .brand { padding: 0 0 26px; }
 .rail .pitch { font-size: 21px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; margin: 0 0 8px; }
@@ -327,7 +327,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
 .meter-l { display: flex; justify-content: space-between; font: 10px var(--mono); color: var(--faint); letter-spacing: .08em; text-transform: uppercase; }
 .costnote { color: var(--dim); font-size: 12.5px; margin-top: 10px; line-height: 1.45; }
 .costnote b { color: var(--text); font-weight: 600; }
-@media (max-width: 900px) { #onb { grid-template-columns: 1fr; } .rail { display: none; } .agents, .pipe, .seg, .depthcard { grid-template-columns: 1fr; } .depthcard > div + div { border-left: 0; border-top: 1px solid var(--line); } .pipe div { border-right: 0; border-bottom: 1px solid var(--line); } }
+@media (max-width: 900px) { #onb, #teamwiz { grid-template-columns: 1fr; } .rail { display: none; } .agents, .pipe, .seg, .depthcard { grid-template-columns: 1fr; } .depthcard > div + div { border-left: 0; border-top: 1px solid var(--line); } .pipe div { border-right: 0; border-bottom: 1px solid var(--line); } }
 </style>
 </head>
 <body>
@@ -377,6 +377,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
   <footer id="bar"></footer>
 </div>
 <div id="onb" class="hidden"></div>
+<div id="teamwiz" class="hidden"></div>
 
 <script>
 'use strict';
@@ -1084,6 +1085,123 @@ async function drawConnectors(pane, cwd, live, stillHere) {
 // Everything a teammate wrote (names, lessons, branch and file names) goes in
 // with textContent, through el(): it is other people's text.
 const teamUI = { note: '', bad: false };
+
+// ── setting up a team, one step at a time ────────────────────────
+// Four steps: the team, this project, the people, what happens next. Each
+// step shows what is already done (read from the server), so the guide can
+// be closed and opened again at any point. Names and links are set as text.
+async function teamWizard(cwd, startAt, after) {
+  const o = $('teamwiz');
+  const W = { step: startAt ?? -1, team: null, msg: '', bad: false, busy: '' };
+  const NAMES = ['Your team', 'This project', 'The people', 'From now on'];
+  const close = () => { o.classList.add('hidden'); o.replaceChildren(); if (after) after(); };
+  const field = (ph, value) => el('input', { type: 'text', placeholder: ph, value: value || '', spellcheck: 'false', autocomplete: 'off', style: 'flex:1;min-width:200px;background:var(--ink);border:1px solid var(--line2);border-radius:8px;padding:10px 12px;font:14px var(--mono);outline:none;color:var(--text)' });
+  const card = (...kids) => el('div', { class: 'conn', style: 'padding:16px 18px;margin:0 0 14px' }, ...kids);
+  const done = (text) => el('div', { class: 'note ok', style: 'margin:0 0 14px', text: '✓ ' + text });
+  let T = null;
+  const load = async () => { T = await api('team?cwd=' + encodeURIComponent(cwd)); };
+  const run = async (label, action, body, ok) => {
+    W.busy = label; W.msg = ''; draw();
+    try { const r = await api('team/' + action, { cwd, ...(body || {}) }); await load(); W.msg = ok ? ok(r) : ''; W.bad = false; W.busy = ''; return r; }
+    catch (e) { W.msg = e.message; W.bad = true; W.busy = ''; draw(); return null; }
+  };
+  const mine = () => T.teams.find(t => t.linked) || T.teams.find(t => t.team_id === W.team) || T.teams[0] || null;
+  function draw() {
+    const t = mine(), linked = !!(t && t.linked);
+    if (W.step < 0) W.step = !t ? 0 : !linked ? 1 : 2;      // start at the first thing not done
+    const body = el('div', {});
+    let title = '', lead = '', next = null, nextText = 'Continue →';
+    if (W.msg) body.append(el('div', { class: 'note' + (W.bad ? ' err' : ' ok'), style: 'margin:0 0 14px;white-space:pre-wrap', text: W.msg }));
+    if (W.busy) body.append(el('div', { class: 'note', style: 'margin:0 0 14px', text: W.busy + '…' }));
+    if (W.step === 0) {
+      title = 'Start a team, or join one';
+      lead = 'A team is a private space that holds who is on it, which projects it works on, and what its agents learn in each. Your code is not put there.';
+      for (const x of T.teams) body.append(card(
+        el('div', { class: 'top' }, el('b', { text: 'Team ' + x.name }), el('span', { class: 'who', text: x.members.length + (x.members.length === 1 ? ' person' : ' people') + ' · ' + (x.projects.length ? x.projects.join(', ') : 'no projects yet') })),
+        el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Use ' + x.name, onclick: () => { W.team = x.team_id; W.step = 1; W.msg = ''; draw(); } }))));
+      const name = field('a name for the team, for example Payments'), repo = field('link of an empty private repository');
+      const create = async () => {
+        if (!name.value.trim()) { name.focus(); return; }
+        if (!T.gh && !repo.value.trim()) { repo.focus(); return; }
+        const r = await run('Creating the team', 'create', { name: name.value.trim(), url: repo.value.trim() || undefined }, (r) => 'Team ' + r.name + ' is ready.');
+        if (r) { W.team = r.team_id; W.step = 1; draw(); }
+      };
+      body.append(card(el('div', { class: 'top' }, el('b', { text: T.teams.length ? 'Start another team' : 'Start a team' })),
+        el('div', { class: 'body', text: T.gh ? 'KAOS makes a private repository on your GitHub account (' + T.gh + ') for the team.' : 'KAOS can make the team’s private repository for you when GitHub’s command line tool is installed and signed in (gh auth login). Without it, make an empty private repository yourself and paste its link.' }),
+        el('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' }, name, T.gh ? null : repo, el('button', { class: 'btn primary', text: 'Create the team', onclick: create }))));
+      const link = field('paste the line or link a teammate sent you');
+      body.append(card(el('div', { class: 'top' }, el('b', { text: 'Join a team you were invited to' })),
+        el('div', { class: 'body', text: 'Accept the invitation GitHub emailed you first, then paste the line your teammate sent.' }),
+        el('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' }, link, el('button', { class: 'btn', text: 'Join', onclick: async () => {
+          const url = link.value.trim().replace(/^kaos team join\s+/, ''); if (!url) { link.focus(); return; }
+          const r = await run('Joining', 'join', { url }, (r) => 'You are on team ' + r.name + '.');
+          if (r) { W.team = r.team_id; W.step = 1; draw(); } } }))));
+      if (t) next = () => { W.step = 1; W.msg = ''; draw(); };
+    } else if (W.step === 1) {
+      title = 'Add this project to ' + (t ? t.name : 'the team');
+      lead = 'Only projects you add are shared. What your agents learn in this one goes to the team; everything else on your computer stays yours.';
+      body.append(card(el('div', { class: 'top' }, el('b', { text: T.project.name })),
+        el('div', { class: 'who', text: T.project.folders.join('  ·  ') })));
+      if (linked) body.append(done(T.project.name + ' is a project of team ' + t.name + '.'));
+      else body.append(el('div', { class: 'row' }, el('button', { class: 'btn primary', style: 'padding:10px 18px;font-size:14px', text: 'Add ' + T.project.name + ' to ' + (t ? t.name : 'the team'), disabled: !t, onclick: async () => {
+        const r = await run('Adding the project', 'link', { team_id: t.team_id }, (r) => r.project + ' is now a project of team ' + r.team + (r.recognised_by ? '. Teammates who open the same repository get it by itself.' : '. This folder has no git remote, so teammates add their copy by hand.'));
+        if (r) { W.step = 2; draw(); } } })));
+      if (linked) next = () => { W.step = 2; W.msg = ''; draw(); };
+    } else if (W.step === 2) {
+      title = 'Invite people';
+      lead = 'Each person needs a GitHub account. Inviting gives them access to the team’s private space; they can then read and add to the memory of every project of this team.';
+      const who = field('their GitHub name, for example maria-dev');
+      const people = card(el('div', { class: 'top' }, el('b', { text: 'On team ' + (t ? t.name : '') + ' · ' + (t ? t.members.length : 0) })));
+      for (const m of (t ? t.members : [])) people.append(el('div', { class: 'row' }, el('span', { text: m.name + (m.github && m.github !== m.name ? '  @' + m.github : '') }),
+        el('span', { class: 'tag', text: m.role === 'owner' ? 'owner' : (m.joined_at ? 'joined' : 'invited, not joined yet') })));
+      body.append(people);
+      body.append(card(el('div', { class: 'top' }, el('b', { text: 'Invite someone' })),
+        el('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' }, who, el('button', { class: 'btn primary', text: 'Invite', onclick: async () => {
+          const user = who.value.trim().replace(/^@/, ''); if (!user) { who.focus(); return; }
+          await run('Inviting ' + user, 'invite', { team_id: t.team_id, user }, (r) => (r.github ? user + ' is invited. GitHub emailed them the invitation.' : user + ' is on the list, but KAOS could not give them access on GitHub from here: add them as a collaborator on the team’s repository yourself.') + '\nNow send them the line below.');
+          draw(); } }))));
+      if (t) {
+        const copy = el('button', { class: 'btn', text: 'Copy', onclick: async () => { try { await navigator.clipboard.writeText(t.join); copy.textContent = 'Copied'; } catch (e) { copy.textContent = 'Select and copy it'; } } });
+        body.append(card(el('div', { class: 'top' }, el('b', { text: 'Send this line to the people you invited' })),
+          el('div', { class: 'body mono', style: 'user-select:all;word-break:break-all;font:13px var(--mono)', text: t.join }),
+          el('div', { class: 'who', text: 'They accept GitHub’s invitation, open KAOS, choose Team → Join, and paste it.' }),
+          el('div', { class: 'row' }, copy)));
+      }
+      next = () => { W.step = 3; W.msg = ''; draw(); };
+      nextText = t && t.members.length > 1 ? 'Continue →' : 'Skip for now →';
+    } else {
+      title = 'From now on';
+      lead = 'Nothing else to set up. This is what happens by itself in ' + T.project.name + ':';
+      const li = (a, b) => el('div', { class: 'fam' }, el('span', { class: 'name', text: a }), el('span', { style: 'font-size:13.5px', text: b }));
+      body.append(el('div', { class: 'field' },
+        li('you finish a conversation', 'what it learned is shared with the team'),
+        li('a teammate starts one', 'their agent already knows what yours learned'),
+        li('you change a file', 'you are told if a teammate is changing it too'),
+        li('other projects', 'stay yours; nothing is shared from them')),
+        el('p', { class: 'lead', text: 'The Team panel shows the shared memory, the people, and who is working on what. Invite more people there at any time.' }));
+      next = close; nextText = 'Done';
+    }
+    o.replaceChildren(
+      el('aside', { class: 'rail' },
+        el('div', { class: 'brand' }, mark(), el('b', { text: 'KAOS' }), el('span', { text: 'TEAM' })),
+        el('p', { class: 'pitch' }, 'One team, ', el('em', { text: 'one memory' }), '.'),
+        el('p', { class: 'sub', text: 'Four steps. You can stop and come back.' }),
+        el('ol', { class: 'stepper' }, NAMES.map((n, i) => {
+          const ok = i === 0 ? !!t : i === 1 ? linked : i === 2 ? !!(t && t.members.length > 1) : false;
+          return el('li', { class: i === W.step ? 'on' : ok ? 'done' : '', style: 'cursor:pointer', onclick: () => { if (i === 0 || t) { W.step = Math.min(i, linked ? 3 : 1); W.msg = ''; draw(); } } }, el('span', { class: 'i', text: ok ? '✓' : '0' + (i + 1) }), n); })),
+        el('button', { class: 'link skip', text: 'Close', onclick: close })),
+      el('section', { class: 'stage grid-bg' },
+        el('div', { class: 'inner' }, el('div', { class: 'eyebrow', text: 'Step 0' + (W.step + 1) + ' / 04' }), el('h1', { text: title }), el('p', { class: 'lead', text: lead }), body),
+        el('div', { class: 'stagefoot' },
+          W.step > 0 ? el('button', { class: 'btn', text: 'Back', onclick: () => { W.step -= 1; W.msg = ''; draw(); } }) : null,
+          next ? el('button', { class: 'btn primary', text: nextText, onclick: next }) : null)));
+    const first = o.querySelector('.inner input'); if (first && !W.busy) first.focus();
+  }
+  o.classList.remove('hidden');
+  o.replaceChildren(el('section', { class: 'stage grid-bg', style: 'grid-column:1 / -1' }, el('div', { class: 'inner' }, el('div', { class: 'note', text: 'Reading your teams…' }))));
+  try { await load(); } catch (e) { o.replaceChildren(el('section', { class: 'stage', style: 'grid-column:1 / -1' }, el('div', { class: 'inner' }, el('div', { class: 'note err', text: 'Could not read your teams: ' + e.message }), el('button', { class: 'btn', text: 'Close', onclick: close })))); return; }
+  draw();
+}
 async function drawTeam(pane, cwd, stillHere) {
   if (!cwd) { pane.replaceChildren(el('div', { class: 'empty', text: 'Choose a project folder first: a team belongs to a repository.' })); return; }
   if (!pane.dataset.team) pane.replaceChildren(el('div', { class: 'empty', text: 'Reading the team…' }));
@@ -1122,7 +1240,9 @@ async function drawTeam(pane, cwd, stillHere) {
   };
   if (!T.team) {
     kids.push(el('h3', { text: 'Project ' + T.project.name }),
-      el('div', { class: 'note', text: 'This project is yours alone. On a team, what your agents learn in it is shared with your teammates, and you see who is changing which files. A team has members you invite and one or more projects.' }));
+      el('div', { class: 'note', text: 'This project is yours alone. On a team, what your agents learn in it is shared with your teammates, and you see who is changing which files. A team has members you invite and one or more projects.' }),
+      el('div', { class: 'row' }, el('button', { class: 'btn primary', style: 'padding:9px 16px', text: T.teams.length ? 'Add this project to a team · 3 steps' : 'Set up a team · 4 steps', onclick: () => teamWizard(cwd, undefined, redraw) })),
+      el('div', { class: 'who', style: 'margin:10px 0 4px', text: 'Or do one thing directly:' }));
     for (const t of T.teams) kids.push(el('div', { class: 'conn' },
       el('div', { class: 'top' }, el('b', { text: 'Team ' + t.name }), el('span', { class: 'who', text: t.members.length + ' people · ' + (t.projects.length ? t.projects.join(', ') : 'no projects yet') })),
       el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Add this project to ' + t.name, onclick: () => act('link', { team_id: t.team_id }, (r) => r.project + ' is now a project of team ' + r.team + '.') }))));
@@ -1137,7 +1257,7 @@ async function drawTeam(pane, cwd, stillHere) {
   const mine = T.teams.find(t => t.linked);
   kids.push(el('h3', { text: 'Team ' + (T.team.team_name || T.team.name) + (T.team.team_name ? ' · project ' + T.team.name : '') }),
     el('div', { class: 'note', text: T.summary.line + ' · sharing: ' + T.team.memory.share + (T.team.protect.length ? ' · ' + T.team.protect.join(', ') + ' is kept for merged work' : '') }));
-  if (mine) kids.push(membersOf(mine));
+  if (mine) kids.push(el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Invite people', onclick: () => teamWizard(cwd, 2, redraw) }), el('button', { class: 'btn', text: 'How the team works', onclick: () => teamWizard(cwd, 3, redraw) })), membersOf(mine));
   // What is yours and not shared: one row each, so you choose. Nothing is shared in bulk by a single click.
   if (T.not_shared.count) {
     const shared = (r) => (r.shared ? 'Shared. It reaches the team when your branch is merged; until you commit you can take it back.' : '') + (r.refused.length ? ' Kept private: ' + r.refused[0].why + '.' : '');

@@ -632,3 +632,5 @@ def test_team_panel_creates_a_team_adds_the_project_and_invites(client, desk, re
     assert post("invite", team_id="nope", user="x").status_code == 400
     assert post("unlink", cwd=str(repo)).json() == {"unlinked": True}
     assert view()["team"] is None
+    src = (Path(__file__).parent.parent / "kaos/ui/static/desk.html").read_text(encoding="utf-8")
+    assert "async function teamWizard" in src and 'id="teamwiz"' in src and "innerHTML" not in src
