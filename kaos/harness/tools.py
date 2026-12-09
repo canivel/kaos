@@ -24,7 +24,8 @@ from kaos.harness.workspace import Workspace, WorkspaceError
 _SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".kaos",
               ".pytest_cache", ".ruff_cache", "dist", "build", ".mypy_cache"}
 # look, change nothing
-READ_TOOLS = {"read_file", "glob", "grep", "bash_output", "git_status", "git_diff"}
+READ_TOOLS = {"read_file", "glob", "grep", "bash_output", "git_status", "git_diff",
+              "diagnostics"}
 # change files in the workspace
 WRITE_TOOLS = {"write_file", "edit_file"}
 # run something: a command, or git in a way that runs the repository's hooks
@@ -79,6 +80,8 @@ class WorkspaceTools:
         self.todos: list[dict] = []
         self.remote = False       # set when the remote tools are registered too
         self._opener = opener          # tests inject one; None means the real network
+        #: language-server diagnostics (kaos.harness.lsp), when the conversation has them
+        self.lsp = None
 
     # read ────────────────────────────────────────────────────────────
     def read_file(self, path: str, offset: int = 1, limit: int = 2000) -> str:
@@ -133,7 +136,7 @@ class WorkspaceTools:
     # write ───────────────────────────────────────────────────────────
     def write_file(self, path: str, content: str) -> str:
         n = self.ws.write_text(path, content)
-        return f"wrote {n} bytes to {self.ws.rel(path)}"
+        return f"wrote {n} bytes to {self.ws.rel(path)}" + self._problems(path)
 
     def edit_file(self, path: str, old_string: str, new_string: str,
                   replace_all: bool = False) -> str:
@@ -152,7 +155,25 @@ class WorkspaceTools:
         new = text.replace(old_string, new_string) if replace_all \
             else text.replace(old_string, new_string, 1)
         self.ws.write_text(path, new)
-        return f"edited {self.ws.rel(path)} ({count if replace_all else 1} replacement(s))"
+        return (f"edited {self.ws.rel(path)} ({count if replace_all else 1} replacement(s))"
+                + self._problems(path))
+
+    def _problems(self, path: str) -> str:
+        """What a language server says about a file just written: nothing when
+        it is clean, when there is no server, or when the server is slow."""
+        if self.lsp is None:
+            return ""
+        try:
+            block = self.lsp.after_edit(path)
+        except Exception:  # noqa: BLE001 — the edit already succeeded
+            return ""
+        return "\n\n" + block if block else ""
+
+    def diagnostics(self, path: str) -> str:
+        self.ws.read_text(path)            # a clear error for a file that is not there
+        if self.lsp is None:
+            return "[no diagnostics: no language server is in use in this conversation]"
+        return self.lsp.report(path)
 
     # exec ────────────────────────────────────────────────────────────
     def bash(self, command: str, timeout: int = 120, background: bool = False) -> str:
@@ -451,6 +472,20 @@ def tool_definitions(workspace: Workspace,
             ), "required": ["query"]},
             handler=t.web_search, timeout_seconds=60),
     ]
+
+
+def diagnostics_tool(tools: WorkspaceTools) -> ToolDefinition:
+    """``diagnostics``: only registered for a conversation that has a language
+    server (``kaos.harness.lsp.attach``), so it is not in ``tool_definitions``."""
+    return ToolDefinition(
+        name="diagnostics",
+        description="Ask the language server for the errors and warnings in one "
+                    "file (type errors, syntax errors, unknown names). Edits "
+                    "already report them; use this to check a file again.",
+        parameters={"type": "object", "properties": {
+            "path": {"type": "string", "description": "Path relative to the workspace root"},
+        }, "required": ["path"]},
+        handler=tools.diagnostics, timeout_seconds=60)
 
 
 def web_search_enabled() -> bool:

@@ -60,6 +60,7 @@ kaos/ui/                     → War-room UI (v0.8.3) + RSI Studio (rsi.py, stat
 kaos/harness/                → Coding harness (see docs/harness.md, docs/roadmap/v3-harness.md)
   workspace.py               → real working dir: containment, sandboxed shell, snapshots, worktrees
   tools.py                   → the KAOS agent's tools: files, sandboxed bash (+ background), git, web_fetch, todo; classes READ/WRITE/EXEC/NETWORK/PLAN_TOOLS
+  lsp.py                     → language-server diagnostics after edits: stdlib JSON-RPC client, servers found on PATH, started in the sandbox
   web.py                     → web_fetch / web_search, standard library only, public addresses only
   shared.py                  → a team's shared memory and settings in the repository (.kaos/team/: add-only files, imported into the bank)
   inflight.py                → work in flight: pushed branches, live claims on refs/kaos/claims/<member>, the conversation's team link
@@ -135,6 +136,7 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 - Sharing refuses text that looks like a secret (`shared.find_secret`). Do not weaken that check to make sharing more automatic.
 - Team workers, reviewers and sub-agents are consensus-style sessions: no connectors, no hooks, and no access to the evaluator, a verify command or the memory read path.
 - KAOS's MCP server exposes the harness read-mostly (`kaos/harness/mcp_tools.py`). The one write, `harness_lesson_propose`, always stores `pending`. Do not add MCP tools that activate a lesson, change the model order, approve a connector, add a permission rule or set a verify command.
+- Language-server diagnostics (`kaos/harness/lsp.py`) use only a server already on the person's PATH; KAOS never installs one. A server starts through the workspace's sandbox wrapper (`Workspace._wrap`), like a shell command. Every wait is bounded and every error swallowed: an edit must succeed whatever the server does. What a server reports is data: one cut line per problem, added to the tool result. `lsp.attach` is called only for a conversation with its own tools (`skills=True`, no tools override, depth 0); `diagnostics` is not in `tool_definitions`, so benchmark arms and sub-agents keep their tool list.
 - `shell_exec` (the core runner's tool) goes through the workspace sandbox when one exists; `KAOS_SHELL_SANDBOX=none` is the person's opt-out.
 - A benchmark arm (`skills=False`, or its own tools/system prompt) gets no project instruction files and no `task` tool; do not change that without a new lock.
 - No benchmark number is claimed until its hash-locked probe has run and the verdict is logged.

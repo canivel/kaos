@@ -720,6 +720,7 @@ function handle(ev) {
     case 'ask_done': { const n = cur.asks.get(d.id); if (n && n.querySelector('.btn')) n.querySelector('.row').replaceChildren(el('span', { class: 'note', text: 'no longer needed' })); break; }
     case 'skills': add(el('div', { class: 'note', text: 'skills shown to the agent: ' + (d.skills || []).map(s => s.name).join(', ') })); break;
     case 'team': add(el('div', { class: 'note', text: 'team · ' + (d.text || '') })); break;
+    case 'lsp': add(el('div', { class: 'note', text: 'diagnostics: ' + String(d.server || '') })); break;
     case 'retry': add(el('div', { class: 'note' + (d.kind === 'switch' ? ' warn' : ''), text: d.note || 'the model call failed · retrying' })); break;
     case 'model': if (cur.model && cur.model !== d.name) add(el('div', { class: 'note', text: 'now answering: ' + (d.label || d.name) })); cur.model = d.name; break;
     case 'compact': add(el('div', { class: 'note', text: 'older turns summarised to free room (about ' + (d.before || 0).toLocaleString() + ' → ' + (d.after || 0).toLocaleString() + ' tokens)' })); break;
