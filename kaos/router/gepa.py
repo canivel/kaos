@@ -379,7 +379,7 @@ class GEPARouter:
                         # but never re-drive the same client.
                         self.health.failed(cand, Failure("auth", None, failure.detail))
                         break
-                    if failure.kind in ("context", "bad_request"):
+                    if failure.kind in ("context", "bad_request", "refused"):
                         # The same request fails the same way every time.
                         self.health.failed(cand, failure)
                         break

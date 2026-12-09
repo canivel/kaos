@@ -50,6 +50,8 @@ def _router(tmp_path, monkeypatch, *, budget=60.0, retries=1, backup=False):
     ("401 Unauthorized: invalid api key", "auth"),
     ("prompt is too long: 250000 tokens", "context"),
     ("boom", "unknown"),
+    ("API Error: Sonnet 5.5's safeguards flagged this message "
+     "(https://www.anthropic.com/legal/aup). Details: `[bio]`", "refused"),
     # A sign-in reminder on stderr is not an auth failure, and digits inside
     # a longer number are not a status code.
     ("claude --print failed (rc=1): Warning: this sign-in ends between "
@@ -122,7 +124,8 @@ def test_cooled_down_model_falls_back(tmp_path, monkeypatch):
 
 
 def test_auth_and_context_are_not_retried(tmp_path, monkeypatch):
-    for text, kind in (("401 Unauthorized", "auth"), ("prompt is too long", "context")):
+    for text, kind in (("401 Unauthorized", "auth"), ("prompt is too long", "context"),
+                       ("safeguards flagged this message", "refused")):
         r, slept = _router(tmp_path, monkeypatch, retries=3)
         c = Flaky(*[RuntimeError(text)] * 5)
         r.clients["m"] = c

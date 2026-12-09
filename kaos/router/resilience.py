@@ -3,7 +3,7 @@
 Three small pieces the router uses around every model call:
 
 - ``classify`` turns an exception into a ``Failure`` with a kind
-  (``auth``, ``rate_limit``, ``overloaded``, ``network``, ``context``,
+  (``refused``, ``auth``, ``rate_limit``, ``overloaded``, ``network``, ``context``,
   ``bad_request``, ``unknown``) and, when the provider said so, how long
   to wait.
 - ``Health`` is a small JSON ledger in ``KAOS_HOME/model_health.json``.
@@ -39,6 +39,8 @@ _RETRY_AFTER = re.compile(
 _RESET_EPOCH = re.compile(r"(?:limit reached|resets?(?: at)?)\D{0,6}(1\d{9})(?!\d)", re.I)
 
 _MARKERS = {
+    "refused": ("safeguards flagged", "usage policy", "content policy",
+                "content_policy", "legal/aup", "safety refusal"),
     "auth": ("unauthorized", "forbidden", "invalid api key", "authentication",
              "not logged in", "please run /login", "invalid x-api-key",
              "oauth token has expired", "sign-in has ended"),
@@ -67,6 +69,9 @@ ADVICE = {
     "context": "The conversation is too long for this model. Start a new "
                "conversation or use a model with a larger context.",
     "bad_request": "The model rejected the request. Check the model id in kaos.yaml.",
+    "refused": "The model's safeguards declined this request. Retrying the "
+               "same request will not help; this is the provider's decision, "
+               "not a KAOS error.",
     "unknown": "",
 }
 
@@ -132,7 +137,7 @@ def classify(error: BaseException, *, now: float | None = None) -> Failure:
     kind = _BY_STATUS.get(status) if isinstance(status, int) else None
     if kind is None:
         # Words first: they are less ambiguous than a bare number in a message.
-        for name in ("auth", "rate_limit", "context", "overloaded", "network"):
+        for name in ("refused", "auth", "rate_limit", "context", "overloaded", "network"):
             if any(marker in low for marker in _MARKERS[name]):
                 kind = name
                 break

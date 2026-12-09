@@ -354,6 +354,7 @@ failure and acts on the name (`kaos/router/resilience.py`):
 | usage or rate limit, overloaded service, network blip | waits and retries the same model, without using up a normal retry |
 | sign-in or API key refused | stops at once and says how to sign in again |
 | conversation too long, request rejected | stops at once: the same request would fail the same way |
+| the model's safeguards declined the request | stops at once and says so; KAOS does not rephrase or retry it |
 | anything else | the old policy: `router.max_retries`, then the fallback model |
 
 - **The wait.** KAOS uses the wait the provider asked for when there is one.
