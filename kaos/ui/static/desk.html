@@ -347,6 +347,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
       <div class="eyebrow">New conversation</div>
       <h1>What are we <em>building</em>?</h1>
       <p class="lead" id="home-lead"></p>
+      <div id="setup-card" class="hidden"></div>
       <div class="term">
         <div class="path"><span class="eyebrow">dir</span><input id="cwd" placeholder="/path/to/your/project" spellcheck="false" autocomplete="off"><button class="btn" id="pick">browse</button></div>
         <div class="in"><span class="pr">›</span><textarea id="first" placeholder="Describe the task…" rows="3"></textarea><button class="send" id="go" title="Send">↵</button></div>
@@ -385,6 +386,40 @@ function el(tag, attrs, ...kids) {
   return n;
 }
 const mark = () => $('tpl-mark').content.firstElementChild.cloneNode(true);
+// What this computer still needs (Git, an agent to think with). Shown on the
+// home screen only while something is missing.
+async function drawSetup(state) {
+  const box = $('setup-card');
+  let S0 = state;
+  try { if (!S0) S0 = await api('setup'); } catch (e) { return; }
+  if (S0.ready) { box.className = 'hidden'; return; }      // nothing to nag about
+  const missing = S0.checks.filter(c => !c.found && (c.required || c.model));
+  const rows = missing.map(c => {
+    const note = el('span', { class: 'who', text: '' });
+    const btn = c.install && !c.install.admin
+      ? el('button', { class: 'btn', text: 'Install', title: c.install.text, onclick: async () => {
+          btn.disabled = true; btn.textContent = 'Installing…'; note.textContent = ' ' + c.install.text;
+          try {
+            const r = await api('setup', { key: c.key });
+            if (r.result.ok) { drawSetup(r); return; }
+            note.textContent = ' did not work: ' + (r.result.output || '').slice(-300);
+          } catch (e) { note.textContent = ' ' + e.message; }
+          btn.disabled = false; btn.textContent = 'Try again';
+        } })
+      : el('span', { class: 'who', text: c.install ? 'Run in a terminal: ' + c.install.text : (c.url ? 'Get it from ' + c.url : 'Install it with your package manager') });
+    return el('div', { class: 'conn' },
+      el('div', { class: 'top' }, el('b', { text: c.name }), el('span', { class: 'tag' + (c.required ? ' warn' : ''), text: c.required ? 'needed' : 'optional' })),
+      el('div', { class: 'body', text: c.why + (c.after ? ' (' + c.after + ')' : '') }),
+      el('div', { class: 'row' }, btn, note));
+  });
+  if (!rows.length) { box.className = 'hidden'; return; }
+  box.className = '';
+  box.replaceChildren(
+    el('div', { class: 'eyebrow', text: 'Before you start' }),
+    el('div', { class: 'who', text: S0.has_model ? 'One thing is missing on this computer.' : 'KAOS needs an agent to think with: any one of Claude Code, Codex or Gemini CLI, signed in.' }),
+    ...rows);
+}
+
 async function api(path, body) {
   const r = await fetch('/api/desk/' + path, {
     method: body === undefined ? 'GET' : 'POST',
@@ -1095,6 +1130,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur && c
 
 (async () => {
   try { await refresh(); } catch (e) { document.body.replaceChildren(el('p', { style: 'padding:40px', text: 'KAOS could not start: ' + e.message })); return; }
+  drawSetup();
   show('home');
   const link = new URLSearchParams(location.hash.slice(1));     // #c=<conversation>&tab=learning
   if (['learning', 'connectors', 'team'].includes(link.get('tab'))) { tab = link.get('tab'); for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x.dataset.tab === tab); }

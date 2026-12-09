@@ -46,6 +46,8 @@ kaos/router/vllm_client.py   → Raw httpx vLLM client
 kaos/mcp/server.py           → MCP server (68 tools: core + 9 read-mostly `harness_*`; counts come from scripts/doc_facts.py)
 kaos/transfer.py             → export / import of one agent (complete or fails loudly)
 kaos/metaharness/isolated.py → candidates run in a child process with a timeout
+kaos/setup_check.py          → first-run checks (Git, an agent, gh) and fixed install commands; `kaos setup` and the app's "Before you start" card
+packaging/                   → installers: PyInstaller spec, build.py (.dmg / Setup .exe / Linux executable), entry.py; built per system by .github/workflows/package.yml
 scripts/doc_facts.py         → computes the numbers the docs state; tests/test_doc_facts.py enforces them
 kaos/cli/main.py             → CLI (now includes doctor/eval/experiment groups)
 kaos/metaharness/worker.py   → Detached worker for background mh_search
@@ -127,6 +129,8 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 - Members' evidence files (`.kaos/team/evidence/<member id>/`) only ever feed a suggestion to a person (`shared.doubtful`). Do not let them retire, activate or rank an entry by themselves: anyone can write one.
 - `shared.fold` is run by a person. A folded file holds current entries (ADD only) and the ids that are gone; import removes a gone entry only when this machine got it from the team.
 - The team-memory probe (`benchmarks/team_memory/`, lock registered 2026-12-09) compares TEAM against PERSONAL. Its binding run has NOT been executed; make no claim that team memory improves results until it has.
+- `kaos.setup_check.install` runs only the fixed command for a known item, only after a person agreed to that item (`kaos setup` question, the app's button), and never a command that needs an administrator password. Do not let an agent, a project file or the page supply a command to it.
+- The packaged program (`packaging/entry.py`) must keep answering `kaos -m <module>`: KAOS starts its own modules with `sys.executable -m`, and in a package that is the program itself. Never add litellm or openai to the bundle; the spec excludes both.
 - Sharing refuses text that looks like a secret (`shared.find_secret`). Do not weaken that check to make sharing more automatic.
 - Team workers, reviewers and sub-agents are consensus-style sessions: no connectors, no hooks, and no access to the evaluator, a verify command or the memory read path.
 - KAOS's MCP server exposes the harness read-mostly (`kaos/harness/mcp_tools.py`). The one write, `harness_lesson_propose`, always stores `pending`. Do not add MCP tools that activate a lesson, change the model order, approve a connector, add a permission rule or set a verify command.

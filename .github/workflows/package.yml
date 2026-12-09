@@ -1,0 +1,76 @@
+name: package
+
+# Builds the installers: a .dmg for macOS (Apple silicon and Intel), a Setup
+# .exe for Windows and one executable file for Linux. PyInstaller cannot build
+# for another operating system, so each runs on its own.
+#
+# Runs on a version tag (and attaches the files to that GitHub Release) or by
+# hand from the Actions tab. Nothing is code-signed unless the secrets named
+# in packaging/README.md are set.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14          # Apple silicon
+          - os: macos-13          # Intel
+          - os: windows-latest
+          - os: ubuntu-22.04      # an older glibc, so the file runs on more systems
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - name: Inno Setup (Windows)
+        if: runner.os == 'Windows'
+        run: choco install innosetup --no-progress -y
+      - name: Build
+        shell: bash
+        env:
+          KAOS_SIGN_IDENTITY: ${{ secrets.KAOS_SIGN_IDENTITY }}
+        run: |
+          extras="--extra ui --extra mcp"
+          if [ "$RUNNER_OS" != "Linux" ]; then extras="--extra desktop --extra mcp"; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then export PATH="$PATH:/c/Program Files (x86)/Inno Setup 6"; fi
+          uv run $extras --with pyinstaller python packaging/build.py
+      - name: Smoke test the built program
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            macOS)   bin="dist/KAOS.app/Contents/MacOS/kaos" ;;
+            Windows) bin="dist/KAOS/kaos.exe" ;;
+            *)       bin="$(ls dist/kaos-*-linux-*)" ;;
+          esac
+          export KAOS_HOME="$RUNNER_TEMP/kaos-home"
+          "$bin" --version
+          "$bin" -m kaos.cli.main --version
+          "$bin" init --db "$RUNNER_TEMP/smoke.db"
+          "$bin" --json doctor --db "$RUNNER_TEMP/smoke.db" > doctor.json || true
+          "$bin" --json setup --check > setup.json || true
+          python3 -c "import json; d=json.load(open('setup.json')); assert d['checks'], d; print('setup check ok')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kaos-${{ matrix.os }}
+          path: |
+            dist/*.dmg
+            dist/KAOS-Setup-*.exe
+            dist/kaos-*-linux-*
+          if-no-files-found: error
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=$(ls dist/*.dmg dist/KAOS-Setup-*.exe dist/kaos-*-linux-* 2>/dev/null)
+          gh release upload "$GITHUB_REF_NAME" $files --clobber || \
+            (gh release create "$GITHUB_REF_NAME" --generate-notes && gh release upload "$GITHUB_REF_NAME" $files --clobber)

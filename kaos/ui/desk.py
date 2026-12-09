@@ -1092,9 +1092,28 @@ async def api_team_action(request: Request) -> JSONResponse:
         return _fail(e, 500)
 
 
+async def api_setup(request: Request) -> JSONResponse:
+    """What this computer has and lacks (GET), or install one item after the
+    person pressed its button (POST {"key": ...}). Only fixed commands from
+    kaos.setup_check run; nothing here takes a command from the page."""
+    if (bad := _guard(request)):
+        return bad
+    from kaos import setup_check as sc
+    if request.method == "POST":
+        body = await _body(request)
+        if body.get("link_cli"):
+            return JSONResponse(await asyncio.to_thread(sc.link_cli))
+        result = await asyncio.to_thread(sc.install, str(body.get("key") or ""))
+        rows = await asyncio.to_thread(sc.checks)
+        return JSONResponse({"result": result, "checks": rows, **sc.summary(rows)})
+    rows = await asyncio.to_thread(sc.checks)
+    return JSONResponse({"checks": rows, **sc.summary(rows), "packaged": sc.packaged()})
+
+
 def routes() -> list[Route]:
     return [
         Route("/desk", page),
+        Route("/api/desk/setup", api_setup, methods=["GET", "POST"]),
         Route("/api/desk/state", api_state),
         Route("/api/desk/prefs", api_prefs, methods=["POST"]),
         Route("/api/desk/budget", api_budget, methods=["POST"]),

@@ -1592,7 +1592,68 @@ def team_claims(state):
                   "Your conversations no longer tell the team which files they change.")
 
 
+# ── kaos setup ──────────────────────────────────────────────────────
+
+@click.command("setup")
+@click.option("--yes", "-y", is_flag=True, help="Install what is missing without asking")
+@click.option("--check", is_flag=True, help="Only look; install nothing")
+@click.pass_context
+def setup_cmd(ctx, yes, check):
+    """Check this computer and get what KAOS needs: Git, an agent to think
+    with, and the GitHub CLI. Asks before each install."""
+    from kaos import setup_check as sc
+    rows = sc.checks()
+    if _as_json(ctx):
+        click.echo(json.dumps({"checks": rows, **sc.summary(rows)}, indent=2))
+        return
+    for r in rows:
+        mark = "[green]ok  [/green]" if r["found"] else \
+            ("[red]need[/red]" if r["required"] else "[yellow]miss[/yellow]")
+        console.print(f"{mark}  {r['name']:<12} "
+                      + (escape(r["version"] or "found") if r["found"] else escape(r["why"])))
+    todo = [r for r in rows if not r["found"]]
+    if check:
+        todo = []
+    for r in todo:
+        cmd = r["install"]
+        if cmd is None:
+            console.print(f"\n[dim]{escape(r['name'])}: no automatic install here. "
+                          f"{escape(r.get('url') or 'Install it with your package manager.')}[/dim]")
+            continue
+        if cmd["admin"]:
+            console.print(f"\n{escape(r['name'])} needs your administrator password. Run it "
+                          f"yourself:\n  {escape(cmd['text'])}")
+            continue
+        # one agent to think with is enough: do not push all three on --yes
+        if r["model"] and yes and any(x["found"] for x in rows if x["model"]):
+            continue
+        if not yes and not click.confirm(f"\nInstall {r['name']} with `{cmd['text']}`?",
+                                         default=r["required"] or not r["model"]):
+            continue
+        console.print(f"[dim]$ {escape(cmd['text'])}[/dim]")
+        res = sc.install(r["key"])
+        console.print("[green]installed[/green]" + (f" · {escape(r['after'])}" if r.get("after")
+                                                    else "") if res["ok"]
+                      else f"[red]did not work[/red]\n{escape(res['output'][-600:])}")
+    if sc.packaged() and os.name != "nt":
+        link = sc.link_cli()
+        if link["ok"]:
+            console.print(f"\n`kaos` in a terminal: {escape(link['detail'])}"
+                          + ("" if link.get("on_path") else
+                             "\n[yellow]Add ~/.local/bin to your PATH to use it.[/yellow]"))
+    state = sc.summary(sc.checks())
+    if state["ready"]:
+        console.print("\n[green]Ready.[/green] Start with `kaos app` or `kaos chat`.")
+    else:
+        if state["missing_required"]:
+            console.print(f"\n[red]Still needed:[/red] {', '.join(state['missing_required'])}")
+        if not state["has_model"]:
+            console.print("\n[yellow]No agent to think with yet.[/yellow] Install Claude Code, "
+                          "Codex or Gemini CLI and sign in once, or put an API key in kaos.yaml.")
+        ctx.exit(1)
+
+
 def register(cli) -> None:
     for cmd in (up, chat, consensus, lessons, sessions, studio, desk_app, acp_server,
-                connectors_group, models_group, team_group):
+                connectors_group, models_group, team_group, setup_cmd):
         cli.add_command(cmd)

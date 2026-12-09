@@ -5,8 +5,17 @@ subscription you already have; KAOS adds a sandboxed workspace, a full audit
 trail, learning you can see and veto, and an optional multi-agent consensus
 mode.
 
+**Installers** (Python and every dependency inside; see `packaging/README.md`):
+a `.dmg` for macOS, `KAOS-Setup.exe` for Windows, one executable file for
+Linux. On first start the app shows what is still missing on the computer (Git,
+an agent to think with) with an Install button for each; `kaos setup` does the
+same in a terminal and asks before each install.
+
+Or with Python:
+
 ```bash
 pip install 'kaos-harness[desktop]'
+kaos setup                   # check this computer; install what is missing, after asking
 kaos app                     # the desktop app (native window on macOS and Windows)
 kaos up                      # which agents, logins and sandbox this machine has
 cd your-repo && kaos chat    # the same thing in a terminal
@@ -804,9 +813,9 @@ asyncio.run(main())
 - a Terminal-Bench score, and the probe that would justify claiming learning helps
 - a probe for consensus against the best single agent at equal usage
 - a probe for whether showing library skills to a session helps
-- a packaged installer (.app / .exe) for the desktop app; Windows is untested
-  (`scripts/install.sh` installs the `kaos` command for your user with uv, pipx
-  or pip; it has not been run against a published release that has these features)
+- signed installers: the .dmg and the Linux executable are built and checked on
+  arm64; the Windows Setup and the Intel macOS .dmg are built only by the
+  packaging workflow, which has not run yet; nothing is code-signed
 - streaming the KAOS agent's text token by token (vendor agents stream; the
   KAOS agent shows each step when it completes)
 - more than four sub-agents at a time (`task` calls asked for in one step run together, four at most)

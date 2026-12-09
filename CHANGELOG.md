@@ -35,6 +35,11 @@ coding agent" position of the v0.11 roadmap.
   same notices for vendor agents, two read-only MCP tools (`harness_team`,
   `harness_team_in_flight`; the server now has 68 tools), and a pre-registered probe
   (`benchmarks/team_memory/`) whose binding run has not been executed.
+- **Installers** (`packaging/`). One program per system with Python and every dependency
+  inside: a `.dmg` for macOS, a Setup `.exe` for Windows, one executable file for Linux.
+  `kaos setup`, and a "Before you start" card in the app, check for Git and an agent to
+  think with and install what is missing after asking. Built by
+  `.github/workflows/package.yml` on a version tag. Not code-signed yet.
 - **Git and GitHub with your own sign-in** (`kaos/harness/remote.py`). The KAOS agent can
   push, pull, fetch and set a remote, and use GitHub through your `gh` sign-in: pull
   requests, issues, checks, Actions. `/push`, `/pr [title]` and `/issue <number>` do the
