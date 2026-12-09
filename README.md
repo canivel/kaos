@@ -281,9 +281,13 @@ kaos diff <id> --from X --to Y     # what changed between checkpoints?
 kaos kill <id>                     # terminate a running agent
 kaos query "SELECT * FROM events"  # raw SQL on everything
 kaos export <id> --output a.db     # export one agent to a standalone .db
-kaos import a.db --merge           # import agents back from a standalone .db
+kaos import a.db --merge           # import agents back (all-or-nothing; --replace overwrites)
+kaos gc                            # what could be freed (dry run); --apply to free it
+kaos doctor                        # offline health check: ok / warn / fail per line
 kaos ui                            # open the web dashboard
 ```
+
+Try the core by hand, with no model: `kaos init`, `kaos spawn alice`, `kaos write alice /notes.txt "hello"`, `kaos cp ./report.md alice:/docs/`, `kaos files alice`, `kaos checkpoint alice`. `kaos --help` groups every command by what you are trying to do.
 
 ---
 
