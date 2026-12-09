@@ -274,3 +274,33 @@ def test_the_command_line_walks_through_a_team(world):
     bob.here()
     assert "You are on team" in run(bob, "team", "join", space).output
     assert run(bob, "team", "remove", "nobody", "--yes").exit_code != 0
+
+
+def test_a_team_can_live_in_an_organisation_the_person_belongs_to(world, monkeypatch):
+    alice, _, space = world
+    alice.here()
+    calls = []
+
+    def fake_run(argv, cwd=None, timeout=60, stdin=None):
+        if argv[:3] == ["gh", "api", "user/orgs"]:
+            return 0, "acme\nopen-tools\n"
+        if argv[0] == "gh":
+            calls.append(argv)
+            return 1, "stopped here by the test"
+        return real(argv, cwd, timeout, stdin)
+    real = teamspace._run
+    monkeypatch.setattr(teamspace, "_run", fake_run)
+    monkeypatch.setattr(teamspace, "github_login", lambda: "alice-gh")
+    assert teamspace.owners() == [{"login": "alice-gh", "kind": "you"},
+                                  {"login": "acme", "kind": "organisation"},
+                                  {"login": "open-tools", "kind": "organisation"}]
+    with pytest.raises(teamspace.SpaceError, match="cannot create repositories for 'evil-corp'"):
+        teamspace.create("Payments", owner="evil-corp")
+    assert calls == []                                   # nothing was asked of GitHub
+    with pytest.raises(teamspace.SpaceError, match="did not create acme/payments-kaos-team"):
+        teamspace.create("Payments", owner="acme")
+    assert calls[0][:5] == ["gh", "repo", "create", "acme/payments-kaos-team", "--private"]
+    with pytest.raises(teamspace.SpaceError, match="alice-gh/payments-kaos-team"):
+        teamspace.create("Payments")                     # no owner named: the person's own
+    monkeypatch.setattr(teamspace, "github_login", lambda: None)
+    assert teamspace.owners() == []

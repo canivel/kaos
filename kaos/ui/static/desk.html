@@ -1119,15 +1119,17 @@ async function teamWizard(cwd, startAt, after) {
       for (const x of T.teams) body.append(card(
         el('div', { class: 'top' }, el('b', { text: 'Team ' + x.name }), el('span', { class: 'who', text: x.members.length + (x.members.length === 1 ? ' person' : ' people') + ' · ' + (x.projects.length ? x.projects.join(', ') : 'no projects yet') })),
         el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Use ' + x.name, onclick: () => { W.team = x.team_id; W.step = 1; W.msg = ''; draw(); } }))));
-      const name = field('a name for the team, for example Payments'), repo = field('link of an empty private repository');
+      const name = field('a name for the team, for example Payments', W.name), repo = field('link of an empty private repository', W.repo);
+      name.addEventListener('input', () => { W.name = name.value; }); repo.addEventListener('input', () => { W.repo = repo.value; });
       const create = async () => {
         if (!name.value.trim()) { name.focus(); return; }
         if (!T.gh && !repo.value.trim()) { repo.focus(); return; }
-        const r = await run('Creating the team', 'create', { name: name.value.trim(), url: repo.value.trim() || undefined }, (r) => 'Team ' + r.name + ' is ready.');
+        const r = await run('Creating the team', 'create', { name: name.value.trim(), url: repo.value.trim() || undefined, owner: W.owner || undefined }, (r) => 'Team ' + r.name + ' is ready.');
         if (r) { W.team = r.team_id; W.step = 1; draw(); }
       };
       body.append(card(el('div', { class: 'top' }, el('b', { text: T.teams.length ? 'Start another team' : 'Start a team' })),
-        el('div', { class: 'body', text: T.gh ? 'KAOS makes a private repository on your GitHub account (' + T.gh + ') for the team.' : 'KAOS can make the team’s private repository for you when GitHub’s command line tool is installed and signed in (gh auth login). Without it, make an empty private repository yourself and paste its link.' }),
+        el('div', { class: 'body', text: T.gh ? 'KAOS makes a private repository on GitHub for the team, signed in as you (' + T.gh + '). Choose where it lives: a company’s team belongs in the company’s organisation, so it does not depend on one person’s account.' : 'KAOS can make the team’s private repository for you when GitHub’s command line tool is installed and signed in (gh auth login). Without it, make an empty private repository yourself and paste its link.' }),
+        (T.owners || []).length > 1 ? el('div', { class: 'pills', style: 'margin:8px 0 10px' }, T.owners.map(o => el('button', { class: 'pickm' + ((W.owner || T.owners[0].login) === o.login ? ' on' : ''), text: o.login + (o.kind === 'you' ? ' (your account)' : ' (organisation)'), onclick: () => { W.owner = o.login; draw(); } }))) : null,
         el('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' }, name, T.gh ? null : repo, el('button', { class: 'btn primary', text: 'Create the team', onclick: create }))));
       const link = field('paste the line or link a teammate sent you');
       body.append(card(el('div', { class: 'top' }, el('b', { text: 'Join a team you were invited to' })),

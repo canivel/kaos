@@ -83,6 +83,10 @@ coding agent" position of the v0.11 roadmap.
   same notices for vendor agents, two read-only MCP tools (`harness_team`,
   `harness_team_in_flight`; the server now has 68 tools), and a pre-registered probe
   (`benchmarks/team_memory/`) whose binding run has not been executed.
+- **A team can live in your company's GitHub organisation.** `kaos team create` and the
+  app's guide ask where the team's private repository goes: your own account or an
+  organisation you belong to (`--owner`). **Fix:** the built app contained one file naming
+  the folder it was built from; it is no longer shipped.
 - **A team setup guide in the app.** Team → "Set up a team" walks through four steps: start
   or join a team, add this project, invite people (with the line to send them and a Copy
   button), and what happens by itself from then on. It shows what is already done, so it

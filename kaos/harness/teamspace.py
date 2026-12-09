@@ -128,6 +128,20 @@ def github_login() -> str | None:
     return out if rc == 0 and _USER.match(out) else None
 
 
+def owners() -> list[dict]:
+    """Where this person can put a team's repository: their own GitHub account
+    and the organisations they belong to. ``[{"login", "kind"}]``, their own
+    account first; empty without a signed-in ``gh``."""
+    me = github_login()
+    if me is None:
+        return []
+    out = [{"login": me, "kind": "you"}]
+    rc, text = _run(["gh", "api", "user/orgs", "--jq", ".[].login"], timeout=20)
+    if rc == 0:
+        out += [{"login": o, "kind": "organisation"} for o in text.split() if _USER.match(o)]
+    return out[:50]
+
+
 def _me(cwd: Path | str) -> dict:
     name = os.environ.get("GIT_AUTHOR_NAME") or _git(cwd, "config", "user.name")[1].strip() \
         or os.environ.get("USER") or "someone"
@@ -140,10 +154,12 @@ def _slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "team"
 
 
-def create(name: str, url: str | None = None) -> dict:
+def create(name: str, url: str | None = None, owner: str | None = None) -> dict:
     """Start a team. With ``url`` the team space is that (empty) repository;
     without it a private repository is made on GitHub with the person's ``gh``
-    sign-in. The caller has asked the person first."""
+    sign-in, under ``owner``: their own account, or an organisation they
+    belong to (a company's team belongs in the company's organisation, where
+    it outlives any one person's account). The caller has asked the person."""
     name = " ".join(name.split())[:80]
     if not name:
         raise SpaceError("A team needs a name.")
@@ -154,7 +170,11 @@ def create(name: str, url: str | None = None) -> dict:
                 "Making the team's repository needs GitHub's command line tool, signed in "
                 "(`gh auth login`). Or make an empty private repository yourself and pass "
                 "its link: kaos team create \"" + name + "\" --url <link>")
-        repo = f"{login}/{_slug(name)}-kaos-team"
+        allowed = [o["login"] for o in owners()] or [login]
+        if owner and owner not in allowed:
+            raise SpaceError(f"You cannot create repositories for '{owner}' with this GitHub "
+                             f"sign-in. Choose one of: {', '.join(allowed)}.")
+        repo = f"{owner or login}/{_slug(name)}-kaos-team"
         rc, out = _run(["gh", "repo", "create", repo, "--private", "--description",
                         f"KAOS team space: {name}"], timeout=60)
         if rc != 0:

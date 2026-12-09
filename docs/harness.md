@@ -358,6 +358,25 @@ of this with buttons: create, join, add this project, invite, remove.
 - No GitHub command line tool? `kaos team create "Name" --url <an empty private
   repository>` uses a repository you made, and you give people access yourself.
 
+**Whose GitHub is used.** Every person uses their own. KAOS never reads,
+stores or passes on a GitHub sign-in: on each computer it runs that person's
+own `git` and `gh`, as if they had typed the command. Nothing from your
+account is in the app, in the join line, or in the team space.
+
+- **Creating a team** makes one private repository. You choose where it
+  lives: your own account, or an organisation you belong to
+  (`kaos team create "Payments" --owner acme`, or the choice in the app's
+  guide). A company's team belongs in the company's organisation, so it does
+  not depend on one person's account.
+- **Inviting** gives the other person's own GitHub account access to that one
+  repository, nothing else of yours. They accept GitHub's invitation and work
+  with their own sign-in from then on.
+- **A teammate never acts as you.** Their pushes to the team space and to the
+  code are theirs, under their name.
+- **The agent's GitHub tools** (`github`, `git_push`) also use the sign-in of
+  whoever is running that conversation, and cannot print a token or change
+  account settings.
+
 A team can also live inside one code repository (`kaos team init`, the
 `.kaos/team/` folder): memory then travels with the code and is reviewed in its
 pull requests, and everyone with the repository is on the team. That is the

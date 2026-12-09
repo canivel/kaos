@@ -1131,7 +1131,7 @@ def _team_view(db_path: str, cwd: str) -> dict:
                  "project": {"name": project["name"], "folders": project["folders"]}
                  if project else {"name": code.name, "folders": [str(code)]},
                  "teams": teams, "in_space": shared.in_space(root),
-                 "gh": teamspace.github_login(),
+                 "gh": teamspace.github_login(), "owners": teamspace.owners(),
                  "not_shared": {"count": 0, "entries": []}, "disagreements": [],
                  "in_flight": [], "claims_on": inflight.claims_on(team),
                  "dir": shared.TEAM_DIR}
@@ -1194,7 +1194,8 @@ def _team_change(db_path: str, action: str, body: dict) -> dict:
     cwd = str(body.get("cwd") or "")
     try:
         if action == "create":
-            sp = teamspace.create(str(body.get("name") or ""), str(body.get("url") or "") or None)
+            sp = teamspace.create(str(body.get("name") or ""), str(body.get("url") or "") or None,
+                                  str(body.get("owner") or "") or None)
             return {"team_id": sp["team_id"], "name": sp["name"]}
         if action == "join":
             sp = teamspace.join(str(body.get("url") or "").strip())

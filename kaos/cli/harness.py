@@ -1692,18 +1692,29 @@ def _one_team(name: str | None):
 @team_group.command("create")
 @click.argument("name")
 @click.option("--url", default=None, help="An empty private repository to use as the team space")
+@click.option("--owner", default=None,
+              help="GitHub account or organisation that owns the team's repository")
 @click.option("--yes", "-y", is_flag=True, help="Do not ask before creating the repository")
-def team_create(name, url, yes):
+def team_create(name, url, owner, yes):
     """Start a team: a private space for its members, projects and memory."""
     from kaos.harness import teamspace
     if url is None:
-        login = teamspace.github_login()
+        owners = teamspace.owners()
+        if owners and owner is None and len(owners) > 1 and not yes:
+            console.print("Where should the team's private repository live?")
+            for i, o in enumerate(owners, 1):
+                console.print(f"  {i}  {escape(o['login'])}"
+                              + ("  (your own account)" if o["kind"] == "you"
+                                 else "  (organisation)"))
+            n = click.prompt("Number", type=click.IntRange(1, len(owners)), default=1)
+            owner = owners[n - 1]["login"]
+        login = owner or (owners[0]["login"] if owners else None)
         if login and not yes and not click.confirm(
                 f"Create a private repository {login}/{teamspace._slug(name)}-kaos-team on "
                 f"GitHub for the team's space?", default=True):
             raise click.ClickException("Nothing was created.")
     try:
-        sp = teamspace.create(name, url)
+        sp = teamspace.create(name, url, owner)
     except teamspace.SpaceError as e:
         raise click.ClickException(str(e)) from e
     console.print(f"Team [bold]{escape(sp['name'])}[/bold] is ready.\n"

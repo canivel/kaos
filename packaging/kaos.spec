@@ -20,6 +20,9 @@ for pkg in ("kaos-harness", "mcp", "textual", "uvicorn", "starlette", "httpx", "
     except Exception:
         pass
 datas += collect_data_files("textual")
+# direct_url.json records the folder the package was installed from on the
+# machine that built it: never ship that
+datas = [d for d in datas if not d[0].endswith("direct_url.json")]
 
 def _subs(pkg):
     # optional corners of a package (mcp's own CLI needs typer, which KAOS
