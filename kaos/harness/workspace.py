@@ -27,12 +27,17 @@ Workspace fixes that by making one real directory the single source of truth:
 
 from __future__ import annotations
 
+import codecs
 import hashlib
 import os
 import platform
 import shutil
+import signal
 import subprocess
 import tempfile
+import threading
+import time
+import weakref
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -42,6 +47,8 @@ if TYPE_CHECKING:
 
 MAX_MIRROR_BYTES = 1_000_000
 MAX_OUTPUT_CHARS = 30_000
+MAX_BACKGROUND = 8                 # background commands running at once
+MAX_BACKGROUND_OUTPUT = 200_000    # unread characters kept per background command
 
 _SNAPSHOT_ENV = {
     "GIT_AUTHOR_NAME": "kaos",
@@ -61,6 +68,7 @@ class CommandResult:
     output: str
     timed_out: bool = False
     sandbox: str = "none"
+    interrupted: bool = False
 
     def render(self) -> str:
         out = self.output
@@ -68,7 +76,9 @@ class CommandResult:
             half = MAX_OUTPUT_CHARS // 2
             out = (out[:half] + f"\n… [{len(out) - MAX_OUTPUT_CHARS} chars elided] …\n"
                    + out[-half:])
-        if self.timed_out:
+        if self.interrupted:
+            pass                            # the output already ends with [interrupted]
+        elif self.timed_out:
             out += "\n[command timed out]"
         elif self.returncode != 0:
             out += f"\n[exit code {self.returncode}]"
@@ -214,6 +224,140 @@ def _bwrap_args(writable: list[str], network: bool) -> list[str]:
     return args
 
 
+def _signal_tree(proc: subprocess.Popen, sig: int) -> None:
+    """Signal a process started with ``start_new_session=True`` and everything
+    in its group. Only while the leader is not reaped yet: until then its pid
+    (the group id) cannot have been given to an unrelated process."""
+    if proc.returncode is not None:
+        return
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(proc.pid, sig)
+        else:                                  # Windows: no process groups here
+            proc.kill()
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
+def _kill_tree(proc: subprocess.Popen, grace: float = 2.0, reap: bool = True) -> None:
+    """Ask the whole tree to stop, then make it. With ``reap=False`` the
+    caller's own ``communicate``/``wait`` collects the process (another thread
+    is already waiting on it)."""
+    _signal_tree(proc, signal.SIGTERM)
+    if not reap:
+        # the waiting thread reaps; make sure it has something to reap
+        timer = threading.Timer(grace, _signal_tree, (proc, getattr(signal, "SIGKILL", 9)))
+        timer.daemon = True
+        timer.start()
+        return
+    deadline = time.monotonic() + grace
+    while time.monotonic() < deadline and not _exited(proc):
+        time.sleep(0.05)
+    _signal_tree(proc, getattr(signal, "SIGKILL", signal.SIGTERM))   # stragglers too
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def _exited(proc: subprocess.Popen) -> bool:
+    """Has the process ended? Asked without reaping it where the system
+    allows, so its group can still be signalled safely afterwards."""
+    if proc.returncode is not None:
+        return True
+    if hasattr(os, "waitid"):
+        try:
+            return os.waitid(os.P_PID, proc.pid,
+                             os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+        except (ChildProcessError, OSError):
+            pass
+    return proc.poll() is not None
+
+
+def _drain(proc: subprocess.Popen) -> str:
+    """What a killed foreground command printed before it died."""
+    try:
+        out, _ = proc.communicate(timeout=5)
+        return out or ""
+    except subprocess.TimeoutExpired as e:      # something escaped the group and holds the pipe
+        raw = e.stdout or ""
+        if proc.stdout:
+            proc.stdout.close()
+        return raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw
+
+
+class _Background:
+    """One background command: its process and a bounded buffer of what it
+    printed since the last read."""
+
+    def __init__(self, bid: str, command: str, proc: subprocess.Popen):
+        self.id, self.command, self.proc = bid, command, proc
+        self._buf = ""
+        self._dropped = 0
+        self._lock = threading.Lock()
+        self.reader = threading.Thread(target=self._pump, name=f"kaos-{bid}", daemon=True)
+        self.reader.start()
+
+    def _pump(self) -> None:
+        decode = codecs.getincrementaldecoder("utf-8")("replace")
+        fd = self.proc.stdout.fileno()
+        while True:
+            try:
+                chunk = os.read(fd, 8192)
+            except (OSError, ValueError):
+                break
+            if not chunk:
+                break
+            text = decode.decode(chunk)
+            with self._lock:
+                self._buf += text
+                over = len(self._buf) - MAX_BACKGROUND_OUTPUT
+                if over > 0:                    # keep the newest output
+                    self._buf = self._buf[over:]
+                    self._dropped += over
+
+    def read(self) -> tuple[str, int]:
+        with self._lock:
+            out, dropped = self._buf, self._dropped
+            self._buf, self._dropped = "", 0
+        return out, dropped
+
+    def running(self) -> bool:
+        return not _exited(self.proc)
+
+    def returncode(self) -> int | None:
+        if not _exited(self.proc):
+            return None
+        if self.proc.returncode is None and hasattr(os, "waitid"):
+            try:
+                info = os.waitid(os.P_PID, self.proc.pid,
+                                 os.WEXITED | os.WNOHANG | os.WNOWAIT)
+                if info is not None:
+                    return info.si_status if info.si_code == os.CLD_EXITED \
+                        else -info.si_status
+            except (ChildProcessError, OSError):
+                pass
+        return self.proc.poll()
+
+    def stop(self) -> None:
+        _kill_tree(self.proc)
+        self.reader.join(timeout=2)
+        try:
+            if self.proc.stdout:
+                self.proc.stdout.close()
+        except OSError:
+            pass
+
+
+def _stop_all(background: dict) -> None:
+    for b in list(background.values()):
+        try:
+            b.stop()
+        except Exception:  # noqa: BLE001 — stop the others regardless
+            pass
+    background.clear()
+
+
 class Workspace:
     """A contained, journaled, snapshot-able working directory."""
 
@@ -243,6 +387,14 @@ class Workspace:
             )
         self._extra_writable = [str(Path(p).resolve()) for p in (extra_writable or [])]
         self.scope = scope_key(self.root)
+        # run() works in a worker thread while interrupt()/close() are called
+        # from the event loop: everything below is guarded by this lock
+        self._lock = threading.RLock()
+        self._foreground: dict[subprocess.Popen, bool] = {}    # proc -> interrupted
+        self._background: dict[str, _Background] = {}
+        self._bg_seq = 0
+        self._closed = False
+        self._finalizer = None
 
     # ── binding ──────────────────────────────────────────────────────
 
@@ -363,24 +515,147 @@ class Workspace:
         verification, where ``pytest | tail`` must not report tail's exit 0."""
         workdir = self.resolve(cwd) if cwd else self.root
         full_env = {**os.environ, **(env or {})}
-        timed_out = False
+        timed_out = interrupted = False
+        # its own process group, so a timeout or interrupt() stops the whole
+        # tree (a test runner's children, a server it started), not just the shell
+        proc = subprocess.Popen(
+            self._wrap(command, pipefail), cwd=str(workdir), env=full_env,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            errors="replace", stdin=subprocess.DEVNULL, start_new_session=True,
+        )
+        with self._lock:
+            self._foreground[proc] = False
         try:
-            proc = subprocess.run(
-                self._wrap(command, pipefail), cwd=str(workdir), env=full_env,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
-            )
-            rc, out = proc.returncode, proc.stdout or ""
-        except subprocess.TimeoutExpired as e:
-            timed_out, rc = True, 124
-            raw = e.stdout or b""
-            out = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw
-        result = CommandResult(rc, out, timed_out, self.sandbox)
+            try:
+                out, _ = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                _kill_tree(proc)
+                out = _drain(proc)
+            rc = proc.returncode
+        finally:
+            with self._lock:
+                interrupted = self._foreground.pop(proc, False)
+        out = out or ""
+        if interrupted:
+            timed_out, rc = False, 130
+            out += ("" if not out or out.endswith("\n") else "\n") + "[interrupted]\n"
+        elif timed_out:
+            rc = 124
+        result = CommandResult(rc, out, timed_out, self.sandbox, interrupted)
         self._journal("command", {
             "command": command[:2000], "returncode": rc, "timed_out": timed_out,
-            "sandbox": self.sandbox, "output_chars": len(out),
+            "interrupted": interrupted, "sandbox": self.sandbox, "output_chars": len(out),
         })
         return result
+
+    def interrupt(self) -> int:
+        """Stop the foreground command(s) running in ``run`` right now, with
+        everything they started. The interrupted ``run`` returns exit code
+        130 and the output so far followed by ``[interrupted]``. Safe to call
+        from another thread, and when nothing is running. Background commands
+        are not touched (``close`` stops those). Returns how many were stopped."""
+        with self._lock:
+            procs = list(self._foreground)
+            for p in procs:
+                self._foreground[p] = True
+        for p in procs:
+            _kill_tree(p, reap=False)      # run()'s own thread collects it
+        return len(procs)
+
+    # ── background commands ──────────────────────────────────────────
+
+    def start_background(self, command: str, cwd: str | None = None,
+                         env: dict | None = None) -> str:
+        """Start a long-running command (a dev server, a watcher) under the
+        same sandbox as ``run`` and return its id at once. Read it with
+        ``background_output`` and end it with ``stop_background``; ``close``
+        ends all of them."""
+        workdir = self.resolve(cwd) if cwd else self.root
+        with self._lock:
+            if self._closed:
+                raise WorkspaceError("this workspace is closed; no new background commands")
+            running = [b for b in self._background.values() if b.running()]
+            if len(running) >= MAX_BACKGROUND:
+                raise WorkspaceError(
+                    f"{MAX_BACKGROUND} background commands are already running "
+                    f"({', '.join(b.id for b in running)}). Stop one with bash_stop first.")
+            # make room: forget finished commands, oldest first
+            for old in [b for b in self._background.values() if not b.running()]:
+                if len(self._background) < MAX_BACKGROUND:
+                    break
+                old.stop()
+                del self._background[old.id]
+            self._bg_seq += 1
+            bid = f"bg{self._bg_seq}"
+            proc = subprocess.Popen(
+                self._wrap(command), cwd=str(workdir), env={**os.environ, **(env or {})},
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL, start_new_session=True,
+            )
+            self._background[bid] = _Background(bid, command, proc)
+            if self._finalizer is None:
+                # last resort when nobody calls close(): at garbage collection or exit
+                self._finalizer = weakref.finalize(self, _stop_all, self._background)
+        self._journal("command", {"command": command[:2000], "background": bid,
+                                  "sandbox": self.sandbox})
+        return bid
+
+    def _bg(self, bid: str) -> "_Background":
+        with self._lock:
+            b = self._background.get(str(bid).strip())
+            known = ", ".join(self._background) or "none"
+        if b is None:
+            raise WorkspaceError(f"no background command with id '{bid}'. Known ids: {known}.")
+        return b
+
+    def background_output(self, bid: str) -> dict:
+        """Output since the last read, and whether the command still runs:
+        ``{"id", "command", "running", "returncode", "output", "dropped"}``.
+        ``dropped`` counts characters lost because nobody read in time."""
+        b = self._bg(bid)
+        if not b.running():
+            b.reader.join(timeout=1)       # let the last lines arrive
+        output, dropped = b.read()
+        return {"id": b.id, "command": b.command, "running": b.running(),
+                "returncode": b.returncode(), "output": output, "dropped": dropped}
+
+    def stop_background(self, bid: str) -> dict:
+        """Stop one background command and everything it started. Returns the
+        same shape as ``background_output`` with the last of its output."""
+        b = self._bg(bid)
+        was_running = b.running()
+        b.stop()
+        output, dropped = b.read()
+        with self._lock:
+            self._background.pop(b.id, None)
+        self._journal("command_stopped", {"background": b.id, "was_running": was_running})
+        return {"id": b.id, "command": b.command, "running": False,
+                "returncode": b.returncode(), "output": output, "dropped": dropped,
+                "was_running": was_running}
+
+    def background(self) -> list[dict]:
+        """The background commands this workspace holds (for a UI)."""
+        with self._lock:
+            items = list(self._background.values())
+        return [{"id": b.id, "command": b.command, "running": b.running(),
+                 "returncode": b.returncode()} for b in items]
+
+    def close(self) -> None:
+        """Stop every background command. Idempotent, safe to call when there
+        are none and from any thread. The workspace's files and snapshots stay
+        usable; only new background commands are refused afterwards."""
+        with self._lock:
+            self._closed = True
+            items = list(self._background.values())
+            self._background.clear()
+        _stop_all({b.id: b for b in items})
+
+    def __enter__(self) -> "Workspace":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
 
     # ── snapshots (shadow git) ───────────────────────────────────────
 

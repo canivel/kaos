@@ -131,7 +131,10 @@ def test_registry_has_only_workspace_tools(repo, tmp_path):
     afs = Kaos(str(tmp_path / "k.db"))
     reg = build_registry(afs, Workspace(repo, sandbox="none"))
     names = {t["function"]["name"] for t in reg.list_tools()}
-    assert names == {"read_file", "glob", "grep", "write_file", "edit_file", "bash"}
+    assert {"read_file", "glob", "grep", "write_file", "edit_file", "bash"} <= names
+    # none of the VFS-only tools or the unsandboxed shell (the full list is
+    # pinned in test_harness_tools.py)
+    assert not any(n.startswith("fs_") or n == "shell_exec" for n in names)
     afs.close()
 
 
