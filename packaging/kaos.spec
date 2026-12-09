@@ -14,15 +14,25 @@ STATIC = ROOT / "kaos" / "ui" / "static"
 datas = collect_data_files("kaos", include_py_files=False)
 # a few modules are read or copied as files at run time
 datas += [(str(ROOT / "kaos" / "harness" / "mcp_bridge.py"), "kaos/harness")]
+def _metadata(pkg):
+    """A package's metadata files, without direct_url.json: that file records
+    the folder the package was installed from on the machine that built it."""
+    out = []
+    for src, dest in copy_metadata(pkg):
+        if os.path.isdir(src):
+            out += [(os.path.join(src, f), dest) for f in sorted(os.listdir(src))
+                    if f != "direct_url.json" and os.path.isfile(os.path.join(src, f))]
+        elif not src.endswith("direct_url.json"):
+            out.append((src, dest))
+    return out
+
+
 for pkg in ("kaos-harness", "mcp", "textual", "uvicorn", "starlette", "httpx", "rich", "click"):
     try:
-        datas += copy_metadata(pkg)
+        datas += _metadata(pkg)
     except Exception:
         pass
 datas += collect_data_files("textual")
-# direct_url.json records the folder the package was installed from on the
-# machine that built it: never ship that
-datas = [d for d in datas if not d[0].endswith("direct_url.json")]
 
 def _subs(pkg):
     # optional corners of a package (mcp's own CLI needs typer, which KAOS
