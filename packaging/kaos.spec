@@ -56,6 +56,9 @@ a = Analysis(
     excludes=["litellm", "openai", "tkinter", "pytest", "numpy", "matplotlib", "IPython"],
     noarchive=False,
 )
+# PyInstaller also gathers package metadata by itself; drop the one file that
+# names the build machine's folder from everything it collected
+a.datas = [d for d in a.datas if not str(d[0]).endswith("direct_url.json")]
 pyz = PYZ(a.pure)
 icon = str(STATIC / ("kaos.ico" if sys.platform == "win32" else "kaos.icns"))
 
