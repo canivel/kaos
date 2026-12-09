@@ -188,7 +188,11 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
 .conn .row { display: flex; gap: 6px; flex-wrap: wrap; }
 .conn .row .btn, .connform .btn { font: 11.5px var(--mono); padding: 5px 9px; }
 .conn .res { font: 12px/1.5 var(--mono); color: var(--faint); margin-top: 8px; white-space: pre-wrap; }
-#panel.solo .tabs button:not([data-tab=connectors]) { display: none; }
+#panel.solo .tabs button:not([data-tab=connectors]):not([data-tab=team]) { display: none; }
+.tabs button[data-tab=team].on { border-bottom-color: var(--text); }
+.conn .who { font: 12px/1.5 var(--mono); color: var(--faint); text-transform: none; letter-spacing: 0; }
+.conn .what.files { white-space: pre-wrap; }
+.conn .body { font-size: 13.5px; line-height: 1.5; margin: 6px 0; overflow-wrap: anywhere; }
 .conn .res.bad { color: var(--warn); }
 .conn .row.prompts { margin-top: 8px; align-items: center; }
 .chip { font: 11.5px var(--mono); padding: 3px 7px; border: 1px solid var(--line2); border-radius: 999px; background: none; color: var(--dim); }
@@ -326,6 +330,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
     <div class="foot">
       <div class="loopcard" id="learnstate"></div>
       <button id="connbtn">Connectors</button>
+      <button id="teambtn">Team</button>
       <button id="settings">Settings</button>
       <a id="studio" target="_blank" rel="noopener">RSI Studio</a>
     </div>
@@ -355,7 +360,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
     <div id="composer" class="hidden"><div class="col"><div id="slashmenu" class="hidden"></div><div class="box"><span class="pr">›</span><textarea id="input" rows="1" placeholder="Message the agent…"></textarea><button class="send" id="sendbtn" title="Send">↵</button></div></div></div>
   </main>
   <aside id="panel">
-    <div class="tabs"><button data-tab="changes" class="on">Changes</button><button data-tab="learning">Learning</button><button data-tab="connectors">Connectors</button></div>
+    <div class="tabs"><button data-tab="changes" class="on">Changes</button><button data-tab="learning">Learning</button><button data-tab="connectors">Connectors</button><button data-tab="team">Team</button></div>
     <div class="pane" id="pane"></div>
   </aside>
   <footer id="bar"></footer>
@@ -875,6 +880,90 @@ async function drawConnectors(pane, cwd, live, stillHere) {
     : el('button', { class: 'btn', text: 'something else: a command or URL…', onclick: () => { connUI.custom = true; redraw(); } }));
   const y = pane.scrollTop; pane.replaceChildren(...kids); pane.scrollTop = y;
 }
+// ── team ─────────────────────────────────────────────────────────
+// Everything a teammate wrote (names, lessons, branch and file names) goes in
+// with textContent, through el(): it is other people's text.
+const teamUI = { note: '', bad: false };
+async function drawTeam(pane, cwd, stillHere) {
+  if (!cwd) { pane.replaceChildren(el('div', { class: 'empty', text: 'Choose a project folder first: a team belongs to a repository.' })); return; }
+  if (!pane.dataset.team) pane.replaceChildren(el('div', { class: 'empty', text: 'Reading the team…' }));
+  pane.dataset.team = '1';
+  let T = null, failed = '';
+  try { T = await api('team?cwd=' + encodeURIComponent(cwd)); } catch (e) { failed = e.message; }
+  if (!stillHere()) return;
+  if (!T) { pane.replaceChildren(el('div', { class: 'note err', text: 'Could not read the team: ' + failed })); return; }
+  const redraw = () => drawTeam(pane, cwd, stillHere);
+  const act = async (action, body, done) => {
+    try { const r = await api('team/' + action, { cwd, ...(body || {}) }); teamUI.note = done(r); teamUI.bad = false; }
+    catch (e) { teamUI.note = e.message; teamUI.bad = true; }
+    redraw();
+  };
+  const kids = [];
+  if (teamUI.note) kids.push(el('div', { class: 'note' + (teamUI.bad ? ' err' : ''), text: teamUI.note }));
+  teamUI.note = '';
+  if (!T.team) {
+    kids.push(el('h3', { text: 'No team yet' }),
+      el('div', { class: 'note', text: 'A team shares what its agents learn about this project and sees who is changing which files. It lives in a small folder in the repository (' + T.dir + '), so there is no server and no account.' }),
+      el('button', { class: 'btn primary', text: 'Start a team', onclick: () => act('init', {}, () => 'Team started. Commit the ' + T.dir + ' folder and push: that is all your teammates need.') }));
+    pane.replaceChildren(...kids); return;
+  }
+  kids.push(el('h3', { text: 'Team ' + T.team.name }),
+    el('div', { class: 'note', text: T.summary.line + ' · sharing: ' + T.team.memory.share + (T.team.protect.length ? ' · ' + T.team.protect.join(', ') + ' is kept for merged work' : '') }));
+  if (T.not_shared.count) kids.push(el('div', { class: 'conn' },
+    el('div', { class: 'body', text: plural(T.not_shared.count, 'thing') + ' KAOS learned here ' + (T.not_shared.count === 1 ? 'is' : 'are') + ' not shared with the team yet.' }),
+    el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Share ' + T.not_shared.count + ' not shared yet',
+      onclick: () => act('share', {}, (r) => 'Shared ' + r.shared + '. It reaches everyone when your branch is merged.' + (r.refused.length ? ' ' + r.refused.length + ' kept private: ' + r.refused[0].why + '.' : '')) }))));
+
+  if (T.organisation && T.organisation.url) kids.push(el('div', { class: 'who', text: 'Organisation memory: ' + T.organisation.entries + ' entries from ' + T.organisation.url }));
+  for (const e of (T.doubtful || [])) {
+    kids.push(el('div', { class: 'conn' },
+      el('div', { class: 'top' }, el('b', { text: e.author }), el('span', { class: 'tag warn', text: 'evidence speaks against it' })),
+      el('div', { class: 'body', text: e.text }),
+      el('div', { class: 'who', text: e.wins + ' of ' + e.uses + ' uses were followed by passing work, across ' + e.members + ' people. Forget it below if you agree.' })));
+  }
+  for (const group of T.disagreements) {
+    const box = el('div', { class: 'conn' }, el('div', { class: 'top' }, el('b', { text: group[0].subject }), el('span', { class: 'tag warn', text: 'the team disagrees' })));
+    group.forEach((e, i) => box.append(el('div', { class: 'body', text: e.author + ': ' + e.text + (i === 0 ? '  (in use: newest)' : '') })));
+    box.append(el('div', { class: 'who', text: 'Settle it by forgetting the wrong one below.' }));
+    kids.push(box);
+  }
+
+  kids.push(el('h3', { text: 'Shared memory · ' + T.entries.length }));
+  if (!T.entries.length) kids.push(el('div', { class: 'empty', text: 'Nothing shared yet. What KAOS learns here is shared when a conversation ends.' }));
+  for (const e of T.entries) {
+    const forget = el('button', { class: 'btn', text: 'forget', onclick: () => {
+      forget.replaceWith(el('span', { class: 'who', text: 'Remove for everyone? ' }),
+        el('button', { class: 'btn', text: 'yes, forget', onclick: () => act('forget', { entry_id: e.entry_id }, () => 'Removed. It is gone for everyone when your branch is merged.') }),
+        el('button', { class: 'btn', text: 'keep', onclick: redraw }));
+    } });
+    kids.push(el('div', { class: 'conn' },
+      el('div', { class: 'top' }, el('b', { text: e.author }), el('span', { class: 'tag', text: e.kind }),
+        e.needs_verification ? el('span', { class: 'tag warn', text: 'not verified yet' }) : null),
+      el('div', { class: 'body', text: (e.subject ? e.subject + ': ' : '') + e.text }),
+      el('div', { class: 'row' }, forget)));
+  }
+
+  kids.push(el('h3', { text: 'In flight · ' + T.in_flight.length }));
+  if (!T.in_flight.length) kids.push(el('div', { class: 'empty', text: 'Nobody else has work in flight.' }));
+  for (const it of T.in_flight) kids.push(el('div', { class: 'conn' },
+    el('div', { class: 'top' }, el('b', { text: it.who }), el('span', { class: 'tag' + (it.pushed ? '' : ' on'), text: it.pushed ? 'pushed' : 'working now' }), el('span', { class: 'who', text: it.ago })),
+    el('div', { class: 'who', text: it.branch || '(no branch name)' }),
+    el('div', { class: 'what files', text: it.files.slice(0, 8).join('\n') + (it.file_count > 8 ? '\n+' + (it.file_count - 8) + ' more' : '') })));
+
+  kids.push(el('h3', { text: 'Your claims' }), el('div', { class: 'conn' },
+    el('div', { class: 'body', text: T.claims_on ? 'Teammates see which files your conversations are changing (branch and file names only).' : 'Your conversations do not tell the team which files they change.' }),
+    el('div', { class: 'row' }, el('button', { class: 'btn', text: T.claims_on ? 'stop telling the team' : 'tell the team',
+      onclick: () => act('claims', { on: !T.claims_on }, (r) => r.claims_on ? 'Teammates now see which files you are changing.' : 'Your conversations no longer tell the team which files they change.') }))));
+  const y = pane.scrollTop; pane.replaceChildren(...kids.filter(Boolean)); pane.scrollTop = y;
+}
+function openTeam() {
+  tab = 'team';
+  for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x.dataset.tab === tab);
+  $('app').classList.remove('nopanel');
+  $('panel').classList.toggle('solo', !cur);
+  delete $('pane').dataset.team;
+  renderPane();
+}
 function openConnectors() {
   tab = 'connectors';
   for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x.dataset.tab === tab);
@@ -891,6 +980,7 @@ async function drawPane() {
   $('panel').classList.toggle('solo', !cur);
   if (!cur) {   // from the home screen: connectors only, for the folder typed there
     if (tab === 'connectors') await drawConnectors($('pane'), $('cwd').value.trim(), [], () => !cur && tab === 'connectors');
+    else if (tab === 'team') await drawTeam($('pane'), $('cwd').value.trim(), () => !cur && tab === 'team');
     return;
   }
   const id = cur.id, pane = $('pane');
@@ -918,6 +1008,8 @@ async function drawPane() {
     pane.replaceChildren(...kids);
   } else if (tab === 'connectors') {
     await drawConnectors(pane, cur.info.cwd, cur.connectors || [], () => cur && cur.id === id && tab === 'connectors');
+  } else if (tab === 'team') {
+    await drawTeam(pane, cur.info.cwd, () => cur && cur.id === id && tab === 'team');
   } else {
     const L = await api('learning?cwd=' + encodeURIComponent(cur.info.cwd)).catch(() => null);
     if (!cur || cur.id !== id || tab !== 'learning') return;
@@ -970,6 +1062,7 @@ $('brand').prepend(mark());
 $('new').onclick = goHome;
 $('settings').onclick = () => wizard(0, null, true);
 $('connbtn').onclick = openConnectors;
+$('teambtn').onclick = openTeam;
 $('go').onclick = () => startConv($('first').value);
 $('first').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); startConv($('first').value); } });
 $('sendbtn').onclick = send;
@@ -1004,9 +1097,10 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur && c
   try { await refresh(); } catch (e) { document.body.replaceChildren(el('p', { style: 'padding:40px', text: 'KAOS could not start: ' + e.message })); return; }
   show('home');
   const link = new URLSearchParams(location.hash.slice(1));     // #c=<conversation>&tab=learning
-  if (['learning', 'connectors'].includes(link.get('tab'))) { tab = link.get('tab'); for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x.dataset.tab === tab); }
+  if (['learning', 'connectors', 'team'].includes(link.get('tab'))) { tab = link.get('tab'); for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x.dataset.tab === tab); }
   if (!S.prefs.onboarded) wizard(Number(link.get('step')) || 0);
   else if (link.get('c')) openConv(link.get('c')).catch(() => {});
+  else if (link.get('tab') === 'team') openTeam();
   else if (link.get('tab') === 'connectors') openConnectors();   // #tab=connectors: the manager, no conversation
   else $('first').focus();
 })();

@@ -1461,6 +1461,7 @@ def team_status(ctx):
     o = ctx.obj
     if shared.load(o["root"]) is not None:
         inflight.fetch(o["root"])
+        shared.org_fetch(shared.load(o["root"]))
         shared.sync(o["bank"], o["scope"], o["root"])
     if _as_json(ctx):
         team = shared.load(o["root"])
@@ -1534,6 +1535,50 @@ def team_forget(ctx, entry_id, reason):
                   f"Commit {escape(res['path'])}; it is gone for everyone when merged.\n"
                   f"[dim]The text stays in git history. If it was a secret, rotate the "
                   f"secret.[/dim]")
+
+
+@team_group.command("fold")
+@click.pass_context
+def team_fold(ctx):
+    """Replace the many small memory files with one file of what is current."""
+    from kaos.harness import shared
+    o = ctx.obj
+    try:
+        res = shared.fold(o["root"])
+    except shared.TeamError as e:
+        raise click.ClickException(str(e)) from e
+    if not res["folded"]:
+        console.print("[dim]Nothing to fold yet.[/dim]")
+        return
+    console.print(f"Folded {res['folded']} files into {escape(res['path'])} "
+                  f"({res['kept']} current entries). Commit it as one change.")
+
+
+@team_group.command("org")
+@click.argument("url", required=False)
+@click.option("--off", is_flag=True, help="Stop using an organisation's memory")
+@click.pass_context
+def team_org(ctx, url, off):
+    """Use an organisation's memory repository above the team's (a git URL)."""
+    from kaos.harness import shared
+    o = ctx.obj
+    try:
+        if not url and not off:
+            team = shared.load(o["root"])
+            console.print(escape((team or {}).get("organisation") or "No organisation set. "
+                                 "`kaos team org <git URL>` sets one."))
+            return
+        team = shared.set_option(o["root"], "organisation", None if off else url)
+    except shared.TeamError as e:
+        raise click.ClickException(str(e)) from e
+    if off:
+        console.print("The team no longer uses an organisation's memory. Commit the team file.")
+        return
+    got = shared.org_fetch(team)
+    n = len(shared.live(shared.org_ops(team)))
+    console.print((f"Using {n} entries from {escape(url)}." if got else
+                   f"Set, but {escape(url)} could not be fetched with your git sign-in yet.")
+                  + " Commit the team file so everyone gets it.")
 
 
 @team_group.command("claims")

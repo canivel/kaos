@@ -265,7 +265,7 @@ kaos dashboard --db ./project.db
 ## MCP Server
 
 ### `kaos serve`
-Start the MCP server (66 tools) for Claude Code and other MCP-compatible clients.
+Start the MCP server (68 tools) for Claude Code and other MCP-compatible clients.
 
 `--agent-scope NAME` (or `KAOS_MCP_AGENT_SCOPE`) limits the server to one agent and the agents it spawns: file and agent tools refuse any other agent, and `agent_query` and the `mh_*` tools are unavailable. Without it every agent is reachable, as before.
 

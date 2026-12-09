@@ -75,7 +75,9 @@ ISSUE_PROMPT = """\
 Work on this GitHub issue: {ref}
 Read it first, with its comments (the github tool: issue view <number> \
 --comments). Tell me in two or three sentences what it asks for and what you \
-plan to do, then do it on a new branch named for the issue. Check your work. \
+plan to do. If nobody is assigned, assign it to me so the team sees it is taken \
+(the github tool: issue edit <number> --add-assignee @me). Then do the work on a \
+new branch named for the issue. Check your work. \
 Do not push or open a pull request until I ask (/pr does both)."""
 
 SYNC_PROMPT = """\

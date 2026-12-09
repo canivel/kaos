@@ -1,8 +1,9 @@
 # Teams: shared memory and shared work without conflicts
 
-Status (2026-12-09): **phases 1 to 3 are built** (team file, shared memory,
-branch per conversation, overlap notices, `/sync`, claims, handoffs). Phase 4
-and the items under "Not built yet" remain. How to use it: `docs/harness.md`,
+Status (2026-12-09): **all four phases are built** (team file, shared memory,
+branch per conversation, overlap notices, `/sync`, claims, handoffs, shared
+evidence, organisation layer, folding, MCP tools, the app's Team panel).
+What remains is under "Not done yet". How to use it: `docs/harness.md`,
 "Your team".
 
 Decisions taken (2026-12-09): git in the repository is the only transport;
@@ -269,15 +270,15 @@ alone".
 | Claims leak what people are working on | off by default; same audience as the repository |
 | Stale handoff taken as truth | `observed_at` shown; the agent is told to re-check |
 
-## Not built yet
+## Not done yet
 
-- Phase 4: evidence shared across members, retirement proposals, an
-  organisation layer, folding old files into a snapshot, MCP tools.
-- A Team panel in the app.
-- Overlap notices and the automatic branch for vendor agents over ACP.
-- `/issue` assigning the issue to you.
-- The probe for "team memory makes a teammate's agent better". No such claim
-  is made until it has run.
+- The binding run of the team-memory probe (`benchmarks/team_memory/`). It is
+  pre-registered and its self-test passes; no claim that team memory improves
+  results is made until it has run.
+- A check against GitHub itself: everything was tested against local
+  repositories.
+- A vendor agent is told about overlap with the next message, not inside the
+  edit that triggered it.
 
 ## How the built version differs from the plan above
 

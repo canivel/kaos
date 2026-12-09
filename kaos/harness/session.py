@@ -119,6 +119,8 @@ class ACPBackend(Backend):
         options = params.get("options") or []
         title = tool.get("title") or "tool call"
         kind = tool.get("kind") or "other"
+        if kind in ("edit", "delete", "move"):
+            await asyncio.to_thread(s._team_before_edit, tool)
         allowed = await s._decide(title, kind, tool.get("rawInput"))
         s._emit(Event("permission", {"title": title, "kind": kind, "allowed": allowed}))
         s._journal("permission", {"title": title[:500], "kind": kind, "allowed": allowed})
@@ -146,6 +148,12 @@ class ACPBackend(Backend):
             title = u.get("title") or u.get("kind") or "tool"
             call_id = s._tool_started(u.get("kind") or "other", title, u.get("rawInput"))
             self._calls[tcid] = call_id
+            if u.get("kind") in ("edit", "delete", "move") and s.team_link:
+                # an agent that edits without asking: the team link still hears of it
+                try:
+                    asyncio.get_running_loop().run_in_executor(None, s._team_before_edit, u)
+                except RuntimeError:
+                    pass
             s._emit(Event("tool_call", {"id": tcid, "title": title, "kind": u.get("kind"),
                                         "input": u.get("rawInput"),
                                         "locations": u.get("locations")}))
@@ -782,6 +790,7 @@ class Session:
         # conversation's link to it. Set in start(), for the same callers only.
         self.team: dict | None = None
         self.team_link = None
+        self._team_notes: list[str] = []      # for a vendor agent's next prompt
         # The person's own commands (kaos.harness.hooks). None means none:
         # benchmark arms, background runs and consensus workers pass nothing.
         self.hooks = hooks
@@ -843,6 +852,21 @@ class Session:
             return eid
         except Exception:  # noqa: BLE001
             return None
+
+    def _team_before_edit(self, tool: dict) -> None:
+        """A vendor agent is about to change a file (or just did). Its tool
+        result is not ours to add to, so what the team link has to say goes
+        to the person now and to the agent with the next prompt."""
+        if not self.team_link:
+            return
+        raw = tool.get("rawInput") if isinstance(tool.get("rawInput"), dict) else {}
+        paths = [raw.get("path"), raw.get("file_path"), raw.get("abs_path")]
+        paths += [loc.get("path") for loc in tool.get("locations") or []
+                  if isinstance(loc, dict)]
+        for path in dict.fromkeys(str(p) for p in paths if p):
+            note = self.team_link.before_edit(path)
+            if note and note not in self._team_notes:
+                self._team_notes.append(note)
 
     def _join_team(self) -> None:
         """A project with a team file: import its memory and link up. Never
@@ -991,6 +1015,9 @@ class Session:
         if self.learning and self.skills and not internal and not self._skills_checked \
                 and not self._resumed:
             self._attach_skills(text)
+        if self._team_notes and not internal:
+            notes, self._team_notes = "\n".join(self._team_notes), []
+            self.preface = f"{notes}\n\n{self.preface}" if self.preface else notes
         if self.preface:
             sent = f"{self.preface}\n\n{text}"
             self.preface = ""

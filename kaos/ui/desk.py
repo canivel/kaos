@@ -966,6 +966,132 @@ async def api_entry(request: Request) -> JSONResponse:
     return JSONResponse({"entry_id": entry["entry_id"], "status": status})
 
 
+# ── the team ────────────────────────────────────────────────────────
+
+def _team_root(cwd: str) -> Path:
+    """The repository's top folder: the team folder lives there."""
+    import subprocess
+    start = Path(cwd).expanduser().resolve()
+    try:
+        top = subprocess.run(["git", "-C", str(start), "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        top = ""
+    return Path(top) if top else start
+
+
+def _team_view(db_path: str, cwd: str) -> dict:
+    """Everything the Team panel shows. Runs in a worker thread with its own
+    database handle: it waits on git and, when there is a remote, the network."""
+    from kaos import Kaos
+    from kaos.harness import inflight, shared
+    from kaos.harness.workspace import scope_key
+    root = _team_root(cwd)
+    team = shared.load(root)
+    out: dict = {"root": str(root), "team": team, "summary": None, "entries": [],
+                 "not_shared": {"count": 0, "entries": []}, "disagreements": [],
+                 "in_flight": [], "claims_on": inflight.claims_on(team),
+                 "dir": shared.TEAM_DIR}
+    if team is None:
+        return out
+    try:
+        inflight.fetch(root)
+    except Exception:  # noqa: BLE001 — offline is not an error here
+        pass
+    afs = Kaos(db_path)
+    try:
+        bank, scope = MemoryBank(afs._get_conn), scope_key(root)
+        shared.sync(bank, scope, root)
+        pick = lambda e: {k: e.get(k) for k in (  # noqa: E731
+            "entry_id", "author", "kind", "subject", "text", "needs_verification")}
+        live = sorted(shared.live(shared.ops(root)).values(), key=lambda e: e["op_id"],
+                      reverse=True)
+        mine = shared.shareable(bank, scope, root)
+        out.update(
+            summary={**shared.summary(root), "line": inflight.counts(shared.summary(root))},
+            entries=[pick(e) for e in live[:200]],
+            not_shared={"count": len(mine),
+                        "entries": [{"entry_id": e["entry_id"], "text": e["text"][:200]}
+                                    for e in mine[:20]]},
+            disagreements=[[pick(e) for e in g] for g in shared.disagreements(root)],
+            doubtful=[{**pick(e), "uses": e["uses"], "wins": e["wins"],
+                       "members": e["members"]} for e in shared.doubtful(root)],
+            organisation={"url": team.get("organisation"),
+                          "entries": len(shared.live(shared.org_ops(team)))})
+        who = shared.me(root)
+        try:
+            branch = inflight._git(root, "symbolic-ref", "--short", "-q", "HEAD")[1]
+            out["in_flight"] = [{**it, "ago": inflight.ago(it["updated"]),
+                                 "files": it["files"][:30], "file_count": len(it["files"])}
+                                for it in inflight.in_flight(root, branch, who["id"])[:30]]
+        except Exception:  # noqa: BLE001
+            out["in_flight"] = []
+    finally:
+        afs.close()
+    return out
+
+
+def _team_change(db_path: str, action: str, body: dict) -> dict:
+    from kaos import Kaos
+    from kaos.harness import shared
+    from kaos.harness.workspace import scope_key
+    root = _team_root(str(body.get("cwd") or ""))
+    if action == "init":
+        team = shared.init(root, str(body.get("name") or "").strip() or None)
+        return {"team": team, "dir": shared.TEAM_DIR}
+    afs = Kaos(db_path)
+    try:
+        bank, scope = MemoryBank(afs._get_conn), scope_key(root)
+        if action == "share":
+            ids = body.get("ids")
+            res = shared.share(bank, scope, root,
+                               [str(i) for i in ids] if isinstance(ids, list) and ids else None)
+            return {"shared": len(res["shared"]), "paths": res["paths"],
+                    "refused": [{"text": e["text"][:200], "why": why}
+                                for e, why in res["refused"]]}
+        res = shared.forget(bank, scope, root, str(body.get("entry_id") or ""),
+                            str(body.get("reason") or ""))
+        return {"forgot": res["entry"]["entry_id"], "path": res["path"]}
+    finally:
+        afs.close()
+
+
+async def api_team(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    cwd = request.query_params.get("cwd") or ""
+    if not cwd or not Path(cwd).expanduser().is_dir():
+        return _fail(ValueError("folder not found"))
+    try:
+        return JSONResponse(await asyncio.to_thread(
+            _team_view, _desk(request).afs.db_path, cwd))
+    except Exception as e:  # noqa: BLE001
+        return _fail(e)
+
+
+async def api_team_action(request: Request) -> JSONResponse:
+    """Start a team, share, forget, or switch claims. Each is a person's click."""
+    if (bad := _guard(request)):
+        return bad
+    from kaos.harness import inflight, shared
+    action, body = request.path_params["action"], await _body(request)
+    if action == "claims":
+        inflight.set_claims(bool(body.get("on")))
+        return JSONResponse({"claims_on": bool(body.get("on"))})
+    if action not in ("init", "share", "forget"):
+        return _fail(KeyError("unknown team action"), 404)
+    cwd = str(body.get("cwd") or "")
+    if not cwd or not Path(cwd).expanduser().is_dir():
+        return _fail(ValueError("folder not found"))
+    try:
+        return JSONResponse(await asyncio.to_thread(
+            _team_change, _desk(request).afs.db_path, action, body))
+    except shared.TeamError as e:
+        return _fail(e, 400)
+    except Exception as e:  # noqa: BLE001
+        return _fail(e, 500)
+
+
 def routes() -> list[Route]:
     return [
         Route("/desk", page),
@@ -978,6 +1104,8 @@ def routes() -> list[Route]:
         Route("/api/desk/learning", api_learning),
         Route("/api/desk/connectors", api_connectors, methods=["GET", "POST"]),
         Route("/api/desk/learning/entry", api_entry, methods=["POST"]),
+        Route("/api/desk/team", api_team),
+        Route("/api/desk/team/{action}", api_team_action, methods=["POST"]),
         Route("/api/desk/conversations", api_open, methods=["POST"]),
         Route("/api/desk/conversations/{id}", api_conversation),
         Route("/api/desk/conversations/{id}/stream", api_stream),

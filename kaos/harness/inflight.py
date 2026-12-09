@@ -308,6 +308,7 @@ class Link:
     def _refresh(self) -> None:
         try:
             fetch(self.root)
+            shared.org_fetch(self.team)     # used from the next conversation on
         except Exception:  # noqa: BLE001
             pass
 
@@ -317,7 +318,7 @@ class Link:
         got = shared.sync(s.bank, s.scope, self.root)
         if hasattr(s.permissions, "extra_deny"):
             s.permissions.extra_deny = shared.deny_rules(self.team)
-        if has_remote(self.root):
+        if has_remote(self.root) or self.team.get("organisation"):
             self._fetch.start()
         info = shared.summary(self.root)
         if not (info["lessons"] or info["facts"]):
@@ -454,6 +455,15 @@ def report(root, bank=None, scope: str = "") -> list[tuple[str, str]]:
         if mine:
             out.append(("dim", f"  {len(mine)} of your own not shared yet (/share, or "
                                f"`kaos team share`)"))
+    upper = shared.live(shared.org_ops(team))
+    if team.get("organisation"):
+        out.append(("", f"  organisation: {len(upper)} entries from {team['organisation']}"
+                        + ("" if upper else " (not fetched yet)")))
+    for e in shared.doubtful(root):
+        out.append(("warn", f"  the team's evidence speaks against {e['entry_id'][-6:]} "
+                            f"({e['wins']} of {e['uses']} passed, {e['members']} people): "
+                            f"{e['text'][:100]}"))
+        out.append(("dim", f"    `kaos team forget {e['entry_id'][-6:]}` removes it for everyone"))
     for group in shared.disagreements(root):
         out.append(("warn", f"  the team disagrees on \"{group[0]['subject']}\":"))
         for i, e in enumerate(group):

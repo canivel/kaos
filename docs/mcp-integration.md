@@ -2,7 +2,7 @@
 
 > How to expose KAOS as an MCP server for Claude Code and other MCP-compatible clients.
 
-![MCP Server Integration — 66 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
+![MCP Server Integration — 68 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
 
 > **v0.9.1 notes (MCP surface 50 -> 58 tools):**
 > - **All eight v0.9 surfaces now MCP-callable** — two days of real use after v0.9.0 confirmed the read-side of the experiment journal is a legitimate mid-conversation need ("what mechanisms have we evaluated?"), and the eval probe + doctor surfaces compose cleanly into agent-driven research workflows. v0.9.1 wraps all eight.
@@ -33,7 +33,7 @@
 
 KAOS implements the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP), allowing Claude Code and other MCP clients to spawn agents, read/write files, create checkpoints, run SQL queries, and orchestrate parallel agent execution through natural language.
 
-The MCP server is implemented in `kaos/mcp/server.py` using the `mcp` Python package. It wraps the `Kaos` and `ClaudeCodeRunner` instances, exposing **66 tools** across the following categories: Lifecycle, VFS, State, Checkpoints, Query, Memory, Shared-Log, Skills, Dream, Failure / Critical-Step, Ideal-State, Meta-Harness, Orchestration, (v0.9.1) Doctor / Eval / Experiment, and the coding harness (`harness_*`).
+The MCP server is implemented in `kaos/mcp/server.py` using the `mcp` Python package. It wraps the `Kaos` and `ClaudeCodeRunner` instances, exposing **68 tools** across the following categories: Lifecycle, VFS, State, Checkpoints, Query, Memory, Shared-Log, Skills, Dream, Failure / Critical-Step, Ideal-State, Meta-Harness, Orchestration, (v0.9.1) Doctor / Eval / Experiment, and the coding harness (`harness_*`).
 
 **Surface evolution:** v0.5 shipped 18 tools (lifecycle + VFS + meta-harness). v0.6–v0.8 grew the surface to 50 as memory, shared-log, skills, neuroplasticity, failure-taxonomy, critical-step localizer, and ISA/ISC layers landed. **v0.9.0 held the surface flat at 50** while the new CLI groups stabilized. **v0.9.1 added 8 tools** (50 → 58) — the eight commands introduced in v0.9 are now MCP-callable so agents can run probes, query the experiments journal, and smoke-test providers without shelling out. The release after 2.1.1 added `agent_result` (58 → 59) and the `background` / `resume_agent_id` options of `agent_spawn`.
 
@@ -881,6 +881,8 @@ server limited with `--agent-scope`.
 | `harness_models` | The models the KAOS agent can think with and the order a person chose. |
 | `harness_connectors` | A project's connectors: name, source, on/off, approved, signed in. Never a secret. |
 | `harness_commands` | The slash commands of the KAOS clients and what each does. |
+| `harness_team` | A project's team memory: entries with who shared them, disagreements, and entries the members' evidence speaks against. Read-only. |
+| `harness_team_in_flight` | Who else on the team is changing what right now; pass `path` to ask about one file. Read-only. |
 
 A use that pays off: tell your assistant "before you start, call
 `harness_lessons` with this folder and the task as `query`", and it begins with

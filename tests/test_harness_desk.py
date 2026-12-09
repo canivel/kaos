@@ -409,3 +409,95 @@ def test_slash_commands_run_in_the_app(client, desk, repo):
     # the mode selector knows plan too
     assert client.post(f"/api/desk/conversations/{cid}/mode",
                        json={"mode": "ask"}).json()["mode"] == "ask"
+
+
+# ── the Team panel ──────────────────────────────────────────────────
+
+def test_team_panel_start_share_forget_and_claims(client, desk, repo, tmp_path):
+    from kaos.harness.workspace import scope_key
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Dana"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "d@example.test"],
+                   check=True)
+    sub = repo / "pkg"
+    sub.mkdir()
+    q = {"cwd": str(sub)}                       # a subfolder: the team is the repository's
+
+    t = client.get("/api/desk/team", params=q).json()
+    assert t["team"] is None and t["entries"] == [] and t["in_flight"] == []
+    assert t["not_shared"] == {"count": 0, "entries": []} and t["dir"] == ".kaos/team"
+    # nothing to share into yet: the team's own message, as a 400
+    r = client.post("/api/desk/team/share", json=q)
+    assert r.status_code == 400 and "kaos team init" in r.json()["error"]
+
+    r = client.post("/api/desk/team/init", json={**q, "name": "payments"})
+    assert r.status_code == 200 and r.json()["team"]["name"] == "payments"
+    assert (repo / ".kaos/team/team.json").is_file()
+
+    bank = MemoryBank(desk.afs._get_conn)
+    scope = scope_key(repo)
+    eid = bank.add(scope, "record", "Run make gen before the tests.", kind="lesson").entry_id
+    bank.add(scope, "record", "password = hunter2hunter2", kind="lesson")
+    t = client.get("/api/desk/team", params=q).json()
+    assert t["team"]["name"] == "payments" and t["claims_on"] is True
+    assert t["summary"]["line"] == "0 lessons and 0 facts from 0 people"
+    assert t["not_shared"]["count"] == 2
+
+    r = client.post("/api/desk/team/share", json=q).json()
+    assert r["shared"] == 1 and len(r["refused"]) == 1 and "password" in r["refused"][0]["why"]
+    t = client.get("/api/desk/team", params=q).json()
+    assert t["summary"]["lessons"] == 1 and t["summary"]["people"] == 1
+    assert t["entries"] == [{"entry_id": eid, "author": "Dana", "kind": "lesson",
+                             "subject": "", "text": "Run make gen before the tests.",
+                             "needs_verification": True}]
+    assert t["not_shared"]["count"] == 1          # the secret stays private
+
+    bad = client.post("/api/desk/team/forget", json={**q, "entry_id": "ZZZZZZ"})
+    assert bad.status_code == 400 and "No single team entry" in bad.json()["error"]
+    r = client.post("/api/desk/team/forget", json={**q, "entry_id": eid, "reason": "wrong"})
+    assert r.status_code == 200 and r.json()["forgot"] == eid
+    assert client.get("/api/desk/team", params=q).json()["entries"] == []
+
+    assert client.post("/api/desk/team/claims", json={"on": False}).json() == {"claims_on": False}
+    assert client.get("/api/desk/team", params=q).json()["claims_on"] is False
+    assert client.post("/api/desk/team/claims", json={"on": True}).json() == {"claims_on": True}
+
+    assert client.get("/api/desk/team").status_code == 400            # no folder
+    assert client.post("/api/desk/team/nope", json=q).status_code == 404
+    notgit = tmp_path / "plain"
+    notgit.mkdir()
+    r = client.post("/api/desk/team/init", json={"cwd": str(notgit)})
+    assert r.status_code == 400 and "git init" in r.json()["error"]
+
+
+def test_team_panel_needs_the_token_and_shows_work_in_flight(desk, repo, tmp_path):
+    from kaos.harness import inflight, shared
+    origin = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+    g = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True,  # noqa: E731
+                                  capture_output=True)
+    g("config", "user.name", "Dana")
+    g("config", "user.email", "d@example.test")
+    shared.init(repo)
+    g("add", "-A")
+    g("commit", "-qm", "team")
+    main = subprocess.run(["git", "-C", str(repo), "symbolic-ref", "--short", "HEAD"],
+                          capture_output=True, text=True).stdout.strip()
+    g("remote", "add", "origin", str(origin))
+    g("push", "-q", "-u", "origin", main)
+    # a teammate's conversation, running now
+    mate = {"name": "Bob <script>", "slug": "bob", "id": "b0b"}
+    assert inflight.publish(repo, shared.load(repo), mate, "s1", "bob/limits", ["a.txt"])
+    with TestClient(create_app(desk)) as c:
+        q = {"cwd": str(repo)}
+        assert c.get("/api/desk/team", params=q).status_code == 403
+        assert c.post("/api/desk/team/init", json=q).status_code == 403
+        assert c.post("/api/desk/team/claims", json={"on": False},
+                      headers={"X-Kaos-Token": "nope"}).status_code == 403
+        t = c.get("/api/desk/team", params=q, headers={"X-Kaos-Token": "tok"}).json()
+        flight = t["in_flight"]
+        assert [(i["who"], i["branch"], i["pushed"], i["files"], i["file_count"])
+                for i in flight] == [("Bob <script>", "bob/limits", False, ["a.txt"], 1)]
+        assert flight[0]["ago"] == "just now"
+        page = c.get("/desk").text
+        assert 'data-tab="team"' in page and 'id="teambtn"' in page
+        assert "innerHTML" not in page.replace("no innerHTML anywhere", "")

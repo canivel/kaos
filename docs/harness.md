@@ -259,10 +259,28 @@ and an optional `verify` suggestion, which each person still confirms once.
 A team file can only make permissions tighter. It cannot add an allow rule,
 a hook or a verify command that runs unconfirmed.
 
-Limits today: the overlap notice and the automatic branch work with the KAOS
-agent; with a vendor agent (Claude Code, Codex over ACP) their edits still
-show up in your claim, but they are not told about overlap. The app has no
-Team panel yet; the conversation shows the team's lines.
+More:
+
+- **Evidence from everyone.** Each member's KAOS reports, at most once a day,
+  how often each team entry was used and how often the work then passed.
+  When two or more people's numbers speak against an entry, `/team` says so
+  and suggests `kaos team forget`. Nothing is removed by itself.
+- **An organisation above the team.** `kaos team org <git URL>` names a
+  repository with the same `.kaos/team/memory` layout (company standards).
+  Its entries are read-only for the team and win over the team's facts on the
+  same subject. KAOS keeps a copy under `~/.kaos/orgs/`, refreshed with your
+  git sign-in.
+- **`kaos team fold`** replaces the many small files with one file of what is
+  current. Run it now and then and commit it as one change.
+- **The app** has a Team panel: the memory with a forget button on each entry,
+  share, disagreements, evidence, work in flight, and the claims switch.
+- **Vendor agents** (Claude Code, Codex over ACP): when one changes a file,
+  the conversation is moved off the default branch and you see the overlap
+  notice at once. The agent gets it with your next message, because KAOS
+  cannot add to that agent's own tool results.
+- **Over MCP** (`kaos serve`): `harness_team` and `harness_team_in_flight`
+  let any MCP client read the team's memory and ask who is changing a file.
+- **`/issue 42`** also assigns the issue to you when nobody has it.
 
 ### Teams: swarm, teamwork, boost
 

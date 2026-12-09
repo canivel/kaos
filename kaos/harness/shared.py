@@ -24,6 +24,7 @@ from __future__ import annotations
 import getpass
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -37,6 +38,9 @@ TEAM_DIR = ".kaos/team"
 SHARED_KINDS = {("record", "lesson"), ("state", "fact")}
 MAX_FILES = 5000
 MAX_FILE_BYTES = 16_000
+MAX_FOLD_BYTES = 4_000_000
+_MEMBER = re.compile(r"^[0-9a-f]{10}$")
+_ORG_URL = re.compile(r"^(https://|ssh://|git@[\w.\-]+:)[\w.\-/~@:+%]+$")
 _ID = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
 _BRANCH = re.compile(r"^[A-Za-z0-9][\w.\-/]{0,120}$")
 _SECRETS = [
@@ -82,7 +86,7 @@ def find_secret(text: str) -> str | None:
 # ── settings ────────────────────────────────────────────────────────
 
 DEFAULTS = {"memory": {"share": "auto"}, "protect": [], "verify": None,
-            "claims": True, "branches": True}
+            "claims": True, "branches": True, "organisation": None}
 
 
 def load(root: Path | str) -> dict | None:
@@ -111,7 +115,29 @@ def load(root: Path | str) -> dict | None:
         and "\n" not in verify.strip() else None,
         "claims": raw.get("claims") is not False,
         "branches": raw.get("branches") is not False,
+        "organisation": raw["organisation"] if isinstance(raw.get("organisation"), str)
+        and _ORG_URL.match(raw["organisation"]) else None,
     }
+
+
+def set_option(root: Path | str, key: str, value) -> dict:
+    """A person changes one of the team's settings (from the CLI or the app).
+    The change is an edit to the team file, reviewed like any other."""
+    path = team_dir(root) / "team.json"
+    if load(root) is None:
+        raise TeamError("This project has no team yet. `kaos team init` starts one.")
+    if key == "organisation" and value is not None and not _ORG_URL.match(str(value)):
+        raise TeamError("The organisation is a git URL, like "
+                        "https://github.com/acme/standards.git or git@github.com:acme/standards.git.")
+    if key not in ("organisation", "claims", "branches", "verify", "protect", "name"):
+        raise TeamError(f"'{key}' is not a team setting.")
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw[key] = value
+    path.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")
+    team = load(root)
+    if team is None:
+        raise TeamError("The team file could not be read back; nothing was changed.")
+    return team
 
 
 def default_branch(root: Path | str) -> str | None:
@@ -235,17 +261,86 @@ def ops(root: Path | str) -> list[dict]:
     if not base.is_dir():
         return out
     for path in sorted(base.glob("*/*.json"))[:MAX_FILES]:
+        rel = str(path.relative_to(root))
         try:
+            if path.is_symlink():
+                continue                        # never follow a link out of the folder
+            if path.name.startswith("fold-"):
+                out += [{**op, "path": rel} for op in _fold_ops(path)]
+                continue
             if path.stat().st_size > MAX_FILE_BYTES:
                 continue
             op = _clean(json.loads(path.read_text(encoding="utf-8")), path.stem)
         except (OSError, ValueError):
             continue
         if op:
-            op["path"] = str(path.relative_to(root))
+            op["path"] = rel
             out.append(op)
-    out.sort(key=lambda o: o["op_id"])
+    seen: set[str] = set()
+    out = [o for o in sorted(out, key=lambda o: o["op_id"])
+           if not (o["op_id"] in seen or seen.add(o["op_id"]))]
     return out
+
+
+def _fold(path: Path) -> dict | None:
+    try:
+        if path.is_symlink() or path.stat().st_size > MAX_FOLD_BYTES:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("ops"), list) else None
+
+
+def _fold_ops(path: Path) -> list[dict]:
+    data = _fold(path) or {"ops": []}
+    out = []
+    for raw in data["ops"][:MAX_FILES]:
+        op = _clean(raw, str(raw.get("op_id") or "")) if isinstance(raw, dict) else None
+        if op and op["operation"] == "ADD":     # a fold holds current entries only
+            out.append(op)
+    return out
+
+
+def gone(root: Path | str, reviewed: set[str] | None = None) -> set[str]:
+    """Entry ids that folded files say were replaced or removed."""
+    out: set[str] = set()
+    for path in (team_dir(root) / "memory").glob("*/fold-*.json"):
+        if reviewed is not None and str(path.relative_to(root)) not in reviewed:
+            continue
+        data = _fold(path) or {}
+        out |= {g for g in data.get("gone") or [] if isinstance(g, str) and _ID.match(g)}
+    return out
+
+
+def fold(root: Path | str) -> dict:
+    """Replace the reviewed memory files with one file holding the entries
+    that are current. For a person to run now and then, in one commit: other
+    people's new files are untouched, so it does not conflict with them."""
+    root = Path(root)
+    if load(root) is None:
+        raise TeamError("This project has no team yet. `kaos team init` starts one.")
+    reviewed = reviewed_paths(root)
+    mine = [o for o in ops(root) if reviewed is None or o["path"] in reviewed]
+    paths = sorted({o["path"] for o in mine})
+    if len(paths) < 2:
+        return {"folded": 0, "kept": len(live(mine)), "path": None}
+    current = live(mine)
+    ever = {o["entry_id"] for o in mine if o["operation"] in ("ADD", "UPDATE")}
+    was_gone = gone(root, reviewed) | (ever - set(current))
+    keep = ("op_id", "operation", "entry_id", "layer", "kind", "subject", "text", "author",
+            "author_id", "observed_at", "evidence", "needs_verification")
+    body = {"v": 1, "fold": new_ulid(),
+            "ops": [{k: e[k] for k in keep if k in e}
+                    for e in sorted(current.values(), key=lambda e: e["op_id"])],
+            "gone": sorted(was_gone - set(current))}
+    month = datetime.now(timezone.utc).strftime("%Y-%m")
+    target = team_dir(root) / "memory" / month / f"fold-{body['fold']}.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    for rel in paths:
+        (root / rel).unlink(missing_ok=True)
+    return {"folded": len(paths), "kept": len(current), "path": str(target.relative_to(root))}
 
 
 def reviewed_paths(root: Path | str) -> set[str] | None:
@@ -324,10 +419,19 @@ def sync(bank: MemoryBank, scope: str, root: Path | str) -> dict:
     all_ops = ops(root)
     reviewed = reviewed_paths(root)
     team_ids = {o["entry_id"] for o in all_ops if o["operation"] in ("ADD", "UPDATE")}
-    for op in all_ops:
+    # the organisation's entries come from its own repository, already reviewed
+    # there. Its files may only refer to its own entries, and the team's to theirs.
+    upper = org_ops(load(root))
+    org_ids = {o["entry_id"] for o in upper if o["operation"] in ("ADD", "UPDATE")}
+    team_ids -= org_ids
+    for op in sorted(upper + all_ops, key=lambda o: o["op_id"]):
         # what this machine shared itself is already marked as seen below, so
         # an author id (which anyone can copy) is never a reason to trust a file
-        trusted = reviewed is None or op["path"] in reviewed
+        from_org = bool(op.get("org"))
+        trusted = from_org or reviewed is None or op["path"] in reviewed
+        if not from_org and op.get("entry_id") in org_ids:
+            continue                            # a team file cannot restate an org entry
+        team_ids_for = org_ids if from_org else team_ids
         if _seen(bank, op["op_id"]):
             # held back earlier and merged since: it is the team's now
             if trusted and op["operation"] in ("ADD", "UPDATE"):
@@ -346,14 +450,14 @@ def sync(bank: MemoryBank, scope: str, root: Path | str) -> dict:
                     "team": {"author": op["author"], "held": not trusted},
                 }, _op_id=op["op_id"], _entry_id=op["entry_id"])
             elif op["operation"] == "UPDATE":
-                if op["target"] not in team_ids or not trusted:
+                if op["target"] not in team_ids_for or not trusted:
                     continue                    # only the team's own entries; wait for review
                 res = bank.apply(scope, {
                     "operation": "UPDATE", "target": op["target"], "text": op["text"],
                     "subject": op["subject"], "team": {"author": op["author"]},
                 }, _op_id=op["op_id"], _entry_id=op["entry_id"])
             else:
-                if op["target"] not in team_ids or not trusted:
+                if op["target"] not in team_ids_for or not trusted:
                     continue
                 res = bank.apply(scope, {"operation": "STATUS", "target": op["target"],
                                          "status": "deleted",
@@ -366,22 +470,41 @@ def sync(bank: MemoryBank, scope: str, root: Path | str) -> dict:
             continue
         if res.accepted:
             out["imported" if trusted else "held"] += 1
+    for gid in gone(root, reviewed):
+        e = bank.get(gid)
+        if e and e["scope"] == scope and e["status"] in ("active", "pending") \
+                and _from_team(bank, e["created_op"]):
+            bank.apply(scope, {"operation": "STATUS", "target": gid, "status": "deleted",
+                               "team": {"folded": True}})
+            out["removed"] += 1
     _settle(bank, scope, [o for o in all_ops if reviewed is None or o["path"] in reviewed],
-            team_ids)
+            team_ids | org_ids, upper)
     return out
 
 
-def _settle(bank: MemoryBank, scope: str, reviewed_ops: list[dict], team_ids: set[str]) -> None:
+def _from_team(bank: MemoryBank, op_id: str | None) -> bool:
+    row = bank.conn.execute("SELECT payload FROM memory_bank_ops WHERE op_id = ?",
+                            (op_id,)).fetchone() if op_id else None
+    try:
+        return bool(row) and "team" in json.loads(row[0])
+    except (ValueError, TypeError):
+        return False
+
+
+def _settle(bank: MemoryBank, scope: str, reviewed_ops: list[dict], team_ids: set[str],
+            upper: list[dict] | None = None) -> None:
     """One current value per subject: of the team's facts about a subject, the
-    newest is the one in use, whatever order the files arrived in."""
+    newest is the one in use, whatever order the files arrived in. A fact from
+    the organisation stands above the team's."""
     groups: dict[str, list[dict]] = {}
-    for e in live(reviewed_ops).values():
-        if e.get("layer") == "state" and e.get("subject"):
-            groups.setdefault(e["subject"].lower(), []).append(e)
+    for src, is_org in ((reviewed_ops, False), (upper or [], True)):
+        for e in live(src).values():
+            if e.get("layer") == "state" and e.get("subject"):
+                groups.setdefault(e["subject"].lower(), []).append({**e, "org": is_org})
     for group in groups.values():
         if len(group) < 2:
             continue
-        group.sort(key=lambda e: e["op_id"])
+        group.sort(key=lambda e: (e["org"], e["op_id"]))
         newest = bank.get(group[-1]["entry_id"])
         older_active = any((bank.get(e["entry_id"]) or {}).get("status") == "active"
                            for e in group[:-1])
@@ -477,3 +600,156 @@ def forget(bank: MemoryBank, scope: str, root: Path | str, entry_id: str,
     else:
         _mark(bank, scope, op["op_id"], {"team": {"forgot": op["target"]}})
     return {"entry": hits[0], "path": path}
+
+
+# ── the organisation above the team ─────────────────────────────────
+
+def _home() -> Path:
+    return Path(os.environ.get("KAOS_HOME") or Path.home() / ".kaos")
+
+
+def org_dir(team: dict | None) -> Path | None:
+    url = (team or {}).get("organisation")
+    return _home() / "orgs" / hashlib.sha256(url.encode()).hexdigest()[:16] if url else None
+
+
+def org_fetch(team: dict | None, timeout: int = 60) -> bool:
+    """Get or refresh this machine's copy of the organisation's memory
+    repository. Uses the person's own git sign-in; runs no code from it."""
+    d = org_dir(team)
+    if d is None:
+        return False
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    quiet = ["-c", "core.hooksPath=/dev/null"]
+    try:
+        if not (d / ".git").is_dir():
+            d.parent.mkdir(parents=True, exist_ok=True)
+            r = subprocess.run(["git", *quiet, "clone", "-q", "--depth", "1", "--no-tags",
+                                "--no-recurse-submodules", team["organisation"], str(d)],
+                               capture_output=True, timeout=timeout, env=env,
+                               stdin=subprocess.DEVNULL, start_new_session=True)
+            return r.returncode == 0
+        r = subprocess.run(["git", "-C", str(d), *quiet, "fetch", "-q", "--depth", "1",
+                            "--no-tags", "origin", "HEAD"], capture_output=True,
+                           timeout=timeout, env=env, stdin=subprocess.DEVNULL,
+                           start_new_session=True)
+        if r.returncode != 0:
+            return False
+        return subprocess.run(["git", "-C", str(d), *quiet, "reset", "-q", "--hard",
+                               "FETCH_HEAD"], capture_output=True, timeout=timeout,
+                              env=env).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def org_ops(team: dict | None) -> list[dict]:
+    """The organisation's operations, from this machine's copy (empty until
+    ``org_fetch`` has run once)."""
+    d = org_dir(team)
+    if d is None or not d.is_dir():
+        return []
+    return [{**o, "org": True} for o in ops(d)]
+
+
+# ── evidence from every member ──────────────────────────────────────
+
+def _evidence_dir(root: Path | str) -> Path:
+    return team_dir(root) / "evidence"
+
+
+def _num(v, lo: float, hi: float):
+    return min(hi, max(lo, v)) if isinstance(v, (int, float)) and not isinstance(v, bool) \
+        else None
+
+
+def evidence(root: Path | str) -> dict[str, dict]:
+    """How each team entry has done across the members who reported:
+    ``{entry_id: {"members", "uses", "wins", "credit"}}``. Each member's
+    newest report counts; the numbers are bounded, since anyone can write a file."""
+    out: dict[str, dict] = {}
+    base = _evidence_dir(root)
+    if not base.is_dir():
+        return out
+    for member in sorted(base.iterdir())[:500]:
+        if not member.is_dir() or member.is_symlink() or not _MEMBER.match(member.name):
+            continue
+        files = sorted(f for f in member.glob("*.json") if not f.is_symlink())
+        if not files:
+            continue
+        try:
+            if files[-1].stat().st_size > MAX_FOLD_BYTES:
+                continue
+            data = json.loads(files[-1].read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        entries = data.get("entries") if isinstance(data, dict) else None
+        for eid, v in list(entries.items())[:MAX_FILES] if isinstance(entries, dict) else []:
+            uses = _num(v.get("uses"), 0, 100_000) if isinstance(v, dict) else None
+            if not _ID.match(str(eid)) or uses is None:
+                continue
+            wins = min(uses, _num(v.get("wins"), 0, 100_000) or 0)
+            agg = out.setdefault(eid, {"members": 0, "uses": 0, "wins": 0, "_credit": []})
+            agg["members"] += 1
+            agg["uses"] += int(uses)
+            agg["wins"] += int(wins)
+            credit = _num(v.get("credit"), -1.0, 1.0)
+            if credit is not None:
+                agg["_credit"].append(credit)
+    for agg in out.values():
+        c = agg.pop("_credit")
+        agg["credit"] = round(sum(c) / len(c), 3) if c else None
+    return out
+
+
+def record_evidence(bank: MemoryBank, scope: str, root: Path | str,
+                    min_hours: float = 20) -> str | None:
+    """Write this member's report on the team's entries: how often each was
+    used here and how often the work then passed. At most one file in
+    ``min_hours``, and none when nothing changed since the last one."""
+    if load(root) is None:
+        return None
+    who = me(root)
+    stats = {}
+    for eid in live(ops(root)):
+        e = bank.get(eid)
+        if e and e["scope"] == scope and (e["uses"] or e["credit"] is not None):
+            stats[eid] = {"uses": e["uses"], "wins": e["wins"], "credit": e["credit"]}
+    if not stats:
+        return None
+    mine = _evidence_dir(root) / who["id"]
+    last = sorted(mine.glob("*.json"))[-1:] if mine.is_dir() else []
+    now = datetime.now(timezone.utc)
+    if last:
+        try:
+            prev = json.loads(last[0].read_text(encoding="utf-8"))
+            age = now.timestamp() - float(prev.get("at_epoch") or 0)
+            if prev.get("entries") == stats or age < min_hours * 3600:
+                return None
+        except (OSError, ValueError, TypeError):
+            pass
+    mine.mkdir(parents=True, exist_ok=True)
+    path = mine / f"{new_ulid()}.json"
+    path.write_text(json.dumps({"v": 1, "member": who["name"], "at_epoch": int(now.timestamp()),
+                                "entries": stats}, indent=1) + "\n", encoding="utf-8")
+    for old in sorted(mine.glob("*.json"))[:-1]:
+        # this member's earlier reports are replaced by the new one; they are
+        # only ever this member's files, so nobody else's change touches them
+        old.unlink(missing_ok=True)
+    return str(path.relative_to(root))
+
+
+def doubtful(root: Path | str) -> list[dict]:
+    """Team entries the members' evidence speaks against: used a fair number
+    of times by at least two people and mostly followed by failing work, or
+    measured as harmful on average. A suggestion for a person; nothing is
+    removed by itself."""
+    current = live(ops(root))
+    out = []
+    for eid, ev in evidence(root).items():
+        if eid not in current or ev["members"] < 2:
+            continue
+        losing = ev["uses"] >= 6 and ev["wins"] / ev["uses"] < 0.34
+        harmful = ev["credit"] is not None and ev["credit"] < 0
+        if losing or harmful:
+            out.append({**current[eid], **ev})
+    return sorted(out, key=lambda e: e["op_id"])

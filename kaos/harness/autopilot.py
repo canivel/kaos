@@ -240,6 +240,7 @@ def _share_with_team(session: "Session", mode: str) -> None:
             text = f"{n} learned here can be shared with the team: `kaos team share`" if n else ""
         else:
             res = shared.share(session.bank, session.scope, root)
+            shared.record_evidence(session.bank, session.scope, root)
             text = (f"Shared {len(res['shared'])} learned here with the team. It reaches "
                     f"everyone when your branch is merged (/pr).") if res["shared"] else ""
             if res["refused"]:

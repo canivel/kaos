@@ -61,10 +61,10 @@ def _call(name: str, args: dict) -> dict:
 
 
 class TestListToolsSurface:
-    def test_tool_count_is_66(self):
+    def test_tool_count_is_68(self):
         tools = asyncio.run(list_tools())
-        assert len(tools) == 66, (
-            f"surface must be 66 tools (58 at v0.9.1 + agent_result + 7 harness_*), "
+        assert len(tools) == 68, (
+            f"surface must be 68 tools (58 at v0.9.1 + agent_result + 9 harness_*), "
             f"got {len(tools)}"
         )
 

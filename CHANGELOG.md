@@ -29,7 +29,12 @@ coding agent" position of the v0.11 roadmap.
   Lessons become add-only files under `.kaos/team/memory/` that cannot conflict and are
   reviewed in pull requests. A conversation moves its work to its own branch, is told when a
   teammate is changing the same file, and publishes which files it is changing. `/team`,
-  `/share`, `/sync`, `/handoff` and `/pickup`. See `docs/roadmap/teams.md`.
+  `/share`, `/sync`, `/handoff` and `/pickup`. See `docs/roadmap/teams.md`. Also: evidence
+  from every member with a suggestion when it speaks against an entry, an organisation
+  layer above the team (`kaos team org`), `kaos team fold`, a Team panel in the app, the
+  same notices for vendor agents, two read-only MCP tools (`harness_team`,
+  `harness_team_in_flight`; the server now has 68 tools), and a pre-registered probe
+  (`benchmarks/team_memory/`) whose binding run has not been executed.
 - **Git and GitHub with your own sign-in** (`kaos/harness/remote.py`). The KAOS agent can
   push, pull, fetch and set a remote, and use GitHub through your `gh` sign-in: pull
   requests, issues, checks, Actions. `/push`, `/pr [title]` and `/issue <number>` do the

@@ -484,3 +484,170 @@ def test_the_command_line_starts_a_team_and_shows_it(tmp_path, monkeypatch):
     assert status()["summary"]["lessons"] == 0
     assert "no longer tell the team" in run("claims", "off").output
     assert "team" in CliRunner().invoke(cli, ["--help"]).output
+
+
+# ── evidence, folding, the organisation, vendor agents, MCP ─────────
+
+def _everyone_has(alice, bob, text):
+    eid = alice.learn(text)
+    shared.share(alice.bank, alice.scope, alice.root)
+    alice.commit()
+    git(alice.root, "push", "-q")
+    git(bob.root, "pull", "-q")
+    bob.sync()
+    return eid
+
+
+def test_members_evidence_adds_up_and_points_at_what_does_not_help(team):
+    alice, bob = team
+    eid = _everyone_has(alice, bob, "Always mock the clock.")
+    good = _everyone_has(alice, bob, "Run codegen first.")
+    for p, wins in ((alice, [False, False, False]), (bob, [False, True, False])):
+        for w in wins:
+            p.bank.record_use([eid], w)
+            p.bank.record_use([good], True)
+        path = shared.record_evidence(p.bank, p.scope, p.root)
+        assert path.startswith(f".kaos/team/evidence/{shared.me(p.root)['id']}/")
+        assert shared.record_evidence(p.bank, p.scope, p.root) is None      # nothing new
+        p.commit()
+        git(p.root, "pull", "-q", "--no-rebase", "--no-edit")
+        git(p.root, "push", "-q")
+    ev = shared.evidence(bob.root)
+    assert ev[eid] == {"members": 2, "uses": 6, "wins": 1, "credit": None}
+    assert [e["entry_id"] for e in shared.doubtful(bob.root)] == [eid]
+    assert any("evidence speaks against" in line for _, line in inflight.report(bob.root))
+    assert bob.bank.get(eid)["status"] == "active"           # a person decides, not a file
+    # a made-up report cannot claim more wins than uses, or count without a real member id
+    fake = bob.root / ".kaos/team/evidence/zzzzzzzzzz"
+    fake.mkdir(parents=True)
+    (fake / "x.json").write_text(json.dumps({"entries": {good: {"uses": 9, "wins": 0}}}))
+    assert shared.evidence(bob.root)[good]["members"] == 2
+
+
+def test_folding_keeps_what_is_current_and_everyone_ends_up_the_same(team):
+    alice, bob = team
+    keep = _everyone_has(alice, bob, "Keep this lesson.")
+    drop = _everyone_has(alice, bob, "Drop this lesson.")
+    old = alice.learn("Node 18", layer="state", kind="fact", subject="Node")
+    shared.share(alice.bank, alice.scope, alice.root)
+    alice.commit()
+    git(alice.root, "push", "-q")
+    git(bob.root, "pull", "-q")
+    bob.sync()                                              # Bob has the old fact
+    new = alice.bank.apply(alice.scope, {"operation": "UPDATE", "target": old,
+                                         "text": "Node 22"}).entry_id
+    shared.share(alice.bank, alice.scope, alice.root)
+    shared.forget(alice.bank, alice.scope, alice.root, drop[-6:])
+    alice.commit()
+    git(alice.root, "push", "-q")
+    res = shared.fold(alice.root)
+    assert res["folded"] == 5 and res["kept"] == 2
+    files = sorted(p.name for p in (alice.root / ".kaos/team/memory").glob("*/*.json"))
+    assert len(files) == 1 and files[0].startswith("fold-")
+    assert {e["text"] for e in shared.live(shared.ops(alice.root)).values()} == \
+        {"Keep this lesson.", "Node 22"}
+    alice.commit("fold")
+    git(alice.root, "push", "-q")
+    assert alice.sync()["imported"] == 0
+    git(bob.root, "pull", "-q")
+    bob.sync()
+    assert bob.bank.get(new)["status"] == "active" and bob.bank.get(keep)["status"] == "active"
+    assert bob.bank.get(old)["status"] == "deleted" and bob.bank.get(drop)["status"] == "deleted"
+    # someone who joins after the fold gets the same memory
+    carol = Person(alice.root.parent, "carol", alice.root.parent / "origin.git")
+    carol.sync()
+    assert carol.active() == {"Keep this lesson.", "Node 22"}
+    carol.afs.close()
+    assert shared.fold(alice.root)["folded"] == 0
+
+
+def test_an_organisations_memory_stands_above_the_teams(team, tmp_path, monkeypatch):
+    alice, bob = team
+    import re
+    monkeypatch.setattr(shared, "_ORG_URL", re.compile(r"^/.+\.git$"))   # a local path here
+    org_origin = tmp_path / "org.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(org_origin)], check=True)
+    org = tmp_path / "org"
+    subprocess.run(["git", "clone", "-q", str(org_origin), str(org)], check=True)
+    git(org, "config", "user.name", "Standards")
+    git(org, "config", "user.email", "std@example.test")
+    shared.init(org)
+    obank = MemoryBank(alice.afs._get_conn)
+    oscope = scope_key(org)
+    obank.add(oscope, "record", "Never log customer emails.", kind="lesson")
+    rule = obank.add(oscope, "state", "Python 3.12", kind="fact", subject="Python").entry_id
+    shared.share(obank, oscope, org)
+    git(org, "add", "-A")
+    git(org, "commit", "-qm", "standards")
+    git(org, "push", "-q", "-u", "origin", "main")
+
+    with pytest.raises(shared.TeamError):
+        shared.set_option(alice.root, "organisation", "ext::sh -c evil")
+    t = shared.set_option(alice.root, "organisation", str(org_origin))
+    assert shared.org_fetch(t) and len(shared.org_ops(t)) == 2
+    mine = bob.learn("Python 3.11", layer="state", kind="fact", subject="python")
+    shared.share(bob.bank, bob.scope, bob.root)
+    alice.commit()
+    git(alice.root, "push", "-q")
+    bob.commit()
+    git(bob.root, "pull", "-q", "--no-rebase", "--no-edit")
+    git(bob.root, "push", "-q")
+    assert shared.org_fetch(shared.load(bob.root))
+    bob.sync()
+    assert "Never log customer emails." in bob.active()
+    assert bob.bank.get(rule)["status"] == "active"            # the organisation's wins,
+    assert bob.bank.get(mine)["status"] == "superseded"        # though the team's is newer
+    # a team file cannot remove or rewrite an organisation entry
+    with pytest.raises(shared.TeamError):
+        shared.forget(bob.bank, bob.scope, bob.root, rule[-6:])
+    assert any("organisation: 2 entries" in line for _, line in inflight.report(bob.root))
+
+
+async def test_a_vendor_agent_is_moved_off_main_and_hears_about_overlap(team):
+    import os
+    import sys
+
+    from kaos.harness.acp import AgentSpec
+    from kaos.harness.session import ACPBackend
+    alice, bob = team
+    git(bob.root, "checkout", "-qb", "bob/more")
+    (bob.root / "util.py").write_text("y = 2\n")
+    bob.commit()
+    git(bob.root, "push", "-q", "-u", "origin", "bob/more")
+    fake = os.path.join(os.path.dirname(__file__), "fake_acp_agent.py")
+    spec = AgentSpec("fake", [sys.executable, fake], env={
+        "FAKE_ACTIONS": json.dumps([{"write": ["util.py", "y = 3\n"]}, {"say": "done. "}])})
+    events = []
+    s = Session(alice.afs, Workspace(alice.root, sandbox="none"), ACPBackend(spec),
+                learning=False, remote=True, permissions=Permissions("auto"),
+                on_event=events.append)
+    async with s:
+        await s.prompt("Change the util default")
+        for _ in range(50):
+            if s._team_notes:
+                break
+            await __import__("asyncio").sleep(0.1)
+        assert git(alice.root, "symbolic-ref", "--short", "HEAD") == \
+            "alice/change-util-default"
+        notes = "\n".join(s._team_notes)
+        assert "Bob's branch bob/more also changes util.py" in notes
+        await s.prompt("carry on")
+        assert s._team_notes == []                          # handed over with the prompt
+    assert any("Bob's branch bob/more" in e.data["text"] for e in events if e.type == "team")
+
+
+def test_mcp_tools_show_the_team_read_only(team):
+    from kaos.harness import mcp_tools
+    alice, bob = team
+    _everyone_has(alice, bob, "Use the staging bucket.")
+    git(bob.root, "checkout", "-qb", "bob/limits")
+    (bob.root / "app.py").write_text("x = 2\n")
+    bob.commit()
+    git(bob.root, "push", "-q", "-u", "origin", "bob/limits")
+    got = json.loads(mcp_tools.dispatch(alice.afs, "harness_team", {"cwd": str(alice.root)}))
+    assert got["summary"]["lessons"] == 1 and got["entries"][0]["author"] == "Alice"
+    fl = json.loads(mcp_tools.dispatch(alice.afs, "harness_team_in_flight",
+                                       {"cwd": str(alice.root), "path": "app.py"}))
+    assert fl["in_flight"][0]["branch"] == "bob/limits" and "Bob's branch" in fl["notices"][0]
+    assert {"harness_team", "harness_team_in_flight"} <= mcp_tools.NAMES
+    assert not any(w in n for n in mcp_tools.NAMES for w in ("share", "forget", "fold"))

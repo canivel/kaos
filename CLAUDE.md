@@ -43,7 +43,7 @@ kaos/router/agent_sdk.py     → Claude Agent SDK provider (agent_sdk)
 kaos/router/cli_models.py    → Codex CLI / Gemini CLI as plain models (codex_cli, gemini_cli)
 kaos/router/classifier.py    → LLM + heuristic classifier
 kaos/router/vllm_client.py   → Raw httpx vLLM client
-kaos/mcp/server.py           → MCP server (66 tools: core + 7 read-mostly `harness_*`; counts come from scripts/doc_facts.py)
+kaos/mcp/server.py           → MCP server (68 tools: core + 9 read-mostly `harness_*`; counts come from scripts/doc_facts.py)
 kaos/transfer.py             → export / import of one agent (complete or fails loudly)
 kaos/metaharness/isolated.py → candidates run in a child process with a timeout
 scripts/doc_facts.py         → computes the numbers the docs state; tests/test_doc_facts.py enforces them
@@ -85,6 +85,7 @@ kaos/ui/static/desk.html     → desktop app page (textContent only)
 kaos/desktop.py              → `kaos app`: native window via pywebview, browser fallback
 kaos/cli/harness.py          → kaos up / chat / consensus / lessons / sessions / studio / acp
 benchmarks/terminal_bench/   → pre-registered Terminal-Bench probe (binding run NOT yet executed)
+benchmarks/team_memory/      → pre-registered team-memory probe: TEAM vs PERSONAL, two members through git (binding run NOT yet executed)
 ```
 
 ## v0.9 falsifiable-eval discipline (read before proposing any new mechanism)
@@ -122,6 +123,10 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 - Team memory (`kaos/harness/shared.py`, user decisions 2026-12-09: git only, share automatically, claims on, branch per conversation on). Files under `.kaos/team/memory/` are written once and never edited; a correction or removal is a new file. Keep it that way: it is why git cannot conflict. A file may only ADD a lesson or fact, UPDATE or delete (STATUS `deleted`) one of the team's own entries; it can never touch a personal entry, set another status, or carry a procedure. A file is trusted (imported active) only when it is on the default branch; an author id in a file is never a reason to trust it. Import goes through `MemoryBank.apply`; do not write the bank tables directly and do not change `MemoryBank.render` for team entries.
 - A team file (`.kaos/team/team.json`) can only tighten: `protect` becomes deny rules (`Permissions.extra_deny`), `verify` is a suggestion a person confirms. Never let it add an allow rule, a hook, a connector or a verify command that runs unconfirmed.
 - Claims (`kaos/harness/inflight.py`) publish branch and file names only, never prompt text, and only from a `Session(remote=True)`. Everything read from a teammate's claim or branch is untrusted data: cut to size, shown as data, and framed as information when handed to the model. Network steps there run off the main path and fail silently.
+- The organisation layer (`team.json` `organisation`, a git URL) is read from a shallow clone under `KAOS_HOME/orgs/` made with hooks off and no submodules. A team file can never update or remove an organisation entry, and an organisation fact wins over a team fact on the same subject (`shared._settle`).
+- Members' evidence files (`.kaos/team/evidence/<member id>/`) only ever feed a suggestion to a person (`shared.doubtful`). Do not let them retire, activate or rank an entry by themselves: anyone can write one.
+- `shared.fold` is run by a person. A folded file holds current entries (ADD only) and the ids that are gone; import removes a gone entry only when this machine got it from the team.
+- The team-memory probe (`benchmarks/team_memory/`, lock registered 2026-12-09) compares TEAM against PERSONAL. Its binding run has NOT been executed; make no claim that team memory improves results until it has.
 - Sharing refuses text that looks like a secret (`shared.find_secret`). Do not weaken that check to make sharing more automatic.
 - Team workers, reviewers and sub-agents are consensus-style sessions: no connectors, no hooks, and no access to the evaluator, a verify command or the memory read path.
 - KAOS's MCP server exposes the harness read-mostly (`kaos/harness/mcp_tools.py`). The one write, `harness_lesson_propose`, always stores `pending`. Do not add MCP tools that activate a lesson, change the model order, approve a connector, add a permission rule or set a verify command.
