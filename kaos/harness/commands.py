@@ -299,6 +299,17 @@ class Commands:
         fn = self.hooks.get(name)
         return fn(*args) if fn is not None else None
 
+    # Commands that act on the work in progress: they wait for the turn to end.
+    WAITS = frozenset({"undo", "verify", "good", "bad", "new", "commit", "push", "pr"})
+
+    def runs_now(self, line: str) -> bool:
+        """True for a command that is safe to run while the agent is working
+        (looking something up, changing a setting): the turn carries on.
+        Anything that is itself a turn, or that touches the work in progress,
+        waits its turn instead."""
+        cmd, _ = parse(line)
+        return cmd is not None and cmd.name not in self.WAITS and not self.is_long(line)
+
     def is_long(self, line: str) -> bool:
         cmd, arg = parse(line)
         if cmd is None:

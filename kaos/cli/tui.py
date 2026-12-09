@@ -382,7 +382,7 @@ class ChatApp(App[dict]):
 
     def _choice_key(self, key: str) -> bool:
         c = getattr(self, "_choice", None)
-        if c is None or self._busy:
+        if c is None:
             return False
         n = len(c["d"]["options"])
         if key == "down":
@@ -730,7 +730,7 @@ class ChatApp(App[dict]):
         prompt = self.query_one("#prompt", PromptInput)
         menu = self.query_one("#slash", OptionList)
         choice = getattr(self, "_choice", None)
-        if choice is not None and not self._busy:
+        if choice is not None:
             if not text:                         # enter on the list: what is marked, else the row
                 text = " ".join(str(i + 1) for i in (choice["picked"] or [choice["idx"]]))
             self._end_choice()
@@ -764,6 +764,13 @@ class ChatApp(App[dict]):
         if not text:
             return
         prompt.remember(text)
+        text = self.cmds.answer(text) or text      # a number answering a list
+        if self._busy and text.startswith("/") and self.cmds.runs_now(text):
+            # a quick command never stops or waits for the agent
+            self._mount(Static(Text("› " + text), classes="user"))
+            await self.cmds.run(text)
+            self._refresh_panels()
+            return
         if self._busy:
             self._queue.append(text)
             self._note(f"[dim]queued: {escape(text[:120])}[/dim]")

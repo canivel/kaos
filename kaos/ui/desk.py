@@ -103,6 +103,9 @@ class Conversation:
         self.events: list[dict] = []
         self.changed = asyncio.Event()
         self.busy = False
+        self.queue: list[str] = []            # sent while the agent was working
+        self.stopped = False                  # the person pressed stop during this turn
+        self.finishing = False
         self.task: asyncio.Task | None = None
         self.asks: dict[str, asyncio.Future] = {}
         self.closed = False
@@ -404,14 +407,23 @@ class Desk:
     def prompt(self, conv: Conversation, text: str) -> None:
         if conv.closed:
             raise ValueError("this conversation is finished")
-        if conv.busy:
-            raise ValueError("the agent is still working")
         from kaos.harness import commands as _commands
         if conv.cmds is not None:
             text = conv.cmds.answer(text) or text
         is_command = text.startswith("/") and conv.cmds is not None \
             and _commands.parse(text)[0] is not None \
             and not connectors.is_prompt(text, conv.session.connector_status)
+        if conv.busy:
+            # Sending something never stops the agent. A command that only
+            # looks or changes a setting runs beside the turn; anything else
+            # waits for the turn to end.
+            if is_command and conv.cmds.runs_now(text):
+                conv.emit("user", {"text": text})
+                asyncio.create_task(self._beside(conv, text))
+            else:
+                conv.queue.append(text)
+                conv.emit("queued", {"text": text, "count": len(conv.queue)})
+            return
         conv.busy = True
         conv.last_active = time.time()
         if not conv.title and not is_command:
@@ -419,6 +431,29 @@ class Desk:
         conv.emit("user", {"text": text})
         conv.task = asyncio.create_task(
             self._command(conv, text) if is_command else self._turn(conv, text))
+
+    async def _beside(self, conv: Conversation, line: str) -> None:
+        """A quick command while the agent works: the turn is not touched."""
+        try:
+            await conv.cmds.run(line)
+        except Exception as e:  # noqa: BLE001
+            conv.emit("error", {"message": f"{type(e).__name__}: {e}"})
+
+    def _next(self, conv: Conversation) -> None:
+        """The turn ended: send what was waiting, oldest first. A person's
+        stop also drops what was waiting, so nothing starts behind their back."""
+        stopped, conv.stopped = conv.stopped, False
+        if stopped and conv.queue:
+            conv.emit("note", {"text": f"stopped; {len(conv.queue)} waiting "
+                                       f"message{'s' if len(conv.queue) != 1 else ''} dropped"})
+            conv.queue.clear()
+        if conv.queue and not conv.closed and not conv.busy and not conv.finishing \
+                and not self.stopping:
+            text = conv.queue.pop(0)
+            try:
+                self.prompt(conv, text)
+            except ValueError:
+                pass
 
     async def _command(self, conv: Conversation, line: str) -> None:
         """A slash command typed in the composer (kaos.harness.commands)."""
@@ -432,6 +467,7 @@ class Desk:
             conv.busy = False
             conv.last_active = time.time()
             conv.emit("idle", {"info": conv.info()})
+            self._next(conv)
 
     async def _turn(self, conv: Conversation, text: str) -> None:
         prefs = self.prefs()
@@ -463,6 +499,7 @@ class Desk:
             conv.busy = False
             conv.last_active = time.time()
             conv.emit("idle", {"info": conv.info()})
+            self._next(conv)
 
     async def verify(self, conv: Conversation, command: str | None) -> dict:
         cmd = (command or conv.verify_cmd or "").strip()
@@ -528,6 +565,13 @@ class Desk:
     async def finish(self, conv: Conversation) -> None:
         if conv.closed:
             return
+        conv.queue.clear()               # nothing new starts once it is finishing
+        conv.finishing = True
+        # a question still open is answered "no" first: otherwise the agent
+        # waits on it for ever and the conversation can never be wrapped up
+        for fut in list(conv.asks.values()):
+            if not fut.done():
+                fut.set_result(False)
         if conv.task and not conv.task.done():
             await conv.session.cancel()
             try:
@@ -857,6 +901,7 @@ async def api_action(request: Request) -> JSONResponse:
                 fut.set_result({"allow": True, "always": "always"}.get(body.get("decision"),
                                                                        False))
         elif action == "cancel":
+            conv.stopped = True
             await conv.session.cancel()
             if conv.task is not None and not conv.task.done():
                 conv.task.cancel()            # also ends a /swarm or /goal in progress

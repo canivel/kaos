@@ -780,6 +780,7 @@ function handle(ev) {
       if (tab === 'learning' && !cur.replay) renderPane();
       break; }
     case 'choice': drawChoice(d); break;
+    case 'queued': add(el('div', { class: 'note', text: 'waiting for the agent to finish, then sent: ' + d.text })); break;
     case 'error': add(el('div', { class: 'note err', text: d.message })); break;
     case 'note': add(el('div', { class: 'note pre' + (d.style ? ' ' + (d.style === 'diff' ? '' : d.style) : ''), text: d.text })); break;
     case 'idle': case 'closed': if (cur.replay) break; setInfo(d.info); renderPane(); refresh(); break;
@@ -855,7 +856,7 @@ function pickChoice(list) {
 }
 function choiceKey(e) {
   const P = cur && cur.choice;
-  if (!P || cur.busy || $('input').value !== '') return false;
+  if (!P || $('input').value !== '') return false;
   const n = P.rows.length;
   if (e.key === 'ArrowDown') P.idx = (P.idx + 1) % n;
   else if (e.key === 'ArrowUp') P.idx = (P.idx + n - 1) % n;
@@ -870,7 +871,9 @@ function choiceKey(e) {
 
 async function send() {
   if (!cur) return;
-  if (cur.busy) { api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); return; }
+  // Sending never stops the agent: a quick command runs beside the turn and
+  // anything else waits for it (the server decides). Stop is the button with
+  // nothing typed, or Escape.
   const text = $('input').value.trim(); if (!text) return;
   closeChoice();
   $('input').value = ''; grow($('input'));
@@ -1172,7 +1175,7 @@ $('connbtn').onclick = openConnectors;
 $('teambtn').onclick = openTeam;
 $('go').onclick = () => startConv($('first').value);
 $('first').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); startConv($('first').value); } });
-$('sendbtn').onclick = send;
+$('sendbtn').onclick = () => { if (cur && cur.busy && !$('input').value.trim()) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); else send(); };
 // slash commands: the same set the terminal client has (kaos.harness.commands)
 async function slashMenu() {
   const box = $('slashmenu'), v = $('input').value;

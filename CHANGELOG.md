@@ -83,6 +83,12 @@ coding agent" position of the v0.11 roadmap.
   same notices for vendor agents, two read-only MCP tools (`harness_team`,
   `harness_team_in_flight`; the server now has 68 tools), and a pre-registered probe
   (`benchmarks/team_memory/`) whose binding run has not been executed.
+- **Sending something no longer stops the agent.** In the app, pressing Enter while the
+  agent worked stopped the turn. Now a command that only looks or changes a setting
+  (`/model`, `/mode`, `/usage`…) runs beside the turn, and a message or a command that is
+  itself work waits and is sent when the turn ends. Stop is the button with nothing typed,
+  or Escape; a stop also drops what was waiting. The terminal client runs quick commands
+  at once too. **Fix:** quitting the app with a permission question open never finished.
 - **Lists you can pick from.** Every command that shows a list (`/model`, `/mode`, `/share`,
   `/accept`, `/reject`, `/second`, `/permissions`, `/pickup`) is answered by typing the
   number; in the app and the terminal client up/down and enter work too, with space to mark

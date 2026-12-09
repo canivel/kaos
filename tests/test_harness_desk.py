@@ -125,8 +125,15 @@ def test_conversation_permission_changes_and_automatic_learning(client, desk, re
     snap = wait(client, cid, lambda s: any(e["type"] == "ask" for e in s["events"]))
     assert (repo / "a.txt").read_text() == "one\n"
     ask = next(e for e in snap["events"] if e["type"] == "ask")["data"]
+    # sending while the agent works never stops it: a quick command runs beside the
+    # turn, anything else waits for it
     assert client.post(f"/api/desk/conversations/{cid}/prompt",
-                       json={"text": "again"}).status_code == 400   # still working
+                       json={"text": "/mode"}).status_code == 200
+    assert desk.conversations[cid].busy and not desk.conversations[cid].queue
+    assert client.post(f"/api/desk/conversations/{cid}/prompt",
+                       json={"text": "/undo"}).status_code == 200
+    assert desk.conversations[cid].queue == ["/undo"] and desk.conversations[cid].busy
+    desk.conversations[cid].queue.clear()
     client.post(f"/api/desk/conversations/{cid}/permission",
                 json={"id": ask["id"], "decision": "allow"})
     snap = wait(client, cid, idle)
@@ -543,3 +550,33 @@ def test_a_list_reaches_the_page_as_a_choice_and_a_number_answers_it(client, des
     assert desk.conversations[cid].session.permissions.mode == "readonly"
     src = (Path(__file__).parent.parent / "kaos/ui/static/desk.html").read_text(encoding="utf-8")
     assert "drawChoice" in src and "innerHTML" not in src
+
+
+def test_a_message_sent_while_the_agent_works_waits_and_stop_drops_it(client, desk, repo):
+    client.post("/api/desk/prefs", json={"agent": "fake", "mode": "ask"})
+    cid = client.post("/api/desk/conversations",
+                      json={"cwd": str(repo), "text": "change a.txt"}).json()["id"]
+    snap = wait(client, cid, lambda s: any(e["type"] == "ask" for e in s["events"]))
+    conv = desk.conversations[cid]
+    client.post(f"/api/desk/conversations/{cid}/prompt", json={"text": "and then b.txt"})
+    assert conv.queue == ["and then b.txt"] and conv.busy
+    assert any(e["type"] == "queued" for e in conv.events)
+    ask = next(e for e in snap["events"] if e["type"] == "ask")["data"]
+    client.post(f"/api/desk/conversations/{cid}/permission",
+                json={"id": ask["id"], "decision": "allow"})
+    # the first turn ends, the waiting message is sent by itself
+    wait(client, cid, lambda s: [e["type"] for e in s["events"]].count("user") >= 2)
+    assert conv.queue == []
+    users = [e["data"]["text"] for e in conv.events if e["type"] == "user"]
+    assert users == ["change a.txt", "and then b.txt"]
+    # a stop drops what is waiting
+    snap = wait(client, cid, lambda s: [e["type"] for e in s["events"]].count("ask") >= 2
+                or idle(s))
+    if conv.busy:
+        client.post(f"/api/desk/conversations/{cid}/prompt", json={"text": "one more"})
+        assert conv.queue == ["one more"]
+        client.post(f"/api/desk/conversations/{cid}/cancel", json={})
+        wait(client, cid, idle)
+        assert conv.queue == []
+        assert any("dropped" in e["data"].get("text", "") for e in conv.events
+                   if e["type"] == "note")
