@@ -120,6 +120,16 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
 .cardx pre.diff { font: 12px/1.5 var(--mono); margin: 8px 0 0; max-height: 260px; overflow: auto; color: var(--dim); }
 .cardx.todo li { list-style: none; margin-left: -18px; font: 13px/1.5 var(--mono); } .cardx.todo li.done { color: var(--faint); text-decoration: line-through; }
 #composer .col { position: relative; }
+.plus { flex: none; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line2); background: none; color: var(--dim); font: 400 18px/1 var(--mono); display: grid; place-items: center; cursor: pointer; align-self: flex-end; }
+.plus:hover, .plus.open { color: var(--lime); border-color: var(--lime); }
+.term .in .plus { align-self: flex-start; }
+#plusmenu { position: fixed; width: min(440px, calc(100vw - 24px)); border: 1px solid var(--line2); background: var(--card); border-radius: 10px; padding: 6px; max-height: min(420px, 70vh); overflow: auto; z-index: 30; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+#plusmenu h5 { margin: 6px 8px 2px; font: 600 10.5px/1.6 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+#plusmenu button.item { display: flex; gap: 12px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 6px; color: inherit; cursor: pointer; }
+#plusmenu button.item:hover, #plusmenu button.item:focus { background: rgba(198,255,61,.08); outline: none; }
+#plusmenu button.item b { flex: none; min-width: 132px; font: 500 13px/1.4 inherit; }
+#plusmenu button.item span { color: var(--faint); font: 12px/1.5 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#plusmenu input { width: 100%; background: var(--ink); border: 1px solid var(--line2); border-radius: 6px; padding: 7px 9px; font: 12.5px var(--mono); color: var(--text); outline: none; margin-bottom: 4px; }
 #slashmenu { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); border: 1px solid var(--line2); background: var(--card); border-radius: 10px; padding: 6px; max-height: 300px; overflow: auto; z-index: 5; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
 #slashmenu button { display: flex; gap: 12px; width: 100%; text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: 6px; font: 12.5px/1.4 var(--mono); color: inherit; }
 #slashmenu button:hover, #slashmenu button.on { background: rgba(198,255,61,.08); }
@@ -350,7 +360,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
       <div id="setup-card" class="hidden"></div>
       <div class="term">
         <div class="path"><span class="eyebrow">dir</span><input id="cwd" placeholder="/path/to/your/project" spellcheck="false" autocomplete="off"><button class="btn" id="pick">browse</button></div>
-        <div class="in"><span class="pr">›</span><textarea id="first" placeholder="Describe the task…" rows="3"></textarea><button class="send" id="go" title="Send">↵</button></div>
+        <div class="in"><button class="plus" id="plus-home" title="Add a file, a folder, connectors, your team…" aria-label="Add">+</button><textarea id="first" placeholder="Describe the task…" rows="3"></textarea><button class="send" id="go" title="Send">↵</button></div>
       </div>
       <div class="chips" id="folders"></div>
       <div class="errline" id="home-err"></div>
@@ -358,7 +368,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
       <div class="suggs" id="suggs"></div>
     </div></div>
     <div id="log" class="hidden"><div class="col" id="stream"></div></div>
-    <div id="composer" class="hidden"><div class="col"><div id="slashmenu" class="hidden"></div><div class="box"><span class="pr">›</span><textarea id="input" rows="1" placeholder="Message the agent…"></textarea><button class="send" id="sendbtn" title="Send">↵</button></div></div></div>
+    <div id="composer" class="hidden"><div class="col"><div id="slashmenu" class="hidden"></div><div class="box"><button class="plus" id="plus" title="Add a file, a folder, connectors, your team…" aria-label="Add">+</button><textarea id="input" rows="1" placeholder="Message the agent…"></textarea><button class="send" id="sendbtn" title="Send">↵</button></div></div></div>
   </main>
   <aside id="panel">
     <div class="tabs"><button data-tab="changes" class="on">Changes</button><button data-tab="learning">Learning</button><button data-tab="connectors">Connectors</button><button data-tab="team">Team</button></div>
@@ -815,6 +825,80 @@ async function startConv(text) {
   catch (e) { $('home-err').textContent = e.message; }
   finally { $('go').disabled = false; }
 }
+// ── the + button beside the message box ──────────────────────────
+// One menu for everything you can add to a message or switch on for the
+// conversation. File and folder names come from the server and are set as text.
+function closePlus() {
+  const m = $('plusmenu'); if (m) m.remove();
+  for (const b of document.querySelectorAll('.plus')) b.classList.remove('open');
+}
+function plusBox(btn) {
+  closePlus();
+  const m = el('div', { id: 'plusmenu' });
+  document.body.append(m); btn.classList.add('open');
+  const r = btn.getBoundingClientRect(), above = r.top > window.innerHeight * 0.45;
+  m.style.left = Math.max(12, Math.min(r.left, window.innerWidth - 452)) + 'px';
+  if (above) m.style.bottom = (window.innerHeight - r.top + 6) + 'px'; else m.style.top = (r.bottom + 6) + 'px';
+  m.addEventListener('keydown', (e) => {
+    const items = [...m.querySelectorAll('button.item')], at = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.stopPropagation(); closePlus(); btn.focus(); }
+    else if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); items[(at + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); if (at <= 0 && m.querySelector('input')) m.querySelector('input').focus(); else items[(at - 1 + items.length) % items.length].focus(); }
+  });
+  return m;
+}
+function plusInsert(home, text) {
+  const t = home ? $('first') : $('input');
+  const a = t.selectionStart ?? t.value.length, before = t.value.slice(0, a), after = t.value.slice(t.selectionEnd ?? a);
+  t.value = before + (before && !/\s$/.test(before) ? ' ' : '') + text + ' ' + after;
+  t.focus(); if (!home) grow(t);
+}
+function plusRun(command) { closePlus(); $('input').value = command; send(); }
+function openPlus(btn, home) {
+  if ($('plusmenu')) { closePlus(); return; }
+  const m = plusBox(btn);
+  const item = (name, hint, run) => el('button', { class: 'item', onclick: run }, el('b', { text: name }), el('span', { text: hint }));
+  const folder = home ? $('cwd').value.trim() : (cur && cur.info.cwd);
+  const kids = [el('h5', { text: 'Add to the message' }),
+    item('File or folder', folder ? 'from this project: type to find it' : 'choose the project folder first', () => folder ? plusFiles(btn, home, folder) : (closePlus(), $('cwd').focus()))];
+  if (home) kids.push(item('Project folder', 'where the agent works', () => { closePlus(); $('pick').click(); }));
+  kids.push(el('h5', { text: 'Give the agent more' }),
+    item('Connectors', 'GitHub, Linear, databases and other tools', () => { closePlus(); openConnectors(); }),
+    item('Team', 'shared memory and who is changing what', () => { closePlus(); openTeam(); }));
+  if (!home && cur) {
+    kids.push(el('h5', { text: 'For this conversation' }),
+      item('Model', 'which model answers, and the order', () => plusRun('/model')),
+      item('Permission mode', 'ask, auto, read only or plan first', () => plusRun('/mode')),
+      item('Second opinion', 'another agent reviews the next change', () => plusRun('/second')),
+      item('Budget', 'a ceiling on what this conversation may use', () => plusRun('/budget')),
+      item('All commands', 'type / to see every command', () => { closePlus(); $('input').value = '/'; $('input').focus(); slashMenu(); }));
+  } else {
+    kids.push(el('h5', { text: 'Set up' }), item('Agent and models', 'who does the work and what it thinks with', () => { closePlus(); $('settings').click(); }));
+  }
+  m.append(...kids);
+  m.querySelector('button.item').focus();
+}
+function plusFiles(btn, home, folder) {
+  const m = plusBox(btn);
+  const list = el('div', {}), q = el('input', { type: 'text', placeholder: 'file or folder name…', spellcheck: 'false' });
+  let seq = 0;
+  const load = async () => {
+    const mine = ++seq;
+    let rows = [];
+    try { rows = (await fetch('/api/desk/files?cwd=' + encodeURIComponent(folder) + '&q=' + encodeURIComponent(q.value), { headers: { 'X-Kaos-Token': TOKEN } }).then(r => r.json())).paths || []; } catch (e) { rows = []; }
+    if (mine !== seq) return;
+    list.replaceChildren(...(rows.length ? rows.map(p => el('button', { class: 'item', onclick: () => { closePlus(); plusInsert(home, p.folder ? p.path : '@' + p.path); } },
+      el('b', { text: p.path.replace(/\/$/, '').split('/').pop() + (p.folder ? '/' : '') }), el('span', { text: p.folder ? 'folder · ' + p.path : p.path })))
+      : [el('div', { class: 'who', style: 'padding:8px', text: q.value ? 'Nothing in this project matches.' : 'This folder has no files yet.' })]));
+  };
+  q.addEventListener('input', load);
+  q.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); const f = list.querySelector('button.item'); if (f) f.focus(); } else if (e.key === 'Enter') { e.preventDefault(); const f = list.querySelector('button.item'); if (f) f.click(); } });
+  m.append(el('h5', { text: 'File or folder from this project' }), q, list,
+    el('div', { class: 'who', style: 'padding:6px 8px 2px', text: 'A file is attached with its contents (@name). A folder is named so the agent looks inside.' }));
+  q.focus(); load();
+}
+document.addEventListener('mousedown', (e) => { const m = $('plusmenu'); if (m && !m.contains(e.target) && !e.target.classList.contains('plus')) closePlus(); });
+
 // A list a command offers (/model, /mode, /share…). Up and down move, space
 // marks several where that is allowed, enter chooses; a click or typing the
 // number does the same. Labels come from the server and are set as text.
@@ -1175,6 +1259,8 @@ $('connbtn').onclick = openConnectors;
 $('teambtn').onclick = openTeam;
 $('go').onclick = () => startConv($('first').value);
 $('first').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); startConv($('first').value); } });
+$('plus').onclick = (e) => openPlus(e.currentTarget, false);
+$('plus-home').onclick = (e) => openPlus(e.currentTarget, true);
 $('sendbtn').onclick = () => { if (cur && cur.busy && !$('input').value.trim()) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); else send(); };
 // slash commands: the same set the terminal client has (kaos.harness.commands)
 async function slashMenu() {

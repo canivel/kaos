@@ -83,6 +83,10 @@ coding agent" position of the v0.11 roadmap.
   same notices for vendor agents, two read-only MCP tools (`harness_team`,
   `harness_team_in_flight`; the server now has 68 tools), and a pre-registered probe
   (`benchmarks/team_memory/`) whose binding run has not been executed.
+- **A + button beside the message box** in the app, on the home screen and in a
+  conversation: find a file or folder of the project by typing and attach it, open
+  Connectors or Team, and in a conversation pick the model, the permission mode, a second
+  opinion or a budget, or see every command. Arrows, Enter and Escape work in it.
 - **Sending something no longer stops the agent.** In the app, pressing Enter while the
   agent worked stopped the turn. Now a command that only looks or changes a setting
   (`/model`, `/mode`, `/usage`…) runs beside the turn, and a message or a command that is

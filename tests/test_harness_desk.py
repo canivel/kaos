@@ -580,3 +580,21 @@ def test_a_message_sent_while_the_agent_works_waits_and_stop_drops_it(client, de
         assert conv.queue == []
         assert any("dropped" in e["data"].get("text", "") for e in conv.events
                    if e["type"] == "note")
+
+
+def test_the_plus_menu_finds_files_and_folders_of_the_project(client, repo):
+    (repo / "src" / "api").mkdir(parents=True)
+    (repo / "src" / "api" / "routes.py").write_text("x\n")
+    (repo / "src" / "main.py").write_text("y\n")
+    (repo / ".gitignore").write_text("secret.env\n")
+    (repo / "secret.env").write_text("TOKEN=1\n")
+    get = lambda q: client.get("/api/desk/files", params={"cwd": str(repo), "q": q}).json()["paths"]  # noqa: E731
+    assert get("rout") == [{"path": "src/api/routes.py", "folder": False}]
+    assert [p["path"] for p in get("src")][:2] == ["src/", "src/api/"]
+    assert get("secret") == []                              # ignored files are not offered
+    top = [p["path"] for p in get("")]
+    assert "a.txt" in top and "src/" in top
+    assert client.get("/api/desk/files", params={"cwd": "/no/such", "q": ""}).status_code == 400
+    assert TestClient(client.app).get("/api/desk/files", params={"cwd": str(repo)}).status_code == 403
+    src = (Path(__file__).parent.parent / "kaos/ui/static/desk.html").read_text(encoding="utf-8")
+    assert 'id="plus"' in src and 'id="plus-home"' in src and "innerHTML" not in src

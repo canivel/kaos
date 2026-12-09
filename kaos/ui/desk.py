@@ -810,6 +810,51 @@ async def api_pick_folder(request: Request) -> JSONResponse:
     return JSONResponse({"path": picked[0] if picked else None})
 
 
+def _project_paths(cwd: str, q: str, limit: int = 40) -> list[dict]:
+    """Files and folders of a project that match ``q``, for the composer's +
+    menu: tracked and untracked-but-not-ignored files, and the folders they
+    are in. Names only; nothing is read."""
+    import subprocess
+    root = Path(cwd).expanduser()
+    if not cwd or not root.is_dir():
+        raise ValueError("folder not found")
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "--cached", "--others", "--exclude-standard"],
+            capture_output=True, text=True, timeout=8, stdin=subprocess.DEVNULL)
+        files = out.stdout.splitlines() if out.returncode == 0 else []
+    except (OSError, subprocess.SubprocessError):
+        files = []
+    if not files:                         # not a git repository: two levels, no hidden files
+        files = sorted(p.relative_to(root).as_posix()
+                       for pat in ("*", "*/*") for p in root.glob(pat)
+                       if p.is_file() and not any(s.startswith(".") for s in p.parts[len(root.parts):]))
+    files = files[:20000]
+    folders = sorted({str(Path(f).parent.as_posix()) + "/" for f in files
+                      if "/" in f}, key=lambda d: (d.count("/"), d))
+    needle = q.strip().lower()
+
+    def rank(path: str) -> tuple:
+        name = path.rstrip("/").rsplit("/", 1)[-1].lower()
+        return (0 if name.startswith(needle) else 1 if needle in name else 2, len(path), path)
+    hits = [p for p in files + folders if needle in p.lower()] if needle else \
+        folders[:12] + [f for f in files if "/" not in f]
+    if needle:
+        hits.sort(key=rank)
+    return [{"path": p, "folder": p.endswith("/")} for p in hits[:limit]]
+
+
+async def api_files(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    try:
+        rows = await asyncio.to_thread(_project_paths, str(request.query_params.get("cwd") or ""),
+                                       str(request.query_params.get("q") or ""))
+        return JSONResponse({"paths": rows})
+    except Exception as e:  # noqa: BLE001
+        return _fail(e)
+
+
 async def api_open(request: Request) -> JSONResponse:
     if (bad := _guard(request)):
         return bad
@@ -1202,6 +1247,7 @@ def routes() -> list[Route]:
         Route("/api/desk/models", api_models, methods=["GET", "POST"]),
         Route("/api/desk/commands", api_commands),
         Route("/api/desk/pick-folder", api_pick_folder, methods=["POST"]),
+        Route("/api/desk/files", api_files),
         Route("/api/desk/learning", api_learning),
         Route("/api/desk/connectors", api_connectors, methods=["GET", "POST"]),
         Route("/api/desk/learning/entry", api_entry, methods=["POST"]),
