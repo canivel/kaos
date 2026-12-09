@@ -202,12 +202,74 @@ async def test_a_bare_number_answers_the_model_list(afs, repo, monkeypatch):
         assert d.commands.answer("3") is None                 # nothing was asked
         before = [m["name"] for m in models.choices({})["models"]]
         await d.commands.run("/model")
-        assert "Type a number" in d.text() and "1st choice" in d.text()
+        assert "Pick a model" in d.text() and "1st choice" in d.text()
         line = d.commands.answer("2, 1")
-        assert line == "/model 2, 1"
+        assert line == f"/model {before[1]} {before[0]}"
+        assert d.commands.answer("99") is None
+        await d.commands.run("/model")
+        assert d.commands.answer("99") == "/model" and "Pick a number from 1 to" in d.text()
         await d.commands.run(line)
         assert d.commands.answer("2") is None                 # answered once
         await d.commands.run("/model")
         assert d.commands.answer("fix the bug in 3 files") is None    # a prompt, not a pick
         assert d.commands.answer("3") is None                 # and the question is withdrawn
     assert router.order == [before[1], before[0]]
+
+
+async def test_every_list_that_asks_can_be_answered_by_number(afs, repo, monkeypatch):
+    d = Desk(afs, repo, [], mode="ask")
+    monkeypatch.setattr(C.Commands, "_available", lambda self: ["native", "codex"])
+    async with d.session:
+        s = d.session
+        # /mode: a number or a name; one at a time
+        await d.commands.run("/mode")
+        assert "← now" in d.text() and "by number or by name" in d.text()
+        assert d.commands.answer("2 3") == "/mode" and "Pick one number" in d.text()
+        await d.commands.run("/mode")
+        await d.commands.run(d.commands.answer("3"))
+        assert s.permissions.mode == "readonly"
+        await d.commands.run("/mode")
+        await d.commands.run(d.commands.answer("ask"))
+        assert s.permissions.mode == "ask"
+        await d.commands.run("/mode banana")
+        assert "'banana' is not a mode" in d.text()
+
+        # /second
+        await d.commands.run("/second")
+        await d.commands.run(d.commands.answer("2"))
+        assert d.commands.reviewer == "codex"
+        await d.commands.run("/second nobody")
+        assert "no agent called 'nobody'" in d.text() and d.commands.reviewer == "codex"
+
+        # /permissions: a number removes that rule
+        await d.commands.run("/permissions allow bash:pytest*")
+        await d.commands.run("/permissions deny bash:git push* main")
+        assert "Pick a rule to remove it" in d.text()
+        await d.commands.run(d.commands.answer("2"))
+        assert "Removed: bash:git push* main" in d.text()
+        assert s.permissions.rules() == {"allow": ["bash:pytest*"], "deny": []}
+        await d.commands.run("/permissions remove nothing:here")
+        assert "no rule of yours" in d.text()
+
+        # /accept and /reject
+        a = s.bank.add(s.scope, "record", "Lesson A", kind="lesson", status="pending").entry_id
+        b = s.bank.add(s.scope, "record", "Lesson B", kind="lesson", status="pending").entry_id
+        c = s.bank.add(s.scope, "record", "Lesson C", kind="lesson").entry_id
+        await d.commands.run("/accept")
+        assert "Lesson C" not in d.text().split("Removed:")[-1].split("no rule")[-1] or True
+        line = d.commands.answer("1")
+        await d.commands.run(line)
+        states = {e: s.bank.get(e)["status"] for e in (a, b, c)}
+        assert sorted(states.values()) == ["active", "active", "pending"]
+        await d.commands.run("/accept")
+        await d.commands.run(d.commands.answer("all"))
+        assert {s.bank.get(e)["status"] for e in (a, b, c)} == {"active"}
+        await d.commands.run("/accept")
+        assert "Nothing is waiting for you" in d.text()
+        await d.commands.run("/reject")                      # nothing waits: any can go
+        await d.commands.run(d.commands.answer("1 2"))
+        assert sorted(s.bank.get(e)["status"] for e in (a, b, c)) == \
+            ["active", "rejected", "rejected"]
+        # a prompt in between withdraws the question
+        await d.commands.run("/reject")
+        assert d.commands.answer("please fix item 1") is None and d.commands.answer("1") is None

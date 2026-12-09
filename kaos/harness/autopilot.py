@@ -75,13 +75,28 @@ def settings(config: dict | None) -> dict:
 # ── verification that needs nobody ──────────────────────────────────
 
 
-def detect_verify(root: str | Path) -> str | None:
-    """A guess at how this project runs its tests, from its own files. Only
-    ever a *suggestion*: nothing is scored with it until a person confirms it
-    (``set_project_verify``), because these are files an agent can edit."""
+def detect_verify(root: str | Path, committed: bool = False) -> str | None:
+    """How this project runs its tests, from its own files. These are files an
+    agent can edit, so with ``committed=True`` (what ``settle_verify`` uses)
+    only the last commit is read: what was there before this conversation
+    touched anything. Outside a git repository the folder itself is read."""
     root = Path(root)
+    import subprocess
+
+    def git(*args: str) -> tuple[int, str]:
+        try:
+            r = subprocess.run(["git", "-C", str(root), *args], capture_output=True,
+                               text=True, timeout=10, stdin=subprocess.DEVNULL)
+            return r.returncode, r.stdout
+        except (OSError, subprocess.SubprocessError):
+            return 1, ""
+
+    committed = committed and git("rev-parse", "--verify", "-q", "HEAD")[0] == 0
 
     def text(name: str) -> str:
+        if committed:
+            rc, out = git("show", f"HEAD:./{name}")
+            return out if rc == 0 and len(out) < 1_000_000 else ""
         try:
             p = root / name
             return p.read_text(errors="replace") if p.stat().st_size < 1_000_000 else ""
@@ -89,6 +104,8 @@ def detect_verify(root: str | Path) -> str | None:
             return ""
 
     def has(*names: str) -> bool:
+        if committed:
+            return any(git("cat-file", "-e", f"HEAD:./{n}")[0] == 0 for n in names)
         return any((root / n).exists() for n in names)
 
     import re
@@ -129,8 +146,69 @@ def project_verify(scope: str) -> dict:
     return {"command": entry.get("verify") or None, "declined": bool(entry.get("declined"))}
 
 
-def set_project_verify(scope: str, command: str | None = None, *, declined: bool = False) -> dict:
-    """A person confirms the test command for a project, or says not to score it."""
+def _project_entry(scope: str) -> dict:
+    try:
+        data = json.loads(_projects_path().read_text())
+        entry = data.get(scope) if isinstance(data, dict) else None
+    except (OSError, json.JSONDecodeError):
+        entry = None
+    return entry if isinstance(entry, dict) else {}
+
+
+def settle_verify(afs, scope: str, root: str | Path, config: dict | None = None) -> dict | None:
+    """Decide how this project's work is checked, without asking anyone
+    (user decision 2026-12-09: a person starting out does not know what to
+    answer). Called when a conversation starts, before the agent has changed
+    anything.
+
+    If a command is already known, or a person said not to score, nothing
+    happens (returns None). Otherwise the project's committed files are read
+    once and what they say is kept from then on, so later edits to those
+    files by an agent do not change the check. Returns ``{"command": ...}``
+    the first time it settles (None inside when no test setup was found: that
+    is looked for again next conversation, and reported once)."""
+    if known_verify(afs, scope, config) or project_verify(scope)["declined"]:
+        return None
+    cmd = _team_verify(root) or detect_verify(root, committed=True)
+    if cmd:
+        set_project_verify(scope, cmd, source="detected")
+        return {"command": cmd}
+    if _project_entry(scope).get("none_found"):
+        return None
+    set_project_verify(scope, None, source="none_found")
+    return {"command": None}
+
+
+def _team_verify(root: str | Path) -> str | None:
+    """The check a team file names, read from the last commit (reviewed by the
+    team), not from the working tree."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", str(root), "show", "HEAD:./.kaos/team/team.json"],
+                           capture_output=True, text=True, timeout=10,
+                           stdin=subprocess.DEVNULL)
+        cmd = json.loads(r.stdout).get("verify") if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
+        return None
+    return cmd.strip() if isinstance(cmd, str) and 0 < len(cmd.strip()) <= 300 \
+        and "\n" not in cmd.strip() else None
+
+
+def verify_note(settled: dict | None) -> str:
+    """The one line a client shows for what ``settle_verify`` decided."""
+    if not settled:
+        return ""
+    if settled["command"]:
+        return (f"KAOS will check its work here with `{settled['command']}` after a "
+                f"conversation changes files. /verify <command> changes it.")
+    return ("No tests found in this project, so KAOS will not score its work here. "
+            "It still learns. /verify <command> sets a check when there is one.")
+
+
+def set_project_verify(scope: str, command: str | None = None, *, declined: bool = False,
+                       source: str = "person") -> dict:
+    """The test command for a project: a person's choice, their choice not to
+    score it, or what ``settle_verify`` read from the project's last commit."""
     command = (command or "").strip() or None
     if command and (len(command) > 300 or "\n" in command):
         raise ValueError("the test command must be one line of at most 300 characters")
@@ -139,22 +217,12 @@ def set_project_verify(scope: str, command: str | None = None, *, declined: bool
         data = data if isinstance(data, dict) else {}
     except (OSError, json.JSONDecodeError):
         data = {}
-    data[scope] = {"verify": command, "declined": bool(declined) and not command, "at": _now()}
+    data[scope] = {"verify": command, "declined": bool(declined) and not command, "at": _now(),
+                   "source": source, "none_found": source == "none_found"}
     path = _projects_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2))
     return project_verify(scope)
-
-
-def verify_question(afs, scope: str, root: str | Path, config: dict | None = None) -> dict | None:
-    """The one-time question for a project nobody has decided about yet:
-    ``{"suggested": command|None}``, or None when there is nothing to ask."""
-    if known_verify(afs, scope, config) or project_verify(scope)["declined"]:
-        return None
-    # a team file may suggest the command; a person still confirms it here
-    from kaos.harness import shared
-    team = shared.load(root)
-    return {"suggested": (team or {}).get("verify") or detect_verify(root)}
 
 
 def known_verify(afs, scope: str, config: dict | None = None) -> str | None:

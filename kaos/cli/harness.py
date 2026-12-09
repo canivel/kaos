@@ -411,12 +411,9 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
                    if session.applied_entries else "") + "[/dim]")
             if learn and interactive:
                 from kaos.harness import autopilot as _ap
-                ask = _ap.verify_question(afs, session.scope, ws.root, config)
-                if ask is not None:
-                    console.print("[yellow]KAOS cannot score its work here yet.[/yellow] [dim]Run "
-                                  "the tests once with /verify "
-                                  + escape(ask["suggested"] or "<your test command>")
-                                  + " and it will use that command from then on.[/dim]")
+                settled = _ap.settle_verify(afs, session.scope, ws.root, config)
+                if settled is not None:
+                    console.print(f"[dim]{escape(_ap.verify_note(settled))}[/dim]")
         if not interactive:
             result = await session.prompt(prompt)
             if verify_cmd:

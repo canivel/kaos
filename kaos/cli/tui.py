@@ -66,6 +66,12 @@ class PromptInput(Input):
         self._cursor = len(self.history)
 
     def on_key(self, event: events.Key) -> None:
+        # a list to pick from is open and nothing is typed: the keys drive it
+        handle = getattr(self.app, "_choice_key", None)
+        if handle is not None and not self.value and handle(event.key):
+            event.stop()
+            event.prevent_default()
+            return
         if event.key == "up" and self.history:
             self._cursor = max(0, self._cursor - 1)
             self.value = self.history[self._cursor]
@@ -200,6 +206,7 @@ class ChatApp(App[dict]):
             self.session, afs, self.config, self._say, router=router,
             sandbox_agent=sandbox_agent, verify_cmd=verify_cmd,
             hooks={"exit": lambda: self.call_later(self.action_finish),
+                   "choice": self._on_choice,
                    "mode_changed": lambda m: self._render_status(),
                    "changed": self._refresh_panels, "model_changed": self._render_status,
                    "renamed": lambda n: self._render_top()})
@@ -209,6 +216,7 @@ class ChatApp(App[dict]):
         self._model = ""
         self._side_open = side
         self._busy = False
+        self._choice: dict | None = None      # a list a command offered (see _on_choice)
         self._started = False
         self._assistant: Markdown | None = None
         self._assistant_text = ""
@@ -295,15 +303,12 @@ class ChatApp(App[dict]):
         if s.learning and not s._resumed:
             try:
                 from kaos.harness import autopilot
-                ask = autopilot.verify_question(self.afs, s.scope, s.workspace.root,
-                                                getattr(self, "config", None))
+                settled = autopilot.settle_verify(self.afs, s.scope, s.workspace.root,
+                                                  getattr(self, "config", None))
             except Exception:  # noqa: BLE001
-                ask = None
-            if ask is not None:
-                banner += ("\n[yellow]KAOS cannot score its work here yet.[/yellow] [dim]Run the "
-                           "tests once with /verify "
-                           + escape(ask["suggested"] or "<your test command>")
-                           + " and it will use that command from then on.[/dim]")
+                settled = None
+            if settled is not None:
+                banner += f"\n[dim]{escape(autopilot.verify_note(settled))}[/dim]"
         banner += ("\n[dim]Type a task. / for commands · @ to attach a file · shift+tab changes "
                    "the permission mode.[/dim]")
         self._note(banner)
@@ -340,6 +345,60 @@ class ChatApp(App[dict]):
 
     def _note(self, markup: str) -> None:
         self._mount(Static(markup, classes="note"))
+
+    # ── a list to pick from ──────────────────────────────────────────
+
+    def _on_choice(self, d: dict) -> None:
+        """A command offers a list (/model, /mode, /share…): up and down move,
+        space marks several where allowed, enter chooses, a number works too."""
+        self._end_choice()
+        self._close_assistant()
+        self._choice = {"d": d, "idx": 0, "picked": [], "widget": Static("", classes="note")}
+        self._mount(self._choice["widget"])
+        self._paint_choice()
+
+    def _paint_choice(self, live: bool = True) -> None:
+        c = self._choice
+        if c is None:
+            return
+        d = c["d"]
+        lines = [f"[b]{escape(d['title'])}[/b]"] if d.get("title") else []
+        for i, o in enumerate(d["options"]):
+            at = c["picked"].index(i) + 1 if i in c["picked"] else 0
+            mark = (f"[{at}] " if at else "[ ] ") if d.get("multi") else ""
+            row = f"{i + 1:>2}  {escape(mark)}{escape(o['label'])}"
+            lines.append(f"[b green]› {row}[/b green]" if live and i == c["idx"]
+                         else f"  {row}" if live else f"[dim]  {row}[/dim]")
+        if live:
+            lines.append(f"[dim]{escape(d.get('hint') or '')}  ↑ ↓ move · "
+                         + ("space marks · " if d.get("multi") else "")
+                         + "enter chooses · or type the number[/dim]")
+        c["widget"].update("\n".join(lines))
+
+    def _end_choice(self) -> None:
+        if getattr(self, "_choice", None) is not None:
+            self._paint_choice(live=False)
+        self._choice = None
+
+    def _choice_key(self, key: str) -> bool:
+        c = getattr(self, "_choice", None)
+        if c is None or self._busy:
+            return False
+        n = len(c["d"]["options"])
+        if key == "down":
+            c["idx"] = (c["idx"] + 1) % n
+        elif key == "up":
+            c["idx"] = (c["idx"] - 1) % n
+        elif key == "space" and c["d"].get("multi"):
+            i = c["idx"]
+            c["picked"].remove(i) if i in c["picked"] else c["picked"].append(i)
+        elif key == "escape":
+            self._end_choice()
+            return True
+        else:
+            return False
+        self._paint_choice()
+        return True
 
     def _render_top(self) -> None:
         ws = self.workspace
@@ -670,6 +729,11 @@ class ChatApp(App[dict]):
         text = event.value.strip()
         prompt = self.query_one("#prompt", PromptInput)
         menu = self.query_one("#slash", OptionList)
+        choice = getattr(self, "_choice", None)
+        if choice is not None and not self._busy:
+            if not text:                         # enter on the list: what is marked, else the row
+                text = " ".join(str(i + 1) for i in (choice["picked"] or [choice["idx"]]))
+            self._end_choice()
         if menu.has_class("open") and text:
             last = text.rsplit(" ", 1)[-1]
             if text.startswith("/") and " " not in text:

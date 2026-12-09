@@ -605,23 +605,24 @@ tab and in `kaos lessons`, and any of it can be overruled.
 ### How work is scored
 
 Everything in the loop rests on one signal: did the project's tests pass after
-a conversation changed files. KAOS needs the test command for that, and takes
-it only from a person:
+a conversation changed files. KAOS needs the test command for that. You are
+never asked for it. It comes from, in order:
 
 1. `harness.verify` in `kaos.yaml`, else
-2. the command you confirmed for the project, else
-3. the last one you ran there yourself (`/verify`, or "run tests" in the app).
+2. the command you set for the project (`/verify <command>`, or "run tests" in
+   the app), else
+3. what KAOS read from the project itself.
 
-The first time you work in a project with none of these, the app shows one
-card: its guess from the project's files (`make test`, `npm test`,
-`uv run python -m pytest -q`, `cargo test`, `go test ./...`), which you can
-accept, replace, or decline. It is asked once per project and stored in
-`~/.kaos/projects.json`. A guess alone never scores anything, because it comes
-from files an agent can edit. In the terminal clients the same guess is shown
-as a hint to run `/verify <command>` once.
+For the third, KAOS looks once, when the first conversation in a project
+starts, at the project's **last commit** (`make test`, `npm test`,
+`uv run python -m pytest -q`, `cargo test`, `go test ./...`, or the command a
+team file names). It says what it will use in one line and keeps that answer
+in `~/.kaos/projects.json`. It reads the last commit and not the folder,
+because the folder is what an agent may have just edited; and once settled it
+does not look again, so an agent cannot change how its own work is judged.
 
-If you decline, the project is not scored and nothing learned there can be
-tested, kept on evidence, or retired.
+A project with no tests is told so once. KAOS still learns there; it just
+cannot score what it learned. `/verify <command>` sets a check at any time.
 
 ### Procedures: successful work becomes a skill
 

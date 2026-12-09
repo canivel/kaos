@@ -1,4 +1,5 @@
 """KAOS Desk: the desktop app's backend, driven over HTTP with a scripted agent."""
+from pathlib import Path
 import json
 import os
 import subprocess
@@ -130,7 +131,7 @@ def test_conversation_permission_changes_and_automatic_learning(client, desk, re
                 json={"id": ask["id"], "decision": "allow"})
     snap = wait(client, cid, idle)
     types = [e["type"] for e in snap["events"]]
-    assert types[:3] == ["info", "verify_ask", "user"] and "text" in types
+    assert types[:3] == ["info", "note", "user"] and "text" in types
     assert "tool_call" in types
     assert (repo / "a.txt").read_text() == "two\n"
     assert "".join(e["data"]["text"] for e in snap["events"]
@@ -247,43 +248,46 @@ def test_kaos_agent_is_first_and_available_when_a_model_is_found(client, desk, m
     assert client.get("/api/desk/state").json()["prefs"]["model"] == "claude:claude-opus-5-5"
 
 
-def test_the_app_asks_once_how_to_score_a_project(client, desk, repo):
+def test_the_app_settles_how_to_score_a_project_without_asking(client, desk, repo):
+    import subprocess
+
     from kaos.harness import autopilot
     (repo / "pytest.ini").write_text("[pytest]\n")
+    subprocess.run("git add -A && git -c user.name=t -c user.email=t@t commit -qm tests",
+                   shell=True, cwd=repo, check=True)
     client.post("/api/desk/prefs", json={"agent": "fake", "mode": "auto"})
     cid = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "hi"}).json()["id"]
     snap = wait(client, cid, idle)
-    ask = next(e for e in snap["events"] if e["type"] == "verify_ask")["data"]
-    assert ask == {"suggested": "python -m pytest -q"}
-    assert snap["info"]["verify"] is None                       # a guess scores nothing
-    url = f"/api/desk/conversations/{cid}/scoring"
-    assert client.post(url, json={}).status_code == 400
-    assert client.post(url, json={"command": PASS}).json()["verify"] == PASS
+    assert not any(e["type"] == "verify_ask" for e in snap["events"])
+    notes = [e["data"]["text"] for e in snap["events"] if e["type"] == "note"]
+    assert any("check its work here with `python -m pytest -q`" in n for n in notes)
+    assert snap["info"]["verify"] == "python -m pytest -q"
     scope = desk.conversations[cid].session.scope
-    assert autopilot.known_verify(desk.afs, scope) == PASS
-    # finishing now scores the conversation with nobody running anything
+    assert autopilot.known_verify(desk.afs, scope) == "python -m pytest -q"
+    # a person can still set their own, and the next conversation says nothing
+    url = f"/api/desk/conversations/{cid}/scoring"
+    assert client.post(url, json={"command": PASS}).json()["verify"] == PASS
     done = client.post(f"/api/desk/conversations/{cid}/finish", json={}).json()
     assert done["outcome"] == "pass"
-    # the next conversation in the project is not asked again
     cid2 = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "x"}).json()["id"]
     snap = wait(client, cid2, idle)
-    assert not any(e["type"] == "verify_ask" for e in snap["events"])
+    assert not any("check its work" in e["data"].get("text", "") for e in snap["events"]
+                   if e["type"] == "note")
     assert snap["info"]["verify"] == PASS
-    L = client.get("/api/desk/learning", params={"cwd": str(repo)}).json()
-    assert L["procedures"] == [] and L["verify"] == PASS
 
 
-def test_declining_to_score_is_remembered(client, desk, repo):
+def test_a_project_without_tests_is_told_once_and_never_asked(client, desk, repo):
     client.post("/api/desk/prefs", json={"agent": "fake", "mode": "auto"})
     cid = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "hi"}).json()["id"]
     snap = wait(client, cid, idle)
-    assert next(e for e in snap["events"] if e["type"] == "verify_ask")["data"] \
-        == {"suggested": None}
-    client.post(f"/api/desk/conversations/{cid}/scoring", json={"decline": True})
+    assert not any(e["type"] == "verify_ask" for e in snap["events"])
+    assert any("No tests found" in e["data"].get("text", "") for e in snap["events"]
+               if e["type"] == "note")
     client.post(f"/api/desk/conversations/{cid}/finish", json={})
     cid2 = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "x"}).json()["id"]
     snap = wait(client, cid2, idle)
-    assert not any(e["type"] == "verify_ask" for e in snap["events"])
+    assert not any("No tests found" in e["data"].get("text", "") for e in snap["events"]
+                   if e["type"] == "note")
 
 
 def test_quitting_with_a_conversation_open_on_screen_does_not_hang(desk, repo):
@@ -525,3 +529,17 @@ def test_budget_setting_reaches_new_conversations_and_bad_amounts_are_refused(
     assert client.post("/api/desk/prefs", json={"budget": "off"}).json()["budget"] == ""
     page = client.get("/desk").text
     assert "Budget per conversation" in page and "case 'budget'" in page
+
+
+def test_a_list_reaches_the_page_as_a_choice_and_a_number_answers_it(client, desk, repo):
+    client.post("/api/desk/prefs", json={"agent": "fake", "mode": "ask"})
+    cid = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "/mode"}).json()["id"]
+    snap = wait(client, cid, idle)
+    choice = next(e for e in snap["events"] if e["type"] == "choice")["data"]
+    assert [o["label"].split()[0] for o in choice["options"]] == ["ask", "auto", "readonly", "plan"]
+    assert choice["multi"] is False and "ask" in choice["words"]
+    client.post(f"/api/desk/conversations/{cid}/prompt", json={"text": "3"})
+    wait(client, cid, idle)
+    assert desk.conversations[cid].session.permissions.mode == "readonly"
+    src = (Path(__file__).parent.parent / "kaos/ui/static/desk.html").read_text(encoding="utf-8")
+    assert "drawChoice" in src and "innerHTML" not in src

@@ -83,6 +83,14 @@ coding agent" position of the v0.11 roadmap.
   same notices for vendor agents, two read-only MCP tools (`harness_team`,
   `harness_team_in_flight`; the server now has 68 tools), and a pre-registered probe
   (`benchmarks/team_memory/`) whose binding run has not been executed.
+- **Lists you can pick from.** Every command that shows a list (`/model`, `/mode`, `/share`,
+  `/accept`, `/reject`, `/second`, `/permissions`, `/pickup`) is answered by typing the
+  number; in the app and the terminal client up/down and enter work too, with space to mark
+  several. `/accept` and `/reject` with nothing after them now show what there is to choose.
+- **No more "how should KAOS check its work" question.** KAOS reads the project's last
+  commit once, uses the test command it finds, and says so in one line; with no tests it
+  says that once and carries on. `/verify <command>` still sets your own.
+- **Fix:** "Skip setup" in the app left no agent chosen, so the first message failed.
 - **Installers** (`packaging/`). One program per system with Python and every dependency
   inside: a `.dmg` for macOS, a Setup `.exe` for Windows, one executable file for Linux.
   `kaos doctor fix`, and a "Before you start" card in the app, check for Git and an agent to

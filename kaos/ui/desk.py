@@ -362,14 +362,17 @@ class Desk:
             lambda text, style="": conv.emit("note", {"text": text, "style": style}),
             router=getattr(session.backend, "router", None),
             hooks={"exit": lambda: self._later(self.finish(conv)),
+                   # a list to pick from: the page draws it (arrows, enter, a click)
+                   "choice": lambda d: conv.emit("choice", d),
                    "new": lambda: conv.emit("note", {
                        "text": "Use “New conversation” in the sidebar to start a fresh one."})})
         conv.verify_cmd = autopilot.known_verify(self.afs, session.scope, self.config)
         if session.learning and not resume:
-            # once per project: how should KAOS score its own work here?
-            ask = autopilot.verify_question(self.afs, session.scope, ws.root, self.config)
-            if ask is not None:
-                conv.emit("verify_ask", ask)
+            # decided without asking, once per project (autopilot.settle_verify)
+            settled = autopilot.settle_verify(self.afs, session.scope, ws.root, self.config)
+            if settled is not None:
+                conv.verify_cmd = settled["command"] or conv.verify_cmd
+                conv.emit("note", {"text": autopilot.verify_note(settled), "style": "dim"})
         if session.transcript:
             conv.title = session.transcript[0].get("text", "")[:80]
             for m in session.transcript:

@@ -397,20 +397,39 @@ def test_test_command_is_guessed_from_the_project(tmp_path):
     assert autopilot.detect_verify(project(**{"package.json": "not json"})) is None
 
 
-def test_a_guess_scores_nothing_until_a_person_confirms_it(afs, repo):
+def test_the_check_is_settled_without_asking_from_the_last_commit(afs, repo):
+    import subprocess
+    git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True,  # noqa: E731
+                                    capture_output=True)
+    # nothing committed says how to test: reported once, looked for again later
+    first = autopilot.settle_verify(afs, "r", repo)
+    assert first == {"command": None} and "No tests found" in autopilot.verify_note(first)
+    assert autopilot.settle_verify(afs, "r", repo) is None
+    assert autopilot.known_verify(afs, "r") is None
+    # an uncommitted file (what an agent could have just written) does not count
     (repo / "pytest.ini").write_text("[pytest]\n")
-    assert autopilot.known_verify(afs, "r") is None                     # a guess is not known
-    assert autopilot.verify_question(afs, "r", repo) == {"suggested": "python -m pytest -q"}
+    assert autopilot.settle_verify(afs, "r", repo) is None
+    git("add", "-A")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "tests")
+    settled = autopilot.settle_verify(afs, "r", repo)
+    assert settled == {"command": "python -m pytest -q"}
+    assert "`python -m pytest -q`" in autopilot.verify_note(settled)
+    assert autopilot.known_verify(afs, "r") == "python -m pytest -q"
+    # settled: a later change to the project's files does not move the check
+    (repo / "Makefile").write_text("test:\n\ttrue\n")
+    git("add", "-A")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "makefile")
+    assert autopilot.settle_verify(afs, "r", repo) is None
+    assert autopilot.known_verify(afs, "r") == "python -m pytest -q"
+    # a person's own choice replaces it, and "do not score" is respected
     assert autopilot.set_project_verify("r", "  make check ")["command"] == "make check"
     assert autopilot.known_verify(afs, "r") == "make check"
-    assert autopilot.verify_question(afs, "r", repo) is None            # asked once
     assert autopilot.known_verify(afs, "other") is None                 # per project
     assert autopilot.known_verify(afs, "r", {"harness": {"verify": "cfg"}}) == "cfg"
-    # declining is remembered too, and silences the question
     assert autopilot.set_project_verify("r", declined=True) == {"command": None,
                                                                 "declined": True}
+    assert autopilot.settle_verify(afs, "r", repo) is None
     assert autopilot.known_verify(afs, "r") is None
-    assert autopilot.verify_question(afs, "r", repo) is None
     with pytest.raises(ValueError):
         autopilot.set_project_verify("r", "a\nb")
 

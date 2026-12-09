@@ -228,3 +228,36 @@ async def test_shared_commands_queueing_and_file_completion(env):
         assert app.session.turns == 2 and app._queue == []
         users = [t for k, t in texts(app) if k == "user"]
         assert users[-1].endswith("and then this")
+
+
+async def test_a_list_is_picked_with_arrows_and_enter_or_a_number(env):
+    afs, ws, repo = env
+    app = ChatApp(afs, ws, backend(FAKE_ACTIONS=[{"say": "ok"}]), mode="ask")
+    async with app.run_test(size=(120, 40)) as pilot:
+        await settle(pilot, app)
+        await pilot.click("#prompt")
+        await type_text(pilot, "/mode")
+        await pilot.press("enter")
+        await pilot.pause(0.2)
+        assert app._choice is not None
+        shown = str(app._choice["widget"].render())
+        assert "› " in shown and "enter chooses" in shown and "← now" in shown
+        await pilot.press("down")
+        await pilot.press("down")
+        await pilot.press("up")                    # on the second row: auto
+        await pilot.press("enter")
+        await pilot.pause(0.2)
+        assert app.session.permissions.mode == "auto" and app._choice is None
+        # typing the number works as well, and escape closes a list
+        await type_text(pilot, "/mode")
+        await pilot.press("enter")
+        await pilot.pause(0.2)
+        await type_text(pilot, "3")
+        await pilot.press("enter")
+        await pilot.pause(0.2)
+        assert app.session.permissions.mode == "readonly"
+        await type_text(pilot, "/mode")
+        await pilot.press("enter")
+        await pilot.pause(0.2)
+        await pilot.press("escape")
+        assert app._choice is None and app.session.permissions.mode == "readonly"

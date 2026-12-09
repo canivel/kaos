@@ -543,7 +543,7 @@ function wizard(step, draft, isSettings) {
   const close = async (save) => {
     if (save) await api('budget', { depth: draft.depth, tuning: draft.tuning });
     if (save && draft.agent === 'native' && draft.order && draft.order.length) { try { await api('models', { order: draft.order }); draft.model = null; } catch (e) { alert(e.message); return; } }
-    try { await api('prefs', save ? { ...draft, onboarded: true } : { onboarded: true }); } catch (e) { alert(e.message); return; }
+    try { await api('prefs', save ? { ...draft, onboarded: true } : { onboarded: true, ...(draft.agent ? { agent: draft.agent } : {}) }); } catch (e) { alert(e.message); return; }
     o.classList.add('hidden'); await refresh(); $('first').focus(); };
   // every choice is a row of pills; the chosen one's explanation sits under the row
   const pills = (opts, value, on) => { const cur = opts.find(o => o[0] === value); return el('div', {}, el('div', { class: 'pills' }, opts.map(([v, t]) => el('button', { class: 'pickm' + (v === value ? ' on' : ''), text: t, onclick: () => { on(v); go(step); } }))), el('div', { class: 'picknote', text: (cur && cur[2]) || '' })); };
@@ -687,7 +687,7 @@ function bump() { if (cur.work) $('stream').append(cur.work); }
 function handle(ev) {
   const d = ev.data || {};
   switch (ev.type) {
-    case 'user': add(userMsg(d.text)); cur.text = null; break;
+    case 'user': closeChoice(); add(userMsg(d.text)); cur.text = null; break;
     case 'history':
       if (d.role === 'user') add(userMsg(d.text));
       else if (d.text) add(el('div', { class: 'msg' }, md(d.text)));
@@ -779,6 +779,7 @@ function handle(ev) {
       if (items.length) add(el('div', { class: 'cardx learn' }, el('h4', { text: d.mode === 'review' ? 'KAOS proposes to remember' : 'KAOS learned from this conversation' }), el('ul', {}, items)));
       if (tab === 'learning' && !cur.replay) renderPane();
       break; }
+    case 'choice': drawChoice(d); break;
     case 'error': add(el('div', { class: 'note err', text: d.message })); break;
     case 'note': add(el('div', { class: 'note pre' + (d.style ? ' ' + (d.style === 'diff' ? '' : d.style) : ''), text: d.text })); break;
     case 'idle': case 'closed': if (cur.replay) break; setInfo(d.info); renderPane(); refresh(); break;
@@ -813,10 +814,65 @@ async function startConv(text) {
   catch (e) { $('home-err').textContent = e.message; }
   finally { $('go').disabled = false; }
 }
+// A list a command offers (/model, /mode, /share…). Up and down move, space
+// marks several where that is allowed, enter chooses; a click or typing the
+// number does the same. Labels come from the server and are set as text.
+function drawChoice(d) {
+  closeChoice();
+  const P = { d, idx: 0, picked: [], rows: [] };
+  const box = el('div', { class: 'cardx' }, d.title ? el('h4', { text: d.title }) : null);
+  (d.options || []).forEach((o, i) => {
+    const row = el('button', { class: 'conv', style: 'font:12.5px/1.5 var(--mono);white-space:pre-wrap',
+      onclick: () => { if (cur.choice !== P) return; if (d.multi) { toggleChoice(i); $('input').focus(); } else pickChoice([i]); } });
+    P.rows.push(row); box.append(row);
+  });
+  P.hint = el('div', { class: 'who', style: 'margin-top:8px', text: (d.hint || '') + '  ↑ ↓ move · ' + (d.multi ? 'space marks · ' : '') + 'enter chooses · or type the number' });
+  box.append(P.hint);
+  P.node = add(box);
+  // also when loaded from history: it stays open until the person sends something
+  cur.choice = P; paintChoice(P, true); $('input').focus();
+}
+function paintChoice(P, live) {
+  P.rows.forEach((row, i) => {
+    const at = P.picked.indexOf(i);
+    row.classList.toggle('on', live && i === P.idx);
+    row.textContent = (live && i === P.idx ? '› ' : '  ') + String(i + 1).padStart(2) + '  ' + (P.d.multi ? (at >= 0 ? '[' + (at + 1) + '] ' : '[ ] ') : '') + P.d.options[i].label;
+    row.disabled = !live;
+  });
+}
+function toggleChoice(i) {
+  const P = cur.choice, at = P.picked.indexOf(i);
+  if (at >= 0) P.picked.splice(at, 1); else P.picked.push(i);
+  P.idx = i; paintChoice(P, true);
+}
+function closeChoice() {
+  if (!cur || !cur.choice) return;
+  const P = cur.choice; cur.choice = null; paintChoice(P, false); P.hint.remove();
+}
+function pickChoice(list) {
+  $('input').value = list.map(i => i + 1).join(' ');
+  send();
+}
+function choiceKey(e) {
+  const P = cur && cur.choice;
+  if (!P || cur.busy || $('input').value !== '') return false;
+  const n = P.rows.length;
+  if (e.key === 'ArrowDown') P.idx = (P.idx + 1) % n;
+  else if (e.key === 'ArrowUp') P.idx = (P.idx + n - 1) % n;
+  else if (e.key === ' ' && P.d.multi) { toggleChoice(P.idx); e.preventDefault(); return true; }
+  else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); pickChoice(P.picked.length ? P.picked : [P.idx]); return true; }
+  else if (e.key === 'Escape') { e.stopPropagation(); closeChoice(); return true; }
+  else return false;
+  e.preventDefault(); paintChoice(P, true);
+  P.rows[P.idx].scrollIntoView({ block: 'nearest' });
+  return true;
+}
+
 async function send() {
   if (!cur) return;
   if (cur.busy) { api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); return; }
   const text = $('input').value.trim(); if (!text) return;
+  closeChoice();
   $('input').value = ''; grow($('input'));
   try {
     if (!cur.info.live) { const info = await api('conversations', { resume: cur.id, cwd: cur.info.cwd, text }); await openConv(info.id); }
@@ -1133,6 +1189,7 @@ async function slashMenu() {
 $('input').addEventListener('input', slashMenu);
 $('input').addEventListener('keydown', (e) => {
   const box = $('slashmenu'), open = !box.classList.contains('hidden');
+  if (!open && choiceKey(e)) return;
   if (open && e.key === 'Tab') { e.preventDefault(); box.querySelector('button.on').click(); return; }
   if (open && e.key === 'Escape') { e.stopPropagation(); box.classList.add('hidden'); return; }
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); box.classList.add('hidden'); send(); } });

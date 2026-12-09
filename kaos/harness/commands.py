@@ -316,11 +316,41 @@ class Commands:
         just the number. Returns the full command for such a line, else None.
         Anything else typed first withdraws the question. Clients call this
         on every line a person sends, before deciding it is a prompt."""
-        pending, self._pending = getattr(self, "_pending", ""), ""
-        text = line.strip()
-        if pending and text and all(t.isdigit() for t in text.replace(",", " ").split()):
-            return f"{pending} {text}"
-        return None
+        pending, self._pending = getattr(self, "_pending", None), None
+        toks = line.strip().replace(",", " ").split()
+        if not pending or not toks:
+            return None
+        prefix, values, words, multi = pending
+        if len(toks) == 1 and toks[0].lower() in words:
+            return f"{prefix} {toks[0].lower()}"
+        if not all(t.isdigit() for t in toks):
+            return None                          # an ordinary prompt: the question lapses
+        picks = [int(t) for t in toks]
+        if not all(1 <= n <= len(values) for n in picks) or (len(picks) > 1 and not multi):
+            self.say(f"Pick {'a' if multi else 'one'} number from 1 to {len(values)}.", "warn")
+            return prefix                        # show the list again
+        return prefix + " " + " ".join(values[n - 1] for n in picks)
+
+    def _choose(self, prefix: str, rows: list[tuple], hint: str, *,
+                words: tuple[str, ...] = (), multi: bool = False, title: str = "") -> None:
+        """Offer a list to pick from. ``rows`` are ``(value, label)`` or
+        ``(value, label, style)``. The person answers with the number (several
+        when ``multi``) or one of ``words``, and ``prefix`` runs with the
+        chosen values. A client that registered the ``choice`` hook draws the
+        list itself, so up/down and enter work; any other client gets a
+        numbered list as text. Typing the number works in both."""
+        rows = [(r[0], r[1], r[2] if len(r) > 2 else "") for r in rows]
+        self._pending = (prefix, [str(r[0]) for r in rows], tuple(words), multi)
+        hook = self.hooks.get("choice")
+        if hook is not None:
+            hook({"title": title, "hint": hint, "multi": multi, "words": list(words),
+                  "options": [{"label": label, "style": style} for _, label, style in rows]})
+            return
+        if title:
+            self.say(title, "title")
+        for i, (_, label, style) in enumerate(rows, 1):
+            self.say(f"  {i:>2}  {label}", style)
+        self.say(hint, "dim")
 
     async def run(self, line: str) -> bool:
         """Run a slash command. False when the line is not one of ours (a
@@ -597,17 +627,20 @@ class Commands:
             return
         current = self.session.usage_total.get("model")
         ordinal = {1: "1st choice", 2: "2nd choice", 3: "3rd choice"}
-        for i, m in enumerate(rows, 1):
+        listing = []
+        for m in rows:
             pos = ("  · " + ordinal.get(m["position"], f"{m['position']}th choice")) \
                 if m["position"] else ""
             mark = "  ← answering now" if m["name"] == current else ""
-            self.say(f"  {i:>2}  {m['label']:<18} {m['source']}{pos}{mark}",
-                     "ok" if m["position"] == 1 else "")
+            listing.append((m["name"], f"{m['label']:<18} {m['source']}{pos}{mark}",
+                            "ok" if m["position"] == 1 else ""))
         if data["editable"]:
-            self.say("Type a number to use that model, or several in the order you want "
-                     "(for example: 3 1). The next one takes over when one hits a limit.",
-                     "dim")
-            self._pending = "/model"        # a bare "3" or "3 1" answers this list
+            self._choose("/model", listing,
+                         "Pick a model, or several in the order you want (for example: "
+                         "3 1). The next one takes over when one hits a limit.", multi=True)
+        else:
+            for i, (_, label, style) in enumerate(listing, 1):
+                self.say(f"  {i:>2}  {label}", style)
 
     async def _agents(self, arg: str) -> None:
         from kaos.harness.acp import detect_agents
@@ -659,8 +692,16 @@ class Commands:
                       "readonly": "readonly: the agent can look, not change",
                       "plan": "plan: the agent looks and proposes; /go to build"}[arg], "ok")
         else:
-            self.say(f"mode is {self.session.permissions.mode} · "
-                     "usage: /mode ask|auto|readonly|plan", "dim")
+            if arg:
+                self.say(f"'{arg}' is not a mode.", "warn")
+            now = self.session.permissions.mode
+            about = {"ask": "you approve each change and command",
+                     "auto": "the agent acts without asking",
+                     "readonly": "the agent can look, not change",
+                     "plan": "the agent looks and proposes; /go to build"}
+            self._choose("/mode", [(m, f"{m:<9} {about[m]}" + ("  ← now" if m == now else ""),
+                                    "ok" if m == now else "") for m in _perms.MODES],
+                         "Pick one, by number or by name.", words=tuple(_perms.MODES))
 
     async def _permissions(self, arg: str) -> None:
         perms = self.session.permissions
@@ -671,21 +712,33 @@ class Commands:
             perms.store.add(perms.scope, word, rule)
             self.say(f"Saved for this project: {word} {rule}", "ok")
         elif word in ("remove", "rm", "delete") and rule:
-            perms.store.remove(perms.scope, rule)
-            perms._session_rules = [r for r in perms._session_rules if r != rule]
-            self.say(f"Removed: {rule}", "ok")
-        elif arg:
+            have = perms.rules()
+            if rule not in have["allow"] + have["deny"] or rule in getattr(perms, "extra_deny", []):
+                self.say(f"There is no rule of yours '{rule}'.", "warn")
+            else:
+                perms.store.remove(perms.scope, rule)
+                perms._session_rules = [r for r in perms._session_rules if r != rule]
+                self.say(f"Removed: {rule}", "ok")
+        elif arg and word not in ("remove", "rm", "delete"):
             self.say("usage: /permissions allow bash:npm test*  ·  deny bash:git push*  ·  "
-                     "remove <rule>", "dim")
+                     "remove", "dim")
             return
         rules = perms.rules()
         self.say(f"mode: {perms.mode}", "")
+        fixed = set(getattr(perms, "extra_deny", []))      # from the team file: not yours to remove
+        mine = [(r, f"{effect:<6} {r}", "ok" if effect == "allow" else "warn")
+                for effect in ("allow", "deny") for r in rules[effect] if r not in fixed]
         for effect in ("allow", "deny"):
             for r in rules[effect]:
-                self.say(f"  {effect:<6} {r}", "ok" if effect == "allow" else "warn")
+                if r in fixed:
+                    self.say(f"      {effect:<6} {r}  (from the team file)", "dim")
         if not rules["allow"] and not rules["deny"]:
             self.say("No saved rules for this project. Answer “always” when asked, or add "
                      "one: /permissions allow bash:pytest*", "dim")
+        elif mine:
+            self._choose("/permissions remove", mine,
+                         "Pick a rule to remove it. Add one with /permissions allow <rule> "
+                         "or deny <rule>.")
 
     async def _undo(self, arg: str) -> None:
         self.say("Rolled the project back to before the last turn."
@@ -869,10 +922,9 @@ class Commands:
             self.say("Everything KAOS learned here is already shared with the team.", "dim")
             return
         if not arg:
-            self.say("Not shared yet:", "title")
-            for e in mine[:30]:
-                self.say(f"  {e['entry_id'][-6:]} {e['text'][:150]}", "")
-            self.say("/share all, or /share <id>", "dim")
+            self._choose("/share", [(e["entry_id"], e["text"][:150]) for e in mine[:30]],
+                         "Pick what to share: one or several, or type all.",
+                         words=("all",), multi=True, title="Not shared yet:")
             return
         res = shared.share(s.bank, s.scope, root, None if arg.strip() == "all" else arg.split())
         for e, why in res["refused"]:
@@ -957,7 +1009,16 @@ class Commands:
             self.say("There is no handoff note on this branch. Someone writes one with "
                      "/handoff; check out their branch (or git_pull) and try again.", "warn")
             return
-        await self._turn(PICKUP_PROMPT.format(path=str(notes[-1].relative_to(root))))
+        rels = [str(n.relative_to(root)) for n in reversed(notes)]      # newest first
+        if arg and arg.strip() not in rels:
+            self.say("That is not one of the handoff notes here.", "warn")
+            arg = ""
+        if not arg and len(rels) > 1:
+            self._choose("/pickup", [(r, r.rsplit("/", 1)[-1] + ("  (newest)" if i == 0 else ""))
+                                     for i, r in enumerate(rels[:20])],
+                         "Pick the note to continue from.")
+            return
+        await self._turn(PICKUP_PROMPT.format(path=arg.strip() or rels[0]))
 
     async def _tasks(self, arg: str) -> None:
         listing = getattr(self.session.workspace, "background", None)
@@ -981,9 +1042,17 @@ class Commands:
     # ── team ─────────────────────────────────────────────────────────
 
     async def _second(self, arg: str) -> None:
-        if not arg:
-            self.say("usage: /second <agent>   agents here: "
-                     + ", ".join(self._available()), "dim")
+        names = list(self._available())
+        if not arg or arg.split()[0] not in names:
+            if arg:
+                self.say(f"There is no agent called '{arg.split()[0]}' here.", "warn")
+            if not names:
+                self.say("No other agent is set up on this computer. `kaos up` shows what "
+                         "is missing.", "dim")
+                return
+            self._choose("/second", [(n, n) for n in names],
+                         "Pick the agent that reviews the next change.",
+                         words=tuple(n.lower() for n in names))
             return
         self.reviewer = arg.split()[0]
         self.say(f"The next prompt gets a second opinion from {self.reviewer}.", "ok")
@@ -1087,8 +1156,13 @@ class Commands:
             return
         for e in entries[:30]:
             used = f"  used {e['uses']}× won {e['wins']}×" if e["uses"] else ""
-            self.say(f"  {e['entry_id'][-6:]} {e['layer']:<8} {e['text'][:150]}{used}",
+            wait = "  (waiting for you)" if e["status"] == "pending" else ""
+            self.say(f"  {e['entry_id'][-6:]} {e['layer']:<8} {e['text'][:150]}{used}{wait}",
                      "warn" if e["status"] == "pending" else "")
+        if any(e["status"] == "pending" for e in entries):
+            self.say("/accept or /reject lets you choose among the ones waiting.", "dim")
+        else:
+            self.say("/reject lets you remove one.", "dim")
 
     async def _dream(self, arg: str) -> None:
         from kaos.harness.plasticity import dream_proposals
@@ -1106,10 +1180,30 @@ class Commands:
     def _decide_entries(self, arg: str, status: str) -> None:
         s = self.session
         pool = s.bank.entries(s.scope, status=("pending", "active"), limit=2000)
+        verb = "accept" if status == "active" else "reject"
+        if not arg:
+            # accepting is about what waits; rejecting may also remove one in use
+            choose = [e for e in pool if e["status"] == "pending"] or \
+                ([] if status == "active" else pool)
+            choose = choose[:30]
+            if not choose:
+                self.say("Nothing is waiting for you." if status == "active"
+                         else "Nothing learned yet for this project.", "dim")
+                return
+            waiting = any(e["status"] == "pending" for e in choose)
+            self._choose(
+                "/" + verb,
+                [(e["entry_id"], e["text"][:150]
+                  + ("  (waiting)" if e["status"] == "pending" else "")) for e in choose],
+                f"Pick what to {verb}: one or several"
+                + (", or type all (everything waiting)." if waiting else "."),
+                words=("all",) if waiting else (), multi=True)
+            return
+        ids = [a.upper() for a in arg.split()]
         targets = [e for e in pool if e["status"] == "pending"] if arg == "all" else \
-            [e for e in pool if arg and e["entry_id"].endswith(arg.upper())]
+            [e for e in pool if any(e["entry_id"].endswith(i) for i in ids)]
         if not targets:
-            self.say("No matching entry. /lessons lists the ids.", "dim")
+            self.say(f"No matching entry. /{verb} lists them.", "dim")
             return
         for e in targets:
             s.bank.set_status(s.scope, e["entry_id"], status, s.agent_id)
