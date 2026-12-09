@@ -178,6 +178,18 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
 .conn .row { display: flex; gap: 6px; flex-wrap: wrap; }
 .conn .row .btn, .connform .btn { font: 11.5px var(--mono); padding: 5px 9px; }
 .conn .res { font: 12px/1.5 var(--mono); color: var(--faint); margin-top: 8px; white-space: pre-wrap; }
+#panel.solo .tabs button:not([data-tab=connectors]) { display: none; }
+.conn .res.bad { color: var(--warn); }
+.conn .row.prompts { margin-top: 8px; align-items: center; }
+.chip { font: 11.5px var(--mono); padding: 3px 7px; border: 1px solid var(--line2); border-radius: 999px; background: none; color: var(--dim); }
+.chip:hover { color: var(--text); border-color: var(--lime); }
+.note.wait { color: var(--lime); }
+.tile { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: var(--r); padding: 9px 11px; margin-bottom: 6px; }
+.tile .grow { flex: 1; min-width: 0; } .tile b { font-size: 13.5px; } .tile .from { color: var(--faint); font-size: 12px; }
+.tile .about { color: var(--dim); font-size: 12.5px; line-height: 1.45; margin-top: 2px; overflow-wrap: anywhere; }
+.tile .btn { font: 11.5px var(--mono); padding: 5px 11px; flex: none; } .tile.added { opacity: .6; }
+.tile .tag { font: 10.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--lime); border: 1px solid var(--lime); border-radius: 4px; padding: 3px 5px; }
+.connform { margin: 2px 0 10px; } .connform label { display: block; font-size: 12px; color: var(--dim); margin: 4px 0; }
 .connform input { width: 100%; background: var(--card); border: 1px solid var(--line2); border-radius: var(--r); padding: 7px 9px; margin-bottom: 7px; font: 12.5px var(--mono); outline: none; }
 .connform input:focus { border-color: var(--lime); }
 .tabs .badge { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); margin-left: 6px; vertical-align: 1px; }
@@ -303,6 +315,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
     <div id="convs"></div>
     <div class="foot">
       <div class="loopcard" id="learnstate"></div>
+      <button id="connbtn">Connectors</button>
       <button id="settings">Settings</button>
       <a id="studio" target="_blank" rel="noopener">RSI Studio</a>
     </div>
@@ -647,7 +660,8 @@ function handle(ev) {
       cur.connectors = d.connectors;
       const ok = d.connectors.filter(c => c.ok !== false), bad = d.connectors.filter(c => c.ok === false);
       if (ok.length) add(el('div', { class: 'note', text: 'connectors: ' + ok.map(c => c.name + (c.ok ? ' (' + plural(c.tools.length, 'tool') + ')' : '')).join(', ') }));
-      for (const c of bad) add(el('div', { class: 'note err', text: 'connector ' + c.name + ' did not connect: ' + c.error }));
+      for (const c of bad) add(el('div', { class: 'note err', text: 'connector ' + c.name + ' did not connect: ' + c.error + (c.needs_login ? '. Open Connectors to sign in.' : '') }));
+      const cmds = ok.flatMap(c => c.prompts || []); if (cmds.length) add(el('div', { class: 'note', text: 'ready-made prompts: ' + cmds.slice(0, 12).join('  ') }));
       break;
     }
     case 'memory': add(el('div', { class: 'note', text: 'memory: ' + (d.ranked ? d.lessons + ' of ' + plural(d.total_lessons, 'lesson') + ' chosen for this task' : plural(d.lessons, 'lesson')) + ', ' + (d.facts < d.total_facts ? d.facts + ' of ' : '') + plural(d.total_facts, 'project fact') + (d.related ? ', ' + plural(d.related, 'related note') : '') + ' · about ' + Math.round(d.chars / 4) + ' tokens, sent once' })); break;
@@ -723,12 +737,130 @@ async function send() {
 }
 function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(220, t.scrollHeight) + 'px'; }
 
+// ── connectors ───────────────────────────────────────────────────
+// One view for both places it opens: next to a conversation, and from the
+// home screen (no conversation). `live` is what the open conversation is using.
+const connUI = { results: {}, open: null, busy: '', custom: false };
+async function drawConnectors(pane, cwd, live, stillHere) {
+  const C = await api('connectors?cwd=' + encodeURIComponent(cwd || '')).catch(() => null);
+  if (!stillHere()) return;
+  if (!C) { pane.replaceChildren(el('div', { class: 'empty', text: 'Could not read connectors.' })); return; }
+  const results = connUI.results, redraw = () => drawConnectors(pane, cwd, live, stillHere);
+  const act = async (op, name, extra) => {
+    connUI.busy = op === 'login' ? 'Finish signing in to ' + name + ' in your browser. This page continues when you are done.' : '';
+    if (['test', 'login'].includes(op)) { results[name] = { pending: op }; redraw(); }
+    let r = null;
+    try { r = await api('connectors', { op, name, cwd, check: true, ...(extra || {}) }); if (r.test) results[r.test.name] = r.test; }
+    catch (e) { results[name] = { ok: false, error: e.message, tools: [] }; }
+    connUI.busy = '';
+    // A service that wants a sign-in: the person just asked to add it, so go straight there.
+    if (r && r.test && r.test.needs_login && ['add', 'add_catalog'].includes(op)) return act('login', r.test.name);
+    if (r && ['remove', 'logout'].includes(op)) delete results[name];
+    redraw();
+    return r;
+  };
+  const insert = (command) => { const box = cur ? $('input') : $('first'); box.value = command + ' '; box.focus(); };
+  const liveBy = {}; for (const st of live) liveBy[st.name] = st;
+  const kids = [el('div', { class: 'note', text: 'Connectors give the agent your tools, data and services. A change applies to the next conversation you start.' })];
+  if (connUI.busy) kids.push(el('div', { class: 'note wait', text: connUI.busy }));
+
+  const card = (c) => {
+    const r = results[c.name], st = liveBy[c.name];
+    const state = !c.approved ? el('span', { class: 'tag warn', text: 'needs approval' }) : c.enabled ? el('span', { class: 'tag on', text: 'on' }) : el('span', { class: 'tag', text: 'off' });
+    const what = c.transport === 'http' ? c.url : [c.command, ...c.args].join(' ');
+    const secrets = [...c.env, ...c.headers];
+    const wantsLogin = (r && r.needs_login) || (st && st.needs_login);
+    const buttons = [];
+    if (!c.approved) buttons.push(el('button', { class: 'btn primary', text: 'allow this command', onclick: () => act('approve', c.name) }));
+    else {
+      if (wantsLogin) buttons.push(el('button', { class: 'btn primary', text: 'sign in', onclick: () => act('login', c.name) }));
+      buttons.push(el('button', { class: 'btn', text: c.enabled ? 'turn off' : 'turn on', onclick: () => act(c.enabled ? 'disable' : 'enable', c.name) }));
+      buttons.push(el('button', { class: 'btn', text: 'test', onclick: () => act('test', c.name) }));
+      if (c.signed_in) buttons.push(el('button', { class: 'btn', text: 'sign out', onclick: () => act('logout', c.name) }));
+      if (c.scope === 'project') buttons.push(el('button', { class: 'btn', text: 'stop allowing', onclick: () => act('revoke', c.name) }));
+    }
+    if (c.scope === 'user') buttons.push(el('button', { class: 'btn', text: 'remove', onclick: () => act('remove', c.name) }));
+    const lines = [];
+    if (st) lines.push(st.ok === true ? 'in this conversation: ' + plural(st.tools.length, 'tool') : st.ok === null ? 'handed to the agent for this conversation' : 'not connected in this conversation: ' + st.error);
+    if (r) lines.push(r.pending ? (r.pending === 'login' ? 'waiting for you to sign in…' : 'testing…') : r.ok ? 'works · ' + plural(r.tools.length, 'tool') + (r.tools.length ? ': ' + r.tools.slice(0, 12).join(', ') + (r.tools.length > 12 ? ', …' : '') : '') : 'did not connect: ' + r.error + (r.needs_login ? '\nPress sign in. If the service uses a token instead, remove it and add it again with the token.' : r.hint ? '\n' + r.hint : ''));
+    const prompts = (st && st.prompts) || (r && r.prompts) || [];
+    return el('div', { class: 'conn' },
+      el('div', { class: 'top' }, el('b', { text: c.name }), state, c.signed_in ? el('span', { class: 'tag on', text: 'signed in' }) : null, el('span', { class: 'tag', text: c.scope === 'project' ? 'from ' + C.project_file : 'yours' })),
+      el('div', { class: 'what', text: what + (secrets.length ? '  ·  secrets: ' + secrets.join(', ') : '') }),
+      !c.approved ? el('div', { class: 'note', text: 'This project asks to run the command above on your computer. It does nothing until you allow it.' }) : null,
+      el('div', { class: 'row' }, ...buttons),
+      lines.length ? el('div', { class: 'res' + (r && r.ok === false && !r.pending ? ' bad' : ''), text: lines.join('\n') }) : null,
+      prompts.length ? el('div', { class: 'row prompts' }, el('span', { class: 'res', text: 'ready-made prompts:' }), ...prompts.slice(0, 12).map(p => el('button', { class: 'chip', text: p, title: 'Put this in the message box', onclick: () => insert(p) }))) : null);
+  };
+  kids.push(el('h3', { text: 'Your connectors · ' + C.connectors.length }));
+  if (!C.connectors.length) kids.push(el('div', { class: 'empty', text: 'None yet. Pick one below.' }));
+  for (const c of C.connectors) kids.push(card(c));
+
+  if (C.importable.length) {
+    kids.push(el('h3', { text: 'Already on this computer · ' + C.importable.length }),
+      el('div', { class: 'note', text: 'Found in the settings of other apps. Bring them over with one click.' }));
+    for (const c of C.importable) kids.push(el('div', { class: 'tile' },
+      el('div', { class: 'grow' }, el('b', { text: c.name }), el('span', { class: 'from', text: ' from ' + c.app }), el('div', { class: 'about', text: c.transport === 'http' ? c.url : [c.command, ...c.args].join(' ') })),
+      el('button', { class: 'btn', text: 'add', onclick: () => act('import', c.name, { names: [c.name] }) })));
+    if (C.importable.length > 1) kids.push(el('button', { class: 'btn', text: 'add all ' + C.importable.length, onclick: () => act('import', '', { names: C.importable.map(c => c.name) }) }));
+  }
+
+  kids.push(el('h3', { text: 'Add a connector' }));
+  for (const e of C.catalog) {
+    const open = connUI.open === e.id, fields = {};
+    const addIt = () => { const values = {}; for (const [k, f] of Object.entries(fields)) values[k] = f.value; connUI.open = null; results[e.id] = { pending: 'test' }; redraw(); act('add_catalog', e.id, { id: e.id, values }); };
+    const tile = el('div', { class: 'tile' + (e.added ? ' added' : '') },
+      el('div', { class: 'grow' }, el('b', { text: e.title }),
+        el('div', { class: 'about', text: e.about + (e.sign_in ? ' Signs in with your browser.' : '') + (!e.ready ? ' Needs ' + e.needs + ' installed.' : '') })),
+      e.added ? el('span', { class: 'tag on', text: 'added' }) : el('button', { class: 'btn' + (open ? '' : ' primary'), text: open ? 'cancel' : 'add', onclick: () => { if (e.inputs.length && !open) { connUI.open = e.id; redraw(); } else if (open) { connUI.open = null; redraw(); } else addIt(); } }));
+    kids.push(tile);
+    if (open && !e.added) {
+      const form = el('div', { class: 'connform' });
+      for (const i of e.inputs) {
+        fields[i.key] = el('input', { type: i.secret ? 'password' : 'text', value: i.default || null, placeholder: i.secret && i.env_var ? 'leave empty to read $' + i.env_var + ' from your environment' : i.label, spellcheck: 'false', autocomplete: 'off' });
+        form.append(el('label', { text: i.label + (i.help ? ' · ' + i.help : '') }), fields[i.key]);
+      }
+      form.append(el('button', { class: 'btn primary', text: 'add ' + e.title, onclick: addIt }));
+      kids.push(form);
+    }
+  }
+
+  const f = { name: el('input', { placeholder: 'name, e.g. tracker', spellcheck: 'false' }), target: el('input', { placeholder: 'command (npx -y some-mcp-server) or URL (https://…)', spellcheck: 'false' }), secret: el('input', { placeholder: 'optional secrets: TOKEN=${MY_TOKEN} OTHER=value', spellcheck: 'false' }) };
+  const err = el('div', { class: 'note err' });
+  const addNew = async () => {
+    const target = f.target.value.trim(), pairs = {}, name = f.name.value.trim();
+    if (!name || !target) { err.textContent = 'Give it a name and a command or URL.'; return; }
+    for (const part of f.secret.value.trim().split(/\s+/).filter(Boolean)) { const i = part.indexOf('='); if (i > 0) pairs[part.slice(0, i)] = part.slice(i + 1); }
+    const isUrl = /^https?:\/\//.test(target), words = target.split(/\s+/).filter(Boolean);
+    const body = isUrl ? { transport: 'http', url: target, headers: pairs } : { transport: 'stdio', command: words[0] || '', args: words.slice(1), env: pairs };
+    connUI.custom = false; results[name] = { pending: 'test' };
+    act('add', name, body);
+  };
+  kids.push(connUI.custom
+    ? el('div', { class: 'connform' }, el('label', { text: 'Something else: any MCP server, by command or URL' }), f.name, f.target, f.secret,
+        el('div', { class: 'note', text: 'Write a secret as ${NAME} to read it from your environment instead of saving it. For a URL, secrets are sent as headers; for a command, as environment variables. A URL that needs a sign-in will ask you after you add it.' }),
+        el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'add', onclick: addNew }), el('button', { class: 'btn', text: 'cancel', onclick: () => { connUI.custom = false; redraw(); } })), err)
+    : el('button', { class: 'btn', text: 'something else: a command or URL…', onclick: () => { connUI.custom = true; redraw(); } }));
+  const y = pane.scrollTop; pane.replaceChildren(...kids); pane.scrollTop = y;
+}
+function openConnectors() {
+  tab = 'connectors';
+  for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x.dataset.tab === tab);
+  $('app').classList.remove('nopanel');
+  $('panel').classList.toggle('solo', !cur);
+  renderPane();
+}
+
 // ── right panel ──────────────────────────────────────────────────
 async function renderPane() {
   try { await drawPane(); } catch (e) { $('pane').replaceChildren(el('div', { class: 'note err', text: 'Could not show this panel: ' + e.message })); }
 }
 async function drawPane() {
-  if (!cur) return;
+  $('panel').classList.toggle('solo', !cur);
+  if (!cur) {   // from the home screen: connectors only, for the folder typed there
+    if (tab === 'connectors') await drawConnectors($('pane'), $('cwd').value.trim(), [], () => !cur && tab === 'connectors');
+    return;
+  }
   const id = cur.id, pane = $('pane');
   if (tab === 'changes') {
     const d = await api('conversations/' + id + '/diff').catch(() => ({ files: [], diff: '' }));
@@ -753,57 +885,7 @@ async function drawPane() {
     }
     pane.replaceChildren(...kids);
   } else if (tab === 'connectors') {
-    const cwd = cur.info.cwd;
-    const C = await api('connectors?cwd=' + encodeURIComponent(cwd)).catch(() => null);
-    if (!cur || cur.id !== id || tab !== 'connectors') return;
-    if (!C) { pane.replaceChildren(el('div', { class: 'empty', text: 'Could not read connectors.' })); return; }
-    const results = cur.connTests || (cur.connTests = {});
-    const act = async (op, name, extra) => {
-      try { const r = await api('connectors', { op, name, cwd, ...(extra || {}) }); if (r.test) results[name] = r.test; }
-      catch (e) { results[name] = { ok: false, error: e.message, tools: [] }; }
-      renderPane();
-    };
-    const kids = [el('div', { class: 'note', text: 'Connectors are MCP servers the agent can use: your tools, data and services. A change applies to the next conversation you start.' })];
-    const live = {}; for (const st of (cur.connectors || [])) live[st.name] = st;
-    const card = (c) => {
-      const r = results[c.name], st = live[c.name];
-      const state = !c.approved ? el('span', { class: 'tag warn', text: 'needs approval' }) : c.enabled ? el('span', { class: 'tag on', text: 'on' }) : el('span', { class: 'tag', text: 'off' });
-      const what = c.transport === 'http' ? c.url : [c.command, ...c.args].join(' ');
-      const secrets = [...c.env, ...c.headers];
-      const buttons = [];
-      if (!c.approved) buttons.push(el('button', { class: 'btn primary', text: 'allow this command', onclick: () => act('approve', c.name) }));
-      else {
-        buttons.push(el('button', { class: 'btn', text: c.enabled ? 'turn off' : 'turn on', onclick: () => act(c.enabled ? 'disable' : 'enable', c.name) }));
-        buttons.push(el('button', { class: 'btn', text: 'test', onclick: () => { results[c.name] = { pending: true }; renderPane(); act('test', c.name); } }));
-        if (c.scope === 'project') buttons.push(el('button', { class: 'btn', text: 'stop allowing', onclick: () => act('revoke', c.name) }));
-      }
-      if (c.scope === 'user') buttons.push(el('button', { class: 'btn', text: 'remove', onclick: () => act('remove', c.name) }));
-      const lines = [];
-      if (st) lines.push(st.ok === true ? 'in this conversation: ' + plural(st.tools.length, 'tool') : st.ok === null ? 'handed to the agent for this conversation' : 'not connected in this conversation: ' + st.error);
-      if (r) lines.push(r.pending ? 'testing…' : r.ok ? 'works · ' + plural(r.tools.length, 'tool') + (r.tools.length ? ': ' + r.tools.slice(0, 12).join(', ') + (r.tools.length > 12 ? ', …' : '') : '') : 'failed: ' + r.error);
-      return el('div', { class: 'conn' },
-        el('div', { class: 'top' }, el('b', { text: c.name }), state, el('span', { class: 'tag', text: c.scope === 'project' ? 'from ' + C.project_file : 'yours' })),
-        el('div', { class: 'what', text: what + (secrets.length ? '  ·  secrets: ' + secrets.join(', ') : '') }),
-        !c.approved ? el('div', { class: 'note', text: 'This project asks to run the command above on your computer. It does nothing until you allow it.' }) : null,
-        el('div', { class: 'row' }, ...buttons),
-        lines.length ? el('div', { class: 'res', text: lines.join('\n') }) : null);
-    };
-    kids.push(el('h3', { text: 'Connectors · ' + C.connectors.length }));
-    if (!C.connectors.length) kids.push(el('div', { class: 'empty', text: 'None yet. Add one below, or put a ' + C.project_file + ' file in the project.' }));
-    for (const c of C.connectors) kids.push(card(c));
-    const f = { name: el('input', { placeholder: 'name, e.g. github', spellcheck: 'false' }), target: el('input', { placeholder: 'command (npx -y some-mcp-server) or URL (https://…)', spellcheck: 'false' }), secret: el('input', { placeholder: 'optional secrets: TOKEN=${MY_TOKEN} OTHER=value', spellcheck: 'false' }) };
-    const err = el('div', { class: 'note err' });
-    const addNew = async () => {
-      const target = f.target.value.trim(), pairs = {};
-      for (const part of f.secret.value.trim().split(/\s+/).filter(Boolean)) { const i = part.indexOf('='); if (i > 0) pairs[part.slice(0, i)] = part.slice(i + 1); }
-      const isUrl = /^https?:\/\//.test(target), words = target.split(/\s+/).filter(Boolean);
-      const body = isUrl ? { transport: 'http', url: target, headers: pairs } : { transport: 'stdio', command: words[0] || '', args: words.slice(1), env: pairs };
-      try { await api('connectors', { op: 'add', name: f.name.value.trim(), cwd, ...body }); renderPane(); } catch (e) { err.textContent = e.message; }
-    };
-    kids.push(el('h3', { text: 'Add a connector' }), el('div', { class: 'connform' }, f.name, f.target, f.secret,
-      el('div', { class: 'note', text: 'Write a secret as ${NAME} to read it from your environment instead of saving it. For a URL, secrets are sent as headers; for a command, as environment variables.' }),
-      el('button', { class: 'btn primary', text: 'add', onclick: addNew }), err));
-    pane.replaceChildren(...kids);
+    await drawConnectors(pane, cur.info.cwd, cur.connectors || [], () => cur && cur.id === id && tab === 'connectors');
   } else {
     const L = await api('learning?cwd=' + encodeURIComponent(cur.info.cwd)).catch(() => null);
     if (!cur || cur.id !== id || tab !== 'learning') return;
@@ -855,6 +937,7 @@ async function drawPane() {
 $('brand').prepend(mark());
 $('new').onclick = goHome;
 $('settings').onclick = () => wizard(0, null, true);
+$('connbtn').onclick = openConnectors;
 $('go').onclick = () => startConv($('first').value);
 $('first').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); startConv($('first').value); } });
 $('sendbtn').onclick = send;
@@ -874,6 +957,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur && c
   if (['learning', 'connectors'].includes(link.get('tab'))) { tab = link.get('tab'); for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x.dataset.tab === tab); }
   if (!S.prefs.onboarded) wizard(Number(link.get('step')) || 0);
   else if (link.get('c')) openConv(link.get('c')).catch(() => {});
+  else if (link.get('tab') === 'connectors') openConnectors();   // #tab=connectors: the manager, no conversation
   else $('first').focus();
 })();
 </script>

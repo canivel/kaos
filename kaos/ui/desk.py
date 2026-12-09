@@ -31,7 +31,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, StreamingResponse
 from starlette.routing import Route
 
-from kaos.harness import autopilot, connectors
+from kaos.harness import autopilot, connector_catalog, connectors
 from kaos.harness.bank import MemoryBank
 from kaos.harness.session import Event, Permissions, Session, make_backend
 from kaos.harness.workspace import Workspace, scope_key
@@ -735,8 +735,14 @@ async def api_learning(request: Request) -> JSONResponse:
 
 def _connector_list(cwd: str | None) -> dict:
     root = cwd if cwd and Path(cwd).is_dir() else None
-    return {"connectors": [c.public() for c in connectors.load(root)],
-            "project_file": connectors.PROJECT_FILE}
+    mine = connectors.load(root)
+    have = {c.name for c in mine}
+    return {"connectors": [c.public() for c in mine],
+            "project_file": connectors.PROJECT_FILE,
+            "catalog": [{**e, "added": e["id"] in have} for e in connector_catalog.listing()],
+            "importable": [{"app": f["app"], **f["connector"].public()}
+                           for f in connector_catalog.importable()
+                           if f["connector"].name not in have]}
 
 
 async def api_connectors(request: Request) -> JSONResponse:
@@ -752,14 +758,32 @@ async def api_connectors(request: Request) -> JSONResponse:
     try:
         if op == "add":
             pairs = lambda v: {str(k): str(x) for k, x in (v or {}).items()}  # noqa: E731
-            connectors.add(connectors.Connector(
+            c = connectors.add(connectors.Connector(
                 name=name, transport=str(body.get("transport") or "stdio"),
                 command=str(body.get("command") or ""),
                 args=[str(a) for a in (body.get("args") or [])],
                 env=pairs(body.get("env")), url=str(body.get("url") or ""),
                 headers=pairs(body.get("headers"))))
+            if body.get("check"):                # say at once whether it works
+                out["test"] = await connectors.test(c)
+        elif op == "add_catalog":
+            c = connectors.add(connector_catalog.build(
+                str(body.get("id") or ""), body.get("values") or {}))
+            if body.get("check"):
+                out["test"] = await connectors.test(c)
+        elif op == "import":
+            wanted = set(body.get("names") or [])
+            have = {c.name for c in connectors.load(None)}
+            out["imported"] = []
+            for f in connector_catalog.importable():
+                c = f["connector"]
+                if c.name in wanted and c.name not in have:
+                    connectors.add(c)
+                    out["imported"].append(c.name)
         elif op == "remove":
+            c = connectors.find(name)
             connectors.remove(name)
+            connectors.logout(c)
         elif op in ("enable", "disable"):
             connectors.set_enabled(name, op == "enable", root)
         elif op in ("approve", "revoke"):
@@ -768,6 +792,11 @@ async def api_connectors(request: Request) -> JSONResponse:
             connectors.approve(name, root, op == "approve")
         elif op == "test":
             out["test"] = await connectors.test(connectors.find(name, root))
+        elif op == "login":
+            # Opens the person's browser on this computer and waits for them.
+            out["test"] = await connectors.login(connectors.find(name, root))
+        elif op == "logout":
+            connectors.logout(connectors.find(name, root))
         else:
             raise connectors.ConnectorError(f"unknown operation: {op}")
     except Exception as e:  # noqa: BLE001 — shown to the person

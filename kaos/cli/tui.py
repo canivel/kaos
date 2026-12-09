@@ -51,6 +51,7 @@ COMMANDS: list[tuple[str, str]] = [
     ("/reject", "<id> reject a lesson"),
     ("/learn", "on|off switch learning for this session"),
     ("/mode", "ask|auto|readonly permission mode (or shift+tab)"),
+    ("/connectors", "what this conversation is connected to, and its ready-made prompts"),
     ("/side", "show or hide the session panel (ctrl+b)"),
     ("/clear", "clear the transcript (the journal keeps everything)"),
     ("/exit", "finish the session"),
@@ -531,7 +532,7 @@ class ChatApp(App[dict]):
         menu = self.query_one("#slash", OptionList)
         v = event.value
         if v.startswith("/") and " " not in v:
-            hits = [(c, h) for c, h in COMMANDS if c.startswith(v)]
+            hits = [(c, h) for c, h in self._commands() if c.startswith(v)]
             menu.clear_options()
             for c, h in hits[:8]:
                 menu.add_option(Option(f"[b]{c}[/b]  [dim]{escape(h)}[/dim]", id=c))
@@ -541,12 +542,18 @@ class ChatApp(App[dict]):
         else:
             menu.set_class(False, "open")
 
+    def _commands(self) -> list[tuple[str, str]]:
+        """Built-in commands plus the prompts this conversation's connectors offer."""
+        status = self.session.connector_status if self.session else []
+        return COMMANDS + [(p, f"prompt from the {c['name']} connector")
+                           for c in status for p in c.get("prompts") or []]
+
     async def on_input_submitted(self, event: Input.Submitted) -> None:
         text = event.value.strip()
         prompt = self.query_one("#prompt", PromptInput)
         menu = self.query_one("#slash", OptionList)
         if text.startswith("/") and " " not in text and menu.has_class("open"):
-            hits = [c for c, _ in COMMANDS if c.startswith(text)]
+            hits = [c for c, _ in self._commands() if c.startswith(text)]
             if hits and text not in hits and len(hits) >= 1:
                 prompt.value = hits[0] + " "
                 prompt.cursor_position = len(prompt.value)
@@ -556,7 +563,8 @@ class ChatApp(App[dict]):
         if not text or self._busy or not self._started:
             return
         prompt.remember(text)
-        if text.startswith("/"):
+        status = self.session.connector_status if self.session else []
+        if text.startswith("/") and not _connectors.is_prompt(text, status):
             await self._command(text)
         else:
             self._send(text)
@@ -689,6 +697,10 @@ class ChatApp(App[dict]):
                 self._render_status()
             else:
                 self._note("[dim]usage: /mode ask|auto|readonly[/dim]")
+        elif cmd == "/connectors":
+            for line in _connectors.status_lines(s.connector_status) or [
+                    "no connectors in this conversation — add one with `kaos connectors`"]:
+                self._note(f"[dim]{escape(line)}[/dim]")
         elif cmd == "/side":
             self.action_toggle_side()
         elif cmd == "/clear" and self.log_view is not None:

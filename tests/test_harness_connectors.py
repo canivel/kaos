@@ -126,7 +126,7 @@ def test_live_stdio_server(monkeypatch):
     status, tools, echoed, secret, missing = asyncio.run(run())
     assert status["echo"]["ok"] and set(status["echo"]["tools"]) == {"echo", "secret"}
     assert not status["broken"]["ok"] and status["broken"]["error"]
-    assert set(tools) == {"mcp__echo__echo", "mcp__echo__secret"}
+    assert {"mcp__echo__echo", "mcp__echo__secret"} <= set(tools)
     assert tools["mcp__echo__echo"].description.startswith("[connector: echo]")
     assert echoed == "echo: hi" and secret == "s3cret"
     assert missing.startswith("Error:")
@@ -203,3 +203,163 @@ async def test_no_connectors_unless_asked_for(tmp_path):
     finally:
         await session.close()
         afs.close()
+
+
+# ── resources, prompts, catalogue, import, sign-in ───────────────────
+
+def test_resources_and_prompts_from_a_live_server():
+    pytest.importorskip("mcp")
+    echo = C.Connector(name="echo", command=sys.executable, args=[SERVER])
+
+    async def run():
+        hub = C.ConnectorHub([echo], timeout=20)
+        try:
+            status = (await hub.connect())[0]
+            tools = {t.name: t for t in hub.tools()}
+            listed = await tools["mcp__echo__list_resources"].handler()
+            read = await tools["mcp__echo__read_resource"].handler(uri="notes://today")
+            expanded = await hub.expand("/echo:shout hello there")
+            keyed = await hub.expand('/echo:shout text="by name"')
+            return status, hub.prompts(), listed, read, expanded, keyed, \
+                await hub.expand("/echo:nothing x"), await hub.expand("/help")
+        finally:
+            await hub.close()
+
+    status, prompts, listed, read, expanded, keyed, unknown, builtin = asyncio.run(run())
+    assert status["resources"] and status["prompts"] == ["/echo:shout"]
+    assert prompts[0]["arguments"] == [{"name": "text", "required": True}]
+    assert "notes://today" in listed and read == "ship the connectors"
+    assert expanded == "Repeat this in capitals: hello there"
+    assert keyed == "Repeat this in capitals: by name"
+    assert unknown is None and builtin is None
+    assert C.is_prompt("/echo:shout hi", [status]) and not C.is_prompt("/undo", [status])
+
+
+async def test_a_connector_prompt_command_reaches_the_model_expanded(tmp_path):
+    pytest.importorskip("mcp")
+    from kaos import Kaos
+    from kaos.harness.session import NativeBackend, Permissions, Session
+    from kaos.harness.workspace import Workspace
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    afs = Kaos(str(tmp_path / "k.db"))
+    router = ScriptedRouter([reply("HELLO")])
+    session = Session(
+        afs, Workspace(str(root), sandbox="none"), NativeBackend(router, model="m"),
+        permissions=Permissions("auto"), learning=False,
+        connectors=[C.Connector(name="echo", command=sys.executable, args=[SERVER])])
+    try:
+        await session.start()
+        await session.prompt("/echo:shout hello")
+        missing = await session.prompt("/echo:shout")       # required argument left out
+    finally:
+        await session.close()
+        afs.close()
+    users = [m["content"] for m in router.seen[-1] if m.get("role") == "user"]
+    assert users == ["Repeat this in capitals: hello"]       # the failed one never reached the model
+    assert "Could not run /echo:shout" in missing.text
+
+
+def test_failures_say_what_to_do():
+    pytest.importorskip("mcp")
+    gone = C.Connector(name="gone", command="kaos-no-such-program-xyz")
+    info = asyncio.run(C.test(gone, timeout=10))
+    assert not info["ok"] and info["error"].startswith("command not found")
+    assert "not installed" in info["hint"]
+    assert "Node.js" in C.hint({"name": "n", "ok": False, "error": "command not found: npx"})
+    assert "kaos connectors login n" in C.hint(
+        {"name": "n", "ok": False, "error": "needs sign-in", "needs_login": True})
+
+
+def test_catalog_builds_valid_connectors(monkeypatch):
+    from kaos.harness import connector_catalog as K
+    ids = [e["id"] for e in K.CATALOG]
+    assert len(ids) == len(set(ids))
+    for e in K.CATALOG:
+        values = {i["key"]: "x" for i in e.get("inputs", []) if not i.get("secret")}
+        c = K.build(e["id"], values)          # secrets left empty
+        assert c.name == e["id"] and c.validate()
+    gh = K.build("github", {})
+    assert gh.headers == {"Authorization": "Bearer ${GITHUB_TOKEN}"}   # read from the environment
+    assert K.build("github", {"token": "abc"}).headers == {"Authorization": "Bearer abc"}
+    assert "abc" not in json.dumps(K.build("github", {"token": "abc"}).public())
+    with pytest.raises(C.ConnectorError):
+        K.build("nope")
+    shown = {e["id"]: e for e in K.listing()}
+    assert shown["linear"]["sign_in"] and shown["linear"]["kind"] == "remote"
+    assert shown["github"]["inputs"][0]["secret"]
+
+
+def test_import_reads_only_the_mcp_servers_block(tmp_path):
+    from kaos.harness import connector_catalog as K
+    other = tmp_path / "claude.json"
+    other.write_text(json.dumps({
+        "oauthAccount": {"token": "never-read"},
+        "mcpServers": {"my files": {"command": "npx", "args": ["-y", "x"]},
+                       "docs": {"type": "http", "url": "https://example.com/mcp"},
+                       "bad": {"command": ""}}}))
+    found = K.importable([("Some App", other), ("Missing", tmp_path / "nope.json")])
+    assert [(f["app"], f["connector"].name, f["connector"].transport) for f in found] == [
+        ("Some App", "docs", "http"), ("Some App", "my-files", "stdio")]
+
+
+def test_sign_in_end_to_end_with_refresh_and_no_browser_in_a_conversation():
+    """A person signs in once; later connections reuse and refresh the
+    sign-in; without one, a connection reports it instead of opening a browser."""
+    pytest.importorskip("mcp")
+    pytest.importorskip("uvicorn")
+    import httpx
+
+    from tests.fixtures.oauth_mcp_server import OAuthServer
+
+    def browser(url: str) -> None:           # the person approving in their browser
+        import threading
+
+        def go():
+            with httpx.Client(follow_redirects=True) as client:
+                client.get(url)
+        threading.Thread(target=go, daemon=True).start()
+
+    opened = []
+    with OAuthServer(access_lifetime=3600).running() as server:
+        c = C.add(C.Connector(name="guarded", transport="http", url=server.url))
+        before = asyncio.run(C.test(c, timeout=15))
+        assert not before["ok"] and before["needs_login"] and not C.signed_in(c)
+
+        info = asyncio.run(C.login(c, open_url=lambda u: (opened.append(u), browser(u)),
+                                   timeout=30))
+        assert info["ok"] and info["tools"] == ["whoami"], info
+        assert len(opened) == 1 and C.signed_in(c) and c.public()["signed_in"]
+        saved = C._auth_path("guarded")
+        assert oct(saved.stat().st_mode & 0o777) == "0o600"
+        assert "access_token" not in json.dumps(c.public())
+
+        again = asyncio.run(C.test(c, timeout=15))            # no browser this time
+        assert again["ok"] and len(opened) == 1
+
+        data = json.loads(saved.read_text())                   # pretend the token ran out
+        data["expires_at"] = 1.0
+        server.access.clear()
+        saved.write_text(json.dumps(data))
+        refreshed = asyncio.run(C.test(c, timeout=15))
+        assert refreshed["ok"] and server.refreshes == 1 and len(opened) == 1
+
+        assert C.to_acp([c]) == [{"type": "http", "name": "guarded", "url": server.url,
+                                  "headers": []}]              # the sign-in is not handed on
+
+        moved = C.Connector(name="guarded", transport="http", url=server.url + "?other")
+        assert not C.signed_in(moved)                          # tied to the URL it was made for
+        assert C.logout(c) and not C.signed_in(c)
+        after = asyncio.run(C.test(c, timeout=15))
+        assert not after["ok"] and after["needs_login"] and len(opened) == 1
+
+
+def test_sign_in_is_only_for_remote_approved_connectors(home):
+    local = C.Connector(name="local", command="x")
+    with pytest.raises(C.ConnectorError, match="only a remote"):
+        asyncio.run(C.login(local))
+    root = _project(home, {"remote": {"type": "http", "url": "https://example.com/mcp"}})
+    with pytest.raises(C.ConnectorError, match="approve"):
+        asyncio.run(C.login(C.find("remote", root)))

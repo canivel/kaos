@@ -17,6 +17,16 @@ coding agent" position of the v0.11 roadmap.
   `.mcp.json`, which needs your approval per machine and per definition. The KAOS agent
   uses their tools as `mcp__<connector>__<tool>` and asks first; ACP agents are handed the
   same list. Secret values are never shown, and `${NAME}` reads them from the environment.
+  A catalogue of ready-made connectors (`kaos connectors catalog`, `add NAME`) and
+  `kaos connectors import` (from Claude Code, Claude Desktop, Cursor). Browser sign-in for
+  remote connectors (`login` / `logout`; saved owner-only, refreshed, never started by a
+  conversation). Resources (`list_resources` / `read_resource` tools) and prompts
+  (`/<connector>:<prompt>`). The app's manager opens from the sidebar without a
+  conversation. Failures say what to do (missing Node.js or uv, sign-in needed, unset variable).
+- **Harbor agent: task MCP servers and skills** (`kaos/harness/harbor_agent.py`,
+  `kaos/harness/mcp_bridge.py`). The agent now declares both capabilities. A task's MCP
+  servers are reached through a small relay copied into the task environment; its skills
+  are named in the instruction. Same in every arm.
 - **Model calls heal themselves** (`kaos/router/resilience.py`). The router classifies each
   failure. Rate limits, overloads and network blips are waited out and retried within
   `router.heal_budget` seconds (default 300 from `kaos.yaml` and for the zero-config agent);

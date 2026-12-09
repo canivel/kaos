@@ -13,6 +13,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from kaos.harness import connector_catalog as _catalog
 from kaos.harness import connectors as _connectors
 
 console = Console()
@@ -222,6 +223,7 @@ HELP = """\
 /lessons            list what KAOS has learned for this repo
 /accept <id|all>    accept pending lessons     /reject <id>   reject one
 /learn on|off       switch learning for this session
+/connectors         what this conversation is connected to; /name:prompt runs a connector's prompt
 /exit               end the session (reflects first when learning is on)"""
 
 
@@ -354,7 +356,12 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
                 elif line.startswith("/learn"):
                     session.learning = line.endswith("on")
                     console.print(f"learning {'on' if session.learning else 'off'}")
-                elif line.startswith("/"):
+                elif line == "/connectors":
+                    for text in _connectors.status_lines(session.connector_status) or [
+                            "no connectors in this conversation — see `kaos connectors`"]:
+                        console.print(escape(text))
+                elif line.startswith("/") and not _connectors.is_prompt(
+                        line, session.connector_status):
                     console.print("unknown command — /help")
                 else:
                     try:
@@ -923,6 +930,55 @@ def connectors_group(ctx, cwd):
         ctx.invoke(connectors_ls)
 
 
+def _runs(c: dict) -> str:
+    return c["url"] if c["transport"] == "http" else " ".join([c["command"], *c["args"]])
+
+
+def _show_test(info: dict) -> bool:
+    """Print what a connection attempt found. Returns whether it worked."""
+    name = info["name"]
+    if not info["ok"]:
+        console.print(f"[red]{escape(name)} did not connect:[/red] {escape(info['error'])}")
+        if info.get("hint"):
+            console.print(f"  {escape(info['hint'])}")
+        return False
+    extra = "".join([
+        f" · {len(info['prompt_details'])} prompts" if info.get("prompt_details") else "",
+        " · resources" if info.get("resources") else ""])
+    console.print(f"[green]{escape(name)} works[/green] · {len(info['tools'])} tools{extra}")
+    for t in info["tool_details"][:30]:
+        console.print(f"  {escape(t['name'])}  [dim]{escape(t['description'][:90])}[/dim]")
+    if len(info["tool_details"]) > 30:
+        console.print(f"  [dim]… and {len(info['tool_details']) - 30} more[/dim]")
+    for pr in info.get("prompt_details") or []:
+        console.print(f"  {escape(pr['command'])}  [dim]{escape(pr['description'][:80])}[/dim]")
+    return True
+
+
+def _login(c) -> dict:
+    def show(url: str) -> None:
+        import webbrowser
+        console.print("Opening your browser to sign in. If it does not open, go to:")
+        click.echo(url)
+        webbrowser.open(url)
+    return asyncio.run(_connectors.login(c, open_url=show))
+
+
+def _check_new(ctx, name: str, test: bool) -> None:
+    """After adding: try it, and offer the sign-in when that is what is missing."""
+    if not test:
+        return
+    c = _connectors.find(name, ctx.obj["root"])
+    console.print("[dim]Checking it…[/dim]")
+    info = asyncio.run(_connectors.test(c))
+    if info.get("needs_login") and c.transport == "http" and sys.stdin.isatty() \
+            and click.confirm(f"{name} wants you to sign in. Do it now?", default=True):
+        info = _login(c)
+    _show_test(info)
+    if info["ok"]:
+        console.print("It will be used in the next conversation you start.")
+
+
 @connectors_group.command("ls")
 @click.pass_context
 def connectors_ls(ctx):
@@ -932,17 +988,48 @@ def connectors_ls(ctx):
         click.echo(json.dumps(items))
         return
     if not items:
-        console.print("No connectors. Add one with: kaos connectors add NAME -- COMMAND ARGS")
+        console.print("No connectors yet. Three ways to get one:\n"
+                      "  kaos connectors catalog          pick a ready-made one\n"
+                      "  kaos connectors import           bring the ones you use in Claude or Cursor\n"
+                      "  kaos connectors add NAME -- COMMAND ARGS      (or --url URL)")
         return
     table = Table(box=None)
     for col in ("name", "state", "from", "runs", "secrets"):
         table.add_column(col)
     for c in items:
         state = "needs approval" if not c["approved"] else "on" if c["enabled"] else "off"
-        runs = c["url"] if c["transport"] == "http" else " ".join([c["command"], *c["args"]])
+        if c["signed_in"]:
+            state += " · signed in"
         table.add_row(c["name"], state, "you" if c["scope"] == "user" else ".mcp.json",
-                      escape(runs), ", ".join(c["env"] + c["headers"]))
+                      escape(_runs(c)), ", ".join(c["env"] + c["headers"]))
     console.print(table)
+    pending = [c["name"] for c in items if not c["approved"]]
+    if pending:
+        console.print(f"[yellow]Waiting for you:[/yellow] kaos connectors approve {pending[0]}")
+
+
+@connectors_group.command("catalog")
+@click.pass_context
+def connectors_catalog(ctx):
+    """Ready-made connectors you can add by name."""
+    items = _catalog.listing()
+    if ctx.obj.get("json"):
+        click.echo(json.dumps(items))
+        return
+    table = Table(box=None)
+    for col in ("name", "what it is", "notes"):
+        table.add_column(col)
+    for e in items:
+        notes = []
+        if e["sign_in"]:
+            notes.append("sign in with your browser")
+        if e["inputs"]:
+            notes.append("asks for: " + ", ".join(i["label"].lower() for i in e["inputs"]))
+        if not e["ready"]:
+            notes.append(f"needs {e['needs']}")
+        table.add_row(e["id"], escape(f"{e['title']} — {e['about']}"), "; ".join(notes))
+    console.print(table)
+    console.print("Add one with: kaos connectors add NAME")
 
 
 @connectors_group.command("add")
@@ -951,24 +1038,103 @@ def connectors_ls(ctx):
 @click.option("--url", default="", help="URL of a remote (HTTP) MCP server.")
 @click.option("--env", "-e", multiple=True, help="KEY=VALUE for a command. ${NAME} reads your environment.")
 @click.option("--header", "-H", multiple=True, help="KEY=VALUE header for a URL. ${NAME} reads your environment.")
-def connectors_add(name, command, url, env, header):
-    """Add one of your connectors.
+@click.option("--set", "values", multiple=True, help="KEY=VALUE answer for a catalogue connector.")
+@click.option("--test/--no-test", default=True, help="Try the connector after adding it.")
+@click.pass_context
+def connectors_add(ctx, name, command, url, env, header, values, test):
+    """Add a connector: one from the catalogue, a command, or a URL.
 
     \b
+    kaos connectors add github                       (from `kaos connectors catalog`)
     kaos connectors add files -- npx -y @modelcontextprotocol/server-filesystem .
-    kaos connectors add tracker --url https://example.com/mcp -H 'Authorization=Bearer ${TRACKER_TOKEN}'
+    kaos connectors add tracker --url https://example.com/mcp
     """
     try:
         if url:
             c = _connectors.Connector(name=name, transport="http", url=url,
                                       headers=_pairs(header))
-        else:
-            c = _connectors.Connector(name=name, command=command[0] if command else "",
+        elif command:
+            c = _connectors.Connector(name=name, command=command[0],
                                       args=list(command[1:]), env=_pairs(env))
+        else:
+            e = _catalog.entry(name)
+            if e is None:
+                close = [x["id"] for x in _catalog.CATALOG if name.lower() in x["id"]
+                         or name.lower() in x["title"].lower()]
+                raise click.ClickException(
+                    f"'{name}' is not in the catalogue"
+                    + (f" (did you mean {', '.join(close)}?)" if close else "")
+                    + ". See `kaos connectors catalog`, or give a command "
+                      "(`-- COMMAND ARGS`) or `--url URL`.")
+            answers = _pairs(values)
+            for i in _catalog.public(e)["inputs"]:
+                if i["key"] in answers or not sys.stdin.isatty():
+                    continue
+                if i["help"]:
+                    console.print(f"[dim]{escape(i['help'])}[/dim]")
+                if i["secret"]:
+                    label = i["label"] + (f" (leave empty to read ${i['env_var']} each time)"
+                                          if i["env_var"] else "")
+                    answers[i["key"]] = click.prompt(label, default="", hide_input=True,
+                                                     show_default=False)
+                else:
+                    answers[i["key"]] = click.prompt(i["label"], default=i["default"] or None)
+            c = _catalog.build(name, answers)
         _connectors.add(c)
     except _connectors.ConnectorError as e:
         raise click.ClickException(str(e))
-    console.print(f"Added [bold]{escape(name)}[/bold]. Check it with: kaos connectors test {escape(name)}")
+    console.print(f"Added [bold]{escape(c.name)}[/bold].")
+    _check_new(ctx, c.name, test)
+
+
+@connectors_group.command("import")
+@click.option("--all", "take_all", is_flag=True, help="Add every one found without asking.")
+@click.pass_context
+def connectors_import(ctx, take_all):
+    """Bring over connectors you already set up in Claude Code, Claude Desktop or Cursor."""
+    have = {c.name for c in _connectors.load(None)}
+    found = [f for f in _catalog.importable() if f["connector"].name not in have]
+    if ctx.obj.get("json") and not take_all:
+        click.echo(json.dumps([{"app": f["app"], **f["connector"].public()} for f in found]))
+        return
+    if not found:
+        console.print("Nothing new to bring over.")
+        return
+    added = []
+    for f in found:
+        c = f["connector"]
+        console.print(f"[bold]{escape(c.name)}[/bold] from {f['app']}: {escape(_runs(c.public()))}")
+        if take_all or click.confirm("  Add it?", default=True):
+            _connectors.add(c)
+            added.append(c.name)
+    console.print(f"Added {len(added)}: {', '.join(added)}" if added else "Added none.")
+    if added:
+        console.print("Check one with: kaos connectors test NAME")
+
+
+@connectors_group.command("login")
+@click.argument("name")
+@click.pass_context
+def connectors_login(ctx, name):
+    """Sign in to a remote connector with your browser."""
+    try:
+        info = _login(_connectors.find(name, ctx.obj["root"]))
+    except _connectors.ConnectorError as e:
+        raise click.ClickException(str(e))
+    if not _show_test(info):
+        raise SystemExit(1)
+
+
+@connectors_group.command("logout")
+@click.argument("name")
+@click.pass_context
+def connectors_logout(ctx, name):
+    """Forget the saved sign-in for a connector."""
+    try:
+        had = _connectors.logout(_connectors.find(name, ctx.obj["root"]))
+    except _connectors.ConnectorError as e:
+        raise click.ClickException(str(e))
+    console.print(f"Signed out of {escape(name)}." if had else f"{escape(name)} had no saved sign-in.")
 
 
 @connectors_group.command("remove")
@@ -976,7 +1142,9 @@ def connectors_add(name, command, url, env, header):
 def connectors_remove(name):
     """Remove one of your connectors."""
     try:
+        c = _connectors.find(name)
         _connectors.remove(name)
+        _connectors.logout(c)
     except _connectors.ConnectorError as e:
         raise click.ClickException(str(e))
     console.print(f"Removed {escape(name)}.")
@@ -1020,8 +1188,7 @@ def connectors_approve(ctx, name, revoke):
     try:
         c = _connectors.find(name, ctx.obj["root"])
         if not revoke:
-            runs = c.url if c.transport == "http" else " ".join([c.command, *c.args])
-            console.print(f"{escape(name)} will run: [bold]{escape(runs)}[/bold]")
+            console.print(f"{escape(name)} will run: [bold]{escape(_runs(c.public()))}[/bold]")
             if not click.confirm("Allow this on your computer?", default=False):
                 return
         _connectors.approve(name, ctx.obj["root"], not revoke)
@@ -1034,7 +1201,7 @@ def connectors_approve(ctx, name, revoke):
 @click.argument("name")
 @click.pass_context
 def connectors_test(ctx, name):
-    """Connect once and list the tools a connector offers."""
+    """Connect once and list what a connector offers."""
     try:
         info = asyncio.run(_connectors.test(_connectors.find(name, ctx.obj["root"])))
     except _connectors.ConnectorError as e:
@@ -1042,11 +1209,8 @@ def connectors_test(ctx, name):
     if ctx.obj.get("json"):
         click.echo(json.dumps(info))
         return
-    if not info["ok"]:
-        raise click.ClickException(f"{name} did not connect: {info['error']}")
-    console.print(f"[bold]{escape(name)}[/bold] works · {len(info['tools'])} tools")
-    for t in info["tool_details"]:
-        console.print(f"  {escape(t['name'])}  [dim]{escape(t['description'][:90])}[/dim]")
+    if not _show_test(info):
+        raise SystemExit(1)
 
 
 def register(cli) -> None:

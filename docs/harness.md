@@ -346,20 +346,33 @@ any session.
 
 ## Connectors
 
-A connector is an MCP server the agent can use: a local command or a URL.
-It is how you give the agent your own tools, data and services.
+A connector is an MCP server the agent can use: a program on your computer
+or a service at a URL. It is how you give the agent your own tools, data and
+services.
+
+The quickest ways to get one:
+
+```bash
+kaos connectors catalog       # ready-made ones: GitHub, Linear, Notion, a browser, docs…
+kaos connectors add linear    # add it by name; it is tried at once
+kaos connectors import        # bring over the ones you use in Claude Code, Claude Desktop or Cursor
+```
+
+In the app, **Connectors** is in the sidebar (no conversation needed) and is
+a tab next to every conversation. Adding one from the list is one click.
+
+Everything else:
 
 ```bash
 kaos connectors                                   # list
 kaos connectors add files -- npx -y @modelcontextprotocol/server-filesystem .
-kaos connectors add tracker --url https://example.com/mcp \
-     -H 'Authorization=Bearer ${TRACKER_TOKEN}'
-kaos connectors test files                        # connect once, list its tools
+kaos connectors add tracker --url https://example.com/mcp
+kaos connectors login tracker                     # sign in with your browser
+kaos connectors logout tracker
+kaos connectors test files                        # connect once, list what it offers
 kaos connectors off files                         # keep it, stop using it
 kaos connectors remove files
 ```
-
-In the app, the same things are on the **Connectors** tab of a conversation.
 
 | Where it is defined | Who it applies to | Needs approval |
 | --- | --- | --- |
@@ -371,22 +384,54 @@ In the app, the same things are on the **Connectors** tab of a conversation.
   shows the command and waits for `kaos connectors approve NAME` or the
   button in the app. The approval is for that exact definition: if the file
   changes what runs, KAOS asks again.
+- **Signing in.** A remote connector that wants a sign-in says so
+  ("needs sign-in"). `kaos connectors login NAME`, or **sign in** in the app,
+  opens your browser. Adding one interactively offers the sign-in straight
+  away. The sign-in is kept in `~/.kaos/connector_auth/` (readable only by
+  you), refreshed when it runs out, tied to the URL it was made for, and
+  removed by `logout` or `remove`. A conversation never opens a browser by
+  itself: without a sign-in it reports the connector as not connected.
 - **Secrets.** Write a value as `${NAME}` and KAOS reads it from your
-  environment when it connects, so it is not saved. Values you do type are
-  stored in `~/.kaos/connectors.json` (readable only by you). The app and
+  environment when it connects, so it is not saved. Catalogue entries that
+  take a token do this when you leave the token empty (GitHub reads
+  `$GITHUB_TOKEN`). Values you do type are stored in
+  `~/.kaos/connectors.json` (readable only by you). The app and
   `kaos connectors` show the names of secrets, never the values.
 - **How the agent gets them.** The KAOS agent connects itself and sees each
   tool as `mcp__<connector>__<tool>`. It asks before the first use; "always"
   covers that one connector. An agent you bring over ACP (Claude Code, Codex,
-  Gemini) is handed the same list and connects by itself.
+  Gemini) is handed the same list and connects by itself. A sign-in KAOS
+  holds is not handed over: that agent gets the URL and signs in its own way.
+- **Resources.** When a connector has documents or data to read, the KAOS
+  agent also gets `mcp__<connector>__list_resources` and
+  `mcp__<connector>__read_resource`.
+- **Ready-made prompts.** A connector's prompts become commands:
+  `/<connector>:<prompt> text`, or `key=value` pairs when it takes several
+  arguments. The terminal client lists them in the `/` menu and `/connectors`
+  shows them; the app shows them as buttons on the connector. KAOS agent
+  only; a vendor agent handles prompts its own way.
 - **When they apply.** A conversation uses the connectors that were on when
   it started. A connector that fails to start is reported in the
-  conversation and skipped.
+  conversation with what to do about it, and skipped.
 - **Not included.** Benchmark runs, background replays and consensus runs
-  start without connectors.
+  start without your connectors.
+- **The catalogue** (`kaos/harness/connector_catalog.py`) is a short list of
+  other people's software and services. KAOS only knows how to start each
+  one or where it lives.
 
-Not built yet: sign-in (OAuth) for remote connectors, a catalogue of
-ready-made connectors, and resources or prompts (only tools are used).
+### Benchmark tasks that bring their own
+
+A Harbor task can declare MCP servers and a skills folder. The KAOS Harbor
+agent supports both, the same way in every arm:
+
+- **MCP servers** usually answer only inside the task's own network, while
+  the KAOS agent runs outside it. KAOS copies a small relay
+  (`kaos/harness/mcp_bridge.py`, standard library only) into the task
+  environment. It holds the MCP session open there, and each tool call is
+  one command. The environment needs `python3`; if it has none, the
+  connector is reported as not connected and the task carries on.
+- **Skills** are named in the instruction with the path of each `SKILL.md`,
+  and the agent is told to read the ones that fit.
 
 ## When a model call fails
 

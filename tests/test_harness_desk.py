@@ -31,6 +31,7 @@ def _kaos_home(tmp_path, monkeypatch):
     monkeypatch.setattr("kaos.harness.models._codex_ready", lambda: False)
     monkeypatch.setattr("kaos.harness.models._gemini_ready", lambda: False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr("kaos.harness.connector_catalog._sources", lambda: [])
 
 
 @pytest.fixture
@@ -344,3 +345,29 @@ def test_connectors_api(client, desk, repo):
     assert names == ["proj"]
     assert post(op="add", name="bad name", command="x").status_code == 400
     assert client.get("/api/desk/connectors", params={"cwd": cwd}).json()["project_file"] == ".mcp.json"
+
+
+def test_connectors_catalog_import_and_sign_out(client, tmp_path, monkeypatch):
+    """Adding from the catalogue is one request; connectors found in other
+    apps can be brought over; a pasted token is never sent back."""
+    other = tmp_path / "other.json"
+    other.write_text(json.dumps({"mcpServers": {"notes": {"command": "notes-mcp"}}}))
+    monkeypatch.setattr("kaos.harness.connector_catalog._sources",
+                        lambda: [("Other App", other)])
+    post = lambda **body: client.post("/api/desk/connectors", json=body)  # noqa: E731
+
+    first = client.get("/api/desk/connectors").json()
+    assert {"github", "linear", "filesystem"} <= {e["id"] for e in first["catalog"]}
+    assert [(c["app"], c["name"]) for c in first["importable"]] == [("Other App", "notes")]
+
+    r = post(op="add_catalog", id="github", values={"token": "ghp_secret"})
+    assert r.status_code == 200 and "ghp_secret" not in r.text
+    data = r.json()
+    assert next(e for e in data["catalog"] if e["id"] == "github")["added"]
+    assert [c["name"] for c in data["connectors"]] == ["github"]
+    assert post(op="add_catalog", id="nope").status_code == 400
+
+    data = post(op="import", names=["notes", "not-there"]).json()
+    assert data["imported"] == ["notes"] and data["importable"] == []
+    assert post(op="login", name="notes").status_code == 400      # runs here: no sign-in
+    assert post(op="logout", name="github").status_code == 200

@@ -193,6 +193,155 @@ class EnvironmentTools:
         return reg
 
 
+BRIDGE_TARGET = "/tmp/kaos_mcp_bridge.py"
+BRIDGE_START_SECONDS = 60
+
+
+class EnvironmentConnectors:
+    """A task's MCP servers, reached from inside the task environment.
+
+    The servers a task declares usually answer only on the environment's own
+    network, so the session is held by a small relay copied into the
+    environment (``kaos/harness/mcp_bridge.py``) and each call is one
+    ``environment.exec``. ``servers`` are objects or dicts with ``name``,
+    ``transport`` (``sse`` | ``streamable-http`` | ``stdio``), ``url`` or
+    ``command``/``args``, and optionally ``headers``.
+    """
+
+    def __init__(self, environment: Any, servers: list, headers: dict | None = None):
+        self.env = environment
+        self.servers = [s if isinstance(s, dict) else {
+            "name": s.name, "transport": getattr(s, "transport", "sse"),
+            "url": getattr(s, "url", None), "command": getattr(s, "command", None),
+            "args": list(getattr(s, "args", None) or [])} for s in servers]
+        self.headers = headers or {}          # {server name: {header: value}}, resolved
+        self._tools: dict[str, list[dict]] = {}
+        self._status: list[dict] = []
+
+    def _port_file(self, name: str) -> str:
+        return f"/tmp/kaos-mcp-{name}.port"
+
+    async def _request(self, name: str, method: str, params: dict | None = None,
+                       timeout: int = 300) -> dict:
+        body = json.dumps({"method": method, "params": params or {}, "timeout": timeout})
+        encoded = base64.b64encode(body.encode()).decode()
+        r = await self.env.exec(
+            f"printf %s {shlex.quote(encoded)} | base64 -d | python3 {BRIDGE_TARGET} "
+            f"call --port-file {shlex.quote(self._port_file(name))}",
+            timeout_sec=timeout + 30)
+        if r.return_code != 0:
+            return {"error": {"message": _clip((r.stderr or r.stdout or "").strip())
+                              or f"exit code {r.return_code}"}}
+        try:
+            return json.loads(r.stdout or "")
+        except ValueError:
+            return {"error": {"message": "the relay did not answer with JSON: "
+                              + _clip(r.stdout or "")[:300]}}
+
+    async def start(self) -> list[dict]:
+        """Start one relay per server and list its tools. Never raises: a
+        server that cannot be reached is reported in the status."""
+        if not self.servers:
+            return []
+        try:
+            await self.env.upload_file(
+                str(Path(__file__).with_name("mcp_bridge.py")), BRIDGE_TARGET)
+            have = await self.env.exec("command -v python3", timeout_sec=30)
+            problem = "" if have.return_code == 0 else \
+                "python3 is not available in the task environment"
+        except Exception as e:  # noqa: BLE001
+            problem = f"could not copy the relay into the environment: {e}"
+        for s in self.servers:
+            name = s["name"]
+            info = {"name": name, "ok": False, "tools": [], "error": problem}
+            self._status.append(info)
+            if problem:
+                continue
+            port, q = self._port_file(name), shlex.quote
+            where = (f"--command {q(s.get('command') or '')} --args {q(json.dumps(s.get('args') or []))}"
+                     if s.get("transport") == "stdio" else
+                     f"--url {q(s.get('url') or '')} --headers-env KAOS_MCP_AUTH_HEADERS")
+            # Header values (credentials) travel in the exec environment, never
+            # on the command line, so they stay out of command logs.
+            await self.env.exec(
+                f"rm -f {q(port)}; (nohup python3 {BRIDGE_TARGET} serve "
+                f"--transport {q(s.get('transport') or 'sse')} {where} --port-file {q(port)} "
+                f"> /tmp/kaos-mcp-{name}.log 2>&1 < /dev/null & echo $! > {q(port + '.pid')}) ; "
+                f"for i in $(seq {BRIDGE_START_SECONDS * 2}); do "
+                f"[ -s {q(port)} ] && break; "
+                f"kill -0 $(cat {q(port + '.pid')}) 2>/dev/null || break; "   # it gave up
+                f"sleep 0.5; done; [ -s {q(port)} ]",
+                env={"KAOS_MCP_AUTH_HEADERS": json.dumps(self.headers.get(name) or {})},
+                timeout_sec=BRIDGE_START_SECONDS + 30)
+            listed = await self._request(name, "tools/list", timeout=60)
+            if "result" not in listed:
+                log = await self.env.exec(f"tail -c 400 /tmp/kaos-mcp-{name}.log", timeout_sec=30)
+                info["error"] = ((listed.get("error") or {}).get("message", "no answer")
+                                 + (" | " + log.stdout.strip() if log.stdout else ""))[:500]
+                continue
+            self._tools[name] = listed["result"].get("tools") or []
+            info.update(ok=True, tools=[t["name"] for t in self._tools[name]])
+        return self._status
+
+    def status(self) -> list[dict]:
+        return self._status
+
+    async def call(self, name: str, tool: str, arguments: dict) -> str:
+        answer = await self._request(name, "tools/call",
+                                     {"name": tool, "arguments": arguments or {}})
+        if "result" not in answer:
+            return "Error: " + str((answer.get("error") or {}).get("message", "no answer"))
+        result = answer["result"]
+        parts = [str(c.get("text")) if c.get("text") is not None
+                 else f"[{c.get('type', 'content')} omitted]"
+                 for c in result.get("content") or []]
+        if not parts and result.get("structuredContent") is not None:
+            parts.append(json.dumps(result["structuredContent"]))
+        text = _clip("\n".join(parts) or "(no output)")
+        return ("Error: " + text) if result.get("isError") else text
+
+    def tools(self) -> list[ToolDefinition]:
+        out = []
+        for name, tools in self._tools.items():
+            for t in tools:
+                async def handler(_n=name, _t=t["name"], **kwargs):
+                    return await self.call(_n, _t, kwargs)
+                out.append(ToolDefinition(
+                    name=f"mcp__{name}__{t['name']}",
+                    description=f"[connector: {name}] " + " ".join(
+                        str(t.get("description") or t["name"]).split())[:1000],
+                    parameters=t.get("inputSchema") or {"type": "object", "properties": {}},
+                    handler=handler, is_async=True, timeout_seconds=360))
+        return out
+
+
+async def skills_note(environment: Any, skills_dir: str | None) -> str:
+    """Tell the agent which skills the task ships and where to read them.
+    A skill is a folder with a ``SKILL.md`` whose first lines name and
+    describe it."""
+    if not skills_dir:
+        return ""
+    d = shlex.quote(skills_dir.rstrip("/"))
+    r = await environment.exec(
+        f"for f in {d}/*/SKILL.md; do [ -f \"$f\" ] || continue; echo \"@@ $f\"; "
+        "head -n 12 \"$f\" | grep -E '^(name|description):' ; done", timeout_sec=60)
+    skills, current = [], None
+    for line in (r.stdout or "").splitlines():
+        if line.startswith("@@ "):
+            current = {"path": line[3:].strip(), "name": "", "description": ""}
+            skills.append(current)
+        elif current is not None and ":" in line:
+            key, _, value = line.partition(":")
+            current[key.strip()] = value.strip().strip("\"'")[:300]
+    if not skills:
+        return ""
+    lines = [f"- {s['name'] or Path(s['path']).parent.name}: {s['description']} "
+             f"(read {s['path']})" for s in skills[:40]]
+    return ("\n\nSkills are available for this task in " + skills_dir + ". Each is a "
+            "folder with instructions. Before you start, read the SKILL.md of every "
+            "skill that fits the task and follow it:\n" + "\n".join(lines))
+
+
 def frozen_preface(bank_db: str, scope: str) -> tuple[str, list[str], str]:
     """Render the read-only memory snapshot for a scored run. Returns the
     preface, the entry ids, and a sha256 of the rendered text so the exact
@@ -215,7 +364,8 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                    bank_db: str | None = None, bank_scope: str = "terminal-bench",
                    model: str | None = None, max_iterations: int = 120,
                    cwd: str | None = None, scratch: str | None = None,
-                   task_name: str = "") -> dict:
+                   task_name: str = "", mcp_servers: list | None = None,
+                   mcp_headers: dict | None = None, skills_dir: str | None = None) -> dict:
     """One benchmark trial. Framework-agnostic so it can be tested without
     Harbor; ``KaosAgent.run`` is a thin wrapper around it."""
     from kaos.harness.session import NativeBackend, Permissions, Session
@@ -231,6 +381,13 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
         preface, applied, library_sha = frozen_preface(bank_db, bank_scope)
 
     tools = EnvironmentTools(environment, cwd).registry(afs)
+    # What the task itself provides, the same in every arm: its MCP servers
+    # (as tools) and its skills (named in the instruction).
+    task_connectors = EnvironmentConnectors(environment, mcp_servers or [], mcp_headers)
+    connector_status = await task_connectors.start()
+    for td in task_connectors.tools():
+        tools.register(td)
+    instruction = instruction + await skills_note(environment, skills_dir)
     backend = NativeBackend(router, model=model, max_iterations=max_iterations,
                             tools=tools, system_prompt=BENCH_SYSTEM_PROMPT)
     tmp = scratch or tempfile.mkdtemp(prefix="kaos-bench-")
@@ -243,6 +400,8 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
     session.scope = bank_scope
     t0 = time.time()
     await session.start()
+    if connector_status:
+        session._connectors_ready(connector_status)        # journaled with the trial
     session.preface = preface                  # read-only injection for the FULL arm
     session.applied_entries = applied
     proposals = 0
@@ -258,6 +417,7 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
             "tool_calls": session.tool_calls, "tool_errors": session.tool_errors,
             "arm": memory, "library_sha256": library_sha, "applied": len(applied),
             "proposals": proposals, "task": task_name,
+            "connectors": connector_status,
             "seconds": round(time.time() - t0, 1), "usage": usage}
 
 
@@ -294,8 +454,18 @@ def _harbor_base():
 def _make_agent_class():
     BaseAgent = _harbor_base()
 
+    try:
+        from harbor.agents.capabilities import AgentCapabilities
+        declared = {"capabilities": AgentCapabilities(skills=True, mcp_servers=True)}
+    except ImportError:          # an older Harbor without declared capabilities
+        declared = {}
+
     class KaosAgent(BaseAgent):
         """Harbor entry point: ``-a kaos.harness.harbor_agent:KaosAgent``."""
+
+        # The task's MCP servers become tools (through a relay inside the
+        # environment) and its skills are named in the instruction.
+        locals().update(declared)
 
         def __init__(self, logs_dir, model_name=None, *args, kaos_config: str | None = None,
                      memory: str = "off", bank_db: str | None = None,
@@ -319,6 +489,17 @@ def _make_agent_class():
         async def setup(self, environment) -> None:
             return None
 
+        def _kaos_mcp_headers(self) -> dict:
+            """Headers for the task's HTTP MCP servers, resolved by Harbor
+            from the run's environment. Shape differs between Harbor
+            versions, so anything unexpected means no extra headers."""
+            try:
+                resolved = self.mcp_header_env
+                return {server: {header: resolved.env[var] for header, var in refs.items()}
+                        for server, refs in resolved.refs.items()}
+            except Exception:  # noqa: BLE001
+                return {}
+
         async def run(self, instruction: str, environment, context) -> None:
             from kaos.core import Kaos
             from kaos.router.gepa import GEPARouter
@@ -332,7 +513,10 @@ def _make_agent_class():
                     bank_db=self._bank_db, bank_scope=self._bank_scope,
                     model=self.model_name if self.model_name in router.models else None,
                     max_iterations=self._max_iterations,
-                    task_name=str(getattr(environment, "environment_name", "") or ""))
+                    task_name=str(getattr(environment, "environment_name", "") or ""),
+                    mcp_servers=list(getattr(self, "mcp_servers", None) or []),
+                    mcp_headers=self._kaos_mcp_headers(),
+                    skills_dir=getattr(self, "skills_dir", None))
             finally:
                 afs.close()
             (Path(self.logs_dir) / "kaos_run.json").write_text(json.dumps(out, indent=2))

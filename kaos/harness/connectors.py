@@ -22,6 +22,11 @@ Rules this module keeps:
   read from the environment when connecting. ``public()`` never returns a
   value, only the key names.
 - Tool output from a connector is untrusted text, like any agent-authored text.
+- Signing in to a remote connector (OAuth) only happens when a person asks
+  for it (``login``). A conversation never opens a browser; it uses the saved
+  sign-in, refreshes it, or reports that sign-in is needed. Sign-ins are kept
+  in ``KAOS_HOME/connector_auth`` (owner-only files) and are never handed to
+  another agent: a vendor agent over ACP gets the URL and signs in itself.
 """
 
 from __future__ import annotations
@@ -31,6 +36,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from contextlib import AsyncExitStack
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -39,7 +45,10 @@ from kaos.ccr.tools import ToolDefinition
 
 USER_FILE = "connectors.json"
 PROJECT_FILE = ".mcp.json"
+AUTH_DIR = "connector_auth"
 TOOL_PREFIX = "mcp__"
+LOGIN_TIMEOUT = 300.0
+MAX_LISTED = 200                      # resources / prompts listed per connector
 CONNECT_TIMEOUT = 20.0
 CALL_TIMEOUT = 120
 MAX_OUTPUT_CHARS = 20_000
@@ -99,6 +108,7 @@ class Connector:
             "enabled": self.enabled, "approved": self.approved, "active": self.active,
             "command": self.command, "args": list(self.args), "url": self.url,
             "env": sorted(self.env), "headers": sorted(self.headers),
+            "signed_in": signed_in(self),
         }
 
 
@@ -273,6 +283,200 @@ def resolved(c: Connector) -> Connector:
             "environment variable(s) not set: " + ", ".join(sorted(missing)))
     return out
 
+# ── Sign-in for remote connectors (OAuth) ────────────────────────────
+
+class NeedsLogin(ConnectorError):
+    """The server wants a sign-in and nobody is here to do it."""
+
+
+def _auth_path(name: str) -> Path:
+    return _home() / AUTH_DIR / f"{name}.json"
+
+
+class _TokenStore:
+    """Where one connector's sign-in lives. Tied to the URL it was made for:
+    if the connector later points somewhere else, the sign-in is not used."""
+
+    def __init__(self, connector: Connector):
+        self.path = _auth_path(connector.name)
+        self.url = connector.url
+
+    def read(self) -> dict:
+        try:
+            data = json.loads(self.path.read_text())
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) and data.get("url") == self.url else {}
+
+    def write(self, data: dict) -> None:
+        data["url"] = self.url
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(self.path.parent, 0o700)
+        except OSError:
+            pass
+        tmp = self.path.with_suffix(".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps(data))
+        os.replace(tmp, self.path)
+
+    def expires_at(self) -> float | None:
+        return self.read().get("expires_at")
+
+    async def get_tokens(self):
+        from mcp.shared.auth import OAuthToken
+        d = self.read().get("tokens")
+        return OAuthToken.model_validate(d) if d else None
+
+    async def set_tokens(self, tokens) -> None:
+        data = self.read()
+        data["tokens"] = tokens.model_dump(mode="json")
+        data["expires_at"] = (time.time() + tokens.expires_in) if tokens.expires_in else None
+        self.write(data)
+
+    async def get_client_info(self):
+        from mcp.shared.auth import OAuthClientInformationFull
+        d = self.read().get("client")
+        return OAuthClientInformationFull.model_validate(d) if d else None
+
+    async def set_client_info(self, info) -> None:
+        data = self.read()
+        data["client"] = info.model_dump(mode="json")
+        self.write(data)
+
+
+def signed_in(c: Connector) -> bool:
+    """Whether a saved sign-in exists for this connector as it is defined now."""
+    if c.transport != "http":
+        return False
+    try:
+        c = resolved(c)
+    except ConnectorError:
+        return False
+    return bool(_TokenStore(c).read().get("tokens"))
+
+
+def logout(c: Connector) -> bool:
+    """Forget the saved sign-in. Returns whether there was one."""
+    try:
+        _auth_path(c.name).unlink()
+        return True
+    except OSError:
+        return False
+
+
+_DONE_PAGE = (b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+              b"Connection: close\r\n\r\n<!doctype html><title>KAOS</title>"
+              b"<body style='font:16px system-ui;margin:4em auto;max-width:28em'>"
+              b"<h2>Signed in</h2><p>You can close this tab and go back to KAOS.</p>")
+
+
+class _Callback:
+    """A one-shot listener on this computer that receives the sign-in result."""
+
+    def __init__(self):
+        self.result: asyncio.Future = asyncio.get_running_loop().create_future()
+        self.server = None
+        self.port = 0
+
+    async def start(self) -> None:
+        self.server = await asyncio.start_server(self._handle, "127.0.0.1", 0)
+        self.port = self.server.sockets[0].getsockname()[1]
+
+    async def _handle(self, reader, writer) -> None:
+        from urllib.parse import parse_qs, urlsplit
+        try:
+            line = (await asyncio.wait_for(reader.readline(), 5)).decode("latin-1")
+            target = line.split(" ")[1] if line.count(" ") >= 2 else ""
+            query = parse_qs(urlsplit(target).query)
+            if urlsplit(target).path == "/callback" and not self.result.done():
+                if "code" in query:
+                    self.result.set_result((query["code"][0], (query.get("state") or [None])[0]))
+                elif "error" in query:
+                    self.result.set_exception(ConnectorError(
+                        "sign-in was refused: " + (query.get("error_description")
+                                                   or query["error"])[0]))
+            writer.write(_DONE_PAGE)
+            await writer.drain()
+        except Exception:  # noqa: BLE001 — a stray request must not end the sign-in
+            pass
+        finally:
+            writer.close()
+
+    async def wait(self) -> tuple[str, str | None]:
+        return await self.result
+
+    async def close(self) -> None:
+        if self.server is not None:
+            self.server.close()
+
+
+def _oauth(c: Connector, *, callback: _Callback | None = None, open_url=None):
+    """The httpx auth for one remote connector. Without ``callback`` it can
+    use and refresh a saved sign-in but never start a new one."""
+    import logging
+
+    from mcp.client.auth import OAuthClientProvider
+    from mcp.shared.auth import OAuthClientMetadata
+    # The SDK logs a traceback for every refused or missing sign-in; the
+    # reason is reported through the connector's status instead.
+    logging.getLogger("mcp.client.auth").setLevel(logging.CRITICAL)
+    store = _TokenStore(c)
+
+    class Provider(OAuthClientProvider):
+        async def _initialize(self) -> None:
+            await super()._initialize()
+            # The SDK forgets when a saved token expires; tell it, so it
+            # refreshes instead of sending a dead token.
+            self.context.token_expiry_time = store.expires_at()
+
+    async def redirect(url: str) -> None:
+        if callback is None:
+            raise NeedsLogin("sign-in needed")
+        if open_url is not None:
+            open_url(url)
+
+    async def wait_for_code():
+        if callback is None:
+            raise NeedsLogin("sign-in needed")
+        return await callback.wait()
+
+    port = callback.port if callback else 1
+    return Provider(
+        server_url=c.url,
+        client_metadata=OAuthClientMetadata(
+            client_name="KAOS", redirect_uris=[f"http://127.0.0.1:{port}/callback"],
+            grant_types=["authorization_code", "refresh_token"], response_types=["code"],
+            token_endpoint_auth_method="none"),
+        storage=store, redirect_handler=redirect, callback_handler=wait_for_code,
+        timeout=LOGIN_TIMEOUT)
+
+
+async def login(connector: Connector, *, open_url=None,
+                timeout: float = LOGIN_TIMEOUT) -> dict:
+    """A person signs in to a remote connector in their browser. ``open_url``
+    is called with the page to open (default: the system browser). Returns
+    the same thing as ``test``."""
+    if connector.transport != "http":
+        raise ConnectorError(f"'{connector.name}' runs on this computer; only a "
+                             "remote connector (a URL) has a sign-in")
+    if not connector.approved:
+        raise ConnectorError(f"approve '{connector.name}' before signing in to it")
+    if open_url is None:
+        import webbrowser
+        open_url = webbrowser.open
+    target = resolved(connector)
+    _TokenStore(target).write({})   # a new sign-in registers again: the return address changes
+    callback = _Callback()
+    await callback.start()
+    try:
+        return await test(connector, timeout=timeout,
+                          _auth=_oauth(target, callback=callback,
+                                       open_url=open_url))
+    finally:
+        await callback.close()
+
 
 def to_acp(connectors: list[Connector]) -> list[dict]:
     """The ``mcpServers`` list an ACP agent is given in ``session/new``."""
@@ -321,15 +525,83 @@ def _result_text(result) -> str:
     return text
 
 
+_PROMPT_CMD = re.compile(r"^/([A-Za-z0-9][A-Za-z0-9_-]{0,39}):([^\s]+)(?:\s+(.*))?$", re.S)
+_KV = re.compile(r"(\w+)=(\"[^\"]*\"|\S+)")
+
+
+def prompt_command(connector: str, prompt: str) -> str:
+    return f"/{connector}:{prompt}"
+
+
+def parse_prompt_command(text: str) -> tuple[str, str, str] | None:
+    m = _PROMPT_CMD.match((text or "").strip())
+    return (m.group(1), m.group(2), (m.group(3) or "").strip()) if m else None
+
+
+def prompt_arguments(rest: str, arguments: list[dict]) -> dict:
+    """``key=value`` pairs, or the whole text as the first argument."""
+    names = [a["name"] for a in arguments]
+    pairs = {k: v.strip('"') for k, v in _KV.findall(rest) if k in names}
+    if pairs:
+        return pairs
+    return {names[0]: rest} if rest and names else {}
+
+
+def is_prompt(text: str, status: list[dict]) -> bool:
+    """Whether ``text`` is one of the ``/connector:prompt`` commands in ``status``."""
+    parsed = parse_prompt_command(text)
+    if parsed is None:
+        return False
+    command = prompt_command(parsed[0], parsed[1])
+    return any(command in (c.get("prompts") or []) for c in status)
+
+
+def _contents_text(contents) -> str:
+    parts = []
+    for item in contents or []:
+        text = getattr(item, "text", None)
+        parts.append(str(text) if text is not None else
+                     f"[{getattr(item, 'mimeType', None) or 'binary'} content omitted]")
+    text = "\n".join(parts) or "(empty)"
+    if len(text) > MAX_OUTPUT_CHARS:
+        text = text[:MAX_OUTPUT_CHARS] + f"\n[... {len(text) - MAX_OUTPUT_CHARS} more characters cut]"
+    return text
+
+
+def _explain(error: BaseException) -> tuple[str, bool]:
+    """A short reason a connector did not connect, and whether it wants a sign-in."""
+    inner = getattr(error, "exceptions", None)
+    while inner:
+        error = inner[0]
+        inner = getattr(error, "exceptions", None)
+    text = f"{type(error).__name__}: {error}"
+    status = getattr(getattr(error, "response", None), "status_code", None)
+    if isinstance(error, NeedsLogin) or status == 401 or "401" in text:
+        return "needs sign-in", True
+    if isinstance(error, ConnectorError):
+        return str(error), False
+    if isinstance(error, FileNotFoundError):
+        return f"command not found: {getattr(error, 'filename', '') or error}", False
+    if status == 403:
+        return "the server refused access (403): check the token or sign in again", False
+    if type(error).__name__ in ("ConnectError", "ConnectTimeout"):
+        return "could not reach the server", False
+    return text[:300], False
+
+
 class _Link:
     """One live connection, owned by a single task so the MCP client's
     task groups are entered and left where they were created."""
 
-    def __init__(self, connector: Connector):
+    def __init__(self, connector: Connector, auth=None):
         self.connector = connector
+        self.auth = auth
         self.session = None
         self.tools: list = []
+        self.prompts: list = []
+        self.has_resources = False
         self.error = ""
+        self.needs_login = False
         self._ready = asyncio.Event()
         self._stop = asyncio.Event()
         self._task: asyncio.Task | None = None
@@ -344,8 +616,11 @@ class _Link:
             async with AsyncExitStack() as stack:
                 if c.transport == "http":
                     from mcp.client.streamable_http import streamablehttp_client
+                    auth = self.auth
+                    if auth is None and signed_in(c):
+                        auth = _oauth(c)
                     streams = await stack.enter_async_context(
-                        streamablehttp_client(c.url, headers=c.headers or None))
+                        streamablehttp_client(c.url, headers=c.headers or None, auth=auth))
                 else:
                     params = StdioServerParameters(
                         command=c.command, args=c.args,
@@ -353,17 +628,31 @@ class _Link:
                     streams = await stack.enter_async_context(stdio_client(params))
                 session = await stack.enter_async_context(
                     ClientSession(streams[0], streams[1]))
-                await session.initialize()
-                self.tools = list((await session.list_tools()).tools)
+                init = await session.initialize()
+                caps = getattr(init, "capabilities", None)
+                self.tools = list((await session.list_tools()).tools) \
+                    if caps is None or getattr(caps, "tools", None) is not None else []
+                if getattr(caps, "resources", None) is not None:
+                    # Most servers announce resources and have none: only offer
+                    # the reading tools when there is something to read.
+                    try:
+                        self.has_resources = bool(
+                            (await session.list_resources()).resources
+                            or (await session.list_resource_templates()).resourceTemplates)
+                    except Exception:  # noqa: BLE001 — resources are optional
+                        self.has_resources = False
+                if getattr(caps, "prompts", None) is not None:
+                    try:
+                        self.prompts = list((await session.list_prompts()).prompts)[:MAX_LISTED]
+                    except Exception:  # noqa: BLE001 — prompts are optional
+                        self.prompts = []
                 self.session = session
                 self._ready.set()
                 await self._stop.wait()
         except asyncio.CancelledError:
             raise
         except BaseException as e:  # noqa: BLE001 — reported, never fatal
-            inner = getattr(e, "exceptions", None)
-            cause = inner[0] if inner else e
-            self.error = f"{type(cause).__name__}: {cause}"[:300]
+            self.error, self.needs_login = _explain(e)
         finally:
             self.session = None
             self._ready.set()
@@ -390,14 +679,16 @@ class _Link:
 class ConnectorHub:
     """The connectors one conversation is using."""
 
-    def __init__(self, connectors: list[Connector], *, timeout: float = CONNECT_TIMEOUT):
+    def __init__(self, connectors: list[Connector], *, timeout: float = CONNECT_TIMEOUT,
+                 _auth=None):
         self.connectors = [c for c in connectors if c.active]
         self.timeout = timeout
+        self._auth = _auth
         self._links: dict[str, _Link] = {}
 
     async def connect(self) -> list[dict]:
         """Connect to every connector at once. Returns ``status()``."""
-        links = [_Link(c) for c in self.connectors]
+        links = [_Link(c, self._auth) for c in self.connectors]
         await asyncio.gather(*(link.open(self.timeout) for link in links))
         self._links = {link.connector.name: link for link in links}
         return self.status()
@@ -405,7 +696,10 @@ class ConnectorHub:
     def status(self) -> list[dict]:
         return [{"name": name, "ok": link.session is not None,
                  "tools": [t.name for t in link.tools] if link.session else [],
-                 "error": link.error}
+                 "prompts": [prompt_command(name, p.name) for p in link.prompts]
+                 if link.session else [],
+                 "resources": bool(link.session and link.has_resources),
+                 "error": link.error, "needs_login": link.needs_login}
                 for name, link in self._links.items()]
 
     async def call(self, connector: str, tool: str, arguments: dict) -> str:
@@ -415,12 +709,105 @@ class ConnectorHub:
         result = await link.session.call_tool(tool, arguments or {})
         return _result_text(result)
 
-    def tools(self) -> list[ToolDefinition]:
-        """Tool definitions for the KAOS agent, one per connector tool."""
+    def _live(self, connector: str):
+        link = self._links.get(connector)
+        return link.session if link is not None else None
+
+    async def list_resources(self, connector: str) -> str:
+        session = self._live(connector)
+        if session is None:
+            return f"Error: connector '{connector}' is not connected."
+        lines = []
+        for r in list((await session.list_resources()).resources)[:MAX_LISTED]:
+            note = " ".join(str(getattr(r, "description", "") or "").split())[:160]
+            lines.append(f"{r.uri}  {r.name}" + (f" — {note}" if note else ""))
+        try:
+            for t in list((await session.list_resource_templates()).resourceTemplates)[:MAX_LISTED]:
+                lines.append(f"{t.uriTemplate}  {t.name} (template: fill in the braces)")
+        except Exception:  # noqa: BLE001 — templates are optional
+            pass
+        return "\n".join(lines) or "(this connector lists no resources)"
+
+    async def read_resource(self, connector: str, uri: str) -> str:
+        session = self._live(connector)
+        if session is None:
+            return f"Error: connector '{connector}' is not connected."
+        from pydantic import AnyUrl
+        return _contents_text((await session.read_resource(AnyUrl(uri))).contents)
+
+    def prompts(self) -> list[dict]:
+        """Ready-made prompts the connectors offer, as ``/connector:name`` commands."""
         out = []
         for name, link in self._links.items():
             if link.session is None:
                 continue
+            for p in link.prompts:
+                out.append({
+                    "command": prompt_command(name, p.name), "connector": name,
+                    "name": p.name,
+                    "description": " ".join((p.description or "").split())[:200],
+                    "arguments": [{"name": a.name, "required": bool(a.required)}
+                                  for a in (p.arguments or [])]})
+        return out
+
+    async def get_prompt(self, connector: str, name: str, arguments: dict) -> str:
+        session = self._live(connector)
+        if session is None:
+            raise ConnectorError(f"connector '{connector}' is not connected")
+        result = await session.get_prompt(name, {k: str(v) for k, v in arguments.items()})
+        parts = []
+        for m in result.messages:
+            text = getattr(m.content, "text", None)
+            if text is None and getattr(m.content, "resource", None) is not None:
+                text = getattr(m.content.resource, "text", None)
+            if text:
+                parts.append(str(text))
+        text = "\n\n".join(parts)
+        if not text:
+            raise ConnectorError(f"prompt '{name}' returned no text")
+        return text[:MAX_OUTPUT_CHARS]
+
+    async def expand(self, text: str) -> str | None:
+        """If ``text`` is a connector prompt command (``/connector:name ...``),
+        return what the connector says to send instead. Otherwise ``None``."""
+        parsed = parse_prompt_command(text)
+        if parsed is None:
+            return None
+        connector, name, rest = parsed
+        known = next((p for p in self.prompts()
+                      if p["connector"] == connector and p["name"] == name), None)
+        if known is None:
+            return None
+        return await self.get_prompt(connector, name,
+                                     prompt_arguments(rest, known["arguments"]))
+
+    def tools(self) -> list[ToolDefinition]:
+        """Tool definitions for the KAOS agent, one per connector tool, plus
+        two for reading a connector's resources when it has any."""
+        out = []
+        for name, link in self._links.items():
+            if link.session is None:
+                continue
+            taken = {t.name for t in link.tools}
+            if link.has_resources and not taken & {"list_resources", "read_resource"}:
+                async def lister(_c=name, **_):
+                    return await self.list_resources(_c)
+
+                async def reader(_c=name, uri: str = "", **_):
+                    return await self.read_resource(_c, uri)
+                out.append(ToolDefinition(
+                    name=tool_name(name, "list_resources"),
+                    description=f"[connector: {name}] List the documents and data "
+                                "this connector can show you, with their URIs.",
+                    parameters={"type": "object", "properties": {}},
+                    handler=lister, is_async=True, timeout_seconds=CALL_TIMEOUT))
+                out.append(ToolDefinition(
+                    name=tool_name(name, "read_resource"),
+                    description=f"[connector: {name}] Read one resource by its URI "
+                                "(from list_resources).",
+                    parameters={"type": "object", "properties": {
+                        "uri": {"type": "string"}}, "required": ["uri"]},
+                    handler=reader, is_async=True, timeout_seconds=CALL_TIMEOUT))
             for t in link.tools:
                 async def handler(_c=name, _t=t.name, **kwargs):
                     return await self.call(_c, _t, kwargs)
@@ -437,14 +824,15 @@ class ConnectorHub:
         await asyncio.gather(*(link.close() for link in links), return_exceptions=True)
 
 
-async def test(connector: Connector, *, timeout: float = CONNECT_TIMEOUT) -> dict:
+async def test(connector: Connector, *, timeout: float = CONNECT_TIMEOUT,
+               _auth=None) -> dict:
     """Connect once, list the tools, disconnect."""
     if not connector.approved:
         raise ConnectorError(
             f"'{connector.name}' comes from the project's {PROJECT_FILE} and has "
             "not been approved on this machine. Approve it before testing it.")
     probe = Connector(**{**asdict(connector), "enabled": True, "approved": True})
-    hub = ConnectorHub([probe], timeout=timeout)
+    hub = ConnectorHub([probe], timeout=timeout, _auth=_auth)
     try:
         status = await hub.connect()
         info = status[0]
@@ -452,9 +840,35 @@ async def test(connector: Connector, *, timeout: float = CONNECT_TIMEOUT) -> dic
         info["tool_details"] = [
             {"name": t.name, "description": " ".join((t.description or "").split())[:200]}
             for t in link.tools] if info["ok"] else []
+        info["prompt_details"] = hub.prompts()
+        info["hint"] = hint(info)
         return info
     finally:
         await hub.close()
+
+
+def hint(info: dict) -> str:
+    """What a person can do about a connector that did not connect."""
+    name, error = info.get("name", ""), info.get("error", "")
+    if info.get("ok") is not False:
+        return ""
+    if info.get("needs_login"):
+        return (f"Sign in with: kaos connectors login {name}  (or the Sign in "
+                "button in the app). If the service uses a token instead, add it "
+                "as a header.")
+    if error.startswith("command not found"):
+        program = error.rpartition(": ")[2]
+        need = {"npx": "Node.js (https://nodejs.org)", "node": "Node.js (https://nodejs.org)",
+                "uvx": "uv (https://docs.astral.sh/uv)", "uv": "uv (https://docs.astral.sh/uv)",
+                "docker": "Docker"}.get(program)
+        return f"Install {need} and try again." if need else \
+            f"'{program}' is not installed or not on your PATH."
+    if error.startswith("environment variable"):
+        return "Set it in the shell you start KAOS from, or add the connector again with the value."
+    if error.startswith("did not answer"):
+        return ("The first start can be slow while the connector downloads. "
+                "Test it again; if it keeps failing, run its command yourself to see the error.")
+    return ""
 
 
 def status_lines(status: list[dict]) -> list[str]:
@@ -464,6 +878,12 @@ def status_lines(status: list[dict]) -> list[str]:
     if ok:
         lines.append("connectors: " + ", ".join(
             c["name"] + (f" ({len(c['tools'])} tools)" if c.get("ok") else "") for c in ok))
-    lines += [f"connector {c['name']} did not connect: {c.get('error', '')}"
-              for c in status if c.get("ok") is False]
+    commands = [p for c in ok for p in c.get("prompts") or []]
+    if commands:
+        lines.append("connector prompts: " + "  ".join(commands[:12]))
+    for c in status:
+        if c.get("ok") is False:
+            tip = hint(c)
+            lines.append(f"connector {c['name']} did not connect: {c.get('error', '')}"
+                         + (f". {tip}" if tip else ""))
     return lines

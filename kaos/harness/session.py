@@ -281,6 +281,18 @@ class NativeBackend(Backend):
     async def prompt(self, text: str) -> str:
         s = self._session
         self._cancelled = False
+        hub = getattr(self, "_hub", None)
+        if hub is not None and text.lstrip().startswith("/"):
+            # "/connector:prompt ..." is a ready-made prompt a connector offers.
+            try:
+                expanded = await hub.expand(text)
+            except Exception as e:  # noqa: BLE001 — say why, do not send it to the model
+                note = f"Could not run {text.split()[0]}: {e}"
+                s._turn_text.append(note)
+                s._emit(Event("text", {"text": note}))
+                return "end_turn"
+            if expanded:
+                text = expanded
         self.conversation.append({"role": "user", "content": text})
         config = {"force_model": self.model} if self.model else {}
         for _ in range(self.max_iterations):
