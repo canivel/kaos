@@ -1,8 +1,9 @@
 """KAOS Web UI Server — Starlette backend for the agent observability dashboard.
 
-Reads any kaos.db file directly via sqlite3 (read-only).
-Multi-project: every endpoint accepts ?db=<path> query param.
-Projects list persisted in ~/.kaos/ui_projects.json.
+Reads a kaos.db file directly via sqlite3 (read-only).
+Every endpoint takes ?db=<path>, but only for the database(s) the server was
+started with (`--db`, plus any `--allow-db`); see `_Guard` for what other web
+pages are prevented from doing. Projects list: $KAOS_HOME/ui_projects.json.
 
 Launch via: kaos ui [--db PATH] [--port 8765]
 """
@@ -33,13 +34,17 @@ from kaos._extras import require
 
 require("starlette", "ui", "The web dashboard")
 from starlette.applications import Starlette
-from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-PROJECTS_FILE = Path.home() / ".kaos" / "ui_projects.json"
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def _projects_file() -> Path:
+    home = Path(os.environ.get("KAOS_HOME") or Path.home() / ".kaos")
+    return home / "ui_projects.json"
 STATIC_DIR = Path(__file__).parent / "static"
 
 # ── Helpers ────────────────────────────────────────────────────────────────
@@ -137,17 +142,106 @@ def agent_hue(agent_id: str) -> int:
 
 
 def _load_projects() -> list[dict]:
-    if PROJECTS_FILE.exists():
+    path = _projects_file()
+    if path.exists():
         try:
-            return json.loads(PROJECTS_FILE.read_text())
+            return json.loads(path.read_text())
         except Exception:
             pass
     return []
 
 
 def _save_projects(projects: list[dict]) -> None:
-    PROJECTS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    PROJECTS_FILE.write_text(json.dumps(projects, indent=2))
+    path = _projects_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(projects, indent=2))
+
+
+# ── Access guard ───────────────────────────────────────────────────────────
+
+NOT_SERVED = ("This KAOS UI only serves the database it was started with. "
+              "To look at another one, start it with: kaos ui --db PATH")
+
+
+def _real(path: str) -> str:
+    return os.path.realpath(os.path.expanduser(str(path)))
+
+
+def _host_only(value: str) -> str:
+    """'127.0.0.1:8765' -> '127.0.0.1', '[::1]:8765' -> '::1'."""
+    value = value.strip().lower()
+    if value.startswith("["):
+        return value[1:].split("]", 1)[0]
+    return value.rsplit(":", 1)[0] if value.count(":") == 1 else value
+
+
+def _db_allowed(app, raw: str) -> bool:
+    allowed = getattr(app.state, "allowed_dbs", None)
+    if allowed is None:
+        return True
+    try:
+        return _real(_resolve_db(raw)) in allowed
+    except Exception:
+        return False
+
+
+class _Guard:
+    """What a web page other than this UI must not be able to do.
+
+    The UI is a local, unauthenticated server, so any site open in the same
+    browser can send it requests. Three checks close that:
+
+    - **Host**: the request must be addressed to a name this server was
+      started on. A hostile domain re-pointed at 127.0.0.1 (DNS rebinding)
+      arrives with its own name in ``Host`` and is refused.
+    - **Origin**: a request that says it comes from another origin is
+      refused, and no CORS header is ever sent, so a browser will not hand
+      another site a response either.
+    - **Database**: ``?db=`` must be one of the databases the server was
+      started with — not any SQLite file the user can read.
+    """
+
+    def __init__(self, app, allowed_hosts=None):
+        self.app = app
+        self.allowed_hosts = (
+            None if allowed_hosts is None else {h.lower() for h in allowed_hosts})
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        headers = {k.decode("latin-1").lower(): v.decode("latin-1")
+                   for k, v in scope.get("headers", [])}
+        host = headers.get("host", "")
+        if self.allowed_hosts is not None and _host_only(host) not in self.allowed_hosts:
+            return await self._refuse(scope, receive, send, "Unknown host")
+        origin = headers.get("origin")
+        if origin is not None:
+            origin_host = origin.split("://", 1)[-1].lower()
+            same = origin_host == host.lower()
+            if not same and self.allowed_hosts is None:
+                # embedding/tests: no pinned host to compare with, so accept
+                # this machine's own pages (routes add their own checks)
+                same = _host_only(origin_host) in LOOPBACK_HOSTS
+            if not same:
+                return await self._refuse(
+                    scope, receive, send,
+                    "Cross-origin requests are not accepted by the KAOS UI")
+        if headers.get("sec-fetch-site") == "cross-site" and scope["path"].startswith("/api/"):
+            return await self._refuse(
+                scope, receive, send,
+                "Cross-origin requests are not accepted by the KAOS UI")
+        path = scope["path"]
+        if path.startswith("/api/") and path != "/api/projects":
+            from urllib.parse import parse_qs
+            query = parse_qs(scope.get("query_string", b"").decode("latin-1"))
+            raw = (query.get("db") or ["./kaos.db"])[0]
+            if not _db_allowed(scope["app"], raw):
+                return await self._refuse(scope, receive, send, NOT_SERVED)
+        return await self.app(scope, receive, send)
+
+    @staticmethod
+    async def _refuse(scope, receive, send, msg: str):
+        await JSONResponse({"error": msg}, status_code=403)(scope, receive, send)
 
 
 # ── API Handlers ───────────────────────────────────────────────────────────
@@ -427,8 +521,9 @@ async def api_agent_files(request: Request) -> JSONResponse:
 
 
 async def api_projects_get(request: Request) -> JSONResponse:
-    """GET /api/projects — list known projects."""
-    projects = _load_projects()
+    """GET /api/projects — list known projects (only ones this server serves)."""
+    projects = [p for p in _load_projects()
+                if _db_allowed(request.app, p.get("path", ""))]
     # Enrich with existence check
     for p in projects:
         p["exists"] = Path(p["path"]).exists()
@@ -449,6 +544,8 @@ async def api_projects_post(request: Request) -> JSONResponse:
         return _err("path is required")
 
     p = Path(raw_path).resolve()
+    if not _db_allowed(request.app, str(p)):
+        return _err(NOT_SERVED, 403)
     projects = _load_projects()
     added: list[str] = []
 
@@ -483,6 +580,7 @@ async def api_projects_post(request: Request) -> JSONResponse:
         _save_projects(projects)
 
     # Return the first added path so the frontend can switch to it
+    projects = [x for x in projects if _db_allowed(request.app, x.get("path", ""))]
     first = added[0] if added else (projects[0]["path"] if projects else None)
     return _json({"ok": True, "projects": projects, "added": added, "switch_to": first})
 
@@ -892,7 +990,16 @@ def _rsi_routes() -> list:
     return list(routes)
 
 
-def create_app() -> Starlette:
+def create_app(allowed_dbs: list[str] | None = None,
+               allowed_hosts: list[str] | None = None) -> Starlette:
+    """Build the UI app.
+
+    ``allowed_dbs``: the only databases ``?db=`` may name (``kaos ui`` passes
+    the one it was started with). ``allowed_hosts``: the only ``Host`` names
+    answered. ``None`` for either means "no restriction" and is meant for
+    tests and embedding; ``run()`` and the module-level ``app`` always
+    restrict both.
+    """
     routes = [
         Route("/api/stats", api_stats),
         Route("/api/agents", api_agents),
@@ -915,21 +1022,37 @@ def create_app() -> Starlette:
     ]
 
     app = Starlette(routes=routes)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    app.state.allowed_dbs = (
+        None if allowed_dbs is None else {_real(d) for d in allowed_dbs})
+    # No CORS middleware on purpose: the page and its API share one origin,
+    # and without CORS headers a browser gives no other site a response.
+    app.add_middleware(_Guard, allowed_hosts=allowed_hosts)
     return app
 
 
-app = create_app()
+# `uvicorn kaos.ui.server:app` serves the default database on loopback only.
+app = create_app(allowed_dbs=[os.environ.get("KAOS_DB", "./kaos.db")],
+                 allowed_hosts=list(LOOPBACK_HOSTS))
 
 
-def run(host: str = "127.0.0.1", port: int = 8765, db: str = "./kaos.db") -> None:
-    """Launch the UI server. Called from CLI."""
+def run(host: str = "127.0.0.1", port: int = 8765, db: str = "./kaos.db",
+        extra_dbs: list[str] | None = None, allow_remote: bool = False) -> None:
+    """Launch the UI server. Called from CLI.
+
+    Serves ``db`` (plus ``extra_dbs``) and nothing else. Binds to loopback;
+    another interface needs ``allow_remote=True`` because the UI has no login.
+    """
     import uvicorn
+
+    if host not in LOOPBACK_HOSTS and not allow_remote:
+        raise ValueError(
+            f"The KAOS UI has no login, so it only listens on this machine "
+            f"(127.0.0.1), not {host}. To expose it anyway: --allow-remote")
+    serving = [db, *(extra_dbs or [])]
+    hosts = list(LOOPBACK_HOSTS) + ([] if host in ("0.0.0.0", "::") else [host])
+    if host in ("0.0.0.0", "::"):
+        hosts = None  # any interface: the Host header cannot be pinned
+    ui_app = create_app(allowed_dbs=serving, allowed_hosts=hosts)
 
     # Auto-register the project
     db_abs = str(Path(db).resolve())
@@ -948,6 +1071,6 @@ def run(host: str = "127.0.0.1", port: int = 8765, db: str = "./kaos.db") -> Non
     for _lgr in ("uvicorn", "uvicorn.error", "uvicorn.access", "asyncio"):
         logging.getLogger(_lgr).addFilter(_conn_reset_filter)
     try:
-        uvicorn.run(app, host=host, port=port, log_level="warning")
+        uvicorn.run(ui_app, host=host, port=port, log_level="warning")
     except KeyboardInterrupt:
         pass

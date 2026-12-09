@@ -1027,12 +1027,25 @@ def dashboard(db: str):
 @click.option("--port", default=8765, help="UI server port")
 @click.option("--host", default="127.0.0.1", help="UI server host")
 @click.option("--no-browser", is_flag=True, default=False, help="Don't open browser automatically")
-def ui(db: str, port: int, host: str, no_browser: bool):
+@click.option("--allow-db", "allow_db", multiple=True,
+              help="Another database this UI may show (repeatable). "
+                   "By default it serves only --db.")
+@click.option("--allow-remote", is_flag=True, default=False,
+              help="Listen on a non-loopback --host. The UI has no login: "
+                   "anyone who can reach it can read these databases.")
+@click.pass_context
+def ui(ctx, db: str, port: int, host: str, no_browser: bool, allow_db: tuple,
+       allow_remote: bool):
     """Launch the web UI dashboard (agent graph, events, tool calls)."""
     import threading
     import time as _time
+    from kaos.ui.server import LOOPBACK_HOSTS
     from kaos.ui.server import run as _run_ui
 
+    _require_db(db)
+    if host not in LOOPBACK_HOSTS and not allow_remote:
+        _fail(ctx, f"The KAOS UI has no login, so it only listens on this machine "
+                   f"(127.0.0.1), not {host}. To expose it anyway add: --allow-remote")
     db_abs = str(Path(db).resolve())
 
     if not no_browser:
@@ -1046,7 +1059,8 @@ def ui(db: str, port: int, host: str, no_browser: bool):
     console.print(f"[dim]Project: {db_abs}[/dim]")
     console.print("[dim]Ctrl+C to stop[/dim]")
     try:
-        _run_ui(host=host, port=port, db=db_abs)
+        _run_ui(host=host, port=port, db=db_abs, extra_dbs=list(allow_db),
+                allow_remote=allow_remote)
     except KeyboardInterrupt:
         console.print("\n[dim]Stopped.[/dim]")
 
@@ -1203,6 +1217,9 @@ def demo(port: int, host: str, no_browser: bool, print_only: bool):
     console.print("[dim]Ctrl+C to stop[/dim]\n")
     try:
         _run_ui(host=host, port=port, db=demo_db)
+    except ValueError as e:
+        click.echo(f"Error: {e}", err=True)
+        raise SystemExit(1)
     except KeyboardInterrupt:
         console.print("\n[dim]Stopped.[/dim]")
 
