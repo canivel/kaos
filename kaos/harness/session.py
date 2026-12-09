@@ -610,7 +610,8 @@ class NativeBackend(Backend):
                 self.conversation.append({"role": "tool", "content": result,
                                           "tool_call_id": tc.id})
                 if tc.name == "todo_write" and ok:
-                    s._emit(Event("todo", {"items": _todo_items(self.tools, tc.input)}))
+                    s.todo = _todo_items(self.tools, tc.input)
+                    s._emit(Event("todo", {"items": s.todo}))
             self._compact()
             self._persist()
         return "max_turn_requests"
