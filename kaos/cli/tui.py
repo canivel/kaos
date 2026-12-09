@@ -477,6 +477,11 @@ class ChatApp(App[dict]):
                 return
             self._assistant_text += d["text"]
             self._dirty = True
+        elif ev.type == "text_discard":
+            # the model that wrote this failed part-way; another answers
+            if self._assistant is not None:
+                self._assistant_text = ""
+                self._dirty = True
         elif ev.type == "tool_call":
             self._close_assistant()
             tid = str(d.get("id"))

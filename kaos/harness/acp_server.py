@@ -88,6 +88,11 @@ class ACPServer:
             if ev.type == "text":
                 self._notify(sid, {"sessionUpdate": "agent_message_chunk",
                                    "content": {"type": "text", "text": d["text"]}})
+            elif ev.type == "text_discard":
+                # the protocol cannot take a chunk back: say that it is void
+                self._notify(sid, {"sessionUpdate": "agent_message_chunk", "content": {
+                    "type": "text",
+                    "text": "\n\n_(the reply above was cut off; it starts again)_\n\n"}})
             elif ev.type == "thought":
                 self._notify(sid, {"sessionUpdate": "agent_thought_chunk",
                                    "content": {"type": "text", "text": d["text"]}})

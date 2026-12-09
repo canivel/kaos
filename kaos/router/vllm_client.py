@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any
@@ -40,6 +41,87 @@ class ChatCompletion:
     usage: Usage | None = None
 
 
+async def read_chat_stream(response, on_delta) -> dict:
+    """Read an OpenAI-style ``chat/completions`` SSE stream into the same dict
+    a non-streamed call returns, calling ``on_delta(text)`` for each piece of
+    reply text. A server that ignored ``stream`` and answered with one JSON
+    body is read as that body."""
+    content: list[str] = []
+    calls: dict[int, dict] = {}
+    role, finish, usage = "assistant", None, None
+    plain: list[str] = []
+    events = 0
+    async for line in response.aiter_lines():
+        if not line.startswith("data:"):
+            if line.strip() and not line.startswith((":", "event:", "id:", "retry:")):
+                plain.append(line)
+            continue
+        raw = line[5:].strip()
+        if not raw or raw == "[DONE]":
+            continue
+        try:
+            chunk = json.loads(raw)
+        except ValueError:
+            continue
+        if not isinstance(chunk, dict):
+            continue
+        events += 1
+        if chunk.get("error"):
+            err = chunk["error"]
+            raise RuntimeError("model stream error: " + str(
+                err.get("message") if isinstance(err, dict) else err))
+        if chunk.get("usage"):
+            usage = chunk["usage"]
+        for choice in chunk.get("choices") or []:
+            if choice.get("index", 0) != 0:
+                continue
+            delta = choice.get("delta") or {}
+            role = delta.get("role") or role
+            piece = delta.get("content")
+            if isinstance(piece, str) and piece:
+                content.append(piece)
+                on_delta(piece)
+            for tc in delta.get("tool_calls") or []:
+                slot = calls.setdefault(tc.get("index", 0), {
+                    "id": "", "type": "function", "function": {"name": "", "arguments": ""}})
+                if tc.get("id"):
+                    slot["id"] = tc["id"]
+                fn = tc.get("function") or {}
+                if fn.get("name"):
+                    slot["function"]["name"] += fn["name"]
+                if fn.get("arguments"):
+                    slot["function"]["arguments"] += fn["arguments"]
+            if choice.get("finish_reason"):
+                finish = choice["finish_reason"]
+    if not events and plain:
+        data = json.loads("\n".join(plain))
+        if isinstance(data, dict):
+            return data
+    message: dict[str, Any] = {"role": role, "content": "".join(content) or None}
+    if calls:
+        message["tool_calls"] = [calls[i] for i in sorted(calls)]
+        for tc in message["tool_calls"]:
+            tc["function"]["arguments"] = tc["function"]["arguments"] or "{}"
+    return {"choices": [{"message": message, "finish_reason": finish}], "usage": usage}
+
+
+async def post_chat(client, url: str, payload: dict, on_delta=None) -> dict:
+    """POST a chat completion and return the response dict; with ``on_delta``
+    the reply is streamed (SSE) and its text handed over as it arrives."""
+    if on_delta is not None:
+        body = {**payload, "stream": True, "stream_options": {"include_usage": True}}
+        async with client.stream("POST", url, json=body) as response:
+            if response.status_code < 400:
+                return await read_chat_stream(response, on_delta)
+            await response.aread()          # so the error carries the server's reason
+            if response.status_code not in (400, 422) or "stream" not in response.text.lower():
+                response.raise_for_status()
+        # this server refused the streaming fields: ask the plain way
+    response = await client.post(url, json=payload)
+    response.raise_for_status()
+    return response.json()
+
+
 class VLLMClient:
     """
     Async HTTP client for vLLM's OpenAI-compatible /v1/chat/completions endpoint.
@@ -65,6 +147,7 @@ class VLLMClient:
         max_tokens: int = 4096,
         tools: list[dict] | None = None,
         tool_choice: str | None = None,
+        on_delta=None,
     ) -> ChatCompletion:
         """Send a chat completion request to vLLM."""
         client = await self._get_client()
@@ -80,11 +163,7 @@ class VLLMClient:
             payload["tool_choice"] = tool_choice or "auto"
 
         url = f"{self.base_url}/chat/completions"
-        response = await client.post(url, json=payload)
-        response.raise_for_status()
-
-        data = response.json()
-        return self._parse(data)
+        return self._parse(await post_chat(client, url, payload, on_delta))
 
     @staticmethod
     def _parse(data: dict) -> ChatCompletion:

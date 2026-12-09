@@ -7,6 +7,7 @@ context length, and available compute.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 from dataclasses import dataclass, field
@@ -229,6 +230,7 @@ class GEPARouter:
         messages: list[dict],
         tools: list[dict],
         config: dict,
+        on_delta=None,
     ) -> ModelResponse:
         """
         Route an inference request to the optimal model.
@@ -237,6 +239,12 @@ class GEPARouter:
         2. Select model based on routing table
         3. Compress context if needed
         4. Call model via vLLM
+
+        ``on_delta(text)`` is given the reply's text as it is generated, by
+        the providers that can stream (display only: the returned response
+        is the whole reply). ``on_delta(None)`` means "discard what you were
+        given": the attempt that produced it failed and another attempt, or
+        the next model in the order, answers from the start.
         """
         force_model = config.get("force_model")
 
@@ -286,7 +294,46 @@ class GEPARouter:
             messages = self.compressor.compress(messages, max_tokens)
 
         client = self.clients[model_name]
-        return await self._call_model(client, model_name, messages, tools, config)
+        return await self._call_model(client, model_name, messages, tools, config,
+                                      on_delta=on_delta)
+
+    @staticmethod
+    async def _chat(client, on_delta, wall: float, **kw):
+        """One provider call under its wall. With ``on_delta`` and a provider
+        whose ``chat`` takes it, text is relayed as it arrives; if the call
+        then fails, the receiver is told to discard it (``None``) before the
+        failure is handled, so a retry or the next model starts clean."""
+        if on_delta is not None:
+            try:
+                takes = "on_delta" in inspect.signature(client.chat).parameters
+            except (TypeError, ValueError):
+                takes = False
+            if not takes:
+                on_delta = None
+        if on_delta is None:
+            return await asyncio.wait_for(client.chat(**kw), timeout=wall)
+        sent = False
+
+        def relay(text) -> None:
+            nonlocal sent
+            if text is None:
+                if not sent:
+                    return
+                sent = False
+            elif not text:
+                return
+            else:
+                sent = True
+            try:
+                on_delta(text)
+            except Exception:  # noqa: BLE001 — a UI callback must not fail the call
+                pass
+
+        try:
+            return await asyncio.wait_for(client.chat(on_delta=relay, **kw), timeout=wall)
+        except Exception:
+            relay(None)
+            raise
 
     @staticmethod
     def _is_auth_error(e: Exception) -> bool:
@@ -307,6 +354,7 @@ class GEPARouter:
         messages: list[dict],
         tools: list[dict],
         config: dict,
+        on_delta=None,
     ) -> ModelResponse:
         """Call a model via any provider, with an honest failure policy:
 
@@ -369,16 +417,14 @@ class GEPARouter:
             healing_kind = None
             while attempt < max(1, self.max_retries):
                 try:
-                    response = await asyncio.wait_for(
-                        cand_client.chat(
-                            model=actual_model,
-                            messages=messages,
-                            temperature=config.get("temperature", 0.1),
-                            max_tokens=config.get("max_tokens", 4096),
-                            tools=tools or None,
-                            tool_choice="auto" if tools else None,
-                        ),
-                        timeout=wall,
+                    response = await self._chat(
+                        cand_client, on_delta, wall,
+                        model=actual_model,
+                        messages=messages,
+                        temperature=config.get("temperature", 0.1),
+                        max_tokens=config.get("max_tokens", 4096),
+                        tools=tools or None,
+                        tool_choice="auto" if tools else None,
                     )
                     if healing_kind:
                         self.health.healed(cand, healing_kind, waited)
@@ -490,14 +536,14 @@ class GEPARouter:
             first = candidates[0]
             cfg = self.models.get(first)
             try:
-                response = await asyncio.wait_for(
-                    self.clients[first].chat(
-                        model=cfg.model_id if cfg and cfg.model_id else first,
-                        messages=messages,
-                        temperature=config.get("temperature", 0.1),
-                        max_tokens=config.get("max_tokens", 4096),
-                        tools=tools or None, tool_choice="auto" if tools else None),
-                    timeout=(cfg.timeout if cfg else 300.0) + self.wall_margin)
+                response = await self._chat(
+                    self.clients[first], on_delta,
+                    (cfg.timeout if cfg else 300.0) + self.wall_margin,
+                    model=cfg.model_id if cfg and cfg.model_id else first,
+                    messages=messages,
+                    temperature=config.get("temperature", 0.1),
+                    max_tokens=config.get("max_tokens", 4096),
+                    tools=tools or None, tool_choice="auto" if tools else None)
             except (ProposerStalled, TimeoutError):
                 raise
             except Exception as e:  # noqa: BLE001
