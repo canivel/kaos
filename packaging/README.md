@@ -7,7 +7,7 @@ inside. Nothing else has to be installed to start KAOS.
 | --- | --- | --- |
 | macOS | `KAOS-<version>-macos-arm64.dmg` (and `-x86_64`) | open it, drag KAOS to Applications, open KAOS |
 | Windows | `KAOS-Setup-<version>.exe` | run it; it installs for the current user, adds `kaos` to PATH, and offers the first-time check |
-| Linux | `kaos-<version>-linux-x86_64` | `chmod +x` it and run `./kaos-… setup`, then `./kaos-… app` |
+| Linux | `kaos-<version>-linux-x86_64` | `chmod +x` it and run `./kaos-… doctor fix`, then `./kaos-… app` |
 
 ## First run
 
@@ -16,14 +16,14 @@ signed-in agent to think with (Claude Code, Codex or Gemini CLI). So:
 
 - the app's home screen shows a "Before you start" card while Git or an agent
   is missing, with an Install button per item;
-- `kaos setup` does the same in a terminal, asking before each install
+- `kaos doctor fix` does the same in a terminal, asking before each install
   (`--yes` to skip the questions, `--check` to only look).
 
 Installs use the system's own package manager (`brew`, `winget`, `npm`). A
 command that needs an administrator password is shown, never run. Signing in
 to an agent is always the person's own step.
 
-On macOS and Linux `kaos setup` (run from the packaged program) also links the
+On macOS and Linux `kaos doctor fix` (run from the packaged program) also links the
 `kaos` command into `~/.local/bin`.
 
 ## Building
@@ -56,7 +56,7 @@ person opens it once with right-click → Open) and Windows SmartScreen warns.
 ## What is verified
 
 - macOS arm64: built locally; the app copied out of the .dmg runs the command
-  line (`--version`, `init`, `doctor`, `setup --check`, `models`, `-m`
+  line (`--version`, `init`, `doctor`, `doctor fix --check`, `models`, `-m`
   re-entry) and opens the desktop app from a bare environment.
 - Linux arm64: built in a container (see the changelog entry for the check).
 - Windows and macOS Intel: built only by the workflow, which has not run yet.

@@ -1703,9 +1703,9 @@ def team_claims(state):
                   "Your conversations no longer tell the team which files they change.")
 
 
-# ── kaos setup ──────────────────────────────────────────────────────
+# ── kaos doctor fix ──────────────────────────────────────────────────────
 
-@click.command("setup")
+@click.command("fix")
 @click.option("--yes", "-y", is_flag=True, help="Install what is missing without asking")
 @click.option("--check", is_flag=True, help="Only look; install nothing")
 @click.pass_context
@@ -1766,5 +1766,9 @@ def setup_cmd(ctx, yes, check):
 
 def register(cli) -> None:
     for cmd in (up, chat, consensus, lessons, sessions, usage, studio, desk_app, acp_server,
-                connectors_group, models_group, team_group, setup_cmd):
+                connectors_group, models_group, team_group):
         cli.add_command(cmd)
+    # `kaos doctor` looks; `kaos doctor fix` gets what is missing
+    doctor = cli.commands.get("doctor")
+    if doctor is not None and hasattr(doctor, "add_command"):
+        doctor.add_command(setup_cmd)

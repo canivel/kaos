@@ -2,7 +2,7 @@
 
 ``checks()`` looks; nothing is installed or changed. ``install(key)`` runs
 one install command, and only ever after a person said yes to that exact
-command (``kaos setup`` asks, the app has a button per item). Commands that
+command (``kaos doctor fix`` asks, the app has a button per item). Commands that
 would need an administrator password are shown for the person to run and are
 never run from here.
 """

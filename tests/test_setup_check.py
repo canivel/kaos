@@ -104,7 +104,7 @@ def test_setup_command_and_app_endpoint(tmp_path, monkeypatch):
 
     from kaos.cli.main import cli
     monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
-    r = CliRunner().invoke(cli, ["--json", "setup", "--check"])
+    r = CliRunner().invoke(cli, ["--json", "doctor", "fix", "--check"])
     data = json.loads(r.output)
     assert {c["key"] for c in data["checks"]} >= {"git", "gh", "claude", "codex", "gemini"}
     assert "ready" in data

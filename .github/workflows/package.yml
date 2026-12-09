@@ -55,7 +55,7 @@ jobs:
           "$bin" -m kaos.cli.main --version
           "$bin" init --db "$RUNNER_TEMP/smoke.db"
           "$bin" --json doctor --db "$RUNNER_TEMP/smoke.db" > doctor.json || true
-          "$bin" --json setup --check > setup.json || true
+          "$bin" --json doctor fix --check > setup.json || true
           python3 -c "import json; d=json.load(open('setup.json')); assert d['checks'], d; print('setup check ok')"
       - uses: actions/upload-artifact@v4
         with:

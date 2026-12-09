@@ -51,6 +51,18 @@ coding agent" position of the v0.11 roadmap.
   `agent_spawn`'s config. Only a person changes a budget; no agent tool and no MCP tool can.
   A sign-in model shows tokens and calls, never a list price as a bill. With no budget set
   nothing changes. No schema change: usage lives in the event journal.
+- **The same transport for Codex and Gemini sign-ins** (`kaos/router/cli_models.py`). The
+  `codex_cli` and `gemini_cli` providers no longer ask the model to write tool calls as
+  text. Codex answers through `--output-schema`, with KAOS's system prompt, none of your
+  Codex config, rules, MCP servers or tools, and token counts on every reply. Gemini has no
+  schema flag, so its JSON reply is asked for and checked by KAOS; a deny-all policy takes
+  its tools away and `GEMINI_SYSTEM_MD` replaces its prompt. A CLI too old for the flags
+  keeps the text format. Failures (limit, sign-in, bad model id, outage) carry the CLI's
+  own words, so the order of models can switch. **Fix:** in plan mode Gemini still had ten
+  tools of its own, among them web search and sub-agents; Codex ran with your whole
+  config and offered its `exec` tool. Not hidden: your global `~/.codex/AGENTS.md` and
+  `~/.gemini/GEMINI.md` still reach the model, and Gemini was checked against the real CLI
+  offline, not the live service.
 - **An order of models** (`kaos models`, the app's Settings, `/model`). You choose the
   models and their order; KAOS uses the first, carries on with the next when one hits its
   limit or keeps failing, and returns to the first when its limit resets. Asked once on the
@@ -73,7 +85,7 @@ coding agent" position of the v0.11 roadmap.
   (`benchmarks/team_memory/`) whose binding run has not been executed.
 - **Installers** (`packaging/`). One program per system with Python and every dependency
   inside: a `.dmg` for macOS, a Setup `.exe` for Windows, one executable file for Linux.
-  `kaos setup`, and a "Before you start" card in the app, check for Git and an agent to
+  `kaos doctor fix`, and a "Before you start" card in the app, check for Git and an agent to
   think with and install what is missing after asking. Built by
   `.github/workflows/package.yml` on a version tag. Not code-signed yet.
 - **Git and GitHub with your own sign-in** (`kaos/harness/remote.py`). The KAOS agent can
@@ -387,7 +399,7 @@ Follow-through on the v0.10 scoping panel (`docs/roadmap/v0.10-candidates.md`): 
 - **#7 plasticity-loop-closure remainder.** Consolidation re-proposal dedup: a human-rejected merge pair (both skills stay active) or an applied promote used to reappear every cycle; proposals now carry a canonical order-independent identity and any identity already on the journal is skipped. skill_apply / skill_outcome now thread `agent_id` into `record_outcome`, so `skill_uses` telemetry and the per-agent Hebbian association stop being written with NULL attribution.
 - **`storage-scale-bench` — single-DB does NOT saturate; per-agent-DB sharding REJECT-by-measurement.** Built `demo_storage_scale_bench/`; at 10k agents cross-agent FTS5 `memory_search` p95 is 9.2 ms (~55× under the sanity line). The real cost is write-commit contention, flat with scale. See the bench README.
 - **Default `synchronous` flipped `FULL` → `NORMAL` (behavior change).** The bench measured NORMAL ~125× faster on write p95 (1895 ms → 15 ms) and ~38× higher throughput (29 → 1118 ops/s) under 8-thread contention, zero lock errors. NORMAL is SQLite's recommended WAL setting; the only trade is that an OS crash / power loss (not an application crash) may lose the last few committed transactions — the database stays consistent and uncorrupted. `synchronous`/`wal_autocheckpoint` are now constructor args on `Kaos(...)`; pass `synchronous="FULL"` for the strictest durability. (Test suite also ~2× faster as a side effect.)
-- **Trust sweep: tool-count single source of truth + first CLI tests.** The MCP tool count was stated as 17/18/25/45/50/58 across six files simultaneously; `kaos setup` printed a hardcoded wrong number at install time. Now `build_tool_list()` / `mcp_tool_count()` are authoritative, all current-state docs say 58, and doc-consistency + dispatch-coverage tests (every registered tool has a dispatch branch and vice versa) prevent re-drift. First smoke tests for the previously untested `cli/main.py`.
+- **Trust sweep: tool-count single source of truth + first CLI tests.** The MCP tool count was stated as 17/18/25/45/50/58 across six files simultaneously; `kaos doctor fix` printed a hardcoded wrong number at install time. Now `build_tool_list()` / `mcp_tool_count()` are authoritative, all current-state docs say 58, and doc-consistency + dispatch-coverage tests (every registered tool has a dispatch branch and vice versa) prevent re-drift. First smoke tests for the previously untested `cli/main.py`.
 - **Plasticity loops closed for the MCP surface.** `agent_memory_search` now records `memory_hits` (default on) and threads `requesting_agent_id` — previously the neuroplasticity layer received zero signal from MCP-driven agents. Deprecated skills are now excluded from `SkillStore.search()`/`list()` by default (`include_deprecated` escape hatch); prune/merge was cosmetic before.
 - **Router/provider reliability sweep.** `ProposerStalled`/`TimeoutError` now pass through `GEPARouter._call_model` untouched — the blanket RuntimeError rewrap had silently defeated the v0.9 P0 #11 fix for router-routed calls. Fallback model is actually reachable (was dead config at the default `max_retries=1`); auth errors fail fast instead of burning retries; `ModelConfig.timeout` is forwarded to openai/anthropic/local clients (was silently dropped); every call runs under an absolute wall (`cfg.timeout + wall_margin`) because httpx read timeouts are between-bytes; malformed model-emitted tool args become `{"raw": ...}` instead of crashing routing; `agent_sdk` warns when OpenAI-style tools are dropped. Bonus: two present-but-empty kwarg bugs in `create_provider` — an openai model without an explicit endpoint always crashed at construction, and an empty `api_key_env` never fell back to the default env var.
 - **Verdict statistical rigor.** New `cluster_bootstrap_diff_ci` resamples runs (not queries) so gate intervals reflect run-to-run variance — single-run pass@1 varies 2.2–6.0pp even at temp 0, inside a +4pp gate's margin. New `check_power_budget` makes a lock-declared `statistics.runs_per_condition` binding: fewer runs than pre-registered VOIDs the verdict. Existing locks (no statistics block) remain valid single-run probes; neither prior binding verdict changes retroactively.
@@ -902,7 +914,7 @@ If you have the MCP server running, restart it so it picks up the new code. Clau
 
 If upgrading from v0.1.0/v0.2.0:
 - Existing `kaos.yaml` configs and `kaos.db` databases work unchanged across versions.
-- New `provider: claude_code` option available -- run `kaos setup` to reconfigure.
+- New `provider: claude_code` option available -- run `kaos doctor fix` to reconfigure.
 - CLI commands now output JSON when piped. Use `--json` flag explicitly in scripts.
 - `kaos mh search --background` is the recommended way to run searches.
 - New commands: `kaos read`, `kaos logs`, `kaos mh search --dry-run`.
@@ -913,7 +925,7 @@ If upgrading from v0.1.0/v0.2.0:
 
 - Paper-aligned Meta-Harness implementation (arXiv:2603.28052)
 - Multi-provider support: `local`, `openai`, `anthropic` (all raw httpx)
-- `kaos setup` interactive wizard with 6 presets
+- `kaos doctor fix` interactive wizard with 6 presets
 - 18 MCP tools (added `agent_pause`, `agent_resume`, `agent_checkpoints`, `mh_search`, `mh_frontier`, `mh_resume`)
 - Resume interrupted Meta-Harness searches
 - Dashboard Meta-Harness panel

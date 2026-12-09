@@ -42,7 +42,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdi
 
 [Icons]
 Name: "{group}\KAOS"; Filename: "{app}\kaos-app.exe"
-Name: "{group}\KAOS setup check"; Filename: "{cmd}"; Parameters: "/k ""{app}\kaos.exe"" setup"
+Name: "{group}\KAOS check and fix"; Filename: "{cmd}"; Parameters: "/k ""{app}\kaos.exe"" doctor fix"
 Name: "{userdesktop}\KAOS"; Filename: "{app}\kaos-app.exe"; Tasks: desktopicon
 
 [Registry]
@@ -50,7 +50,7 @@ Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; \
     ValueData: "{olddata};{app}"; Tasks: addtopath; Check: NeedsAddPath(ExpandConstant('{app}'))
 
 [Run]
-Filename: "{cmd}"; Parameters: "/k ""{app}\kaos.exe"" setup"; \
+Filename: "{cmd}"; Parameters: "/k ""{app}\kaos.exe"" doctor fix"; \
     Description: "Check this computer and install what KAOS needs (Git, an agent)"; \
     Flags: postinstall nowait skipifsilent
 Filename: "{app}\kaos-app.exe"; Description: "Open KAOS"; Flags: postinstall nowait skipifsilent unchecked

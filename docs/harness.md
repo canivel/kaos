@@ -8,14 +8,14 @@ mode.
 **Installers** (Python and every dependency inside; see `packaging/README.md`):
 a `.dmg` for macOS, `KAOS-Setup.exe` for Windows, one executable file for
 Linux. On first start the app shows what is still missing on the computer (Git,
-an agent to think with) with an Install button for each; `kaos setup` does the
+an agent to think with) with an Install button for each; `kaos doctor fix` does the
 same in a terminal and asks before each install.
 
 Or with Python:
 
 ```bash
 pip install 'kaos-harness[desktop]'
-kaos setup                   # check this computer; install what is missing, after asking
+kaos doctor fix                   # check this computer; install what is missing, after asking
 kaos app                     # the desktop app (native window on macOS and Windows)
 kaos up                      # which agents, logins and sandbox this machine has
 cd your-repo && kaos chat    # the same thing in a terminal
@@ -107,8 +107,8 @@ conversation, `/model` shows the order and which model is answering, and
 | Model name | Runs | Needs |
 | --- | --- | --- |
 | `claude:claude-sonnet-5-5` (default), `claude:claude-opus-5-5`, `claude:claude-fable-5-2`, `claude:claude-haiku-5-5` | `claude --print` as a model only: KAOS's own system prompt, an empty directory, no tools, settings or MCP servers, and a schema-checked reply | Claude Code signed in |
-| `codex:<slug>` for the four newest models your Codex CLI lists (`codex:default` when it has listed none) | `codex exec` in its read-only sandbox, in an empty directory | Codex CLI signed in |
-| `gemini:auto` and the models `gemini --list-models` reports | `gemini -p` in read-only (`plan`) mode | Gemini CLI signed in |
+| `codex:<slug>` for the four newest models your Codex CLI lists (`codex:default` when it has listed none) | `codex exec` as a model only: KAOS's own system prompt, an empty directory, its config, rules, MCP servers and tools switched off, a read-only sandbox, and a schema-checked reply | Codex CLI signed in |
+| `gemini:auto` and the models `gemini --list-models` reports | `gemini -p` as a model only: KAOS's own system prompt, an empty directory, every tool denied by policy, no extensions or MCP servers, read-only (`plan`) mode, a JSON reply | Gemini CLI signed in |
 | `claude-api` | the Anthropic API over httpx | `ANTHROPIC_API_KEY` |
 
 Any other id works too: `claude:<id>`, `codex:<id>`, `gemini:<id>`. The vendor's
@@ -119,15 +119,42 @@ How tool calls travel. With Claude, the reply is structured: the CLI is given a
 JSON schema (`text` plus `tool_calls`), so KAOS reads the calls from a checked
 object and nothing is parsed out of prose. The same reply carries token counts
 and the list-price cost, which `/usage` and the status line show. A Claude CLI
-too old for `--json-schema` falls back to the earlier text format, as Codex and
-Gemini still use. Codex has no switch that removes its shell, so it is held to a
-read-only sandbox: it cannot change anything, but it could read a file by
-itself. Each model step starts a CLI process, so this is slower per step than
-driving the vendor's agent directly (`-a claude`, `-a codex`).
+too old for `--json-schema` falls back to the earlier text format.
 
-Verified on macOS with Claude and with Codex as the model. The Gemini path is
-built from its CLI's documented flags and has not been run (no Gemini login
-on the development machine).
+Codex and Gemini work the same way (`kaos/router/cli_models.py`), as far as
+each CLI allows:
+
+- **Codex** (`codex exec --json --output-schema`). The service checks the reply
+  against the schema, and the reply carries token counts (Codex reports no
+  cost). Your `~/.codex/config.toml` is not loaded, so none of its MCP servers,
+  plugins, hooks or `notify` program run; only its `model` and
+  `model_reasoning_effort` are passed on. Rules, project instructions, skills
+  and web search are off, and so is every tool feature the CLI lists. For some
+  models the CLI's catalog forces an `exec` tool and sub-agents whatever the
+  flags say, so KAOS hands the catalog back with those switches off; the request
+  then carries no tools at all. Two gaps: your global `~/.codex/AGENTS.md` has
+  no off switch and still reaches the model, and if a CLI version refuses the
+  catalog, those tools are offered again (they fail when called, in a read-only
+  sandbox, and KAOS logs the attempt). `KAOS_CODEX_USER_CONFIG=1` loads your
+  `config.toml` after all, for a custom model provider; its `notify` program
+  then runs too.
+- **Gemini** (`gemini -p --output-format json`). The CLI has no schema flag, so
+  the JSON reply is asked for in the system prompt and checked by KAOS; a reply
+  that is not that JSON is read as text. A deny-all policy file takes every tool
+  out of the request, `GEMINI_SYSTEM_MD` replaces the system prompt, and
+  extensions and MCP servers are off. The reply carries token counts. Gap: your
+  global `~/.gemini/GEMINI.md` may still be loaded.
+- A CLI too old for these flags (read from its `--help`) keeps the text format.
+
+Each model step starts a CLI process, so this is slower per step than driving
+the vendor's agent directly (`-a claude`, `-a codex`).
+
+Verified on macOS with Claude and with Codex as the model (codex-cli 0.160.0:
+live calls, and a real conversation that fixed a bug with six KAOS tool calls).
+Gemini (0.72.0) has no login on the development machine: its request was
+checked by running the real CLI offline against canned responses (system
+prompt replaced, zero tools sent, reply and token counts parsed), and it has
+not been run against the live service.
 
 Claude and Codex are verified end to end on macOS. Gemini's handshake is
 verified; the others are wired from their published launch commands and not
