@@ -1101,19 +1101,48 @@ async function drawTeam(pane, cwd, stillHere) {
   const kids = [];
   if (teamUI.note) kids.push(el('div', { class: 'note' + (teamUI.bad ? ' err' : ''), text: teamUI.note }));
   teamUI.note = '';
+  const field = (ph) => el('input', { type: 'text', placeholder: ph, spellcheck: 'false', style: 'flex:1;min-width:140px;background:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:6px 9px;font:12.5px var(--mono);outline:none;color:var(--text)' });
+  // the people on a team, and inviting one more
+  const membersOf = (t) => {
+    const who = field('their GitHub name');
+    const box = el('div', { class: 'conn' }, el('div', { class: 'top' }, el('b', { text: 'People on ' + t.name + ' · ' + t.members.length })));
+    for (const m of t.members) box.append(el('div', { class: 'row' },
+      el('span', { text: m.name + (m.github && m.github !== m.name ? '  @' + m.github : '') }),
+      el('span', { class: 'tag', text: m.role === 'owner' ? 'owner' : (m.joined_at ? 'member' : 'invited') }),
+      m.role !== 'owner' ? el('button', { class: 'btn', text: 'remove', onclick: (ev) => { ev.target.replaceWith(
+        el('button', { class: 'btn', text: 'yes, remove ' + m.name, onclick: () => act('remove', { team_id: t.team_id, user: m.github || m.name }, (r) => r.member + ' is off the team' + (r.github ? '.' : ', but remove them from the team’s repository on GitHub yourself.')) }),
+        el('button', { class: 'btn', text: 'keep', onclick: redraw })); } }) : null));
+    box.append(el('div', { class: 'row', style: 'flex-wrap:wrap' }, who, el('button', { class: 'btn primary', text: 'Invite', onclick: (ev) => {
+      const user = who.value.trim().replace(/^@/, ''); if (!user) { who.focus(); return; }
+      ev.target.replaceWith(el('span', { class: 'who', text: user + ' will be able to read and add to this team’s memory. ' }),
+        el('button', { class: 'btn primary', text: 'yes, invite', onclick: () => act('invite', { team_id: t.team_id, user }, (r) => (r.github ? user + ' is invited; GitHub sent the invitation.' : user + ' is on the list, but add them to the team’s repository on GitHub yourself.') + ' Send them: ' + r.join) }),
+        el('button', { class: 'btn', text: 'no', onclick: redraw })); } })),
+      el('div', { class: 'who', text: 'They join with:  ' + t.join }));
+    return box;
+  };
   if (!T.team) {
-    kids.push(el('h3', { text: 'No team yet' }),
-      el('div', { class: 'note', text: 'A team shares what its agents learn about this project and sees who is changing which files. It lives in a small folder in the repository (' + T.dir + '), so there is no server and no account.' }),
-      el('button', { class: 'btn primary', text: 'Start a team', onclick: () => act('init', {}, () => 'Team started. Commit the ' + T.dir + ' folder and push: that is all your teammates need.') }));
+    kids.push(el('h3', { text: 'Project ' + T.project.name }),
+      el('div', { class: 'note', text: 'This project is yours alone. On a team, what your agents learn in it is shared with your teammates, and you see who is changing which files. A team has members you invite and one or more projects.' }));
+    for (const t of T.teams) kids.push(el('div', { class: 'conn' },
+      el('div', { class: 'top' }, el('b', { text: 'Team ' + t.name }), el('span', { class: 'who', text: t.members.length + ' people · ' + (t.projects.length ? t.projects.join(', ') : 'no projects yet') })),
+      el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Add this project to ' + t.name, onclick: () => act('link', { team_id: t.team_id }, (r) => r.project + ' is now a project of team ' + r.team + '.') }))));
+    const name = field('team name'), link = field('the link a teammate sent you');
+    kids.push(el('div', { class: 'conn' }, el('div', { class: 'top' }, el('b', { text: 'Start a team' })),
+        el('div', { class: 'body', text: T.gh ? 'Makes a private repository on your GitHub account (' + T.gh + ') that holds the team: its members, its projects and what they learn. Your code is not put there.' : 'Needs GitHub’s command line tool, signed in (gh auth login). KAOS makes a private repository there for the team.' }),
+        el('div', { class: 'row', style: 'flex-wrap:wrap' }, name, el('button', { class: 'btn primary', text: 'Create', onclick: () => name.value.trim() ? act('create', { name: name.value.trim() }, (r) => 'Team ' + r.name + ' is ready. Add this project to it, then invite people.') : name.focus() }))),
+      el('div', { class: 'conn' }, el('div', { class: 'top' }, el('b', { text: 'Join a team' })),
+        el('div', { class: 'row', style: 'flex-wrap:wrap' }, link, el('button', { class: 'btn', text: 'Join', onclick: () => link.value.trim() ? act('join', { url: link.value.trim().replace(/^kaos team join\s+/, '') }, (r) => 'You are on team ' + r.name + '.') : link.focus() }))));
     pane.replaceChildren(...kids); return;
   }
-  kids.push(el('h3', { text: 'Team ' + T.team.name }),
+  const mine = T.teams.find(t => t.linked);
+  kids.push(el('h3', { text: 'Team ' + (T.team.team_name || T.team.name) + (T.team.team_name ? ' · project ' + T.team.name : '') }),
     el('div', { class: 'note', text: T.summary.line + ' · sharing: ' + T.team.memory.share + (T.team.protect.length ? ' · ' + T.team.protect.join(', ') + ' is kept for merged work' : '') }));
+  if (mine) kids.push(membersOf(mine));
   // What is yours and not shared: one row each, so you choose. Nothing is shared in bulk by a single click.
   if (T.not_shared.count) {
     const shared = (r) => (r.shared ? 'Shared. It reaches the team when your branch is merged; until you commit you can take it back.' : '') + (r.refused.length ? ' Kept private: ' + r.refused[0].why + '.' : '');
     kids.push(el('h3', { text: 'Yours, not shared · ' + T.not_shared.count }),
-      el('div', { class: 'who', text: 'What KAOS learned in this project on your computer. Share the ones your team should have.' }));
+      el('div', { class: 'note', text: 'What KAOS learned in this project on your computer. Share the ones your team should have.' }));
     for (const e of T.not_shared.entries) kids.push(el('div', { class: 'conn' },
       el('div', { class: 'top' }, el('span', { class: 'tag', text: e.kind }), e.conversation ? el('span', { class: 'who', text: 'from: ' + e.conversation }) : null),
       el('div', { class: 'body', text: e.text }),

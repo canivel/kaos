@@ -907,11 +907,11 @@ class Commands:
 
     def _no_team(self) -> bool:
         from kaos.harness import shared
-        if shared.load(self.session.workspace.root) is not None:
+        if shared.load(shared.home(self.session.workspace.root)) is not None:
             return False
-        self.say("This project has no team yet. `kaos team init` starts one: it adds a "
-                 "small folder to the repository, and committing it is all your teammates "
-                 "need.", "dim")
+        self.say("This project is not a team's yet. `kaos team create <name>` starts a team "
+                 "and `kaos team link` adds this project to it (or use Team in the app).",
+                 "dim")
         return True
 
     async def _team(self, arg: str) -> None:
@@ -925,7 +925,7 @@ class Commands:
     async def _share(self, arg: str) -> None:
         from kaos.harness import shared
         s = self.session
-        root = s.workspace.root
+        root = shared.home(s.workspace.root)
         if self._no_team():
             return
         everything = arg.strip() in ("everything", "project")
@@ -969,7 +969,13 @@ class Commands:
         if not reached:
             self.say("Could not reach the remote (or there is none); checking against what "
                      "this machine already has.", "dim")
-        got = shared.sync(s.bank, s.scope, root)
+        mem = shared.home(root)
+        if shared.in_space(mem):                 # the team space: get what teammates shared
+            from kaos.harness import teamspace
+            sp = teamspace.space_of(mem)
+            if sp is not None:
+                await asyncio.to_thread(teamspace.pull, sp)
+        got = shared.sync(s.bank, s.scope, mem)
         if got["imported"] or got["activated"] or got["removed"]:
             self.say(f"Team memory: {got['imported'] + got['activated']} new, "
                      f"{got['removed']} removed.", "")
@@ -1026,7 +1032,7 @@ class Commands:
     async def _pickup(self, arg: str) -> None:
         from kaos.harness import shared
         root = self.session.workspace.root
-        notes = sorted((shared.team_dir(root) / "handoffs").glob("*.md"))
+        notes = sorted((Path(root) / shared.TEAM_DIR / "handoffs").glob("*.md"))
         if not notes:
             self.say("There is no handoff note on this branch. Someone writes one with "
                      "/handoff; check out their branch (or git_pull) and try again.", "warn")

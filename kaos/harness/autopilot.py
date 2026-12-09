@@ -303,7 +303,7 @@ def _share_with_team(session: "Session", mode: str) -> None:
         return
     try:
         from kaos.harness import shared
-        root = session.workspace.root
+        root = shared.home(session.workspace.root)
         if team["memory"]["share"] == "ask":
             n = len(shared.shareable(session.bank, session.scope, root, session.agent_id))
             text = f"{n} learned here can be shared with the team: `kaos team share`" if n else ""

@@ -1111,23 +1111,39 @@ def _team_view(db_path: str, cwd: str) -> dict:
     """Everything the Team panel shows. Runs in a worker thread with its own
     database handle: it waits on git and, when there is a remote, the network."""
     from kaos import Kaos
-    from kaos.harness import inflight, shared
+    from kaos.harness import inflight, projects, shared, teamspace
     from kaos.harness.workspace import scope_key
-    root = _team_root(cwd)
+    code = Path(cwd).expanduser().resolve()         # the folder the person works in
+    root = shared.home(code)                        # where its project's team memory is
     team = shared.load(root)
+    project = projects.find(code)
+    tie = (project or {}).get("team") or {}
+    teams = []
+    for sp in teamspace.spaces():
+        if tie.get("team_id") == sp["team_id"]:
+            teamspace.pull(sp)
+        teams.append({"team_id": sp["team_id"], "name": sp["name"], "url": sp["url"],
+                      "members": teamspace.members(sp),
+                      "projects": [p["name"] for p in teamspace.team_projects(sp)],
+                      "join": f"kaos team join {sp['url']}",
+                      "linked": tie.get("team_id") == sp["team_id"]})
     out: dict = {"root": str(root), "team": team, "summary": None, "entries": [],
+                 "project": {"name": project["name"], "folders": project["folders"]}
+                 if project else {"name": code.name, "folders": [str(code)]},
+                 "teams": teams, "in_space": shared.in_space(root),
+                 "gh": teamspace.github_login(),
                  "not_shared": {"count": 0, "entries": []}, "disagreements": [],
                  "in_flight": [], "claims_on": inflight.claims_on(team),
                  "dir": shared.TEAM_DIR}
     if team is None:
         return out
     try:
-        inflight.fetch(root)
+        inflight.fetch(code)
     except Exception:  # noqa: BLE001 — offline is not an error here
         pass
     afs = Kaos(db_path)
     try:
-        bank, scope = MemoryBank(afs._get_conn), scope_key(root)
+        bank, scope = MemoryBank(afs._get_conn), scope_key(code)
         shared.sync(bank, scope, root)
         pick = lambda e: {k: e.get(k) for k in (  # noqa: E731
             "entry_id", "author", "kind", "subject", "text", "needs_verification")}
@@ -1158,12 +1174,12 @@ def _team_view(db_path: str, cwd: str) -> dict:
                        "members": e["members"]} for e in shared.doubtful(root)],
             organisation={"url": team.get("organisation"),
                           "entries": len(shared.live(shared.org_ops(team)))})
-        who = shared.me(root)
+        who = shared.me(code)
         try:
-            branch = inflight._git(root, "symbolic-ref", "--short", "-q", "HEAD")[1]
+            branch = inflight._git(code, "symbolic-ref", "--short", "-q", "HEAD")[1]
             out["in_flight"] = [{**it, "ago": inflight.ago(it["updated"]),
                                  "files": it["files"][:30], "file_count": len(it["files"])}
-                                for it in inflight.in_flight(root, branch, who["id"])[:30]]
+                                for it in inflight.in_flight(code, branch, who["id"])[:30]]
         except Exception:  # noqa: BLE001
             out["in_flight"] = []
     finally:
@@ -1173,15 +1189,44 @@ def _team_view(db_path: str, cwd: str) -> dict:
 
 def _team_change(db_path: str, action: str, body: dict) -> dict:
     from kaos import Kaos
-    from kaos.harness import shared
+    from kaos.harness import projects, shared, teamspace
     from kaos.harness.workspace import scope_key
-    root = _team_root(str(body.get("cwd") or ""))
+    cwd = str(body.get("cwd") or "")
+    try:
+        if action == "create":
+            sp = teamspace.create(str(body.get("name") or ""), str(body.get("url") or "") or None)
+            return {"team_id": sp["team_id"], "name": sp["name"]}
+        if action == "join":
+            sp = teamspace.join(str(body.get("url") or "").strip())
+            return {"team_id": sp["team_id"], "name": sp["name"]}
+        if action in ("invite", "remove", "leave", "link"):
+            sp = teamspace.space(str(body.get("team_id") or ""))
+            if sp is None:
+                raise shared.TeamError("You are not on that team on this computer.")
+            if action == "invite":
+                return teamspace.invite(sp, str(body.get("user") or ""))
+            if action == "remove":
+                return teamspace.remove(sp, str(body.get("user") or ""))
+            if action == "leave":
+                teamspace.leave(sp)
+                return {"left": sp["name"]}
+            project, _ = projects.ensure(Path(cwd).expanduser().resolve())
+            return {**teamspace.link(sp, project), "team": sp["name"], "project": project["name"]}
+        if action == "unlink":
+            project = projects.find(Path(cwd).expanduser().resolve())
+            if project is not None:
+                teamspace.unlink(project)
+            return {"unlinked": True}
+    except teamspace.SpaceError as e:
+        raise shared.TeamError(str(e)) from e
     if action == "init":
-        team = shared.init(root, str(body.get("name") or "").strip() or None)
+        team = shared.init(_team_root(cwd), str(body.get("name") or "").strip() or None)
         return {"team": team, "dir": shared.TEAM_DIR}
+    code = Path(cwd).expanduser().resolve()
+    root = shared.home(code)
     afs = Kaos(db_path)
     try:
-        bank, scope = MemoryBank(afs._get_conn), scope_key(root)
+        bank, scope = MemoryBank(afs._get_conn), scope_key(code)
         if action == "share":
             ids = body.get("ids")
             res = shared.share(bank, scope, root,
@@ -1221,10 +1266,12 @@ async def api_team_action(request: Request) -> JSONResponse:
     if action == "claims":
         inflight.set_claims(bool(body.get("on")))
         return JSONResponse({"claims_on": bool(body.get("on"))})
-    if action not in ("init", "share", "forget", "take_back"):
+    if action not in ("init", "share", "forget", "take_back", "create", "join", "link",
+                      "unlink", "invite", "remove", "leave"):
         return _fail(KeyError("unknown team action"), 404)
     cwd = str(body.get("cwd") or "")
-    if not cwd or not Path(cwd).expanduser().is_dir():
+    if action not in ("create", "join", "invite", "remove", "leave") \
+            and (not cwd or not Path(cwd).expanduser().is_dir()):
         return _fail(ValueError("folder not found"))
     try:
         return JSONResponse(await asyncio.to_thread(

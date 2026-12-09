@@ -190,7 +190,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
 
     if name == "harness_team":
         from kaos.harness import shared
-        root = Path(args.get("cwd") or ".").expanduser()
+        root = shared.home(Path(args.get("cwd") or ".").expanduser())
         team = shared.load(root)
         if team is None:
             return json.dumps({"team": None, "hint": "No team here. A person starts one "
@@ -215,7 +215,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
     if name == "harness_team_in_flight":
         from kaos.harness import inflight, shared
         root = Path(args.get("cwd") or ".").expanduser()
-        if shared.load(root) is None:
+        if shared.load(shared.home(root)) is None:
             return json.dumps({"team": None, "in_flight": []})
         inflight.fetch(root)
         branch = inflight._git(root, "symbolic-ref", "--short", "-q", "HEAD")[1]

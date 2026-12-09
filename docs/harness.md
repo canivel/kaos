@@ -322,9 +322,46 @@ For several people on one repository, each with their own KAOS and their own
 subscription. There is no server and no account: everything travels through
 git. The design is in `docs/roadmap/teams.md`.
 
-**Start:** `kaos team init`, then commit the `.kaos/team/` folder. **Join:**
-nothing to do. `kaos chat` in a repository that has the folder says
-"Team payments: 14 lessons and 3 facts from 3 people" and uses them.
+#### Projects
+
+A project is the folder you open (or several folders you group), with a name.
+What KAOS learns is kept per project, so a folder inside a big repository has
+its own memory. The first conversation in a folder makes its project.
+`kaos project` shows it; `kaos project add <folder>` groups another folder
+into it; `kaos project split` makes a folder inside a bigger project its own.
+
+#### A team, its members and its projects
+
+A team has a **team space**: a small private repository that holds who is on
+the team, which projects it works on and what its agents learned in each. Your
+code is not put there.
+
+```bash
+kaos team create "Payments"     # makes the private team space on your GitHub (asks first)
+cd your-project && kaos team link        # this project is now one of the team's
+kaos team invite their-github-name       # gives them access and prints the line to send
+kaos team members
+```
+
+The person you invited runs the line you send them, `kaos team join <link>`.
+After that, opening the same project on their computer is enough: KAOS
+recognises it by its code repository and folder. The app's Team panel does all
+of this with buttons: create, join, add this project, invite, remove.
+
+- Only conversations in a project of the team share, and only into that
+  project. Nothing from your other projects goes anywhere.
+- What you share is committed and pushed to the team space at once, by KAOS,
+  with your own git sign-in. A teammate gets it when their next conversation
+  starts, or with `/sync`.
+- `kaos team remove <name>` takes someone off: their access on GitHub and
+  their line in the member list. What is already on their computer stays there.
+- No GitHub command line tool? `kaos team create "Name" --url <an empty private
+  repository>` uses a repository you made, and you give people access yourself.
+
+A team can also live inside one code repository (`kaos team init`, the
+`.kaos/team/` folder): memory then travels with the code and is reviewed in its
+pull requests, and everyone with the repository is on the team. That is the
+simpler choice for one repository with no need for invitations.
 
 What happens by itself in a team project:
 

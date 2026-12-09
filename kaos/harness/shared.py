@@ -73,7 +73,53 @@ def _git(root: Path | str, *args: str, timeout: int = 20) -> tuple[int, str]:
 
 
 def team_dir(root: Path | str) -> Path:
-    return Path(root) / TEAM_DIR
+    """Where a team's files are for ``root``: ``root`` itself when it is a
+    project's directory in a team space, else ``.kaos/team`` inside it (a team
+    kept in the code repository)."""
+    root = Path(root)
+    return root if (root / "project.json").is_file() else root / TEAM_DIR
+
+
+def in_space(root: Path | str) -> bool:
+    return (Path(root) / "project.json").is_file()
+
+
+def home(folder: Path | str) -> Path:
+    """The place every function here takes as ``root``, for a folder a person
+    works in: its project's directory in a team space when the project is a
+    team's; else the nearest folder upward that holds ``.kaos/team`` (a team
+    kept in the code repository); else the folder itself (no team)."""
+    try:
+        from kaos.harness import teamspace
+        tied = teamspace.home_for(folder)
+        if tied is not None:
+            return tied
+    except Exception:  # noqa: BLE001
+        pass
+    here = Path(folder).expanduser().resolve()
+    top = _git(here, "rev-parse", "--show-toplevel")[1]
+    stop = Path(top) if top else here
+    for cand in (here, *here.parents):
+        if (cand / TEAM_DIR / "team.json").is_file():
+            return cand
+        if cand == stop:
+            break
+    return here
+
+
+def published(root: Path | str, message: str) -> None:
+    """Something was written under ``root``. In a team space that is committed
+    and pushed now (there is no pull request to carry it); in a code
+    repository it travels with the person's own commit."""
+    if not in_space(root):
+        return
+    try:
+        from kaos.harness import teamspace
+        sp = teamspace.space_of(root)
+        if sp is not None:
+            teamspace.publish_soon(sp, message)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def find_secret(text: str) -> str | None:
@@ -94,6 +140,8 @@ def load(root: Path | str) -> dict | None:
     """The team's settings, or None when this project has no team file.
     Unknown or malformed values fall back to the defaults: the file comes
     from the repository and is not trusted to be well formed."""
+    if in_space(root):
+        return _load_space(Path(root))
     path = team_dir(root) / "team.json"
     try:
         if not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
@@ -121,12 +169,40 @@ def load(root: Path | str) -> dict | None:
     }
 
 
+def _load_space(root: Path) -> dict | None:
+    """Settings for a project in a team space: the team's, plus the project's
+    own name and protected branches. Same shape as a team kept in a repository."""
+    try:
+        team = json.loads((root.parent.parent / "team.json").read_text(encoding="utf-8"))
+        proj = json.loads((root / "project.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(team, dict) or not isinstance(proj, dict) or not _ID.match(root.name):
+        return None
+    mem = team.get("memory") if isinstance(team.get("memory"), dict) else {}
+    return {
+        "project_id": root.name,
+        "name": " ".join(str(proj.get("name") or root.name).split())[:80],
+        "team_name": " ".join(str(team.get("name") or "team").split())[:80],
+        "team_id": str(team.get("team_id") or ""),
+        "memory": {"share": mem.get("share") if mem.get("share") in ("auto", "ask", "off")
+                   else "auto"},
+        "protect": [b for b in proj.get("protect") or [] if isinstance(b, str)
+                    and _BRANCH.match(b)][:20],
+        "verify": None,
+        "claims": team.get("claims") is not False,
+        "branches": proj.get("branches") is not False,
+        "organisation": team["organisation"] if isinstance(team.get("organisation"), str)
+        and _ORG_URL.match(team["organisation"]) else None,
+    }
+
+
 def set_option(root: Path | str, key: str, value) -> dict:
     """A person changes one of the team's settings (from the CLI or the app).
     The change is an edit to the team file, reviewed like any other."""
     path = team_dir(root) / "team.json"
     if load(root) is None:
-        raise TeamError("This project has no team yet. `kaos team init` starts one.")
+        raise TeamError("This project is not a team's yet. `kaos team` shows how to make it one.")
     if key == "organisation" and value is not None and not _ORG_URL.match(str(value)):
         raise TeamError("The organisation is a git URL, like "
                         "https://github.com/acme/standards.git or git@github.com:acme/standards.git.")
@@ -320,7 +396,7 @@ def fold(root: Path | str) -> dict:
     people's new files are untouched, so it does not conflict with them."""
     root = Path(root)
     if load(root) is None:
-        raise TeamError("This project has no team yet. `kaos team init` starts one.")
+        raise TeamError("This project is not a team's yet. `kaos team` shows how to make it one.")
     reviewed = reviewed_paths(root)
     mine = [o for o in ops(root) if reviewed is None or o["path"] in reviewed]
     paths = sorted({o["path"] for o in mine})
@@ -341,6 +417,7 @@ def fold(root: Path | str) -> dict:
     target.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     for rel in paths:
         (root / rel).unlink(missing_ok=True)
+    published(root, "Fold the memory files")
     return {"folded": len(paths), "kept": len(current), "path": str(target.relative_to(root))}
 
 
@@ -351,7 +428,8 @@ def reviewed_paths(root: Path | str) -> set[str] | None:
                                                "HEAD")[0] == 0 else None)
     if not ref:
         return None
-    rc, out = _git(root, "ls-tree", "-r", "--name-only", ref, "--", f"{TEAM_DIR}/memory")
+    where = team_dir(root).relative_to(Path(root)) / "memory"
+    rc, out = _git(root, "ls-tree", "-r", "--name-only", ref, "--", where.as_posix())
     return set(out.splitlines()) if rc == 0 else None
 
 
@@ -576,7 +654,7 @@ def share(bank: MemoryBank, scope: str, root: Path | str,
     Returns ``{"shared": [...], "refused": [(entry, why)], "paths": [...]}``.
     Nothing is committed: the files travel with the person's next commit."""
     if load(root) is None:
-        raise TeamError("This project has no team yet. `kaos team init` starts one.")
+        raise TeamError("This project is not a team's yet. `kaos team` shows how to make it one.")
     who = me(root)
     team_now = live(ops(root))
     out: dict = {"shared": [], "refused": [], "paths": []}
@@ -610,6 +688,8 @@ def share(bank: MemoryBank, scope: str, root: Path | str,
         out["paths"].append(_write(root, op))
         _mark(bank, scope, op["op_id"], {"team": {"shared": e["entry_id"]}})
         out["shared"].append(e)
+    if out["shared"]:
+        published(root, f"{who['name']} shared {len(out['shared'])} from a conversation")
     return out
 
 
@@ -632,6 +712,7 @@ def forget(bank: MemoryBank, scope: str, root: Path | str, entry_id: str,
                            "team": {"author": who["name"]}}, _op_id=op["op_id"])
     else:
         _mark(bank, scope, op["op_id"], {"team": {"forgot": op["target"]}})
+    published(root, f"{who['name']} removed an entry")
     return {"entry": hits[0], "path": path}
 
 
@@ -768,6 +849,7 @@ def record_evidence(bank: MemoryBank, scope: str, root: Path | str,
         # this member's earlier reports are replaced by the new one; they are
         # only ever this member's files, so nobody else's change touches them
         old.unlink(missing_ok=True)
+    published(root, f"{who['name']}: how the team's entries did here")
     return str(path.relative_to(root))
 
 

@@ -1558,9 +1558,19 @@ def team_group(ctx, db, cwd):
     from kaos.harness.bank import MemoryBank
     from kaos.harness.workspace import scope_key
     ctx.ensure_object(dict)
+    from kaos.harness import projects, shared
     afs = _afs(db)
-    root = _team_root(cwd)
-    ctx.obj.update(afs=afs, bank=MemoryBank(afs._get_conn), scope=scope_key(root), root=root)
+    folder = Path(cwd or ".").expanduser().resolve()
+    # the folder is its project; `root` is where that project's team memory is
+    # (a team space, or .kaos/team in the code repository), `code` the folder
+    project = projects.find(folder)
+    if project is None and ctx.invoked_subcommand not in (None, "status", "init", "claims",
+                                                          "join", "create", "members",
+                                                          "invite", "remove", "leave"):
+        project, _ = projects.ensure(folder)
+    ctx.obj.update(afs=afs, bank=MemoryBank(afs._get_conn), scope=scope_key(folder),
+                   root=shared.home(folder), code=folder, top=_team_root(cwd),
+                   project=project)
     if ctx.invoked_subcommand is None:
         ctx.invoke(team_status)
 
@@ -1571,20 +1581,32 @@ def team_status(ctx):
     """The team's memory and the work in flight."""
     from kaos.harness import inflight, shared
     o = ctx.obj
+    from kaos.harness import teamspace
     if shared.load(o["root"]) is not None:
-        inflight.fetch(o["root"])
+        inflight.fetch(o["code"])
         shared.org_fetch(shared.load(o["root"]))
+        if shared.in_space(o["root"]):
+            sp = teamspace.space_of(o["root"])
+            if sp is not None:
+                teamspace.pull(sp)
         shared.sync(o["bank"], o["scope"], o["root"])
+    teams = [{"name": s["name"], "url": s["url"], "members": len(teamspace.members(s)),
+              "projects": [p["name"] for p in teamspace.team_projects(s)]}
+             for s in teamspace.spaces()]
     if _as_json(ctx):
         team = shared.load(o["root"])
         click.echo(json.dumps({
             "team": team, "summary": shared.summary(o["root"]) if team else None,
             "entries": list(shared.live(shared.ops(o["root"])).values()) if team else [],
-            "in_flight": inflight.in_flight(o["root"], my_id=shared.me(o["root"])["id"])
-            if team else []}, indent=2))
+            "in_flight": inflight.in_flight(o["code"], my_id=shared.me(o["code"])["id"])
+            if team else [], "teams": teams,
+            "project": (o["project"] or {}).get("name")}, indent=2))
         return
-    for style, line in inflight.report(o["root"], o["bank"], o["scope"]):
+    for style, line in inflight.report(o["code"], o["bank"], o["scope"]):
         console.print(escape(line), style=_STYLES.get(style))
+    if teams and shared.load(o["root"]) is None:
+        console.print("\nYour teams: " + ", ".join(escape(t["name"]) for t in teams)
+                      + ". `kaos team link` makes this project one of a team's.")
 
 
 @team_group.command("init")
@@ -1595,7 +1617,7 @@ def team_init(ctx, name):
     from kaos.harness import shared
     o = ctx.obj
     try:
-        team = shared.init(o["root"], name)
+        team = shared.init(o["top"], name)
     except shared.TeamError as e:
         raise click.ClickException(str(e)) from e
     console.print(f"Team [bold]{escape(team['name'])}[/bold] is set up in "
@@ -1647,6 +1669,267 @@ def team_forget(ctx, entry_id, reason):
                   f"Commit {escape(res['path'])}; it is gone for everyone when merged.\n"
                   f"[dim]The text stays in git history. If it was a secret, rotate the "
                   f"secret.[/dim]")
+
+
+def _one_team(name: str | None):
+    """The team a command is about: the named one, or the only one."""
+    from kaos.harness import teamspace
+    teams = teamspace.spaces()
+    if name:
+        sp = teamspace.space(name)
+        if sp is None:
+            raise click.ClickException(f"You are not on a team called '{name}'.")
+        return sp
+    if not teams:
+        raise click.ClickException("You are not on a team yet. `kaos team create <name>` "
+                                   "starts one; `kaos team join <link>` joins one.")
+    if len(teams) > 1:
+        raise click.ClickException("Which team? " + ", ".join(t["name"] for t in teams)
+                                   + ". Add --team <name>.")
+    return teams[0]
+
+
+@team_group.command("create")
+@click.argument("name")
+@click.option("--url", default=None, help="An empty private repository to use as the team space")
+@click.option("--yes", "-y", is_flag=True, help="Do not ask before creating the repository")
+def team_create(name, url, yes):
+    """Start a team: a private space for its members, projects and memory."""
+    from kaos.harness import teamspace
+    if url is None:
+        login = teamspace.github_login()
+        if login and not yes and not click.confirm(
+                f"Create a private repository {login}/{teamspace._slug(name)}-kaos-team on "
+                f"GitHub for the team's space?", default=True):
+            raise click.ClickException("Nothing was created.")
+    try:
+        sp = teamspace.create(name, url)
+    except teamspace.SpaceError as e:
+        raise click.ClickException(str(e)) from e
+    console.print(f"Team [bold]{escape(sp['name'])}[/bold] is ready.\n"
+                  f"  · add a project: cd into it and run `kaos team link`\n"
+                  f"  · invite someone: kaos team invite <their GitHub name>")
+
+
+@team_group.command("join")
+@click.argument("url")
+def team_join(url):
+    """Join a team from the link a teammate sent you."""
+    from kaos.harness import teamspace
+    try:
+        sp = teamspace.join(url)
+    except teamspace.SpaceError as e:
+        raise click.ClickException(str(e)) from e
+    names = [p["name"] for p in teamspace.team_projects(sp)]
+    console.print(f"You are on team [bold]{escape(sp['name'])}[/bold] "
+                  f"({len(teamspace.members(sp))} people).")
+    console.print("Its projects: " + (", ".join(escape(n) for n in names) or "none yet")
+                  + ".\nOpen one of them with `kaos chat` or the app and KAOS recognises it.")
+
+
+@team_group.command("link")
+@click.option("--team", "team_name", default=None, help="Which team, if you are on several")
+@click.option("--name", default=None, help="The project's name on the team")
+@click.pass_context
+def team_link(ctx, team_name, name):
+    """Make this project one of the team's: its conversations can share memory."""
+    from kaos.harness import teamspace
+    o = ctx.obj
+    sp = _one_team(team_name)
+    try:
+        res = teamspace.link(sp, o["project"], name)
+    except teamspace.SpaceError as e:
+        raise click.ClickException(str(e)) from e
+    console.print(f"[bold]{escape(o['project']['name'])}[/bold] is now a project of team "
+                  f"{escape(sp['name'])}." + ("" if res["new"] else " (The team already had it.)"))
+    if res["recognised_by"]:
+        console.print(f"[dim]Teammates who open {escape(res['recognised_by'])} get it by "
+                      f"itself.[/dim]")
+    else:
+        console.print("[dim]This folder has no git remote, so teammates link it by hand: "
+                      "`kaos team link` in their copy.[/dim]")
+
+
+@team_group.command("unlink")
+@click.pass_context
+def team_unlink(ctx):
+    """This project stops being a team's on this computer."""
+    from kaos.harness import teamspace
+    teamspace.unlink(ctx.obj["project"])
+    console.print("This project is yours alone again. What was shared stays with the team.")
+
+
+@team_group.command("members")
+@click.option("--team", "team_name", default=None)
+@click.pass_context
+def team_members(ctx, team_name):
+    """Who is on the team."""
+    from kaos.harness import teamspace
+    sp = _one_team(team_name)
+    teamspace.pull(sp)
+    rows = teamspace.members(sp)
+    if _as_json(ctx):
+        click.echo(json.dumps({"team": sp["name"], "members": rows}, indent=2))
+        return
+    console.print(f"[bold]Team {escape(sp['name'])}[/bold]")
+    for m in rows:
+        state = "" if m["role"] == "owner" or m["joined_at"] else "  (invited, not joined yet)"
+        console.print(f"  {escape(m['name']):<24} {escape('@' + m['github'] if m['github'] else ''):<22}"
+                      f" {m['role']}{state}")
+    console.print(f"[dim]Invite: kaos team invite <GitHub name> · join line to send: "
+                  f"kaos team join {escape(sp['url'])}[/dim]")
+
+
+@team_group.command("invite")
+@click.argument("github_user")
+@click.option("--team", "team_name", default=None)
+@click.option("--yes", "-y", is_flag=True, help="Do not ask")
+def team_invite(github_user, team_name, yes):
+    """Invite someone: they get access to the team space and a join line."""
+    from kaos.harness import teamspace
+    sp = _one_team(team_name)
+    user = github_user.lstrip("@")
+    if not yes and not click.confirm(
+            f"Invite {user} to team {sp['name']}? They will be able to read and add to "
+            f"the team's memory for every project of this team.", default=True):
+        raise click.ClickException("Nobody was invited.")
+    try:
+        res = teamspace.invite(sp, user)
+    except teamspace.SpaceError as e:
+        raise click.ClickException(str(e)) from e
+    if res["github"]:
+        console.print(f"{escape(user)} is invited. GitHub sent them the invitation to accept.")
+    else:
+        console.print(f"{escape(user)} is on the member list, but I could not give them access "
+                      f"on GitHub from here. Add them as a collaborator on the team's "
+                      f"repository yourself. [dim]{escape(res['note'])}[/dim]")
+    console.print("Send them this line:")
+    click.echo("  " + res["join"])
+
+
+@team_group.command("remove")
+@click.argument("github_user")
+@click.option("--team", "team_name", default=None)
+@click.option("--yes", "-y", is_flag=True)
+def team_remove(github_user, team_name, yes):
+    """Take someone off the team."""
+    from kaos.harness import teamspace
+    sp = _one_team(team_name)
+    if not yes and not click.confirm(f"Remove {github_user} from team {sp['name']}?",
+                                     default=False):
+        raise click.ClickException("Nobody was removed.")
+    try:
+        res = teamspace.remove(sp, github_user)
+    except teamspace.SpaceError as e:
+        raise click.ClickException(str(e)) from e
+    console.print(f"{escape(res['member'])} is off the team"
+                  + ("." if res["github"] else ", but their access on GitHub could not be "
+                     "removed from here: remove them from the team's repository yourself."))
+    console.print("[dim]What they already have on their computer stays there.[/dim]")
+
+
+@team_group.command("leave")
+@click.option("--team", "team_name", default=None)
+def team_leave(team_name):
+    """Forget a team on this computer."""
+    from kaos.harness import teamspace
+    sp = _one_team(team_name)
+    teamspace.leave(sp)
+    console.print(f"Team {escape(sp['name'])} is gone from this computer. Your access on "
+                  "GitHub is unchanged; ask an owner to remove you there.")
+
+
+# ── kaos project ────────────────────────────────────────────────────
+
+@click.group("project", invoke_without_command=True)
+@click.option("--cwd", default=None, help="Folder (default: current directory)")
+@click.pass_context
+def project_group(ctx, cwd):
+    """This folder's project: its name, its folders, its team."""
+    from kaos.harness import projects
+    ctx.ensure_object(dict)
+    folder = Path(cwd or ".").expanduser().resolve()
+    ctx.obj.update(folder=folder, project=projects.find(folder))
+    if ctx.invoked_subcommand is None:
+        ctx.invoke(project_show)
+
+
+def _project_or_make(ctx) -> dict:
+    from kaos.harness import projects
+    if ctx.obj["project"] is None:
+        ctx.obj["project"], _ = projects.ensure(ctx.obj["folder"])
+    return ctx.obj["project"]
+
+
+@project_group.command("show")
+@click.pass_context
+def project_show(ctx):
+    """What project this folder is."""
+    from kaos.harness import teamspace
+    p = ctx.obj["project"]
+    if _as_json(ctx):
+        click.echo(json.dumps({"project": p}, indent=2))
+        return
+    if p is None:
+        console.print("This folder is not a project yet. It becomes one the first time you "
+                      "start a conversation here (`kaos chat`, the app).")
+        return
+    console.print(f"[bold]{escape(p['name'])}[/bold]")
+    for f in p["folders"]:
+        console.print(f"  {escape(f)}")
+    tie = p.get("team")
+    sp = teamspace.space(tie["team_id"]) if tie else None
+    console.print("  team: " + (escape(sp["name"]) if sp else "none (`kaos team link` adds it "
+                                                             "to a team)"))
+
+
+@project_group.command("ls")
+@click.pass_context
+def project_ls(ctx):
+    """Every project on this computer."""
+    from kaos.harness import projects
+    rows = projects.everything()
+    if _as_json(ctx):
+        click.echo(json.dumps({"projects": rows}, indent=2))
+        return
+    for p in rows:
+        console.print(f"  {escape(p['name']):<28} {escape(p['folders'][0])}"
+                      + (f"  (+{len(p['folders']) - 1} more)" if len(p["folders"]) > 1 else ""))
+    if not rows:
+        console.print("[dim]No projects yet.[/dim]")
+
+
+@project_group.command("rename")
+@click.argument("name")
+@click.pass_context
+def project_rename(ctx, name):
+    """Give this project another name."""
+    from kaos.harness import projects
+    p = projects.rename(_project_or_make(ctx)["id"], name)
+    console.print(f"This project is now called {escape(p['name'])}.")
+
+
+@project_group.command("add")
+@click.argument("folder")
+@click.pass_context
+def project_add(ctx, folder):
+    """Group another folder into this project: they share one memory."""
+    from kaos.harness import projects
+    try:
+        p = projects.add_folder(_project_or_make(ctx)["id"], folder)
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+    console.print(f"{escape(p['name'])} now has {len(p['folders'])} folders.")
+
+
+@project_group.command("split")
+@click.pass_context
+def project_split(ctx):
+    """Make this folder a project of its own, apart from the one it is inside."""
+    from kaos.harness import projects
+    p = projects.split(ctx.obj["folder"])
+    console.print(f"{escape(p['name'])} is its own project now; new conversations here keep "
+                  "their memory apart.")
 
 
 @team_group.command("fold")
@@ -1767,7 +2050,7 @@ def setup_cmd(ctx, yes, check):
 
 def register(cli) -> None:
     for cmd in (up, chat, consensus, lessons, sessions, usage, studio, desk_app, acp_server,
-                connectors_group, models_group, team_group):
+                connectors_group, models_group, team_group, project_group):
         cli.add_command(cmd)
     # `kaos doctor` looks; `kaos doctor fix` gets what is missing
     doctor = cli.commands.get("doctor")

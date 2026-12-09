@@ -1011,7 +1011,7 @@ class Session:
         stops a conversation from starting."""
         try:
             from kaos.harness import inflight, shared
-            self.team = shared.load(self.workspace.root)
+            self.team = shared.load(shared.home(self.workspace.root))
             if self.team is None:
                 return
             self.team_link = inflight.Link(

@@ -83,6 +83,14 @@ coding agent" position of the v0.11 roadmap.
   same notices for vendor agents, two read-only MCP tools (`harness_team`,
   `harness_team_in_flight`; the server now has 68 tools), and a pre-registered probe
   (`benchmarks/team_memory/`) whose binding run has not been executed.
+- **Projects, and teams you invite people to** (`kaos project`, `kaos team create / link /
+  invite / join / members / remove`, the app's Team panel). A project is the folder you
+  open; memory is kept per project, so a folder inside a repository no longer shares the
+  whole repository's memory. A team is a private repository of its own with a member list
+  and one or more projects: only conversations in those projects share, each into its own
+  project. Inviting someone gives them access on GitHub after you confirm and prints the
+  join line; opening the same project on their computer links it by itself. The in-repository
+  team (`kaos team init`) still works.
 - **Sharing is by conversation, and can be taken back.** Automatic sharing now passes on
   only what the conversation that just ended learned, not everything the project's memory
   held. `/share` lists this conversation's (`/share everything` for the rest); the app's

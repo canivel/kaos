@@ -6,6 +6,12 @@ evidence, organisation layer, folding, MCP tools, the app's Team panel).
 What remains is under "Not done yet". How to use it: `docs/harness.md`,
 "Your team".
 
+Later the same day the model changed (see `docs/harness.md`, "Projects" and "A
+team, its members and its projects"): a project is the folder a person opens,
+and a team is a private repository of its own (a team space) with members,
+invitations and one or more projects. The in-repository layout described below
+still works and is the simpler option for a single repository.
+
 Decisions taken (2026-12-09): git in the repository is the only transport;
 sharing is automatic; live claims are on; a branch per conversation is on.
 

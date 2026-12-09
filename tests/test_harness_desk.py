@@ -439,7 +439,7 @@ def test_team_panel_start_share_forget_and_claims(client, desk, repo, tmp_path):
     assert t["not_shared"] == {"count": 0, "entries": []} and t["dir"] == ".kaos/team"
     # nothing to share into yet: the team's own message, as a 400
     r = client.post("/api/desk/team/share", json=q)
-    assert r.status_code == 400 and "kaos team init" in r.json()["error"]
+    assert r.status_code == 400 and "not a team" in r.json()["error"]
 
     r = client.post("/api/desk/team/init", json={**q, "name": "payments"})
     assert r.status_code == 200 and r.json()["team"]["name"] == "payments"
@@ -599,3 +599,36 @@ def test_the_plus_menu_finds_files_and_folders_of_the_project(client, repo):
     assert TestClient(client.app).get("/api/desk/files", params={"cwd": str(repo)}).status_code == 403
     src = (Path(__file__).parent.parent / "kaos/ui/static/desk.html").read_text(encoding="utf-8")
     assert 'id="plus"' in src and 'id="plus-home"' in src and "innerHTML" not in src
+
+
+def test_team_panel_creates_a_team_adds_the_project_and_invites(client, desk, repo, tmp_path,
+                                                                monkeypatch):
+    import re
+
+    from kaos.harness import teamspace
+    monkeypatch.setattr(teamspace, "_URL", re.compile(r"^/.+\.git$"))
+    monkeypatch.setattr(teamspace, "github_login", lambda: None)
+    monkeypatch.setattr(teamspace, "publish_soon", lambda sp, msg: teamspace.publish(sp, msg))
+    space = tmp_path / "space.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(space)], check=True)
+    post = lambda action, **body: client.post(f"/api/desk/team/{action}", json=body)  # noqa: E731
+    view = lambda: client.get("/api/desk/team", params={"cwd": str(repo)}).json()  # noqa: E731
+    v = view()
+    assert v["team"] is None and v["teams"] == [] and v["project"]["name"] == "repo"
+    assert post("create", name="").status_code == 400
+    made = post("create", name="Payments", url=str(space)).json()
+    assert made["name"] == "Payments"
+    v = view()
+    assert v["team"] is None and v["teams"][0]["linked"] is False       # not this project's yet
+    linked = post("link", cwd=str(repo), team_id=made["team_id"]).json()
+    assert linked["team"] == "Payments" and linked["project"] == "repo"
+    v = view()
+    assert v["in_space"] and v["team"]["team_name"] == "Payments" and v["teams"][0]["linked"]
+    inv = post("invite", team_id=made["team_id"], user="@carol").json()
+    assert inv["member"] == "carol" and inv["join"] == f"kaos team join {space}"
+    assert post("invite", team_id=made["team_id"], user="bad name!").status_code == 400
+    assert [m["github"] for m in view()["teams"][0]["members"]] == [None, "carol"]
+    assert post("remove", team_id=made["team_id"], user="carol").json()["member"] == "carol"
+    assert post("invite", team_id="nope", user="x").status_code == 400
+    assert post("unlink", cwd=str(repo)).json() == {"unlinked": True}
+    assert view()["team"] is None

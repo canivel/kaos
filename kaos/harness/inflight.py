@@ -291,7 +291,8 @@ class Link:
     def __init__(self, session, team: dict, say=None):
         import threading
         self.session, self.team = session, team
-        self.root = session.workspace.root
+        self.root = session.workspace.root          # the code
+        self.mem = shared.home(self.root)           # the team's memory for this project
         self.who = shared.me(self.root)
         self.say = say or (lambda text: None)
         self.task = ""
@@ -309,22 +310,29 @@ class Link:
         try:
             fetch(self.root)
             shared.org_fetch(self.team)     # used from the next conversation on
+            if shared.in_space(self.mem):   # teammates' new entries, likewise
+                from kaos.harness import teamspace
+                sp = teamspace.space_of(self.mem)
+                if sp is not None:
+                    teamspace.pull(sp)
         except Exception:  # noqa: BLE001
             pass
 
     def start(self) -> str:
         """Import the team's memory; returns the line to show the person."""
         s = self.session
-        got = shared.sync(s.bank, s.scope, self.root)
+        got = shared.sync(s.bank, s.scope, self.mem)
         if hasattr(s.permissions, "extra_deny"):
             s.permissions.extra_deny = shared.deny_rules(self.team)
-        if has_remote(self.root) or self.team.get("organisation"):
+        if has_remote(self.root) or self.team.get("organisation") or shared.in_space(self.mem):
             self._fetch.start()
-        info = shared.summary(self.root)
+        info = shared.summary(self.mem)
+        label = (f"{self.team['team_name']} · project {self.team['name']}"
+                 if self.team.get("team_name") else self.team["name"])
         if not (info["lessons"] or info["facts"]):
-            return (f"Team {self.team['name']}: nothing shared yet. What KAOS learns here "
+            return (f"Team {label}: nothing shared yet. What KAOS learns here "
                     f"is shared with the team when your branch is merged.")
-        line = f"Team {self.team['name']}: {counts(info)}"
+        line = f"Team {label}: {counts(info)}"
         if got["imported"]:
             line += f" · {got['imported']} new"
         if got["held"]:
@@ -433,14 +441,16 @@ class Link:
 def report(root, bank=None, scope: str = "") -> list[tuple[str, str]]:
     """The team in plain words, as ``(style, line)`` pairs: its memory, what
     it disagrees on, and who has what in flight."""
+    code, root = root, shared.home(root)        # the code; the team's memory for it
     team = shared.load(root)
     if team is None:
-        return [("dim", "This project has no team yet. `kaos team init` starts one: it "
-                        "adds a small folder to the repository, and committing it is all "
-                        "your teammates need.")]
-    who = shared.me(root)
+        return [("dim", "This project is not a team's yet. `kaos team create <name>` starts "
+                        "a team and `kaos team link` adds this project to it; a teammate "
+                        "who invited you sends a `kaos team join` line.")]
+    who = shared.me(code)
     info = shared.summary(root)
-    out = [("title", f"Team {team['name']}"),
+    out = [("title", f"Team {team.get('team_name') or team['name']}"
+                     + (f" · project {team['name']}" if team.get("team_name") else "")),
            ("", f"  memory: {counts(info)}")]
     entries = sorted(shared.live(shared.ops(root)).values(), key=lambda e: e["op_id"],
                      reverse=True)
@@ -471,11 +481,11 @@ def report(root, bank=None, scope: str = "") -> list[tuple[str, str]]:
                             + ("  (in use: newest)" if i == 0 else "")))
         out.append(("dim", "    settle it: `kaos team forget <id>` removes the wrong one "
                            "for everyone"))
-    items = in_flight(root, _git(root, "symbolic-ref", "--short", "-q", "HEAD")[1], who["id"])
+    items = in_flight(code, _git(code, "symbolic-ref", "--short", "-q", "HEAD")[1], who["id"])
     out.append(("title", "In flight"))
     if not items:
         out.append(("dim", "  nobody else has work in flight"
-                           + ("" if has_remote(root) else " (this repository has no remote)")))
+                           + ("" if has_remote(code) else " (this repository has no remote)")))
     for it in items[:15]:
         state = "pushed" if it["pushed"] else "working now, not pushed"
         files = ", ".join(it["files"][:4]) + (f" +{len(it['files']) - 4}"
