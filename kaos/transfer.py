@@ -38,7 +38,7 @@ def open_readonly(path: str) -> sqlite3.Connection:
     """Open a KAOS database without creating or modifying it."""
     if not Path(path).is_file():
         raise TransferError(f"No such database: {path}")
-    conn = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
+    conn = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)
     try:
         conn.execute("SELECT 1 FROM agents LIMIT 1")
     except sqlite3.DatabaseError as exc:

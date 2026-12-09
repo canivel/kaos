@@ -160,7 +160,8 @@ def _save_projects(projects: list[dict]) -> None:
 # ── Access guard ───────────────────────────────────────────────────────────
 
 NOT_SERVED = ("This KAOS UI only serves the database it was started with. "
-              "To look at another one, start it with: kaos ui --db PATH")
+              "To look at another one, start it with: kaos ui --db PATH "
+              "(or add it to this one with --allow-db PATH)")
 
 
 def _real(path: str) -> str:

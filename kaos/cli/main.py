@@ -278,7 +278,7 @@ def _doctor_checks(db: str, config_file: str) -> list[dict]:
     else:
         conn = None
         try:
-            conn = sqlite3.connect(f"file:{Path(db).resolve()}?mode=ro", uri=True)
+            conn = sqlite3.connect(f"{Path(db).resolve().as_uri()}?mode=ro", uri=True)
             version = conn.execute(
                 "SELECT MAX(version) FROM schema_version").fetchone()[0]
             agents = conn.execute("SELECT COUNT(*) FROM agents").fetchone()[0]
