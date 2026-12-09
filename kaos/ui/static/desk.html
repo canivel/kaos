@@ -1203,7 +1203,7 @@ async function teamWizard(cwd, startAt, after) {
   draw();
 }
 async function drawTeam(pane, cwd, stillHere) {
-  if (!cwd) { pane.replaceChildren(el('div', { class: 'empty', text: 'Choose a project folder first: a team belongs to a repository.' })); return; }
+  if (!cwd) { pane.replaceChildren(el('div', { class: 'empty', text: 'Type or browse to your project folder in the box on the left first, then open Team again: a team is set up for a project.' })); $('cwd').focus(); return; }
   if (!pane.dataset.team) pane.replaceChildren(el('div', { class: 'empty', text: 'Reading the team…' }));
   pane.dataset.team = '1';
   let T = null, failed = '';
@@ -1219,6 +1219,16 @@ async function drawTeam(pane, cwd, stillHere) {
   const kids = [];
   if (teamUI.note) kids.push(el('div', { class: 'note' + (teamUI.bad ? ' err' : ''), text: teamUI.note }));
   teamUI.note = '';
+  // Not on a team yet: open the guide straight away, once per folder, so the
+  // first click on Team leads somewhere. It can be closed; the button stays.
+  teamUI.guided = teamUI.guided || {};
+  if (!T.team && !teamUI.guided[cwd]) { teamUI.guided[cwd] = true; teamWizard(cwd, undefined, redraw); }
+  // A team kept inside the code repository has no member list and no
+  // invitations: say so, and offer the guide.
+  if (T.team && !T.in_space) kids.push(el('div', { class: 'conn' },
+    el('div', { class: 'top' }, el('b', { text: 'This project shares through its own repository' }), el('span', { class: 'tag warn', text: 'no invitations' })),
+    el('div', { class: 'body', text: 'Its shared memory is a folder in the code (' + T.dir + '), so everyone who has the repository is on the team and there is nobody to invite. To choose the people and the projects yourself, set up a team.' }),
+    el('div', { class: 'row' }, el('button', { class: 'btn primary', style: 'padding:9px 16px', text: T.teams.length ? 'Add this project to a team · 3 steps' : 'Set up a team · 4 steps', onclick: () => teamWizard(cwd, undefined, redraw) }))));
   const field = (ph) => el('input', { type: 'text', placeholder: ph, spellcheck: 'false', style: 'flex:1;min-width:140px;background:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:6px 9px;font:12.5px var(--mono);outline:none;color:var(--text)' });
   // the people on a team, and inviting one more
   const membersOf = (t) => {
