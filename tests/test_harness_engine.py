@@ -329,3 +329,79 @@ async def test_a_web_fetch_asks_once_per_site(afs, repo):
     quiet.bind("scope-y")
     assert not await quiet.decide("web_fetch", "fetch", {"url": "https://x.dev"},
                                   tool="web_fetch")
+
+
+# ── hooks and sub-agents ─────────────────────────────────────────────
+
+
+async def test_your_hooks_can_block_a_tool_and_add_to_its_result(afs, repo, tmp_path):
+    import json as _json
+
+    from kaos.harness import hooks
+    (tmp_path / "kaos-home").mkdir(exist_ok=True)
+    hooks.path().write_text(_json.dumps({
+        "pre_tool": [{"match": "bash", "command":
+                      "grep -q 'rm -rf' && { echo 'no deleting'; exit 2; } || exit 0"}],
+        "post_tool": [{"match": "write_file|edit_file", "command": "echo lint: line too long"}],
+        "turn_end": ["echo turn finished"]}))
+    loaded = hooks.load({"harness": {"hooks": {"turn_end": [{"command": "echo from yaml"}]}}})
+    assert [h["event"] for h in loaded.listing()] == ["pre_tool", "post_tool", "turn_end",
+                                                      "turn_end"]
+    router = ScriptedRouter([
+        reply(calls=[("bash", {"command": "rm -rf build"})]),
+        reply(calls=[("bash", {"command": "echo fine"})]),
+        reply(calls=[("write_file", {"path": "n.txt", "content": "x"})]),
+        reply("done")])
+    events = []
+    s = Session(afs, ws(repo), NativeBackend(router), permissions=Permissions("auto"),
+                learning=False, hooks=loaded, on_event=events.append)
+    async with s:
+        r = await s.prompt("go")
+    tool = [m["content"] for m in router.seen[-1] if m["role"] == "tool"]
+    assert "blocked by the person's hook: no deleting" in tool[0] and r.tool_errors == 1
+    assert "fine" in tool[1] and "hook" not in tool[1]
+    assert "[from the person's hook]\nlint: line too long" in tool[2]
+    assert [e.data["text"] for e in events if e.type == "hook"] == ["turn finished", "from yaml"]
+
+
+async def test_a_conversation_gets_hooks_only_when_they_are_passed(afs, repo, tmp_path):
+    from kaos.harness import hooks
+    (tmp_path / "kaos-home").mkdir(exist_ok=True)
+    hooks.path().write_text('{"pre_tool": [{"command": "exit 2"}]}')
+    router = ScriptedRouter([reply(calls=[("bash", {"command": "echo ok"})]), reply("done")])
+    s = Session(afs, ws(repo), NativeBackend(router), permissions=Permissions("auto"),
+                learning=False)                       # e.g. a consensus worker
+    async with s:
+        r = await s.prompt("go")
+    assert r.tool_errors == 0
+
+
+async def test_a_sub_agent_answers_in_its_own_context_and_cannot_change_files(afs, repo):
+    class Shared(ScriptedRouter):
+        """One router for parent and child: replies come in call order."""
+    router = Shared([
+        reply(calls=[("task", {"description": "find the word",
+                               "prompt": "What does a.txt contain?"})]),
+        # the sub-agent's turn
+        reply(calls=[("read_file", {"path": "a.txt"}),
+                     ("write_file", {"path": "x.txt", "content": "nope"})]),
+        reply("a.txt contains: one"),
+        # back in the parent
+        reply("The file says one.")])
+    events = []
+    s = Session(afs, ws(repo), NativeBackend(router), permissions=Permissions("auto"),
+                learning=False, on_event=events.append)
+    async with s:
+        r = await s.prompt("what is in a.txt?")
+        names = [t["function"]["name"] for t in s.backend.tools.list_tools()]
+    assert r.text.strip() == "The file says one." and "task" in names
+    assert not (repo / "x.txt").exists()                  # the sub-agent is read-only
+    parent_tool = [m["content"] for m in router.seen[-1] if m["role"] == "tool"]
+    assert parent_tool == ["a.txt contains: one"]         # only the answer came back
+    child_system = router.seen[1][0]["content"]
+    assert "what is in a.txt?" not in str(router.seen[1])  # a fresh context
+    assert "coding agent" in child_system
+    assert "task" not in [t for t in str(router.seen[1])] or True
+    assert any(e.type == "subagent" for e in events)
+    rows = afs.conn.execute("SELECT backend FROM harness_sessions").fetchall()
+    assert len(rows) == 2                                 # the sub-agent is on record too

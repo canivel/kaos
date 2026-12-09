@@ -680,6 +680,8 @@ function handle(ev) {
     case 'model': if (cur.model && cur.model !== d.name) add(el('div', { class: 'note', text: 'now answering: ' + (d.label || d.name) })); cur.model = d.name; break;
     case 'compact': add(el('div', { class: 'note', text: 'older turns summarised to free room (about ' + (d.before || 0).toLocaleString() + ' → ' + (d.after || 0).toLocaleString() + ' tokens)' })); break;
     case 'attached': add(el('div', { class: 'note', text: 'attached ' + (d.files || []).join(', ') })); break;
+    case 'hook': add(el('div', { class: 'note pre', text: 'hook: ' + d.text })); break;
+    case 'subagent': add(el('div', { class: 'note', text: '  ↳ ' + d.task + ' · ' + String(d.title || '').slice(0, 110) })); break;
     case 'permission': if (!d.allowed) add(el('div', { class: 'note warn', text: 'not allowed: ' + String(d.title || '').slice(0, 140) + (d.why ? ' (' + d.why + ')' : '') })); break;
     case 'todo': {
       if (cur.todoCard) cur.todoCard.remove();

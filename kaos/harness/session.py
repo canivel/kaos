@@ -328,6 +328,7 @@ class NativeBackend(Backend):
         self.answered_by = ""                 # the model that gave the last reply
         self.instruction_files: list[str] = []
         self.plan = False                     # plan mode: look, then propose
+        self.depth = 0                        # 1 for a sub-agent (which gets no sub-agents)
 
     async def start(self, session: "Session") -> None:
         from kaos.harness.tools import build_registry
@@ -341,6 +342,8 @@ class NativeBackend(Backend):
             for td in self._hub.tools():
                 self.tools.register(td)
             session._connectors_ready(status)
+        if self._tools_override is None and session.skills and self.depth == 0:
+            self.tools.register(self._task_tool())
         # Show the person when the router is waiting out a limit or an outage.
         if hasattr(self.router, "on_retry"):
             self.router.on_retry = lambda d: session._emit(Event("retry", dict(d)))
@@ -360,6 +363,56 @@ class NativeBackend(Backend):
                     memory=memory) + extra
             self.conversation = [{"role": "system", "content": content}]
             session.preface = ""      # already in the system prompt
+
+    def _task_tool(self):
+        """``task``: hand a self-contained question to a sub-agent with a fresh
+        context. It can read, search and run read-only commands, not change
+        anything; only its final answer comes back, so the main conversation
+        stays small."""
+        from kaos.ccr.tools import ToolDefinition
+
+        async def task(description: str, prompt: str) -> str:
+            parent = self._session
+            child_backend = NativeBackend(self.router, model=self.model, max_iterations=30)
+            child_backend.depth = 1
+            ws = Workspace(str(parent.workspace.root), sandbox=parent.workspace.sandbox)
+
+            def relay(ev: Event) -> None:
+                if ev.type == "tool_call" and not ev.data.get("retitle"):
+                    parent._emit(Event("subagent", {
+                        "task": description[:80],
+                        "title": str(ev.data.get("title") or "")[:140]}))
+            child = Session(parent.afs, ws, child_backend, name=f"subagent: {description[:60]}",
+                            permissions=Permissions("plan"), learning=False, skills=False,
+                            on_event=relay, metadata={"parent": parent.agent_id,
+                                                      "role": "subagent"})
+            child.scope = parent.scope
+            async with child:
+                result = await child.prompt(
+                    "You are a sub-agent. Answer the request below from the project in "
+                    "front of you. You can read, search and run read-only commands; you "
+                    "cannot change anything. Reply with the answer only: findings with "
+                    "file paths and line numbers, no preamble.\n\n" + prompt)
+            for key in ("input", "output", "calls"):
+                parent.usage_total[key] += child.usage_total[key]
+            if child.usage_total.get("cost") is not None:
+                parent.usage_total["cost"] = round(
+                    (parent.usage_total["cost"] or 0.0) + child.usage_total["cost"], 6)
+            return result.text or "(the sub-agent returned nothing)"
+
+        return ToolDefinition(
+            name="task",
+            description="Give a self-contained research question to a sub-agent with a "
+                        "fresh context (it can read, search and run read-only commands, "
+                        "not edit). Use it for broad searches or reading many files when "
+                        "you only need the conclusion. It knows nothing of this "
+                        "conversation: put everything it needs in the prompt.",
+            parameters={"type": "object", "properties": {
+                "description": {"type": "string", "description": "3-6 words naming the task"},
+                "prompt": {"type": "string",
+                           "description": "The full question and what to report back"},
+            }, "required": ["description", "prompt"]},
+            handler=task, timeout_seconds=1800, is_async=True)
 
     async def cancel(self) -> None:
         """Stop now: the model call or tool in flight is abandoned, not awaited."""
@@ -572,11 +625,18 @@ class NativeBackend(Backend):
                     if kind == "edit" and s.permissions.mode == "ask" else ""
                 allowed = await s._decide(title, kind, tc.input, tool=tc.name,
                                           preview=preview)
+                blocked = ""
+                if allowed and s.hooks:
+                    go, blocked = await asyncio.to_thread(
+                        s.hooks.pre_tool, tc.name, dict(tc.input), str(s.workspace.root))
+                    allowed = go
                 if not allowed:
-                    why = s.permissions.last_refusal or "the person denied permission"
+                    why = blocked or s.permissions.last_refusal \
+                        or "the person denied permission"
                     s._emit(Event("permission", {"title": title, "kind": kind,
                                                  "allowed": False, "why": why}))
-                    result, ok = f"Error: not allowed: {why}.", False
+                    result, ok = (f"Error: blocked by the person's hook: {why}" if blocked
+                                  else f"Error: not allowed: {why}."), False
                 else:
                     try:
                         tool = self.tools.get(tc.name)
@@ -594,6 +654,12 @@ class NativeBackend(Backend):
                         raise
                     except Exception as e:  # noqa: BLE001 — fed back to the model
                         result, ok = f"Error: {type(e).__name__}: {e}", False
+                    if s.hooks:
+                        extra = await asyncio.to_thread(
+                            s.hooks.post_tool, tc.name, dict(tc.input), ok, result,
+                            str(s.workspace.root))
+                        if extra:
+                            result += "\n\n[from the person's hook]\n" + extra
                 s._tool_finished(call_id, ok, result)
                 s._emit(Event("tool_update", {"id": tc.id, "ok": ok,
                                               "output": result[:4000]}))
@@ -661,7 +727,11 @@ class Session:
         metadata: dict | None = None,
         skills: bool = True,
         connectors: list | None = None,
+        hooks=None,
     ):
+        # The person's own commands (kaos.harness.hooks). None means none:
+        # benchmark arms, background runs and consensus workers pass nothing.
+        self.hooks = hooks
         # MCP servers this conversation may use (kaos.harness.connectors).
         # None means none: callers that want them pass connectors.active(root).
         self.connectors = list(connectors or [])
@@ -891,6 +961,14 @@ class Session:
         self._emit(Event("turn_end", {"stop_reason": stop, "changed_files": changed,
                                       "tool_calls": result.tool_calls,
                                       "duration_ms": result.duration_ms}))
+        if self.hooks and not internal:
+            try:
+                for line in await asyncio.to_thread(self.hooks.turn_end, {
+                        "stop_reason": stop, "changed_files": changed,
+                        "tool_calls": result.tool_calls}, str(self.workspace.root)):
+                    self._emit(Event("hook", {"event": "turn_end", "text": line}))
+            except Exception:  # noqa: BLE001 — a hook must never break a turn
+                pass
         if interrupted:
             raise asyncio.CancelledError
         return result

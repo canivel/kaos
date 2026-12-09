@@ -64,19 +64,54 @@ the vendor's CLI. **KAOS never reads, stores or brokers a subscription token.**
 | `native` / `native:<model>` | **the KAOS agent** (default): KAOS's own loop, tools, sandbox and permissions | nothing, if Claude Code is signed in or `ANTHROPIC_API_KEY` is set; otherwise `models:` in `kaos.yaml` |
 
 The KAOS agent is the default whenever it has a model to think with. With no
-`kaos.yaml` it offers what is already on the machine (`kaos/harness/models.py`)
-and you choose, in onboarding, Settings, or with `-a native:<model>`:
+`kaos.yaml` it offers what is already on the machine (`kaos/harness/models.py`).
+
+### Which models, in which order
+
+```bash
+kaos models            # the models on this machine and the order in use
+kaos models choose     # pick them: type the numbers in the order you want
+kaos models use claude:sonnet codex:gpt-6.2-sol     # or set the order directly
+kaos models reset      # back to the default; forget resting models
+```
+
+You choose an **order**, not one model. KAOS thinks with the first. When that
+model hits its limit or keeps failing, KAOS carries on with the next one in the
+same conversation and goes back to the first when its limit has reset:
+
+- a usage or rate limit moves on at once (no waiting);
+- an overloaded service or a network blip gets one short retry, then moves on;
+- a refused sign-in moves on and stays on the next model;
+- the model that failed rests for the time the provider named, or five minutes
+  when it named none; other KAOS sessions on the machine skip it meanwhile;
+- when every model is resting, KAOS makes one real attempt on your first choice
+  before it says so. A rest is an estimate and never locks you out on a guess.
+
+The first interactive `kaos chat` asks once (Enter keeps the default: one model
+per sign-in, so a second sign-in is already your fallback). The app asks in
+onboarding and in Settings: click the models in the order you want. In a
+conversation, `/model` shows the order and which model is answering, and
+`/model 2 1` changes it from the next step. The order is a list of names in
+`~/.kaos/models.json`; it is a preference, not a credential. With `models:` in
+`kaos.yaml`, set `router.order: [a, b]` there instead.
 
 | Model name | Runs | Needs |
 | --- | --- | --- |
-| `claude:claude-sonnet-5-5` (default), `claude:claude-opus-5-5`, `claude:claude-fable-5-2`, `claude:claude-haiku-5-5` | `claude --print`, with no tools and no MCP servers | Claude Code signed in |
+| `claude:claude-sonnet-5-5` (default), `claude:claude-opus-5-5`, `claude:claude-fable-5-2`, `claude:claude-haiku-5-5` | `claude --print` as a model only: KAOS's own system prompt, an empty directory, no tools, settings or MCP servers, and a schema-checked reply | Claude Code signed in |
 | `codex:<slug>` for the four newest models your Codex CLI lists (`codex:default` when it has listed none) | `codex exec` in its read-only sandbox, in an empty directory | Codex CLI signed in |
 | `gemini:auto` and the models `gemini --list-models` reports | `gemini -p` in read-only (`plan`) mode | Gemini CLI signed in |
 | `claude-api` | the Anthropic API over httpx | `ANTHROPIC_API_KEY` |
 
 Any other id works too: `claude:<id>`, `codex:<id>`, `gemini:<id>`. The vendor's
 program is used as a model only; every read, edit and command goes through
-KAOS's tools. Codex has no switch that removes its shell, so it is held to a
+KAOS's tools.
+
+How tool calls travel. With Claude, the reply is structured: the CLI is given a
+JSON schema (`text` plus `tool_calls`), so KAOS reads the calls from a checked
+object and nothing is parsed out of prose. The same reply carries token counts
+and the list-price cost, which `/usage` and the status line show. A Claude CLI
+too old for `--json-schema` falls back to the earlier text format, as Codex and
+Gemini still use. Codex has no switch that removes its shell, so it is held to a
 read-only sandbox: it cannot change anything, but it could read a file by
 itself. Each model step starts a CLI process, so this is slower per step than
 driving the vendor's agent directly (`-a claude`, `-a codex`).
@@ -112,8 +147,10 @@ first-class for that reason.
 kaos chat                         # interactive; asks before edits and commands
 kaos chat -a codex --auto         # allow everything
 kaos chat --readonly              # refuse edits and commands
+kaos chat --plan                  # look and propose a plan first; /go builds it
 kaos chat -p "fix the failing test" --verify "pytest -q"    # headless; exit code = outcome
-kaos chat --resume <session-id>
+kaos chat --continue              # the most recent conversation in this folder
+kaos chat --resume 3f9a2c1d       # by id, or the short id `kaos sessions` prints
 kaos sessions                     # history and the improvement curve for this repo
 ```
 
@@ -123,18 +160,130 @@ is also what you get when output is piped):
 
 - a scrolling transcript with streamed markdown and one line per tool call
   (spinner while it runs, ✓ or ✗ when it finishes, the error shown on failure)
-- permission questions inline: `y` yes, `a` always for this kind, `n` no
-- `/` opens a command menu that filters as you type
-- `shift+tab` cycles the permission mode (ask → auto → readonly)
-- `esc` interrupts the agent; `ctrl+c` twice (or `/exit`) finishes the session
+- permission questions inline, with the diff for an edit: `y` yes, `a` always
+  allow *that command* in this project, `n` no
+- `/` opens a command menu that filters as you type; `@` completes a file to attach
+- type while the agent works and your message is queued for the next turn
+- end a line with `\` to keep typing on the next line
+- `shift+tab` cycles the permission mode (ask → auto → readonly → plan)
+- `esc` stops the agent now (the model call or command in flight is abandoned,
+  and the turn stays on record so `/undo` reverts what you saw); `ctrl+c` twice
+  (or `/exit`) finishes the session
 - `ctrl+b` toggles the session panel: memory applied to this session, files
   changed, and lessons waiting for review
+- the status line shows the model answering, tokens in and out, and cost
 - when you finish, a review screen lists what the session proposed to
   remember; tick what future sessions should be told
 
-Commands: `/undo`, `/diff`, `/verify <cmd>`, `/good`, `/bad`,
-`/second <agent>`, `/race <a,b> <task>`, `/lessons`, `/dream`, `/accept`, `/reject`,
-`/learn on|off`, `/mode`, `/side`, `/clear`, `/exit`.
+### Commands
+
+One set of slash commands (`kaos/harness/commands.py`) works in the terminal
+client, at the plain prompt, in the app's composer and, over ACP, in your
+editor. `/help` lists them.
+
+| Group | Commands |
+| --- | --- |
+| Conversation | `/help`, `/new`, `/resume`, `/rename <name>`, `/export [file]`, `/btw <question>` (a side question that is not added to the conversation), `/compact [what to keep]`, `/context`, `/usage` (also `/cost`, `/status`), `/exit` |
+| Model | `/model [numbers or names]`, `/agents` |
+| Work | `/plan [task]` then `/go`, `/mode ask\|auto\|readonly\|plan`, `/permissions [allow\|deny\|remove <rule>]`, `/undo`, `/diff`, `/verify <command>`, `/good`, `/bad`, `/goal <what must be true>`, `/init`, `/memory`, `/review [agent] [focus]`, `/commit [message]`, `/tasks`, `/todo` |
+| Team | `/second <agent>`, `/race <a,b> <task>`, `/converge <a,b> <task>`, `/swarm [n] [agents] <task>`, `/teamwork [reviewer] <task>`, `/boost [rounds] [challenger] <task>` |
+| Learning | `/lessons`, `/dream`, `/accept <id\|all>`, `/reject <id>`, `/learn on\|off` |
+| Connectors | `/connectors`, and `/<connector>:<prompt>` |
+
+Some of these are for the KAOS agent only (`/btw`, `/compact`); under a vendor
+agent KAOS says so, because that agent manages its own context.
+
+- **`/plan`** switches to plan mode: the agent can read, search and run
+  read-only commands (`git log`, `ls`, `grep`), and nothing else. It replies
+  with a plan. `/go` returns to the mode you had and builds it.
+- **`/goal`** keeps the agent working until something is true, for up to eight
+  rounds. When a test command is known (`/verify`), the tests decide whether the
+  goal is met, not the agent's word.
+- **`/compact`** has the model summarise the older turns; the system prompt and
+  the latest exchange stay as they are. It also happens by itself when the
+  context is 70% full, or when the model says the conversation is too long.
+- **`/review`** reviews the uncommitted changes read-only. Name an agent
+  (`/review codex`) and that agent reviews an isolated copy instead.
+- **`/commit`** asks the agent to commit this conversation's work. It never
+  pushes.
+
+### Teams: swarm, teamwork, boost
+
+Built on the consensus builder's isolated copies and blind reviewer
+(`kaos/harness/team.py`). Tests decide first; an agent's opinion second.
+
+- **`/swarm 3 <task>`**: a lead splits the task into independent units that
+  touch different files. One worker per unit builds in its own copy of the
+  project, at the same time. The changes are landed one by one (one that does
+  not apply cleanly is kept out and named), your test command checks the result,
+  and one repair round runs if it fails. A task that does not split is done as
+  one unit. Give agents to mix them: `/swarm 4 claude,codex <task>`.
+- **`/teamwork <task>`**: a lead writes up to six milestones. Each one is built
+  in the conversation, reviewed by a second agent in an isolated copy, revised
+  once, and must pass the tests before the next starts.
+- **`/boost 3 <task>`**: one attempt, then up to three rounds in which a
+  challenger tries to break it and the author fixes what is real.
+
+Workers and reviewers get no connectors and no hooks. Every run is a row in
+`consensus_runs`, and one `/undo`-style snapshot is taken before changes land.
+
+### What the KAOS agent can do
+
+| Tool | What it does |
+| --- | --- |
+| `read_file`, `glob`, `grep` | read and search the project |
+| `write_file`, `edit_file` | change files (a diff is shown before you approve) |
+| `bash` | a sandboxed shell command; `background: true` starts a server or watcher and returns at once, `bash_output` reads what it printed, `bash_stop` ends it. Background commands end with the conversation |
+| `git_status`, `git_diff`, `git_commit`, `git_branch` | everyday git; no push, and never `--no-verify` |
+| `web_fetch` | read a public web page as text. Local and private addresses are refused; you approve each site once |
+| `web_search` | off by default. `harness.web_search: true` in `kaos.yaml` (or `KAOS_WEB_SEARCH=1`) turns it on. It uses a keyless search page that only answers a client presenting itself as a browser, which is why it is your choice |
+| `todo_write`, `todo_read` | the agent's task list, shown in the client (`/todo`) |
+| `task` | hands a research question to a sub-agent with a fresh context. The sub-agent can look, not change; only its answer comes back |
+| `mcp__<connector>__<tool>` | your connectors |
+
+The KAOS agent reads `AGENTS.md` and `CLAUDE.md` at the project root, and your
+own `~/.kaos/AGENTS.md`, up to 24,000 characters in total. `/init` writes an
+`AGENTS.md` for a project that has none. `@path` in a prompt attaches that file.
+
+### Permissions
+
+In `ask` mode the agent asks before a change, a command, a web fetch or a
+connector's tool. Answering **always** saves a rule for that command in that
+project, not for every command:
+
+```
+bash:git status*      the command, matched on its text
+bash:pytest*
+edit:*                file edits in this project
+connector:linear      every tool of one connector
+fetch:docs.python.org one web site
+```
+
+`/permissions` lists the rules; `/permissions allow bash:npm test*`,
+`/permissions deny bash:git push*` and `/permissions remove <rule>` change them.
+A `deny` rule wins in every mode except `auto`. A command made of several parts
+(`a && b`, `a | b`) runs without a question only when every part is covered,
+and a line with a substitution or a redirect to a file is matched exactly, never
+by a pattern. Rules live in `~/.kaos/permissions.json` (owner-only) and are
+written only when you answer or use the command; an agent cannot write them.
+
+### Hooks: your own commands
+
+`~/.kaos/hooks.json`, or `harness.hooks` in `kaos.yaml`:
+
+```json
+{"pre_tool":  [{"match": "bash", "command": "./scripts/guard.sh"}],
+ "post_tool": [{"match": "edit_file|write_file", "command": "ruff check --quiet ."}],
+ "turn_end":  [{"command": "afplay /System/Library/Sounds/Glass.aiff"}]}
+```
+
+A `pre_tool` hook that exits with code 2 blocks the call, and what it printed is
+given to the agent as the reason. What a `post_tool` hook prints is added to the
+tool's result, so the agent sees a linter's complaint right after its edit. A
+`turn_end` hook's output is shown to you. Each gets a JSON object on stdin.
+`pre_tool` and `post_tool` apply to the KAOS agent (vendor agents have their
+own hooks); `turn_end` applies to every agent. Hooks are read only from those
+two places, never from a project's files.
 
 What every session gets, whatever the agent:
 
@@ -142,7 +291,11 @@ What every session gets, whatever the agent:
   agent can run what it writes. Paths that escape it are refused.
 - **A sandboxed shell** for KAOS-run commands (verification, the native
   loop's `bash`): writes are confined to the workspace and temp directories
-  via `sandbox-exec` on macOS or `bwrap` on Linux. Where neither works the
+  via `sandbox-exec` on macOS or `bwrap` on Linux. Inside it, the repository's
+  `.git/hooks` and `.git/config` cannot be written and `~/.ssh`, `~/.aws`,
+  `~/.gnupg`, `~/.config/gh`, `~/.netrc` and KAOS's saved connector sign-ins
+  cannot be read. Commit, branch, status and diff work; `git config`,
+  `git remote add` and `git push -u` are yours to run. Where neither works the
   mode is reported as `none`; it never claims a sandbox it does not have.
   `--sandbox-agent` wraps the whole vendor agent process in the same profile.
 - **Undo.** A shadow git repository outside your project snapshots the tree
@@ -498,10 +651,18 @@ agent you choose behind it:
 ```
 
 Messages, tool calls and permission prompts are relayed to the editor; the
-session is journaled and learns like any other. Reflection runs when the
-editor closes the connection, so an editor that kills the process immediately
-will skip it. This path is covered by a loopback test and has not yet been
-exercised from a real editor.
+session is journaled and learns like any other. The editor also gets:
+
+- the slash commands above, advertised as available commands (type `/usage`,
+  `/plan`, `/swarm …` in the editor's prompt);
+- the permission modes (ask, auto, read only, plan) as session modes;
+- the KAOS agent's task list as the editor's plan view;
+- `session/load`, to reopen a conversation KAOS has on record.
+
+Reflection runs when the editor closes the connection, so an editor that kills
+the process immediately will skip it. This path is covered by loopback tests
+and has not yet been exercised from a real editor. MCP servers an editor passes
+in `session/new` are not used yet; add them with `kaos connectors`.
 
 ## Benchmarks
 
@@ -541,6 +702,13 @@ asyncio.run(main())
 - a probe for consensus against the best single agent at equal usage
 - a probe for whether showing library skills to a session helps
 - a packaged installer (.app / .exe) for the desktop app; Windows is untested
+  (`scripts/install.sh` installs the `kaos` command for your user with uv, pipx
+  or pip; it has not been run against a published release that has these features)
+- streaming the KAOS agent's text token by token (vendor agents stream; the
+  KAOS agent shows each step when it completes)
+- running several sub-agents at the same time (`task` calls run one after another)
+- editor diagnostics (LSP) fed back to the agent
+- MCP servers passed by an editor over ACP
 - desktop (computer) control
 - routing new tasks by consensus win rates (the rates are recorded, not yet used)
 - Windows sandboxing

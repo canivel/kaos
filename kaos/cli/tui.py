@@ -31,6 +31,7 @@ from kaos.harness.session import Event, Permissions, Session  # noqa: E402
 from kaos.router.resilience import retry_note  # noqa: E402
 from kaos.harness import commands as _commands  # noqa: E402
 from kaos.harness import connectors as _connectors  # noqa: E402
+from kaos.harness import hooks as _hooks  # noqa: E402
 
 SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 MODES = ["ask", "auto", "readonly", "plan"]
@@ -189,7 +190,8 @@ class ChatApp(App[dict]):
         self.session = Session(afs, workspace, backend, learning=learning,
                                permissions=Permissions(mode, ask=self._ask),
                                on_event=self._on_event, session_id=resume,
-                               connectors=_connectors.active(workspace.root))
+                               connectors=_connectors.active(workspace.root),
+                               hooks=_hooks.load(self.config))
         if hasattr(backend, "plan"):
             backend.plan = mode == "plan"
         self.cmds = _commands.Commands(
@@ -517,6 +519,11 @@ class ChatApp(App[dict]):
                        f"(about {d.get('before', 0):,} → {d.get('after', 0):,} tokens)[/dim]")
         elif ev.type == "attached":
             self._note("[dim]attached " + escape(", ".join(d.get("files") or [])) + "[/dim]")
+        elif ev.type == "hook":
+            self._note(f"[dim]hook: {escape(str(d.get('text'))[:600])}[/dim]")
+        elif ev.type == "subagent":
+            self._note(f"[dim]  ↳ {escape(str(d.get('task')))} · "
+                       f"{escape(str(d.get('title'))[:110])}[/dim]")
         elif ev.type == "todo":
             marks = {"done": "[green]✓[/green]", "in_progress": "[cyan]›[/cyan]"}
             self._note("\n".join(

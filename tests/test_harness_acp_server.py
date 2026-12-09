@@ -80,3 +80,33 @@ async def test_editor_rejection_blocks_the_edit(setup):
     text = "".join(content_text(u.get("content")) for u in updates
                    if u["sessionUpdate"] == "agent_message_chunk")
     assert "DENIED" in text
+
+
+async def test_editor_sees_slash_commands_modes_and_can_reload_a_session(setup):
+    repo, db, kaos = setup
+    updates = []
+    client = ACPClient(kaos, str(repo), permission_handler=lambda p: _allow(), startup_timeout=60)
+    init = await client.start()
+    try:
+        assert init["agentCapabilities"]["loadSession"] is True
+        res = await client.request("session/new", {"cwd": str(repo), "mcpServers": []})
+        sid = res["sessionId"]
+        assert [m["id"] for m in res["modes"]["availableModes"]] \
+            == ["ask", "auto", "readonly", "plan"]
+        # a slash command is answered by KAOS, without a turn of the inner agent
+        stop = await client.prompt(sid, "/usage", updates.append)
+        text = "".join(content_text(u.get("content")) for u in updates
+                       if u["sessionUpdate"] == "agent_message_chunk")
+        assert stop == "end_turn" and "0 turns" in text
+        await client.request("session/set_mode", {"sessionId": sid, "modeId": "auto"})
+        await client.prompt(sid, "change a.txt", updates.append)
+        assert (repo / "a.txt").read_text() == "two\n"       # auto: nobody was asked
+        loaded = await client.request("session/load", {"sessionId": sid[-8:], "cwd": str(repo),
+                                                       "mcpServers": []})
+        assert loaded["modes"]["currentModeId"] == "ask"
+    finally:
+        await client.close()
+
+
+async def _allow():
+    return "allow"

@@ -33,6 +33,7 @@ from starlette.routing import Route
 
 from kaos.harness import autopilot, connector_catalog, connectors
 from kaos.harness.bank import MemoryBank
+from kaos.harness import hooks as _hooks
 from kaos.harness.session import Event, Permissions, Session, make_backend
 from kaos.harness.workspace import Workspace, scope_key
 
@@ -326,7 +327,8 @@ class Desk:
         ws = Workspace(str(root))
         session = Session(self.afs, ws, self._backend(agent, resume_token),
                           learning=prefs["learning"] != "off", session_id=resume,
-                          connectors=connectors.active(ws.root))
+                          connectors=connectors.active(ws.root),
+                          hooks=_hooks.load(self.config))
         conv = Conversation(self, session, agent, str(ws.root))
         session.on_event = conv.on_event
         session.permissions = Permissions(prefs["mode"], ask=conv.ask)

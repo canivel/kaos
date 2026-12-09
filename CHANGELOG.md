@@ -8,6 +8,45 @@ All notable changes to KAOS are documented here.
 (`docs/harness.md`, `docs/roadmap/v3-harness.md`). This supersedes the "do not build a
 coding agent" position of the v0.11 roadmap.
 
+- **A real tool-calling transport for the KAOS agent on a Claude sign-in**
+  (`kaos/router/providers.py`). The `claude_code` provider no longer asks the model to write
+  tool calls as text. The CLI gets KAOS's own system prompt in place of Claude Code's, runs
+  in an empty directory with no tools, settings or MCP servers, and answers through a JSON
+  schema (text plus tool calls). The reply also carries token counts and cost. **Fix:** with
+  Haiku the old text format produced no tool calls at all, and the CLI's own prompt leaked
+  its host directory into the task.
+- **An order of models** (`kaos models`, the app's Settings, `/model`). You choose the
+  models and their order; KAOS uses the first, carries on with the next when one hits its
+  limit or keeps failing, and returns to the first when its limit resets. Asked once on the
+  first `kaos chat`.
+- **Slash commands, one set for every client** (`kaos/harness/commands.py`): `/plan` and
+  `/go`, `/goal`, `/compact`, `/context`, `/usage`, `/model`, `/permissions`, `/btw`,
+  `/init`, `/memory`, `/review`, `/commit`, `/export`, `/rename`, `/tasks`, `/todo`, plus
+  the existing ones. They work in the terminal client, at the plain prompt, in the app's
+  composer and from an editor over ACP.
+- **Teams** (`kaos/harness/team.py`): `/swarm` (split, build in parallel copies, land,
+  check, repair), `/teamwork` (milestones, each reviewed and checked) and `/boost` (a
+  challenger tries to break the change), next to `/second`, `/race` and `/converge`.
+- **The KAOS agent**: stop abandons the call in flight and the turn stays on record;
+  reads `AGENTS.md` / `CLAUDE.md`; `@path` attaches a file; older turns are summarised when
+  the context fills; background shell commands; `git_status` / `git_diff` / `git_commit` /
+  `git_branch`; `web_fetch` (approved per site) and opt-in `web_search`; a task list; a
+  read-only `task` sub-agent; your own hooks at `pre_tool`, `post_tool` and `turn_end`.
+- **Permissions**: plan mode; "always" saves a rule for that command in that project
+  (`~/.kaos/permissions.json`); deny rules; the diff is shown before an edit is approved.
+- **`kaos chat`**: `--continue`, `--plan`, resume by short id, queued messages, multi-line
+  prompts, `@` file completion, tokens and cost in the status line.
+- **`kaos acp`**: editors get the slash commands, the permission modes, the task list as
+  their plan view, and `session/load`.
+- **Sandbox**: the repository's `.git/hooks` and `.git/config` cannot be written and
+  `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config/gh`, `~/.netrc` and saved connector sign-ins
+  cannot be read from inside it.
+- **Learning loop fixes**: a background replay starts from the tree before the session's
+  first turn, not from one that already has the fix; a reflection that coincides with file
+  changes is discarded and only the files its own tool calls wrote are put back; unattended
+  vendor-agent runs are skipped where the agent process would not be sandboxed.
+- **Install**: the `ui` and `desktop` extras include the model providers; a missing package
+  prints its install line; `scripts/install.sh` installs the `kaos` command for your user.
 - **`kaos app`** — the desktop app: an OpenHands-style client in a native window (macOS
   WKWebView, Windows WebView2 via the new `[desktop]` extra; browser fallback). Onboarding,
   streamed conversations with tool rows and permission cards, a Changes panel (diff, tests,

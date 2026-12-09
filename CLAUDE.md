@@ -38,7 +38,7 @@ kaos/eval/harness/           → Falsifiable-eval primitive (v0.9)
 kaos/ccr/runner.py           → Agent execution loop
 kaos/ccr/tools.py            → Tool registry
 kaos/router/gepa.py          → GEPA model router (5 providers)
-kaos/router/providers.py     → 5 providers (claude_code: streaming + idle/wall timeouts, v0.9)
+kaos/router/providers.py     → 5 providers (claude_code: structured tool calls via --json-schema with KAOS's own system prompt; idle/wall timeouts)
 kaos/router/agent_sdk.py     → Claude Agent SDK provider (agent_sdk)
 kaos/router/cli_models.py    → Codex CLI / Gemini CLI as plain models (codex_cli, gemini_cli)
 kaos/router/classifier.py    → LLM + heuristic classifier
@@ -54,13 +54,18 @@ kaos/ideal_state.py          → ISA/ISC (v0.8.3)
 kaos/ui/                     → War-room UI (v0.8.3) + RSI Studio (rsi.py, static/rsi.html)
 kaos/harness/                → Coding harness (see docs/harness.md, docs/roadmap/v3-harness.md)
   workspace.py               → real working dir: containment, sandboxed shell, snapshots, worktrees
-  tools.py                   → read/write/edit/glob/grep/bash bound to a Workspace
+  tools.py                   → the KAOS agent's tools: files, sandboxed bash (+ background), git, web_fetch, todo; classes READ/WRITE/EXEC/NETWORK/PLAN_TOOLS
+  web.py                     → web_fetch / web_search, standard library only, public addresses only
+  permissions.py             → modes (ask/auto/readonly/plan), per-command rules saved per project (KAOS_HOME/permissions.json)
+  commands.py                → slash commands shared by the terminal client, the plain prompt, the app and ACP
+  team.py                    → swarm / teamwork / boost on the consensus builder's worktrees and blind reviewer
+  hooks.py                   → the person's own commands at pre_tool / post_tool / turn_end (KAOS_HOME/hooks.json, kaos.yaml)
   acp.py                     → Agent Client Protocol client (bring your own agent)
   acp_server.py              → KAOS as an ACP agent for editors (kaos acp)
-  session.py                 → multi-turn Session over ACPBackend / NativeBackend
+  session.py                 → multi-turn Session over ACPBackend / NativeBackend (stop, compaction, usage totals, AGENTS.md/CLAUDE.md, @file, the `task` sub-agent)
   bank.py                    → MemRSI-style memory bank (state/history/record, validated ops, replay)
   learning.py                → reflection → pending lessons, leave-one-out credit, improvement curve
-  models.py                  → zero-config models for the KAOS agent (Claude Code login via claude_code provider, or ANTHROPIC_API_KEY)
+  models.py                  → zero-config models for the KAOS agent and the person's order of them (KAOS_HOME/models.json); the router switches to the next at a limit
   autopilot.py               → the loop by itself: auto-verify, wrap-up, keep-or-revert cycle, background credit
   plasticity.py              → bridge to kaos.skills / kaos.dream (skills → session, outcomes → skills, dream → pending)
   connectors.py              → connectors: MCP servers for the agent (yours + project .mcp.json with approval), ConnectorHub
@@ -99,6 +104,14 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 - A CLI used as a *model* (the `claude_code` provider) must run with no tools of its own (`--tools ""`, `--strict-mcp-config`); otherwise it acts outside KAOS's permissions, journal and sandbox.
 - Connectors (`kaos/harness/connectors.py`, MCP servers): a connector from a project's `.mcp.json` never starts until a person approved that exact definition on this machine (`connectors.approve`, called only from the app or CLI). `Connector.public()` is the only view the UI and CLI show; it never returns an `env` or header value. A `Session` gets connectors only when its caller passes them: benchmark arms, background credit and consensus do not. A sign-in to a remote connector (OAuth) is started only by a person (`connectors.login`, from the app or CLI); a conversation may use or refresh a saved sign-in but never opens a browser. Saved sign-ins (`KAOS_HOME/connector_auth`, owner-only) are for MCP servers only, are never shown by `public()`, and are never passed to another agent (`to_acp` sends the URL, not the token). This is separate from the subscription-credential rule above, which still holds.
 - Agent-authored text is untrusted: the UI sets it with `textContent` only.
+- The `claude_code` provider replaces the CLI's system prompt (`--system-prompt-file`), runs it in an empty directory with `--setting-sources ""`, and reads tool calls from a schema-checked reply (`--json-schema`). Do not go back to parsing tool calls out of free text for a CLI that supports the schema.
+- The order of models (`KAOS_HOME/models.json`) is set by a person (`kaos models`, the app, `/model`). The router may switch to the next model on a failure and return to the first; it never rewrites the order. A model's rest after a limit is an estimate: when every model is resting the router still makes one real attempt.
+- Permission rules (`KAOS_HOME/permissions.json`) are written only when a person answers "always" or uses `/permissions` / the app. Nothing an agent outputs may add or remove a rule. A compound shell line is auto-allowed only when every part matches a rule; a line with a substitution or a file redirect only by exact match. Keep `is_readonly_command` conservative: plan mode depends on it.
+- Hooks (`kaos/harness/hooks.py`) are read only from `KAOS_HOME/hooks.json` and kaos.yaml, never from a project's files. A `Session` gets hooks, like connectors, only when its caller passes them: benchmark arms, background credit, consensus and team workers, and sub-agents do not.
+- Slash commands (`kaos/harness/commands.py`) run only for a line a person typed. Agent output never reaches `Commands.run`.
+- `web_fetch` refuses non-public addresses and asks once per site; `web_search` is off unless a person turns it on (`harness.web_search`), because it presents as a browser to a keyless endpoint.
+- Team workers, reviewers and sub-agents are consensus-style sessions: no connectors, no hooks, and no access to the evaluator, a verify command or the memory read path.
+- A benchmark arm (`skills=False`, or its own tools/system prompt) gets no project instruction files and no `task` tool; do not change that without a new lock.
 - No benchmark number is claimed until its hash-locked probe has run and the verdict is logged.
 
 ## Rules

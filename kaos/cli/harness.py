@@ -15,6 +15,7 @@ from rich.table import Table
 
 from kaos.harness import connector_catalog as _catalog
 from kaos.harness import connectors as _connectors
+from kaos.harness import hooks as _hooks
 
 console = Console()
 
@@ -199,6 +200,13 @@ class StreamPrinter:
                           f"{d.get('before', 0):,} → {d.get('after', 0):,} tokens)[/dim]")
         elif ev.type == "attached":
             console.print("[dim]attached " + escape(", ".join(d.get("files") or [])) + "[/dim]")
+        elif ev.type == "hook":
+            self._nl()
+            console.print(f"[dim]hook: {escape(str(d.get('text'))[:600])}[/dim]")
+        elif ev.type == "subagent":
+            self._nl()
+            console.print(f"{self.prefix}[dim]  ↳ {escape(str(d.get('task')))} · "
+                          f"{escape(str(d.get('title'))[:110])}[/dim]")
         elif ev.type == "todo":
             self._nl()
             for i in (d.get("items") or [])[:14]:
@@ -360,7 +368,8 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
         afs, ws, make_backend(agent, config=config, router=router,
                               sandbox_agent=sandbox_agent, resume_session_id=resume_token),
         permissions=perms, on_event=None if as_json else printer, learning=learn,
-        session_id=resume, connectors=_connectors.active(ws.root))
+        session_id=resume, connectors=_connectors.active(ws.root),
+        hooks=_hooks.load(config))
     cards: list[dict] = []
     result = None
     try:
