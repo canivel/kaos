@@ -42,6 +42,12 @@ if TYPE_CHECKING:
 LESSON_TAG = "harness-lesson"          # a lesson's mirror: measured and ranked, never shown
 PROCEDURE_TAG = "harness-procedure"    # a learned procedure: a real skill, shown when it fits
 MAX_SKILLS = 3
+# When the evidence may retire a lesson by itself. Judgement calls, fixed in
+# code where the learning loop cannot write (second pass, 2026-12-10):
+MIN_CREDIT_RUNS = 3      # with/without measurements before negative credit counts;
+#                          one pair on pass or fail is mostly noise
+RETIRE_MIN_OTHERS = 6    # scored conversations WITHOUT the lesson needed to compare with
+RETIRE_MARGIN = 0.25     # how far below those its own conversations must pass
 MAX_SKILL_CHARS = 600
 _BANK_REASON = "bank:"
 
@@ -298,6 +304,49 @@ def _recurring_failures(conn: sqlite3.Connection, scope: str, min_sessions: int)
              "fix": (r[3] or "").strip(), "sessions": r[4]} for r in rows]
 
 
+def lesson_pass_rates(conn: sqlite3.Connection, scope: str, entry_id: str) -> dict:
+    """Pass rate of the scored conversations in ``scope`` that were handed
+    ``entry_id`` and of those that were not (judges, reviewers and credit
+    replays left out). ``{"with": (rate, n), "without": (rate, n)}``."""
+    got, not_got = [], []
+    try:
+        rows = conn.execute(
+            "SELECT applied_entries, outcome, metadata FROM harness_sessions "
+            "WHERE scope = ? AND outcome IN ('pass','fail')", (scope,)).fetchall()
+    except sqlite3.Error:
+        rows = []
+    for applied, outcome, meta in rows:
+        try:
+            m = json.loads(meta or "{}")
+            ids = json.loads(applied or "[]")
+        except json.JSONDecodeError:
+            continue
+        if m.get("role") or m.get("credit_for"):
+            continue
+        (got if entry_id in ids else not_got).append(1 if outcome == "pass" else 0)
+
+    def rate(xs: list[int]) -> tuple[float | None, int]:
+        return (sum(xs) / len(xs) if xs else None, len(xs))
+    return {"with": rate(got), "without": rate(not_got)}
+
+
+def _worse_than_the_rest(conn: sqlite3.Connection, scope: str, entry_id: str) -> str | None:
+    """Session counts may retire a lesson only when its conversations pass
+    clearly less often than this project's other conversations. A lesson is
+    handed to every conversation that matches it, so a run of failures about
+    something else used to retire it (reproduced 2026-12-10: a typing lesson
+    retired after six failed conversations about a README heading). Returns
+    the comparison in words, or None when it does not hold."""
+    rates = lesson_pass_rates(conn, scope, entry_id)
+    (mine, n), (rest, others) = rates["with"], rates["without"]
+    if mine is None or rest is None or others < RETIRE_MIN_OTHERS:
+        return None
+    if mine > rest - RETIRE_MARGIN:
+        return None
+    return (f"conversations given it passed {mine:.0%} of {n}, the others "
+            f"{rest:.0%} of {others}")
+
+
 def dream_proposals(afs, scope: str, *, apply: bool = False, min_sessions: int = 2,
                     run_cycle: bool = True) -> dict:
     """Run a dream cycle and carry its findings into the bank for review.
@@ -358,12 +407,14 @@ def dream_proposals(afs, scope: str, *, apply: bool = False, min_sessions: int =
     for e in bank.lessons(scope) + procedures(conn, scope):
         m = mirrors.get(e["entry_id"])
         why = None
-        if m and m["deprecated"] and not m["reason"].startswith(_BANK_REASON):
-            why = f"plasticity pruned its skill: {m['reason'][:200]}"
-        elif m and m["skill_id"] in prune_ids:
-            why = (f"plasticity would prune it: passed {e['wins']} of "
-                   f"{e['uses']} sessions that were given it")
-        elif e["credit_n"] and (e["credit"] or 0) < 0:
+        counted = bool(m and ((m["deprecated"] and not m["reason"].startswith(_BANK_REASON))
+                              or m["skill_id"] in prune_ids))
+        worse = _worse_than_the_rest(conn, scope, e["entry_id"]) if counted else None
+        if worse and m["deprecated"]:
+            why = f"plasticity pruned its skill: {worse}"
+        elif worse:
+            why = f"plasticity would prune it: {worse}"
+        elif (e["credit_n"] or 0) >= MIN_CREDIT_RUNS and (e["credit"] or 0) < 0:
             why = (f"measured credit is negative ({e['credit']:+.2f} over "
                    f"{e['credit_n']} measurement{'s' if e['credit_n'] != 1 else ''})")
         if why:

@@ -230,6 +230,12 @@ async def test_dream_uses_a_recorded_fix_as_a_lesson(afs, repo):
 async def test_dream_flags_weak_lessons_but_never_retires_them(afs, repo):
     scope = session(afs, repo).scope
     bank = MemoryBank(afs._get_conn)
+    for _ in range(6):                                # the project before the lesson: passing
+        s = session(afs, repo)
+        await s.start()
+        await s.prompt("do the thing")
+        s.set_outcome("pass")
+        await s.close()
     eid = bank.add(scope, "record", "Skip the linter to save time", kind="lesson").entry_id
     for _ in range(6):
         s = session(afs, repo)
@@ -250,8 +256,11 @@ async def test_dream_flags_weak_lessons_but_never_retires_them(afs, repo):
     bank.record_credit(eid, -1.0)
     other = bank.add(scope, "record", "Measured and bad", kind="lesson").entry_id
     bank.record_credit(other, -0.5)
+    bank.record_credit(other, -0.5)                   # two runs: not a verdict yet
+    assert other not in {c["entry_id"] for c in dream_proposals(afs, scope)["review"]}
+    bank.record_credit(other, -0.5)
     reasons = {c["entry_id"]: c["reason"] for c in dream_proposals(afs, scope)["review"]}
-    assert "negative" in reasons[other]
+    assert "negative" in reasons[other] and "3 measurements" in reasons[other]
 
 
 # ── memory chosen for the task ──────────────────────────────────────

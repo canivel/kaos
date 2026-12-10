@@ -153,3 +153,35 @@ def test_store_reflection_caps_lessons_and_updates_state(bank):
     # nothing proposed is active until accepted
     assert bank.lessons(S) == []
     assert len(bank.lessons(S, status="pending")) == 3
+
+
+def test_what_was_turned_down_is_not_learned_again_under_the_same_words(tmp_path):
+    """Found by running it (2026-12-10): a rejected lesson's exact text was
+    accepted on the next reflection, and a copy differing by a full stop
+    lived beside the original."""
+    from kaos import Kaos
+    from kaos.harness.bank import MemoryBank
+    afs = Kaos(str(tmp_path / "k.db"))
+    bank, scope = MemoryBank(afs._get_conn), "s"
+    first = bank.add(scope, "record", "Run make gen before the tests.", kind="lesson")
+    near = bank.add(scope, "record", "run make gen  before the tests", kind="lesson")
+    assert not near.accepted and first.entry_id in near.reason        # punctuation and case
+    bank.set_status(scope, first.entry_id, "rejected")
+    again = bank.add(scope, "record", "Run make gen before the tests.", kind="lesson")
+    assert not again.accepted and "was rejected before" in again.reason
+    assert bank.lessons(scope) == []
+    # a person can still reinstate the entry itself
+    assert bank.set_status(scope, first.entry_id, "active").accepted
+    assert [e["entry_id"] for e in bank.lessons(scope)] == [first.entry_id]
+    # a fact may return to an earlier value: only lessons and procedures are held back
+    fact = bank.add(scope, "state", "pytest -q", subject="tests")
+    bank.apply(scope, {"operation": "DELETE", "target": fact.entry_id})
+    assert bank.add(scope, "state", "pytest -q", subject="tests").accepted
+    # the replay of a log written under the old rule still reproduces it
+    afs.conn.execute("UPDATE memory_bank SET status = 'rejected' WHERE entry_id = ?",
+                     (first.entry_id,))
+    old = bank.apply(scope, {"operation": "ADD", "layer": "record", "kind": "lesson",
+                             "text": "Run make gen before the tests."}, _trusted=True)
+    assert old.accepted
+    assert old.entry_id in {e["entry_id"] for e in bank.replay(scope)}
+    afs.close()

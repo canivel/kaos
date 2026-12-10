@@ -81,7 +81,7 @@ TRIAL_USES = 3                 # a lesson is "new" until it was in this many sco
 
 
 def select_memory(bank: MemoryBank, scope: str, query: str = "", *,
-                  force: tuple[str, ...] = ()) -> dict:
+                  force: tuple[str, ...] = (), exclude: frozenset = frozenset()) -> dict:
     """Choose what a conversation about ``query`` is handed, instead of
     everything the repository ever learned.
 
@@ -102,10 +102,15 @@ def select_memory(bank: MemoryBank, scope: str, query: str = "", *,
     ``MAX_CONTEXT_RELATED`` earlier observations that match the task are added.
     Returns ``{"lessons", "state", "related", "total_lessons", "total_facts",
     "ranked"}``; ``ranked`` is false when everything fitted."""
-    lessons = bank.lessons(scope)
-    state = bank.entries(scope, layer="state", kind="fact")
+    # ``exclude``: entries left out before anything is chosen (a credit replay
+    # drops what the replayed session itself taught: it would hand both arms
+    # the answer).
+    lessons = [e for e in bank.lessons(scope) if e["entry_id"] not in exclude]
+    state = [e for e in bank.entries(scope, layer="state", kind="fact")
+             if e["entry_id"] not in exclude]
     out = {"total_lessons": len(lessons), "total_facts": len(state), "ranked": False}
-    matches = bank.search(scope, query, limit=60) if query else []
+    matches = [e for e in (bank.search(scope, query, limit=60) if query else [])
+               if e["entry_id"] not in exclude]
     out["related"] = [e for e in matches if e["kind"] not in ("lesson", "procedure")
                       and e["layer"] != "state"][:MAX_CONTEXT_RELATED]
 
@@ -161,7 +166,8 @@ def select_memory(bank: MemoryBank, scope: str, query: str = "", *,
 
 def build_preface(bank: MemoryBank, scope: str, query: str = "",
                   without_entry: str | None = None, *, select: bool = False,
-                  force: tuple[str, ...] = ()) -> tuple[str, list[str]]:
+                  force: tuple[str, ...] = (),
+                  exclude: frozenset = frozenset()) -> tuple[str, list[str]]:
     """The memory block for a new session and the ids of the entries in it.
 
     ``select=True`` picks what fits the task (``select_memory``); without it
@@ -179,7 +185,7 @@ def build_preface(bank: MemoryBank, scope: str, query: str = "",
         ids = [e["entry_id"] for e in bank.lessons(scope)] + \
               [e["entry_id"] for e in bank.entries(scope, layer="state", kind="fact")]
         return text, ids
-    chosen = select_memory(bank, scope, query, force=force)
+    chosen = select_memory(bank, scope, query, force=force, exclude=exclude)
     entries, related = chosen["lessons"] + chosen["state"], chosen["related"]
     if without_entry:
         # the same choice minus the entry and anything that only exists because of it
@@ -436,6 +442,7 @@ async def measure_credit(
     trials: int = 1,
     on_progress: Callable[[str], None] | None = None,
     snapshot: str | None = None,
+    source_session: str | None = None,
 ) -> dict:
     """Leave-one-out credit for one bank entry.
 
@@ -450,12 +457,25 @@ async def measure_credit(
     pass and the measurement would say nothing. Without it the replays start
     from the current tree (right for a task that has not been done yet).
     Either way each arm works in its own worktree; the real tree is not touched.
+
+    ``source_session`` is the conversation ``task`` is replayed from. Everything
+    else that conversation taught (its other lessons, its facts, the history
+    line describing what it changed) is left out of BOTH arms: handing them the
+    account of the fix would make both pass and the measurement say nothing.
+
+    Each arm's cost (tool calls, tokens) and model are returned and journaled
+    with the outcome (``credit_measurement``): a lesson can pay for itself in
+    effort without changing pass or fail. Nothing acts on the cost yet.
     """
     from kaos.harness.session import Permissions, Session
     bank = MemoryBank(afs._get_conn)
     scope = workspace.scope
     if bank.get(entry_id) is None:
         raise ValueError(f"no such entry: {entry_id}")
+    taught_there = frozenset(
+        e["entry_id"] for e in bank.entries(scope, status=None, limit=5000)
+        if e["source_session"] == source_session and e["entry_id"] != entry_id
+    ) if source_session else frozenset()
 
     async def arm(label: str, without: str | None, i: int) -> dict:
         wt = workspace.worktree(f"credit-{label}-{i}-{entry_id[-6:]}", snapshot=snapshot)
@@ -468,15 +488,19 @@ async def measure_credit(
             # both arms get the memory this task would really be handed, with
             # the entry under test always among it; "without" then drops it
             preface, _ = build_preface(bank, scope, task, without_entry=without,
-                                       select=True, force=(entry_id,))
+                                       select=True, force=(entry_id,),
+                                       exclude=taught_there)
             session.preface = preface
             try:
                 await session.prompt(task)
                 passed = session.verify(verify_cmd)
             finally:
                 await session.close()
+            used = session.usage_total
             return {"arm": label, "passed": passed, "session_id": session.agent_id,
-                    "turn_tools": session.tool_calls}
+                    "turn_tools": session.tool_calls,
+                    "tokens": (used.get("input") or 0) + (used.get("output") or 0),
+                    "model": used.get("model") or ""}
         finally:
             workspace.remove_worktree(wt)
 
@@ -490,9 +514,25 @@ async def measure_credit(
     wo = [r["passed"] for r in runs if r["arm"] == "without"]
     delta = (sum(w) / len(w)) - (sum(wo) / len(wo))
     bank.record_credit(entry_id, delta)
-    return {"entry_id": entry_id, "delta": delta, "with_pass": sum(w),
-            "without_pass": sum(wo), "trials": trials, "runs": runs,
-            "snapshot": snapshot}
+
+    def mean(arm: str, key: str) -> float:
+        vals = [r[key] for r in runs if r["arm"] == arm]
+        return round(sum(vals) / len(vals), 1) if vals else 0.0
+    out = {"entry_id": entry_id, "delta": delta, "with_pass": sum(w),
+           "without_pass": sum(wo), "trials": trials, "runs": runs,
+           "snapshot": snapshot, "left_out": len(taught_there),
+           "cost": {arm: {"tool_calls": mean(arm, "turn_tools"), "tokens": mean(arm, "tokens")}
+                    for arm in ("with", "without")},
+           "models": sorted({r["model"] for r in runs if r["model"]})}
+    try:
+        # every measurement by itself, not only the running mean kept on the entry
+        afs.events.log(runs[0]["session_id"], "credit_measurement", {
+            k: out[k] for k in ("entry_id", "delta", "with_pass", "without_pass", "trials",
+                                "left_out", "cost", "models")})
+        afs.conn.commit()
+    except Exception:  # noqa: BLE001 — the record is an extra
+        pass
+    return out
 
 
 # ── the improvement curve ───────────────────────────────────────────

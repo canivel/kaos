@@ -657,10 +657,14 @@ def credit_candidate(afs, scope: str, workspace: "Workspace | None" = None) -> d
     replay has to start. With ``workspace``, a lesson whose starting point
     that workspace no longer holds is passed over: replaying it on today's
     tree, which already contains the fix, would measure nothing."""
+    from kaos.harness.plasticity import MIN_CREDIT_RUNS
     bank = MemoryBank(afs._get_conn)
-    for e in bank.lessons(scope):
+    # never measured first (newest first), then the ones still short of the
+    # number of runs a verdict needs
+    waiting = sorted(bank.lessons(scope), key=lambda e: 1 if e["credit_n"] else 0)
+    for e in waiting:
         src = e["source_session"]
-        if e["credit_n"] or not src or src == AUTOPILOT:
+        if (e["credit_n"] or 0) >= MIN_CREDIT_RUNS or not src or src == AUTOPILOT:
             continue
         task = verify = None
         for etype, payload in afs.conn.execute(
@@ -746,7 +750,8 @@ async def credit_job(afs, workspace, agent: str, config: dict | None = None,
         return make_backend(agent, config=config, router=router, sandbox_agent=True)
     result = await measure_credit(afs, workspace, cand["entry_id"], cand["task"],
                                   cand["verify"], factory, trials=1,
-                                  snapshot=cand["snapshot"])
+                                  snapshot=cand["snapshot"],
+                                  source_session=cand["source_session"])
     return {"ran": True, "result": result, "cycle": cycle(afs, workspace.scope, "auto")}
 
 

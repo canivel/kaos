@@ -1359,6 +1359,14 @@ class Session:
                 self.afs.conn.commit()
                 if self.learning and self.applied_entries and self.outcome:
                     self.bank.record_use(self.applied_entries, self.outcome == "pass")
+                    # The counters above are model-blind and cost-blind. Keep
+                    # what this use looked like; nothing acts on it yet.
+                    used = self.usage_total
+                    self._journal("memory_outcome", {
+                        "entries": list(self.applied_entries), "outcome": self.outcome,
+                        "model": used.get("model") or "", "input": used.get("input") or 0,
+                        "output": used.get("output") or 0, "tool_calls": self.tool_calls,
+                        "tool_errors": self.tool_errors, "turns": self.turns})
                 if self.learning and self.skills and self.outcome:
                     try:
                         from kaos.harness.plasticity import record_session_outcome

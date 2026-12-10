@@ -210,3 +210,73 @@ async def test_background_replay_is_skipped_when_the_agent_is_not_confined(
     assert autopilot.unconfined_reason("fake", ws, FAKE_AGENT) is None
     r = await autopilot.credit_job(afs, ws, "fake", FAKE_AGENT)
     assert r["ran"] and len(calls) == 1
+
+
+# ── a credit replay is not handed the account of the fix ────────────
+
+
+async def test_credit_replay_leaves_out_what_the_replayed_conversation_taught(
+        afs, repo, monkeypatch):
+    """Found by running it (2026-12-10): both arms of a replay were handed the
+    other entries learned from the very conversation being replayed, including
+    the line describing what it changed. They are left out of both arms now,
+    and each arm's cost and model are recorded beside the outcome."""
+    from kaos.harness import learning
+    from kaos.harness.bank import MemoryBank
+    src = await learned_session(afs, repo)
+    bank = MemoryBank(afs._get_conn)
+    lesson = bank.lessons(src.scope)[0]
+    # what else that conversation taught: a fact and the line describing its change
+    bank.add(src.scope, "state", "pytest -q runs the tests", subject="tests",
+             session_id=src.agent_id)
+    bank.add(src.scope, "history", "Changed a.txt from one to two", kind="event",
+             session_id=src.agent_id)
+    taught = [e for e in bank.entries(src.scope, status=None)
+              if e["source_session"] == src.agent_id and e["entry_id"] != lesson["entry_id"]]
+    assert len(taught) == 2
+    bank.add(src.scope, "state", "uv is the package manager here", subject="packages")
+    seen, real = [], learning.build_preface
+
+    def spy(*a, **kw):
+        text, ids = real(*a, **kw)
+        seen.append(text)
+        return text, ids
+    monkeypatch.setattr(learning, "build_preface", spy)
+    cand = autopilot.credit_candidate(afs, src.scope)
+    out = await measure_credit(
+        afs, Workspace(repo, sandbox="none"), cand["entry_id"], cand["task"],
+        "grep -qx one a.txt", lambda: ACPBackend(spec(FAKE_ACTIONS=[{"say": "ok"}])),
+        snapshot=cand["snapshot"], source_session=cand["source_session"])
+    with_arm, without_arm = seen
+    assert lesson["text"] in with_arm and lesson["text"] not in without_arm
+    for e in taught:
+        assert e["text"] not in with_arm and e["text"] not in without_arm
+    assert "uv is the package manager here" in with_arm          # learned elsewhere: stays
+    assert "uv is the package manager here" in without_arm
+    assert out["left_out"] == len(taught) and set(out["cost"]) == {"with", "without"}
+    assert all("tokens" in r and "model" in r for r in out["runs"])
+    row = afs.conn.execute(
+        "SELECT payload FROM events WHERE event_type = 'credit_measurement'").fetchone()
+    assert json.loads(row[0])["entry_id"] == lesson["entry_id"]
+    # a task that is not the source's (no source_session): nothing is left out
+    seen.clear()
+    await measure_credit(
+        afs, Workspace(repo, sandbox="none"), cand["entry_id"], "another task",
+        "grep -qx one a.txt", lambda: ACPBackend(spec(FAKE_ACTIONS=[{"say": "ok"}])),
+        snapshot=cand["snapshot"])
+    assert all(e["text"] in seen[0] for e in taught if e["layer"] == "state")
+
+
+async def test_each_use_of_memory_is_recorded_with_its_model_and_cost(afs, repo):
+    src = await learned_session(afs, repo)
+    nxt = Session(afs, Workspace(repo, sandbox="none"),
+                  ACPBackend(spec(FAKE_ACTIONS=[{"say": "ok"}])), permissions=Permissions("auto"))
+    await nxt.start()
+    await nxt.prompt("run the tests")
+    nxt.set_outcome("pass")
+    await nxt.close()
+    row = afs.conn.execute("SELECT payload FROM events WHERE agent_id = ? AND event_type = "
+                           "'memory_outcome'", (nxt.agent_id,)).fetchone()
+    data = json.loads(row[0])
+    assert data["outcome"] == "pass" and data["entries"] == nxt.applied_entries
+    assert {"model", "input", "output", "tool_calls", "turns"} <= set(data)

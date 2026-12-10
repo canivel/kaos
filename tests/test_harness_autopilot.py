@@ -131,9 +131,17 @@ async def test_sessions_are_scored_with_the_known_test_command(afs, repo):
     assert autopilot.known_verify(afs, a.scope, {"harness": {"verify": "make t"}}) == "make t"
 
 
-async def weak_lesson(afs, repo, n=6):
+async def weak_lesson(afs, repo, n=6, others=6):
+    """A lesson whose conversations all fail, in a project whose ``others``
+    earlier conversations (before the lesson existed) all passed."""
     scope = session(afs, repo).scope
     bank = MemoryBank(afs._get_conn)
+    for _ in range(others):
+        s = session(afs, repo)
+        await s.start()
+        await s.prompt("do the thing")
+        s.set_outcome("pass")
+        await s.close()
     eid = bank.add(scope, "record", "Skip the linter to save time", kind="lesson").entry_id
     for _ in range(n):
         s = session(afs, repo)
@@ -186,6 +194,19 @@ async def test_cycle_adopts_recurring_failures(afs, repo):
     assert bank.get(out["learned"][0]["entry_id"])["status"] == "active"
 
 
+async def test_failures_about_something_else_do_not_retire_a_lesson(afs, repo):
+    """Found by running it (2026-12-10): a lesson is handed to every
+    conversation that matches it, so six failed conversations used to retire
+    it whatever they were about. With nothing to compare against, the counts
+    say nothing; and when the project's other conversations fail just as
+    often, the lesson is not the reason."""
+    scope, bank, eid = await weak_lesson(afs, repo, others=0)
+    assert autopilot.cycle(afs, scope, "auto")["retired"] == []
+    assert bank.get(eid)["status"] == "active"
+    from kaos.harness.plasticity import lesson_pass_rates
+    assert lesson_pass_rates(afs.conn, scope, eid) == {"with": (0.0, 6), "without": (None, 0)}
+
+
 async def test_credit_job_guards_and_retires_a_harmful_lesson(afs, repo, monkeypatch):
     src = session(afs, repo, FAKE_ACTIONS=[{"write": ["a.txt", "two\n"]}],
                   FAKE_REFLECTION=REFLECTION)
@@ -215,11 +236,18 @@ async def test_credit_job_guards_and_retires_a_harmful_lesson(afs, repo, monkeyp
         MemoryBank(afs_._get_conn).record_credit(entry_id, -1.0)
         return {"entry_id": entry_id, "delta": -1.0}
     monkeypatch.setattr("kaos.harness.learning.measure_credit", fake_measure)
-    r = await autopilot.credit_job(afs, ws, "fake", {})
+    often = {"harness": {"auto": {"credit_per_day": 9}}}
+    r = await autopilot.credit_job(afs, ws, "fake", often)
     assert r["ran"] and calls == [(eid, "change a.txt", PASS)]
-    assert [c["entry_id"] for c in r["cycle"]["retired"]] == [eid]
+    # one with/without pair on pass or fail is mostly noise: no verdict yet,
+    # and the same lesson is measured again until it has three runs
+    assert r["cycle"]["retired"] == [] and bank.get(eid)["status"] == "active"
+    r = await autopilot.credit_job(afs, ws, "fake", often)
+    assert r["ran"] and r["cycle"]["retired"] == []
+    r = await autopilot.credit_job(afs, ws, "fake", often)
+    assert len(calls) == 3 and [c["entry_id"] for c in r["cycle"]["retired"]] == [eid]
     assert bank.get(eid)["status"] == "rejected"
-    r = await autopilot.credit_job(afs, ws, "fake", {})
+    r = await autopilot.credit_job(afs, ws, "fake", often)
     assert not r["ran"] and "no lesson" in r["why"]
 
 

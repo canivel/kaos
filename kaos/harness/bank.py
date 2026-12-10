@@ -36,6 +36,11 @@ STATUSES = ("pending", "active", "rejected", "superseded", "deleted")
 MAX_TEXT = 2000
 
 
+def _norm(text: str) -> str:
+    """Text as compared for duplicates: case, spacing and punctuation ignored."""
+    return re.sub(r"[\W_]+", " ", (text or "").casefold()).strip()
+
+
 @dataclass
 class OpResult:
     op_id: str
@@ -74,8 +79,10 @@ class MemoryBank:
 
     # ── validated executor ───────────────────────────────────────────
 
-    def _validate(self, scope: str, op: dict) -> str | None:
-        """Return a rejection reason, or None if the op is valid."""
+    def _validate(self, scope: str, op: dict, trusted: bool = False) -> str | None:
+        """Return a rejection reason, or None if the op is valid. ``trusted``
+        (a replay of the op log) skips the duplicate checks: an operation the
+        log holds as accepted was valid when it was applied."""
         operation = str(op.get("operation", "")).upper()
         if operation not in OPERATIONS:
             return f"unknown operation {op.get('operation')!r}"
@@ -117,13 +124,24 @@ class MemoryBank:
                 return f"invalid kind {op.get('kind')!r}"
             if op.get("status", "active") not in ("pending", "active"):
                 return "a new entry must be pending or active"
-            # exact duplicates add tokens, not knowledge
-            dup = self.conn.execute(
-                "SELECT entry_id FROM memory_bank WHERE scope = ? AND layer = ? "
-                "AND status IN ('active','pending') AND lower(text) = lower(?)",
-                (scope, op["layer"], (op.get("text") or "").strip())).fetchone()
-            if dup:
-                return f"duplicate of {dup[0]}"
+            if not trusted:
+                # duplicates add tokens, not knowledge; and what a person or the
+                # evidence turned down is not learned again under the same words
+                # (found by running it, 2026-12-10: a rejected lesson's exact
+                # text was accepted on the next reflection)
+                mine = _norm(op.get("text") or "")
+                again = op.get("kind", "fact") in ("lesson", "procedure")
+                for eid, text, status in self.conn.execute(
+                        "SELECT entry_id, text, status FROM memory_bank WHERE scope = ? "
+                        "AND layer = ? AND status IN ('active','pending','rejected','deleted')",
+                        (scope, op["layer"])).fetchall():
+                    if _norm(text) != mine:
+                        continue
+                    if status in ("active", "pending"):
+                        return f"duplicate of {eid}"
+                    if again:
+                        return (f"was {status} before ({eid}); a person can reinstate "
+                                f"that entry")
         events = op.get("source_events") or []
         if events:
             if not all(isinstance(e, int) for e in events):
@@ -138,11 +156,11 @@ class MemoryBank:
 
     def apply(self, scope: str, op: dict, session_id: str | None = None,
               *, _log: bool = True, _op_id: str | None = None,
-              _entry_id: str | None = None) -> OpResult:
+              _entry_id: str | None = None, _trusted: bool = False) -> OpResult:
         """Validate and execute one operation. Rejected ops are logged too."""
         operation = str(op.get("operation", "")).upper()
         op_id = _op_id or new_ulid()
-        reason = self._validate(scope, op)
+        reason = self._validate(scope, op, _trusted)
         entry_id: str | None = None
         if reason is None and operation != "NOOP":
             entry_id = self._execute(scope, operation, op, session_id, op_id, _entry_id)
@@ -355,7 +373,8 @@ class MemoryBank:
                     dropped_entries.add(created)
                 continue
             op = {**p, "operation": operation, "target": target}
-            twin.apply(scope, op, session_id, _log=True, _op_id=op_id, _entry_id=created)
+            twin.apply(scope, op, session_id, _log=True, _op_id=op_id, _entry_id=created,
+                       _trusted=True)
         out = twin.entries(scope, status="active", limit=5000)
         scratch.close()
         return out
