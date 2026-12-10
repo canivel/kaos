@@ -31,6 +31,7 @@ Three habits, taken from the papers the second pass read on 2026-12-10
 | `tally.py` | re-derives a comparison's table from the trial folders |
 | `ablation-2026-12-10.json` | the registered comparison of the completion check and the reviewer (four arms, 96 trials) |
 | `ablation-2026-12-10.results.json` | its results: neither changed how many trials passed, both cost more, both are off by default |
+| `profiles-2026-12-10.json` | the registered comparison of the agent as it was against `profile=free` (a description for a prompt, the shell only, the model's own timeouts), with Sonnet and Opus |
 
 One trial is a direction, not an effect: every table says how many samples
 it rests on, and a registered decision rule says in advance what size of

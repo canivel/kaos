@@ -80,6 +80,37 @@ calling tools.
 # Sent when the model stops calling tools. A claim of completion is not
 # evidence: the model has to check each requirement again, by running
 # something, before the run is allowed to end.
+# The "free" profile (profile="free"): what the runtime is, and nothing about
+# how to work. After Freehand (arXiv 2612.02442), which reports that frontier
+# models do better and cost less when the harness decides less, and worse
+# models the reverse. Not Freehand's prompt: this runtime has no editable
+# transcript, and the sentence asking for efficiency is left out so that a
+# difference in cost is not asked for. Off by default until the registered
+# comparison (benchmarks/terminal_bench/dev/) says otherwise.
+FREE_SYSTEM_PROMPT = """\
+You are a coding agent. You run inside a minimal framework: one loop that
+sends this conversation to you, runs the tool calls you make in a Linux
+container, and appends their results. Nothing else is decided for you: how you
+approach the task, how you check your work and how you use your time are yours
+to manage.
+
+Tool: bash(command, timeout). Each call runs in a fresh shell in the task's
+working directory and returns the combined output and the exit code. `timeout`
+is how many seconds the call waits: 120 when you leave it out, any number up
+to the time that is left. A command still running then is not stopped: the
+result names the file its output goes on in. Long output is cut in the middle
+and saved whole to a file named in the result.
+
+After each result the framework appends one line: the call number, the size of
+your context, the tokens used so far, and the time used of the task's limit.
+The run is stopped at that limit.
+
+Nobody reads your messages while you work. When you reply without calling a
+tool, the run ends and the container is checked as you left it.
+"""
+
+PROFILES = ("current", "free")
+
 CHECK_PROMPT = """\
 You stopped calling tools, but the run only ends when the task is really done.
 Nobody reads your summary: hidden tests grade the container, pass or fail.
@@ -282,12 +313,18 @@ class EnvironmentTools:
     REPEAT_LIMIT = 3      # the same command with the same result this often gets a note
 
     def __init__(self, environment: Any, cwd: str | None = None,
-                 deadline: float | None = None, budget: float | None = None):
+                 deadline: float | None = None, budget: float | None = None,
+                 free: bool = False):
         # ``deadline``: wall-clock time (time.time()) by which the working time
         # ends. ``budget``: that working time in seconds; with it every result
         # carries a clock (used of total), so the model can pace itself.
+        # ``free``: the free profile. The shell is the only tool, a call waits
+        # as long as the model asked (up to the time left), and each result
+        # ends in a meter line that states figures and gives no advice.
         self.deadline = deadline
         self.budget = budget
+        self.free = free
+        self.meter = None         # () -> {"context": tokens, "tokens": total so far}
         self._jobs = 0
         self._nonce = os.urandom(4).hex()
         self._last: tuple[str, str] | None = None
@@ -305,7 +342,30 @@ class EnvironmentTools:
             out += ("\n" if out and not out.endswith("\n") else "") + r.stderr
         return r.return_code, out
 
+    def _meter_line(self) -> str:
+        """The free profile's line after every result: where the run stands,
+        never what to do about it."""
+        parts = [f"call {self._jobs}"]
+        try:
+            m = self.meter() if self.meter else {}
+        except Exception:  # noqa: BLE001 — a missing figure must not fail a command
+            m = {}
+        if m.get("context") is not None:
+            parts.append(f"context {int(m['context']):,} tokens")
+        if m.get("tokens") is not None:
+            parts.append(f"{int(m['tokens']):,} tokens used so far")
+        if self.deadline is not None:
+            left = self.deadline - time.time()
+            if self.budget:
+                used = max(0.0, self.budget - max(left, 0.0))
+                parts.append(f"{int(used // 60)} of {_minutes(self.budget)} used")
+            else:
+                parts.append(f"about {_minutes(max(left, 0.0))} left")
+        return "\n[" + " | ".join(parts) + "]"
+
     def _time_note(self) -> str:
+        if self.free:
+            return self._meter_line()
         if self.deadline is None:
             return ""
         left = self.deadline - time.time()
@@ -349,11 +409,18 @@ class EnvironmentTools:
         """Run a command and wait for it up to ``timeout`` seconds. A command
         that takes longer is NOT stopped: it keeps running in the container
         with its output in a log file, and the model gets control back."""
-        wait = max(1, min(int(timeout or 120), MAX_WAIT))
-        if self.deadline is not None:
-            # never sit on one command for more than a quarter of what is left
-            left = self.deadline - time.time()
-            wait = max(5, min(wait, int(max(left, 0) / 4) + 5))
+        if self.free:
+            # the model decides how long this command deserves; only the task's
+            # own limit bounds it
+            wait = max(1, int(timeout or 120))
+            if self.deadline is not None:
+                wait = max(1, min(wait, int(max(self.deadline - time.time(), 0)) + 5))
+        else:
+            wait = max(1, min(int(timeout or 120), MAX_WAIT))
+            if self.deadline is not None:
+                # never sit on one command for more than a quarter of what is left
+                left = self.deadline - time.time()
+                wait = max(5, min(wait, int(max(left, 0) / 4) + 5))
         self._jobs += 1
         job = f"{OUTPUT_DIR}/job-{self._jobs:04d}"
         mark = f"KAOS_{self._nonce}_{self._jobs}"
@@ -371,6 +438,11 @@ class EnvironmentTools:
         big = size.isdigit() and int(size) > MAX_OUT
         if state == "running":
             shown = _clip(out, f"{job}.log")
+            if self.free:
+                return ((shown + "\n" if shown else "")
+                        + f"[still running after {wait}s; it was not stopped. Its output "
+                          f"goes on in {job}.log, {job}.rc will hold its exit code and "
+                          f"{job}.pid holds its process group.]" + self._time_note())
             return ((shown + "\n" if shown else "")
                     + f"[still running after {wait}s; it was NOT stopped. Its output goes on "
                       f"in {job}.log, and {job}.rc will hold the exit code when it ends. "
@@ -386,7 +458,7 @@ class EnvironmentTools:
         key = (command.strip(), shown)
         self._repeats = self._repeats + 1 if key == self._last else 1
         self._last = key
-        if self._repeats >= self.REPEAT_LIMIT:
+        if self._repeats >= self.REPEAT_LIMIT and not self.free:
             shown += (f"\n[you have run this exact command {self._repeats} times with the "
                       f"same result. Running it again will not change anything: step back "
                       f"and try a different approach.]")
@@ -470,6 +542,13 @@ class EnvironmentTools:
                 name=name, description=desc,
                 parameters={"type": "object", "properties": props, "required": required},
                 handler=handler, is_async=True, timeout_seconds=timeout))
+
+        if self.free:
+            add("bash", "Run a shell command in the task container.",
+                p(command={"type": "string"},
+                  timeout={"type": "integer", "description": "Seconds to wait (default 120)"}),
+                ["command"], self.bash, timeout=int(self.budget or 86_400) + 300)
+            return reg
 
         add("bash", "Run a shell command in the task container. Output is the "
             "combined stdout/stderr plus the exit code when non-zero. Every call is a "
@@ -677,14 +756,21 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                    mcp_headers: dict | None = None, skills_dir: str | None = None,
                    time_budget_sec: float | None = None,
                    completion_check: bool = False, review: bool = False,
-                   report: bool = True) -> dict:
+                   report: bool = True, profile: str = "current") -> dict:
     """One benchmark trial. Framework-agnostic so it can be tested without
-    Harbor; ``KaosAgent.run`` is a thin wrapper around it."""
+    Harbor; ``KaosAgent.run`` is a thin wrapper around it.
+
+    ``profile="free"`` hands the model the runtime's description, the shell as
+    its only tool with its own timeouts, and a meter (``FREE_SYSTEM_PROMPT``).
+    ``"current"`` is the agent as it was."""
     from kaos.harness.session import NativeBackend, Permissions, Session
     from kaos.harness.workspace import Workspace
 
     if memory not in ("off", "frozen", "learn"):
         raise ValueError("memory must be 'off', 'frozen' or 'learn'")
+    if profile not in PROFILES:
+        raise ValueError(f"profile must be one of {', '.join(PROFILES)}")
+    free = profile == "free"
     preface, applied, library_sha = "", [], None
     if memory in ("frozen", "learn"):
         if not bank_db:
@@ -698,12 +784,14 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
     # work stops a little before the task's own limit, so the last thing that
     # happens is the agent tidying up and not the harness being cut off
     deadline = t0 + budget * (1 - RESERVE) if budget else None
-    tools = EnvironmentTools(environment, cwd, deadline,
-                             budget * (1 - RESERVE) if budget else None).registry(afs)
+    env_tools = EnvironmentTools(environment, cwd, deadline,
+                                 budget * (1 - RESERVE) if budget else None, free=free)
+    tools = env_tools.registry(afs)
     # Nobody watches a trial: the agent can say what is wrong with its task or
-    # surroundings (kaos.harness.reports). Read back into kaos_run.json.
+    # surroundings (kaos.harness.reports). Read back into kaos_run.json. The
+    # free profile has the shell and nothing else.
     holder: dict = {}
-    if report:
+    if report and not free:
         from kaos.harness import reports
         tools.register(reports.tool_definition(
             lambda kind, payload: holder["session"]._journal(kind, payload),
@@ -716,7 +804,8 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
         tools.register(td)
     instruction = instruction + await skills_note(environment, skills_dir)
     backend = NativeBackend(router, model=model, max_iterations=max_iterations,
-                            tools=tools, system_prompt=BENCH_SYSTEM_PROMPT)
+                            tools=tools,
+                            system_prompt=FREE_SYSTEM_PROMPT if free else BENCH_SYSTEM_PROMPT)
     tmp = scratch or tempfile.mkdtemp(prefix="kaos-bench-")
     session = Session(afs, Workspace(tmp, sandbox="none"), backend,
                       name="terminal-bench", permissions=Permissions("auto"),
@@ -726,6 +815,9 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                                 "library_sha256": library_sha})
     session.scope = bank_scope
     holder["session"] = session
+    env_tools.meter = lambda: {
+        "context": backend.context_used()["tokens"],
+        "tokens": session.usage_total["input"] + session.usage_total["output"]}
     await session.start()
     if connector_status:
         session._connectors_ready(connector_status)        # journaled with the trial
@@ -759,7 +851,9 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
             return await turn
 
         first = instruction
-        if budget:
+        if budget and free:
+            first += f"\n\n[The task's time limit is about {_minutes(budget * (1 - RESERVE))}.]"
+        elif budget:
             first += (f"\n\n[You have about {_minutes(budget * (1 - RESERVE))} of wall-clock "
                       f"time for this task. Plan for it: use the time to get it fully right.]")
         result = await ask(first)
@@ -847,7 +941,7 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
     loop = ("check+review" if completion_check and review else
             "check" if completion_check else "review" if review else "bare")
     return {"session_id": session.agent_id, "stop_reason": stop, "reply": text,
-            "loop": loop, "problems": problems,
+            "loop": loop, "profile": profile, "problems": problems,
             "tool_calls": session.tool_calls, "tool_errors": session.tool_errors,
             "arm": memory, "library_sha256": library_sha, "applied": len(applied),
             "proposals": proposals, "task": task_name,
@@ -908,7 +1002,7 @@ def _make_agent_class():
                      bank_scope: str = "terminal-bench", max_iterations: int | str = 500,
                      time_budget_sec: float | str | None = None,
                      completion_check: bool | str = False, review: bool | str = False,
-                     report: bool | str = True, **kwargs):
+                     report: bool | str = True, profile: str = "current", **kwargs):
             super().__init__(logs_dir, model_name, *args, skip_model_parsing=True, **kwargs)
             self._kaos_config = kaos_config
             self._memory = memory
@@ -922,6 +1016,7 @@ def _make_agent_class():
             self._completion_check = str(completion_check).lower() in ("true", "1", "yes")
             self._review = str(review).lower() in ("true", "1", "yes")
             self._report = str(report).lower() not in ("false", "0", "no")
+            self._profile = str(profile or "current").lower()
 
         @staticmethod
         def name() -> str:
@@ -964,7 +1059,7 @@ def _make_agent_class():
                     skills_dir=getattr(self, "skills_dir", None),
                     time_budget_sec=self._time_budget,
                     completion_check=self._completion_check, review=self._review,
-                    report=self._report)
+                    report=self._report, profile=self._profile)
             finally:
                 afs.close()
             (Path(self.logs_dir) / "kaos_run.json").write_text(json.dumps(out, indent=2))
@@ -976,7 +1071,7 @@ def _make_agent_class():
                                     "session_id", "arm", "library_sha256", "applied",
                                     "tool_calls", "tool_errors", "stop_reason",
                                     "checks", "confirmed", "reviews", "gaps", "loop",
-                                    "problems")}}
+                                    "profile", "problems")}}
 
     return KaosAgent
 

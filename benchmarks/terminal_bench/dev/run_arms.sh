@@ -2,10 +2,17 @@
 # Run the arms of a registered comparison on development tasks, interleaved
 # and counterbalanced, cleaning up only the Docker objects each run created.
 #
-#   zsh run_arms.sh <registration.json> <out-dir> <kaos.yaml>
+#   zsh run_arms.sh <registration.json> <out-dir> <kaos.yaml | folder of them>
 #
 # Reads from the registration: tasks, arms ({name: [--ak k=v ...]}), rounds
-# (each a list of arm names in the order to run them), concurrency.
+# (each a list of arm names in the order to run them), concurrency, and
+# optionally arm_config ({arm: name}): with a folder as the third argument an
+# arm then runs with <folder>/<name>.kaos.yaml, so each model has a config of
+# its own and a failed call cannot fall back to another arm's model.
+#
+# A cell in which three or more trials ended on a failed model call (a limit
+# on the sign-in, usually) stops the run: the cells after it would fail the
+# same way. Move that cell's folder aside and start again to rerun it.
 set -u
 REG=$1; OUT=$2; CFG=$3
 REPO=${0:A:h:h:h:h}                       # the checkout this script lives in
@@ -33,18 +40,25 @@ import json,sys
 reg=json.load(open(sys.argv[1]))
 for r, order in enumerate(reg['rounds'], 1):
     for arm in order:
-        print(r, arm, ' '.join(reg['arms'][arm]))
+        print(r, arm, (reg.get('arm_config') or {}).get(arm, '-'), ' '.join(reg['arms'][arm]))
 " $REG)}")
 for cell in $cells; do
-  parts=(${=cell}); round=$parts[1]; arm=$parts[2]; flags=(${parts[3,-1]})
+  parts=(${=cell}); round=$parts[1]; arm=$parts[2]; flags=(${parts[4,-1]})
+  cfg=$CFG; [[ -d $CFG ]] && cfg=$CFG/$parts[3].kaos.yaml
+  [[ -f $cfg ]] || { echo "STOP: no config $cfg for $arm" >> $OUT/progress.txt; exit 1; }
   out=$OUT/round$round-$arm
   [[ -d $out ]] && continue                 # a finished or started cell is never rerun
   f=$(free_gb < /dev/null)
   echo "$(date +%H:%M) round $round $arm start, free ${f}G" >> $OUT/progress.txt
   if (( f < 25 )); then echo "STOP: only ${f}G free" >> $OUT/progress.txt; exit 1; fi
   uv run --with harbor harbor run -d $DATASET $args \
-    -a kaos.harness.harbor_agent:KaosAgent --ak kaos_config=$CFG --ak memory=off $flags \
+    -a kaos.harness.harbor_agent:KaosAgent --ak kaos_config=$cfg --ak memory=off $flags \
     -o $out -n $N > $OUT/log-round$round-$arm.txt 2>&1 < /dev/null
   cleanup < /dev/null
+  bad=$(grep -l '"exception_type": "ModelCallError"' $out/*/*__*/result.json 2>/dev/null | wc -l | tr -d ' ')
+  if (( bad >= 3 )); then
+    echo "$(date +%H:%M) STOP: $bad trials of round $round $arm ended on a failed model call" >> $OUT/progress.txt
+    exit 2
+  fi
 done
 echo "$(date +%H:%M) DONE" >> $OUT/progress.txt

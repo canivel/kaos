@@ -3,8 +3,13 @@
     python tally.py <registration.json> <out-dir> [--json]
 
 One row per trial comes from Harbor's result.json and the agent's own
-kaos_run.json and journal; nothing is read from anywhere else. A trial with an
-infrastructure error counts as a failure and is listed, never dropped.
+kaos_run.json and journal; nothing is read from anywhere else. Every trial is
+listed, never dropped.
+
+A registration with ``pairs`` ({name: {"with": arm, "without": arm}}) also gets
+a paired table: each trial against the trial of the same task and round in the
+other arm. A pair in which either trial ended on an error other than the agent
+running out of its own time is void and left out (``VOID_EXCEPT``), and listed.
 """
 
 from __future__ import annotations
@@ -16,6 +21,9 @@ import sqlite3
 import sys
 
 
+VOID_EXCEPT = ("AgentTimeoutError",)      # the agent's own doing: a failure, not void
+
+
 def trials(out_dir: str) -> list[dict]:
     rows = []
     for cell in sorted(glob.glob(os.path.join(out_dir, "round*-*"))):
@@ -24,7 +32,8 @@ def trials(out_dir: str) -> list[dict]:
             task = os.path.basename(d.rstrip("/")).split("__")[0]
             row = {"round": rnd, "arm": arm, "task": task, "passed": False, "error": None,
                    "seconds": None, "tool_calls": None, "tokens": None, "usd": 0.0,
-                   "checks": None, "reviews": None, "gaps": None, "problems": 0}
+                   "checks": None, "reviews": None, "gaps": None, "problems": 0,
+                   "profile": None, "models": [], "cut_off": 0}
             try:
                 res = json.load(open(d + "result.json"))
             except (OSError, ValueError):
@@ -42,12 +51,20 @@ def trials(out_dir: str) -> list[dict]:
             row.update(seconds=run.get("seconds"), tool_calls=run.get("tool_calls"),
                        tokens=usage.get("total_tokens"), checks=run.get("checks"),
                        reviews=run.get("reviews"), gaps=run.get("gaps"),
-                       problems=len(run.get("problems") or []))
+                       problems=len(run.get("problems") or []), profile=run.get("profile"))
             try:
                 con = sqlite3.connect(d + "agent/kaos.db")
+                models = set()
                 for (payload,) in con.execute(
                         "SELECT payload FROM events WHERE event_type = 'model_usage'"):
-                    row["usd"] += json.loads(payload).get("list_usd") or 0.0
+                    data = json.loads(payload)
+                    row["usd"] += data.get("list_usd") or 0.0
+                    models.add(data.get("model"))
+                row["models"] = sorted(m for m in models if m)
+                # commands that outlived their wait and were handed back running
+                row["cut_off"] = con.execute(
+                    "SELECT COUNT(*) FROM tool_calls WHERE output LIKE '%still running after%'"
+                ).fetchone()[0]
                 con.close()
             except sqlite3.Error:
                 pass
@@ -91,10 +108,53 @@ def summary(reg: dict, rows: list[dict]) -> dict:
     return out
 
 
+def paired(reg: dict, rows: list[dict]) -> dict:
+    """Each trial against the same task and round in the other arm."""
+    by = {(r["arm"], r["task"], r["round"]): r for r in rows}
+    strata = reg.get("strata") or {}
+    out = {}
+    for name, pair in (reg.get("pairs") or {}).items():
+        valid, void = [], []
+        for task in reg["tasks"]:
+            for rnd in sorted({r["round"] for r in rows}):
+                a, b = by.get((pair["with"], task, rnd)), by.get((pair["without"], task, rnd))
+                if a is None or b is None:
+                    continue
+                bad = [f"{x['arm']}: {x['error']}" for x in (a, b)
+                       if x["error"] and x["error"] not in VOID_EXCEPT]
+                (void if bad else valid).append((task, rnd, a, b, bad))
+
+        def block(items):
+            w = [a for _, _, a, _, _ in items]
+            wo = [b for _, _, _, b, _ in items]
+            usd_w, usd_wo = sum(x["usd"] for x in w), sum(x["usd"] for x in wo)
+            tok_w = sum(x["tokens"] or 0 for x in w)
+            tok_wo = sum(x["tokens"] or 0 for x in wo)
+            return {"pairs": len(items),
+                    "passed_with": sum(x["passed"] for x in w),
+                    "passed_without": sum(x["passed"] for x in wo),
+                    "list_usd_with": round(usd_w, 2), "list_usd_without": round(usd_wo, 2),
+                    "cost_ratio": round(usd_w / usd_wo, 3) if usd_wo else None,
+                    "pairs_cheaper_with": sum(1 for _, _, a, b, _ in items if a["usd"] < b["usd"]),
+                    "token_ratio": round(tok_w / tok_wo, 3) if tok_wo else None,
+                    "median_seconds_with": median([x["seconds"] for x in w]),
+                    "median_seconds_without": median([x["seconds"] for x in wo]),
+                    "tool_calls_with": sum(x["tool_calls"] or 0 for x in w),
+                    "tool_calls_without": sum(x["tool_calls"] or 0 for x in wo),
+                    "cut_off_with": sum(x["cut_off"] for x in w),
+                    "cut_off_without": sum(x["cut_off"] for x in wo)}
+        out[name] = {**block(valid),
+                     "by_stratum": {s: block([i for i in valid if i[0] in tasks])
+                                    for s, tasks in strata.items()},
+                     "void": [{"task": t, "round": r, "why": bad} for t, r, _, _, bad in void]}
+    return out
+
+
 def main(argv: list[str]) -> int:
     reg = json.load(open(argv[1]))
     data = {"trials": trials(argv[2])}
     data["summary"] = summary(reg, data["trials"])
+    data["paired"] = paired(reg, data["trials"])
     if "--json" in argv:
         print(json.dumps(data, indent=1))
         return 0
@@ -107,6 +167,17 @@ def main(argv: list[str]) -> int:
               f"trials each: {f['difference']:+d}")
     for task, cells in data["summary"]["tasks"].items():
         print(f"  {task:34} " + "  ".join(f"{a} {v}" for a, v in cells.items()))
+    for name, p in data["paired"].items():
+        print(f"{name}: {p['pairs']} valid pairs, {len(p['void'])} void | passed "
+              f"{p['passed_with']} with, {p['passed_without']} without | list "
+              f"${p['list_usd_with']} against ${p['list_usd_without']} (ratio {p['cost_ratio']}), "
+              f"cheaper in {p['pairs_cheaper_with']} pairs | tokens ratio {p['token_ratio']} | "
+              f"cut-off commands {p['cut_off_with']} against {p['cut_off_without']}")
+        for s, b in p["by_stratum"].items():
+            print(f"    {s:14} {b['pairs']} pairs  passed {b['passed_with']}/{b['passed_without']}"
+                  f"  cost ratio {b['cost_ratio']}  cheaper in {b['pairs_cheaper_with']}")
+        for v in p["void"]:
+            print(f"    void: {v['task']} {v['round']} ({'; '.join(v['why'])})")
     return 0
 
 

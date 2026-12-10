@@ -1200,7 +1200,7 @@ class ClaudeCodeProvider(LLMProvider):
         if rc != 0:
             # The CLI reports the real reason (limit reached, API error) on
             # stdout; stderr often holds only an unrelated warning.
-            said = " ".join(stdout_text.split())[-600:]
+            said = _cli_failure_text(stdout_text)
             raise RuntimeError(
                 f"claude --print failed (rc={rc}): "
                 + " | ".join(part for part in (said, stderr_text) if part)
@@ -1209,6 +1209,31 @@ class ClaudeCodeProvider(LLMProvider):
 
     async def close(self) -> None:
         pass  # No persistent connections
+
+
+_CLI_REASON = re.compile(
+    r'"(result|subtype|api_error_status|error|message)"\s*:\s*'
+    r'("(?:[^"\\]|\\.){0,400}"|-?\d+|true|false|null)')
+
+
+def _cli_failure_text(stdout_text: str, room: int = 600) -> str:
+    """What a failed CLI call said, for the error message: the fields that
+    carry its reason first, then the end of its output. The end alone was a
+    block of usage figures (two trials of the 2026-12-10 comparison ended on
+    an exit 255 whose cause could not be read afterwards)."""
+    flat = " ".join(stdout_text.split())
+    seen, reasons = set(), []
+    for key, value in _CLI_REASON.findall(flat):
+        value = value.strip('"')
+        if value in ("", "null") or (key, value) in seen:
+            continue
+        seen.add((key, value))
+        reasons.append(f"{key}={value[:300]}")
+        if len(reasons) >= 6:
+            break
+    head = "; ".join(reasons)
+    tail = flat[-max(0, room - len(head)):] if len(head) < room else ""
+    return " … ".join(part for part in (head, tail) if part)
 
 
 # ── Factory ──────────────────────────────────────────────────────

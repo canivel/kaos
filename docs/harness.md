@@ -1056,6 +1056,15 @@ and not a small one, it used one model, and half its tasks were chosen because
 they had failed before. Turn a switch on with `--ak completion_check=true` or
 `--ak review=true`.
 
+`--ak profile=free` hands the model a description of its runtime in place of
+rules, the shell as its only tool, calls that wait as long as it asks, and a
+line of figures (context, tokens, time) after every result. It follows
+Freehand (arXiv 2612.02442), which reports lower cost and higher scores from
+such a harness with the strongest models and the reverse with smaller ones. It
+is off by default: the comparison registered in
+[`profiles-2026-12-10.json`](../benchmarks/terminal_bench/dev/profiles-2026-12-10.json)
+decides whether that changes.
+
 ## Python
 
 ```python

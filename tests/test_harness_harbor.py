@@ -531,3 +531,81 @@ async def test_a_trial_can_report_what_is_wrong_with_its_surroundings(tmp_path):
     assert "report_problem" not in {t["function"]["name"] if "function" in t else t["name"]
                                     for t in off.tools_seen[0]}
     afs.close()
+
+
+async def test_the_free_profile_describes_the_runtime_and_decides_nothing(tmp_path, monkeypatch):
+    """After Freehand (arXiv 2612.02442): the shell is the only tool, a call
+    waits as long as the model asked, and every result ends in a line of
+    figures with no advice. Off unless asked for."""
+    from kaos.harness import harbor_agent as H
+    monkeypatch.setattr(H, "OUTPUT_DIR", str(tmp_path / "jobs"))
+    task = tmp_path / "task"
+    (task / "environment").mkdir(parents=True)
+    (task / "task.toml").write_text("[agent]\ntimeout_sec = 1800.0\n")
+    env = LocalEnv(tmp_path)
+    env.environment_dir = task / "environment"
+    afs = Kaos(str(tmp_path / "trial.db"))
+    router = ScriptedRouter([
+        reply("", [("bash", {"command": "echo hi > out.txt && cat out.txt"})]),
+        reply("", [("bash", {"command": "cat out.txt"})]),
+        reply("", [("bash", {"command": "cat out.txt"})]),
+        reply("", [("bash", {"command": "cat out.txt"})]),
+        reply("Wrote out.txt.")])
+    out = await H.run_task(afs, router, env, "Write hi to out.txt", cwd=str(tmp_path),
+                           scratch=str(tmp_path), profile="free")
+    assert out["profile"] == "free" and out["loop"] == "bare" and out["tool_calls"] == 4
+    assert [t["function"]["name"] if "function" in t else t["name"]
+            for t in router.tools_seen[0]] == ["bash"]
+    system = router.seen[0][0]["content"]
+    assert system.startswith("You are a coding agent. You run inside a minimal framework")
+    assert "How to work" not in system and "Verify by execution" not in system
+    first = [m["content"] for m in router.seen[0] if m["role"] == "user"][0]
+    assert "[The task's time limit is about 28 min.]" in first and "Plan for it" not in first
+    results = [m["content"] for m in router.seen[-1] if m["role"] == "tool"]
+    # figures only: no wrap-up sentence, and no note after the same command three times
+    assert results[0].startswith("hi\n\n[call 1 | context ")
+    assert " tokens used so far | 0 of 28 min used]" in results[0]
+    assert "call 4 |" in results[3] and "exact command" not in results[3]
+    assert not any("Finish what is in progress" in r for r in results)
+    # the default is the agent as it was
+    plain = ScriptedRouter([reply("done")])
+    out = await H.run_task(afs, plain, env, "x", cwd=str(tmp_path), scratch=str(tmp_path))
+    assert out["profile"] == "current" and len(plain.tools_seen[0]) == 7
+    assert plain.seen[0][0]["content"] == H.BENCH_SYSTEM_PROMPT
+    with pytest.raises(ValueError, match="profile"):
+        await H.run_task(afs, plain, env, "x", profile="lean")
+    afs.close()
+
+
+async def test_the_free_profile_waits_as_long_as_the_model_asks(tmp_path, monkeypatch):
+    """The current profile holds a call for at most MAX_WAIT seconds and a
+    quarter of the time left, after which the model has to poll. The free
+    profile honours the model's own timeout up to the task's limit."""
+    from kaos.harness import harbor_agent as H
+    monkeypatch.setattr(H, "OUTPUT_DIR", str(tmp_path / "jobs"))
+    waits = []
+    real = H.EnvironmentTools._job_script
+
+    def spy(self, command, job, wait, mark):
+        waits.append(wait)
+        return real(self, command, job, min(wait, 2), mark)
+    monkeypatch.setattr(H.EnvironmentTools, "_job_script", spy)
+    far = time.time() + 7200
+    free = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path), deadline=far,
+                              budget=7200, free=True)
+    current = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path), deadline=far,
+                                 budget=7200)
+    await free.bash("true", timeout=3000)
+    await current.bash("true", timeout=3000)
+    await free.bash("true")
+    assert waits == [3000, H.MAX_WAIT, 120]
+    # never past the task's own limit
+    near = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path),
+                              deadline=time.time() + 60, budget=600, free=True)
+    await near.bash("true", timeout=3000)
+    assert waits[-1] <= 66
+    # a command that outlives even that is left running, said as a fact
+    out = await free.bash("echo started; sleep 5", timeout=1)
+    assert "still running after 1s; it was not stopped" in out and "job-0003.log" in out
+    assert "Do other work" not in out and out.rstrip().endswith("used]")
+    await free.bash("pkill -f 'sleep 5' || true")

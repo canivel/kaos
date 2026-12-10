@@ -271,3 +271,23 @@ def test_a_chosen_model_still_falls_back_along_the_order(tmp_path, monkeypatch):
     r.clients["c"] = Flaky(RuntimeError("usage limit reached"))
     r.clients["a"], r.clients["b"] = Flaky(), Flaky()
     assert _route(r, force_model="c").model == "a"
+
+
+def test_a_failed_cli_call_keeps_its_reason_not_only_the_end_of_its_output():
+    """Two trials of the 2026-12-10 comparison ended on `claude --print`
+    exiting 255. The error kept the last 600 characters, a block of usage
+    figures, so the cause could not be read. The fields that carry the reason
+    now come first."""
+    from kaos.router.providers import _cli_failure_text
+    usage = '"model_usage_since_last_result":{"claude-sonnet-5-5":{"inputTokens":4,' \
+            '"outputTokens":422,"costUSD":0.0261}},' + '"padding":"' + "x" * 900 + '"'
+    out = ('{"type":"result","subtype":"error_during_execution","is_error":true,'
+           '"api_error_status":529,"result":"API Error: Overloaded. Try again in a moment.",'
+           + usage + "}")
+    said = _cli_failure_text(out)
+    assert said.startswith("subtype=error_during_execution; api_error_status=529; "
+                           "result=API Error: Overloaded. Try again in a moment.")
+    assert len(said) <= 620 and said.endswith('x"}')
+    # nothing recognisable: the end of the output, as before
+    assert _cli_failure_text("plain text " * 100) == " ".join(("plain text " * 100).split())[-600:]
+    assert _cli_failure_text("") == ""

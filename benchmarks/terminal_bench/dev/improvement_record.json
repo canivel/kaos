@@ -304,6 +304,27 @@
    "evidence": "ablation-2026-12-10: 2 of 96 trials ended on the model CLI exiting with code 255 (raman-fitting after six commands, query-optimize after one). The error keeps only the tail of the CLI's output, a block of usage figures, so the cause (a limit, a dropped connection, a refusal) cannot be read. From that tail one failure was labelled 'the sign-in was refused' and the other 'the model rejected the request'; the label decides whether the router retries, and neither label can be checked.",
    "attempts": [],
    "note": "no change yet. It also showed a gap in the trial rules: they did not say what a provider failure after the agent has worked counts as."
+  },
+  {
+   "id": "P9",
+   "name": "the harness decides things a strong model may decide better: how long a command may run, how to work, which tools to use",
+   "opened": "2026-12-10",
+   "evidence": "Freehand (arXiv 2612.02442v2): with frontier models a harness with one shell tool, a description for a prompt and the model's own timeouts cost about 45% less than the vendors' harnesses and scored about 5 points higher over 11 settings; with lower-tier models, Claude Sonnet 5.5 among them, the order reversed on Terminal-Bench 4. No single mechanism was isolated there. Ours: in the 96 trials of ablation-2026-12-10 the model used the shell for 864 of 868 tool calls, and a command outlived its wait 13 times (15 polling calls followed).",
+   "attempts": [
+    {
+     "date": "2026-12-10",
+     "commit": "the commit that adds profiles-2026-12-10.json",
+     "what": "profile=free, off by default: a 203-word description of the runtime with no rules, bash as the only tool, a call that waits as long as the model asked up to the time left, a meter line (call, context, tokens, time) after every result and no other notes",
+     "model": "claude-sonnet-5-5 and claude-opus-5-5",
+     "predicted": [
+      "cost ratio free to current: Sonnet 0.80, Opus 0.85",
+      "about 0.65 on the three long-command tasks, about 0.95 elsewhere",
+      "passes of 24: Sonnet 15 current and 13 free, Opus 18 and 18"
+     ],
+     "prediction_note": "registered in profiles-2026-12-10.json before the first trial",
+     "status": "switch; being measured"
+    }
+   ]
   }
  ]
 }
