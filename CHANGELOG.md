@@ -30,6 +30,13 @@ coding agent" position of the v0.11 roadmap.
     task (**fix:** it was a fixed ten minutes, so a 15-minute task was told to finish from
     its fourth minute); the completion check and the reviewer are independent switches;
     the run's whole token count is reported (**fix:** it was the last call's).
+  - **Benchmark agent: the completion check and the reviewer are off by default.** A
+    comparison registered before it ran (four arms, 12 development tasks, two rounds, 96
+    trials, Sonnet) found 28 of 48 trials passing with the check against 29 without, and
+    29 of 48 with the reviewer against 28 without, at 67% and 30% more list-price cost.
+    The run can see a large effect and not a small one. Results and the predictions they
+    were held against: `benchmarks/terminal_bench/dev/ablation-2026-12-10.results.json`.
+    `--ak completion_check=true` and `--ak review=true` turn them on.
   - **The Terminal-Bench probe is retired unrun.** As locked it would have handed the
     scored arm a library cut to its newest ~49 of ~267 lessons. Development now follows
     `benchmarks/terminal_bench/dev/`: evolve and held-out tasks apart, an improvement

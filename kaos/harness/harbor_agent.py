@@ -676,7 +676,7 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                    task_name: str = "", mcp_servers: list | None = None,
                    mcp_headers: dict | None = None, skills_dir: str | None = None,
                    time_budget_sec: float | None = None,
-                   completion_check: bool = True, review: bool = True,
+                   completion_check: bool = False, review: bool = False,
                    report: bool = True) -> dict:
     """One benchmark trial. Framework-agnostic so it can be tested without
     Harbor; ``KaosAgent.run`` is a thin wrapper around it."""
@@ -764,14 +764,18 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                       f"time for this task. Plan for it: use the time to get it fully right.]")
         result = await ask(first)
         stop, text = result.stop_reason, result.text
-        # The run does not end because the model stopped. Two independent
-        # switches decide what happens then (four arms, so each can be measured):
+        # By default the run ends when the model ends its turn. Two independent
+        # switches, both off by default, can send it back to work (four arms):
         #   completion_check  the model is sent back to verify every requirement
         #                     by running something, until it replies with the mark
         #   review            a second reader with a fresh context reads the task
         #                     and the record; what it finds not shown becomes work
-        # It ends when nothing is left to do, when the model has no more to
-        # give, or when the time is used up.
+        # With either on, the run ends when nothing is left to do, when the
+        # model has no more to give, or when the time is used up. Neither was
+        # shown to help (benchmarks/terminal_bench/dev/ablation-2026-12-10.results.json:
+        # 96 trials, Sonnet, check -1 and review +1 passing trials of 48 against
+        # 48, at 67% and 30% more list-price cost), so do not turn one on by
+        # default without a new registered comparison.
         reviewed_done = False
         while (completion_check or review) and not out_of_time():
             if result.stop_reason == "max_turn_requests":
@@ -903,7 +907,7 @@ def _make_agent_class():
                      memory: str = "off", bank_db: str | None = None,
                      bank_scope: str = "terminal-bench", max_iterations: int | str = 500,
                      time_budget_sec: float | str | None = None,
-                     completion_check: bool | str = True, review: bool | str = True,
+                     completion_check: bool | str = False, review: bool | str = False,
                      report: bool | str = True, **kwargs):
             super().__init__(logs_dir, model_name, *args, skip_model_parsing=True, **kwargs)
             self._kaos_config = kaos_config
@@ -912,8 +916,11 @@ def _make_agent_class():
             self._bank_scope = bank_scope
             self._max_iterations = int(max_iterations)
             self._time_budget = float(time_budget_sec) if time_budget_sec else None
-            self._completion_check = str(completion_check).lower() not in ("false", "0", "no")
-            self._review = str(review).lower() not in ("false", "0", "no")
+            # both are off unless asked for (`--ak completion_check=true`): the
+            # registered comparison of 2026-12-10 found neither changed how many
+            # trials passed, and each cost more
+            self._completion_check = str(completion_check).lower() in ("true", "1", "yes")
+            self._review = str(review).lower() in ("true", "1", "yes")
             self._report = str(report).lower() not in ("false", "0", "no")
 
         @staticmethod

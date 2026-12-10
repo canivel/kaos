@@ -1043,11 +1043,18 @@ The agent is developed on the development set only, under the rules in
 [`benchmarks/terminal_bench/dev/`](../benchmarks/terminal_bench/dev/README.md):
 evolve and held-out tasks kept apart, every change recorded with what it was
 predicted to fix and what it fixed, and each comparison registered before it
-runs. When a trial's model stops, two independent switches decide what
-happens: `completion_check` (the model is sent back to verify every
-requirement) and `review` (a second reader with a fresh context reads the task
-and the record). Neither has been shown to help yet; the registered comparison
-of the four combinations is what decides the default.
+runs. By default a trial ends when its model ends its turn. Two independent
+switches can send it back to work: `completion_check` (the model verifies
+every requirement by running something) and `review` (a second reader with a
+fresh context reads the task and the record). Both are off by default. The
+registered comparison of the four combinations
+([results](../benchmarks/terminal_bench/dev/ablation-2026-12-10.results.json):
+96 trials on 12 development tasks, Sonnet) found 28 of 48 trials passing with
+the check against 29 without, and 29 of 48 with the reviewer against 28
+without, at 67% and 30% more list-price cost. That run can see a large effect
+and not a small one, it used one model, and half its tasks were chosen because
+they had failed before. Turn a switch on with `--ak completion_check=true` or
+`--ak review=true`.
 
 ## Python
 

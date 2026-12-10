@@ -39,9 +39,18 @@
         "dna-assembly",
         "extract-moves-from-video"
        ]
+      },
+      {
+       "tasks": "ablation-2026-12-10: 12 evolve tasks, four arms, two rounds",
+       "n": "48 trials with against 48 without",
+       "model": "claude-sonnet-5-5",
+       "with": "28/48",
+       "without": "29/48",
+       "cost": "67% more at list price, 27% more median seconds",
+       "note": "no evidence of a benefit on this model; 35 of 47 trials had a single check round"
       }
      ],
-     "status": "in use; never measured apart from the reviewer"
+     "status": "off by default since ablation-2026-12-10; the switch stays (--ak completion_check=true)"
     },
     {
      "date": "2026-12-09",
@@ -106,9 +115,18 @@
        "passed": 25,
        "total": 30,
        "note": "no gaps on 18 of 30 trials. Missed: build-pmars (the task says the source must stay in /app; the reviewer raised nothing), gcode-to-text and raman-fitting (gaps raised, still wrong), install-windows-3-11 (out of time), path-tracing-reverse (the machine). List-price cost 37.94 for 30 trials; slice A cost 18.52 with the check alone, on other tasks, so the two are not comparable."
+      },
+      {
+       "tasks": "ablation-2026-12-10: 12 evolve tasks, four arms, two rounds",
+       "n": "48 trials with against 48 without",
+       "model": "claude-sonnet-5-5",
+       "with": "29/48",
+       "without": "28/48",
+       "cost": "30% more at list price, 26% more median seconds",
+       "note": "a gap raised in 26 of 46 trials, half of which passed anyway; its gaps on sam-cell-seg, mteb-retrieve and gcode-to-text did not turn them into passes"
       }
      ],
-     "status": "in use; never measured apart from the check"
+     "status": "off by default since ablation-2026-12-10; the switch stays (--ak review=true)"
     },
     {
      "date": "2026-12-10",
@@ -118,6 +136,30 @@
      "predicted": null,
      "prediction_note": "no behaviour change in the default arm; enables ablation-2026-12-10",
      "status": "instrument"
+    },
+    {
+     "date": "2026-12-10",
+     "commit": "the commit that adds ablation-2026-12-10.results.json",
+     "what": "both switches off by default: the run ends when the model ends its turn",
+     "model": "claude-sonnet-5-5",
+     "predicted": [
+      "bare 12 of 24",
+      "check 14",
+      "review 15",
+      "check+review 16",
+      "check +3 of 48",
+      "review +5 of 48"
+     ],
+     "prediction_note": "registered in ablation-2026-12-10.json before the first trial, by the person who built both mechanisms",
+     "observed": [
+      {
+       "tasks": "ablation-2026-12-10: 12 evolve tasks, four arms, two rounds",
+       "n": "48 trials with against 48 without",
+       "model": "claude-sonnet-5-5",
+       "note": "bare 14, check 14, review 15, check+review 14; check -1, review +1. Two of eight task predictions right. The registered rule turns both off: no more passing trials, 20% or more extra cost. A small effect either way is not excluded (two groups of 48 differ by about 3 trials by chance)."
+      }
+     ],
+     "status": "in use; not measured on another model, on longer tasks or on the full set"
     }
    ]
   },
@@ -186,7 +228,7 @@
       "on tasks of 15 minutes or less, runs that stopped early use more of their time; direction of the pass rate unknown"
      ],
      "prediction_note": "written before any run with it; it is in all four arms of ablation-2026-12-10, so that run cannot isolate it",
-     "status": "in use; unmeasured"
+     "status": "in use; unmeasured (it was in all four arms of ablation-2026-12-10)"
     }
    ]
   },
@@ -213,11 +255,20 @@
       },
       {
        "tasks": "sam-cell-seg",
-       "n": 0,
-       "note": "first retested in ablation-2026-12-10 (the prompt line is in all four arms)"
+       "n": 8,
+       "note": "0 of 8 in ablation-2026-12-10, in every arm (predicted 4 or 5 of 8)"
+      },
+      {
+       "tasks": "mteb-retrieve",
+       "n": 8,
+       "note": "0 of 8 (one never started)"
       }
      ],
-     "status": "in use; unmeasured"
+     "status": "in use; did not fix the task it was written for",
+     "missed": [
+      "sam-cell-seg",
+      "mteb-retrieve"
+     ]
     }
    ]
   },
@@ -245,6 +296,14 @@
      "status": "in use"
     }
    ]
+  },
+  {
+   "id": "P8",
+   "name": "a trial ends when one model call fails, and the journal does not say why",
+   "opened": "2026-12-10",
+   "evidence": "ablation-2026-12-10: 2 of 96 trials ended on the model CLI exiting with code 255 (raman-fitting after six commands, query-optimize after one). The error keeps only the tail of the CLI's output, a block of usage figures, so the cause (a limit, a dropped connection, a refusal) cannot be read. From that tail one failure was labelled 'the sign-in was refused' and the other 'the model rejected the request'; the label decides whether the router retries, and neither label can be checked.",
+   "attempts": [],
+   "note": "no change yet. It also showed a gap in the trial rules: they did not say what a provider failure after the agent has worked counts as."
   }
  ]
 }

@@ -266,7 +266,8 @@ async def test_a_model_that_stops_early_is_sent_back_until_the_work_is_checked(t
         reply("TASK COMPLETE"),                                              # checked, nothing left
     ])
     out = await H.run_task(afs, router, LocalEnv(work), "Write both halves to out.txt",
-                           cwd=str(work), scratch=str(tmp_path))
+                           cwd=str(work), scratch=str(tmp_path),
+                           completion_check=True, review=True)
     assert (work / "out.txt").read_text() == "half\nrest\n"
     assert out["checks"] == 2 and out["confirmed"] is True and out["tool_calls"] == 2
     sent = [m["content"] for m in router.seen[-1] if m["role"] == "user"]
@@ -275,18 +276,22 @@ async def test_a_model_that_stops_early_is_sent_back_until_the_work_is_checked(t
     afs.close()
 
 
-async def test_the_check_gives_up_on_a_model_that_only_talks_and_can_be_switched_off(tmp_path):
+async def test_the_check_gives_up_on_a_model_that_only_talks_and_is_off_unless_asked_for(tmp_path):
     from kaos.harness import harbor_agent as H
     afs = Kaos(str(tmp_path / "trial.db"))
     router = ScriptedRouter([reply("I think it is fine.")] * 6)
     out = await H.run_task(afs, router, LocalEnv(tmp_path), "do it", cwd=str(tmp_path),
-                           scratch=str(tmp_path))
+                           scratch=str(tmp_path), completion_check=True, review=True)
     assert out["checks"] == H.MAX_STALLS and out["confirmed"] is False
     assert len(router.seen) == 1 + H.MAX_STALLS
+    # Neither the check nor the reviewer runs unless asked for: the registered
+    # comparison of 2026-12-10 found no more passing trials with either, at a
+    # higher cost. The run ends when the model ends its turn.
     plain = ScriptedRouter([reply("done")])
     out = await H.run_task(afs, plain, LocalEnv(tmp_path), "do it", cwd=str(tmp_path),
-                           scratch=str(tmp_path), completion_check=False)
-    assert out["checks"] == 0 and len(plain.seen) == 1
+                           scratch=str(tmp_path))
+    assert out["loop"] == "bare" and out["checks"] == 0 and out["reviews"] == 0
+    assert len(plain.seen) == 1 and not plain.reviews
     afs.close()
 
 
@@ -300,7 +305,8 @@ async def test_the_agent_is_told_its_time_and_is_not_sent_back_when_it_is_used_u
     assert H.task_time_budget(env) == 7200.0 and H.task_time_budget(LocalEnv(tmp_path)) is None
     afs = Kaos(str(tmp_path / "trial.db"))
     router = ScriptedRouter([reply("stopped early")])
-    out = await H.run_task(afs, router, env, "do it", cwd=str(tmp_path), scratch=str(tmp_path))
+    out = await H.run_task(afs, router, env, "do it", cwd=str(tmp_path), scratch=str(tmp_path),
+                           completion_check=True, review=True)
     first = [m["content"] for m in router.seen[0] if m["role"] == "user"][0]
     assert "1 h 52 min of wall-clock" in first and out["time_budget_sec"] == 7200.0
     assert "of the task's 2 h 0 min are left" in \
@@ -308,7 +314,7 @@ async def test_the_agent_is_told_its_time_and_is_not_sent_back_when_it_is_used_u
     # with the time used up there is no check: the state is what it is
     spent = ScriptedRouter([reply("stopped")])
     out = await H.run_task(afs, spent, env, "do it", cwd=str(tmp_path), scratch=str(tmp_path),
-                           time_budget_sec=0.001)
+                           time_budget_sec=0.001, completion_check=True, review=True)
     assert out["checks"] == 0 and len(spent.seen) == 1
     afs.close()
 
@@ -431,7 +437,8 @@ async def test_a_second_reader_sends_the_agent_back_to_what_was_not_shown(tmp_pa
     router.review_replies = ['Here: {"gaps": ["The task asks for \'Hi there\'; the record '
                              'shows out.txt holding \'hi\'. Run cat out.txt."]}']
     out = await H.run_task(afs, router, LocalEnv(tmp_path), "Write 'Hi there' to out.txt",
-                           cwd=str(tmp_path), scratch=str(tmp_path))
+                           cwd=str(tmp_path), scratch=str(tmp_path),
+                           completion_check=True, review=True)
     assert (tmp_path / "out.txt").read_text() == "Hi there\n"
     assert out["confirmed"] and out["reviews"] == 2 and out["gaps"] == 1 and out["checks"] == 1
     # the reviewer saw the task, the commands with their output, and the agent's words
@@ -446,7 +453,7 @@ async def test_a_second_reader_sends_the_agent_back_to_what_was_not_shown(tmp_pa
     # switched off, or a reviewer that answers nonsense: the run ends as before
     off = ScriptedRouter([reply("done")])
     out = await H.run_task(afs, off, LocalEnv(tmp_path), "x", cwd=str(tmp_path),
-                           scratch=str(tmp_path), review=False)
+                           scratch=str(tmp_path), completion_check=True, review=False)
     assert out["reviews"] == 0 and not off.reviews
     assert H.parse_gaps("no json here") == [] and H.parse_gaps('{"gaps": "all"}') == []
     assert H.parse_gaps('{"gaps": ["a", "", "b", "c", "d", "e", "f"]}') == list("abc")
@@ -469,7 +476,8 @@ async def test_check_and_review_are_separate_switches(tmp_path):
         return r
     review_only = script()
     out = await H.run_task(afs, review_only, LocalEnv(tmp_path), "Write 'Hi there' to out.txt",
-                           cwd=str(tmp_path), scratch=str(tmp_path), completion_check=False)
+                           cwd=str(tmp_path), scratch=str(tmp_path),
+                           completion_check=False, review=True)
     assert out["loop"] == "review" and out["checks"] == 0
     assert out["reviews"] == 2 and out["gaps"] == 1 and out["confirmed"]
     assert (tmp_path / "out.txt").read_text() == "Hi there\n"
@@ -486,11 +494,11 @@ async def test_check_and_review_are_separate_switches(tmp_path):
 
     check_only = ScriptedRouter([reply("done")])
     out = await H.run_task(afs, check_only, LocalEnv(tmp_path), "x", cwd=str(tmp_path),
-                           scratch=str(tmp_path), review=False)
+                           scratch=str(tmp_path), completion_check=True, review=False)
     assert out["loop"] == "check" and out["checks"] >= 1 and not check_only.reviews
     both = ScriptedRouter([reply("done")])
     out = await H.run_task(afs, both, LocalEnv(tmp_path), "x", cwd=str(tmp_path),
-                           scratch=str(tmp_path))
+                           scratch=str(tmp_path), completion_check=True, review=True)
     assert out["loop"] == "check+review" and out["reviews"] == 1
     afs.close()
 

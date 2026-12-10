@@ -19,7 +19,9 @@ Three habits, taken from the papers the second pass read on 2026-12-10
    `ablation-2026-12-10.json`) holds the arms, the tasks and how they were
    chosen, what is measured, the decision rule and the predictions, and is
    committed before the first trial. The commit is the registration; the file
-   is not edited afterwards, results go in a file beside it.
+   is not edited afterwards, results go in a file beside it. It names both
+   switches for every arm (the defaults have changed once already) and says
+   what a trial counts as when the model provider fails part-way through.
 
 | File | What it is |
 | --- | --- |
@@ -27,6 +29,8 @@ Three habits, taken from the papers the second pass read on 2026-12-10
 | `improvement_record.json` | problems and attempts, with predictions and outcomes |
 | `run_arms.sh` | runs the arms of a registered comparison, interleaved, cleaning up only what it created |
 | `tally.py` | re-derives a comparison's table from the trial folders |
+| `ablation-2026-12-10.json` | the registered comparison of the completion check and the reviewer (four arms, 96 trials) |
+| `ablation-2026-12-10.results.json` | its results: neither changed how many trials passed, both cost more, both are off by default |
 
 One trial is a direction, not an effect: every table says how many samples
 it rests on, and a registered decision rule says in advance what size of
