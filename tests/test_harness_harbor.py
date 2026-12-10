@@ -373,3 +373,21 @@ def test_only_the_mark_on_its_own_last_line_confirms():
                            "The budget is used up.")
     assert not H.says_done("TASK COMPLETE\nexcept for the reverse primer, which is unverified")
     assert not H.says_done("") and not H.says_done(None)
+
+
+async def test_a_turn_that_runs_over_is_stopped_before_the_benchmark_kills_it(tmp_path):
+    """Found on the development set: the model kept working past its time and
+    the benchmark killed the agent. The run now ends by itself, with a result."""
+    from kaos.harness import harbor_agent as H
+
+    class Forever(ScriptedRouter):
+        async def route(self, agent_id, messages, tools, config):
+            return reply("", [("bash", {"command": "sleep 0.3; echo again"})])
+    afs = Kaos(str(tmp_path / "trial.db"))
+    t0 = time.time()
+    out = await H.run_task(afs, Forever([]), LocalEnv(tmp_path), "do it", cwd=str(tmp_path),
+                           scratch=str(tmp_path), time_budget_sec=4)
+    assert 3 < time.time() - t0 < 6
+    assert out["stop_reason"] == "cancelled" and out["tool_calls"] >= 2
+    assert out["confirmed"] is False and out["checks"] == 0
+    afs.close()

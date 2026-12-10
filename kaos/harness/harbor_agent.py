@@ -26,6 +26,7 @@ This module imports Harbor lazily so the rest of KAOS never depends on it.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -597,11 +598,23 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
         def out_of_time() -> bool:
             return deadline is not None and time.time() >= deadline
 
+        async def ask(prompt: str):
+            """One turn, stopped at the hard limit: the benchmark kills an agent
+            that runs over, and a killed run is not graded on what it had."""
+            if deadline is None:
+                return await session.prompt(prompt)
+            turn = asyncio.ensure_future(session.prompt(prompt))
+            hard = t0 + budget * (1 - RESERVE / 3)
+            done, _ = await asyncio.wait({turn}, timeout=max(0.0, hard - time.time()))
+            if not done:
+                await session.cancel()
+            return await turn
+
         first = instruction
         if budget:
             first += (f"\n\n[You have about {_minutes(budget * (1 - RESERVE))} of wall-clock "
                       f"time for this task. Plan for it: use the time to get it fully right.]")
-        result = await session.prompt(first)
+        result = await ask(first)
         stop, text = result.stop_reason, result.text
         # The run does not end because the model stopped: it ends when a
         # completion check finds nothing left to do, when checks stop
@@ -611,14 +624,14 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                 continues += 1
                 if continues > MAX_CONTINUES:
                     break
-                result = await session.prompt(CONTINUE_PROMPT.format(time=time_line()))
+                result = await ask(CONTINUE_PROMPT.format(time=time_line()))
                 stop, text = result.stop_reason, result.text or text
                 continue
             if result.stop_reason != "end_turn" or checks >= MAX_CHECK_ROUNDS:
                 break
             checks += 1
             before = session.tool_calls
-            result = await session.prompt(CHECK_PROMPT.format(time=time_line()))
+            result = await ask(CHECK_PROMPT.format(time=time_line()))
             stop, text = result.stop_reason, result.text or text
             worked = session.tool_calls - before
             if (result.stop_reason == "end_turn" and says_done(result.text)
