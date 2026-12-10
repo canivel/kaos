@@ -97,7 +97,47 @@ CONTINUE_PROMPT = """\
 You reached the step limit for one stretch of work, not the end of the task.
 Continue from where you are.{time}"""
 
+# The model that did the work is a poor judge of it (development set, 30
+# tasks: five of six failures had been confirmed by the model itself, four
+# with a caveat in its own summary). A second reader with a fresh context gets
+# the task and the record of what was run, and names what was not shown.
+REVIEW_SYSTEM = """\
+You review another engineer's work on a terminal task before hidden tests grade
+it, pass or fail. You get the task statement and the record: the commands that
+were run with their output, and the engineer's own messages. You cannot run
+anything. The engineer's claim that the work is done is not evidence.
+
+Name every gap of these kinds, and only these:
+- a requirement in the task statement that no command output in the record
+  demonstrates on the final state;
+- something the engineer says was assumed, not checked, approximated, picked
+  as a placeholder, skipped, or checked only once where results can vary;
+- a difference between the literal task statement (exact paths, names,
+  arguments, versions, formats, numbers, the way the result will be invoked)
+  and what was actually built or how it was tested;
+- needed state that was removed or left unfinished at the end (a process still
+  running whose result is required, files cleaned away).
+
+Do not invent requirements the task does not state and do not comment on
+style. Each gap is one sentence that says what to run or compare to settle it.
+Reply with JSON only: {"gaps": ["...", "..."]} with at most 5 gaps, or
+{"gaps": []} when the record demonstrates every requirement."""
+
+REVIEW_PROMPT = """\
+A reviewer who read the task statement and the record of your commands found
+these points not demonstrated:
+
+{gaps}
+
+Take each one now. Run a command that settles it on the real final state, the
+way the task statement literally describes it. If it fails, fix the work and
+check again. You may only set a point aside by showing command output that
+proves it wrong.
+{time}
+Only when every point is settled, reply with the single line: TASK COMPLETE"""
+
 DONE_MARK = "TASK COMPLETE"
+MAX_REVIEWS = 2                # reviews by a second reader per trial
 MAX_CHECK_ROUNDS = 8           # completion checks per trial
 MAX_CONTINUES = 20             # fresh stretches of work after a step limit
 MAX_STALLS = 2                 # checks in a row answered without running anything
@@ -111,6 +151,75 @@ def says_done(text: str | None) -> bool:
     else. "I am not replying TASK COMPLETE" is not a confirmation."""
     lines = [ln.strip(" \t*`_#>.!") for ln in (text or "").splitlines() if ln.strip()]
     return bool(lines) and lines[-1] == DONE_MARK
+
+
+def _record(afs, agent_id: str, room: int = 90_000) -> str:
+    """What was run and what the agent said, oldest first, cut to ``room``
+    characters from the end (the final state matters most)."""
+    def mid(text: str, n: int) -> str:
+        text = str(text or "")
+        return text if len(text) <= n else text[:n // 2] + "\n…\n" + text[-n // 2:]
+    def plain(raw, drop=()) -> str:
+        """The stored JSON of a call, as a person would read it."""
+        try:
+            data = json.loads(raw)
+        except Exception:  # noqa: BLE001
+            return str(raw or "")
+        if not isinstance(data, dict):
+            return str(data)
+        data = {k: v for k, v in data.items() if k not in drop}
+        if len(data) == 1:
+            return str(next(iter(data.values())))
+        return "\n".join(f"{k}: {v}" for k, v in data.items())
+    items: list[tuple[str, str]] = []
+    try:
+        for when, name, inp, out in afs.conn.execute(
+                "SELECT started_at, tool_name, input, output FROM tool_calls "
+                "WHERE agent_id = ? ORDER BY started_at", (agent_id,)):
+            items.append((when or "", f"$ [{name}] {mid(plain(inp, ('title',)), 1500)}\n"
+                                       f"{mid(plain(out), 1800)}"))
+        for when, payload in afs.conn.execute(
+                "SELECT timestamp, payload FROM events WHERE agent_id = ? AND "
+                "event_type = 'assistant_message' ORDER BY event_id", (agent_id,)):
+            said = json.loads(payload).get("text") if payload else ""
+            if said:
+                items.append((when or "", f"[engineer] {mid(said, 3000)}"))
+    except Exception:  # noqa: BLE001 — no record, no review
+        return ""
+    items.sort(key=lambda x: x[0].replace("Z", "").replace(" ", "T")[:23])
+    return "\n\n".join(t for _, t in items)[-room:]
+
+
+def parse_gaps(text: str | None) -> list[str]:
+    """The reviewer's gaps. Anything that is not the asked-for JSON means no
+    gaps: a broken review must never hold a finished run back."""
+    text = text or ""
+    a, b = text.find("{"), text.rfind("}")
+    try:
+        gaps = json.loads(text[a:b + 1]).get("gaps") if a != -1 and b > a else None
+    except Exception:  # noqa: BLE001
+        return []
+    if not isinstance(gaps, list):
+        return []
+    return [" ".join(str(g).split())[:500] for g in gaps if str(g).strip()][:5]
+
+
+async def find_gaps(router, afs, agent_id: str, instruction: str, config: dict,
+                    timeout: float = 240.0, account=None) -> list[str]:
+    record = _record(afs, agent_id)
+    if not record:
+        return []
+    ask = [{"role": "system", "content": REVIEW_SYSTEM},
+           {"role": "user", "content": f"<task>\n{instruction}\n</task>\n\n"
+                                       f"<record>\n{record}\n</record>"}]
+    try:
+        response = await asyncio.wait_for(
+            router.route(agent_id=agent_id, messages=ask, tools=[], config=config), timeout)
+    except Exception:  # noqa: BLE001 — a failed review is no review
+        return []
+    if account is not None:
+        account(response)                  # the reviewer's tokens count like any other
+    return parse_gaps(getattr(response, "content", ""))
 
 
 def _clip(text: str, saved: str = "") -> str:
@@ -541,7 +650,7 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                    task_name: str = "", mcp_servers: list | None = None,
                    mcp_headers: dict | None = None, skills_dir: str | None = None,
                    time_budget_sec: float | None = None,
-                   completion_check: bool = True) -> dict:
+                   completion_check: bool = True, review: bool = True) -> dict:
     """One benchmark trial. Framework-agnostic so it can be tested without
     Harbor; ``KaosAgent.run`` is a thin wrapper around it."""
     from kaos.harness.session import NativeBackend, Permissions, Session
@@ -585,7 +694,9 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
         session._connectors_ready(connector_status)        # journaled with the trial
     session.preface = preface                  # read-only injection for the FULL arm
     session.applied_entries = applied
-    proposals = checks = stalls = continues = 0
+    proposals = checks = stalls = continues = reviews = 0
+    task_statement = instruction
+    gaps_found: list[str] = []
     confirmed = False
     try:
         def time_line() -> str:
@@ -637,7 +748,25 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
             if (result.stop_reason == "end_turn" and says_done(result.text)
                     and (worked or checks > 1)):
                 confirmed = True
-                break                      # checked again and found nothing left to do
+                # the model says so; a second reader with a fresh context looks
+                while review and confirmed and reviews < MAX_REVIEWS and not out_of_time():
+                    reviews += 1
+                    gaps = await find_gaps(
+                        router, afs, session.agent_id, task_statement, backend._config(),
+                        timeout=max(30.0, min(240.0, deadline - time.time()))
+                        if deadline is not None else 240.0, account=session._add_usage)
+                    session._journal("bench_review", {"round": reviews, "gaps": gaps})
+                    if not gaps:
+                        break
+                    gaps_found.extend(gaps)
+                    result = await ask(REVIEW_PROMPT.format(
+                        gaps="\n".join(f"{i}. {g}" for i, g in enumerate(gaps, 1)),
+                        time=time_line()))
+                    stop, text = result.stop_reason, result.text or text
+                    confirmed = result.stop_reason == "end_turn" and says_done(result.text)
+                if confirmed or result.stop_reason != "end_turn":
+                    break                  # nothing left to do, or stopped for another reason
+                continue                   # the review left work open: check again
             stalls = stalls + 1 if worked == 0 else 0
             if stalls >= MAX_STALLS:
                 break                      # asked twice, ran nothing: it has no more to give
@@ -653,7 +782,7 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
             "connectors": connector_status,
             "seconds": round(time.time() - t0, 1), "usage": usage,
             "checks": checks, "continues": continues, "confirmed": confirmed,
-            "time_budget_sec": budget}
+            "reviews": reviews, "gaps": len(gaps_found), "time_budget_sec": budget}
 
 
 async def _learn_into_library(session, bank_db: str, scope: str, task_name: str) -> int:
@@ -706,7 +835,7 @@ def _make_agent_class():
                      memory: str = "off", bank_db: str | None = None,
                      bank_scope: str = "terminal-bench", max_iterations: int | str = 500,
                      time_budget_sec: float | str | None = None,
-                     completion_check: bool | str = True,
+                     completion_check: bool | str = True, review: bool | str = True,
                      **kwargs):
             super().__init__(logs_dir, model_name, *args, skip_model_parsing=True, **kwargs)
             self._kaos_config = kaos_config
@@ -716,6 +845,7 @@ def _make_agent_class():
             self._max_iterations = int(max_iterations)
             self._time_budget = float(time_budget_sec) if time_budget_sec else None
             self._completion_check = str(completion_check).lower() not in ("false", "0", "no")
+            self._review = str(review).lower() not in ("false", "0", "no")
 
         @staticmethod
         def name() -> str:
@@ -757,7 +887,7 @@ def _make_agent_class():
                     mcp_headers=self._kaos_mcp_headers(),
                     skills_dir=getattr(self, "skills_dir", None),
                     time_budget_sec=self._time_budget,
-                    completion_check=self._completion_check)
+                    completion_check=self._completion_check, review=self._review)
             finally:
                 afs.close()
             (Path(self.logs_dir) / "kaos_run.json").write_text(json.dumps(out, indent=2))
@@ -768,7 +898,7 @@ def _make_agent_class():
                                 "kaos": {k: out[k] for k in (
                                     "session_id", "arm", "library_sha256", "applied",
                                     "tool_calls", "tool_errors", "stop_reason",
-                                    "checks", "confirmed")}}
+                                    "checks", "confirmed", "reviews", "gaps")}}
 
     return KaosAgent
 

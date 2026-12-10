@@ -37,8 +37,13 @@ class LocalEnv:
 class ScriptedRouter:
     def __init__(self, replies):
         self.replies, self.seen, self.models = list(replies), [], {}
+        self.reviews, self.review_replies = [], []
 
     async def route(self, agent_id, messages, tools, config):
+        if messages[0]["content"].startswith("You review another engineer"):
+            self.reviews.append(messages[1]["content"])      # the second reader
+            return reply(self.review_replies.pop(0) if self.review_replies
+                         else '{"gaps": []}')
         self.seen.append(json.loads(json.dumps(messages)))
         # once the script is used up, the completion check gets its answer
         return self.replies.pop(0) if self.replies else reply("TASK COMPLETE")
@@ -390,4 +395,40 @@ async def test_a_turn_that_runs_over_is_stopped_before_the_benchmark_kills_it(tm
     assert 3 < time.time() - t0 < 6
     assert out["stop_reason"] == "cancelled" and out["tool_calls"] >= 2
     assert out["confirmed"] is False and out["checks"] == 0
+    afs.close()
+
+
+async def test_a_second_reader_sends_the_agent_back_to_what_was_not_shown(tmp_path):
+    """Found on the development set: the model confirmed its own work with a
+    caveat in its summary. A reviewer with a fresh context reads the task and
+    the record, and its gaps become work."""
+    from kaos.harness import harbor_agent as H
+    afs = Kaos(str(tmp_path / "trial.db"))
+    router = ScriptedRouter([
+        reply("", [("bash", {"command": "echo hi > out.txt"})]),
+        reply("Wrote out.txt. I did not check the exact wording."),
+        reply("", [("bash", {"command": "cat out.txt"})]),
+        reply("TASK COMPLETE"),
+        reply("", [("bash", {"command": "echo 'Hi there' > out.txt && cat out.txt"})]),
+        reply("TASK COMPLETE")])
+    router.review_replies = ['Here: {"gaps": ["The task asks for \'Hi there\'; the record '
+                             'shows out.txt holding \'hi\'. Run cat out.txt."]}']
+    out = await H.run_task(afs, router, LocalEnv(tmp_path), "Write 'Hi there' to out.txt",
+                           cwd=str(tmp_path), scratch=str(tmp_path))
+    assert (tmp_path / "out.txt").read_text() == "Hi there\n"
+    assert out["confirmed"] and out["reviews"] == 2 and out["gaps"] == 1 and out["checks"] == 1
+    # the reviewer saw the task, the commands with their output, and the agent's words
+    first = router.reviews[0]
+    assert "<task>\nWrite 'Hi there' to out.txt" in first and "echo hi > out.txt" in first
+    assert "did not check the exact wording" in first and "\nhi\n" in first
+    assert "Hi there" in router.reviews[1].split("<record>")[1]
+    sent = [m["content"] for m in router.seen[-1] if m["role"] == "user"][-1]
+    assert sent.startswith("A reviewer who read the task") and "1. The task asks for" in sent
+    # switched off, or a reviewer that answers nonsense: the run ends as before
+    off = ScriptedRouter([reply("done")])
+    out = await H.run_task(afs, off, LocalEnv(tmp_path), "x", cwd=str(tmp_path),
+                           scratch=str(tmp_path), review=False)
+    assert out["reviews"] == 0 and not off.reviews
+    assert H.parse_gaps("no json here") == [] and H.parse_gaps('{"gaps": "all"}') == []
+    assert H.parse_gaps('{"gaps": ["a", "", "b", "c", "d", "e", "f"]}') == list("abcde")
     afs.close()
