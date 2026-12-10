@@ -422,6 +422,8 @@ async def test_a_second_reader_sends_the_agent_back_to_what_was_not_shown(tmp_pa
     assert "<task>\nWrite 'Hi there' to out.txt" in first and "echo hi > out.txt" in first
     assert "did not check the exact wording" in first and "\nhi\n" in first
     assert "Hi there" in router.reviews[1].split("<record>")[1]
+    assert "<earlier_points>\n- The task asks for" in router.reviews[1]
+    assert "<earlier_points>" not in first
     sent = [m["content"] for m in router.seen[-1] if m["role"] == "user"][-1]
     assert sent.startswith("A reviewer who read the task") and "1. The task asks for" in sent
     # switched off, or a reviewer that answers nonsense: the run ends as before
@@ -430,5 +432,5 @@ async def test_a_second_reader_sends_the_agent_back_to_what_was_not_shown(tmp_pa
                            scratch=str(tmp_path), review=False)
     assert out["reviews"] == 0 and not off.reviews
     assert H.parse_gaps("no json here") == [] and H.parse_gaps('{"gaps": "all"}') == []
-    assert H.parse_gaps('{"gaps": ["a", "", "b", "c", "d", "e", "f"]}') == list("abcde")
+    assert H.parse_gaps('{"gaps": ["a", "", "b", "c", "d", "e", "f"]}') == list("abc")
     afs.close()

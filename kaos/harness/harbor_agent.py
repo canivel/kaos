@@ -63,12 +63,15 @@ How to work:
 5. If a tool or package is missing, install it. If an approach fails twice,
    stop and think of several different causes before trying again; do not
    keep making small variations of the same thing.
-6. Verify by execution, not by reasoning: for each requirement run something
+6. Where the statement leaves open how your result will be called or read
+   (positional or named arguments, a folder or a file path, upper or lower
+   case), make it work under every reasonable reading instead of picking one.
+7. Verify by execution, not by reasoning: for each requirement run something
    that would fail if it were not met, and look at the real output files.
-7. Do not stop while a requirement is unmet, unverified, worked around or only
+8. Do not stop while a requirement is unmet, unverified, worked around or only
    approximated. "I could not" is a reason to try another way, not an ending.
    Use the time you have: a slower correct solution beats a fast partial one.
-8. Leave the container in its final state: required files in place, services
+9. Leave the container in its final state: required files in place, services
    the task asks for running, no half-applied changes.
 When every requirement is verified, reply with a short summary and stop
 calling tools.
@@ -107,21 +110,30 @@ it, pass or fail. You get the task statement and the record: the commands that
 were run with their output, and the engineer's own messages. You cannot run
 anything. The engineer's claim that the work is done is not evidence.
 
-Name every gap of these kinds, and only these:
-- a requirement in the task statement that no command output in the record
-  demonstrates on the final state;
-- something the engineer says was assumed, not checked, approximated, picked
-  as a placeholder, skipped, or checked only once where results can vary;
-- a difference between the literal task statement (exact paths, names,
-  arguments, versions, formats, numbers, the way the result will be invoked)
-  and what was actually built or how it was tested;
-- needed state that was removed or left unfinished at the end (a process still
-  running whose result is required, files cleaned away).
+Report a gap only when you can point at the words it rests on. There are four
+kinds:
+1. Mismatch: the task statement says one thing (quote it) and the record shows
+   something else was built, or it was only tested another way: a different
+   path, name, argument form, version, format, number or way of invoking it.
+2. Admitted: the engineer's own words (quote them) say something was assumed,
+   not checked, approximated, a placeholder, skipped, or run once where the
+   result can vary.
+3. Ambiguous interface: the statement can be read in more than one reasonable
+   way for how the result is called or where output goes (for example
+   positional or named arguments, a folder or a file), and the work handles
+   only one reading.
+4. Unfinished state: something the task needs at the end is missing, still
+   running, or was removed after it was checked.
 
-Do not invent requirements the task does not state and do not comment on
-style. Each gap is one sentence that says what to run or compare to settle it.
-Reply with JSON only: {"gaps": ["...", "..."]} with at most 5 gaps, or
-{"gaps": []} when the record demonstrates every requirement."""
+Do not report anything else. In particular: no guesses about what the tests
+"may" do beyond the task statement; no requests for more robustness, more
+seeds or more inputs than the statement asks for, unless the engineer admitted
+a doubt; no style or design comments; and a "…" where the record was cut is
+not a gap. Most finished work has zero to two gaps. If earlier points are
+listed, repeat one only if the record after it still does not settle it.
+
+Each gap is one sentence: the quoted words, then what to run or change.
+Reply with JSON only: {"gaps": ["..."]} with at most 3 gaps, or {"gaps": []}."""
 
 REVIEW_PROMPT = """\
 A reviewer who read the task statement and the record of your commands found
@@ -201,17 +213,21 @@ def parse_gaps(text: str | None) -> list[str]:
         return []
     if not isinstance(gaps, list):
         return []
-    return [" ".join(str(g).split())[:500] for g in gaps if str(g).strip()][:5]
+    return [" ".join(str(g).split())[:600] for g in gaps if str(g).strip()][:3]
 
 
 async def find_gaps(router, afs, agent_id: str, instruction: str, config: dict,
-                    timeout: float = 240.0, account=None) -> list[str]:
+                    timeout: float = 240.0, account=None, earlier: list[str] | None = None,
+                    ) -> list[str]:
     record = _record(afs, agent_id)
     if not record:
         return []
     ask = [{"role": "system", "content": REVIEW_SYSTEM},
            {"role": "user", "content": f"<task>\n{instruction}\n</task>\n\n"
-                                       f"<record>\n{record}\n</record>"}]
+                                       f"<record>\n{record}\n</record>"
+                                       + ("\n\n<earlier_points>\n" + "\n".join(
+                                           f"- {g}" for g in earlier) + "\n</earlier_points>"
+                                          if earlier else "")}]
     try:
         response = await asyncio.wait_for(
             router.route(agent_id=agent_id, messages=ask, tools=[], config=config), timeout)
@@ -754,7 +770,8 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                     gaps = await find_gaps(
                         router, afs, session.agent_id, task_statement, backend._config(),
                         timeout=max(30.0, min(240.0, deadline - time.time()))
-                        if deadline is not None else 240.0, account=session._add_usage)
+                        if deadline is not None else 240.0, account=session._add_usage,
+                        earlier=gaps_found)
                     session._journal("bench_review", {"round": reviews, "gaps": gaps})
                     if not gaps:
                         break
