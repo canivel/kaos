@@ -1,0 +1,243 @@
+{
+ "what": "The record of changes to the benchmark agent (kaos/harness/harbor_agent.py), grouped by the problem each addresses. After Self-Improvement Memory (arXiv 2611.18856): an attempt keeps its rationale, what it was predicted to fix, what it fixed and missed, and the model and tasks it was observed on. Attempts stay here when they fail or are replaced.",
+ "rules": [
+  "A prediction is written before the run that tests it. Attempts from before 2026-12-10 have none and say so.",
+  "Only evolve tasks (split.json) may be read to diagnose. Held-out tasks give scores only.",
+  "One sample is a direction, not an effect. n is stated with every observation."
+ ],
+ "problems": [
+  {
+   "id": "P1",
+   "name": "the run ends when the model stops, with work unfinished or unverified",
+   "opened": "2026-12-09",
+   "evidence": "Terminal-Bench 4.1.0, 10 tasks, Haiku, 2026-12-08: 0 solved; every run ended by the model after minutes of an 8-hour budget, several admitting unfinished work.",
+   "attempts": [
+    {
+     "date": "2026-12-09",
+     "commit": "0e84663",
+     "what": "completion check: when the model stops it is sent back to verify every requirement by running something, until it replies with a mark (at most 8 rounds); step limit 500",
+     "model": "claude-haiku-5-5",
+     "predicted": null,
+     "prediction_note": "none recorded before the run",
+     "observed": [
+      {
+       "tasks": "TB2, 4 easy tasks",
+       "n": "1 per arm",
+       "with": "4/4",
+       "without": "4/4",
+       "cost": "10 to 170% more time"
+      },
+      {
+       "tasks": "TB2, 6 harder tasks",
+       "n": "1 per arm",
+       "with": "4/6",
+       "without": "3/6",
+       "fixed": [
+        "feal-linear-cryptanalysis"
+       ],
+       "missed": [
+        "dna-assembly",
+        "extract-moves-from-video"
+       ]
+      }
+     ],
+     "status": "in use; never measured apart from the reviewer"
+    },
+    {
+     "date": "2026-12-09",
+     "commit": "96e90f7",
+     "what": "the mark counts only as the last line by itself, after a check round that ran something",
+     "model": "claude-haiku-5-5",
+     "predicted": null,
+     "prediction_note": "none recorded; written after a reply saying 'I am not replying TASK COMPLETE' was counted as confirmed",
+     "observed": [
+      {
+       "tasks": "TB2, 60 trials since",
+       "n": 1,
+       "note": "no confirmation of that form seen again"
+      }
+     ],
+     "status": "in use"
+    },
+    {
+     "date": "2026-12-09",
+     "commit": "9e701d7",
+     "what": "reviewer v1: after the model's own check, a second model call with a fresh context reads the task and the record and returns up to 5 gaps, which go back as work (at most 2 reviews)",
+     "model": "claude-sonnet-5-5",
+     "predicted": [
+      "adaptive-rejection-sampler",
+      "model-extraction-relu-logits",
+      "mteb-retrieve",
+      "sam-cell-seg"
+     ],
+     "prediction_note": "the four self-confirmed failures the reviewer was designed around, named before the rerun; a pass on them is weak evidence",
+     "fixed": [
+      "adaptive-rejection-sampler",
+      "model-extraction-relu-logits"
+     ],
+     "missed": [
+      "mteb-retrieve",
+      "sam-cell-seg"
+     ],
+     "observed": [
+      {
+       "tasks": "those 4 plus 4 that had passed",
+       "n": 1,
+       "passed": 6,
+       "total": 8,
+       "note": "the 4 passing tasks still passed; 7 to 10 gaps raised on every task, correct ones included; list-price cost 6.74 against 4.30"
+      }
+     ],
+     "status": "replaced by v2"
+    },
+    {
+     "date": "2026-12-10",
+     "commit": "ba3ef8b",
+     "what": "reviewer v2: reports only what it can quote (4 kinds, at most 3 gaps), sees its earlier points",
+     "model": "claude-sonnet-5-5",
+     "predicted": [
+      "fewer gaps on tasks that are already correct"
+     ],
+     "prediction_note": "stated before the run; no task-level prediction",
+     "observed": [
+      {
+       "tasks": "TB2 evolve slice B, first 19 tasks",
+       "n": 1,
+       "note": "0 gaps on 11 of 19 trials; 15 of 19 passed"
+      }
+     ],
+     "status": "in use; never measured apart from the check"
+    },
+    {
+     "date": "2026-12-10",
+     "commit": "65cd301",
+     "what": "check and review made independent switches (bare, check, review, check+review) so each can be measured",
+     "model": null,
+     "predicted": null,
+     "prediction_note": "no behaviour change in the default arm; enables ablation-2026-12-10",
+     "status": "instrument"
+    }
+   ]
+  },
+  {
+   "id": "P2",
+   "name": "one command holds the turn for most of the task's time, or is killed at its timeout and loses its work",
+   "opened": "2026-12-09",
+   "evidence": "TB2, Haiku: a single call blocked 900 s of a 30-minute task in two trials; nine commands cut at 120 s in one trial.",
+   "attempts": [
+    {
+     "date": "2026-12-09",
+     "commit": "96e90f7",
+     "what": "every command starts detached with its output in a log; the call waits up to its timeout (at most 300 s, at most a quarter of the time left) and then hands back what was written and how to follow or stop it",
+     "model": "claude-haiku-5-5 then claude-sonnet-5-5",
+     "predicted": null,
+     "prediction_note": "none recorded before the run",
+     "observed": [
+      {
+       "tasks": "TB2 evolve slice A (30 tasks), Sonnet",
+       "n": 1,
+       "note": "used in 4 tasks (19 times): compile-compcert, fix-ocaml-gc and query-optimize passed, caffe-cifar-10 ran out of time"
+      }
+     ],
+     "status": "in use"
+    }
+   ]
+  },
+  {
+   "id": "P3",
+   "name": "the benchmark kills an agent that runs past the task's time, and the run is not graded on what it had",
+   "opened": "2026-12-09",
+   "evidence": "extract-moves-from-video, Haiku: told its time was used up, the model kept working; AgentTimeoutError at 1800 s.",
+   "attempts": [
+    {
+     "date": "2026-12-09",
+     "commit": "7c19224",
+     "what": "each turn is stopped at 98% of the task's time",
+     "model": "claude-haiku-5-5",
+     "predicted": [
+      "extract-moves-from-video ends by itself"
+     ],
+     "prediction_note": "stated with the change",
+     "observed": [
+      {
+       "tasks": "TB2, 60 trials since, Sonnet",
+       "n": 1,
+       "note": "no AgentTimeoutError; install-windows-3-11 ran 3356 s of 3600 and ended by itself"
+      }
+     ],
+     "status": "in use"
+    }
+   ]
+  },
+  {
+   "id": "P4",
+   "name": "the time signal contradicts itself and there is no clock",
+   "opened": "2026-12-10",
+   "evidence": "Found by an independent reader running the code: the wrap-up note was a fixed ten minutes, so a 15-minute task was told to finish from its fourth minute while the prompt said to use the time. No elapsed time was shown before that.",
+   "attempts": [
+    {
+     "date": "2026-12-10",
+     "commit": "65cd301",
+     "what": "wrap-up note in the last 15% of the working time (at most ten minutes); every command result carries a clock (used of total)",
+     "model": null,
+     "predicted": [
+      "on tasks of 15 minutes or less, runs that stopped early use more of their time; direction of the pass rate unknown"
+     ],
+     "prediction_note": "written before any run with it; it is in all four arms of ablation-2026-12-10, so that run cannot isolate it",
+     "status": "in use; unmeasured"
+    }
+   ]
+  },
+  {
+   "id": "P5",
+   "name": "the deliverable is correct by the agent's own test and violates the interface the hidden test uses",
+   "opened": "2026-12-09",
+   "evidence": "sam-cell-seg: positional arguments where the test passes named ones. configure-git-webserver (Sonnet, 1 trial): tested locally, the account the test logs in with did not work. mteb-retrieve: a plausible wrong reading of how the model is called.",
+   "attempts": [
+    {
+     "date": "2026-12-10",
+     "commit": "ba3ef8b",
+     "what": "system prompt: make an open interface work under every reasonable reading; reviewer reports an ambiguous interface as a gap",
+     "model": "claude-sonnet-5-5",
+     "predicted": [
+      "sam-cell-seg"
+     ],
+     "prediction_note": "stated with the change; not yet rerun",
+     "observed": [
+      {
+       "tasks": "configure-git-webserver",
+       "n": 1,
+       "note": "passed, with one gap raised; one trial"
+      }
+     ],
+     "status": "in use; unmeasured"
+    }
+   ]
+  },
+  {
+   "id": "P6",
+   "name": "the machine, not the agent: Rosetta cannot run a program inside the test's bare chroot",
+   "opened": "2026-12-09",
+   "evidence": "path-tracing: the agent's program matched at 0.99999; the verifier's own step died with 'rosetta error: Unable to open /proc/self/exe'.",
+   "attempts": [],
+   "note": "no harness change; such tasks are listed in split.json and left out of comparisons"
+  },
+  {
+   "id": "P7",
+   "name": "the run's token count was the last model call's",
+   "opened": "2026-12-10",
+   "evidence": "Found by an independent reader: Harbor was handed session._usage.",
+   "attempts": [
+    {
+     "date": "2026-12-10",
+     "commit": "65cd301",
+     "what": "the whole run's totals are reported",
+     "model": null,
+     "predicted": null,
+     "prediction_note": "reporting only",
+     "status": "in use"
+    }
+   ]
+  }
+ ]
+}

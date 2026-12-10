@@ -117,3 +117,15 @@ def test_verify_recomputes_the_stored_verdict(tmp_path):
         "verdict": "REJECT: kill gate(s) failed: G1", "judge_kappa": None,
         "arms": {n: {"per_query": [q.__dict__ for q in a.per_query]} for n, a in arms.items()}}))
     assert p.verify(path) == "REJECT: kill gate(s) failed: G1"
+
+
+def test_the_retired_lock_refuses_to_learn_or_run_and_says_why(capsys):
+    """Retired unrun on 2026-12-10: the lock stays registered and its
+    self-test still works, but no trial may be started under it."""
+    from terminal_bench.probe import main
+    assert G.retired() and "retired unrun" in G.retired()
+    for cmd in ("learn", "run"):
+        with pytest.raises(SystemExit) as stop:
+            main([cmd, "--config", "kaos.yaml", "--library", "lib.db"])
+        assert "retired unrun on 2026-12-10" in str(stop.value)
+    assert main(["falsify"]) == 0                    # the record is still checkable

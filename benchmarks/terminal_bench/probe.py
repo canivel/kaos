@@ -228,6 +228,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "verify":
         print(probe.verify(a.results))
         return 0
+    if a.cmd in ("learn", "run") and G.retired():
+        raise SystemExit(f"this probe's lock is {G.retired()}")
     if a.cmd == "learn":
         ds = probe.lock["datasets"]
         if Path(a.library + ".manifest.json").exists():

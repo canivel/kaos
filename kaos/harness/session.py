@@ -296,7 +296,7 @@ def tool_kind(name: str, args: dict | None = None) -> str:
     if name.startswith("mcp__"):
         # One "always allow" covers one connector, not all of them.
         return "connector:" + name[5:].partition("__")[0]
-    if name == "task":
+    if name in ("task", "report_problem"):
         return "think"
     from kaos.harness.tools import tool_kind as workspace_kind
     return workspace_kind(name, args)
@@ -380,6 +380,12 @@ class NativeBackend(Backend):
             # must not hold up the person's first message.
             self._connecting = asyncio.create_task(self._connect(session))
             await self._connectors_settled(self.CONNECT_WAIT_START)
+        if self._tools_override is None and getattr(session, "unattended", False):
+            from kaos.harness import reports
+            self.tools.register(reports.tool_definition(
+                session._journal, scope=str(getattr(session, "scope", "") or ""),
+                on_report=lambda d: session._emit(Event("info_note", {
+                    "text": f"The agent reported a problem: {d['summary']}"}))))
         if self._tools_override is None and session.skills and self.depth == 0:
             self.tools.register(self._task_tool())
             self._lsp = self._attach_lsp()
@@ -898,7 +904,16 @@ class Session:
         hooks=None,
         remote: bool = False,
         budget: dict | None = None,
+        unattended: bool = False,
+        config: dict | None = None,
     ):
+        # Nobody is watching this run (background credit, a team worker): the
+        # agent gets ``report_problem`` to say what is wrong with its task or
+        # surroundings (kaos.harness.reports). Never set for a benchmark arm.
+        self.unattended = unattended
+        # kaos.yaml as the caller loaded it; read for ``harness.verify`` when
+        # the model is told how work is checked (``_project_facts``).
+        self.config = config
         # Ceilings a person set (kaos.harness.budget.from_config). None means
         # none: benchmark arms and background runs pass nothing. A session
         # created by another one (sub-agent, team worker) shares its ledger.
@@ -955,6 +970,7 @@ class Session:
         self.applied_skills: list[int] = []
         self.skill_cards: list[dict] = []
         self._skills_checked = False
+        self._facts_given = False
         self.transcript: list[dict] = []
         self.turn_snapshots: list[str] = []
         self.start_snapshot: str | None = None
@@ -1173,6 +1189,11 @@ class Session:
         sent = text
         if self._memory_pending and not internal:
             self._attach_memory(text)
+        if self.remote and not internal and not self._facts_given and not self._resumed:
+            self._facts_given = True
+            facts = self._project_facts()
+            if facts:
+                self.preface = f"{facts}\n\n{self.preface}" if self.preface else facts
         if self.learning and self.skills and not internal and not self._skills_checked \
                 and not self._resumed:
             self._attach_skills(text)
@@ -1240,6 +1261,43 @@ class Session:
 
     async def cancel(self) -> None:
         await self.backend.cancel()
+
+    def _project_facts(self) -> str:
+        """What done means here and the real limits, as plain facts with the
+        first prompt of a conversation a person is in. KAOS settled a check
+        command and showed it to the person, never to the model, and the step
+        limit was hidden (second pass, 2026-12-10): a model cannot plan around
+        a limit it cannot see, and the completion criterion is the one thing
+        every source agrees it should be given. Facts only, no method."""
+        lines: list[str] = []
+        try:
+            from kaos.harness import autopilot
+            cmd = autopilot.known_verify(self.afs, self.scope, self.config)
+        except Exception:  # noqa: BLE001 — a fact is an extra, never a blocker
+            cmd = None
+        if cmd:
+            lines.append(f"Done here means this passes: `{' '.join(str(cmd).split())[:300]}`"
+                         + (". KAOS runs it when the conversation ends."
+                            if self.learning else "."))
+        steps = getattr(self.backend, "max_iterations", None)
+        if isinstance(self.backend, NativeBackend) and steps:
+            lines.append(f"One turn can take up to {int(steps)} tool steps; the person can "
+                         f"ask you to continue after that.")
+        try:
+            if self.ledger is not None and self.ledger.limited:
+                for where, kind, used, limit in self.ledger.lines():
+                    left = _budget.fmt_amount(kind, max(0.0, limit - used))
+                    lines.append(
+                        f"Budget: {left} of {_budget.fmt_amount(kind, limit)}"
+                        f"{' tokens' if kind == 'tokens' else ''} left "
+                        f"{'in this conversation' if where == 'conversation' else 'today'}. "
+                        f"It is a ceiling the person set, not a target.")
+        except Exception:  # noqa: BLE001
+            pass
+        if not lines:
+            return ""
+        self._journal("project_facts", {"lines": lines})
+        return "<kaos_project>\n" + "\n".join(lines) + "\n</kaos_project>"
 
     def _attach_memory(self, task: str) -> None:
         """Hand the first prompt the lessons and facts that fit it."""

@@ -1,5 +1,24 @@
 # Terminal-Bench probe — does KAOS's learned library help the harness?
 
+> **Retired unrun on 2026-12-10.** No binding trial was executed and no result
+> exists. `learn` and `run` refuse this lock; `falsify` and `verify` still work.
+> Running the code showed the design would not measure its claim:
+>
+> 1. The lock caps the rendered library at 6,000 characters. A library learned
+>    on 89 development tasks holds far more, so `FULL` would have been handed
+>    the newest ~49 of ~267 lessons (from 17 tasks), cut mid-line, while all of
+>    them were recorded as applied.
+> 2. The learn pass writes its lessons before a trial is graded, so lessons
+>    from failed trials enter the library as-is.
+> 3. The benchmark agent changed after registration (completion check,
+>    reviewer, time handling) and none of that had been measured.
+>
+> Twelve held-out tasks were started once with Haiku on 2026-12-08 (ten were
+> scored) to find harness faults; a new lock has to name them as seen
+> ([`dev/split.json`](dev/split.json)). A new probe gets a new lock and
+> a new hash after the development comparisons in [`dev/`](dev/README.md);
+> this lock is never edited.
+
 Pre-registered and hash-locked (`ISA.lock.json`, sha256 in `gates.py`).
 Editing the lock after registration makes the harness refuse to run.
 
@@ -59,7 +78,7 @@ published and audited end to end.
 | Agent adapter | working; scored 1.0 on a local smoke task through Harbor + Docker in all three arms (`off`, `learn`, `frozen`) |
 | Falsification self-test | passes: `REJECT: kill gate(s) failed: G1` |
 | Development library | **not built** |
-| Binding run | **not run** — no verdict exists yet |
+| Binding run | **never run** — the lock was retired on 2026-12-10 (see the top of this page) |
 
 No Terminal-Bench score is claimed anywhere until step 3 has run and its
 verdict is logged. REJECT and VOID are publishable outcomes.

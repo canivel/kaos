@@ -54,6 +54,12 @@ class ModelConfig:
     api_key_env: str = ""  # env var name for API key (e.g. "OPENAI_API_KEY")
     timeout: float = 300.0  # per-call WALL timeout seconds (hard kill)
     idle_timeout: float = 60.0  # streaming providers: no-new-output stall threshold
+    # The most a reply may be, in tokens. 0 keeps the built-in 4,096, which is
+    # small for models that think before they answer: a reply cut there ends
+    # the work early. Set it per model in kaos.yaml (``max_output_tokens``) to
+    # what the provider allows; a value above the provider's own cap is an
+    # error at the provider, which is why the default is not raised blindly.
+    max_output_tokens: int = 0
 
 
 def _plugin_providers() -> dict:
@@ -212,6 +218,7 @@ class GEPARouter:
                 api_key_env=mcfg.get("api_key_env", ""),
                 timeout=float(mcfg.get("timeout", 300.0)),
                 idle_timeout=float(mcfg.get("idle_timeout", 60.0)),
+                max_output_tokens=int(mcfg.get("max_output_tokens", 0) or 0),
             )
 
         router_cfg = config.get("router", {})
@@ -296,6 +303,12 @@ class GEPARouter:
         client = self.clients[model_name]
         return await self._call_model(client, model_name, messages, tools, config,
                                       on_delta=on_delta)
+
+    def _reply_limit(self, name: str, config: dict) -> int:
+        """Tokens one reply may be: the call's own setting, else the model's
+        ``max_output_tokens`` from kaos.yaml, else 4,096."""
+        cfg = self.models.get(name)
+        return int(config.get("max_tokens") or (cfg.max_output_tokens if cfg else 0) or 4096)
 
     @staticmethod
     async def _chat(client, on_delta, wall: float, **kw):
@@ -422,7 +435,7 @@ class GEPARouter:
                         model=actual_model,
                         messages=messages,
                         temperature=config.get("temperature", 0.1),
-                        max_tokens=config.get("max_tokens", 4096),
+                        max_tokens=self._reply_limit(cand, config),
                         tools=tools or None,
                         tool_choice="auto" if tools else None,
                     )
@@ -542,7 +555,7 @@ class GEPARouter:
                     model=cfg.model_id if cfg and cfg.model_id else first,
                     messages=messages,
                     temperature=config.get("temperature", 0.1),
-                    max_tokens=config.get("max_tokens", 4096),
+                    max_tokens=self._reply_limit(first, config),
                     tools=tools or None, tool_choice="auto" if tools else None)
             except (ProposerStalled, TimeoutError):
                 raise

@@ -482,6 +482,7 @@ async def measure_credit(
         try:
             session = Session(afs, wt, backend_factory(), name=f"credit-{label}",
                               permissions=Permissions("auto"), learning=False,
+                              unattended=True,      # may report a broken environment
                               metadata={"credit_for": entry_id, "arm": label})
             session.scope = scope
             await session.start()

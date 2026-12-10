@@ -199,7 +199,7 @@ class ChatApp(App[dict]):
                                on_event=self._on_event, session_id=resume,
                                connectors=_connectors.active(workspace.root),
                                hooks=_hooks.load(self.config), remote=True,
-                               budget=budget)
+                               budget=budget, config=self.config)
         if hasattr(backend, "plan"):
             backend.plan = mode == "plan"
         self.cmds = _commands.Commands(

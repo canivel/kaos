@@ -352,7 +352,8 @@ class Desk:
         session = Session(self.afs, ws, self._backend(agent, resume_token),
                           learning=prefs["learning"] != "off", session_id=resume,
                           connectors=connectors.active(ws.root),
-                          hooks=_hooks.load(self.config), remote=True, budget=ceilings)
+                          hooks=_hooks.load(self.config), remote=True, budget=ceilings,
+                          config=self.config)
         conv = Conversation(self, session, agent, str(ws.root))
         session.on_event = conv.on_event
         session.permissions = Permissions(prefs["mode"], ask=conv.ask)

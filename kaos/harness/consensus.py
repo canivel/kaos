@@ -232,6 +232,7 @@ class ConsensusBuilder:
         session = Session(
             self.afs, wt, self._factory(cand.agent), name=f"consensus-{cand.label}",
             permissions=Permissions("auto"), on_event=self._sink(cand.label),
+            unattended=True,              # a worker: may report what is wrong around it
             metadata={"consensus_run": run_id, "label": cand.label})
         session.scope = self.workspace.scope      # learn/record against the real repo
         try:

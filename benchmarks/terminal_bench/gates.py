@@ -27,6 +27,30 @@ KNOWN_LOCK_SHA256 = {
 }
 
 
+# Locks withdrawn before their binding run. A retired lock is kept (it stays
+# tamper-evident and its falsification self-test still runs) but `learn` and
+# `run` refuse it. A new idea is a new lock and a new hash; this one is never
+# edited.
+RETIRED = {
+    "98cf116f376977702a64b2d1d77b89173b8535287b357892400496f455f03368": (
+        "retired unrun on 2026-12-10. Running the code showed the design would not "
+        "measure its claim: (1) the lock caps the rendered library at 6,000 characters, "
+        "so a library learned on 89 development tasks reaches FULL as its newest ~49 of "
+        "~267 lessons (17 tasks), cut mid-line, while all are recorded as applied; "
+        "(2) the learn pass writes lessons before a trial is graded, so lessons from "
+        "failed trials enter as-is; (3) the benchmark agent changed after registration "
+        "(completion check, reviewer, time handling) and none of it was measured. No "
+        "binding trial was executed and no result exists. Twelve held-out tasks were "
+        "started once with Haiku on 2026-12-08 (ten were scored) to find harness faults; "
+        "a new lock must name them as seen (dev/split.json)."),
+}
+
+
+def retired() -> str | None:
+    """Why this lock may not be run any more, or None."""
+    return RETIRED.get(load_lock_sha())
+
+
 def load() -> dict:
     return load_lock(LOCK_PATH, KNOWN_LOCK_SHA256)
 

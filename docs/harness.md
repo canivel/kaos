@@ -648,12 +648,31 @@ Learning runs by itself (`kaos/harness/autopilot.py`). When a session ends:
    asked for at most three durable lessons plus any repository facts worth
    keeping. They go into use from the next session.
 3. **Keep or revert.** The dream cycle runs; failures seen in two or more
-   sessions become entries; lessons the evidence argues against are retired
-   (poor pass record once used six times, or measured to hurt).
-4. **In the background**, one unmeasured lesson a day is replayed on its own
-   task with and without it, inside the sandbox, and the difference recorded.
-   This uses your agent subscription; set `harness.auto.credit_per_day: 0` to
-   switch it off. It never runs on a machine without a working sandbox.
+   sessions become entries; lessons the evidence argues against are retired.
+   Two things count as evidence, and neither is hasty:
+   - **measured to hurt**: negative credit after three with-and-without
+     replays. One pair on pass or fail is mostly noise.
+   - **a poor pass record**, but only when the conversations that were handed
+     the lesson pass clearly less often (25 points) than this project's other
+     conversations, of which there must be at least six. A lesson is handed to
+     every conversation that matches it, so a run of failures about something
+     else says nothing about the lesson.
+4. **In the background**, one lesson a day is replayed on its own task with
+   and without it, inside the sandbox, and the difference recorded; a lesson
+   is measured again until it has three runs. Both runs are handed the memory
+   the task would really get, except everything else the replayed conversation
+   itself taught: that would hand them the account of the fix. Each run's tool
+   calls, tokens and model are recorded with the outcome. This uses your agent
+   subscription; set `harness.auto.credit_per_day: 0` to switch it off. It
+   never runs on a machine without a working sandbox.
+
+A lesson that was rejected or deleted is not learned again under the same
+words (case and punctuation ignored); you can reinstate the entry itself.
+
+**The order is the reverse of the paper's.** MemRSI keeps a revision only
+after it was shown to help. In `auto` mode KAOS puts a new lesson into use at
+once and tests it afterwards; `review` mode holds it until you accept it.
+Whether lessons improve results at all has not been measured here.
 
 Every step is a logged operation with a reason, shown in the app's Learning
 tab and in `kaos lessons`, and any of it can be overruled.
@@ -714,6 +733,19 @@ The conversation shows what was chosen ("4 of 23 lessons chosen for this
 task") and roughly how many tokens it cost. Only lessons that were handed over
 are credited or blamed for the result. A credit replay always includes the
 lesson it is measuring.
+
+### What a conversation is told about the project
+
+With your first message the agent also gets a few plain facts
+(`<kaos_project>`), and no method:
+
+- **what done means**: the project's check command, when one is known
+  (`harness.verify`, the one you confirmed, or the last one you ran);
+- **the real limits**: how many tool steps one turn can take, and what is
+  left of a budget you set, described as a ceiling and not a target.
+
+Only conversations you are in get this block. Benchmark arms, background
+replays, reviewers and workers are handed what they were handed before.
 
 The limits (6, 2, 12, 4) are judgement calls. Matching is by words, not
 meaning: KAOS uses no embeddings. Whether choosing beats sending everything
@@ -777,7 +809,7 @@ harness:
 | Validated operations (ADD / UPDATE / DELETE / NOOP) | a deterministic executor; rejected operations are logged too |
 | Provenance for every entry | each entry cites the session and journal events that produced it |
 | Replay without one operation | `MemoryBank.replay(without_entry=...)` rebuilds the counterfactual bank |
-| Keep a revision only if a fixed evaluation improves | pending → accepted; leave-one-out credit; hash-locked probes |
+| Keep a revision only if a fixed evaluation improves | `review` mode holds a lesson until accepted; `auto` mode applies it first and tests it afterwards (three leave-one-out replays); hash-locked probes for mechanisms |
 | A frozen read path | the loop cannot edit how memory is rendered or how sessions are scored |
 
 MemRSI's trained memory manager (SFT + GRPO) is deliberately left out: KAOS
@@ -1000,11 +1032,22 @@ in `session/new` are not used yet; add them with `kaos connectors`.
 
 `kaos.harness.harbor_agent:KaosAgent` runs the KAOS loop as a
 [Harbor](https://www.tbench.ai/run) agent with its tools executing inside the
-task container. The pre-registered Terminal-Bench probe lives in
-[`benchmarks/terminal_bench/`](../benchmarks/terminal_bench/README.md).
+task container.
 
-No Terminal-Bench score has been measured yet. The adapter is verified on a
-local smoke task; the binding run has not been executed.
+No Terminal-Bench score is claimed. The probe registered in
+[`benchmarks/terminal_bench/`](../benchmarks/terminal_bench/README.md) was
+**retired unrun on 2026-12-10**: running the code showed it would not have
+measured its claim (the page says why). A new probe gets a new lock.
+
+The agent is developed on the development set only, under the rules in
+[`benchmarks/terminal_bench/dev/`](../benchmarks/terminal_bench/dev/README.md):
+evolve and held-out tasks kept apart, every change recorded with what it was
+predicted to fix and what it fixed, and each comparison registered before it
+runs. When a trial's model stops, two independent switches decide what
+happens: `completion_check` (the model is sent back to verify every
+requirement) and `review` (a second reader with a fresh context reads the task
+and the record). Neither has been shown to help yet; the registered comparison
+of the four combinations is what decides the default.
 
 ## Python
 
@@ -1085,7 +1128,9 @@ What is different there:
 
 ## What is not built yet
 
-- a Terminal-Bench score, and the probe that would justify claiming learning helps
+- a Terminal-Bench score, and a probe that would justify claiming learning helps
+  (the first one was retired unrun; see Benchmarks)
+- any measurement of whether memory changes results for a frontier model
 - a probe for consensus against the best single agent at equal usage
 - a probe for whether showing library skills to a session helps
 - signed installers: the .dmg and the Linux executable are built and checked on

@@ -85,13 +85,14 @@ kaos/harness/                → Coding harness (see docs/harness.md, docs/roadm
   connector_catalog.py       → ready-made connectors; import from Claude Code / Claude Desktop / Cursor (mcpServers block only)
   mcp_bridge.py              → stdlib MCP relay copied into a benchmark task environment (never imported by KAOS)
   consensus.py               → second opinion / race / converge (tests first, blind judge second)
-  harbor_agent.py            → KAOS as a Harbor agent (Terminal-Bench)
+  harbor_agent.py            → KAOS as a Harbor agent (Terminal-Bench): completion_check and review are independent switches
+  reports.py                 → `report_problem`: an unattended run says what is wrong with its task or surroundings; data only
 kaos/cli/tui.py              → full-screen chat client for `kaos chat` (Textual)
 kaos/ui/desk.py              → desktop app backend (conversations over HTTP + SSE, token-guarded)
 kaos/ui/static/desk.html     → desktop app page (textContent only)
 kaos/desktop.py              → `kaos app`: native window via pywebview, browser fallback
 kaos/cli/harness.py          → kaos up / chat / consensus / lessons / sessions / studio / acp
-benchmarks/terminal_bench/   → pre-registered Terminal-Bench probe (binding run NOT yet executed)
+benchmarks/terminal_bench/   → Terminal-Bench probe, RETIRED UNRUN 2026-12-10 (`learn`/`run` refuse; reasons in its README); `dev/` holds the development rules, the evolve/held-out split, the improvement record and registered comparisons
 benchmarks/team_memory/      → pre-registered team-memory probe: TEAM vs PERSONAL, two members through git (binding run NOT yet executed)
 ```
 
@@ -115,6 +116,13 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 - What a conversation is handed is decided by `learning.select_memory` (limits fixed in code) and rendered by `MemoryBank.render`. Benchmark arms (`skills=False`) bypass selection and get the whole bank; do not change that without a new lock.
 - A procedure (bank kind `procedure`) is only stored from a session whose outcome is `pass`, and reaches sessions only as a project-scoped skill (`harness-procedure` tag), never through the memory block.
 - Only `autopilot.cycle` adopts or retires bank entries automatically, and only in `auto` mode; `plasticity.dream_proposals` itself never does.
+- When the evidence may retire a lesson (user decision 2026-12-10, after an independent reader ran the code): negative credit only after `plasticity.MIN_CREDIT_RUNS` (3) with/without replays; session counts only when the conversations handed the lesson pass at least `RETIRE_MARGIN` (25 points) below the project's other conversations, with at least `RETIRE_MIN_OTHERS` (6) of those. Do not loosen these without a probe: one replay pair is noise, and a lesson is handed to every matching conversation, so unrelated failures used to retire it.
+- A credit replay (`learning.measure_credit(source_session=)`) leaves out of BOTH arms everything else the replayed conversation taught. Do not hand a replay the account of its own fix. Each arm's cost and model are journaled (`credit_measurement`), and each use of memory with its model and cost (`memory_outcome`): recorded, not acted on. Nothing may retire or rank on cost or model until a probe says how.
+- The bank refuses a lesson or procedure whose text (case and punctuation ignored) was rejected or deleted before; a person reinstates the entry itself. `MemoryBank.apply(_trusted=True)` is for replaying the op log only.
+- `Session._project_facts` (the `<kaos_project>` block: the check command, the step limit, what is left of a budget) goes only to a `Session(remote=True)`, with the first prompt, as facts with no method. Benchmark arms, credit replays, consensus and team workers are handed what they were handed before. The check command there comes from `autopilot.known_verify`, never from agent output.
+- `report_problem` (`kaos/harness/reports.py`) is registered only for a `Session(unattended=True)` (background credit, consensus and team workers) and by the benchmark agent. A report is agent-authored text: cut, journaled (`problem_report`), shown as data. It changes no setting, permission or budget and never stops a run. A probe arm built on `Session` must not set `unattended` without a new lock.
+- The benchmark agent is developed under `benchmarks/terminal_bench/dev/README.md`: held-out tasks give scores only (never read their trajectories), every change goes into `improvement_record.json` with its prediction written before the run that tests it, and a comparison is registered by committing its file before the first trial. `completion_check` and `review` have not been shown to help; do not describe them as improvements until the registered comparison says so.
+- A model's reply limit is `max_output_tokens` in its kaos.yaml entry (default 4,096 for API providers). Do not raise the default blindly: a value above a provider's cap is an error there.
 - A CLI used as a *model* (the `claude_code` provider) must run with no tools of its own (`--tools ""`, `--strict-mcp-config`); otherwise it acts outside KAOS's permissions, journal and sandbox.
 - The same holds for `codex_cli` and `gemini_cli` (`kaos/router/cli_models.py`). Codex: `--sandbox read-only`, `--ignore-user-config`, `--ignore-rules`, `--ephemeral`, every listed tool feature `--disable`d, and its own model catalog handed back with the tool switches off (`model_catalog_json`), which leaves no tools in the request. Gemini: a deny-all `--policy` file, `--extensions none`, `plan` mode, `GEMINI_SYSTEM_MD`. Known gaps, do not hide them: the person's global `~/.codex/AGENTS.md` and `~/.gemini/GEMINI.md` still reach the model (neither CLI has an off switch); a Codex that refuses the catalog override offers `exec`/sub-agent tools again (they fail when called; the attempt is logged); Gemini has no schema flag, so its JSON reply is checked by KAOS, not by the service. Do not copy or point `CODEX_HOME` elsewhere to work around this: that would mean handling the credential.
 - Flags of a vendor CLI are read from its `--help` (and `codex features list`), never assumed: Codex rejects an unknown feature name.
@@ -152,7 +160,7 @@ Six candidates evaluated this v0.9 cycle, zero mechanisms shipped — REJECT/VOI
 - `shell_exec` (the core runner's tool) goes through the workspace sandbox when one exists; `KAOS_SHELL_SANDBOX=none` is the person's opt-out.
 - A benchmark arm (`skills=False`, or its own tools/system prompt) gets no project instruction files and no `task` tool; do not change that without a new lock.
 - Windows (`kaos/harness/hostos.py`): every choice that depends on the operating system goes through a function there, tested by its exact argv, creation flags and kill command (`tests/test_harness_hostos.py`). There is no sandbox on Windows: report `none`, never pretend otherwise, and keep everything that needs a sandbox (background credit) off. Never start a `.cmd` shim or any program with `shell=True` and agent text; use `hostos.resolve_argv`. Keep the PowerShell read-only list short and `_UNSAFE_PS` strict: plan mode depends on them. Do not claim Windows works until the `windows-latest` CI job has run green.
-- No benchmark number is claimed until its hash-locked probe has run and the verdict is logged.
+- No benchmark number is claimed until its hash-locked probe has run and the verdict is logged. The Terminal-Bench lock of 2026-12-07 is retired unrun (`gates.RETIRED`); never edit it, never run it, register a new one.
 
 ## Rules
 - NEVER use litellm — it is banned

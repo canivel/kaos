@@ -400,7 +400,7 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
                               sandbox_agent=sandbox_agent, resume_session_id=resume_token),
         permissions=perms, on_event=None if as_json else printer, learning=learn,
         session_id=resume, connectors=_connectors.active(ws.root),
-        hooks=_hooks.load(config), remote=True, budget=ceilings)
+        hooks=_hooks.load(config), remote=True, budget=ceilings, config=config)
     cards: list[dict] = []
     result = None
     try:

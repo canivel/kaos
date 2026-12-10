@@ -8,6 +8,34 @@ All notable changes to KAOS are documented here.
 (`docs/harness.md`, `docs/roadmap/v3-harness.md`). This supersedes the "do not build a
 coding agent" position of the v0.11 roadmap.
 
+- **A second pass over the design, with independent readers** (2026-12-10). Three sources
+  were read together (Anthropic's "Unhobbling agent harnesses", MemRSI arXiv 2611.36706,
+  Self-Improvement Memory arXiv 2611.18856) by four readers who did not share conclusions;
+  one ran the code. What changed:
+  - **Lessons are judged more carefully.** Negative credit retires a lesson only after
+    three with-and-without replays, and the background job keeps measuring until it has
+    them. A poor pass record retires one only when its conversations pass clearly less
+    often than the project's other conversations. **Fix:** six failed conversations about
+    something else used to retire a lesson. **Fix:** a credit replay handed both runs
+    everything else the replayed conversation had taught, including the line describing
+    its fix. **Fix:** a rejected lesson's exact text was accepted again.
+  - **The model is told what done means and its real limits** in conversations you are in:
+    the project's check command, the step limit, what is left of a budget you set.
+  - **Recorded, not acted on:** each use of memory and each credit measurement with its
+    model, tool calls and tokens.
+  - **Unattended runs can report problems** (`report_problem`): a missing file, a tool
+    that fails silently. Data only.
+  - **`max_output_tokens`** per model in kaos.yaml (API providers default to 4,096).
+  - **Benchmark agent:** a clock on every command result and a wrap-up note sized to the
+    task (**fix:** it was a fixed ten minutes, so a 15-minute task was told to finish from
+    its fourth minute); the completion check and the reviewer are independent switches;
+    the run's whole token count is reported (**fix:** it was the last call's).
+  - **The Terminal-Bench probe is retired unrun.** As locked it would have handed the
+    scored arm a library cut to its newest ~49 of ~267 lessons. Development now follows
+    `benchmarks/terminal_bench/dev/`: evolve and held-out tasks apart, an improvement
+    record with predictions, comparisons registered before they run.
+  - **Honest note in the docs:** KAOS applies a lesson before testing it (the reverse of
+    MemRSI), and nothing yet shows that memory improves results for a frontier model.
 - **Errors right after an edit** (`kaos/harness/lsp.py`). When the KAOS agent writes or edits
   a file, the tool result now lists what a language server found in it: syntax errors, type
   errors, unknown names, as `path:line:col severity message [source]`, errors first, ten
