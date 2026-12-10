@@ -101,9 +101,11 @@
      "prediction_note": "stated before the run; no task-level prediction",
      "observed": [
       {
-       "tasks": "TB2 evolve slice B, first 19 tasks",
+       "tasks": "TB2 evolve slice B (30 tasks), with the check",
        "n": 1,
-       "note": "0 gaps on 11 of 19 trials; 15 of 19 passed"
+       "passed": 25,
+       "total": 30,
+       "note": "no gaps on 18 of 30 trials. Missed: build-pmars (the task says the source must stay in /app; the reviewer raised nothing), gcode-to-text and raman-fitting (gaps raised, still wrong), install-windows-3-11 (out of time), path-tracing-reverse (the machine). List-price cost 37.94 for 30 trials; slice A cost 18.52 with the check alone, on other tasks, so the two are not comparable."
       }
      ],
      "status": "in use; never measured apart from the check"
@@ -207,7 +209,12 @@
       {
        "tasks": "configure-git-webserver",
        "n": 1,
-       "note": "passed, with one gap raised; one trial"
+       "note": "passed, with one gap raised"
+      },
+      {
+       "tasks": "sam-cell-seg",
+       "n": 0,
+       "note": "first retested in ablation-2026-12-10 (the prompt line is in all four arms)"
       }
      ],
      "status": "in use; unmeasured"

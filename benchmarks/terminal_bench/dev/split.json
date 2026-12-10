@@ -107,7 +107,8 @@
   "why": "Run and read on 2026-12-09, before this split existed. They stay in the held-out list and are reported separately; the unseen held-out count is 27."
  },
  "cannot_pass_on_this_machine": {
-  "path-tracing": "the verifier runs the program inside a bare chroot; Rosetta needs /proc there (rosetta error: Unable to open /proc/self/exe)"
+  "path-tracing": "the verifier runs the program inside a bare chroot; Rosetta needs /proc there (rosetta error: Unable to open /proc/self/exe)",
+  "path-tracing-reverse": "same as path-tracing: the verifier runs a binary inside a bare chroot (rosetta error: Unable to open /proc/self/exe), seen 2026-12-10"
  },
  "held_out_of_the_retired_probe_seen": {
   "dataset": "terminal-bench/terminal-bench@4.1.0",

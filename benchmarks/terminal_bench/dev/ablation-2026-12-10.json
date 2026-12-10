@@ -1,0 +1,300 @@
+{
+ "name": "ablation-2026-12-10",
+ "status": "registered before the first trial; this file is not edited afterwards. Results go in ablation-2026-12-10.results.json.",
+ "kind": "development comparison on evolve tasks. Not a benchmark claim and not a binding probe.",
+ "question": "When the model stops, do the completion check and the second-reader review change how many trials pass, each by itself and together, and what do they cost?",
+ "dataset": "terminal-bench/terminal-bench-2",
+ "agent": {
+  "entry": "kaos.harness.harbor_agent:KaosAgent",
+  "code_at": "the commit that adds this file (parent 28f551c)",
+  "same_in_all_arms": [
+   "system prompt",
+   "tools",
+   "clock and wrap-up note (65cd301)",
+   "soft timeout",
+   "hard stop at 98% of the task's time",
+   "report_problem tool",
+   "memory off"
+  ]
+ },
+ "model": {
+  "name": "claude-sonnet-5-5",
+  "provider": "claude_code (the person's Claude sign-in, used as a model with no tools of its own)",
+  "kaos_yaml": {
+   "models": {
+    "claude-sonnet-5-5": {
+     "provider": "claude_code",
+     "model_id": "claude-sonnet-5-5",
+     "max_context": 200000,
+     "timeout": 900,
+     "idle_timeout": 240
+    }
+   },
+   "router": {
+    "fallback_model": "claude-sonnet-5-5",
+    "max_retries": 2
+   }
+  }
+ },
+ "machine": "macOS on Apple silicon, colima (vz) with Rosetta for x86 images, 8 CPUs, 16 GiB, 2 trials at a time",
+ "concurrency": 2,
+ "arms": {
+  "bare": [
+   "--ak",
+   "completion_check=false",
+   "--ak",
+   "review=false"
+  ],
+  "check": [
+   "--ak",
+   "review=false"
+  ],
+  "review": [
+   "--ak",
+   "completion_check=false"
+  ],
+  "check+review": []
+ },
+ "arms_in_words": {
+  "bare": "the run ends when the model ends its turn",
+  "check": "the model is sent back to verify every requirement until it replies with the mark (at most 8 rounds)",
+  "review": "when the model ends its turn a second reader with a fresh context reads the task and the record; gaps go back as work (at most 2 reviews); no self-check",
+  "check+review": "the check, then the review (the default since 9e701d7)"
+ },
+ "rounds": [
+  [
+   "bare",
+   "check",
+   "review",
+   "check+review"
+  ],
+  [
+   "check+review",
+   "review",
+   "check",
+   "bare"
+  ]
+ ],
+ "rounds_note": "one trial per task per arm per round; the second round runs the arms in reverse order so time of day and load do not line up with an arm",
+ "trials": "4 arms x 12 tasks x 2 rounds = 96",
+ "tasks": [
+  "build-pmars",
+  "gcode-to-text",
+  "model-extraction-relu-logits",
+  "mteb-retrieve",
+  "raman-fitting",
+  "sam-cell-seg",
+  "count-dataset-tokens",
+  "db-wal-recovery",
+  "hf-model-inference",
+  "large-scale-text-editing",
+  "make-mips-interpreter",
+  "query-optimize"
+ ],
+ "strata": {
+  "failed_in_sample": [
+   "build-pmars",
+   "gcode-to-text",
+   "model-extraction-relu-logits",
+   "mteb-retrieve",
+   "raman-fitting",
+   "sam-cell-seg"
+  ],
+  "passed_in_sample": [
+   "count-dataset-tokens",
+   "db-wal-recovery",
+   "hf-model-inference",
+   "large-scale-text-editing",
+   "make-mips-interpreter",
+   "query-optimize"
+  ]
+ },
+ "selection": {
+  "rule": "Written down before the last ten sample results were in. Pool: the 60 evolve tasks (split.json), each with one sample run (slice A: check only, 2026-12-09; slice B: check plus reviewer v2, 2026-12-10). Left out: tasks this machine cannot pass (split.json), and tasks whose sample run took more than 1200 s or cost more than 5 dollars at list price. Two strata by the sample run's outcome. Six tasks drawn from each with random.Random(20261210).sample(sorted(stratum), 6).",
+  "left_out": {
+   "cannot_pass_on_this_machine": [
+    "path-tracing",
+    "path-tracing-reverse"
+   ],
+   "over_1200_s_or_5_dollars": [
+    "compile-compcert",
+    "fix-ocaml-gc",
+    "install-windows-3-11",
+    "mcmc-sampling-stan"
+   ]
+  },
+  "failed_stratum": [
+   "adaptive-rejection-sampler",
+   "build-pmars",
+   "caffe-cifar-10",
+   "gcode-to-text",
+   "model-extraction-relu-logits",
+   "mteb-retrieve",
+   "raman-fitting",
+   "sam-cell-seg"
+  ],
+  "passed_stratum_size": 46,
+  "sample_runs": {
+   "build-pmars": {
+    "run": "dev7",
+    "passed": false,
+    "seconds": 70.1,
+    "usd": 0.21
+   },
+   "gcode-to-text": {
+    "run": "dev7",
+    "passed": false,
+    "seconds": 527.2,
+    "usd": 3.34
+   },
+   "model-extraction-relu-logits": {
+    "run": "dev5",
+    "passed": false,
+    "seconds": 67.3,
+    "usd": 0.18
+   },
+   "mteb-retrieve": {
+    "run": "dev5",
+    "passed": false,
+    "seconds": 84.5,
+    "usd": 0.17
+   },
+   "raman-fitting": {
+    "run": "dev7",
+    "passed": false,
+    "seconds": 330.6,
+    "usd": 1.58
+   },
+   "sam-cell-seg": {
+    "run": "dev5",
+    "passed": false,
+    "seconds": 298.7,
+    "usd": 0.64
+   },
+   "count-dataset-tokens": {
+    "run": "dev5",
+    "passed": true,
+    "seconds": 120.4,
+    "usd": 0.73
+   },
+   "db-wal-recovery": {
+    "run": "dev5",
+    "passed": true,
+    "seconds": 28.8,
+    "usd": 0.11
+   },
+   "hf-model-inference": {
+    "run": "dev5",
+    "passed": true,
+    "seconds": 57.7,
+    "usd": 0.11
+   },
+   "large-scale-text-editing": {
+    "run": "dev5",
+    "passed": true,
+    "seconds": 92.9,
+    "usd": 0.15
+   },
+   "make-mips-interpreter": {
+    "run": "dev5",
+    "passed": true,
+    "seconds": 397.8,
+    "usd": 3.57
+   },
+   "query-optimize": {
+    "run": "dev5",
+    "passed": true,
+    "seconds": 410.0,
+    "usd": 0.28
+   }
+  },
+  "bias_to_keep_in_mind": "Half the tasks failed once before, so the share of failing trials is far above the benchmark's. The comparison can show whether a mechanism does anything; it cannot say by how much a full-benchmark score would move."
+ },
+ "factors": {
+  "check": [
+   [
+    "check",
+    "check+review"
+   ],
+   [
+    "bare",
+    "review"
+   ]
+  ],
+  "review": [
+   [
+    "review",
+    "check+review"
+   ],
+   [
+    "bare",
+    "check"
+   ]
+  ]
+ },
+ "measures": [
+  "passed (verifier reward 1.0)",
+  "seconds",
+  "tool calls",
+  "tokens (whole run)",
+  "list-price equivalent from the journal",
+  "checks, reviews, gaps",
+  "problems the agent reported"
+ ],
+ "trial_rules": [
+  "Every trial stays in the table. A trial that fails for an infrastructure reason counts as a failure and is listed.",
+  "A trial in which the model provider refused or failed before the agent could work (a limit, an outage) is void: it is listed, and that task and round are left out of the comparison for all four arms.",
+  "A cell (one arm in one round) that did not run to its end because the machine slept or the run was stopped is rerun whole, once, and that is recorded.",
+  "No arm, task, threshold or rule is changed after the first trial."
+ ],
+ "decision_rule": {
+  "per_factor": {
+   "supported": "at least 5 more passing trials with the mechanism than without (of 48 against 48), and no more than 1 fewer in the passed stratum: it stays on, or is turned on, by default",
+   "no_evidence": "at most 1 more passing trial with it: if it also raises median seconds or list-price cost by 20% or more it is turned off by default (the switch stays)",
+   "undecided": "2 to 4 more: no default changes on this run; a second block of the same size decides, if the person agrees to its cost"
+  },
+  "why_these_numbers": "With about four tasks near a 50% pass rate, the difference between two groups of 48 trials has a standard deviation of roughly 3 trials when nothing differs. Plus 3 would turn up about one time in six by chance; plus 5 is under one in twenty. This run can detect a large effect and cannot detect a small one."
+ },
+ "predictions": {
+  "written": "2026-12-10, before the first trial, by the person who built both mechanisms (so expect optimism)",
+  "passes_of_24_per_arm": {
+   "bare": 12,
+   "check": 14,
+   "review": 15,
+   "check+review": 16
+  },
+  "factor_differences_of_48": {
+   "check": 3,
+   "review": 5
+  },
+  "by_stratum_of_12": {
+   "failed_in_sample": {
+    "bare": 2,
+    "check": 3,
+    "review": 4,
+    "check+review": 5
+   },
+   "passed_in_sample": {
+    "bare": 10,
+    "check": 11,
+    "review": 11,
+    "check+review": 11
+   }
+  },
+  "by_task": {
+   "build-pmars": "fails in nearly every trial in every arm: the source is not left in /app, and the reviewer raised nothing on it in the sample",
+   "gcode-to-text": "0 or 1 of 8: reading the glyphs is beyond the model here; a review cannot fix that",
+   "model-extraction-relu-logits": "the review arms pass more (3 of 4 against 2 of 4): the reviewer sends it back to run the randomised script more than once",
+   "mteb-retrieve": "0 or 1 of 8: the wrong reading leaves no trace a reader of the record can see",
+   "raman-fitting": "1 or 2 of 8",
+   "sam-cell-seg": "4 or 5 of 8, in every arm about the same: the prompt line about open interfaces is in all arms",
+   "count-dataset-tokens": "the arms without the check lose a trial here: in the sample it took 8 check rounds",
+   "others in the passed stratum": "pass in every arm"
+  },
+  "cost": {
+   "check": "about 60% more median seconds than bare on the passed stratum",
+   "review": "about 30% more"
+  },
+  "what_would_change_my_mind": "If review does not reach plus 2, the reviewer is not doing what I think. If bare is within 1 of check+review, neither mechanism earns its cost on this model and both go off by default."
+ }
+}
