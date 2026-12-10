@@ -38,6 +38,7 @@ class ScriptedRouter:
     def __init__(self, replies):
         self.replies, self.seen, self.models = list(replies), [], {}
         self.reviews, self.review_replies = [], []
+        self.tools_seen = []
 
     async def route(self, agent_id, messages, tools, config):
         if messages[0]["content"].startswith("You review another engineer"):
@@ -45,6 +46,7 @@ class ScriptedRouter:
             return reply(self.review_replies.pop(0) if self.review_replies
                          else '{"gaps": []}')
         self.seen.append(json.loads(json.dumps(messages)))
+        self.tools_seen.append(json.loads(json.dumps(tools, default=str)))
         # once the script is used up, the completion check gets its answer
         return self.replies.pop(0) if self.replies else reply("TASK COMPLETE")
 
@@ -92,7 +94,9 @@ async def test_run_task_executes_in_the_environment_and_journals(tmp_path):
                          scratch=str(tmp_path / "scratch-a") if (tmp_path / "scratch-a").mkdir() is None else None)
     assert (work / "hello.txt").read_text() == "Hello, world!\n"
     assert out["tool_calls"] == 2 and out["arm"] == "off" and out["applied"] == 0
-    assert out["usage"]["total_tokens"] == 10
+    # the whole run's tokens, not the last call's (every scripted call reports 10)
+    assert out["usage"]["calls"] >= 3
+    assert out["usage"]["total_tokens"] == 10 * out["usage"]["calls"]
     assert "Hello, world!" in [m for m in router.seen[-1] if m["role"] == "tool"][1]["content"]
     assert "<kaos_memory>" not in json.dumps(router.seen[0])
     row = afs.conn.execute("SELECT learning, metadata FROM harness_sessions").fetchone()
@@ -327,6 +331,19 @@ async def test_shell_results_say_what_to_do_next(tmp_path, monkeypatch):
     # near the end of the budget every result says so; a blocked call explains itself
     late = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path), deadline=time.time() + 300)
     assert "left. Finish what is in progress" in await late.bash("echo hi")
+    # with the working time known, every result carries a clock, and the call
+    # to wrap up comes in the last 15% (at most ten minutes), not from the
+    # first minutes of a short task
+    short = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path),
+                               deadline=time.time() + 600, budget=840)
+    out = await short.bash("echo hi")
+    assert out.endswith("[time: 4 of 14 min used]") and "Finish" not in out
+    ending = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path),
+                                deadline=time.time() + 100, budget=840)
+    assert "[time: 12 of 14 min used. Finish what is in progress" in await ending.bash("echo hi")
+    long = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path),
+                              deadline=time.time() + 700, budget=7200)
+    assert "Finish" not in await long.bash("echo hi")          # ten minutes at most
     over = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path), deadline=time.time() - 1)
     assert "budget is used up" in await over.bash("echo hi")
 
@@ -433,4 +450,76 @@ async def test_a_second_reader_sends_the_agent_back_to_what_was_not_shown(tmp_pa
     assert out["reviews"] == 0 and not off.reviews
     assert H.parse_gaps("no json here") == [] and H.parse_gaps('{"gaps": "all"}') == []
     assert H.parse_gaps('{"gaps": ["a", "", "b", "c", "d", "e", "f"]}') == list("abc")
+    afs.close()
+
+
+async def test_check_and_review_are_separate_switches(tmp_path):
+    """Four arms, so each mechanism can be measured by itself: with no check
+    the reviewer reads the record as soon as the model ends its turn."""
+    from kaos.harness import harbor_agent as H
+    afs = Kaos(str(tmp_path / "trial.db"))
+
+    def script():
+        r = ScriptedRouter([
+            reply("", [("bash", {"command": "echo hi > out.txt"})]),
+            reply("Wrote out.txt."),
+            reply("", [("bash", {"command": "echo 'Hi there' > out.txt"})]),
+            reply("Fixed the wording.")])
+        r.review_replies = ['{"gaps": ["The task says \'Hi there\'; out.txt holds \'hi\'."]}']
+        return r
+    review_only = script()
+    out = await H.run_task(afs, review_only, LocalEnv(tmp_path), "Write 'Hi there' to out.txt",
+                           cwd=str(tmp_path), scratch=str(tmp_path), completion_check=False)
+    assert out["loop"] == "review" and out["checks"] == 0
+    assert out["reviews"] == 2 and out["gaps"] == 1 and out["confirmed"]
+    assert (tmp_path / "out.txt").read_text() == "Hi there\n"
+    said = [m["content"] for m in review_only.seen[-1] if m["role"] == "user"]
+    assert not any(m.startswith("You stopped calling tools") for m in said)   # no self-check
+    assert any(m.startswith("A reviewer who read the task") for m in said)
+
+    bare = script()
+    out = await H.run_task(afs, bare, LocalEnv(tmp_path), "Write 'Hi there' to out.txt",
+                           cwd=str(tmp_path), scratch=str(tmp_path),
+                           completion_check=False, review=False)
+    assert out["loop"] == "bare" and out["checks"] == 0 and out["reviews"] == 0
+    assert len(bare.seen) == 2 and not bare.reviews and not out["confirmed"]
+
+    check_only = ScriptedRouter([reply("done")])
+    out = await H.run_task(afs, check_only, LocalEnv(tmp_path), "x", cwd=str(tmp_path),
+                           scratch=str(tmp_path), review=False)
+    assert out["loop"] == "check" and out["checks"] >= 1 and not check_only.reviews
+    both = ScriptedRouter([reply("done")])
+    out = await H.run_task(afs, both, LocalEnv(tmp_path), "x", cwd=str(tmp_path),
+                           scratch=str(tmp_path))
+    assert out["loop"] == "check+review" and out["reviews"] == 1
+    afs.close()
+
+
+async def test_a_trial_can_report_what_is_wrong_with_its_surroundings(tmp_path):
+    """Nobody watches a trial. What the agent reports is journaled as data and
+    read back into the run's summary; it changes nothing else."""
+    from kaos.harness import harbor_agent as H
+    afs = Kaos(str(tmp_path / "trial.db"))
+    router = ScriptedRouter([
+        reply("", [("report_problem", {"summary": "The task needs /data/train.csv and it "
+                                                  "is not in the container.",
+                                       "kind": "missing_file"})]),
+        reply("", [("report_problem", {"summary": "x"})]),
+        reply("Carried on without it.")])
+    out = await H.run_task(afs, router, LocalEnv(tmp_path), "Train on /data/train.csv",
+                           cwd=str(tmp_path), scratch=str(tmp_path),
+                           completion_check=False, review=False)
+    assert out["problems"] == [{"kind": "missing_file",
+                                "summary": "The task needs /data/train.csv and it is not "
+                                           "in the container."}]
+    results = [m["content"] for m in router.seen[-1] if m["role"] == "tool"]
+    assert "Recorded" in results[0] and "one sentence" in results[1]
+    names = {t["function"]["name"] if "function" in t else t["name"]
+             for t in router.tools_seen[0]}
+    assert "report_problem" in names
+    off = ScriptedRouter([reply("done")])
+    await H.run_task(afs, off, LocalEnv(tmp_path), "x", cwd=str(tmp_path),
+                     scratch=str(tmp_path), completion_check=False, review=False, report=False)
+    assert "report_problem" not in {t["function"]["name"] if "function" in t else t["name"]
+                                    for t in off.tools_seen[0]}
     afs.close()

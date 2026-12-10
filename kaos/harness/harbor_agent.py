@@ -154,6 +154,10 @@ MAX_CHECK_ROUNDS = 8           # completion checks per trial
 MAX_CONTINUES = 20             # fresh stretches of work after a step limit
 MAX_STALLS = 2                 # checks in a row answered without running anything
 RESERVE = 0.06                 # share of the time budget kept back at the end
+# The last stretch of the working time, in which results say to wrap up. It
+# was a fixed ten minutes, which on a 15-minute task began four minutes in and
+# contradicted "use your time" (found by an independent reader, 2026-12-10).
+FINAL_SHARE, FINAL_MIN, FINAL_MAX = 0.15, 60.0, 600.0
 OUTPUT_DIR = "/tmp/kaos-output"   # in the task container: full text of long outputs
 MAX_WAIT = 300                 # seconds one shell call may hold the turn; the command runs on
 
@@ -278,10 +282,12 @@ class EnvironmentTools:
     REPEAT_LIMIT = 3      # the same command with the same result this often gets a note
 
     def __init__(self, environment: Any, cwd: str | None = None,
-                 deadline: float | None = None):
-        # ``deadline``: wall-clock time (time.time()) by which the task's
-        # budget ends; near it, command results say how much is left
+                 deadline: float | None = None, budget: float | None = None):
+        # ``deadline``: wall-clock time (time.time()) by which the working time
+        # ends. ``budget``: that working time in seconds; with it every result
+        # carries a clock (used of total), so the model can pace itself.
         self.deadline = deadline
+        self.budget = budget
         self._jobs = 0
         self._nonce = os.urandom(4).hex()
         self._last: tuple[str, str] | None = None
@@ -306,10 +312,14 @@ class EnvironmentTools:
         if left <= 0:
             return ("\n[time: the task's budget is used up. Make sure the container is in "
                     "a valid final state right now and stop.]")
-        if left <= 600:
+        if not self.budget:                # only the end is known: say so near it
             return (f"\n[time: about {_minutes(left)} left. Finish what is in progress and "
-                    f"leave the container in a valid final state.]")
-        return ""
+                    f"leave the container in a valid final state.]") if left <= FINAL_MAX else ""
+        used = f"{int(max(0.0, self.budget - left) // 60)} of {_minutes(self.budget)} used"
+        if left <= max(FINAL_MIN, min(FINAL_MAX, FINAL_SHARE * self.budget)):
+            return (f"\n[time: {used}. Finish what is in progress and leave the container "
+                    f"in a valid final state.]")
+        return f"\n[time: {used}]"
 
     def _job_script(self, command: str, job: str, wait: int, mark: str) -> str:
         """One shell line that starts ``command`` detached from this call,
@@ -666,7 +676,8 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                    task_name: str = "", mcp_servers: list | None = None,
                    mcp_headers: dict | None = None, skills_dir: str | None = None,
                    time_budget_sec: float | None = None,
-                   completion_check: bool = True, review: bool = True) -> dict:
+                   completion_check: bool = True, review: bool = True,
+                   report: bool = True) -> dict:
     """One benchmark trial. Framework-agnostic so it can be tested without
     Harbor; ``KaosAgent.run`` is a thin wrapper around it."""
     from kaos.harness.session import NativeBackend, Permissions, Session
@@ -687,7 +698,16 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
     # work stops a little before the task's own limit, so the last thing that
     # happens is the agent tidying up and not the harness being cut off
     deadline = t0 + budget * (1 - RESERVE) if budget else None
-    tools = EnvironmentTools(environment, cwd, deadline).registry(afs)
+    tools = EnvironmentTools(environment, cwd, deadline,
+                             budget * (1 - RESERVE) if budget else None).registry(afs)
+    # Nobody watches a trial: the agent can say what is wrong with its task or
+    # surroundings (kaos.harness.reports). Read back into kaos_run.json.
+    holder: dict = {}
+    if report:
+        from kaos.harness import reports
+        tools.register(reports.tool_definition(
+            lambda kind, payload: holder["session"]._journal(kind, payload),
+            scope=bank_scope))
     # What the task itself provides, the same in every arm: its MCP servers
     # (as tools) and its skills (named in the instruction).
     task_connectors = EnvironmentConnectors(environment, mcp_servers or [], mcp_headers)
@@ -705,6 +725,7 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                       metadata={"bench": True, "arm": memory, "task": task_name,
                                 "library_sha256": library_sha})
     session.scope = bank_scope
+    holder["session"] = session
     await session.start()
     if connector_status:
         session._connectors_ready(connector_status)        # journaled with the trial
@@ -743,10 +764,16 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                       f"time for this task. Plan for it: use the time to get it fully right.]")
         result = await ask(first)
         stop, text = result.stop_reason, result.text
-        # The run does not end because the model stopped: it ends when a
-        # completion check finds nothing left to do, when checks stop
-        # producing work, or when the time is used up.
-        while completion_check and not out_of_time():
+        # The run does not end because the model stopped. Two independent
+        # switches decide what happens then (four arms, so each can be measured):
+        #   completion_check  the model is sent back to verify every requirement
+        #                     by running something, until it replies with the mark
+        #   review            a second reader with a fresh context reads the task
+        #                     and the record; what it finds not shown becomes work
+        # It ends when nothing is left to do, when the model has no more to
+        # give, or when the time is used up.
+        reviewed_done = False
+        while (completion_check or review) and not out_of_time():
             if result.stop_reason == "max_turn_requests":
                 continues += 1
                 if continues > MAX_CONTINUES:
@@ -754,45 +781,69 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                 result = await ask(CONTINUE_PROMPT.format(time=time_line()))
                 stop, text = result.stop_reason, result.text or text
                 continue
-            if result.stop_reason != "end_turn" or checks >= MAX_CHECK_ROUNDS:
+            if result.stop_reason != "end_turn":
                 break
-            checks += 1
-            before = session.tool_calls
-            result = await ask(CHECK_PROMPT.format(time=time_line()))
+            if completion_check and not reviewed_done:
+                if checks >= MAX_CHECK_ROUNDS:
+                    break
+                checks += 1
+                before = session.tool_calls
+                result = await ask(CHECK_PROMPT.format(time=time_line()))
+                stop, text = result.stop_reason, result.text or text
+                worked = session.tool_calls - before
+                if not (result.stop_reason == "end_turn" and says_done(result.text)
+                        and (worked or checks > 1)):
+                    stalls = stalls + 1 if worked == 0 else 0
+                    if stalls >= MAX_STALLS:
+                        break              # asked twice, ran nothing: no more to give
+                    continue
+            # the model says it is done: with the mark after a check, or, when
+            # there is no check, by ending its turn
+            reviewed_done = False
+            confirmed = True
+            if not review or reviews >= MAX_REVIEWS or out_of_time():
+                break
+            reviews += 1
+            gaps = await find_gaps(
+                router, afs, session.agent_id, task_statement, backend._config(),
+                timeout=max(30.0, min(240.0, deadline - time.time()))
+                if deadline is not None else 240.0, account=session._add_usage,
+                earlier=gaps_found)
+            session._journal("bench_review", {"round": reviews, "gaps": gaps})
+            if not gaps:
+                break
+            gaps_found.extend(gaps)
+            confirmed = False
+            result = await ask(REVIEW_PROMPT.format(
+                gaps="\n".join(f"{i}. {g}" for i, g in enumerate(gaps, 1)),
+                time=time_line()))
             stop, text = result.stop_reason, result.text or text
-            worked = session.tool_calls - before
-            if (result.stop_reason == "end_turn" and says_done(result.text)
-                    and (worked or checks > 1)):
-                confirmed = True
-                # the model says so; a second reader with a fresh context looks
-                while review and confirmed and reviews < MAX_REVIEWS and not out_of_time():
-                    reviews += 1
-                    gaps = await find_gaps(
-                        router, afs, session.agent_id, task_statement, backend._config(),
-                        timeout=max(30.0, min(240.0, deadline - time.time()))
-                        if deadline is not None else 240.0, account=session._add_usage,
-                        earlier=gaps_found)
-                    session._journal("bench_review", {"round": reviews, "gaps": gaps})
-                    if not gaps:
-                        break
-                    gaps_found.extend(gaps)
-                    result = await ask(REVIEW_PROMPT.format(
-                        gaps="\n".join(f"{i}. {g}" for i, g in enumerate(gaps, 1)),
-                        time=time_line()))
-                    stop, text = result.stop_reason, result.text or text
-                    confirmed = result.stop_reason == "end_turn" and says_done(result.text)
-                if confirmed or result.stop_reason != "end_turn":
-                    break                  # nothing left to do, or stopped for another reason
-                continue                   # the review left work open: check again
-            stalls = stalls + 1 if worked == 0 else 0
-            if stalls >= MAX_STALLS:
-                break                      # asked twice, ran nothing: it has no more to give
+            # settled by the model's account: straight to the next review, not
+            # through another round of self-checking
+            reviewed_done = result.stop_reason == "end_turn" and (
+                says_done(result.text) or not completion_check)
         if memory == "learn":
             proposals = await _learn_into_library(session, bank_db, bank_scope, task_name)
     finally:
         await session.close()
-    usage = session._usage or {}
+    total = session.usage_total
+    usage = {"prompt_tokens": total["input"], "completion_tokens": total["output"],
+             "total_tokens": total["input"] + total["output"], "calls": total["calls"]}
+    if total.get("cost") is not None:
+        usage["cost_usd"] = total["cost"]
+    problems = []
+    try:
+        for (payload,) in afs.conn.execute(
+                "SELECT payload FROM events WHERE agent_id = ? AND event_type = "
+                "'problem_report' ORDER BY event_id", (session.agent_id,)):
+            data = json.loads(payload or "{}")
+            problems.append({"kind": data.get("kind"), "summary": data.get("summary")})
+    except Exception:  # noqa: BLE001 — reading the reports back is a convenience
+        pass
+    loop = ("check+review" if completion_check and review else
+            "check" if completion_check else "review" if review else "bare")
     return {"session_id": session.agent_id, "stop_reason": stop, "reply": text,
+            "loop": loop, "problems": problems,
             "tool_calls": session.tool_calls, "tool_errors": session.tool_errors,
             "arm": memory, "library_sha256": library_sha, "applied": len(applied),
             "proposals": proposals, "task": task_name,
@@ -853,7 +904,7 @@ def _make_agent_class():
                      bank_scope: str = "terminal-bench", max_iterations: int | str = 500,
                      time_budget_sec: float | str | None = None,
                      completion_check: bool | str = True, review: bool | str = True,
-                     **kwargs):
+                     report: bool | str = True, **kwargs):
             super().__init__(logs_dir, model_name, *args, skip_model_parsing=True, **kwargs)
             self._kaos_config = kaos_config
             self._memory = memory
@@ -863,6 +914,7 @@ def _make_agent_class():
             self._time_budget = float(time_budget_sec) if time_budget_sec else None
             self._completion_check = str(completion_check).lower() not in ("false", "0", "no")
             self._review = str(review).lower() not in ("false", "0", "no")
+            self._report = str(report).lower() not in ("false", "0", "no")
 
         @staticmethod
         def name() -> str:
@@ -904,7 +956,8 @@ def _make_agent_class():
                     mcp_headers=self._kaos_mcp_headers(),
                     skills_dir=getattr(self, "skills_dir", None),
                     time_budget_sec=self._time_budget,
-                    completion_check=self._completion_check, review=self._review)
+                    completion_check=self._completion_check, review=self._review,
+                    report=self._report)
             finally:
                 afs.close()
             (Path(self.logs_dir) / "kaos_run.json").write_text(json.dumps(out, indent=2))
@@ -915,7 +968,8 @@ def _make_agent_class():
                                 "kaos": {k: out[k] for k in (
                                     "session_id", "arm", "library_sha256", "applied",
                                     "tool_calls", "tool_errors", "stop_reason",
-                                    "checks", "confirmed", "reviews", "gaps")}}
+                                    "checks", "confirmed", "reviews", "gaps", "loop",
+                                    "problems")}}
 
     return KaosAgent
 
