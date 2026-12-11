@@ -38,7 +38,7 @@ import logging
 import os
 import re
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from kaos._extras import require
@@ -67,6 +67,10 @@ class LLMUsage:
     output_tokens: int = 0
     total_tokens: int = 0
     cost_usd: float | None = None     # what the provider itself reported, if it did
+    # What else the provider said about the call, for the record only: how the
+    # input divides (fresh, written to cache, read from cache), which model
+    # served it, how long it took. Nothing is decided on it.
+    detail: dict | None = None
 
 @dataclass
 class LLMResponse:
@@ -642,9 +646,16 @@ class ClaudeCodeProvider(LLMProvider):
         "/opt/homebrew/bin/claude",
     ]
 
+    MAX_SESSIONS = 16                   # CLI conversations kept for reuse at once
+
     def __init__(self, model_id: str = "", timeout: float = 300.0,
-                 idle_timeout: float = 60.0):
+                 idle_timeout: float = 60.0, reuse_session: bool = False):
         self.model_id = model_id
+        # One CLI conversation per KAOS conversation, continued with what is
+        # new, so the service reads the earlier part from its cache. Off unless
+        # the model's kaos.yaml entry says ``reuse_session: true``.
+        self.reuse_session = bool(reuse_session)
+        self._sessions: list[_CLISession] = []
         self.timeout = timeout              # wall (hard kill)
         self.idle_timeout = idle_timeout    # no new bytes => ProposerStalled
         # Resolve claude executable at init time
@@ -979,8 +990,14 @@ class ClaudeCodeProvider(LLMProvider):
                 "TOOLS\n" + "\n".join(lines))
         return "\n\n".join(p for p in parts if p)
 
+    @classmethod
+    def _turns_text(cls, messages: list[dict]) -> str:
+        return "\n\n".join(cls._turn_parts(messages)
+                           + ["[Continue from here with your next reply.]"])
+
     @staticmethod
-    def _turns_text(messages: list[dict]) -> str:
+    def _turn_parts(messages: list[dict]) -> list[str]:
+        """The conversation as blocks of text, one per message or tool call."""
         parts: list[str] = []
         names: dict[str, str] = {}
         for msg in messages:
@@ -1000,44 +1017,129 @@ class ClaudeCodeProvider(LLMProvider):
                 tid = msg.get("tool_call_id", "")
                 parts.append(f"[TOOL RESULT id={tid} name={names.get(tid, '')}]\n{content}\n"
                              "[/TOOL RESULT]")
-        parts.append("[Continue from here with your next reply.]")
-        return "\n\n".join(parts)
+        return parts
 
     async def _chat_structured(self, model: str, messages: list[dict],
                                tools: list[dict] | None, env: dict,
                                on_delta=None) -> LLMResponse:
         import tempfile
-        with tempfile.TemporaryDirectory(prefix="kaos-model-") as workdir:
-            sp = os.path.join(workdir, "system.txt")
-            with open(sp, "w", encoding="utf-8") as f:
-                f.write(self._system_text(messages, tools) or "You are a helpful assistant.")
-            cmd = self._resolve_cmd() + ["--print"] + self._isolation_args()
-            if "--setting-sources" in self._help():
-                cmd += ["--setting-sources", ""]      # no user hooks or plugins
-            if model:
-                cmd += ["--model", model]
-            cmd += ["--output-format", "stream-json", "--verbose"]
-            watch = None
-            if on_delta is not None and "--include-partial-messages" in self._help():
-                # the reply as it is written, for display; the result event
-                # at the end is still what the caller gets
-                cmd.append("--include-partial-messages")
-                watch = CLIStreamText(on_delta, structured=bool(tools))
-            if "--system-prompt-file" in self._help() or "--system-prompt[-file]" in self._help():
-                cmd += ["--system-prompt-file", sp]
+        import time
+        system = self._system_text(messages, tools) or "You are a helpful assistant."
+        parts = self._turn_parts(messages)
+        started = time.monotonic()
+        response = None
+        live, fresh = self._session_for(model, system, bool(tools), parts)
+        if live is not None:
+            # only what is new goes in; the CLI holds the rest of the conversation
+            text = "\n\n".join(fresh) if live.sent else self._turns_text(messages)
+            live.busy = True
+            try:
+                out = await self._run_cli(model, system, tools, env, on_delta, text,
+                                          live.workdir, session=live)
+                response = self._parse_stream(out, bool(tools), session=live)
+            except RuntimeError as e:
+                # the CLI lost or refused its conversation: say the whole thing again
+                logger.warning("claude session not reused, sending the whole "
+                               "conversation: %s", str(e)[:200])
+                self._drop(live)
+            except BaseException:
+                self._drop(live)
+                raise
             else:
-                with open(sp, encoding="utf-8") as f:
-                    cmd += ["--system-prompt", f.read()]
-            if tools:
-                cmd += ["--json-schema", json.dumps(self.REPLY_SCHEMA)]
-            out = await self._run_with_retries(
-                cmd, self._turns_text(messages).encode("utf-8"), env, cwd=workdir,
-                watch=watch)
-        return self._parse_stream(out, bool(tools))
+                live.busy = False
+                live.sent = parts
+                live.expect = self._turn_parts([self._as_message(response)])
+        if response is None:
+            with tempfile.TemporaryDirectory(prefix="kaos-model-") as workdir:
+                out = await self._run_cli(model, system, tools, env, on_delta,
+                                          self._turns_text(messages), workdir)
+            response = self._parse_stream(out, bool(tools))
+        if response.usage is not None and response.usage.detail is not None:
+            response.usage.detail["wall_ms"] = int((time.monotonic() - started) * 1000)
+        return response
 
-    def _parse_stream(self, out: str, want_tools: bool) -> LLMResponse:
+    async def _run_cli(self, model: str, system: str, tools: list[dict] | None, env: dict,
+                       on_delta, text: str, workdir: str, session=None) -> str:
+        sp = os.path.join(workdir, "system.txt")
+        with open(sp, "w", encoding="utf-8") as f:
+            f.write(system)
+        cmd = self._resolve_cmd() + ["--print"] + self._isolation_args()
+        if "--setting-sources" in self._help():
+            cmd += ["--setting-sources", ""]      # no user hooks or plugins
+        if model:
+            cmd += ["--model", model]
+        cmd += ["--output-format", "stream-json", "--verbose"]
+        if session is not None:
+            cmd += ["--resume" if session.sent else "--session-id", session.sid]
+        watch = None
+        if on_delta is not None and "--include-partial-messages" in self._help():
+            # the reply as it is written, for display; the result event
+            # at the end is still what the caller gets
+            cmd.append("--include-partial-messages")
+            watch = CLIStreamText(on_delta, structured=bool(tools))
+        if "--system-prompt-file" in self._help() or "--system-prompt[-file]" in self._help():
+            cmd += ["--system-prompt-file", sp]
+        else:
+            cmd += ["--system-prompt", system]
+        if tools:
+            cmd += ["--json-schema", json.dumps(self.REPLY_SCHEMA)]
+        return await self._run_with_retries(cmd, text.encode("utf-8"), env, cwd=workdir,
+                                            watch=watch)
+
+    # ── one CLI conversation per KAOS conversation (reuse_session) ──
+    #
+    # Each call used to say the whole conversation again in a new CLI
+    # conversation, so the service read almost none of it from its cache
+    # (harnesses-2026-12-11: about $6.30 per million tokens against Claude
+    # Code's $0.94). With ``reuse_session`` the CLI conversation is kept and
+    # continued with what is new. A call whose history is not exactly what the
+    # kept conversation holds (compaction, a discarded reply, another
+    # conversation) starts a new one, and a failure falls back to saying
+    # everything again.
+
+    def _session_for(self, model: str, system: str, want_tools: bool,
+                     parts: list[str]) -> tuple[_CLISession | None, list[str]]:
+        """The kept CLI conversation this call continues, or a new one, and
+        the blocks it has not seen. (None, []) when reuse is off."""
+        if not self.reuse_session or not all(
+                flag in self._help() for flag in ("--resume", "--session-id")):
+            return None, []
+        import hashlib
+        import tempfile
+        import uuid
+        key = hashlib.sha256(json.dumps([model, system, want_tools]).encode()).hexdigest()
+        for s in self._sessions:
+            held = s.sent + s.expect
+            if (s.key == key and not s.busy and s.sent and len(parts) > len(held)
+                    and parts[:len(held)] == held):
+                self._sessions.remove(s)
+                self._sessions.append(s)              # most recently used last
+                return s, parts[len(held):]
+        idle = [s for s in self._sessions if not s.busy]
+        while len(self._sessions) >= self.MAX_SESSIONS and idle:
+            self._drop(idle.pop(0))
+        s = _CLISession(sid=str(uuid.uuid4()), key=key,
+                        workdir=tempfile.mkdtemp(prefix="kaos-model-"))
+        self._sessions.append(s)
+        return s, parts
+
+    def _drop(self, session: _CLISession) -> None:
+        import shutil
+        if session in self._sessions:
+            self._sessions.remove(session)
+        shutil.rmtree(session.workdir, ignore_errors=True)
+
+    @staticmethod
+    def _as_message(response: LLMResponse) -> dict:
+        """The reply as the caller will hand it back in the next call."""
+        m = response.choices[0].message
+        return {"role": "assistant", "content": m.content or "",
+                "tool_calls": m.tool_calls or []}
+
+    def _parse_stream(self, out: str, want_tools: bool, session=None) -> LLMResponse:
         """Read the CLI's event stream: the last ``result`` event is the reply."""
         result: dict | None = None
+        version = ""
         for line in out.splitlines():
             line = line.strip()
             if not line.startswith("{"):
@@ -1048,6 +1150,8 @@ class ClaudeCodeProvider(LLMProvider):
                 continue
             if isinstance(ev, dict) and ev.get("type") == "result":
                 result = ev
+            elif isinstance(ev, dict) and ev.get("type") == "system":
+                version = str(ev.get("claude_code_version") or version)[:40]
         if result is None:
             # Not an event stream after all (a wrapper, an old CLI): text protocol.
             return self._parse(out)
@@ -1061,8 +1165,27 @@ class ClaudeCodeProvider(LLMProvider):
                 "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
             outp = int(u.get("output_tokens") or 0)
             cost = result.get("total_cost_usd")
+            cost = float(cost) if isinstance(cost, (int, float)) else None
+            api_ms = result.get("duration_api_ms")
+            api_ms = int(api_ms) if isinstance(api_ms, (int, float)) else None
+            if session is not None:
+                # a continued conversation reports its cost and time so far
+                cost, session.cost = _since(cost, session.cost)
+                api_ms, session.api_ms = _since(api_ms, session.api_ms)
+            served = result.get("modelUsage")
+            detail = {
+                "fresh_input": int(u.get("input_tokens") or 0),
+                "cache_write": int(u.get("cache_creation_input_tokens") or 0),
+                "cache_read": int(u.get("cache_read_input_tokens") or 0),
+                "served": sorted(str(k) for k in served)[:8] if isinstance(served, dict) else [],
+                "requests": result.get("num_turns") if isinstance(
+                    result.get("num_turns"), int) else None,
+                "api_ms": api_ms,
+                "cli": version,
+                "continued": bool(session is not None and session.sent),
+            }
             usage = LLMUsage(input_tokens=inp, output_tokens=outp, total_tokens=inp + outp,
-                             cost_usd=float(cost) if isinstance(cost, (int, float)) else None)
+                             cost_usd=cost, detail=detail)
         reply = result.get("structured_output")
         if not isinstance(reply, dict) and want_tools:
             try:
@@ -1208,7 +1331,28 @@ class ClaudeCodeProvider(LLMProvider):
         return stdout_text
 
     async def close(self) -> None:
-        pass  # No persistent connections
+        for session in list(self._sessions):
+            self._drop(session)
+
+
+@dataclass
+class _CLISession:
+    """One CLI conversation kept for reuse: what it holds and what it has cost."""
+    sid: str
+    key: str                    # model, system prompt and reply format
+    workdir: str                # the CLI finds a conversation by its directory
+    sent: list[str] = field(default_factory=list)      # blocks it was handed
+    expect: list[str] = field(default_factory=list)    # its last reply, as blocks
+    cost: float = 0.0
+    api_ms: int = 0
+    busy: bool = False
+
+
+def _since(total, before):
+    """A running total turned into this call's share: (share, new total)."""
+    if total is None:
+        return None, before
+    return (total - before if total >= before else total), total
 
 
 _CLI_REASON = re.compile(
@@ -1280,7 +1424,8 @@ def create_provider(provider_type: str, **kwargs) -> LLMProvider:
         timeout = kwargs.get("timeout", 120.0)
         idle_timeout = kwargs.get("idle_timeout", 60.0)
         return ClaudeCodeProvider(model_id=model_id, timeout=timeout,
-                                  idle_timeout=idle_timeout)
+                                  idle_timeout=idle_timeout,
+                                  reuse_session=bool(kwargs.get("reuse_session")))
 
     elif provider_type in ("codex_cli", "gemini_cli"):
         from kaos.router.cli_models import CodexCLIProvider, GeminiCLIProvider

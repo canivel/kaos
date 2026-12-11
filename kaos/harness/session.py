@@ -740,6 +740,11 @@ class NativeBackend(Backend):
             if not response.tool_calls:
                 self._persist()
                 return response.stop_reason or "end_turn"
+            # what the model said before asking for tools; the last reply of a
+            # turn is journaled as ``assistant_message``
+            s._journal("assistant_step", {
+                "text": (response.content or "")[:4000],
+                "tools": [tc.name for tc in response.tool_calls][:32]})
             # Several sub-agents asked for in one step run at the same time;
             # their answers are still handed back in the order asked.
             ahead: dict[str, asyncio.Future] = {}

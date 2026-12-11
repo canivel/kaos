@@ -26,6 +26,15 @@ coding agent" position of the v0.11 roadmap.
   - **Unattended runs can report problems** (`report_problem`): a missing file, a tool
     that fails silently. Data only.
   - **`max_output_tokens`** per model in kaos.yaml (API providers default to 4,096).
+  - **`reuse_session`** per `claude_code` model in kaos.yaml, off by default: one CLI
+    conversation is kept per conversation and continued with only what is new, so the
+    earlier part is read from the service's cache. Until now every call said the whole
+    conversation again and paid the cache-write price for it (found by running KAOS
+    beside Claude Code: about a quarter of the tokens per solved task, more cost).
+  - **Recorded per model call** (`detail` in `model_usage`): fresh, cache-written and
+    cache-read input, the model that served the call, API and wall time, the CLI
+    version. And the model's text before each tool step (`assistant_step`). Recorded,
+    not acted on.
   - **Benchmark agent:** a clock on every command result and a wrap-up note sized to the
     task (**fix:** it was a fixed ten minutes, so a 15-minute task was told to finish from
     its fourth minute); the completion check and the reviewer are independent switches;

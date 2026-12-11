@@ -405,3 +405,20 @@ def test_kaos_usage_ls_spawn_and_budget(tmp_path, monkeypatch):
     assert "no ceiling" in run.invoke(cli, ["budget", "core", "off", "--db", db]).output
     assert "--budget" in run.invoke(cli, ["chat", "--help"]).output
     assert "--budget" in run.invoke(cli, ["run", "--help"]).output
+
+
+async def test_what_a_provider_said_about_a_call_is_journaled_and_nothing_else_changes(afs, repo):
+    first = write("a.py")
+    first.content = "I will write the file first."
+    first.usage["detail"] = {"fresh_input": 2, "cache_write": 30, "cache_read": 68,
+                             "served": ["m1"], "api_ms": 900, "wall_ms": 1200}
+    s, router = session(afs, repo, [first, call("done")])
+    async with s:
+        await s.prompt("write a.py")
+    (_, one), (_, two) = usage_events(afs)
+    assert one["detail"]["cache_read"] == 68 and one["detail"]["served"] == ["m1"]
+    assert one["input"] == 100 and one["tokens"] == 120 and "detail" not in two
+    assert s.ledger.spent["tokens"] == 240
+    steps = [json.loads(r[0]) for r in afs.conn.execute(
+        "SELECT payload FROM events WHERE event_type = 'assistant_step'").fetchall()]
+    assert steps == [{"text": "I will write the file first.", "tools": ["write_file"]}]

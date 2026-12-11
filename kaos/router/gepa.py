@@ -60,6 +60,9 @@ class ModelConfig:
     # what the provider allows; a value above the provider's own cap is an
     # error at the provider, which is why the default is not raised blindly.
     max_output_tokens: int = 0
+    # claude_code only: keep one CLI conversation per conversation and continue
+    # it, so the earlier part is read from the service's cache. Off by default.
+    reuse_session: bool = False
 
 
 def _plugin_providers() -> dict:
@@ -152,6 +155,7 @@ class GEPARouter:
                     model_id=cfg.model_id,
                     timeout=cfg.timeout,
                     idle_timeout=cfg.idle_timeout,
+                    reuse_session=cfg.reuse_session,
                 )
             elif cfg.provider != "local" and cfg.provider in _plugin_providers():
                 # A provider contributed by an installed kaos plugin (entry-point
@@ -219,6 +223,7 @@ class GEPARouter:
                 timeout=float(mcfg.get("timeout", 300.0)),
                 idle_timeout=float(mcfg.get("idle_timeout", 60.0)),
                 max_output_tokens=int(mcfg.get("max_output_tokens", 0) or 0),
+                reuse_session=bool(mcfg.get("reuse_session", False)),
             )
 
         router_cfg = config.get("router", {})
@@ -674,6 +679,8 @@ class GEPARouter:
             cost = getattr(u, "cost_usd", None)
             if cost is not None:
                 usage["cost_usd"] = cost
+            if isinstance(getattr(u, "detail", None), dict):
+                usage["detail"] = u.detail      # for the record only
 
         return ModelResponse(
             content=message.content or "",

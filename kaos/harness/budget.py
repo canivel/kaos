@@ -371,6 +371,10 @@ class Ledger:
                 entry["list_usd"] = float(cost)       # kept for the record, never billed
         elif cost is not None:
             entry["cost"] = float(cost)
+        if isinstance(usage.get("detail"), dict):
+            # how the input divides, which model served the call, how long it
+            # took: recorded, never counted or acted on
+            entry["detail"] = dict(usage["detail"])
         if agent_id != self.rollup:
             entry["root"] = self.rollup
         try:

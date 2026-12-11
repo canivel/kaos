@@ -338,8 +338,23 @@
    "id": "P10",
    "name": "KAOS pays the uncached price for its context on every model call",
    "opened": "2026-12-11",
-   "evidence": "harnesses-2026-12-11.results.json: KAOS used 0.24 to 0.41 of Claude Code's tokens per solved task and cost 1.4 to 2.7 times as much at list price; Claude Code read 95.5% of its input from cache ($0.94 per million tokens), KAOS paid $6.28 to $6.39 per million. Inferred from price per token: the journal keeps no cache split. Also seen: KAOS records the model asked for, not the one that served the call; crack-7z-hash cost KAOS $1.44 to $9.47 a trial.",
-   "attempts": []
+   "evidence": "harnesses-2026-12-11.results.json: KAOS used 0.24 to 0.41 of Claude Code's tokens per solved task and cost 1.4 to 2.7 times as much at list price; Claude Code read 95.5% of its input from cache ($0.94 per million tokens), KAOS paid $6.28 to $6.39 per million. Inferred from price per token: the journal keeps no cache split. Also seen: KAOS records the model asked for, not the one that served the call; crack-7z-hash cost KAOS $1.44 to $9.47 a trial. Looked at on 2026-12-11: every KAOS model call is two requests inside the CLI (the reply through the schema tool, then its acknowledgement); the first writes the whole conversation to the cache at the write price and the second reads it, and the next call writes it all again because it is a new CLI conversation. crack-7z-hash is the same thing over 27 calls (context from 4 thousand to 36 thousand tokens, $0.03 rising to $0.59 a call), not a fault of its own.",
+   "attempts": [
+    {
+     "date": "2026-12-11",
+     "commit": "the commit that adds reuse_session",
+     "what": "reuse_session, a switch on a claude_code model in kaos.yaml, off by default: one CLI conversation per KAOS conversation, continued with only what is new (--session-id, then --resume). A history that is not exactly what the kept conversation holds starts a new one; a failure says everything again. Also recorded per call from now on (detail in model_usage): fresh, cache-written and cache-read input, the model that served the call, requests, API and wall time, the CLI version; and the model's text before each tool step (assistant_step).",
+     "model": "claude-opus-5-5",
+     "predicted": [
+      "list cost per solved task with reuse_session: 0.40 of without, on kaos-free with Opus",
+      "passes unchanged: within 2 trials of 24 either way",
+      "the cheaper trial in at least 20 of 24 pairs",
+      "median trial time about 0.9 of without"
+     ],
+     "prediction_note": "written before any benchmark trial with the switch was read; a four-step conversation with Haiku outside the benchmark cost $0.00155 with it against $0.00537 without",
+     "status": "switch, off by default; to be tested by a registered comparison"
+    }
+   ]
   }
  ]
 }
