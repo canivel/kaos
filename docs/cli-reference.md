@@ -1,365 +1,1294 @@
 # KAOS CLI Reference
 
-All commands support `--json` for structured output (composable with `jq` and agent frameworks).
+Every command of the `kaos` program, as `kaos --help` lists it. The first part covers the coding harness (the desktop app, the terminal client, models, teams). The second part covers the runtime underneath (agents, files, checkpoints, the MCP server, evals).
 
 ```bash
-kaos --json <command>
+kaos COMMAND --help      # help for one command
 ```
+
+## Options on every command
+
+```
+kaos [--version] [--json] COMMAND [ARGS]...
+```
+
+| Option | What it does |
+|---|---|
+| `--version` | Print the version, commit and date, then exit. Example: `kaos, version 3.0.0 · bbd7b87 · 2026-12-11` |
+| `--json` | Output structured JSON. It goes before the command name: `kaos --json ls`. It turns on by itself when the output is piped. |
+| `--help` | Help for `kaos`, or for any command or sub-command. Not repeated in the tables below. |
+
+The top-level help says most commands take `--db PATH` and all support `--json`.
+
+```bash
+kaos --version
+kaos --json ls | jq '.[] | select(.status == "failed")'
+```
+
+### Which database
+
+Runtime commands (`init`, `run`, `ls`, `read` and the rest of part two) use `$KAOS_DB`, or `./kaos.db` when it is not set.
+
+Harness commands (`chat`, `app`, `lessons`, `sessions`, `usage`, `studio`, `team`, `consensus`, `acp`) use `$KAOS_DB` when set, then `./kaos.db` when that file exists, then `~/.kaos/kaos.db`. A conversation in someone's repository does not leave a `kaos.db` there.
 
 ---
 
-## Setup & Init
+# Part one: the harness
+
+## `kaos app`
+
+Open the desktop app: talk to your agent and see what it learned. It opens a native window, or the browser with `--browser`.
+
+```
+kaos app [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database (default: `~/.kaos/kaos.db`) |
+| `--browser` | Open in the browser instead of a native window |
+| `--port INTEGER` | Loopback port (default: a free one) |
+| `--config-file TEXT` | Path of `kaos.yaml` |
+
+```bash
+kaos app
+kaos app --browser
+```
+
+## `kaos chat`
+
+Start a coding conversation in the current folder with the KAOS agent or with your own agent. KAOS journals it. The full-screen terminal client is the default. `--plain` gives a line-by-line prompt and `-p` runs one prompt and exits.
+
+```
+kaos chat [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database (default: `~/.kaos/kaos.db`) |
+| `--cwd TEXT` | Project directory (default: current) |
+| `-a`, `--agent TEXT` | `native` (the KAOS agent, default), `claude`, `codex`, `gemini`, `opencode`, `openhands`, `copilot`, or `native:<model>` |
+| `-p`, `--prompt TEXT` | Run one prompt headlessly and exit |
+| `--auto` | Allow every action without asking |
+| `--readonly` | Refuse edits and commands |
+| `--plan` | Look and propose a plan first; `/go` builds it |
+| `--no-learn` | Learning off: journaled wrapper only |
+| `--review` | Hold proposed lessons for your review instead of using them automatically |
+| `--resume TEXT` | Conversation to resume: its id or the short id `kaos sessions` prints |
+| `-c`, `--continue` | Resume the most recent conversation in this folder |
+| `--verify TEXT` | Test command; its exit code becomes the outcome |
+| `--sandbox-agent` | Run the whole agent process inside the workspace sandbox |
+| `--plain` | Line-by-line prompt instead of the full-screen client |
+| `--budget TEXT` | Ceiling for this conversation and the agents it starts: `2m` or `500k` (tokens), `$5`, `'40 calls'`, or `off`. `/budget` changes it later |
+| `--config-file TEXT` | Path of `kaos.yaml` |
+
+```bash
+kaos chat
+kaos chat -c
+kaos chat -p "Why does test_login fail?" --readonly
+kaos chat --agent claude --budget 2m
+```
+
+Lines that start with `/` inside a conversation are [slash commands](#slash-commands-inside-a-conversation).
+
+## `kaos up`
+
+Show which agents, sign-ins and sandbox this machine has.
+
+```
+kaos up [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--config-file TEXT` | Path of `kaos.yaml` |
+
+```bash
+kaos up
+```
+
+## `kaos doctor`
+
+Check this machine and the database. It is offline: nothing is sent and nothing is changed. There is one line per check, each `ok`, `warn` (works, with a limit) or `fail` (fix this first), with what to do next. It exits 1 if any check failed.
+
+```
+kaos doctor [OPTIONS] [COMMAND]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+| `--config-file TEXT` | Config file path |
+
+```bash
+kaos doctor
+kaos --json doctor
+```
+
+### `kaos doctor fix`
+
+Check this computer and get what KAOS needs: Git, an agent to think with, and the GitHub CLI. It asks before each install.
+
+```
+kaos doctor fix [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `-y`, `--yes` | Install what is missing without asking |
+| `--check` | Only look; install nothing |
+
+```bash
+kaos doctor fix
+kaos doctor fix --check
+```
+
+### `kaos doctor proposer`
+
+Send a tiny prompt to every configured provider and report latency and stream health. Unlike plain `kaos doctor`, this calls your models. It exits non-zero if any provider fails to respond within the bounds.
+
+```
+kaos doctor proposer [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--config-file TEXT` | Config file path |
+| `--wall-timeout FLOAT` | Hard wall timeout per provider, in seconds |
+| `--idle-timeout FLOAT` | Idle (no new bytes) timeout per provider, in seconds |
+
+```bash
+kaos doctor proposer --wall-timeout 30 --idle-timeout 10
+```
+
+## `kaos models`
+
+Which models the KAOS agent thinks with, and in which order. Without a sub-command it runs `ls`.
+
+```
+kaos models [OPTIONS] [COMMAND]
+```
+
+| Option | What it does |
+|---|---|
+| `--config-file TEXT` | Path of `kaos.yaml` |
+
+| Sub-command | What it does |
+|---|---|
+| `kaos models ls` | List the models on this machine and the order in use |
+| `kaos models choose` | Pick the models to use and their order |
+| `kaos models use NAMES...` | Set the order directly |
+| `kaos models reset` | Forget your order and any resting models; go back to the default |
+
+The sub-commands have no options of their own.
+
+```bash
+kaos models
+kaos models use claude:sonnet codex:default
+```
+
+## `kaos budget`
+
+See or set one agent's ceiling. The ceiling covers the agent and the agents it starts. KAOS checks it before every model call. Only a person changes it: there is no tool for an agent to do so. For a conversation, type `/budget` in it, or start it with `kaos chat --budget`.
+
+```
+kaos budget [OPTIONS] AGENT [AMOUNT]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+
+```bash
+kaos budget my-agent           # what it used, and its ceiling
+kaos budget my-agent 4m        # tokens (also 500k, $5, '40 calls')
+kaos budget my-agent off       # remove it
+```
+
+## `kaos usage`
+
+What your agents used: today, the last days, by project and by model. It shows tokens and model calls for everything. It shows dollars only where the provider reported a real cost. A sign-in counts against your plan, not a bill.
+
+```
+kaos usage [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database (default: `~/.kaos/kaos.db`) |
+| `--days INTEGER` | How many days back (default: 7) |
+| `--config-file TEXT` | Path of `kaos.yaml` |
+
+```bash
+kaos usage --days 30
+```
+
+## `kaos team`
+
+Your team on this project: shared memory, and who is changing what. Without a sub-command it shows the status.
+
+```
+kaos team [OPTIONS] [COMMAND]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database |
+| `--cwd TEXT` | Repository (default: current directory) |
+
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos team status` | The team's memory and the work in flight | none |
+| `kaos team create NAME` | Start a team: a private space for its members, projects and memory | `--url TEXT`: an empty private repository to use as the team space. `--owner TEXT`: GitHub account or organisation that owns the team's repository. `-y`, `--yes`: do not ask before creating the repository |
+| `kaos team init` | Start a team in this repository | `--name TEXT`: the team's name (default: the folder's) |
+| `kaos team join URL` | Join a team from the link a teammate sent you | none |
+| `kaos team leave` | Forget a team on this computer | `--team TEXT` |
+| `kaos team members` | Who is on the team | `--team TEXT` |
+| `kaos team invite GITHUB_USER` | Invite someone: they get access to the team space and a join line | `--team TEXT`. `-y`, `--yes`: do not ask |
+| `kaos team remove GITHUB_USER` | Take someone off the team | `--team TEXT`. `-y`, `--yes` |
+| `kaos team link` | Make this project one of the team's: its conversations can share memory | `--team TEXT`: which team, if you are on several. `--name TEXT`: the project's name on the team |
+| `kaos team unlink` | This project stops being a team's on this computer | none |
+| `kaos team share [IDS]...` | Share what KAOS learned here with the team: all of it, or the ids given | none |
+| `kaos team forget ENTRY_ID` | Remove an entry from the team's memory, for everyone | `--reason TEXT`: why, for your teammates |
+| `kaos team fold` | Replace the many small memory files with one file of what is current | none |
+| `kaos team claims {on\|off}` | Whether teammates' agents see which files yours is changing | none |
+| `kaos team org [URL]` | Use an organisation's memory repository above the team's (a git URL) | `--off`: stop using an organisation's memory |
+
+```bash
+kaos team create payments --owner my-org
+kaos team invite octocat
+kaos team link
+kaos team share
+```
+
+## `kaos project`
+
+This folder's project: its name, its folders, its team. Without a sub-command it runs `show`.
+
+```
+kaos project [OPTIONS] [COMMAND]
+```
+
+| Option | What it does |
+|---|---|
+| `--cwd TEXT` | Folder (default: current directory) |
+
+| Sub-command | What it does |
+|---|---|
+| `kaos project show` | What project this folder is |
+| `kaos project ls` | Every project on this computer |
+| `kaos project rename NAME` | Give this project another name |
+| `kaos project add FOLDER` | Group another folder into this project: they share one memory |
+| `kaos project split` | Make this folder a project of its own, apart from the one it is inside |
+
+The sub-commands have no options of their own.
+
+```bash
+kaos project
+kaos project add ../api
+```
+
+## `kaos connectors`
+
+MCP servers the agent can use: yours and the project's. Without a sub-command it runs `ls`.
+
+```
+kaos connectors [OPTIONS] [COMMAND]
+```
+
+| Option | What it does |
+|---|---|
+| `--cwd TEXT` | Project folder (for its `.mcp.json`) |
+
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos connectors ls` | List connectors and whether each is in use | none |
+| `kaos connectors catalog` | Ready-made connectors you can add by name | none |
+| `kaos connectors add NAME [COMMAND]...` | Add a connector: one from the catalogue, a command, or a URL | `--url TEXT`: URL of a remote (HTTP) MCP server. `-e`, `--env TEXT`: `KEY=VALUE` for a command; `${NAME}` reads your environment. `-H`, `--header TEXT`: `KEY=VALUE` header for a URL; `${NAME}` reads your environment. `--set TEXT`: `KEY=VALUE` answer for a catalogue connector. `--test / --no-test`: try the connector after adding it |
+| `kaos connectors import` | Bring over connectors you already set up in Claude Code, Claude Desktop or Cursor | `--all`: add every one found without asking |
+| `kaos connectors approve NAME` | Allow a connector that the project's `.mcp.json` defines. It shows what will run and asks first, because the file came with the project | `--revoke`: stop allowing it |
+| `kaos connectors login NAME` | Sign in to a remote connector with your browser | none |
+| `kaos connectors logout NAME` | Forget the saved sign-in for a connector | none |
+| `kaos connectors on NAME` | Turn a connector on | none |
+| `kaos connectors off NAME` | Turn a connector off without removing it | none |
+| `kaos connectors remove NAME` | Remove one of your connectors | none |
+| `kaos connectors test NAME` | Connect once and list what a connector offers | none |
+
+```bash
+kaos connectors add github
+kaos connectors add files -- npx -y @modelcontextprotocol/server-filesystem .
+kaos connectors add tracker --url https://example.com/mcp
+```
+
+## `kaos consensus`
+
+Run several agents on one task. Tests come first, then a blind judge picks the winner.
+
+```
+kaos consensus [OPTIONS] TASK
+```
+
+| Option | What it does |
+|---|---|
+| `--agents TEXT` | Comma-separated agents, for example `claude,codex`. Repeat one to sample it twice. Required |
+| `--mode [race\|converge]` | How the agents work (default: `race`) |
+| `--verify TEXT` | Test command run on every candidate |
+| `--judge TEXT` | Agent used as blind judge (default: first agent) |
+| `--rounds INTEGER` | Max rounds for converge |
+| `--no-apply` | Report the winner without changing the workspace |
+| `--db TEXT` | Database |
+| `--cwd TEXT` | Project directory |
+| `--sandbox-agent` | Run the agent processes inside the workspace sandbox |
+| `--config-file TEXT` | Path of `kaos.yaml` |
+
+```bash
+kaos consensus "Fix the flaky retry test" --agents claude,codex --verify "pytest -q"
+```
+
+## `kaos lessons`
+
+What KAOS learned for this repository: review, accept, reject, measure. Without a sub-command it runs `ls`.
+
+```
+kaos lessons [OPTIONS] [COMMAND]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database |
+| `--cwd TEXT` | Repository (default: current directory) |
+
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos lessons ls` | List the memory bank for this repository | `--all`: include rejected and superseded |
+| `kaos lessons show ENTRY` | Show one entry's provenance: operations, versions, source events | none |
+| `kaos lessons add TEXT` | Add a lesson (or a state fact) by hand | `--state TEXT`: store as a state fact with this subject |
+| `kaos lessons accept [IDS]...` | Accept pending entries (ids, or `all`) | none |
+| `kaos lessons reject [IDS]...` | Reject entries; they are never handed to a conversation again | none |
+| `kaos lessons credit ENTRY` | Leave-one-out credit: replay a task with and without one entry | `--task TEXT`: task to replay, required. `--verify TEXT`: test command that scores it, required. `-a`, `--agent TEXT`. `--trials INTEGER`. `--config-file TEXT` |
+| `kaos lessons depth [conservative\|medium\|high\|ultra\|genius]` | How deeply KAOS learns, and KAOS's suggestion if there is one. Deeper levels keep more and replay more past tasks, which uses more of your subscription. KAOS only suggests a change; nothing changes until you approve | `--approve`: accept KAOS's suggested change. `--decline`: keep the current level. `--suggest / --no-suggest`: let KAOS suggest changes as evidence comes in. `--config-file TEXT` |
+| `kaos lessons dream` | Run the dream cycle and bring its findings here for review. Recurring failures become pending entries. Nothing is accepted or retired for you | `--apply`: let the dream cycle prune and promote skills (default: dry run) |
+| `kaos lessons autopilot` | One background pass of the learning loop. KAOS starts this itself | `-a`, `--agent TEXT`. `--config-file TEXT` |
+
+```bash
+kaos lessons
+kaos lessons accept all
+kaos lessons depth high
+```
+
+## `kaos sessions`
+
+Past harness sessions and the improvement curve.
+
+```
+kaos sessions [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database |
+| `--cwd TEXT` | Limit to this repository |
+| `--all` | Every repository |
+
+```bash
+kaos sessions --all
+```
+
+## `kaos studio`
+
+Open RSI Studio in the browser: what was learned and the evidence for it.
+
+```
+kaos studio [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database (default: `~/.kaos/kaos.db`) |
+| `--port INTEGER` | Server port |
+| `--host TEXT` | Server host |
+| `--no-browser` | Do not open the browser |
+
+```bash
+kaos studio --port 9000
+```
+
+## `kaos acp`
+
+Run KAOS as an Agent Client Protocol agent over stdio, for editors (Zed, JetBrains, Neovim).
+
+```
+kaos acp [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `-a`, `--agent TEXT` | Agent KAOS drives behind the editor |
+| `--db TEXT` | Database |
+| `--no-learn` | Learning off |
+| `--review` | Hold proposed lessons for review |
+| `--sandbox-agent` | Run the agent process inside the workspace sandbox |
+| `--config-file TEXT` | Path of `kaos.yaml` |
+
+```bash
+kaos acp --agent claude
+```
+
+## Slash commands inside a conversation
+
+A line that starts with `/` in `kaos chat`, the app or an ACP editor is a command. Only a line a person typed runs one. The list comes from `kaos/harness/commands.py`; `/help` prints it.
+
+A command that only looks something up or changes a setting runs at once, even while the agent is working. A command that is itself a turn, and `/undo`, `/verify`, `/good`, `/bad`, `/new`, `/commit`, `/push` and `/pr`, wait until the running turn ends.
+
+Two more forms: `@path` attaches a file, and `/connector:prompt` runs a connector's prompt.
+
+### Conversation
+
+| Command | Also typed as | What it does |
+|---|---|---|
+| `/help` | `/?` | Show the commands |
+| `/new` | `/clear` | Start a fresh conversation in this project |
+| `/resume` | `/continue`, `/sessions` | How to come back to this or an earlier conversation |
+| `/rename <name>` | | Name this conversation |
+| `/export [file]` | | Save the conversation as Markdown |
+| `/btw <question>` | `/side` | Ask a side question without adding it to the conversation. KAOS agent only |
+| `/compact [what to keep]` | `/compress`, `/condense` | Summarise older turns to free room. KAOS agent only |
+| `/context` | | How full the model's memory is |
+| `/usage` | `/cost`, `/status`, `/stats` | Tokens, cost and model for this conversation |
+| `/budget [amount\|off]` | `/limit`, `/ceiling` | See or set the ceiling: `/budget 2m`, `$5`, `40 calls` |
+| `/exit` | `/quit` | Finish the conversation |
+
+### Model
+
+| Command | Also typed as | What it does |
+|---|---|---|
+| `/model [numbers or names]` | `/models` | See or change the models and their order |
+| `/agents` | | The agents on this machine you can use or race |
+
+### Work
+
+| Command | Also typed as | What it does |
+|---|---|---|
+| `/plan [task]` | | Look first and propose a plan; nothing changes until `/go` |
+| `/go [note]` | `/approve` | Approve the plan and let the agent build it |
+| `/mode ask\|auto\|readonly\|plan` | | Who approves the agent's actions |
+| `/permissions [allow\|deny\|remove <rule>]` | `/rules` | Saved rules for this project |
+| `/undo` | `/rewind` | Roll the project back to before the last turn |
+| `/diff` | | Everything this conversation changed |
+| `/verify <command>` | | Run the tests; the result is the outcome |
+| `/good` | | Mark the outcome as passed |
+| `/bad` | | Mark the outcome as failed |
+| `/goal <what must be true>`, `/goal clear` | | Keep working until it is true |
+| `/init` | | Write `AGENTS.md`: what an agent should know about this project |
+| `/memory` | | The instruction files and lessons this conversation uses |
+| `/review [agent] [focus]` | | Review the uncommitted changes |
+| `/commit [message]` | | Commit this conversation's work (no push) |
+| `/push` | | Commit what is left and push this branch |
+| `/pr [title]` | `/pull-request` | Push this branch and open a pull request on GitHub |
+| `/issue <number or URL>` | | Read a GitHub issue and work on it |
+| `/tasks` | `/bashes`, `/ps` | Background commands the agent started |
+| `/todo` | | The agent's task list |
+
+### Team (several agents)
+
+| Command | What it does |
+|---|---|
+| `/second <agent>` | Next prompt: `<agent>` reviews the change, then it is revised |
+| `/race <a,b> <task>` | Agents build it separately; the best one is applied |
+| `/converge <a,b> <task>` | Like `/race`, with rounds where they learn from each other |
+| `/swarm [n] [agents] <task>` | Split the task; workers build the parts at the same time |
+| `/teamwork [reviewer] <task>` | Milestones, each built, reviewed and checked |
+| `/boost [rounds] [challenger] <task>` | Build it, then a challenger tries to break it |
+
+### Your team (the people on the project)
+
+| Command | Also typed as | What it does |
+|---|---|---|
+| `/team` | `/who` | Your team: shared memory and who is changing what |
+| `/share [id or all]` | | Share what KAOS learned here with your team |
+| `/sync` | | Get the team's latest and check for conflicts with work in flight |
+| `/handoff [to whom]` | | Write a handoff note so someone else can continue |
+| `/pickup` | | Continue from the newest handoff note on this branch |
+
+### Learning and connectors
+
+| Command | Also typed as | What it does |
+|---|---|---|
+| `/lessons` | | What KAOS has learned for this project |
+| `/dream` | | Review recurring failures and weak lessons |
+| `/accept <id\|all>` | | Accept pending lessons |
+| `/reject <id>` | | Reject a lesson |
+| `/learn on\|off` | | Switch learning for this conversation |
+| `/connectors` | `/mcp` | What this conversation is connected to |
+
+---
+
+# Part two: the runtime
+
+These commands work on agents in a KAOS database. `--db TEXT` is the database file path in every table below unless a row says otherwise.
+
+## Start
+
+### `kaos init`
+
+Create a database (`kaos.db`) in this folder, or at the path given.
+
+```
+kaos init [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+
+```bash
+kaos init --db ./my-project.db
+```
 
 ### `kaos setup`
-Interactive wizard. Picks a model preset, generates `kaos.yaml`, initializes the database, and auto-installs the MCP server into Claude Code.
+
+Guided setup: pick models and write `kaos.yaml`.
+
+```
+kaos setup [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `-o`, `--output TEXT` | Output config file path |
 
 ```bash
 kaos setup
 ```
 
-Presets: Claude (Sonnet/Opus), OpenAI (GPT-4o), local vLLM (7B/70B), or custom endpoint.
-
-### `kaos init`
-Initialize a new database at the default path (`./kaos.db`) or a custom path.
-
-```bash
-kaos init
-kaos init --db ./my-project.db
-```
-
 ### `kaos demo`
-Seed a demo database with realistic agent data and open the web dashboard. No API keys needed.
 
-```bash
-kaos demo
-kaos demo --port 9000
-kaos demo --no-browser
+Seed `demo.db` with sample agent data and open the web dashboard. No model is needed. With `--print` it seeds a temporary database, runs a search, prints one screen and exits.
+
+```
+kaos demo [OPTIONS]
 ```
 
-Creates `demo.db` with 3 execution waves: code review swarm, parallel refactor, prod triage.
+| Option | What it does |
+|---|---|
+| `--port INTEGER` | UI server port |
+| `--host TEXT` | UI server host |
+| `--no-browser` | Do not open the browser automatically |
+| `--print` | Terminal only: no browser, nothing written in this folder |
 
----
+```bash
+kaos demo --print
+```
 
-## Running Agents
+### `kaos connect`
+
+Wire KAOS into a tool you already run: hooks and the MCP server. The only target is `claude-code`.
+
+```
+kaos connect [OPTIONS] {claude-code}
+```
+
+| Option | What it does |
+|---|---|
+| `--scope [project\|user]` | `project`: `.claude/settings.json` and `.mcp.json` here. `user`: `~/.claude/settings.json` |
+| `--prompt-inject / --no-prompt-inject` | Also inject memory on every prompt (off until the latency probe accepts it) |
+| `--dir TEXT` | Project directory (project scope) |
+
+```bash
+kaos connect claude-code --scope project
+```
+
+## Agents
 
 ### `kaos run`
-Spawn and run a single agent.
 
-```bash
-kaos run "Refactor auth.py to use JWT tokens" --name auth-agent
-kaos run "Find security vulnerabilities" --name security --db ./project.db
+Create an agent, give it a task and run it.
+
+```
+kaos run [OPTIONS] TASK
 ```
 
-Options:
-- `--name`, `-n` — agent name (auto-generated if omitted)
-- `--db` — database path (default: `./kaos.db`)
+| Option | What it does |
+|---|---|
+| `-n`, `--name TEXT` | Agent name. Required |
+| `--db TEXT` | Database file path |
+| `--config-file TEXT` | Config file path |
+| `-m`, `--model TEXT` | Force a specific model |
+| `--checkpoint-interval INTEGER` | Checkpoint automatically every N iterations |
+| `--ask / --no-ask` | Run the intake step first: analyse the task and ask the clarifying questions the builder needs before starting |
+| `--answers FILE` | JSON file with answers filled in beforehand, for `--ask` without a prompt |
+| `--intake-only` | Run only the intake step and print the questions as JSON. No agent is created |
+| `--budget TEXT` | Ceiling for this agent and the agents it starts: `2m` or `500k` (tokens), `$5`, `'40 calls'`. The run stops before the next model call at 100% |
+
+```bash
+kaos run "Refactor auth.py to use JWT tokens" --name auth-agent --budget 2m
+```
 
 ### `kaos parallel`
-Run multiple agents simultaneously. Each `-t name "prompt"` pair is one agent.
+
+Run several agents at once. Each `-t NAME PROMPT` pair is one agent.
+
+```
+kaos parallel [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+| `--config-file TEXT` | Config file path |
+| `-t`, `--task NAME PROMPT` | One task. Repeat for several |
 
 ```bash
 kaos parallel \
-  -t security  "Find vulnerabilities in auth.py" \
-  -t tests     "Write unit tests for auth.py" \
-  -t docs      "Update API documentation"
+  -t security "Find vulnerabilities in auth.py" \
+  -t tests    "Write unit tests for auth.py"
 ```
 
-Options:
-- `-t name prompt` — define an agent (repeatable)
-- `--db` — database path
+### `kaos spawn`
 
----
+Create an empty agent called NAME. No model is needed. `kaos write`, `kaos cp`, `kaos read` and `kaos checkpoint` then work on it like on any agent.
 
-## Inspecting Agents
+```
+kaos spawn [OPTIONS] NAME
+```
 
-### `kaos ls`
-List all agents with status, file count, and tool call count.
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+| `--budget TEXT` | Ceiling for this agent and the agents it starts: `2m`, `500k`, `$5`, `'40 calls'` |
 
 ```bash
-kaos ls
-kaos ls --db ./project.db
-kaos --json ls | jq '.[] | select(.status == "failed")'
+kaos spawn alice
+```
+
+### `kaos ls`
+
+List all agents with their status and what each used.
+
+```
+kaos ls [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+| `-s`, `--status TEXT` | Filter by status |
+
+```bash
+kaos ls --status failed
+kaos --json ls | jq '.[] | {name, tokens: .usage.tokens}'
 ```
 
 ### `kaos status`
-Detailed status for one agent.
+
+Details of one agent.
+
+```
+kaos status [OPTIONS] AGENT_ID
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
 
 ```bash
 kaos status <agent-id>
-kaos --json status <agent-id>
 ```
 
 ### `kaos logs`
-Full conversation log and event timeline for an agent.
 
-```bash
-kaos logs <agent-id>
-kaos logs <agent-id> --tail 20    # last 20 events
+An agent's conversation history and event log.
+
+```
+kaos logs [OPTIONS] AGENT_ID
 ```
 
-### `kaos read`
-Read a file from an agent's virtual filesystem.
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+| `-n`, `--tail INTEGER` | Show the last N events |
 
 ```bash
-kaos read <agent-id> /path/to/file
-kaos read <agent-id> /src/auth.py
+kaos logs <agent-id> --tail 20
 ```
-
----
-
-## Checkpoints
-
-### `kaos checkpoint`
-Create a named snapshot of an agent's files and state.
-
-```bash
-kaos checkpoint <agent-id> --label "before-migration"
-kaos checkpoint <agent-id> -l "pre-refactor"
-```
-
-### `kaos checkpoints`
-List all checkpoints for an agent.
-
-```bash
-kaos checkpoints <agent-id>
-kaos --json checkpoints <agent-id>
-```
-
-### `kaos restore`
-Roll back an agent to a previous checkpoint. Other agents are unaffected.
-
-```bash
-kaos restore <agent-id> --checkpoint <checkpoint-id>
-```
-
-Get checkpoint IDs from `kaos checkpoints <agent-id>`.
-
-### `kaos diff`
-Show what changed between two checkpoints: files added/removed/modified, state changes.
-
-```bash
-kaos diff <agent-id> --from <checkpoint-id-A> --to <checkpoint-id-B>
-```
-
----
-
-## Querying
-
-### `kaos query`
-Run arbitrary SQL against the database.
-
-```bash
-kaos query "SELECT name, status FROM agents"
-kaos query "SELECT SUM(token_count) FROM tool_calls"
-kaos query "SELECT * FROM events WHERE agent_id = 'abc123' ORDER BY timestamp"
-```
-
-See [schema reference](schema.md) for all tables.
-
-### `kaos search`
-Full-text search across all agent files and state.
-
-```bash
-kaos search "SQL injection"
-kaos search "ConnectionError" --db ./project.db
-kaos --json search "keyword" | jq '.results'
-```
-
-### `kaos index`
-Build a `/index.md` file in an agent's VFS summarizing all its files (for faster search).
-
-```bash
-kaos index <agent-id>
-```
-
----
-
-## Agent Lifecycle
 
 ### `kaos kill`
-Terminate a running agent.
+
+Stop a running agent.
+
+```
+kaos kill [OPTIONS] AGENT_ID
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
 
 ```bash
 kaos kill <agent-id>
 ```
 
-### `kaos export`
-Export a single agent's complete state to a standalone database file.
+### `kaos checkpoint`
+
+Save an agent's state as a checkpoint.
+
+```
+kaos checkpoint [OPTIONS] AGENT_ID
+```
+
+| Option | What it does |
+|---|---|
+| `-l`, `--label TEXT` | Optional checkpoint label |
+| `--db TEXT` | Database file path |
 
 ```bash
-kaos export <agent-id> --output agent-snapshot.db
+kaos checkpoint <agent-id> --label before-migration
+```
+
+### `kaos checkpoints`
+
+List all checkpoints of an agent.
+
+```
+kaos checkpoints [OPTIONS] AGENT_ID
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+
+```bash
+kaos checkpoints <agent-id>
+```
+
+### `kaos restore`
+
+Put an agent back to an earlier checkpoint. Get checkpoint ids from `kaos checkpoints`.
+
+```
+kaos restore [OPTIONS] AGENT_ID
+```
+
+| Option | What it does |
+|---|---|
+| `--checkpoint TEXT` | Checkpoint id to restore. Required |
+| `--db TEXT` | Database file path |
+
+```bash
+kaos restore <agent-id> --checkpoint <checkpoint-id>
+```
+
+### `kaos diff`
+
+Compare two checkpoints of an agent.
+
+```
+kaos diff [OPTIONS] AGENT_ID
+```
+
+| Option | What it does |
+|---|---|
+| `--from TEXT` | Source checkpoint id. Required |
+| `--to TEXT` | Target checkpoint id. Required |
+| `--db TEXT` | Database file path |
+
+```bash
+kaos diff <agent-id> --from <checkpoint-a> --to <checkpoint-b>
+```
+
+## Files
+
+### `kaos files`
+
+List the files of AGENT (id or name) under PATH. The default PATH is `/`.
+
+```
+kaos files [OPTIONS] AGENT [PATH]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+
+```bash
+kaos files alice /docs
+```
+
+### `kaos read`
+
+Print one file from an agent's virtual filesystem.
+
+```
+kaos read [OPTIONS] AGENT_ID PATH
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+
+```bash
+kaos read alice /notes.txt
+```
+
+### `kaos write`
+
+Write a file into AGENT's filesystem at PATH. The content is the TEXT argument, a local file, or stdin.
+
+```
+kaos write [OPTIONS] AGENT PATH [TEXT]
+```
+
+| Option | What it does |
+|---|---|
+| `--from FILE` | Take the content from this local file (`-` for stdin) |
+| `--db TEXT` | Database file path |
+
+```bash
+kaos write alice /notes.txt "hello"
+kaos write alice /report.md --from ./report.md
+```
+
+### `kaos cp`
+
+Copy files into or out of an agent, or between agents. An agent path is written `AGENT:/path`.
+
+```
+kaos cp [OPTIONS] SRC DST
+```
+
+| Option | What it does |
+|---|---|
+| `-r`, `--recursive` | Copy a whole directory |
+| `--db TEXT` | Database file path |
+
+```bash
+kaos cp ./report.md alice:/docs/report.md
+kaos cp -r alice:/src ./copy-of-src
+kaos cp alice:/a.txt bob:/a.txt
+```
+
+### `kaos search`
+
+Search the text of every agent's files. Case is ignored.
+
+```
+kaos search [OPTIONS] QUERY_TEXT
+```
+
+| Option | What it does |
+|---|---|
+| `-a`, `--agent TEXT` | Limit to one agent |
+| `--db TEXT` | Database file path |
+| `-n`, `--limit INTEGER` | Max results |
+
+```bash
+kaos search "ConnectionError" --agent alice
+```
+
+### `kaos index`
+
+Build an `/index.md` for an agent's files.
+
+```
+kaos index [OPTIONS] AGENT_ID
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+
+```bash
+kaos index <agent-id>
+```
+
+### `kaos query`
+
+Run a read-only SQL query against the database. See the [schema reference](schema.md) for the tables.
+
+```
+kaos query [OPTIONS] SQL
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+
+```bash
+kaos query "SELECT name, status FROM agents"
+```
+
+### `kaos export`
+
+Save one agent (id or name) to a database file of its own. The file holds only that agent: its files, state, tool calls, events and checkpoints. It appears at the output path only once it is complete.
+
+```
+kaos export [OPTIONS] AGENT
+```
+
+| Option | What it does |
+|---|---|
+| `-o`, `--output TEXT` | Output file path. Required |
+| `--db TEXT` | Database file path |
+| `--force` | Overwrite the output file if it exists |
+
+```bash
+kaos export alice --output alice.db
 ```
 
 ### `kaos import`
-Import an agent from an exported database file.
 
-```bash
-kaos import agent-snapshot.db
+Load every agent from an exported database file. It is all or nothing: either every file, event and checkpoint arrives, or the database is left as it was and the error says what was missing.
+
+```
+kaos import [OPTIONS] FILE_PATH
 ```
 
----
-
-## Dashboard & Monitoring
-
-### `kaos ui`
-Launch the web dashboard. Opens a browser tab with the Gantt timeline, live event feed, and agent inspector.
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+| `--merge / --replace` | `--merge` (default) skips agents already here. `--replace` overwrites them with the imported copy |
 
 ```bash
-kaos ui
-kaos ui --port 9000
-kaos ui --db ./project.db --no-browser
+kaos import alice.db --replace
 ```
 
-See [Dashboard guide](dashboard.md) for details.
+## Learning and eval
 
-### `kaos dashboard`
-Launch the terminal TUI monitor.
+### `kaos memory`
+
+Notes that agents share: write, list and search.
+
+```
+kaos memory COMMAND [ARGS]...
+```
+
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos memory write AGENT_ID CONTENT` | Write a memory entry. AGENT_ID may be an agent name; if no agent has that id or name, a lightweight one is created | `-t`, `--type [observation\|result\|skill\|insight\|error]`: memory type. `-k`, `--key TEXT`: optional key a person can read. `--db TEXT` |
+| `kaos memory ls` | List memory entries, most recent first | `-a`, `--agent TEXT`: filter by agent id. `-t`, `--type [observation\|result\|skill\|insight\|error]`: filter by type. `-n`, `--limit INTEGER`: max results. `--db TEXT` |
+| `kaos memory search QUERY` | Full-text search across shared memory | `-n`, `--limit INTEGER`: max results. `-t`, `--type [observation\|result\|skill\|insight\|error]`: filter by type. `-a`, `--agent TEXT`: filter by agent id. `--rank [bm25\|weighted]`: `bm25` (default), or `weighted` by retrieval frequency and recency. `--record-hits / --no-record-hits`: record each retrieval as a `memory_hits` row. `--format [plain\|inject]`: `inject` prints a compact `<kaos-memory>` block for hooks. `--token-cap INTEGER`: max tokens for `--format inject`. `--db TEXT` |
 
 ```bash
-kaos dashboard
-kaos dashboard --db ./project.db
+kaos memory write me "The staging DB needs VPN" --type insight
+kaos memory search "staging"
 ```
 
----
+### `kaos skills`
 
-## MCP Server
+A library of reusable how-tos that agents save and find.
 
-### `kaos serve`
-Start the MCP server (58 tools) for Claude Code and other MCP-compatible clients.
+```
+kaos skills COMMAND [ARGS]...
+```
+
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos skills save` | Save a skill to the shared library | `-n`, `--name TEXT`: skill name in snake_case, required. `-d`, `--description TEXT`: what the skill does and when to use it, required. `-t`, `--template TEXT`: prompt template with `{param}` for variables, required. `-a`, `--agent TEXT`: source agent id. `--tags TEXT`: comma-separated tags. `--db TEXT` |
+| `kaos skills ls` | List skills, most recent first | `--tag TEXT`: filter by tag. `-a`, `--agent TEXT`: filter by source agent id. `--order [created_at\|success_count\|use_count\|name]`: sort order. `-n`, `--limit INTEGER`: max results. `--db TEXT` |
+| `kaos skills search QUERY` | Full-text search across the skill library | `-n`, `--limit INTEGER`: max results. `--tag TEXT`: filter by tag. `--rank [bm25\|weighted]`: `bm25` (default), or `weighted` by success and recency. `--db TEXT` |
+| `kaos skills apply SKILL_ID` | Render a skill template with parameters and print the result | `-p`, `--param TEXT`: template parameter as `key=value`, repeatable. `--db TEXT` |
+| `kaos skills outcome SKILL_ID` | Record the outcome of applying a skill | `--success / --fail`: binary outcome. `--quality FLOAT`: outcome between 0 and 1; when given, the ranker uses it instead of the binary flag. `--agent TEXT`: the agent it is attributed to. `--db TEXT` |
+| `kaos skills delete SKILL_ID` | Delete a skill by id | `--db TEXT` |
 
 ```bash
-kaos serve --transport stdio       # for Claude Code / most clients
-kaos serve --transport sse         # HTTP/SSE transport
-kaos serve --port 8765             # custom port (SSE only)
+kaos skills search "retry"
+kaos skills apply 3 -p model=gpt4 -p voting=majority
 ```
 
-See [MCP integration guide](mcp-integration.md) for setup.
+### `kaos lessons`
 
----
+See [`kaos lessons`](#kaos-lessons) in part one.
 
-## Meta-Harness
+### `kaos dream`
 
-Commands for running automated prompt/strategy optimization searches.
+Review past runs: replay events, score skills and memory entries, and write a digest.
+
+```
+kaos dream COMMAND [ARGS]...
+```
+
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos dream run` | Run one dream cycle | `--dry-run / --apply`: dry run (default) writes only the `dream_runs` row; apply also writes `episode_signals`. `--since TEXT`: ISO timestamp; only replay agents created at or after it. `--digest-dir TEXT`: where to write the Markdown digest (default: `Dreams/` next to the database). `--print-digest / --no-print-digest`: print the digest (default on). `--db TEXT` |
+| `kaos dream runs` | List recent dream runs | `--limit INTEGER`: number of past runs to list. `--db TEXT` |
+| `kaos dream show RUN_ID` | Show the digest and metadata of a past dream run | `--db TEXT` |
+| `kaos dream related {skill\|memory} IDENTIFIER` | Show entities strongly associated with a skill or memory entry, by name or id | `--limit INTEGER`: max related entities. `--db TEXT` |
+| `kaos dream consolidate` | Find structural consolidation proposals, and optionally carry them out | `--apply / --dry-run`: `--apply` carries out the safe proposals (prune, promote); merges are never applied automatically. `--db TEXT` |
+| `kaos dream merges` | List pending merge proposals; accept or reject one by its id | `--accept INTEGER`: accept the merge with this proposal id. `--reject INTEGER`: reject it. `--keep INTEGER`: when accepting, which skill id to keep (default: the lower id). `--reason TEXT`: when rejecting, a short reason stored on the proposal. `--limit INTEGER`: max pending merges to list. `--db TEXT` |
+| `kaos dream failures` | List recurring failure fingerprints | `--min-count INTEGER`: only fingerprints seen N or more times. `--taxonomy-class [memory\|reflection\|planning\|action\|system\|unknown]`: one taxonomy class only. `--db TEXT` |
+| `kaos dream diagnose FP_ID` | Show or set the diagnosis of a failure fingerprint | `--category [transient\|config\|code\|infra\|unknown]`: set the category by hand. `--root-cause TEXT`: root cause in words. `--action TEXT`: suggested action. `--db TEXT` |
+| `kaos dream fix-outcome FP_ID` | Record whether a suggested fix worked. A fix whose success rate drops below 50% after 5 or more attempts is downgraded | `--succeeded / --failed`: required. `--db TEXT` |
+| `kaos dream localize AGENT_ID` | Find the earliest decisive error in a failed agent's trajectory | `--db TEXT` |
+| `kaos dream systemic` | List active systemic alerts; acknowledge or resolve one by id | `--ack INTEGER`: acknowledge an alert (seen, not resolved). `--resolve INTEGER`: mark an alert resolved. `--by TEXT`: who did it. `--db TEXT` |
 
 ```bash
-kaos mh search -b <benchmark> -n <iterations>   # start a search
-kaos mh search -b text_classify -n 10 -k 2      # 10 iterations, 2 candidates each
-kaos mh search -b lawbench -n 20 --background   # run detached
-kaos mh status <search-id>                       # poll progress
-kaos mh frontier <search-id>                     # view best harnesses
-kaos mh knowledge                                # view persistent knowledge base
-kaos mh resume <search-id>                       # resume interrupted search
+kaos dream run
+kaos dream failures --min-count 3
 ```
 
-See [Meta-Harness guide](meta-harness.md) for details.
+### `kaos bench`
 
----
+Attraktor: learnings validated in this workspace and shared across a team.
 
-## Doctor (v0.9)
+```
+kaos bench COMMAND [ARGS]...
+```
 
-Provider health smoke checks. Catches the P0 #11 failure mode (proposer hang on CLI subprocess) before it blocks a meta-harness search.
+Every sub-command takes `--db TEXT` (path of `kaos.db`) and `--config-file TEXT` (path of `kaos.yaml`).
 
-### `kaos doctor proposer`
-Sends a tiny "Reply with OK" prompt to every configured provider and reports latency + stream health. Exits non-zero if any provider fails to respond within the bounds.
+| Sub-command | What it does | Other options |
+|---|---|---|
+| `kaos bench status` | Show the Attraktor config and what is stored locally | none |
+| `kaos bench harvest` | Collect candidate learnings from this workspace. Running it twice changes nothing more | none |
+| `kaos bench validate` | Run pending candidates through the entry ladder (a replay probe) | `--limit INTEGER`: max candidates this pass. `--no-model`: mint only mechanism evals that a probe validated; skills stay at E1 |
+| `kaos bench pull TASK_TEXT` | Show what an agent starting TASK_TEXT would receive | `-k INTEGER`: max items |
+| `kaos bench push` | Push local validated records to the shared bench. Needs `bench.endpoint` in `kaos.yaml` and the workspace token in the environment (`$KAOS_BENCH_TOKEN` by default) | `--limit INTEGER`: max records this pass |
+| `kaos bench rejections` | What this workspace tried and rejected, and why | `--limit INTEGER` |
+| `kaos bench probe` | The loop's pre-registered, hash-locked probe. Without `--bind` it only reads: status per gate and the verdict if it were bound now | `--bind`: the binding run: falsification self-test, then write `results.json`. `--out TEXT`: output directory for `results.json` (with `--bind`) |
 
 ```bash
-kaos doctor proposer                                    # default bounds
-kaos doctor proposer --wall-timeout 30 --idle-timeout 10
-kaos --json doctor proposer                             # machine-readable
+kaos bench status
+kaos bench pull "add pagination to the orders endpoint" -k 5
 ```
 
-Status values: `ok` / `stalled` (idle stall, recoverable `ProposerStalled`) / `wall-timeout` / `error` / `no-client`.
+### `kaos mh`
 
----
+Meta-Harness: search for a better agent harness on a benchmark. See the [Meta-Harness guide](meta-harness.md).
 
-## Eval — falsifiable-eval primitive (v0.9)
+```
+kaos mh COMMAND [ARGS]...
+```
 
-Pre-registered, hash-locked, falsifiable probe lifecycle. See `kaos/eval/harness/` and `examples/falsifiable_probe.py`. Probes are referenced as `pkg.module:ClassName`.
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos mh search` | Run a search | `-b`, `--benchmark [text_classify\|math_rag\|agentic_coding]`: required. `-n`, `--iterations INTEGER`: number of search iterations. `-k`, `--candidates INTEGER`: candidates per iteration. `-s`, `--seed TEXT`: seed harness file paths. `--proposer-model TEXT`: force the proposer's model. `--eval-model TEXT`: force the evaluation model. `--max-parallel INTEGER`: max evaluations at once. `--eval-subset INTEGER`: use a sample of the problems. `--background / --foreground`: run as a detached background process. `--dry-run`: evaluate the seeds only and report baseline scores. `--db TEXT`. `--config-file TEXT` |
+| `kaos mh status SEARCH_AGENT_ID` | Show the status of a search | `--db TEXT` |
+| `kaos mh frontier SEARCH_AGENT_ID` | Show the Pareto frontier of a search | `--db TEXT` |
+| `kaos mh inspect SEARCH_AGENT_ID HARNESS_ID` | Show one harness: source, scores and trace summary | `--db TEXT` |
+| `kaos mh resume SEARCH_AGENT_ID` | Resume an interrupted search from its last iteration | `-b`, `--benchmark TEXT`: must match the original search, required. `--db TEXT`. `--config-file TEXT` |
+| `kaos mh stats SEARCH_AGENT_ID` | Bootstrap statistics over a finished search archive: each candidate's difference from the incumbent with its 95% interval. Read-only | `--db TEXT` |
+| `kaos mh lint SEARCH_AGENT_ID` | Check a search archive for problems | `--db TEXT` |
+| `kaos mh knowledge` | Show the knowledge base kept from all earlier searches | `--db TEXT` |
 
-### `kaos eval probe falsify`
-Gate-first self-test — substitutes the feature arm by a baseline and proves a kill-gate fires. A harness that cannot lose is **inadmissible** and the command exits non-zero.
+```bash
+kaos mh search -b text_classify -n 10 -k 2 --background
+kaos mh status <search-agent-id>
+```
+
+### `kaos eval`
+
+Pre-registered, falsifiable probes (`kaos/eval/harness/`). A probe is named as `pkg.module:ClassName`.
+
+```
+kaos eval COMMAND [ARGS]...
+```
+
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos eval probe falsify` | Self-test: put a baseline in place of the feature arm and prove a kill gate fires. A harness that cannot lose is inadmissible, and the command exits non-zero | `--probe TEXT`: required |
+| `kaos eval probe run` | Run the probe end to end and write `results.json` with the binding verdict. Exits non-zero on REJECT or VOID | `--probe TEXT`: required. `--out-dir TEXT`: directory for `results.json` and the files of each arm, required |
+| `kaos eval probe verify` | Compute the verdict again from a saved `results.json` and confirm it matches the gate code at HEAD | `--probe TEXT`: required. `--results TEXT`: path of the `results.json` that `probe run` wrote, required |
+| `kaos eval verify-numerics ARTIFACT` | Trace every measurement-like number in ARTIFACT to a recorded measurement. Exits non-zero if a number cannot be traced | `--db TEXT`: path of `kaos.db` (the measurements). `--results TEXT`: a `results.json` to include, repeatable |
 
 ```bash
 kaos eval probe falsify \
     --probe demo_action_realization_bench.probe_adapter:ActionRealizationProbe
 ```
 
-### `kaos eval probe run`
-Executes the probe end-to-end and writes `results.json`. Exits non-zero on REJECT/VOID so it composes into CI.
+### `kaos experiment`
 
-```bash
-kaos eval probe run \
-    --probe demo_action_realization_bench.probe_adapter:ActionRealizationProbe \
-    --out-dir benchmarks/demo_action_realization_bench
+An append-only journal of probe, search and benchmark runs.
+
+```
+kaos experiment COMMAND [ARGS]...
 ```
 
-### `kaos eval probe verify`
-Re-computes the verdict from a saved `results.json`. Confirms the on-disk verdict matches the gate code at HEAD.
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos experiment log` | Insert one row and print its id | `--name TEXT`: free label, required. `--family TEXT`: `probe`, `mh_search`, `benchmark` or another. `--verdict TEXT`: `ACCEPT`, `REJECT: ...` or `VOID: ...`. `--judge-kappa FLOAT`. `--lock-sha256 TEXT`. `--git-sha TEXT`: HEAD sha; an empty string turns off filling it in. `--arms-json TEXT`: JSON file with the totals of each arm. `--gates-json TEXT`: JSON file with the list of gate outcomes. `--metadata-json TEXT`: JSON file with the caller's own metadata. `--results-path TEXT`: the `results.json` on disk, recorded as a pointer. `--db TEXT` |
+| `kaos experiment list` | List recent experiments, newest first | `--name TEXT`. `--family TEXT`. `--verdict-prefix TEXT`: only verdicts starting with this, for example `REJECT`. `--limit INTEGER`. `--db TEXT` |
+| `kaos experiment show EXP_ID` | Print one row | `--db TEXT` |
+| `kaos experiment compare A_ID B_ID` | Compare two rows field by field | `--db TEXT` |
 
 ```bash
-kaos eval probe verify \
-    --probe demo_action_realization_bench.probe_adapter:ActionRealizationProbe \
-    --results benchmarks/demo_action_realization_bench/results.json
-```
-
----
-
-## Experiment — append-only journal (v0.9, closes #8)
-
-Pointer rows over the existing `results.json` / `dream_runs` artifacts. No metric duplication; comparison reads through the pointers. Schema v9 (additive `experiments` table).
-
-### `kaos experiment log`
-Insert one experiment row. Auto-fills `git_sha` from `git rev-parse HEAD` unless `--git-sha ""` suppresses.
-
-```bash
-kaos experiment log \
-    --name action-realization-probe --family probe \
-    --verdict "VOID#1: ..." --judge-kappa 1.0 \
-    --lock-sha256 3ca89983... \
-    --arms-json arms.json --gates-json gates.json \
-    --results-path benchmarks/demo_action_realization_bench/results.json
-```
-
-### `kaos experiment list`
-Newest-first listing, with optional filters.
-
-```bash
-kaos experiment list                              # last 50
-kaos experiment list --name action-realization-probe
-kaos experiment list --family probe --limit 20
-kaos experiment list --verdict-prefix REJECT      # only REJECT runs
-kaos experiment list --verdict-prefix VOID
-```
-
-### `kaos experiment show`
-Dump one experiment row.
-
-```bash
-kaos experiment show 42
-kaos --json experiment show 42
-```
-
-### `kaos experiment compare`
-Diff two experiment rows by field. Useful for "what changed since the last run?".
-
-```bash
+kaos experiment list --verdict-prefix REJECT
 kaos experiment compare 41 42
 ```
 
+### `kaos ideal-state`
+
+Say what "done" means before the work, then check each criterion at the end.
+
+```
+kaos ideal-state COMMAND [ARGS]...
+```
+
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos ideal-state create TITLE` | Create an ideal state with one or more criteria | `--agent TEXT`: owning agent id, required. `--summary TEXT`: one line on what done is. `-c`, `--criterion TEXT`: a criterion, repeatable, required. `--db TEXT` |
+| `kaos ideal-state list` | List ideal states | `--agent TEXT`: filter by agent. `--open`: only those still pending. `--db TEXT` |
+| `kaos ideal-state show ISA_ID` | Show one and its criteria | `--finalize`: compute and store the overall status first. `--db TEXT` |
+| `kaos ideal-state mark ISC_ID` | Mark one criterion passed, failed or skipped | `--passed`. `--failed`. `--skipped`. `--taxonomy TEXT`: with `--failed`, the reasoning class. `--reason TEXT`: optional note. `--db TEXT` |
+
+```bash
+kaos ideal-state create "Ship refund endpoint" --agent a1 \
+    -c "returns 201 on valid input" -c "duplicate request is idempotent"
+```
+
+### `kaos log`
+
+The shared log that agents coordinate through (intent, vote, decide).
+
+```
+kaos log COMMAND [ARGS]...
+```
+
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos log ls` | Show statistics of the shared log | `--db TEXT` |
+| `kaos log tail` | Show the last N entries | `-n`, `--n INTEGER`: number of entries. `-t`, `--type TEXT`: filter by entry type. `-a`, `--agent TEXT`: filter by agent id. `--db TEXT` |
+
+```bash
+kaos log tail -n 20
+```
+
+### `kaos journal`
+
+Record events from sessions of other tools (Claude Code, Pi), so they show up as KAOS agents.
+
+```
+kaos journal COMMAND [ARGS]...
+```
+
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos journal append` | Append one event of an external session | `--agent TEXT`: external agent family; one KAOS agent is kept per family and session. `--session TEXT`: external session id, required. `--event TEXT`: event type, for example `session_start`, `user_prompt`, `tool_use`, `turn_end`, `session_end`; required. `--payload TEXT`: JSON payload string. `--stdin`: read the JSON payload from stdin (what hooks do). `--db TEXT` |
+
+```bash
+kaos journal append --agent claude-code --session abc123 --event session_start
+```
+
+## Admin
+
+### `kaos serve`
+
+Start the MCP server (68 tools) for Claude Code and other MCP clients. `--agent-scope` limits the server to one agent and the agents it spawns; without it every agent in the database is reachable. See the [MCP integration guide](mcp-integration.md).
+
+```
+kaos serve [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+| `--port INTEGER` | MCP server port |
+| `--host TEXT` | MCP server host |
+| `--transport [stdio\|sse]` | Transport (default: `stdio`) |
+| `--config-file TEXT` | Config file path |
+| `--agent-scope TEXT` | Limit the server to one agent (id or name) and the agents it spawns. `KAOS_MCP_AGENT_SCOPE` does the same |
+
+```bash
+kaos serve --transport stdio
+```
+
+### `kaos ui`
+
+Open the web dashboard: agent graph, events and tool calls. The UI has no login. By default it listens on the loopback address and serves only the database given with `--db`. See the [dashboard guide](dashboard.md).
+
+```
+kaos ui [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+| `--port INTEGER` | UI server port |
+| `--host TEXT` | UI server host |
+| `--no-browser` | Do not open the browser automatically |
+| `--allow-db TEXT` | Another database this UI may show. Repeatable |
+| `--allow-remote` | Listen on a non-loopback `--host`. Anyone who can reach it can read these databases |
+
+```bash
+kaos ui --port 9000 --no-browser
+```
+
+### `kaos dashboard`
+
+Open the live terminal dashboard.
+
+```
+kaos dashboard [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+
+```bash
+kaos dashboard
+```
+
+### `kaos gc`
+
+Free disk space: remove file contents that nothing refers to any more. It is a dry run unless `--apply` is given. Anything a checkpoint needs is kept.
+
+```
+kaos gc [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--db TEXT` | Database file path |
+| `--apply` | Delete and shrink the file (default: only report) |
+| `--prune-history` | Also drop old file versions that no checkpoint needs |
+| `--no-vacuum` | With `--apply`: skip the VACUUM that returns space to the disk |
+
+```bash
+kaos gc
+kaos gc --apply --prune-history
+```
+
+### `kaos obsidian`
+
+Export a KAOS database to a Markdown vault that Obsidian can open.
+
+```
+kaos obsidian COMMAND [ARGS]...
+```
+
+| Sub-command | What it does | Options |
+|---|---|---|
+| `kaos obsidian export` | Write agents, skills, memory, checkpoints and the shared log as a vault | `--vault PATH`: vault directory, created if missing, required. `--clean`: wipe the generated folders and files first; notes written by hand outside them are kept. `--db TEXT` |
+| `kaos obsidian info` | Show what would be exported, without writing anything | `--db TEXT` |
+
+```bash
+kaos obsidian export --vault ./vault
+```
+
+### `kaos plugins`
+
+List installed KAOS plugins (entry-point group `kaos.plugins`). It has no options.
+
+```
+kaos plugins
+```
+
+```bash
+kaos plugins
+```
+
 ---
 
-## Global Options
+## Environment variables
 
-| Flag | Description |
-|---|---|
-| `--json` | Output structured JSON (auto-enabled when stdout is piped) |
-| `--db PATH` | Database file (default: `$KAOS_DB` or `./kaos.db`) |
-| `--version` | Print version |
-| `--help` | Help for any command |
-
-### Environment variables
-
-| Variable | Default | Description |
+| Variable | Default | What it does |
 |---|---|---|
 | `KAOS_DB` | `./kaos.db` | Default database path |
 | `KAOS_CONFIG` | `./kaos.yaml` | Config file path |
+| `KAOS_HOME` | `~/.kaos` | Where the harness keeps its database and settings |
+| `KAOS_MCP_AGENT_SCOPE` | unset | Limit `kaos serve` to one agent (id or name) and the agents it spawns |
+| `KAOS_SHELL_SANDBOX` | `auto` | `shell_exec`: `auto` (OS sandbox when available), `none`, or `strict` (refuse without one) |
+| `KAOS_WEB_SEARCH` | on | `0` turns `web_search` off |
+| `KAOS_STREAM` | on | `0` shows each reply in one piece instead of streaming it |
+| `KAOS_LSP` | on | `0` turns language-server diagnostics off |
+| `KAOS_BENCH_TOKEN` | unset | Workspace token for `kaos bench push` |

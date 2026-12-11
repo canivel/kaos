@@ -4,9 +4,7 @@ seed-eval subset application (both silently broke LLM-calling harnesses)."""
 from __future__ import annotations
 
 import asyncio
-import time
 
-import pytest
 
 from kaos import Kaos
 from kaos.metaharness.evaluator import HarnessEvaluator

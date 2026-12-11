@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import json
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from kaos.core import Kaos
 from kaos.ccr.runner import ClaudeCodeRunner, ModelResponse, ToolCall
-from kaos.router.gepa import GEPARouter, ModelConfig
+from kaos.router.gepa import GEPARouter
 
 
 @pytest.fixture

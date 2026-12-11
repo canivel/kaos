@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 SCHEMA_SQL = """
 -- Agent Registry
@@ -587,6 +587,91 @@ CREATE INDEX IF NOT EXISTS idx_experiments_git_sha
     ON experiments(git_sha) WHERE git_sha IS NOT NULL;
 """
 
+# Migration to v10: the harness (kaos.harness). Four additive tables:
+#   harness_sessions   one row per interactive/headless coding session, with its
+#                      outcome — the data behind the improvement curve.
+#   memory_bank        MemRSI-style three-layer bank (state / history / record)
+#                      plus procedural lessons; every entry carries provenance.
+#   memory_bank_ops    the validated-operation log that wrote the bank; replaying
+#                      it (optionally without one op) rebuilds the bank exactly.
+#   consensus_runs     one row per consensus-builder run with every candidate.
+MIGRATION_V10_SQL = """
+CREATE TABLE IF NOT EXISTS harness_sessions (
+    session_id       TEXT PRIMARY KEY,                 -- == agents.agent_id
+    scope            TEXT NOT NULL,                    -- workspace scope key (repo root)
+    backend          TEXT NOT NULL,                    -- "acp:claude" | "native" | ...
+    started_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now')),
+    ended_at         TEXT,
+    turns            INTEGER NOT NULL DEFAULT 0,
+    tool_calls       INTEGER NOT NULL DEFAULT 0,
+    tool_errors      INTEGER NOT NULL DEFAULT 0,
+    duration_ms      INTEGER NOT NULL DEFAULT 0,
+    outcome          TEXT,                             -- "pass" | "fail" | NULL (unknown)
+    outcome_source   TEXT,                             -- "verify" | "user" | "judge"
+    learning         INTEGER NOT NULL DEFAULT 1,       -- 0 = learning switched off
+    applied_entries  TEXT NOT NULL DEFAULT '[]',       -- bank entry ids injected
+    consensus_run_id TEXT,
+    metadata         TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_harness_sessions_scope
+    ON harness_sessions(scope, started_at);
+
+CREATE TABLE IF NOT EXISTS memory_bank (
+    entry_id         TEXT PRIMARY KEY,
+    scope            TEXT NOT NULL,
+    layer            TEXT NOT NULL CHECK (layer IN ('state','history','record')),
+    kind             TEXT NOT NULL DEFAULT 'fact',     -- fact | lesson | event | observation
+    subject          TEXT NOT NULL DEFAULT '',
+    text             TEXT NOT NULL,
+    status           TEXT NOT NULL DEFAULT 'active'
+                     CHECK (status IN ('pending','active','rejected','superseded','deleted')),
+    source_session   TEXT,                             -- session that produced it
+    source_events    TEXT NOT NULL DEFAULT '[]',       -- events.event_id provenance
+    created_op       TEXT,                             -- memory_bank_ops.op_id
+    superseded_by    TEXT,
+    uses             INTEGER NOT NULL DEFAULT 0,
+    wins             INTEGER NOT NULL DEFAULT 0,
+    credit           REAL,                             -- leave-one-out replay credit
+    credit_n         INTEGER NOT NULL DEFAULT 0,
+    created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now')),
+    updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_memory_bank_scope
+    ON memory_bank(scope, layer, status);
+
+CREATE TABLE IF NOT EXISTS memory_bank_ops (
+    op_seq           INTEGER PRIMARY KEY AUTOINCREMENT,
+    op_id            TEXT NOT NULL UNIQUE,
+    scope            TEXT NOT NULL,
+    session_id       TEXT,
+    operation        TEXT NOT NULL,                    -- ADD | UPDATE | DELETE | NOOP | STATUS
+    target_entry     TEXT,
+    payload          TEXT NOT NULL DEFAULT '{}',
+    accepted         INTEGER NOT NULL DEFAULT 1,
+    reject_reason    TEXT,
+    created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_memory_bank_ops_scope
+    ON memory_bank_ops(scope, op_seq);
+
+CREATE TABLE IF NOT EXISTS consensus_runs (
+    run_id           TEXT PRIMARY KEY,
+    scope            TEXT NOT NULL,
+    mode             TEXT NOT NULL,                    -- second_opinion | race | converge
+    task             TEXT NOT NULL,
+    verify_cmd       TEXT,
+    candidates       TEXT NOT NULL DEFAULT '[]',       -- [{label, backend, session_id, passed, rank, ...}]
+    winner           TEXT,                             -- backend name of the winner
+    reason           TEXT,
+    rounds           INTEGER NOT NULL DEFAULT 1,
+    started_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f','now')),
+    finished_at      TEXT,
+    metadata         TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_consensus_runs_scope
+    ON consensus_runs(scope, started_at);
+"""
+
 
 def init_schema(conn: sqlite3.Connection) -> None:
     """Initialize the database schema, applying migrations if needed."""
@@ -606,6 +691,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
         conn.executescript(MIGRATION_V7_SQL)
         conn.executescript(MIGRATION_V8_SQL)
         conn.executescript(MIGRATION_V9_SQL)
+        conn.executescript(MIGRATION_V10_SQL)
         conn.execute(
             "INSERT INTO schema_version (version) VALUES (?)", (SCHEMA_VERSION,)
         )
@@ -632,6 +718,8 @@ def _apply_migrations(conn: sqlite3.Connection, from_version: int, to_version: i
         conn.executescript(MIGRATION_V8_SQL)
     if from_version < 9:
         conn.executescript(MIGRATION_V9_SQL)
+    if from_version < 10:
+        conn.executescript(MIGRATION_V10_SQL)
     conn.execute(
         "INSERT INTO schema_version (version) VALUES (?)", (to_version,)
     )

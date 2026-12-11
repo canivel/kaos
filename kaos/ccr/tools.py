@@ -1,4 +1,10 @@
-"""Tool registry, permissions, and sandboxed tool execution for agents.
+"""Tool registry, permissions, and tool execution for agents.
+
+``fs_*`` and ``state_*`` tools only touch the agent's own virtual filesystem.
+``shell_exec`` runs a real command on this machine: inside the OS sandbox from
+``kaos.harness.workspace`` (writes confined to the working directory and temp
+dirs) when one is available, and as a plain shell — said so in the tool's own
+description — when it is not.
 
 Permission model learned from Claude Code internals (via claw-code analysis):
 - Three modes: Allow, Deny, Prompt
@@ -11,8 +17,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import subprocess
-import time
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Awaitable, TYPE_CHECKING
@@ -87,13 +93,32 @@ class ToolDefinition:
 
 
 class ToolRegistry:
-    """Registry of tools available to agents with sandboxed execution."""
+    """Registry of tools available to agents, with permissions and timeouts."""
 
-    def __init__(self, afs: Kaos, permission_policy: ToolPermissionPolicy | None = None):
+    def __init__(self, afs: Kaos, permission_policy: ToolPermissionPolicy | None = None,
+                 shell_sandbox: str | None = None, shell_cwd: str | None = None):
+        """``shell_sandbox``: ``auto`` (default; sandbox when the machine has
+        one), ``none`` (plain shell), or ``strict`` (refuse to run a command
+        without a sandbox). Defaults to ``$KAOS_SHELL_SANDBOX`` or ``auto``.
+        ``shell_cwd``: where ``shell_exec`` runs (default: the current dir)."""
         self.afs = afs
         self._tools: dict[str, ToolDefinition] = {}
         self.permission_policy = permission_policy or ToolPermissionPolicy()
+        self._shell_cwd = shell_cwd
+        self._shell_mode = (shell_sandbox
+                            or os.environ.get("KAOS_SHELL_SANDBOX") or "auto").lower()
+        self.shell_sandbox = self._detect_shell_sandbox()
         self._register_builtins()
+
+    def _detect_shell_sandbox(self) -> str:
+        """The sandbox ``shell_exec`` will really use: seatbelt, bwrap or none."""
+        if self._shell_mode in ("none", "off", "0", "false"):
+            return "none"
+        try:
+            from kaos.harness.workspace import detect_sandbox
+            return detect_sandbox()
+        except Exception:  # noqa: BLE001 — no harness, no sandbox
+            return "none"
 
     def register(self, tool: ToolDefinition) -> None:
         """Register a tool."""
@@ -127,7 +152,11 @@ class ToolRegistry:
     async def execute(
         self, agent_id: str, tool_name: str, arguments: dict[str, Any]
     ) -> Any:
-        """Execute a tool with permission check, sandboxing, and timeout."""
+        """Execute a tool with a permission check and a timeout.
+
+        Sync handlers run in a worker thread, so a slow tool (a shell command,
+        a big file) never freezes the event loop that the other agents of a
+        parallel run are waiting on."""
         # Permission check — denied tools raise PermissionError
         # The caller (runner.py) catches this and injects an error result
         # so the LLM knows the tool was blocked and can adapt
@@ -149,8 +178,15 @@ class ToolRegistry:
                     tool.handler(**arguments),
                     timeout=tool.timeout_seconds,
                 )
-            else:
+            elif self.afs.db_path == ":memory:":
+                # an in-memory database exists only on the connection of the
+                # thread that opened it — stay on that thread
                 result = tool.handler(**arguments)
+            else:
+                result = await asyncio.wait_for(
+                    asyncio.to_thread(tool.handler, **arguments),
+                    timeout=tool.timeout_seconds,
+                )
             return result
         except asyncio.TimeoutError:
             raise TimeoutError(
@@ -253,7 +289,7 @@ class ToolRegistry:
 
         self.register(ToolDefinition(
             name="shell_exec",
-            description="Execute a shell command (sandboxed)",
+            description=self._shell_description(),
             parameters={
                 "type": "object",
                 "properties": {
@@ -296,8 +332,45 @@ class ToolRegistry:
         self.afs.set_state(agent_id, key, value)
         return f"State '{key}' updated"
 
+    def _shell_description(self) -> str:
+        if self.shell_sandbox != "none":
+            return (
+                "Execute a shell command on the host machine, in an OS sandbox "
+                f"({self.shell_sandbox}): it can read the machine's files and use "
+                "the network, but can only write inside the working directory "
+                "and temp dirs. It does not see the agent's virtual filesystem "
+                "(fs_* tools)."
+            )
+        if self._shell_mode == "strict":
+            return (
+                "Execute a shell command. UNAVAILABLE here: strict sandboxing "
+                "was requested and this machine has no sandbox (needs "
+                "sandbox-exec on macOS or bwrap on Linux)."
+            )
+        return (
+            "Execute a shell command on the host machine. NOT sandboxed: it runs "
+            "with the full permissions of the user who started KAOS. It does not "
+            "see the agent's virtual filesystem (fs_* tools)."
+        )
+
     def _shell_exec(self, command: str, timeout: int = 30, **kwargs) -> str:
-        """Execute a shell command with timeout and output capture."""
+        """Run a shell command with a timeout and capped output — sandboxed
+        when the machine has a sandbox (see ``shell_sandbox``)."""
+        timeout = max(1, min(int(timeout or 30), 110))  # under the tool's own 120s
+        if self.shell_sandbox != "none":
+            from kaos.harness.workspace import Workspace
+            ws = Workspace(self._shell_cwd or os.getcwd(), sandbox=self.shell_sandbox)
+            res = ws.run(command, timeout=timeout)
+            if res.timed_out:
+                return (res.output + f"\nCommand timed out after {timeout}s")[:10000]
+            output = res.output
+            if res.returncode != 0:
+                output += f"\nExit code: {res.returncode}"
+            return output[:10000]
+        if self._shell_mode == "strict":
+            raise PermissionError(
+                "shell_exec is disabled: strict sandboxing was requested and "
+                "this machine has no sandbox (sandbox-exec or bwrap)")
         try:
             result = subprocess.run(
                 command,
@@ -305,6 +378,7 @@ class ToolRegistry:
                 capture_output=True,
                 text=True,
                 timeout=timeout,
+                cwd=self._shell_cwd,
             )
             output = result.stdout
             if result.stderr:

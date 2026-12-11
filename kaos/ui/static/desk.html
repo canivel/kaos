@@ -1,0 +1,1492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="kaos-token" content="__KAOS_TOKEN__">
+<title>KAOS</title>
+<link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+<style>
+/* KAOS identity: ink surfaces, hairlines, mono labels, one acid accent (lime) for
+   action and a violet for memory. Square-ish corners; structure over decoration. */
+:root {
+  --ink: #06070a; --panel: #0a0c11; --card: #0f1218; --raise: #151922; --line: #1b2029; --line2: #2a3140;
+  --text: #e7eaf0; --dim: #8d95a5; --faint: #586070;
+  --lime: #c6ff3d; --lime-ink: #0b1200; --violet: #9d8cff; --good: #3ddc97; --bad: #ff5d6c; --warn: #ffb547;
+  --r: 8px;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "Inter", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--ink); color: var(--text); font: 14.5px/1.55 var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.hidden { display: none !important; }
+::selection { background: rgba(198, 255, 61, .28); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #232a36; border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
+:focus-visible { outline: 1px solid var(--lime); outline-offset: 2px; }
+.mono { font-family: var(--mono); }
+.eyebrow { font: 500 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+.grid-bg { background-image: radial-gradient(rgba(255,255,255,.055) 1px, transparent 1px); background-size: 22px 22px; }
+.mark { width: 22px; height: 22px; flex: none; }
+.mark .s { stroke: var(--text); stroke-width: 2.2; stroke-linecap: square; fill: none; }
+.mark .n { fill: var(--lime); }
+
+/* ── buttons ───────────────────────────────────────── */
+.btn { border: 1px solid var(--line2); background: var(--raise); border-radius: var(--r); padding: 7px 13px; font-size: 13.5px; }
+.btn:hover { border-color: #3a4354; }
+.btn.primary { background: var(--lime); color: var(--lime-ink); border-color: var(--lime); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.07); }
+.btn.primary:disabled { opacity: .35; cursor: default; filter: none; }
+.link { background: none; border: 0; color: var(--dim); padding: 0; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
+.link:hover { color: var(--text); }
+
+/* ── shell ─────────────────────────────────────────── */
+#app { display: grid; grid-template-columns: 248px minmax(0, 1fr) 372px; grid-template-rows: minmax(0, 1fr) 26px; height: 100vh; }
+#app.nopanel { grid-template-columns: 248px minmax(0, 1fr); }
+#app.nopanel #panel { display: none; }
+#side { grid-row: 1; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 16px 16px 14px; }
+.brand b { font: 600 13px/1 var(--mono); letter-spacing: .26em; }
+.brand span { margin-left: auto; font: 10.5px/1 var(--mono); color: var(--faint); border: 1px solid var(--line2); border-radius: 4px; padding: 3px 5px; }
+.newbtn { margin: 0 12px 14px; padding: 9px 11px; border-radius: var(--r); border: 1px solid var(--line2); background: transparent; text-align: left; display: flex; align-items: center; gap: 8px; }
+.newbtn i { color: var(--lime); font-style: normal; font-family: var(--mono); }
+.newbtn:hover { border-color: var(--lime); }
+#convs { flex: 1; overflow-y: auto; padding: 0 8px; }
+.sect { padding: 6px 8px 8px; }
+.conv { display: block; width: 100%; text-align: left; border: 0; border-left: 2px solid transparent; background: none; padding: 7px 8px 7px 10px; border-radius: 0 6px 6px 0; }
+.conv:hover { background: var(--card); }
+.conv.on { background: var(--card); border-left-color: var(--lime); }
+.conv .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; }
+.conv .m { color: var(--faint); font: 11px/1.5 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dot { display: inline-block; width: 6px; height: 6px; border-radius: 1px; margin-right: 7px; background: var(--faint); vertical-align: 2px; }
+.dot.pass { background: var(--good); } .dot.fail { background: var(--bad); } .dot.live { background: var(--lime); box-shadow: 0 0 8px rgba(198,255,61,.7); }
+.foot { border-top: 1px solid var(--line); padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.foot button, .foot a { background: none; border: 0; color: var(--dim); text-align: left; padding: 5px 6px; border-radius: 6px; text-decoration: none; font-size: 13px; }
+#build { color: var(--dim); font-size: 11px; padding: 6px 6px 0; opacity: .75; user-select: text; }
+.foot button:hover, .foot a:hover { background: var(--card); color: var(--text); }
+.loopcard { border: 1px solid var(--line); border-radius: var(--r); padding: 9px 10px; margin-bottom: 8px; background: var(--card); font-size: 12.5px; color: var(--dim); }
+.loopcard .h { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+.loopcard .h b { font: 500 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--violet); }
+.pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--violet); box-shadow: 0 0 0 0 rgba(157,140,255,.6); animation: ping 2.4s infinite; }
+@keyframes ping { 70% { box-shadow: 0 0 0 7px rgba(157,140,255,0); } 100% { box-shadow: 0 0 0 0 rgba(157,140,255,0); } }
+.loopcard .w { color: var(--warn); margin-top: 5px; }
+
+/* ── status bar ────────────────────────────────────── */
+#bar { grid-column: 1 / -1; grid-row: 2; border-top: 1px solid var(--line); background: var(--panel); display: flex; align-items: center; gap: 0; padding: 0 12px; font: 11px/1 var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden; }
+#bar span { padding: 0 10px; border-right: 1px solid var(--line); }
+#bar span:first-child { padding-left: 0; color: var(--dim); }
+#bar span:last-child { border-right: 0; }
+#bar b { font-weight: 500; color: var(--text); } #bar .ok { color: var(--good); } #bar .no { color: var(--bad); } #bar .acc { color: var(--lime); }
+
+/* ── main ──────────────────────────────────────────── */
+#main { grid-row: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#head { display: flex; align-items: center; gap: 10px; padding: 11px 20px; border-bottom: 1px solid var(--line); min-height: 52px; }
+#head .grow { flex: 1; min-width: 0; }
+#head .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
+#head .sub { color: var(--faint); font: 11.5px/1.5 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+select.pill { appearance: none; border: 1px solid var(--line2); background: var(--card); border-radius: 6px; padding: 5px 9px; font: 11.5px/1.2 var(--mono); color: var(--dim); }
+.ghost { background: none; border: 1px solid var(--line2); border-radius: 6px; padding: 5px 9px; font: 11.5px/1.2 var(--mono); color: var(--dim); }
+.ghost:hover { color: var(--text); border-color: #3a4354; }
+#log { flex: 1; overflow-y: auto; padding: 22px 0 8px; }
+.col { max-width: 800px; margin: 0 auto; padding: 0 24px; }
+.who { font: 500 10.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); margin-bottom: 6px; }
+.msg { margin: 0 0 18px; overflow-wrap: anywhere; }
+.msg.user { border-left: 2px solid var(--lime); padding: 2px 0 2px 14px; }
+.msg.user .who { color: var(--lime); }
+.msg.user .b { white-space: pre-wrap; }
+.md p { margin: 0 0 10px; } .md p:last-child { margin-bottom: 0; }
+.md h1, .md h2, .md h3 { font-size: 15px; margin: 14px 0 6px; letter-spacing: -.01em; }
+.md ul, .md ol { margin: 0 0 10px; padding-left: 22px; }
+.md code { font: 12.5px var(--mono); background: var(--raise); border: 1px solid var(--line); padding: 0 5px; border-radius: 4px; }
+.md pre { background: #080a0e; border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; overflow-x: auto; margin: 0 0 10px; }
+.md pre code { background: none; border: 0; padding: 0; }
+.tool { border-left: 1px solid var(--line2); margin: 0 0 2px 2px; font: 12.5px/1.5 var(--mono); }
+.tool + .msg, .tool + .cardx, .tool + .note { margin-top: 14px; }
+.tool > button { display: flex; width: 100%; gap: 10px; align-items: baseline; background: none; border: 0; padding: 3px 10px; text-align: left; border-radius: 0 6px 6px 0; }
+.tool > button:hover { background: var(--card); }
+.tool .s { width: 10px; text-align: center; color: var(--dim); flex: none; }
+.tool .k { color: var(--faint); min-width: 50px; flex: none; }
+.tool .n { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.tool.ok .s { color: var(--good); } .tool.err .s, .tool.err .n { color: var(--bad); }
+.tool.run .s::before { content: ""; display: inline-block; width: 7px; height: 7px; background: var(--lime); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .15; } }
+.tool pre { margin: 2px 0 6px 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #080a0e; font: 12px/1.45 var(--mono); max-height: 260px; overflow: auto; white-space: pre-wrap; color: var(--dim); }
+.note { color: var(--faint); font: 12px/1.5 var(--mono); margin: 0 0 12px; }
+.note.err, .note.error { color: var(--bad); }
+.note.ok { color: var(--good); } .note.warn { color: var(--warn); } .note.title { color: var(--text, #e8ecf3); font-weight: 600; }
+.note.pre, .cardx pre.diff { white-space: pre-wrap; }
+.cardx pre.diff { font: 12px/1.5 var(--mono); margin: 8px 0 0; max-height: 260px; overflow: auto; color: var(--dim); }
+.cardx.todo li { list-style: none; margin-left: -18px; font: 13px/1.5 var(--mono); } .cardx.todo li.done { color: var(--faint); text-decoration: line-through; }
+#composer .col { position: relative; }
+.plus { flex: none; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line2); background: none; color: var(--dim); font: 400 18px/1 var(--mono); display: grid; place-items: center; cursor: pointer; align-self: flex-end; }
+.plus:hover, .plus.open { color: var(--lime); border-color: var(--lime); }
+.term .in .plus { align-self: flex-start; }
+#plusmenu { position: fixed; width: min(440px, calc(100vw - 24px)); border: 1px solid var(--line2); background: var(--card); border-radius: 10px; padding: 6px; max-height: min(420px, 70vh); overflow: auto; z-index: 30; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+#plusmenu h5 { margin: 6px 8px 2px; font: 600 10.5px/1.6 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+#plusmenu button.item { display: flex; gap: 12px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 6px; color: inherit; cursor: pointer; }
+#plusmenu button.item:hover, #plusmenu button.item:focus { background: rgba(198,255,61,.08); outline: none; }
+#plusmenu button.item b { flex: none; min-width: 132px; font: 500 13px/1.4 inherit; }
+#plusmenu button.item span { color: var(--faint); font: 12px/1.5 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#plusmenu input { width: 100%; background: var(--ink); border: 1px solid var(--line2); border-radius: 6px; padding: 7px 9px; font: 12.5px var(--mono); color: var(--text); outline: none; margin-bottom: 4px; }
+#slashmenu { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); border: 1px solid var(--line2); background: var(--card); border-radius: 10px; padding: 6px; max-height: 300px; overflow: auto; z-index: 5; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+#slashmenu button { display: flex; gap: 12px; width: 100%; text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: 6px; font: 12.5px/1.4 var(--mono); color: inherit; }
+#slashmenu button:hover, #slashmenu button.on { background: rgba(198,255,61,.08); }
+#slashmenu b { color: var(--lime); flex: none; min-width: 108px; } #slashmenu span { color: var(--faint); }
+.pickm .n { display: inline-block; min-width: 15px; margin-right: 6px; color: #0b0e13; background: var(--lime); border-radius: 4px; text-align: center; font-weight: 700; }
+.cardx { border: 1px solid var(--line2); background: var(--card); border-radius: var(--r); padding: 12px 14px; margin: 0 0 16px; font-size: 14px; }
+.cardx h4 { margin: 0 0 7px; font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.cardx.ask { border-color: rgba(255,181,71,.45); } .cardx.ask h4 { color: var(--warn); }
+.cardx.learn { border-color: rgba(157,140,255,.4); background: linear-gradient(180deg, rgba(157,140,255,.07), transparent 70%), var(--card); } .cardx.learn h4 { color: var(--violet); }
+.cardx.pass h4 { color: var(--good); } .cardx.fail h4 { color: var(--bad); }
+.cardx .row { display: flex; gap: 8px; margin-top: 11px; }
+.cardx ul { margin: 4px 0 0; padding-left: 18px; } .cardx li { margin: 3px 0; }
+.cardx .cmd { font: 12.5px/1.5 var(--mono); white-space: pre-wrap; }
+.tag { font: 10.5px/1 var(--mono); color: var(--violet); border: 1px solid rgba(157,140,255,.35); border-radius: 4px; padding: 2px 5px; margin-right: 7px; text-transform: uppercase; letter-spacing: .06em; }
+.work { color: var(--faint); font: 12px var(--mono); margin: 4px 0 12px; }
+.work::before { content: "▍"; color: var(--lime); animation: blink 1s steps(2) infinite; margin-right: 6px; }
+@media (prefers-reduced-motion: reduce) { .tool.run .s::before, .work::before, .pulse { animation: none; } }
+#composer { padding: 8px 0 16px; }
+.box { border: 1px solid var(--line2); background: var(--card); border-radius: 10px; padding: 9px 9px 9px 12px; display: flex; gap: 10px; align-items: flex-end; }
+.box:focus-within { border-color: var(--lime); box-shadow: 0 0 0 3px rgba(198,255,61,.08); }
+.box .pr { color: var(--lime); font: 600 14px/26px var(--mono); flex: none; }
+.box textarea { flex: 1; background: none; border: 0; outline: none; resize: none; max-height: 220px; min-height: 26px; padding: 3px 0; }
+.send { width: 32px; height: 32px; border-radius: 7px; border: 0; background: var(--lime); color: var(--lime-ink); font: 700 15px/1 var(--mono); flex: none; }
+.send:hover { filter: brightness(1.07); }
+.send.stop { background: transparent; border: 1px solid var(--bad); color: var(--bad); }
+
+/* ── home ──────────────────────────────────────────── */
+#home { flex: 1; overflow-y: auto; display: flex; align-items: center; }
+#home .col { width: 100%; max-width: 860px; }
+#home h1 { font-size: 34px; font-weight: 600; letter-spacing: -.03em; margin: 12px 0 6px; line-height: 1.15; }
+#home h1 em { font-style: normal; color: var(--lime); }
+#home .lead { color: var(--dim); margin: 0 0 26px; }
+.term { border: 1px solid var(--line2); border-radius: 10px; background: var(--card); overflow: hidden; }
+.term:focus-within { border-color: var(--lime); box-shadow: 0 0 0 3px rgba(198,255,61,.08); }
+.term .path { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.term .path input { flex: 1; min-width: 120px; background: none; border: 0; outline: none; font: 12.5px var(--mono); color: var(--text); }
+.term .path .btn { padding: 4px 9px; font: 11.5px var(--mono); }
+.term .in { display: flex; gap: 10px; padding: 12px; align-items: flex-end; }
+.term .in .pr { color: var(--lime); font: 600 15px/26px var(--mono); align-self: flex-start; }
+.term .in textarea { flex: 1; background: none; border: 0; outline: none; resize: none; min-height: 78px; padding: 3px 0; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; }
+.chip { border: 1px solid var(--line2); background: none; border-radius: 5px; padding: 3px 8px; font: 11.5px var(--mono); color: var(--dim); }
+.chip:hover { color: var(--text); border-color: #3a4354; }
+.errline { color: var(--bad); font: 12.5px var(--mono); min-height: 20px; margin-top: 8px; }
+.suggs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.sugg { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; }
+.sugg:hover { border-color: var(--lime); }
+.sugg .n { font: 500 10.5px var(--mono); color: var(--faint); letter-spacing: .12em; }
+.sugg b { display: block; font-weight: 600; margin: 8px 0 3px; letter-spacing: -.01em; } .sugg small { color: var(--dim); font-size: 12.5px; line-height: 1.45; display: block; }
+@media (max-width: 1100px) { .suggs { grid-template-columns: 1fr; } }
+
+/* ── right panel ───────────────────────────────────── */
+#panel { grid-row: 1; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+.tabs { display: flex; gap: 2px; padding: 10px 12px 0; border-bottom: 1px solid var(--line); }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 10px 9px; font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.tabs button.on { color: var(--text); border-bottom-color: var(--lime); }
+.tabs button[data-tab=learning].on { border-bottom-color: var(--violet); }
+.tabs button[data-tab=connectors].on { border-bottom-color: var(--text); }
+.conn { border: 1px solid var(--line2); background: var(--card); border-radius: var(--r); padding: 11px 12px; margin-bottom: 9px; }
+.conn .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.conn .top b { font: 600 13.5px var(--mono); }
+.conn .tag { white-space: nowrap; font: 10.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); border: 1px solid var(--line2); border-radius: 4px; padding: 3px 5px; }
+.conn .tag.on { color: var(--lime); border-color: var(--lime); }
+.conn .tag.warn { color: var(--warn); border-color: var(--warn); }
+.conn .what { font: 12px/1.5 var(--mono); color: var(--dim); margin: 7px 0; word-break: break-all; }
+.conn .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.conn .row .btn, .connform .btn { font: 11.5px var(--mono); padding: 5px 9px; }
+.conn .res { font: 12px/1.5 var(--mono); color: var(--faint); margin-top: 8px; white-space: pre-wrap; }
+#panel.solo .tabs button:not([data-tab=connectors]):not([data-tab=team]) { display: none; }
+.tabs button[data-tab=team].on { border-bottom-color: var(--text); }
+.conn .who { font: 12px/1.5 var(--mono); color: var(--faint); text-transform: none; letter-spacing: 0; }
+.conn .what.files { white-space: pre-wrap; }
+.conn .body { font-size: 13.5px; line-height: 1.5; margin: 6px 0; overflow-wrap: anywhere; }
+.conn .res.bad { color: var(--warn); }
+.conn .row.prompts { margin-top: 8px; align-items: center; }
+.chip { font: 11.5px var(--mono); padding: 3px 7px; border: 1px solid var(--line2); border-radius: 999px; background: none; color: var(--dim); }
+.chip:hover { color: var(--text); border-color: var(--lime); }
+.note.wait { color: var(--lime); }
+.tile { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: var(--r); padding: 9px 11px; margin-bottom: 6px; }
+.tile .grow { flex: 1; min-width: 0; } .tile b { font-size: 13.5px; } .tile .from { color: var(--faint); font-size: 12px; }
+.tile .about { color: var(--dim); font-size: 12.5px; line-height: 1.45; margin-top: 2px; overflow-wrap: anywhere; }
+.tile .btn { font: 11.5px var(--mono); padding: 5px 11px; flex: none; } .tile.added { opacity: .6; }
+.tile .tag { font: 10.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--lime); border: 1px solid var(--lime); border-radius: 4px; padding: 3px 5px; }
+.connform { margin: 2px 0 10px; } .connform label { display: block; font-size: 12px; color: var(--dim); margin: 4px 0; }
+.connform input { width: 100%; background: var(--card); border: 1px solid var(--line2); border-radius: var(--r); padding: 7px 9px; margin-bottom: 7px; font: 12.5px var(--mono); outline: none; }
+.connform input:focus { border-color: var(--lime); }
+.tabs .badge { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); margin-left: 6px; vertical-align: 1px; }
+.pane { flex: 1; overflow-y: auto; padding: 14px; font-size: 13.5px; }
+.pane h3 { margin: 18px 0 8px; font: 500 10.5px/1 var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .14em; }
+.pane h3:first-child { margin-top: 0; }
+.file { font: 12px var(--mono); padding: 2px 0; overflow-wrap: anywhere; }
+.diff { font: 12px/1.5 var(--mono); border: 1px solid var(--line); border-radius: var(--r); background: #080a0e; overflow-x: auto; margin-top: 8px; }
+.diff div { padding: 0 10px; white-space: pre; }
+.diff .a { background: rgba(61,220,151,.12); color: #9ff0cb; } .diff .d { background: rgba(255,93,108,.12); color: #ffb3ba; }
+.diff .h { color: var(--violet); background: rgba(157,140,255,.08); } .diff .f { color: var(--dim); padding-top: 6px; font-weight: 600; }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.tools input { flex: 1; min-width: 120px; background: var(--card); border: 1px solid var(--line2); border-radius: 6px; padding: 5px 9px; font: 12px var(--mono); outline: none; }
+.tools input:focus { border-color: var(--lime); }
+.tools .btn { font: 11.5px var(--mono); padding: 5px 9px; }
+.lesson { border: 1px solid var(--line); border-left: 2px solid var(--violet); background: var(--card); border-radius: 0 var(--r) var(--r) 0; padding: 9px 11px; margin-bottom: 8px; }
+.lesson .meta { color: var(--faint); font: 11px var(--mono); margin-top: 5px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.lesson .meta .link { margin-left: auto; font: 11px var(--mono); }
+.feed { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.feed .w { font: 11px var(--mono); color: var(--faint); margin-bottom: 2px; }
+.feed .w b { font-weight: 500; } .feed .w b.learned, .feed .w b.accepted { color: var(--good); }
+.feed .w b.retired { color: var(--bad); } .feed .w b.proposed { color: var(--warn); }
+.feed .r { color: var(--dim); font-size: 12.5px; }
+.stat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat div { border: 1px solid var(--line); border-radius: var(--r); padding: 9px 10px; background: var(--card); }
+.stat b { display: block; font: 500 22px/1.1 var(--mono); letter-spacing: -.02em; } .stat div:first-child b { color: var(--violet); }
+.stat span { color: var(--faint); font: 10.5px/1.4 var(--mono); display: block; margin-top: 4px; }
+.spark { display: flex; gap: 3px; flex-wrap: wrap; margin: 10px 0 4px; }
+.spark i { width: 8px; height: 8px; border-radius: 1px; background: #262d3a; }
+.spark i.pass { background: var(--good); } .spark i.fail { background: var(--bad); }
+.spark i.mem { outline: 1px solid var(--violet); outline-offset: 1px; }
+.empty { color: var(--faint); font-size: 13px; }
+.suggest { border: 1px solid rgba(255,181,71,.45); background: linear-gradient(180deg, rgba(255,181,71,.08), transparent 70%), var(--card); border-radius: var(--r); padding: 11px 12px; margin-bottom: 12px; }
+.suggest h4 { margin: 0 0 5px; font-size: 13.5px; } .suggest p { margin: 0 0 6px; color: var(--dim); font-size: 13px; }
+.suggest .nums { font: 11px/1.5 var(--mono); color: var(--faint); margin-bottom: 9px; }
+
+/* ── onboarding ────────────────────────────────────── */
+#onb, #teamwiz { position: fixed; inset: 0; background: var(--ink); z-index: 10; display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+.rail { border-right: 1px solid var(--line); background: var(--panel); padding: 26px 24px; display: flex; flex-direction: column; }
+.rail .brand { padding: 0 0 26px; }
+.rail .pitch { font-size: 21px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; margin: 0 0 8px; }
+.rail .pitch em { font-style: normal; color: var(--lime); }
+.rail .sub { color: var(--dim); font-size: 13px; margin: 0 0 30px; }
+.stepper { list-style: none; margin: 0; padding: 0; }
+.stepper li { display: flex; gap: 12px; align-items: baseline; padding: 9px 0 9px 12px; border-left: 1px solid var(--line2); color: var(--faint); }
+.stepper li .i { font: 500 11px var(--mono); letter-spacing: .08em; }
+.stepper li.done { color: var(--dim); border-left-color: var(--lime); }
+.stepper li.on { color: var(--text); border-left: 2px solid var(--lime); padding-left: 11px; }
+.stepper li.on .i { color: var(--lime); }
+.rail .skip { margin-top: auto; align-self: flex-start; }
+.stage { overflow-y: auto; display: flex; flex-direction: column; min-height: 0; }
+.stage .inner { width: min(760px, 100%); margin: 0 auto; padding: 56px 40px 28px; flex: 1; }
+.stage h1 { margin: 12px 0 8px; font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; }
+.stage .lead { color: var(--dim); margin: 0 0 26px; max-width: 62ch; }
+.stagefoot { border-top: 1px solid var(--line); padding: 14px 40px; display: flex; gap: 10px; justify-content: flex-end; background: rgba(6,7,10,.9); position: sticky; bottom: 0; }
+.stagefoot .btn { padding: 9px 18px; font-size: 14px; }
+.agents { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 13px 14px; display: flex; flex-direction: column; gap: 5px; min-height: 92px; }
+.opt.wide { grid-column: 1 / -1; min-height: 0; }
+.opt:hover:not(:disabled) { border-color: #3a4354; }
+.opt.on { border-color: var(--lime); background: linear-gradient(180deg, rgba(198,255,61,.07), transparent 65%), var(--card); }
+.opt:disabled { opacity: .42; cursor: default; }
+.opt .top { display: flex; align-items: center; gap: 8px; }
+.opt b { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+.opt small { color: var(--dim); font-size: 12.5px; line-height: 1.45; }
+.state { margin-left: auto; font: 500 10px/1 var(--mono); letter-spacing: .1em; padding: 3px 6px; border-radius: 4px; border: 1px solid var(--line2); color: var(--faint); text-transform: uppercase; }
+.state.ready { color: var(--good); border-color: rgba(61,220,151,.4); }
+.state.pick { color: var(--lime-ink); background: var(--lime); border-color: var(--lime); }
+.field { margin-bottom: 22px; }
+.field > label { display: block; margin-bottom: 8px; font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.field select, .field input[type=text] { width: 100%; background: var(--card); border: 1px solid var(--line2); border-radius: var(--r); padding: 9px 11px; outline: none; }
+.field select:focus, .field input[type=text]:focus { border-color: var(--lime); }
+.field .hint { color: var(--faint); font-size: 12.5px; margin-top: 7px; max-width: 70ch; }
+.fam { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 0; border-top: 1px solid var(--line); }
+.fam:first-of-type { border-top: 0; padding-top: 0; }
+.fam .name { width: 76px; font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.pickm { border: 1px solid var(--line2); background: var(--card); border-radius: 6px; padding: 6px 10px; font: 12.5px var(--mono); }
+.pickm:hover { border-color: #3a4354; }
+.pickm.on { border-color: var(--lime); color: var(--lime); background: rgba(198,255,61,.06); }
+.fam input[type=text] { width: 190px; padding: 6px 9px; font: 12.5px var(--mono); border-radius: 6px; }
+.field > label.switch { display: flex; gap: 10px; align-items: flex-start; text-transform: none; letter-spacing: 0; font: 14.5px/1.5 var(--sans); color: var(--text); }
+.switch input { margin-top: 4px; width: 15px; height: 15px; accent-color: var(--lime); flex: none; }
+.pipe { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 26px; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.pipe div { padding: 12px 12px 14px; border-right: 1px solid var(--line); background: var(--card); }
+.pipe div:last-child { border-right: 0; background: linear-gradient(180deg, rgba(157,140,255,.09), transparent 70%), var(--card); }
+.pipe .i { font: 500 10.5px var(--mono); color: var(--faint); letter-spacing: .12em; }
+.pipe b { display: block; margin: 7px 0 4px; font-weight: 600; }
+.pipe div:last-child b { color: var(--violet); }
+.pipe p { margin: 0; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pickm.off { opacity: .4; cursor: default; border-style: dashed; }
+.picknote { color: var(--dim); font-size: 12.5px; margin-top: 9px; min-height: 19px; }
+.picknote code { font: 12px var(--mono); color: var(--faint); margin-left: 6px; }
+.seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.seg button { background: var(--card); border: 1px solid var(--line2); border-radius: var(--r); padding: 11px 10px 10px; text-align: left; position: relative; }
+.seg button:hover { border-color: #3a4354; }
+.seg button.on { border-color: var(--lime); background: rgba(198,255,61,.06); }
+.seg button b { display: block; font: 600 14px/1.2 var(--sans); letter-spacing: -.01em; margin-bottom: 9px; } .seg button.on b { color: var(--lime); }
+.seg button small { display: block; color: var(--faint); font: 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; margin-top: 8px; min-height: 10px; }
+.bars { display: flex; gap: 3px; }
+.bars i { flex: 1; height: 6px; border-radius: 1px; background: #232a36; }
+.bars i.c1, .bars i.c2 { background: var(--lime); } .bars i.c3 { background: #ffd84a; } .bars i.c4 { background: var(--warn); } .bars i.c5 { background: var(--bad); }
+.depthcard { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); margin-top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) 230px; }
+.depthcard > div { padding: 13px 14px; }
+.depthcard > div + div { border-left: 1px solid var(--line); }
+.depthcard dl { margin: 0; display: grid; grid-template-columns: 92px 1fr; gap: 7px 10px; font-size: 13px; }
+.depthcard dt { font: 500 10.5px/1.7 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.depthcard dd { margin: 0; color: var(--dim); } .depthcard dd b { color: var(--text); font-weight: 600; }
+.meter { height: 10px; border-radius: 2px; background: #1a1f29; overflow: hidden; margin: 9px 0 7px; }
+.meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--lime), #ffd84a 45%, var(--warn) 70%, var(--bad)); background-size: 230px 100%; }
+.meter-l { display: flex; justify-content: space-between; font: 10px var(--mono); color: var(--faint); letter-spacing: .08em; text-transform: uppercase; }
+.costnote { color: var(--dim); font-size: 12.5px; margin-top: 10px; line-height: 1.45; }
+.costnote b { color: var(--text); font-weight: 600; }
+@media (max-width: 900px) { #onb, #teamwiz { grid-template-columns: 1fr; } .rail { display: none; } .agents, .pipe, .seg, .depthcard { grid-template-columns: 1fr; } .depthcard > div + div { border-left: 0; border-top: 1px solid var(--line); } .pipe div { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<template id="tpl-mark"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M7 3v18M7 12l10-9M7 12l10 9"/><rect class="n" x="4.2" y="9.2" width="5.6" height="5.6"/></svg></template>
+<div id="app" class="nopanel">
+  <aside id="side">
+    <div class="brand" id="brand"><b>KAOS</b><span>DESK</span></div>
+    <button class="newbtn" id="new"><i>+</i> New conversation</button>
+    <div id="convs"></div>
+    <div class="foot">
+      <div class="loopcard" id="learnstate"></div>
+      <button id="connbtn">Connectors</button>
+      <button id="teambtn">Team</button>
+      <button id="settings">Settings</button>
+      <a id="studio" target="_blank" rel="noopener">RSI Studio</a>
+      <div id="build" title="The version of KAOS you are running and the commit it was built from"></div>
+    </div>
+  </aside>
+  <main id="main">
+    <div id="head" class="hidden">
+      <div class="grow"><div class="title" id="h-title"></div><div class="sub" id="h-sub"></div></div>
+      <select class="pill" id="h-mode" title="What the agent may do without asking">
+        <option value="ask">ask before changes</option><option value="auto">allow everything</option><option value="readonly">read only</option><option value="plan">plan first</option>
+      </select>
+      <button class="ghost" id="h-panel">panel</button>
+    </div>
+    <div id="home" class="grid-bg"><div class="col">
+      <div class="eyebrow">New conversation</div>
+      <h1>What are we <em>building</em>?</h1>
+      <p class="lead" id="home-lead"></p>
+      <div id="setup-card" class="hidden"></div>
+      <div class="term">
+        <div class="path"><span class="eyebrow">dir</span><input id="cwd" placeholder="/path/to/your/project" spellcheck="false" autocomplete="off"><button class="btn" id="pick">browse</button></div>
+        <div class="in"><button class="plus" id="plus-home" title="Add a file, a folder, connectors, your team…" aria-label="Add">+</button><textarea id="first" placeholder="Describe the task…" rows="3"></textarea><button class="send" id="go" title="Send">↵</button></div>
+      </div>
+      <div class="chips" id="folders"></div>
+      <div class="errline" id="home-err"></div>
+      <div class="eyebrow" style="margin-top:14px">Or start from</div>
+      <div class="suggs" id="suggs"></div>
+    </div></div>
+    <div id="log" class="hidden"><div class="col" id="stream"></div></div>
+    <div id="composer" class="hidden"><div class="col"><div id="slashmenu" class="hidden"></div><div class="box"><button class="plus" id="plus" title="Add a file, a folder, connectors, your team…" aria-label="Add">+</button><textarea id="input" rows="1" placeholder="Message the agent…"></textarea><button class="send" id="sendbtn" title="Send">↵</button></div></div></div>
+  </main>
+  <aside id="panel">
+    <div class="tabs"><button data-tab="changes" class="on">Changes</button><button data-tab="learning">Learning</button><button data-tab="connectors">Connectors</button><button data-tab="team">Team</button></div>
+    <div class="pane" id="pane"></div>
+  </aside>
+  <footer id="bar"></footer>
+</div>
+<div id="onb" class="hidden"></div>
+<div id="teamwiz" class="hidden"></div>
+
+<script>
+'use strict';
+const TOKEN = document.querySelector('meta[name=kaos-token]').content;
+const $ = (id) => document.getElementById(id);
+// every node is built here; text only ever goes in through textContent
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'text') n.textContent = v;
+    else if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) n.append(c);
+  return n;
+}
+const mark = () => $('tpl-mark').content.firstElementChild.cloneNode(true);
+// What this computer still needs (Git, an agent to think with). Shown on the
+// home screen only while something is missing.
+async function drawSetup(state) {
+  const box = $('setup-card');
+  let S0 = state;
+  try { if (!S0) S0 = await api('setup'); } catch (e) { return; }
+  if (S0.ready) { box.className = 'hidden'; return; }      // nothing to nag about
+  const missing = S0.checks.filter(c => !c.found && (c.required || c.model));
+  const rows = missing.map(c => {
+    const note = el('span', { class: 'who', text: '' });
+    const btn = c.install && !c.install.admin
+      ? el('button', { class: 'btn', text: 'Install', title: c.install.text, onclick: async () => {
+          btn.disabled = true; btn.textContent = 'Installing…'; note.textContent = ' ' + c.install.text;
+          try {
+            const r = await api('setup', { key: c.key });
+            if (r.result.ok) { drawSetup(r); return; }
+            note.textContent = ' did not work: ' + (r.result.output || '').slice(-300);
+          } catch (e) { note.textContent = ' ' + e.message; }
+          btn.disabled = false; btn.textContent = 'Try again';
+        } })
+      : el('span', { class: 'who', text: c.install ? 'Run in a terminal: ' + c.install.text : (c.url ? 'Get it from ' + c.url : 'Install it with your package manager') });
+    return el('div', { class: 'conn' },
+      el('div', { class: 'top' }, el('b', { text: c.name }), el('span', { class: 'tag' + (c.required ? ' warn' : ''), text: c.required ? 'needed' : 'optional' })),
+      el('div', { class: 'body', text: c.why + (c.after ? ' (' + c.after + ')' : '') }),
+      el('div', { class: 'row' }, btn, note));
+  });
+  if (!rows.length) { box.className = 'hidden'; return; }
+  box.className = '';
+  box.replaceChildren(
+    el('div', { class: 'eyebrow', text: 'Before you start' }),
+    el('div', { class: 'who', text: S0.has_model ? 'One thing is missing on this computer.' : 'KAOS needs an agent to think with: any one of Claude Code, Codex or Gemini CLI, signed in.' }),
+    ...rows);
+}
+
+async function api(path, body) {
+  const r = await fetch('/api/desk/' + path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'X-Kaos-Token': TOKEN, 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ('request failed: ' + r.status));
+  return data;
+}
+
+// ── markdown → DOM ───────────────────────────────────────────────
+function inline(text, into) {
+  const re = /(`[^`\n]+`|\*\*[^*\n]+\*\*)/g; let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) into.append(text.slice(last, m.index));
+    const t = m[0];
+    into.append(t[0] === '`' ? el('code', { text: t.slice(1, -1) }) : el('strong', { text: t.slice(2, -2) }));
+    last = m.index + t.length;
+  }
+  if (last < text.length) into.append(text.slice(last));
+}
+function md(src) {
+  const out = el('div', { class: 'md' });
+  src.split(/^```.*$/m).forEach((part, i) => {
+    if (i % 2) { out.append(el('pre', {}, el('code', { text: part.replace(/^\n/, '').replace(/\n$/, '') }))); return; }
+    let para = [], list = null;
+    const flush = () => { if (para.length) { const p = el('p'); inline(para.join('\n'), p); out.append(p); para = []; } };
+    for (const line of part.split('\n')) {
+      const h = /^(#{1,4})\s+(.*)$/.exec(line), li = /^\s*(?:[-*]|\d+[.)])\s+(.*)$/.exec(line);
+      if (h) { flush(); list = null; const n = el('h' + Math.min(3, h[1].length)); inline(h[2], n); out.append(n); }
+      else if (li) { flush(); if (!list) { list = el(/^\s*\d/.test(line) ? 'ol' : 'ul'); out.append(list); } const n = el('li'); inline(li[1], n); list.append(n); }
+      else if (!line.trim()) { flush(); list = null; }
+      else { list = null; para.push(line); }
+    }
+    flush();
+  });
+  return out;
+}
+
+// ── state ────────────────────────────────────────────────────────
+let S = null;            // /state
+let cur = null;          // the open conversation
+let tab = 'changes';
+const SUGGESTIONS = [
+  ['Explain this codebase', 'Structure, entry points and how to run the tests.', 'Give me a tour of this codebase: its structure, the main entry points, and how to run the tests.'],
+  ['Fix the failing tests', 'Find what is broken and fix the code, not the tests.', 'Run the test suite. If anything fails, find the cause and fix the code (not the tests), then run the suite again.'],
+  ['Review my changes', 'Bugs and risky edits in the working tree. No edits.', 'Review my uncommitted changes for bugs, risky edits and missing tests. Do not change any files.'],
+];
+const label = (name) => (S.agents.find(a => a.name === String(name || '').split(':')[0]) || { label: name }).label;
+const modelOf = (agent) => { const s = String(agent || ''); return s.startsWith('native:') ? s.slice(7) : ''; };
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+const level = (name) => S.budget.levels.find(l => l.name === name) || S.budget.levels[1];
+const bars = (cost) => el('div', { class: 'bars', title: 'Relative subscription use' }, [1, 2, 3, 4, 5].map(i => el('i', { class: i <= cost ? 'c' + i : '' })));
+
+function renderBar() {
+  const bar = $('bar'); const cell = (...k) => el('span', {}, ...k);
+  const mode = S.prefs.learning;
+  if (!cur || !cur.info) {
+    const nat = S.agents.find(a => a.name === 'native') || {};
+    const chain = (nat.order || []).map(n => (nat.models.find(x => x.name === n) || { label: n }).label).join(' → ');
+    const m = S.prefs.agent === 'native' ? (S.prefs.model ? ' · ' + S.prefs.model : chain ? ' · ' + chain : '') : '';
+    bar.replaceChildren(cell(el('b', { text: S.prefs.agent ? label(S.prefs.agent) + m : 'no agent' })), cell('sandbox ', el('b', { text: S.sandbox })),
+      cell('learning ', el('b', { class: mode === 'off' ? '' : 'acc', text: mode }), mode === 'off' ? '' : ' · depth ' + S.budget.depth), cell('ready'));
+    return;
+  }
+  const i = cur.info, model = modelOf(i.agent);
+  const ctx = typeof i.context === 'number' ? Math.round(i.context * 100) : null;
+  bar.replaceChildren(...[cell(el('b', { text: label(i.agent) + (model && !i.usage_line ? ' · ' + model : '') })),
+    i.usage_line ? cell(i.usage_line) : null, ctx !== null && ctx >= 1 ? cell('context ', el('b', { class: ctx >= 60 ? 'no' : '', text: ctx + '%' })) : null,
+    i.goal ? cell('goal ', el('b', { class: 'acc', text: 'on' })) : null, cell('sandbox ', el('b', { text: i.sandbox || '—' })), cell('perm ', el('b', { text: i.mode || 'ask' })),
+    cell('learning ', el('b', { class: mode === 'off' ? '' : 'acc', text: mode })), cell(plural(i.turns || 0, 'turn') + ' · ' + plural(i.tool_calls || 0, 'tool')),
+    i.outcome ? cell('tests ', el('b', { class: i.outcome === 'pass' ? 'ok' : 'no', text: i.outcome })) : null,
+    cell(i.busy ? el('b', { class: 'acc', text: 'working' }) : i.live ? 'idle' : 'finished')].filter(Boolean));
+}
+
+async function refresh() {
+  S = await api('state');
+  $('build').textContent = S.build && S.build.stamp ? 'KAOS ' + S.build.stamp : '';
+  const mode = S.prefs.learning, lv = level(S.budget.depth);
+  $('learnstate').replaceChildren(...[
+    el('div', { class: 'h' }, mode === 'off' ? null : el('i', { class: 'pulse' }), el('b', { text: 'Learning ' + { auto: 'on', review: 'asks first', off: 'off' }[mode] })),
+    mode === 'auto' ? el('div', {}, 'Depth: ' + lv.label + '. KAOS keeps what helps and retires the rest.', el('div', { style: 'margin-top:6px;max-width:90px' }, bars(lv.cost))) : mode === 'review' ? 'New lessons wait for your approval.' : 'Nothing is being remembered.',
+    S.budget.proposal ? el('div', { class: 'w', text: 'KAOS has a suggestion for you in the Learning tab.' }) : null].filter(x => x != null));
+  const lt = document.querySelector('.tabs button[data-tab=learning]');
+  lt.replaceChildren('Learning', S.budget.proposal ? el('i', { class: 'badge' }) : '');
+  $('studio').href = '/static/rsi.html?db=' + encodeURIComponent(S.db);
+  const box = $('convs'); box.replaceChildren(el('div', { class: 'sect eyebrow', text: 'Conversations' }));
+  if (!S.recent.length) box.append(el('div', { class: 'conv empty', text: 'Nothing yet' }));
+  for (const c of S.recent) {
+    box.append(el('button', { class: 'conv' + (cur && cur.id === c.id ? ' on' : ''), onclick: () => openConv(c.id) },
+      el('div', { class: 't' }, el('i', { class: 'dot ' + (c.live ? 'live' : (c.outcome || '')) }), c.title),
+      el('div', { class: 'm', text: (c.cwd.split(/[\\/]/).pop() || c.cwd) + ' · ' + c.agent.replace(/^native:?/, 'kaos ').trim() + ' · ' + c.turns + 't' + usedText(c.usage) })));
+  }
+  const ag = S.agents.find(a => a.name === S.prefs.agent);
+  $('home-lead').textContent = ag ? 'Working with ' + ag.label + (S.prefs.agent === 'native' ? (S.prefs.model ? ' on ' + S.prefs.model : (ag.order || []).length ? ' on ' + ag.order.map(n => (ag.models.find(x => x.name === n) || { label: n }).label).join(', then ') : '') : '') + (S.prefs.consensus && S.prefs.second_agent ? ', reviewed by ' + label(S.prefs.second_agent) : '') + '. It learns from every conversation.' : 'Choose an agent in Settings to begin.';
+  const f = $('folders'); f.replaceChildren();
+  for (const p of S.prefs.folders) f.append(el('button', { class: 'chip', text: p.replace(S.home, '~'), title: p, onclick: () => { $('cwd').value = p; } }));
+  if (!$('cwd').value && S.prefs.folders.length) $('cwd').value = S.prefs.folders[0];
+  renderBar();
+}
+
+// tokens and calls for the conversation list; dollars only when a provider reported a real cost
+function usedText(u) {
+  if (!u || !u.calls) return '';
+  const n = u.tokens >= 1e6 ? (u.tokens / 1e6).toFixed(1).replace(/\.0$/, '') + 'm' : u.tokens >= 1e3 ? (u.tokens / 1e3).toFixed(1).replace(/\.0$/, '') + 'k' : String(u.tokens);
+  return ' · ' + n + ' tok' + (u.usd != null ? ' · $' + Number(u.usd).toFixed(2) : '');
+}
+
+// ── onboarding / settings ────────────────────────────────────────
+const STEP_NAMES = ['Agent', 'Engine', 'Learning', 'Launch'];
+function wizard(step, draft, isSettings) {
+  const o = $('onb'); o.classList.remove('hidden');
+  const avail = S.agents.filter(a => a.available);
+  draft = draft || { agent: S.prefs.agent || (avail[0] && avail[0].name) || null, second_agent: S.prefs.second_agent,
+    consensus: S.prefs.consensus, learning: S.prefs.learning, mode: S.prefs.mode, model: S.prefs.model,
+    budget: S.prefs.budget || '',
+    depth: S.budget.depth, tuning: S.budget.tuning };
+  const go = (n) => wizard(n, draft, isSettings);
+  const LAST = isSettings ? 2 : 3;
+  const body = el('div');
+  let title, lead, next;
+  const close = async (save) => {
+    if (save) await api('budget', { depth: draft.depth, tuning: draft.tuning });
+    if (save && draft.agent === 'native' && draft.order && draft.order.length) { try { await api('models', { order: draft.order }); draft.model = null; } catch (e) { alert(e.message); return; } }
+    try { await api('prefs', save ? { ...draft, onboarded: true } : { onboarded: true, ...(draft.agent ? { agent: draft.agent } : {}) }); } catch (e) { alert(e.message); return; }
+    o.classList.add('hidden'); await refresh(); $('first').focus(); };
+  // every choice is a row of pills; the chosen one's explanation sits under the row
+  const pills = (opts, value, on) => { const cur = opts.find(o => o[0] === value); return el('div', {}, el('div', { class: 'pills' }, opts.map(([v, t]) => el('button', { class: 'pickm' + (v === value ? ' on' : ''), text: t, onclick: () => { on(v); go(step); } }))), el('div', { class: 'picknote', text: (cur && cur[2]) || '' })); };
+  const native = S.agents.find(a => a.name === 'native') || { models: [], custom: [] };
+
+  if (step === 0) {
+    title = 'Choose your agent'; lead = 'The agent does the work. The KAOS agent uses KAOS’s own tools and sandbox and thinks with a model you pick next; the others are vendor agents driven as they are. Every one uses a login you already have. KAOS never sees it.';
+    const grid = el('div', { class: 'agents' });
+    for (const a of S.agents) grid.append(el('button', { class: 'opt' + (a.name === 'native' ? ' wide' : '') + (draft.agent === a.name ? ' on' : ''), disabled: !a.available,
+      onclick: () => { draft.agent = a.name; go(0); } },
+      el('div', { class: 'top' }, a.name === 'native' ? mark() : null, el('b', { text: a.label }),
+        el('span', { class: 'state' + (draft.agent === a.name ? ' pick' : a.available ? ' ready' : ''), text: draft.agent === a.name ? 'selected' : a.available ? (a.recommended ? 'recommended' : 'ready') : 'not found' })),
+      el('small', { text: a.available ? a.description : (a.name === 'native' ? 'Needs a model to think with: ' + a.missing + '.' : 'Needs ' + a.missing + ' installed and signed in.') })));
+    body.append(grid);
+    if (!avail.length) body.append(el('p', { class: 'errline', text: 'No agent was found. Install Claude Code, Codex CLI or Gemini CLI, sign in once in a terminal, then reopen KAOS.' }));
+    next = () => go(1);
+  } else if (step === 1) {
+    title = 'Set up the engine'; lead = 'Defaults are selected. Everything here can be changed later in Settings.';
+    if (draft.agent === 'native') {
+      const listed = (name) => native.models.some(m => m.name === name);
+      const typed = (name) => !!name && native.custom.some(f => name.startsWith(f.family + ':'));
+      // an order, not one model: the first is used, the next takes over at a limit
+      if (!draft.order) draft.order = (native.order && native.order.length ? native.order : [(native.models[0] || {}).name]).filter(Boolean).slice();
+      const pos = (name) => draft.order.indexOf(name) + 1;
+      const toggle = (name) => { const i = draft.order.indexOf(name); if (i >= 0) { if (draft.order.length > 1) draft.order.splice(i, 1); } else draft.order.push(name); draft.model = null; draft.other = null; go(1); };
+      const canOrder = native.order_editable !== false;
+      const box = el('div');
+      const fams = []; for (const m of native.models) if (!fams.includes(m.family)) fams.push(m.family);
+      for (const fam of fams) {
+        const row = el('div', { class: 'fam' }, el('span', { class: 'name', text: fam === 'claude-api' ? 'api' : fam }));
+        for (const m of native.models.filter(x => x.family === fam)) row.append(el('button', { class: 'pickm' + (pos(m.name) ? ' on' : ''), disabled: !canOrder, title: (m.note || m.source) + (pos(m.name) ? ' · click to remove from your order' : ' · click to add to your order'), onclick: () => toggle(m.name) }, pos(m.name) ? el('span', { class: 'n', text: String(pos(m.name)) }) : null, m.label));
+        if (native.custom.some(f => f.family === fam)) {
+          for (const name of draft.order.filter(n => n.startsWith(fam + ':') && !listed(n))) row.append(el('button', { class: 'pickm on', title: 'A model id you typed · click to remove', onclick: () => toggle(name) }, el('span', { class: 'n', text: String(pos(name)) }), name.slice(fam.length + 1)));
+          row.append(el('button', { class: 'pickm', text: 'other…', title: 'Type any model id this login can use', onclick: () => { draft.other = draft.other === fam ? null : fam; go(1); } }));
+          if (draft.other === fam) row.append(el('input', { type: 'text', placeholder: 'model id, then return', spellcheck: 'false',
+            onchange: (e) => { const v = e.target.value.trim(); if (v && !draft.order.includes(fam + ':' + v)) draft.order.push(fam + ':' + v); draft.other = null; go(1); } }));
+        }
+        box.append(row);
+      }
+      for (const f of native.signed_out || []) box.append(el('div', { class: 'fam' }, el('span', { class: 'name', text: f.family }), el('span', { class: 'pickm off', text: 'not signed in', title: 'Sign in to the ' + f.label + ' CLI in a terminal, then reopen KAOS' })));
+      const nameOf = (n) => (native.models.find(m => m.name === n) || { label: n.split(':').slice(1).join(':') }).label;
+      body.append(el('div', { class: 'field' }, el('label', { text: 'Models the KAOS agent thinks with, in order' }), box,
+        el('div', { class: 'picknote' }, draft.order.map(nameOf).join('  →  '), draft.order.length > 1 ? el('button', { class: 'link', style: 'margin-left:10px', text: 'start over', onclick: () => { draft.order = [draft.order[0]]; go(1); } }) : null),
+        el('div', { class: 'hint', text: canOrder ? 'Click models in the order you want them. KAOS uses number 1. If it hits its limit or keeps failing, KAOS carries on with number 2, and so on, and goes back to number 1 when its limit has reset. Add a model from a second sign-in so work never stops at a limit.' : 'These models come from kaos.yaml; set router.order there to choose the order.' }),
+        el('div', { class: 'hint', text: 'The KAOS agent does the work with its own tools; the model only decides what to do next. A Claude, Codex or Gemini login is used by running that vendor’s own program, so KAOS never reads or stores the login.' })));
+    } else {
+      body.append(el('div', { class: 'field' }, el('label', { text: 'Authentication' }), el('div', { class: 'pills' }, el('span', { class: 'pickm on', text: 'Your ' + label(draft.agent) + ' login' })),
+        el('div', { class: 'hint', text: 'The agent runs as its own program and keeps its own login, already on this computer. KAOS does not read or store it.' })));
+    }
+    const others = avail.filter(a => a.name !== draft.agent);
+    body.append(
+      el('div', { class: 'field' }, el('label', { text: 'Second agent (consensus)' }),
+        pills([['', 'None', others.length ? 'One agent works alone.' : 'Sign in to a second agent (for example Codex) to turn this on.']].concat(others.map(a => [a.name, a.label, a.label + ' reviews each change in an isolated copy and the first agent revises. Uses both subscriptions.'])), draft.second_agent || '', (v) => { draft.second_agent = v || null; draft.consensus = !!v; })),
+      el('div', { class: 'field' }, el('label', { text: 'Learning' }),
+        pills([['auto', 'Automatic', 'KAOS learns after each conversation and retires what does not help. How deep it goes is the next step.'], ['review', 'Ask me first', 'New lessons wait for your approval before the agent sees them.'], ['off', 'Off', 'Nothing is remembered between conversations.']], draft.learning, (v) => { draft.learning = v; })),
+      el('div', { class: 'field' }, el('label', { text: 'Permissions' }),
+        pills([['ask', 'Ask first', 'The agent asks before it edits a file or runs a command.'], ['auto', 'Allow everything', 'The agent edits and runs commands without asking. The sandbox still applies.'], ['readonly', 'Read only', 'The agent can read and search but cannot change anything.']], draft.mode, (v) => { draft.mode = v; })),
+      el('div', { class: 'field' }, el('label', { text: 'Budget per conversation' }),
+        el('input', { type: 'text', value: draft.budget || null, placeholder: 'no ceiling · e.g. 2m (tokens), $5, 40 calls', spellcheck: 'false', autocomplete: 'off', oninput: (e) => { draft.budget = e.target.value.trim(); } }),
+        el('div', { class: 'note', text: 'A conversation and the agents it starts stop before the next model call when they reach it. You get one warning at 80%. /budget changes it in a conversation.' })));
+    next = () => go(2);
+  } else if (step === 2) {
+    title = 'How KAOS learns'; lead = 'KAOS gets better at your projects by itself. This loop runs after every conversation; you never have to start it.';
+    const node = (i, b, t) => el('div', {}, el('span', { class: 'i', text: i }), el('b', { text: b }), el('p', { text: t }));
+    const seg = el('div', { class: 'seg' });
+    for (const l of S.budget.levels) seg.append(el('button', { class: draft.depth === l.name ? 'on' : '', onclick: () => { draft.depth = l.name; go(2); } }, el('b', { text: l.label }), bars(l.cost), el('small', { text: l.name === S.budget.recommended ? 'recommended' : '' })));
+    const L = level(draft.depth);
+    const replays = draft.learning !== 'auto' ? 'None. Replays only run when Learning is Automatic.' : S.sandbox === 'none' ? 'None on this computer: replays need a sandbox and none was found.' : L.replays_per_day ? null : 'None.';
+    const detail = el('div', { class: 'depthcard' },
+      el('div', {}, el('dl', {},
+        el('dt', { text: 'Keeps' }), el('dd', { text: L.summary.split('. ')[0] + '.' }),
+        el('dt', { text: 'How many' }), el('dd', {}, 'The agent decides after each conversation, and often keeps nothing. Never more than ', el('b', { text: String(L.ceiling) }), '.'),
+        el('dt', { text: 'Replays' }), el('dd', {}, replays || [el('b', { text: plural(L.replays_per_day, 'past task') + ' a day' }), ', each run twice in the background: once with a lesson and once without, to see if it helps.']))),
+      el('div', {}, el('div', { class: 'eyebrow', text: 'Subscription use' }), el('div', { class: 'meter' }, el('i', { style: 'width:' + (L.cost * 20) + '%' })),
+        el('div', { class: 'meter-l' }, el('span', { text: 'light' }), el('span', { text: 'heavy' })),
+        el('div', { class: 'costnote', text: 'One short review turn after each conversation' + (L.replays_per_day ? ', plus up to ' + (L.replays_per_day * 2) + ' extra agent runs a day for replays.' : '. Nothing else.') + (L.cost === 5 ? ' Expect to reach plan limits sooner.' : '') })));
+    body.append(el('div', { class: 'pipe' },
+      node('01', 'Score', 'When a conversation changes files, KAOS runs your project’s tests to see whether the work held up.'),
+      node('02', 'Reflect', 'The agent looks back at its own run and writes down what would have saved time: lessons and project facts.'),
+      node('03', 'Use', 'Those lessons are handed to the agent at the start of the next conversation in that project.'),
+      node('04', 'Keep or retire', 'The self-improvement part. Each lesson is tracked against test results, and past tasks are replayed with and without it. What does not help is retired; skills that keep working rank higher. KAOS calls this plasticity.')),
+      el('div', { class: 'field' }, el('label', { text: 'Learning depth' }), seg, detail,
+        el('div', { class: 'costnote' }, el('b', { text: 'Deeper learning costs more. ' }), 'KAOS learns by running your agent, so it spends the same subscription you work with: a review turn after each conversation, and background replays that are full agent runs. Medium is a starting point chosen by judgement, not a measured optimum.')),
+      el('div', { class: 'field' }, el('label', { class: 'switch' },
+        el('input', { type: 'checkbox', checked: draft.tuning, onchange: (e) => { draft.tuning = e.target.checked; } }),
+        el('span', {}, 'Let KAOS suggest a different depth over time', el('div', { class: 'hint', text: 'Once at least five lessons have a verdict, KAOS compares how many earned their place and how often the agent had more to keep than the level allows. It shows you those numbers and what the change would cost, and asks; nothing changes until you approve.' })))));
+    next = isSettings ? () => close(true) : () => go(3);
+  } else {
+    title = 'Ready'; lead = 'Next is the screen where every conversation starts: choose a folder, describe the task, press return.';
+    const row = (k, v) => el('div', { class: 'fam' }, el('span', { class: 'name', text: k }), el('span', { class: 'mono', style: 'font-size:13px', text: v }));
+    body.append(el('div', { class: 'field' },
+      row('agent', label(draft.agent) + (draft.agent === 'native' && draft.order ? ' · ' + draft.order.map(n => n.split(':').slice(1).join(':')).join(' → ') : '')),
+      row('review', draft.consensus && draft.second_agent ? label(draft.second_agent) : 'none'),
+      row('learning', draft.learning === 'off' ? 'off' : draft.learning + ' · depth ' + draft.depth + (draft.tuning ? ' · suggestions on' : '')),
+      row('perms', draft.mode), row('sandbox', S.sandbox)),
+      el('p', { class: 'lead', text: 'Learning runs by itself. The Learning tab shows what KAOS picked up, what it retired and why.' }));
+    next = () => close(true);
+  }
+  const names = STEP_NAMES.slice(0, LAST + 1);
+  o.replaceChildren(
+    el('aside', { class: 'rail' },
+      el('div', { class: 'brand' }, mark(), el('b', { text: 'KAOS' }), el('span', { text: 'DESK' })),
+      el('p', { class: 'pitch' }, 'Agents that get ', el('em', { text: 'better' }), ' at your code.'),
+      el('p', { class: 'sub', text: isSettings ? 'Settings' : 'Four steps. About a minute.' }),
+      el('ol', { class: 'stepper' }, names.map((n, i) => el('li', { class: i === step ? 'on' : i < step ? 'done' : '' }, el('span', { class: 'i', text: '0' + (i + 1) }), n))),
+      el('button', { class: 'link skip', text: isSettings ? 'Cancel' : 'Skip setup', onclick: () => isSettings ? o.classList.add('hidden') : close(false) })),
+    el('section', { class: 'stage grid-bg' },
+      el('div', { class: 'inner' }, el('div', { class: 'eyebrow', text: 'Step 0' + (step + 1) + ' / 0' + names.length }), el('h1', { text: title }), el('p', { class: 'lead', text: lead }), body),
+      el('div', { class: 'stagefoot' },
+        step > 0 ? el('button', { class: 'btn', text: 'Back', onclick: () => go(step - 1) }) : null,
+        el('button', { class: 'btn primary', text: step === LAST ? (isSettings ? 'Save' : 'Launch') : 'Continue →', disabled: !draft.agent, onclick: next }))));
+}
+
+// ── conversation view ────────────────────────────────────────────
+function show(view) {
+  for (const id of ['home', 'log', 'composer', 'head']) $(id).classList.toggle('hidden', (id === 'home') !== (view === 'home'));
+  if (view === 'home') $('app').classList.add('nopanel');
+}
+function goHome() { if (cur && cur.es) cur.es.close(); cur = null; show('home'); refresh(); $('first').focus(); }
+function atBottom() { const l = $('log'); return l.scrollHeight - l.scrollTop - l.clientHeight < 80; }
+function add(node) { const stick = atBottom(); $('stream').append(node); if (stick) $('log').scrollTop = $('log').scrollHeight; return node; }
+const userMsg = (text) => el('div', { class: 'msg user' }, el('div', { class: 'who', text: 'you' }), el('div', { class: 'b', text }));
+
+function setInfo(info) {
+  cur.info = info;
+  $('h-title').textContent = info.title || 'New conversation';
+  $('h-sub').textContent = (info.cwd || '').replace(S.home, '~');
+  $('h-mode').value = info.mode || 'ask';
+  setBusy(!!info.busy);
+  $('input').placeholder = info.live ? 'Message the agent…  / for commands · @file to attach' : 'This conversation is finished. Send a message to continue it.';
+  renderBar();
+}
+function setBusy(b) {
+  cur.busy = b; const s = $('sendbtn');
+  s.textContent = b ? '■' : '↵'; s.classList.toggle('stop', b); s.title = b ? 'Stop' : 'Send';
+  if (cur.work) { cur.work.remove(); cur.work = null; }
+  if (b) cur.work = add(el('div', { class: 'work', text: 'working' }));
+}
+function bump() { if (cur.work) $('stream').append(cur.work); }
+
+function handle(ev) {
+  const d = ev.data || {};
+  switch (ev.type) {
+    case 'user': closeChoice(); add(userMsg(d.text)); cur.text = null; break;
+    case 'history':
+      if (d.role === 'user') add(userMsg(d.text));
+      else if (d.text) add(el('div', { class: 'msg' }, md(d.text)));
+      break;
+    case 'turn_start': cur.text = null; if (!cur.busy) setBusy(true); break;
+    case 'text': {
+      if (!cur.text) cur.text = { raw: '', node: add(el('div', { class: 'msg' })) };
+      const t = cur.text; t.raw += d.text || '';
+      if (!t.pending) { t.pending = true; requestAnimationFrame(() => { t.pending = false; const stick = atBottom(); t.node.replaceChildren(md(t.raw)); if (stick) $('log').scrollTop = $('log').scrollHeight; }); }
+      break; }
+    case 'text_discard':
+      if (cur.text) { cur.text.raw = ''; cur.text.node.replaceChildren(); }
+      break;
+    case 'tool_call': {
+      let t = cur.tools.get(String(d.id));
+      if (!t) {
+        const pre = el('pre', { class: 'hidden' });
+        const name = el('span', { class: 'n' });
+        const node = add(el('div', { class: 'tool run' }, el('button', { onclick: () => pre.classList.toggle('hidden') },
+          el('span', { class: 's' }), el('span', { class: 'k', text: d.kind || 'tool' }), name), pre));
+        t = { node, pre, name }; cur.tools.set(String(d.id), t); cur.text = null;
+      }
+      t.name.textContent = String(d.title || 'tool').split('\n')[0];
+      if (d.input && !t.pre.textContent) t.pre.textContent = typeof d.input === 'string' ? d.input : JSON.stringify(d.input, null, 2);
+      break; }
+    case 'tool_update': {
+      const t = cur.tools.get(String(d.id)); if (!t) break;
+      t.node.classList.remove('run'); t.node.classList.add(d.ok ? 'ok' : 'err');
+      t.node.querySelector('.s').textContent = d.ok ? '✓' : '✗';
+      if (d.output) t.pre.textContent = d.output;
+      if (!d.ok) t.pre.classList.remove('hidden');
+      break; }
+    case 'ask': {
+      const row = el('div', { class: 'row' });
+      const answer = (decision) => { row.replaceChildren(el('span', { class: 'note', text: decision === 'deny' ? 'denied' : 'allowed' })); api('conversations/' + cur.id + '/permission', { id: d.id, decision }).catch(() => {}); };
+      row.append(el('button', { class: 'btn primary', text: 'Allow', onclick: () => answer('allow') }),
+        el('button', { class: 'btn', text: d.remember ? 'Always allow ' + d.remember.split(':').slice(1).join(':') + ' here' : 'Always allow ' + d.kind, title: d.remember ? 'Saved for this project as the rule ' + d.remember + '. See /permissions.' : '', onclick: () => answer('always') }),
+        el('button', { class: 'btn', text: 'Deny', onclick: () => answer('deny') }));
+      cur.asks.set(d.id, add(el('div', { class: 'cardx ask' }, el('h4', { text: 'Permission · ' + (d.kind === 'execute' ? 'run a command' : d.kind) }), el('div', { class: 'cmd', text: d.title }), d.preview ? el('pre', { class: 'diff', text: d.preview }) : null, row)));
+      cur.text = null; break; }
+    case 'ask_done': { const n = cur.asks.get(d.id); if (n && n.querySelector('.btn')) n.querySelector('.row').replaceChildren(el('span', { class: 'note', text: 'no longer needed' })); break; }
+    case 'skills': add(el('div', { class: 'note', text: 'skills shown to the agent: ' + (d.skills || []).map(s => s.name).join(', ') })); break;
+    case 'team': add(el('div', { class: 'note', text: 'team · ' + (d.text || '') })); break;
+    case 'lsp': add(el('div', { class: 'note', text: 'diagnostics: ' + String(d.server || '') })); break;
+    case 'budget': add(el('div', { class: 'note warn', text: 'budget · ' + (d.text || '') })); break;
+    case 'retry': add(el('div', { class: 'note' + (d.kind === 'switch' ? ' warn' : ''), text: d.note || 'the model call failed · retrying' })); break;
+    case 'model': if (cur.model && cur.model !== d.name) add(el('div', { class: 'note', text: 'now answering: ' + (d.label || d.name) })); cur.model = d.name; break;
+    case 'compact': add(el('div', { class: 'note', text: 'older turns summarised to free room (about ' + (d.before || 0).toLocaleString() + ' → ' + (d.after || 0).toLocaleString() + ' tokens)' })); break;
+    case 'attached': add(el('div', { class: 'note', text: 'attached ' + (d.files || []).join(', ') })); break;
+    case 'hook': add(el('div', { class: 'note pre', text: 'hook: ' + d.text })); break;
+    case 'subagent': add(el('div', { class: 'note', text: '  ↳ ' + d.task + ' · ' + String(d.title || '').slice(0, 110) })); break;
+    case 'permission': if (!d.allowed) add(el('div', { class: 'note warn', text: 'not allowed: ' + String(d.title || '').slice(0, 140) + (d.why ? ' (' + d.why + ')' : '') })); break;
+    case 'todo': {
+      if (cur.todoCard) cur.todoCard.remove();
+      cur.todoCard = add(el('div', { class: 'cardx todo' }, el('h4', { text: 'Task list' }), el('ul', {}, (d.items || []).map(t => el('li', { class: t.status === 'done' ? 'done' : '', text: (t.status === 'done' ? '✓ ' : t.status === 'in_progress' ? '› ' : '○ ') + t.text })))));
+      break; }
+    case 'connectors': {
+      cur.connectors = d.connectors;
+      const ok = d.connectors.filter(c => c.ok !== false), bad = d.connectors.filter(c => c.ok === false);
+      if (ok.length) add(el('div', { class: 'note', text: 'connectors: ' + ok.map(c => c.name + (c.ok ? ' (' + plural(c.tools.length, 'tool') + ')' : '')).join(', ') }));
+      for (const c of bad) add(el('div', { class: 'note err', text: 'connector ' + c.name + ' did not connect: ' + c.error + (c.needs_login ? '. Open Connectors to sign in.' : '') }));
+      const cmds = ok.flatMap(c => c.prompts || []); if (cmds.length) add(el('div', { class: 'note', text: 'ready-made prompts: ' + cmds.slice(0, 12).join('  ') }));
+      break;
+    }
+    case 'memory': add(el('div', { class: 'note', text: 'memory: ' + (d.ranked ? d.lessons + ' of ' + plural(d.total_lessons, 'lesson') + ' chosen for this task' : plural(d.lessons, 'lesson')) + ', ' + (d.facts < d.total_facts ? d.facts + ' of ' : '') + plural(d.total_facts, 'project fact') + (d.related ? ', ' + plural(d.related, 'related note') : '') + ' · about ' + Math.round(d.chars / 4) + ' tokens, sent once' })); break;
+    case 'info': if (d.applied_entries) add(el('div', { class: 'note', text: 'memory: ' + plural(d.applied_entries, 'thing') + ' KAOS learned earlier in this project ' + (d.applied_entries === 1 ? 'is' : 'are') + ' in use' })); break;
+    case 'plan': if ((d.entries || []).length) add(el('div', { class: 'cardx' }, el('h4', { text: 'Plan' }), el('ul', {}, d.entries.map(e => el('li', { text: (e.status === 'completed' ? '✓ ' : e.status === 'in_progress' ? '▸ ' : '') + (e.content || '') }))))); cur.text = null; break;
+    case 'verify': add(el('div', { class: 'cardx ' + (d.passed ? 'pass' : 'fail') }, el('h4', { text: 'Tests ' + (d.passed ? 'passed' : 'failed') }), el('div', { class: 'cmd', text: '$ ' + d.command }), d.passed ? null : el('pre', { text: (d.output || '').slice(-1500), style: 'margin:8px 0 0;font:12px var(--mono);white-space:pre-wrap;color:var(--dim)' }))); break;
+    case 'consensus': add(el('div', { class: 'cardx' }, el('h4', { text: 'Second opinion · ' + label(d.reviewer) }), el('div', { text: d.reason }), (d.issues || []).length ? el('ul', {}, d.issues.map(i => el('li', { text: String(i) }))) : null)); cur.text = null; break;
+    case 'verify_ask': {
+      const input = el('input', { type: 'text', value: d.suggested || '', placeholder: 'test command, e.g. pytest -q', spellcheck: 'false', style: 'flex:1;min-width:160px;background:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:6px 9px;font:12.5px var(--mono);outline:none' });
+      const row = el('div', { class: 'row', style: 'flex-wrap:wrap' });
+      const answer = (body) => api('conversations/' + cur.id + '/scoring', body).catch((e) => add(el('div', { class: 'note err', text: e.message })));
+      row.append(input, el('button', { class: 'btn primary', text: d.suggested ? 'Use it' : 'Save', onclick: () => answer({ command: input.value }) }), el('button', { class: 'btn', text: 'Don’t score this project', onclick: () => answer({ decline: true }) }));
+      cur.scoreCard = add(el('div', { class: 'cardx learn' }, el('h4', { text: 'How should KAOS check its work here?' }),
+        el('div', { text: (d.suggested ? 'This looks like the project’s test command. ' : 'KAOS could not tell how this project runs its tests. ') + 'Once you confirm it, KAOS runs it after each conversation that changes files. That result is how it learns which lessons help. Asked once per project.' }), row));
+      break; }
+    case 'verify_set': {
+      if (cur.scoreCard) { cur.scoreCard.querySelector('.row').replaceChildren(el('span', { class: 'note', style: 'margin:0', text: d.command ? 'scoring with: ' + d.command : 'this project will not be scored; nothing learned here can be tested' })); cur.scoreCard = null; }
+      if (d.command && cur.info) cur.info.verify = d.command;
+      break; }
+    case 'learning_start': cur.learnNote = add(el('div', { class: 'note', text: 'kaos is reviewing this conversation for things worth remembering…' })); break;
+    case 'learning': {
+      if (cur.learnNote) { cur.learnNote.remove(); cur.learnNote = null; }
+      const items = [];
+      for (const c of d.cards || []) if (c.kind !== 'event') items.push(el('li', {}, el('span', { class: 'tag', text: c.kind === 'fact' ? 'fact' : c.kind === 'procedure' ? 'skill' : c.kind }), (c.subject && (c.kind === 'fact' || c.kind === 'procedure') ? c.subject + ': ' : '') + c.text + (c.status === 'pending' ? ' (waiting for you in the Learning tab)' : '')));
+      for (const c of d.learned || []) items.push(el('li', {}, el('span', { class: 'tag', text: 'repeated failure' }), c.text));
+      for (const c of d.retired || []) items.push(el('li', {}, el('span', { class: 'tag', text: 'retired' }), c.text + ' — ' + c.reason));
+      if (items.length) add(el('div', { class: 'cardx learn' }, el('h4', { text: d.mode === 'review' ? 'KAOS proposes to remember' : 'KAOS learned from this conversation' }), el('ul', {}, items)));
+      if (tab === 'learning' && !cur.replay) renderPane();
+      break; }
+    case 'choice': drawChoice(d); break;
+    case 'info_note': add(el('div', { class: 'note', text: d.text || '' })); break;
+    case 'queued': add(el('div', { class: 'note', text: 'waiting for the agent to finish, then sent: ' + d.text })); break;
+    case 'error': add(el('div', { class: 'note err', text: d.message })); break;
+    case 'note': add(el('div', { class: 'note pre' + (d.style ? ' ' + (d.style === 'diff' ? '' : d.style) : ''), text: d.text })); break;
+    case 'idle': case 'closed': if (cur.replay) break; setInfo(d.info); renderPane(); refresh(); break;
+  }
+  bump();
+}
+
+async function openConv(id) {
+  if (cur && cur.es) cur.es.close();
+  const snap = await api('conversations/' + id);
+  cur = { id, tools: new Map(), asks: new Map(), text: null, busy: false, info: snap.info };
+  show('conv'); $('stream').replaceChildren();
+  $('app').classList.toggle('nopanel', false);
+  cur.replay = true; for (const ev of snap.events) handle(ev); cur.replay = false;
+  setInfo(snap.info); renderPane();
+  $('log').scrollTop = $('log').scrollHeight;
+  if (snap.info.live) {
+    const es = new EventSource('/api/desk/conversations/' + id + '/stream?since=' + snap.events.length + '&t=' + encodeURIComponent(TOKEN));
+    es.onmessage = (m) => { if (cur && cur.id === id) handle(JSON.parse(m.data)); };
+    es.onerror = () => { if (cur && cur.id === id && cur.info && cur.info.closed) es.close(); };
+    cur.es = es;
+  }
+  refresh(); $('input').focus();
+}
+async function startConv(text) {
+  $('home-err').textContent = '';
+  const cwd = $('cwd').value.trim();
+  if (!cwd) { $('home-err').textContent = 'choose the project folder first'; return; }
+  if (!text.trim()) { $('home-err').textContent = 'describe the task first'; return; }
+  $('go').disabled = true;
+  try { const info = await api('conversations', { cwd, text }); $('first').value = ''; await openConv(info.id); }
+  catch (e) { $('home-err').textContent = e.message; }
+  finally { $('go').disabled = false; }
+}
+// ── the + button beside the message box ──────────────────────────
+// One menu for everything you can add to a message or switch on for the
+// conversation. File and folder names come from the server and are set as text.
+function closePlus() {
+  const m = $('plusmenu'); if (m) m.remove();
+  for (const b of document.querySelectorAll('.plus')) b.classList.remove('open');
+}
+function plusBox(btn) {
+  closePlus();
+  const m = el('div', { id: 'plusmenu' });
+  document.body.append(m); btn.classList.add('open');
+  const r = btn.getBoundingClientRect(), above = r.top > window.innerHeight * 0.45;
+  m.style.left = Math.max(12, Math.min(r.left, window.innerWidth - 452)) + 'px';
+  if (above) m.style.bottom = (window.innerHeight - r.top + 6) + 'px'; else m.style.top = (r.bottom + 6) + 'px';
+  m.addEventListener('keydown', (e) => {
+    const items = [...m.querySelectorAll('button.item')], at = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.stopPropagation(); closePlus(); btn.focus(); }
+    else if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); items[(at + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); if (at <= 0 && m.querySelector('input')) m.querySelector('input').focus(); else items[(at - 1 + items.length) % items.length].focus(); }
+  });
+  return m;
+}
+function plusInsert(home, text) {
+  const t = home ? $('first') : $('input');
+  const a = t.selectionStart ?? t.value.length, before = t.value.slice(0, a), after = t.value.slice(t.selectionEnd ?? a);
+  t.value = before + (before && !/\s$/.test(before) ? ' ' : '') + text + ' ' + after;
+  t.focus(); if (!home) grow(t);
+}
+function plusRun(command) { closePlus(); $('input').value = command; send(); }
+function openPlus(btn, home) {
+  if ($('plusmenu')) { closePlus(); return; }
+  const m = plusBox(btn);
+  const item = (name, hint, run) => el('button', { class: 'item', onclick: run }, el('b', { text: name }), el('span', { text: hint }));
+  const folder = home ? $('cwd').value.trim() : (cur && cur.info.cwd);
+  const kids = [el('h5', { text: 'Add to the message' }),
+    item('File or folder', folder ? 'from this project: type to find it' : 'choose the project folder first', () => folder ? plusFiles(btn, home, folder) : (closePlus(), $('cwd').focus()))];
+  if (home) kids.push(item('Project folder', 'where the agent works', () => { closePlus(); $('pick').click(); }));
+  kids.push(el('h5', { text: 'Give the agent more' }),
+    item('Connectors', 'GitHub, Linear, databases and other tools', () => { closePlus(); openConnectors(); }),
+    item('Team', 'shared memory and who is changing what', () => { closePlus(); openTeam(); }));
+  if (!home && cur) {
+    kids.push(el('h5', { text: 'For this conversation' }),
+      item('Model', 'which model answers, and the order', () => plusRun('/model')),
+      item('Permission mode', 'ask, auto, read only or plan first', () => plusRun('/mode')),
+      item('Second opinion', 'another agent reviews the next change', () => plusRun('/second')),
+      item('Budget', 'a ceiling on what this conversation may use', () => plusRun('/budget')),
+      item('All commands', 'type / to see every command', () => { closePlus(); $('input').value = '/'; $('input').focus(); slashMenu(); }));
+  } else {
+    kids.push(el('h5', { text: 'Set up' }), item('Agent and models', 'who does the work and what it thinks with', () => { closePlus(); $('settings').click(); }));
+  }
+  m.append(...kids);
+  m.querySelector('button.item').focus();
+}
+function plusFiles(btn, home, folder) {
+  const m = plusBox(btn);
+  const list = el('div', {}), q = el('input', { type: 'text', placeholder: 'file or folder name…', spellcheck: 'false' });
+  let seq = 0;
+  const load = async () => {
+    const mine = ++seq;
+    let rows = [];
+    try { rows = (await fetch('/api/desk/files?cwd=' + encodeURIComponent(folder) + '&q=' + encodeURIComponent(q.value), { headers: { 'X-Kaos-Token': TOKEN } }).then(r => r.json())).paths || []; } catch (e) { rows = []; }
+    if (mine !== seq) return;
+    list.replaceChildren(...(rows.length ? rows.map(p => el('button', { class: 'item', onclick: () => { closePlus(); plusInsert(home, p.folder ? p.path : '@' + p.path); } },
+      el('b', { text: p.path.replace(/\/$/, '').split('/').pop() + (p.folder ? '/' : '') }), el('span', { text: p.folder ? 'folder · ' + p.path : p.path })))
+      : [el('div', { class: 'who', style: 'padding:8px', text: q.value ? 'Nothing in this project matches.' : 'This folder has no files yet.' })]));
+  };
+  q.addEventListener('input', load);
+  q.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); const f = list.querySelector('button.item'); if (f) f.focus(); } else if (e.key === 'Enter') { e.preventDefault(); const f = list.querySelector('button.item'); if (f) f.click(); } });
+  m.append(el('h5', { text: 'File or folder from this project' }), q, list,
+    el('div', { class: 'who', style: 'padding:6px 8px 2px', text: 'A file is attached with its contents (@name). A folder is named so the agent looks inside.' }));
+  q.focus(); load();
+}
+document.addEventListener('mousedown', (e) => { const m = $('plusmenu'); if (m && !m.contains(e.target) && !e.target.classList.contains('plus')) closePlus(); });
+
+// A list a command offers (/model, /mode, /share…). Up and down move, space
+// marks several where that is allowed, enter chooses; a click or typing the
+// number does the same. Labels come from the server and are set as text.
+function drawChoice(d) {
+  closeChoice();
+  const P = { d, idx: 0, picked: [], rows: [] };
+  const box = el('div', { class: 'cardx' }, d.title ? el('h4', { text: d.title }) : null);
+  (d.options || []).forEach((o, i) => {
+    const row = el('button', { class: 'conv', style: 'font:12.5px/1.5 var(--mono);white-space:pre-wrap',
+      onclick: () => { if (cur.choice !== P) return; if (d.multi) { toggleChoice(i); $('input').focus(); } else pickChoice([i]); } });
+    P.rows.push(row); box.append(row);
+  });
+  P.hint = el('div', { class: 'who', style: 'margin-top:8px', text: (d.hint || '') + '  ↑ ↓ move · ' + (d.multi ? 'space marks · ' : '') + 'enter chooses · or type the number' });
+  box.append(P.hint);
+  P.node = add(box);
+  // also when loaded from history: it stays open until the person sends something
+  cur.choice = P; paintChoice(P, true); $('input').focus();
+}
+function paintChoice(P, live) {
+  P.rows.forEach((row, i) => {
+    const at = P.picked.indexOf(i);
+    row.classList.toggle('on', live && i === P.idx);
+    row.textContent = (live && i === P.idx ? '› ' : '  ') + String(i + 1).padStart(2) + '  ' + (P.d.multi ? (at >= 0 ? '[' + (at + 1) + '] ' : '[ ] ') : '') + P.d.options[i].label;
+    row.disabled = !live;
+  });
+}
+function toggleChoice(i) {
+  const P = cur.choice, at = P.picked.indexOf(i);
+  if (at >= 0) P.picked.splice(at, 1); else P.picked.push(i);
+  P.idx = i; paintChoice(P, true);
+}
+function closeChoice() {
+  if (!cur || !cur.choice) return;
+  const P = cur.choice; cur.choice = null; paintChoice(P, false); P.hint.remove();
+}
+function pickChoice(list) {
+  $('input').value = list.map(i => i + 1).join(' ');
+  send();
+}
+function choiceKey(e) {
+  const P = cur && cur.choice;
+  if (!P || $('input').value !== '') return false;
+  const n = P.rows.length;
+  if (e.key === 'ArrowDown') P.idx = (P.idx + 1) % n;
+  else if (e.key === 'ArrowUp') P.idx = (P.idx + n - 1) % n;
+  else if (e.key === ' ' && P.d.multi) { toggleChoice(P.idx); e.preventDefault(); return true; }
+  else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); pickChoice(P.picked.length ? P.picked : [P.idx]); return true; }
+  else if (e.key === 'Escape') { e.stopPropagation(); closeChoice(); return true; }
+  else return false;
+  e.preventDefault(); paintChoice(P, true);
+  P.rows[P.idx].scrollIntoView({ block: 'nearest' });
+  return true;
+}
+
+async function send() {
+  if (!cur) return;
+  // Sending never stops the agent: a quick command runs beside the turn and
+  // anything else waits for it (the server decides). Stop is the button with
+  // nothing typed, or Escape.
+  const text = $('input').value.trim(); if (!text) return;
+  closeChoice();
+  $('input').value = ''; grow($('input'));
+  try {
+    if (!cur.info.live) {
+      // reopening takes a moment (the agent and its connectors start): show the message at once
+      add(userMsg(text)); const wait = add(el('div', { class: 'note', text: 'reopening this conversation…' })); setBusy(true);
+      try { const info = await api('conversations', { resume: cur.id, cwd: cur.info.cwd, text }); await openConv(info.id); }
+      catch (e) { wait.remove(); setBusy(false); throw e; }
+    }
+    else await api('conversations/' + cur.id + '/prompt', { text });
+  } catch (e) { add(el('div', { class: 'note err', text: e.message })); }
+}
+function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(220, t.scrollHeight) + 'px'; }
+
+// ── connectors ───────────────────────────────────────────────────
+// One view for both places it opens: next to a conversation, and from the
+// home screen (no conversation). `live` is what the open conversation is using.
+const connUI = { results: {}, open: null, busy: '', custom: false };
+async function drawConnectors(pane, cwd, live, stillHere) {
+  const C = await api('connectors?cwd=' + encodeURIComponent(cwd || '')).catch(() => null);
+  if (!stillHere()) return;
+  if (!C) { pane.replaceChildren(el('div', { class: 'empty', text: 'Could not read connectors.' })); return; }
+  const results = connUI.results, redraw = () => drawConnectors(pane, cwd, live, stillHere);
+  const act = async (op, name, extra) => {
+    connUI.busy = op === 'login' ? 'Finish signing in to ' + name + ' in your browser. This page continues when you are done.' : '';
+    if (['test', 'login'].includes(op)) { results[name] = { pending: op }; redraw(); }
+    let r = null;
+    try { r = await api('connectors', { op, name, cwd, check: true, ...(extra || {}) }); if (r.test) results[r.test.name] = r.test; }
+    catch (e) { results[name] = { ok: false, error: e.message, tools: [] }; }
+    connUI.busy = '';
+    // A service that wants a sign-in: the person just asked to add it, so go straight there.
+    if (r && r.test && r.test.needs_login && ['add', 'add_catalog'].includes(op)) return act('login', r.test.name);
+    if (r && ['remove', 'logout'].includes(op)) delete results[name];
+    redraw();
+    return r;
+  };
+  const insert = (command) => { const box = cur ? $('input') : $('first'); box.value = command + ' '; box.focus(); };
+  const liveBy = {}; for (const st of live) liveBy[st.name] = st;
+  const kids = [el('div', { class: 'note', text: 'Connectors give the agent your tools, data and services. A change applies to the next conversation you start.' })];
+  if (connUI.busy) kids.push(el('div', { class: 'note wait', text: connUI.busy }));
+
+  const card = (c) => {
+    const r = results[c.name], st = liveBy[c.name];
+    const state = !c.approved ? el('span', { class: 'tag warn', text: 'needs approval' }) : c.enabled ? el('span', { class: 'tag on', text: 'on' }) : el('span', { class: 'tag', text: 'off' });
+    const what = c.transport === 'http' ? c.url : [c.command, ...c.args].join(' ');
+    const secrets = [...c.env, ...c.headers];
+    const wantsLogin = (r && r.needs_login) || (st && st.needs_login);
+    const buttons = [];
+    if (!c.approved) buttons.push(el('button', { class: 'btn primary', text: 'allow this command', onclick: () => act('approve', c.name) }));
+    else {
+      if (wantsLogin) buttons.push(el('button', { class: 'btn primary', text: 'sign in', onclick: () => act('login', c.name) }));
+      buttons.push(el('button', { class: 'btn', text: c.enabled ? 'turn off' : 'turn on', onclick: () => act(c.enabled ? 'disable' : 'enable', c.name) }));
+      buttons.push(el('button', { class: 'btn', text: 'test', onclick: () => act('test', c.name) }));
+      if (c.signed_in) buttons.push(el('button', { class: 'btn', text: 'sign out', onclick: () => act('logout', c.name) }));
+      if (c.scope === 'project') buttons.push(el('button', { class: 'btn', text: 'stop allowing', onclick: () => act('revoke', c.name) }));
+    }
+    if (c.scope === 'user') buttons.push(el('button', { class: 'btn', text: 'remove', onclick: () => act('remove', c.name) }));
+    const lines = [];
+    if (st) lines.push(st.ok === true ? 'in this conversation: ' + plural(st.tools.length, 'tool') : st.ok === null ? 'handed to the agent for this conversation' : 'not connected in this conversation: ' + st.error);
+    if (r) lines.push(r.pending ? (r.pending === 'login' ? 'waiting for you to sign in…' : 'testing…') : r.ok ? 'works · ' + plural(r.tools.length, 'tool') + (r.tools.length ? ': ' + r.tools.slice(0, 12).join(', ') + (r.tools.length > 12 ? ', …' : '') : '') : 'did not connect: ' + r.error + (r.needs_login ? '\nPress sign in. If the service uses a token instead, remove it and add it again with the token.' : r.hint ? '\n' + r.hint : ''));
+    const prompts = (st && st.prompts) || (r && r.prompts) || [];
+    return el('div', { class: 'conn' },
+      el('div', { class: 'top' }, el('b', { text: c.name }), state, c.signed_in ? el('span', { class: 'tag on', text: 'signed in' }) : null, el('span', { class: 'tag', text: c.scope === 'project' ? 'from ' + C.project_file : 'yours' })),
+      el('div', { class: 'what', text: what + (secrets.length ? '  ·  secrets: ' + secrets.join(', ') : '') }),
+      !c.approved ? el('div', { class: 'note', text: 'This project asks to run the command above on your computer. It does nothing until you allow it.' }) : null,
+      el('div', { class: 'row' }, ...buttons),
+      lines.length ? el('div', { class: 'res' + (r && r.ok === false && !r.pending ? ' bad' : ''), text: lines.join('\n') }) : null,
+      prompts.length ? el('div', { class: 'row prompts' }, el('span', { class: 'res', text: 'ready-made prompts:' }), ...prompts.slice(0, 12).map(p => el('button', { class: 'chip', text: p, title: 'Put this in the message box', onclick: () => insert(p) }))) : null);
+  };
+  kids.push(el('h3', { text: 'Your connectors · ' + C.connectors.length }));
+  if (!C.connectors.length) kids.push(el('div', { class: 'empty', text: 'None yet. Pick one below.' }));
+  for (const c of C.connectors) kids.push(card(c));
+
+  if (C.importable.length) {
+    kids.push(el('h3', { text: 'Already on this computer · ' + C.importable.length }),
+      el('div', { class: 'note', text: 'Found in the settings of other apps. Bring them over with one click.' }));
+    for (const c of C.importable) kids.push(el('div', { class: 'tile' },
+      el('div', { class: 'grow' }, el('b', { text: c.name }), el('span', { class: 'from', text: ' from ' + c.app }), el('div', { class: 'about', text: c.transport === 'http' ? c.url : [c.command, ...c.args].join(' ') })),
+      el('button', { class: 'btn', text: 'add', onclick: () => act('import', c.name, { names: [c.name] }) })));
+    if (C.importable.length > 1) kids.push(el('button', { class: 'btn', text: 'add all ' + C.importable.length, onclick: () => act('import', '', { names: C.importable.map(c => c.name) }) }));
+  }
+
+  kids.push(el('h3', { text: 'Add a connector' }));
+  for (const e of C.catalog) {
+    const open = connUI.open === e.id, fields = {};
+    const addIt = () => { const values = {}; for (const [k, f] of Object.entries(fields)) values[k] = f.value; connUI.open = null; results[e.id] = { pending: 'test' }; redraw(); act('add_catalog', e.id, { id: e.id, values }); };
+    const tile = el('div', { class: 'tile' + (e.added ? ' added' : '') },
+      el('div', { class: 'grow' }, el('b', { text: e.title }),
+        el('div', { class: 'about', text: e.about + (e.sign_in ? ' Signs in with your browser.' : '') + (!e.ready ? ' Needs ' + e.needs + ' installed.' : '') })),
+      e.added ? el('span', { class: 'tag on', text: 'added' }) : el('button', { class: 'btn' + (open ? '' : ' primary'), text: open ? 'cancel' : 'add', onclick: () => { if (e.inputs.length && !open) { connUI.open = e.id; redraw(); } else if (open) { connUI.open = null; redraw(); } else addIt(); } }));
+    kids.push(tile);
+    if (open && !e.added) {
+      const form = el('div', { class: 'connform' });
+      for (const i of e.inputs) {
+        fields[i.key] = el('input', { type: i.secret ? 'password' : 'text', value: i.default || null, placeholder: i.secret && i.env_var ? 'leave empty to read $' + i.env_var + ' from your environment' : i.label, spellcheck: 'false', autocomplete: 'off' });
+        form.append(el('label', { text: i.label + (i.help ? ' · ' + i.help : '') }), fields[i.key]);
+      }
+      form.append(el('button', { class: 'btn primary', text: 'add ' + e.title, onclick: addIt }));
+      kids.push(form);
+    }
+  }
+
+  const f = { name: el('input', { placeholder: 'name, e.g. tracker', spellcheck: 'false' }), target: el('input', { placeholder: 'command (npx -y some-mcp-server) or URL (https://…)', spellcheck: 'false' }), secret: el('input', { placeholder: 'optional secrets: TOKEN=${MY_TOKEN} OTHER=value', spellcheck: 'false' }) };
+  const err = el('div', { class: 'note err' });
+  const addNew = async () => {
+    const target = f.target.value.trim(), pairs = {}, name = f.name.value.trim();
+    if (!name || !target) { err.textContent = 'Give it a name and a command or URL.'; return; }
+    for (const part of f.secret.value.trim().split(/\s+/).filter(Boolean)) { const i = part.indexOf('='); if (i > 0) pairs[part.slice(0, i)] = part.slice(i + 1); }
+    const isUrl = /^https?:\/\//.test(target), words = target.split(/\s+/).filter(Boolean);
+    const body = isUrl ? { transport: 'http', url: target, headers: pairs } : { transport: 'stdio', command: words[0] || '', args: words.slice(1), env: pairs };
+    connUI.custom = false; results[name] = { pending: 'test' };
+    act('add', name, body);
+  };
+  kids.push(connUI.custom
+    ? el('div', { class: 'connform' }, el('label', { text: 'Something else: any MCP server, by command or URL' }), f.name, f.target, f.secret,
+        el('div', { class: 'note', text: 'Write a secret as ${NAME} to read it from your environment instead of saving it. For a URL, secrets are sent as headers; for a command, as environment variables. A URL that needs a sign-in will ask you after you add it.' }),
+        el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'add', onclick: addNew }), el('button', { class: 'btn', text: 'cancel', onclick: () => { connUI.custom = false; redraw(); } })), err)
+    : el('button', { class: 'btn', text: 'something else: a command or URL…', onclick: () => { connUI.custom = true; redraw(); } }));
+  const y = pane.scrollTop; pane.replaceChildren(...kids); pane.scrollTop = y;
+}
+// ── team ─────────────────────────────────────────────────────────
+// Everything a teammate wrote (names, lessons, branch and file names) goes in
+// with textContent, through el(): it is other people's text.
+const teamUI = { note: '', bad: false };
+
+// ── setting up a team, one step at a time ────────────────────────
+// Four steps: the team, this project, the people, what happens next. Each
+// step shows what is already done (read from the server), so the guide can
+// be closed and opened again at any point. Names and links are set as text.
+async function teamWizard(cwd, startAt, after) {
+  const o = $('teamwiz');
+  const W = { step: startAt ?? -1, team: null, msg: '', bad: false, busy: '' };
+  const NAMES = ['Your team', 'This project', 'The people', 'From now on'];
+  const close = () => { o.classList.add('hidden'); o.replaceChildren(); if (after) after(); };
+  const field = (ph, value) => el('input', { type: 'text', placeholder: ph, value: value || '', spellcheck: 'false', autocomplete: 'off', style: 'flex:1;min-width:200px;background:var(--ink);border:1px solid var(--line2);border-radius:8px;padding:10px 12px;font:14px var(--mono);outline:none;color:var(--text)' });
+  const card = (...kids) => el('div', { class: 'conn', style: 'padding:16px 18px;margin:0 0 14px' }, ...kids);
+  const done = (text) => el('div', { class: 'note ok', style: 'margin:0 0 14px', text: '✓ ' + text });
+  let T = null;
+  const load = async () => { T = await api('team?cwd=' + encodeURIComponent(cwd)); };
+  const run = async (label, action, body, ok) => {
+    W.busy = label; W.msg = ''; draw();
+    try { const r = await api('team/' + action, { cwd, ...(body || {}) }); await load(); W.msg = ok ? ok(r) : ''; W.bad = false; W.busy = ''; return r; }
+    catch (e) { W.msg = e.message; W.bad = true; W.busy = ''; draw(); return null; }
+  };
+  const mine = () => T.teams.find(t => t.linked) || T.teams.find(t => t.team_id === W.team) || T.teams[0] || null;
+  function draw() {
+    const t = mine(), linked = !!(t && t.linked);
+    if (W.step < 0) W.step = !t ? 0 : !linked ? 1 : 2;      // start at the first thing not done
+    const body = el('div', {});
+    let title = '', lead = '', next = null, nextText = 'Continue →';
+    if (W.msg) body.append(el('div', { class: 'note' + (W.bad ? ' err' : ' ok'), style: 'margin:0 0 14px;white-space:pre-wrap', text: W.msg }));
+    if (W.busy) body.append(el('div', { class: 'note', style: 'margin:0 0 14px', text: W.busy + '…' }));
+    if (W.step === 0) {
+      title = 'Start a team, or join one';
+      lead = 'A team is a private space that holds who is on it, which projects it works on, and what its agents learn in each. Your code is not put there.';
+      for (const x of T.teams) body.append(card(
+        el('div', { class: 'top' }, el('b', { text: 'Team ' + x.name }), el('span', { class: 'who', text: x.members.length + (x.members.length === 1 ? ' person' : ' people') + ' · ' + (x.projects.length ? x.projects.join(', ') : 'no projects yet') })),
+        el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Use ' + x.name, onclick: () => { W.team = x.team_id; W.step = 1; W.msg = ''; draw(); } }))));
+      const name = field('a name for the team, for example Payments', W.name), repo = field('link of an empty private repository', W.repo);
+      name.addEventListener('input', () => { W.name = name.value; }); repo.addEventListener('input', () => { W.repo = repo.value; });
+      const create = async () => {
+        if (!name.value.trim()) { name.focus(); return; }
+        if (!T.gh && !repo.value.trim()) { repo.focus(); return; }
+        const r = await run('Creating the team', 'create', { name: name.value.trim(), url: repo.value.trim() || undefined, owner: W.owner || undefined }, (r) => 'Team ' + r.name + ' is ready.');
+        if (r) { W.team = r.team_id; W.step = 1; draw(); }
+      };
+      body.append(card(el('div', { class: 'top' }, el('b', { text: T.teams.length ? 'Start another team' : 'Start a team' })),
+        el('div', { class: 'body', text: T.gh ? 'KAOS makes a private repository on GitHub for the team, signed in as you (' + T.gh + '). Choose where it lives: a company’s team belongs in the company’s organisation, so it does not depend on one person’s account.' : 'KAOS can make the team’s private repository for you when GitHub’s command line tool is installed and signed in (gh auth login). Without it, make an empty private repository yourself and paste its link.' }),
+        (T.owners || []).length > 1 ? el('div', { class: 'pills', style: 'margin:8px 0 10px' }, T.owners.map(o => el('button', { class: 'pickm' + ((W.owner || T.owners[0].login) === o.login ? ' on' : ''), text: o.login + (o.kind === 'you' ? ' (your account)' : ' (organisation)'), onclick: () => { W.owner = o.login; draw(); } }))) : null,
+        el('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' }, name, T.gh ? null : repo, el('button', { class: 'btn primary', text: 'Create the team', onclick: create }))));
+      const link = field('paste the line or link a teammate sent you');
+      body.append(card(el('div', { class: 'top' }, el('b', { text: 'Join a team you were invited to' })),
+        el('div', { class: 'body', text: 'Accept the invitation GitHub emailed you first, then paste the line your teammate sent.' }),
+        el('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' }, link, el('button', { class: 'btn', text: 'Join', onclick: async () => {
+          const url = link.value.trim().replace(/^kaos team join\s+/, ''); if (!url) { link.focus(); return; }
+          const r = await run('Joining', 'join', { url }, (r) => 'You are on team ' + r.name + '.');
+          if (r) { W.team = r.team_id; W.step = 1; draw(); } } }))));
+      if (t) next = () => { W.step = 1; W.msg = ''; draw(); };
+    } else if (W.step === 1) {
+      title = 'Add this project to ' + (t ? t.name : 'the team');
+      lead = 'Only projects you add are shared. What your agents learn in this one goes to the team; everything else on your computer stays yours.';
+      body.append(card(el('div', { class: 'top' }, el('b', { text: T.project.name })),
+        el('div', { class: 'who', text: T.project.folders.join('  ·  ') })));
+      if (linked) body.append(done(T.project.name + ' is a project of team ' + t.name + '.'));
+      else body.append(el('div', { class: 'row' }, el('button', { class: 'btn primary', style: 'padding:10px 18px;font-size:14px', text: 'Add ' + T.project.name + ' to ' + (t ? t.name : 'the team'), disabled: !t, onclick: async () => {
+        const r = await run('Adding the project', 'link', { team_id: t.team_id }, (r) => r.project + ' is now a project of team ' + r.team + (r.recognised_by ? '. Teammates who open the same repository get it by itself.' : '. This folder has no git remote, so teammates add their copy by hand.'));
+        if (r) { W.step = 2; draw(); } } })));
+      if (linked) next = () => { W.step = 2; W.msg = ''; draw(); };
+    } else if (W.step === 2) {
+      title = 'Invite people';
+      lead = 'Each person needs a GitHub account. Inviting gives them access to the team’s private space; they can then read and add to the memory of every project of this team.';
+      const who = field('their GitHub name, for example maria-dev');
+      const people = card(el('div', { class: 'top' }, el('b', { text: 'On team ' + (t ? t.name : '') + ' · ' + (t ? t.members.length : 0) })));
+      for (const m of (t ? t.members : [])) people.append(el('div', { class: 'row' }, el('span', { text: m.name + (m.github && m.github !== m.name ? '  @' + m.github : '') }),
+        el('span', { class: 'tag', text: m.role === 'owner' ? 'owner' : (m.joined_at ? 'joined' : 'invited, not joined yet') })));
+      body.append(people);
+      body.append(card(el('div', { class: 'top' }, el('b', { text: 'Invite someone' })),
+        el('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' }, who, el('button', { class: 'btn primary', text: 'Invite', onclick: async () => {
+          const user = who.value.trim().replace(/^@/, ''); if (!user) { who.focus(); return; }
+          await run('Inviting ' + user, 'invite', { team_id: t.team_id, user }, (r) => (r.github ? user + ' is invited. GitHub emailed them the invitation.' : user + ' is on the list, but KAOS could not give them access on GitHub from here: add them as a collaborator on the team’s repository yourself.') + '\nNow send them the line below.');
+          draw(); } }))));
+      if (t) {
+        const copy = el('button', { class: 'btn', text: 'Copy', onclick: async () => { try { await navigator.clipboard.writeText(t.join); copy.textContent = 'Copied'; } catch (e) { copy.textContent = 'Select and copy it'; } } });
+        body.append(card(el('div', { class: 'top' }, el('b', { text: 'Send this line to the people you invited' })),
+          el('div', { class: 'body mono', style: 'user-select:all;word-break:break-all;font:13px var(--mono)', text: t.join }),
+          el('div', { class: 'who', text: 'They accept GitHub’s invitation, open KAOS, choose Team → Join, and paste it.' }),
+          el('div', { class: 'row' }, copy)));
+      }
+      next = () => { W.step = 3; W.msg = ''; draw(); };
+      nextText = t && t.members.length > 1 ? 'Continue →' : 'Skip for now →';
+    } else {
+      title = 'From now on';
+      lead = 'Nothing else to set up. This is what happens by itself in ' + T.project.name + ':';
+      const li = (a, b) => el('div', { class: 'fam' }, el('span', { class: 'name', text: a }), el('span', { style: 'font-size:13.5px', text: b }));
+      body.append(el('div', { class: 'field' },
+        li('you finish a conversation', 'what it learned is shared with the team'),
+        li('a teammate starts one', 'their agent already knows what yours learned'),
+        li('you change a file', 'you are told if a teammate is changing it too'),
+        li('other projects', 'stay yours; nothing is shared from them')),
+        el('p', { class: 'lead', text: 'The Team panel shows the shared memory, the people, and who is working on what. Invite more people there at any time.' }));
+      next = close; nextText = 'Done';
+    }
+    o.replaceChildren(
+      el('aside', { class: 'rail' },
+        el('div', { class: 'brand' }, mark(), el('b', { text: 'KAOS' }), el('span', { text: 'TEAM' })),
+        el('p', { class: 'pitch' }, 'One team, ', el('em', { text: 'one memory' }), '.'),
+        el('p', { class: 'sub', text: 'Four steps. You can stop and come back.' }),
+        el('ol', { class: 'stepper' }, NAMES.map((n, i) => {
+          const ok = i === 0 ? !!t : i === 1 ? linked : i === 2 ? !!(t && t.members.length > 1) : false;
+          return el('li', { class: i === W.step ? 'on' : ok ? 'done' : '', style: 'cursor:pointer', onclick: () => { if (i === 0 || t) { W.step = Math.min(i, linked ? 3 : 1); W.msg = ''; draw(); } } }, el('span', { class: 'i', text: ok ? '✓' : '0' + (i + 1) }), n); })),
+        el('button', { class: 'link skip', text: 'Close', onclick: close })),
+      el('section', { class: 'stage grid-bg' },
+        el('div', { class: 'inner' }, el('div', { class: 'eyebrow', text: 'Step 0' + (W.step + 1) + ' / 04' }), el('h1', { text: title }), el('p', { class: 'lead', text: lead }), body),
+        el('div', { class: 'stagefoot' },
+          W.step > 0 ? el('button', { class: 'btn', text: 'Back', onclick: () => { W.step -= 1; W.msg = ''; draw(); } }) : null,
+          next ? el('button', { class: 'btn primary', text: nextText, onclick: next }) : null)));
+    const first = o.querySelector('.inner input'); if (first && !W.busy) first.focus();
+  }
+  o.classList.remove('hidden');
+  o.replaceChildren(el('section', { class: 'stage grid-bg', style: 'grid-column:1 / -1' }, el('div', { class: 'inner' }, el('div', { class: 'note', text: 'Reading your teams…' }))));
+  try { await load(); } catch (e) { o.replaceChildren(el('section', { class: 'stage', style: 'grid-column:1 / -1' }, el('div', { class: 'inner' }, el('div', { class: 'note err', text: 'Could not read your teams: ' + e.message }), el('button', { class: 'btn', text: 'Close', onclick: close })))); return; }
+  draw();
+}
+async function drawTeam(pane, cwd, stillHere) {
+  if (!cwd) { pane.replaceChildren(el('div', { class: 'empty', text: 'Type or browse to your project folder in the box on the left first, then open Team again: a team is set up for a project.' })); $('cwd').focus(); return; }
+  if (!pane.dataset.team) pane.replaceChildren(el('div', { class: 'empty', text: 'Reading the team…' }));
+  pane.dataset.team = '1';
+  let T = null, failed = '';
+  try { T = await api('team?cwd=' + encodeURIComponent(cwd)); } catch (e) { failed = e.message; }
+  if (!stillHere()) return;
+  if (!T) { pane.replaceChildren(el('div', { class: 'note err', text: 'Could not read the team: ' + failed })); return; }
+  const redraw = () => drawTeam(pane, cwd, stillHere);
+  const act = async (action, body, done) => {
+    try { const r = await api('team/' + action, { cwd, ...(body || {}) }); teamUI.note = done(r); teamUI.bad = false; }
+    catch (e) { teamUI.note = e.message; teamUI.bad = true; }
+    redraw();
+  };
+  const kids = [];
+  if (teamUI.note) kids.push(el('div', { class: 'note' + (teamUI.bad ? ' err' : ''), text: teamUI.note }));
+  teamUI.note = '';
+  // Not on a team yet: open the guide straight away, once per folder, so the
+  // first click on Team leads somewhere. It can be closed; the button stays.
+  teamUI.guided = teamUI.guided || {};
+  if (!T.team && !teamUI.guided[cwd]) { teamUI.guided[cwd] = true; teamWizard(cwd, undefined, redraw); }
+  // A team kept inside the code repository has no member list and no
+  // invitations: say so, and offer the guide.
+  if (T.team && !T.in_space) kids.push(el('div', { class: 'conn' },
+    el('div', { class: 'top' }, el('b', { text: 'This project shares through its own repository' }), el('span', { class: 'tag warn', text: 'no invitations' })),
+    el('div', { class: 'body', text: 'Its shared memory is a folder in the code (' + T.dir + '), so everyone who has the repository is on the team and there is nobody to invite. To choose the people and the projects yourself, set up a team.' }),
+    el('div', { class: 'row' }, el('button', { class: 'btn primary', style: 'padding:9px 16px', text: T.teams.length ? 'Add this project to a team · 3 steps' : 'Set up a team · 4 steps', onclick: () => teamWizard(cwd, undefined, redraw) }))));
+  const field = (ph) => el('input', { type: 'text', placeholder: ph, spellcheck: 'false', style: 'flex:1;min-width:140px;background:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:6px 9px;font:12.5px var(--mono);outline:none;color:var(--text)' });
+  // the people on a team, and inviting one more
+  const membersOf = (t) => {
+    const who = field('their GitHub name');
+    const box = el('div', { class: 'conn' }, el('div', { class: 'top' }, el('b', { text: 'People on ' + t.name + ' · ' + t.members.length })));
+    for (const m of t.members) box.append(el('div', { class: 'row' },
+      el('span', { text: m.name + (m.github && m.github !== m.name ? '  @' + m.github : '') }),
+      el('span', { class: 'tag', text: m.role === 'owner' ? 'owner' : (m.joined_at ? 'member' : 'invited') }),
+      m.role !== 'owner' ? el('button', { class: 'btn', text: 'remove', onclick: (ev) => { ev.target.replaceWith(
+        el('button', { class: 'btn', text: 'yes, remove ' + m.name, onclick: () => act('remove', { team_id: t.team_id, user: m.github || m.name }, (r) => r.member + ' is off the team' + (r.github ? '.' : ', but remove them from the team’s repository on GitHub yourself.')) }),
+        el('button', { class: 'btn', text: 'keep', onclick: redraw })); } }) : null));
+    box.append(el('div', { class: 'row', style: 'flex-wrap:wrap' }, who, el('button', { class: 'btn primary', text: 'Invite', onclick: (ev) => {
+      const user = who.value.trim().replace(/^@/, ''); if (!user) { who.focus(); return; }
+      ev.target.replaceWith(el('span', { class: 'who', text: user + ' will be able to read and add to this team’s memory. ' }),
+        el('button', { class: 'btn primary', text: 'yes, invite', onclick: () => act('invite', { team_id: t.team_id, user }, (r) => (r.github ? user + ' is invited; GitHub sent the invitation.' : user + ' is on the list, but add them to the team’s repository on GitHub yourself.') + ' Send them: ' + r.join) }),
+        el('button', { class: 'btn', text: 'no', onclick: redraw })); } })),
+      el('div', { class: 'who', text: 'They join with:  ' + t.join }));
+    return box;
+  };
+  if (!T.team) {
+    kids.push(el('h3', { text: 'Project ' + T.project.name }),
+      el('div', { class: 'note', text: 'This project is yours alone. On a team, what your agents learn in it is shared with your teammates, and you see who is changing which files. A team has members you invite and one or more projects.' }),
+      el('div', { class: 'row' }, el('button', { class: 'btn primary', style: 'padding:9px 16px', text: T.teams.length ? 'Add this project to a team · 3 steps' : 'Set up a team · 4 steps', onclick: () => teamWizard(cwd, undefined, redraw) })),
+      el('div', { class: 'who', style: 'margin:10px 0 4px', text: 'Or do one thing directly:' }));
+    for (const t of T.teams) kids.push(el('div', { class: 'conn' },
+      el('div', { class: 'top' }, el('b', { text: 'Team ' + t.name }), el('span', { class: 'who', text: t.members.length + ' people · ' + (t.projects.length ? t.projects.join(', ') : 'no projects yet') })),
+      el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Add this project to ' + t.name, onclick: () => act('link', { team_id: t.team_id }, (r) => r.project + ' is now a project of team ' + r.team + '.') }))));
+    const name = field('team name'), link = field('the link a teammate sent you');
+    kids.push(el('div', { class: 'conn' }, el('div', { class: 'top' }, el('b', { text: 'Start a team' })),
+        el('div', { class: 'body', text: T.gh ? 'Makes a private repository on your GitHub account (' + T.gh + ') that holds the team: its members, its projects and what they learn. Your code is not put there.' : 'Needs GitHub’s command line tool, signed in (gh auth login). KAOS makes a private repository there for the team.' }),
+        el('div', { class: 'row', style: 'flex-wrap:wrap' }, name, el('button', { class: 'btn primary', text: 'Create', onclick: () => name.value.trim() ? act('create', { name: name.value.trim() }, (r) => 'Team ' + r.name + ' is ready. Add this project to it, then invite people.') : name.focus() }))),
+      el('div', { class: 'conn' }, el('div', { class: 'top' }, el('b', { text: 'Join a team' })),
+        el('div', { class: 'row', style: 'flex-wrap:wrap' }, link, el('button', { class: 'btn', text: 'Join', onclick: () => link.value.trim() ? act('join', { url: link.value.trim().replace(/^kaos team join\s+/, '') }, (r) => 'You are on team ' + r.name + '.') : link.focus() }))));
+    pane.replaceChildren(...kids); return;
+  }
+  const mine = T.teams.find(t => t.linked);
+  kids.push(el('h3', { text: 'Team ' + (T.team.team_name || T.team.name) + (T.team.team_name ? ' · project ' + T.team.name : '') }),
+    el('div', { class: 'note', text: T.summary.line + ' · sharing: ' + T.team.memory.share + (T.team.protect.length ? ' · ' + T.team.protect.join(', ') + ' is kept for merged work' : '') }));
+  if (mine) kids.push(el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Invite people', onclick: () => teamWizard(cwd, 2, redraw) }), el('button', { class: 'btn', text: 'How the team works', onclick: () => teamWizard(cwd, 3, redraw) })), membersOf(mine));
+  // What is yours and not shared: one row each, so you choose. Nothing is shared in bulk by a single click.
+  if (T.not_shared.count) {
+    const shared = (r) => (r.shared ? 'Shared. It reaches the team when your branch is merged; until you commit you can take it back.' : '') + (r.refused.length ? ' Kept private: ' + r.refused[0].why + '.' : '');
+    kids.push(el('h3', { text: 'Yours, not shared · ' + T.not_shared.count }),
+      el('div', { class: 'note', text: 'What KAOS learned in this project on your computer. Share the ones your team should have.' }));
+    for (const e of T.not_shared.entries) kids.push(el('div', { class: 'conn' },
+      el('div', { class: 'top' }, el('span', { class: 'tag', text: e.kind }), e.conversation ? el('span', { class: 'who', text: 'from: ' + e.conversation }) : null),
+      el('div', { class: 'body', text: e.text }),
+      el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'share', onclick: () => act('share', { ids: [e.entry_id] }, shared) }))));
+    if (T.not_shared.count > 1) {
+      const all = el('button', { class: 'btn', text: 'share all ' + T.not_shared.count, onclick: () => {
+        all.replaceWith(el('span', { class: 'who', text: 'Share all ' + T.not_shared.count + ' with the team? ' }),
+          el('button', { class: 'btn', text: 'yes, share all', onclick: () => act('share', {}, (r) => 'Shared ' + r.shared + '.' + (r.refused.length ? ' ' + r.refused.length + ' kept private: ' + r.refused[0].why + '.' : '')) }),
+          el('button', { class: 'btn', text: 'no', onclick: redraw })); } });
+      kids.push(el('div', { class: 'row' }, all));
+    }
+  }
+
+  if (T.organisation && T.organisation.url) kids.push(el('div', { class: 'who', text: 'Organisation memory: ' + T.organisation.entries + ' entries from ' + T.organisation.url }));
+  for (const e of (T.doubtful || [])) {
+    kids.push(el('div', { class: 'conn' },
+      el('div', { class: 'top' }, el('b', { text: e.author }), el('span', { class: 'tag warn', text: 'evidence speaks against it' })),
+      el('div', { class: 'body', text: e.text }),
+      el('div', { class: 'who', text: e.wins + ' of ' + e.uses + ' uses were followed by passing work, across ' + e.members + ' people. Forget it below if you agree.' })));
+  }
+  for (const group of T.disagreements) {
+    const box = el('div', { class: 'conn' }, el('div', { class: 'top' }, el('b', { text: group[0].subject }), el('span', { class: 'tag warn', text: 'the team disagrees' })));
+    group.forEach((e, i) => box.append(el('div', { class: 'body', text: e.author + ': ' + e.text + (i === 0 ? '  (in use: newest)' : '') })));
+    box.append(el('div', { class: 'who', text: 'Settle it by forgetting the wrong one below.' }));
+    kids.push(box);
+  }
+
+  kids.push(el('h3', { text: 'Shared memory · ' + T.entries.length }));
+  if (!T.entries.length) kids.push(el('div', { class: 'empty', text: 'Nothing shared yet. What KAOS learns here is shared when a conversation ends.' }));
+  for (const e of T.entries) {
+    const forget = el('button', { class: 'btn', text: 'forget', onclick: () => {
+      forget.replaceWith(el('span', { class: 'who', text: 'Remove for everyone? ' }),
+        el('button', { class: 'btn', text: 'yes, forget', onclick: () => act('forget', { entry_id: e.entry_id }, () => 'Removed. It is gone for everyone when your branch is merged.') }),
+        el('button', { class: 'btn', text: 'keep', onclick: redraw }));
+    } });
+    kids.push(el('div', { class: 'conn' },
+      el('div', { class: 'top' }, el('b', { text: e.author }), el('span', { class: 'tag', text: e.kind }),
+        e.needs_verification ? el('span', { class: 'tag warn', text: 'not verified yet' }) : null),
+      el('div', { class: 'body', text: (e.subject ? e.subject + ': ' : '') + e.text }),
+      el('div', { class: 'row' }, e.uncommitted
+        ? el('button', { class: 'btn', text: 'take back', title: 'Not committed yet: nobody else has it', onclick: () => act('take_back', { entry_id: e.entry_id }, () => 'Taken back. It is yours only again.') })
+        : forget)));
+  }
+
+  kids.push(el('h3', { text: 'In flight · ' + T.in_flight.length }));
+  if (!T.in_flight.length) kids.push(el('div', { class: 'empty', text: 'Nobody else has work in flight.' }));
+  for (const it of T.in_flight) kids.push(el('div', { class: 'conn' },
+    el('div', { class: 'top' }, el('b', { text: it.who }), el('span', { class: 'tag' + (it.pushed ? '' : ' on'), text: it.pushed ? 'pushed' : 'working now' }), el('span', { class: 'who', text: it.ago })),
+    el('div', { class: 'who', text: it.branch || '(no branch name)' }),
+    el('div', { class: 'what files', text: it.files.slice(0, 8).join('\n') + (it.file_count > 8 ? '\n+' + (it.file_count - 8) + ' more' : '') })));
+
+  kids.push(el('h3', { text: 'Your claims' }), el('div', { class: 'conn' },
+    el('div', { class: 'body', text: T.claims_on ? 'Teammates see which files your conversations are changing (branch and file names only).' : 'Your conversations do not tell the team which files they change.' }),
+    el('div', { class: 'row' }, el('button', { class: 'btn', text: T.claims_on ? 'stop telling the team' : 'tell the team',
+      onclick: () => act('claims', { on: !T.claims_on }, (r) => r.claims_on ? 'Teammates now see which files you are changing.' : 'Your conversations no longer tell the team which files they change.') }))));
+  const y = pane.scrollTop; pane.replaceChildren(...kids.filter(Boolean)); pane.scrollTop = y;
+}
+function openTeam() {
+  tab = 'team';
+  for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x.dataset.tab === tab);
+  $('app').classList.remove('nopanel');
+  $('panel').classList.toggle('solo', !cur);
+  delete $('pane').dataset.team;
+  renderPane();
+}
+function openConnectors() {
+  tab = 'connectors';
+  for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x.dataset.tab === tab);
+  $('app').classList.remove('nopanel');
+  $('panel').classList.toggle('solo', !cur);
+  renderPane();
+}
+
+// ── right panel ──────────────────────────────────────────────────
+async function renderPane() {
+  try { await drawPane(); } catch (e) { $('pane').replaceChildren(el('div', { class: 'note err', text: 'Could not show this panel: ' + e.message })); }
+}
+async function drawPane() {
+  $('panel').classList.toggle('solo', !cur);
+  if (!cur) {   // from the home screen: connectors only, for the folder typed there
+    if (tab === 'connectors') await drawConnectors($('pane'), $('cwd').value.trim(), [], () => !cur && tab === 'connectors');
+    else if (tab === 'team') await drawTeam($('pane'), $('cwd').value.trim(), () => !cur && tab === 'team');
+    return;
+  }
+  const id = cur.id, pane = $('pane');
+  if (tab === 'changes') {
+    const d = await api('conversations/' + id + '/diff').catch(() => ({ files: [], diff: '' }));
+    if (!cur || cur.id !== id || tab !== 'changes') return;
+    const cmd = el('input', { value: cur.info.verify || '', placeholder: 'test command, e.g. pytest -q', spellcheck: 'false' });
+    const fail = (e) => add(el('div', { class: 'note err', text: e.message }));
+    const kids = [];
+    if (cur.info.live) kids.push(el('div', { class: 'tools' }, cmd,
+      el('button', { class: 'btn', text: 'run tests', onclick: async () => { try { await api('conversations/' + id + '/verify', { command: cmd.value }); } catch (e) { fail(e); } } }),
+      el('button', { class: 'btn', text: 'undo turn', onclick: async () => { try { await api('conversations/' + id + '/undo', {}); renderPane(); } catch (e) { fail(e); } } })));
+    kids.push(el('h3', { text: 'Changed files · ' + d.files.length }));
+    if (!d.files.length) kids.push(el('div', { class: 'empty', text: cur.info.live ? 'No files changed yet.' : 'Open conversations show their changes here.' }));
+    for (const f of d.files) kids.push(el('div', { class: 'file', text: f }));
+    if (d.diff) {
+      const box = el('div', { class: 'diff' });
+      for (const line of d.diff.split('\n').slice(0, 4000)) {
+        if (line.startsWith('index ')) continue;
+        const c = line.startsWith('+++') || line.startsWith('---') || line.startsWith('diff ') ? 'f' : line[0] === '+' ? 'a' : line[0] === '-' ? 'd' : line.startsWith('@@') ? 'h' : '';
+        box.append(el('div', { class: c, text: line || ' ' }));
+      }
+      kids.push(box);
+    }
+    pane.replaceChildren(...kids);
+  } else if (tab === 'connectors') {
+    await drawConnectors(pane, cur.info.cwd, cur.connectors || [], () => cur && cur.id === id && tab === 'connectors');
+  } else if (tab === 'team') {
+    await drawTeam(pane, cur.info.cwd, () => cur && cur.id === id && tab === 'team');
+  } else {
+    const L = await api('learning?cwd=' + encodeURIComponent(cur.info.cwd)).catch(() => null);
+    if (!cur || cur.id !== id || tab !== 'learning') return;
+    if (!L) { pane.replaceChildren(el('div', { class: 'empty', text: 'Nothing recorded for this folder yet.' })); return; }
+    const pct = (x) => x.pass_rate == null ? '—' : Math.round(x.pass_rate * 100) + '%';
+    const setStatus = async (entry_id, status) => { await api('learning/entry', { entry_id, status }); renderPane(); };
+    const B = L.budget, E = L.evidence, P = B.proposal;
+    const decide = async (decision) => { await api('budget', { decision }); await refresh(); renderPane(); };
+    const kids = [
+      P ? el('div', { class: 'suggest' }, el('h4', { text: 'KAOS suggests learning depth ' + level(P.to).label + ' instead of ' + level(P.from).label }),
+        el('div', { style: 'display:flex;gap:10px;align-items:center;margin:0 0 8px;font:11px var(--mono);color:var(--faint)' }, 'now', el('div', { style: 'width:70px' }, bars(level(P.from).cost)), 'suggested', el('div', { style: 'width:70px' }, bars(level(P.to).cost))),
+        el('p', { text: P.reason }),
+        el('div', { class: 'nums', text: P.evidence.judged + ' with a verdict · ' + Math.round(P.evidence.useful_rate * 100) + '% earned their place' + (P.evidence.measured ? ' · ' + P.evidence.measured + ' measured by replay, average effect ' + (P.evidence.mean_credit > 0 ? '+' : '') + P.evidence.mean_credit : '') + (P.evidence.reflections ? ' · level limit reached in ' + P.evidence.at_cap + ' of ' + P.evidence.reflections : '') }),
+        el('div', { style: 'display:flex;gap:8px' }, el('button', { class: 'btn primary', text: 'Approve', onclick: () => decide('approve') }), el('button', { class: 'btn', text: 'Keep ' + level(P.from).label, onclick: () => decide('decline') }))) : null,
+      el('div', { class: 'stat' },
+        el('div', {}, el('b', { text: pct(L.summary.with_memory) }), el('span', { text: 'tests pass with memory · ' + L.summary.with_memory.n + ' scored' })),
+        el('div', {}, el('b', { text: pct(L.summary.without_memory) }), el('span', { text: 'without memory · ' + L.summary.without_memory.n + ' scored' }))),
+      el('div', { class: 'spark', title: 'Each square is a conversation: green passed, red failed, grey not scored. An outline means memory was in use.' },
+        L.sessions.map(s => el('i', { class: (s.outcome || '') + (s.applied ? ' mem' : '') }))),
+      el('div', { class: 'empty', text: (L.mode === 'auto' ? 'Learning is automatic; you can overrule any of it. ' : L.mode === 'review' ? 'New lessons wait for you below. ' : 'Learning is off. ') + 'Depth: ' + level(B.depth).label + (E.judged ? '; ' + E.useful + ' of ' + E.judged + ' with a verdict earned their place so far.' : '; none has a verdict yet.') + (B.tuning ? '' : ' Suggestions are off.') })].filter(Boolean);
+    if (L.pending.length) {
+      kids.push(el('h3', { text: 'Waiting for you · ' + L.pending.length }));
+      for (const e of L.pending) kids.push(el('div', { class: 'lesson' }, el('div', { text: e.text }), el('div', { class: 'meta' },
+        el('button', { class: 'link', style: 'margin-left:0', text: 'use it', onclick: () => setStatus(e.entry_id, 'active') }), el('button', { class: 'link', style: 'margin-left:0', text: 'discard', onclick: () => setStatus(e.entry_id, 'rejected') }))));
+    }
+    const procs = L.procedures || [];
+    kids.push(el('h3', { text: 'In use · ' + (L.lessons.length + L.facts.length + procs.length) }));
+    if (!L.lessons.length && !L.facts.length && !procs.length) kids.push(el('div', { class: 'empty', text: 'Nothing learned for this folder yet. It fills in as you work.' }));
+    for (const e of L.lessons.concat(procs, L.facts)) kids.push(el('div', { class: 'lesson' },
+      el('div', { style: e.kind === 'procedure' ? 'white-space:pre-wrap' : null, text: (e.subject && e.kind !== 'lesson' ? e.subject + ': ' : '') + e.text }),
+      el('div', { class: 'meta' }, el('span', { text: e.kind === 'fact' ? 'fact' : e.kind === 'procedure' ? 'skill' : 'lesson' }),
+        e.uses ? el('span', { text: 'passed ' + e.wins + '/' + e.uses + ' scored uses' }) : el('span', { text: 'not scored yet' }),
+        e.credit_n ? el('span', { text: 'measured ' + (e.credit > 0 ? '+' : '') + e.credit.toFixed(2) }) : null,
+        el('button', { class: 'link', text: 'remove', onclick: () => setStatus(e.entry_id, 'rejected') }))));
+    kids.push(el('h3', { text: 'Activity' }));
+    if (!L.feed.some(a => a.what !== 'noted')) kids.push(el('div', { class: 'empty', text: 'No activity yet.' }));
+    for (const a of L.feed) {
+      if (a.what === 'noted') continue;
+      kids.push(el('div', { class: 'feed' },
+        el('div', { class: 'w' }, (a.by === 'kaos' ? 'kaos ' : a.by === 'agent' ? 'agent ' : 'you '), el('b', { class: a.what, text: a.what }), ' · ' + (a.at || '').slice(0, 16).replace('T', ' ')),
+        el('div', { text: a.text }), a.reason ? el('div', { class: 'r', text: a.reason }) : null,
+        a.what === 'retired' && a.status === 'rejected' && a.kind === 'lesson' ? el('button', { class: 'link', text: 'put it back', onclick: () => setStatus(a.entry_id, 'active') }) : null));
+    }
+    pane.replaceChildren(...kids);
+  }
+}
+
+// ── wiring ───────────────────────────────────────────────────────
+$('brand').prepend(mark());
+$('new').onclick = goHome;
+$('settings').onclick = () => wizard(0, null, true);
+$('connbtn').onclick = openConnectors;
+$('teambtn').onclick = openTeam;
+$('go').onclick = () => startConv($('first').value);
+$('first').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); startConv($('first').value); } });
+$('plus').onclick = (e) => openPlus(e.currentTarget, false);
+$('plus-home').onclick = (e) => openPlus(e.currentTarget, true);
+$('sendbtn').onclick = () => { if (cur && cur.busy && !$('input').value.trim()) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); else send(); };
+// slash commands: the same set the terminal client has (kaos.harness.commands)
+async function slashMenu() {
+  const box = $('slashmenu'), v = $('input').value;
+  if (!cur || !v.startsWith('/') || /\s/.test(v)) { box.classList.add('hidden'); return; }
+  if (!S.commands) { try { S.commands = (await api('commands')).commands; } catch (e) { S.commands = []; } }
+  const prompts = [];
+  for (const c of (cur.connectors || [])) for (const p of (c.prompts || [])) prompts.push({ name: p, usage: '', help: 'prompt from the ' + c.name + ' connector' });
+  const hits = S.commands.concat(prompts).filter(c => c.name.startsWith(v)).slice(0, 12);
+  if (!hits.length) { box.classList.add('hidden'); return; }
+  box.replaceChildren(...hits.map((c, i) => el('button', { class: i === 0 ? 'on' : '', onclick: () => { $('input').value = c.name + ' '; box.classList.add('hidden'); $('input').focus(); } },
+    el('b', { text: c.name }), el('span', { text: (c.usage ? c.usage + '  ' : '') + c.help }))));
+  box.classList.remove('hidden');
+}
+$('input').addEventListener('input', slashMenu);
+$('input').addEventListener('keydown', (e) => {
+  const box = $('slashmenu'), open = !box.classList.contains('hidden');
+  if (!open && choiceKey(e)) return;
+  if (open && e.key === 'Tab') { e.preventDefault(); box.querySelector('button.on').click(); return; }
+  if (open && e.key === 'Escape') { e.stopPropagation(); box.classList.add('hidden'); return; }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); box.classList.add('hidden'); send(); } });
+$('input').addEventListener('input', (e) => grow(e.target));
+$('h-mode').onchange = (e) => cur && api('conversations/' + cur.id + '/mode', { mode: e.target.value }).then(setInfo).catch(() => {});
+$('h-panel').onclick = () => $('app').classList.toggle('nopanel');
+$('pick').onclick = async () => { try { const r = await api('pick-folder', {}); if (r.path) $('cwd').value = r.path; } catch (e) { $('cwd').focus(); $('home-err').textContent = 'type or paste the folder path'; } };
+for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => { tab = b.dataset.tab; for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x === b); renderPane(); };
+SUGGESTIONS.forEach(([title, desc, prompt], i) => $('suggs').append(el('button', { class: 'sugg', onclick: () => startConv(prompt) }, el('span', { class: 'n', text: '0' + (i + 1) }), el('b', { text: title }), el('small', { text: desc }))));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur && cur.busy) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); });
+
+(async () => {
+  try { await refresh(); } catch (e) { document.body.replaceChildren(el('p', { style: 'padding:40px', text: 'KAOS could not start: ' + e.message })); return; }
+  drawSetup();
+  show('home');
+  const link = new URLSearchParams(location.hash.slice(1));     // #c=<conversation>&tab=learning
+  if (['learning', 'connectors', 'team'].includes(link.get('tab'))) { tab = link.get('tab'); for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x.dataset.tab === tab); }
+  if (!S.prefs.onboarded) wizard(Number(link.get('step')) || 0);
+  else if (link.get('c')) openConv(link.get('c')).catch(() => {});
+  else if (link.get('tab') === 'team') openTeam();
+  else if (link.get('tab') === 'connectors') openConnectors();   // #tab=connectors: the manager, no conversation
+  else $('first').focus();
+})();
+</script>
+</body>
+</html>

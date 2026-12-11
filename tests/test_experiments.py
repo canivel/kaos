@@ -7,7 +7,6 @@ auto-fill of git_sha vs the empty-string suppression hook.
 
 from __future__ import annotations
 
-import json
 import sqlite3
 from pathlib import Path
 
@@ -35,7 +34,7 @@ class TestSchemaV9:
                 "results_path"}.issubset(cols)
         v = conn.execute(
             "SELECT MAX(version) FROM schema_version").fetchone()[0]
-        assert v == SCHEMA_VERSION == 9
+        assert v == SCHEMA_VERSION >= 9
         conn.close()
 
     def test_v8_db_migrates_to_v9_non_destructively(self, tmp_path: Path):

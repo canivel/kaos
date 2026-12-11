@@ -2,6 +2,359 @@
 
 All notable changes to KAOS are documented here.
 
+## [Unreleased]
+
+## [3.0.0] - 2026-12-11
+
+**The harness.** KAOS becomes a coding harness around the agents you already run
+(`docs/harness.md`, `docs/roadmap/v3-harness.md`). This supersedes the "do not build a
+coding agent" position of the v0.11 roadmap.
+
+- **A second pass over the design, with independent readers** (2026-12-10). Three sources
+  were read together (Anthropic's "Unhobbling agent harnesses", MemRSI arXiv 2611.36706,
+  Self-Improvement Memory arXiv 2611.18856) by four readers who did not share conclusions;
+  one ran the code. What changed:
+  - **Lessons are judged more carefully.** Negative credit retires a lesson only after
+    three with-and-without replays, and the background job keeps measuring until it has
+    them. A poor pass record retires one only when its conversations pass clearly less
+    often than the project's other conversations. **Fix:** six failed conversations about
+    something else used to retire a lesson. **Fix:** a credit replay handed both runs
+    everything else the replayed conversation had taught, including the line describing
+    its fix. **Fix:** a rejected lesson's exact text was accepted again.
+  - **The model is told what done means and its real limits** in conversations you are in:
+    the project's check command, the step limit, what is left of a budget you set.
+  - **Recorded, not acted on:** each use of memory and each credit measurement with its
+    model, tool calls and tokens.
+  - **Unattended runs can report problems** (`report_problem`): a missing file, a tool
+    that fails silently. Data only.
+  - **`max_output_tokens`** per model in kaos.yaml (API providers default to 4,096).
+  - **The build you are running is shown**: the version with the commit and its date
+    (`2.1.1 · 1318489 · 2026-12-11`) in `kaos --version`, at the foot of the app's
+    sidebar and on the terminal client's top line. A packaged program carries the commit
+    it was built from; a checkout also says when it has local changes.
+  - **`reuse_session`** per `claude_code` model in kaos.yaml, off by default: one CLI
+    conversation is kept per conversation and continued with only what is new, so the
+    earlier part is read from the service's cache. Until now every call said the whole
+    conversation again and paid the cache-write price for it (found by running KAOS
+    beside Claude Code: about a quarter of the tokens per solved task, more cost).
+  - **Recorded per model call** (`detail` in `model_usage`): fresh, cache-written and
+    cache-read input, the model that served the call, API and wall time, the CLI
+    version. And the model's text before each tool step (`assistant_step`). Recorded,
+    not acted on.
+  - **Benchmark agent:** a clock on every command result and a wrap-up note sized to the
+    task (**fix:** it was a fixed ten minutes, so a 15-minute task was told to finish from
+    its fourth minute); the completion check and the reviewer are independent switches;
+    the run's whole token count is reported (**fix:** it was the last call's).
+  - **Benchmark agent: the completion check and the reviewer are off by default.** A
+    comparison registered before it ran (four arms, 12 development tasks, two rounds, 96
+    trials, Sonnet) found 28 of 48 trials passing with the check against 29 without, and
+    29 of 48 with the reviewer against 28 without, at 67% and 30% more list-price cost.
+    The run can see a large effect and not a small one. Results and the predictions they
+    were held against: `benchmarks/terminal_bench/dev/ablation-2026-12-10.results.json`.
+    `--ak completion_check=true` and `--ak review=true` turn them on.
+  - **Benchmark agent: `--ak profile=free`, off by default.** After Freehand (arXiv
+    2612.02442): a description of the runtime in place of rules, the shell as the only
+    tool, calls that wait as long as the model asks, one line of figures after each
+    result. A comparison registered before it ran (12 development tasks, two rounds, 96
+    trials, Sonnet 5.5 and Opus 5.5) found it cheaper on Sonnet by the registered rule
+    (77% of the list cost, the cheaper trial in 20 of 24 pairs; 15 trials passed against
+    16). On Opus the total was 57% of the cost, but it was the cheaper trial in 15 of 22
+    valid pairs where the rule asked for 16, so the default did not change (20 passed
+    against 19). Tokens per solved task: 65% on Sonnet, 51% on Opus. The run cannot show
+    a small difference in passes and is not a benchmark score. Results:
+    `benchmarks/terminal_bench/dev/profiles-2026-12-10.results.json`.
+  - **Fix:** a failed `claude --print` call reported only the end of its output (usage
+    figures); the reason is now kept first.
+  - **The Terminal-Bench probe is retired unrun.** As locked it would have handed the
+    scored arm a library cut to its newest ~49 of ~267 lessons. Development now follows
+    `benchmarks/terminal_bench/dev/`: evolve and held-out tasks apart, an improvement
+    record with predictions, comparisons registered before they run.
+  - **Honest note in the docs:** KAOS applies a lesson before testing it (the reverse of
+    MemRSI), and nothing yet shows that memory improves results for a frontier model.
+- **Errors right after an edit** (`kaos/harness/lsp.py`). When the KAOS agent writes or edits
+  a file, the tool result now lists what a language server found in it: syntax errors, type
+  errors, unknown names, as `path:line:col severity message [source]`, errors first, ten
+  lines at most, nothing when the file is clean. KAOS uses a server already on your PATH
+  (basedpyright, pyright, ruff, pylsp, typescript-language-server, gopls, rust-analyzer) and
+  never installs one; `kaos doctor` shows what it found. The server starts on the first edit
+  of a matching file, inside the same sandbox as shell commands, and ends with the
+  conversation. An edit waits at most 2.5 seconds for it (`KAOS_LSP_WAIT`); a server that
+  crashes or is slow three times in a row is switched off for the conversation. A new read
+  tool, `diagnostics(path)`, asks again. Off with `harness.lsp: false` or `KAOS_LSP=0`.
+  Benchmark arms and sub-agents are unchanged. No new dependency.
+- **A real tool-calling transport for the KAOS agent on a Claude sign-in**
+  (`kaos/router/providers.py`). The `claude_code` provider no longer asks the model to write
+  tool calls as text. The CLI gets KAOS's own system prompt in place of Claude Code's, runs
+  in an empty directory with no tools, settings or MCP servers, and answers through a JSON
+  schema (text plus tool calls). The reply also carries token counts and cost. **Fix:** with
+  Haiku the old text format produced no tool calls at all, and the CLI's own prompt leaked
+  its host directory into the task.
+- **The KAOS agent's replies appear as they are written** (`kaos/router/gepa.py`,
+  `kaos/router/providers.py`, `kaos/harness/session.py`). `route(..., on_delta=)` hands the
+  text over piece by piece: from a Claude sign-in (the CLI's partial messages; only the
+  `text` field of the schema-checked reply is read out of the partial JSON), the Anthropic
+  API and any OpenAI-compatible or local server (SSE over httpx). Codex CLI, Gemini CLI and
+  the Agent SDK provider still answer in one piece. If a model fails part-way and the next
+  one in your order answers, a `text_discard` event withdraws the partial text first. The
+  transcript, journal and usage totals are unchanged; benchmark arms, sub-agents and
+  internal turns do not stream. Off with `harness.stream: false` or `KAOS_STREAM=0`.
+- **Fix:** on a Claude sign-in, Haiku sometimes told the person about `StructuredOutput` or
+  tried a tool by its own name first and gave up. The provider's instructions now say that
+  `text` is all the person reads and that the schema call is the only call to make.
+- **Usage per agent, and budgets you set** (`kaos/harness/budget.py`, `kaos usage`,
+  `kaos budget`, `/budget`, `kaos chat --budget`, `harness.budget`). Every model call is
+  journaled per agent (tokens, model, and the cost when the provider reported one); the
+  calls of the sub-agents and team workers a conversation starts roll up to it. `kaos ls`,
+  `kaos sessions`, the app's conversation list and `/usage` show it, and `kaos usage` gives
+  today, the last 7 days, by project and by model (`--json` too). A ceiling per conversation
+  and per day, in tokens, dollars and/or model calls: one warning at 80%, and at 100% the
+  turn stops before the next model call with the conversation still usable and the way on
+  spelled out (`/budget 4m`, `/budget off`). Sub-agents and team workers draw from the same
+  budget. Core agents take `--budget` on `kaos run` / `kaos spawn` and `budget` in MCP
+  `agent_spawn`'s config. Only a person changes a budget; no agent tool and no MCP tool can.
+  A sign-in model shows tokens and calls, never a list price as a bill. With no budget set
+  nothing changes. No schema change: usage lives in the event journal.
+- **The same transport for Codex and Gemini sign-ins** (`kaos/router/cli_models.py`). The
+  `codex_cli` and `gemini_cli` providers no longer ask the model to write tool calls as
+  text. Codex answers through `--output-schema`, with KAOS's system prompt, none of your
+  Codex config, rules, MCP servers or tools, and token counts on every reply. Gemini has no
+  schema flag, so its JSON reply is asked for and checked by KAOS; a deny-all policy takes
+  its tools away and `GEMINI_SYSTEM_MD` replaces its prompt. A CLI too old for the flags
+  keeps the text format. Failures (limit, sign-in, bad model id, outage) carry the CLI's
+  own words, so the order of models can switch. **Fix:** in plan mode Gemini still had ten
+  tools of its own, among them web search and sub-agents; Codex ran with your whole
+  config and offered its `exec` tool. Not hidden: your global `~/.codex/AGENTS.md` and
+  `~/.gemini/GEMINI.md` still reach the model, and Gemini was checked against the real CLI
+  offline, not the live service.
+- **An order of models** (`kaos models`, the app's Settings, `/model`). You choose the
+  models and their order; KAOS uses the first, carries on with the next when one hits its
+  limit or keeps failing, and returns to the first when its limit resets. Asked once on the
+  first `kaos chat`.
+- **Slash commands, one set for every client** (`kaos/harness/commands.py`): `/plan` and
+  `/go`, `/goal`, `/compact`, `/context`, `/usage`, `/model`, `/permissions`, `/btw`,
+  `/init`, `/memory`, `/review`, `/commit`, `/export`, `/rename`, `/tasks`, `/todo`, plus
+  the existing ones. They work in the terminal client, at the plain prompt, in the app's
+  composer and from an editor over ACP.
+- **Your team** (`kaos team`, `kaos/harness/shared.py`, `kaos/harness/inflight.py`). Several
+  people on one repository share what their agents learn, through git and with no server.
+  Lessons become add-only files under `.kaos/team/memory/` that cannot conflict and are
+  reviewed in pull requests. A conversation moves its work to its own branch, is told when a
+  teammate is changing the same file, and publishes which files it is changing. `/team`,
+  `/share`, `/sync`, `/handoff` and `/pickup`. See `docs/roadmap/teams.md`. Also: evidence
+  from every member with a suggestion when it speaks against an entry, an organisation
+  layer above the team (`kaos team org`), `kaos team fold`, a Team panel in the app, the
+  same notices for vendor agents, two read-only MCP tools (`harness_team`,
+  `harness_team_in_flight`; the server now has 68 tools), and a pre-registered probe
+  (`benchmarks/team_memory/`) whose binding run has not been executed.
+- **A team can live in your company's GitHub organisation.** `kaos team create` and the
+  app's guide ask where the team's private repository goes: your own account or an
+  organisation you belong to (`--owner`). **Fix:** the built app contained one file naming
+  the folder it was built from; it is no longer shipped.
+- **A team setup guide in the app.** Team → "Set up a team" walks through four steps: start
+  or join a team, add this project, invite people (with the line to send them and a Copy
+  button), and what happens by itself from then on. It shows what is already done, so it
+  can be closed and reopened; "Invite people" in the Team panel opens it at that step.
+- **Projects, and teams you invite people to** (`kaos project`, `kaos team create / link /
+  invite / join / members / remove`, the app's Team panel). A project is the folder you
+  open; memory is kept per project, so a folder inside a repository no longer shares the
+  whole repository's memory. A team is a private repository of its own with a member list
+  and one or more projects: only conversations in those projects share, each into its own
+  project. Inviting someone gives them access on GitHub after you confirm and prints the
+  join line; opening the same project on their computer links it by itself. The in-repository
+  team (`kaos team init`) still works.
+- **Sharing is by conversation, and can be taken back.** Automatic sharing now passes on
+  only what the conversation that just ended learned, not everything the project's memory
+  held. `/share` lists this conversation's (`/share everything` for the rest); the app's
+  Team panel has a share button per entry instead of one that shared all. A share that is
+  not committed yet has "take back".
+- **Fix: a slow connector no longer delays your message.** A conversation used to wait
+  for every connector to start before anything was shown; one waiting for an app to open
+  held the first message for about ten seconds. Connectors now start beside the
+  conversation, each joins when it is ready, and the app shows your message at once when
+  you reopen a conversation.
+- **A + button beside the message box** in the app, on the home screen and in a
+  conversation: find a file or folder of the project by typing and attach it, open
+  Connectors or Team, and in a conversation pick the model, the permission mode, a second
+  opinion or a budget, or see every command. Arrows, Enter and Escape work in it.
+- **Sending something no longer stops the agent.** In the app, pressing Enter while the
+  agent worked stopped the turn. Now a command that only looks or changes a setting
+  (`/model`, `/mode`, `/usage`…) runs beside the turn, and a message or a command that is
+  itself work waits and is sent when the turn ends. Stop is the button with nothing typed,
+  or Escape; a stop also drops what was waiting. The terminal client runs quick commands
+  at once too. **Fix:** quitting the app with a permission question open never finished.
+- **Lists you can pick from.** Every command that shows a list (`/model`, `/mode`, `/share`,
+  `/accept`, `/reject`, `/second`, `/permissions`, `/pickup`) is answered by typing the
+  number; in the app and the terminal client up/down and enter work too, with space to mark
+  several. `/accept` and `/reject` with nothing after them now show what there is to choose.
+- **No more "how should KAOS check its work" question.** KAOS reads the project's last
+  commit once, uses the test command it finds, and says so in one line; with no tests it
+  says that once and carries on. `/verify <command>` still sets your own.
+- **Fix:** "Skip setup" in the app left no agent chosen, so the first message failed.
+- **Installers** (`packaging/`). One program per system with Python and every dependency
+  inside: a `.dmg` for macOS, a Setup `.exe` for Windows, one executable file for Linux.
+  `kaos doctor fix`, and a "Before you start" card in the app, check for Git and an agent to
+  think with and install what is missing after asking. Built by
+  `.github/workflows/package.yml` on a version tag. Not code-signed yet.
+- **Git and GitHub with your own sign-in** (`kaos/harness/remote.py`). The KAOS agent can
+  push, pull, fetch and set a remote, and use GitHub through your `gh` sign-in: pull
+  requests, issues, checks, Actions. `/push`, `/pr [title]` and `/issue <number>` do the
+  common paths in one step. You approve each action; "always" saves a rule for that one
+  action, and `/permissions deny git:push main` protects a branch in every mode. KAOS never
+  reads the sign-in, and commands that print or change credentials are not available.
+- **Web search is on by default.** `harness.web_search: false` switches it off.
+- **Fix:** a deny rule now holds in `auto` mode too, and the file tools no longer write
+  `.git/hooks` or `.git/config`.
+- **Teams** (`kaos/harness/team.py`): `/swarm` (split, build in parallel copies, land,
+  check, repair), `/teamwork` (milestones, each reviewed and checked) and `/boost` (a
+  challenger tries to break the change), next to `/second`, `/race` and `/converge`.
+- **The KAOS agent**: stop abandons the call in flight and the turn stays on record;
+  reads `AGENTS.md` / `CLAUDE.md`; `@path` attaches a file; older turns are summarised when
+  the context fills; background shell commands; `git_status` / `git_diff` / `git_commit` /
+  `git_branch`; `web_fetch` (approved per site) and opt-in `web_search`; a task list; a
+  read-only `task` sub-agent; your own hooks at `pre_tool`, `post_tool` and `turn_end`.
+- **Permissions**: plan mode; "always" saves a rule for that command in that project
+  (`~/.kaos/permissions.json`); deny rules; the diff is shown before an edit is approved.
+- **`kaos chat`**: `--continue`, `--plan`, resume by short id, queued messages, multi-line
+  prompts, `@` file completion, tokens and cost in the status line.
+- **`kaos acp`**: editors get the slash commands, the permission modes, the task list as
+  their plan view, and `session/load`.
+- **Sandbox**: the repository's `.git/hooks` and `.git/config` cannot be written and
+  `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config/gh`, `~/.netrc` and saved connector sign-ins
+  cannot be read from inside it.
+- **Learning loop fixes**: a background replay starts from the tree before the session's
+  first turn, not from one that already has the fix; a reflection that coincides with file
+  changes is discarded and only the files its own tool calls wrote are put back; unattended
+  vendor-agent runs are skipped where the agent process would not be sandboxed.
+- **Install**: the `ui` and `desktop` extras include the model providers; a missing package
+  prints its install line; `scripts/install.sh` installs the `kaos` command for your user.
+- **KAOS over MCP knows the harness** (`kaos/harness/mcp_tools.py`): `harness_lessons`,
+  `harness_sessions`, `harness_session_show`, `harness_models`, `harness_connectors`,
+  `harness_commands`, and `harness_lesson_propose`, which only ever stores a pending
+  proposal. The server now has 66 tools.
+- **Core fixes.** `kaos export` writes only the named agent and no longer leaves a full copy
+  behind (`--force` to overwrite); `kaos import` is one transaction that is complete or
+  fails; read-only commands before `kaos init` no longer create a database; `ls /a_b` no
+  longer matches `/axb`, and `..` cannot escape an agent's root; search has no silent
+  500-file cap; a paused agent does not spend its step budget; tools no longer block
+  other agents.
+- **Core security.** The web UI (`kaos ui`) answers only its own origin, only the database
+  it was started with, and only on loopback unless `--allow-remote`. **Behaviour change:**
+  `shell_exec` runs in the workspace sandbox when one exists (`KAOS_SHELL_SANDBOX=none`
+  restores the plain shell). Meta-harness candidates run in a child process with a timeout.
+- **Core commands.** `kaos spawn`, `kaos write`, `kaos cp`, `kaos files` (try the kernel
+  without a model); `kaos gc` (dry run by default) reclaims unreferenced blobs; `kaos
+  doctor` is an offline health check; `kaos --help` is grouped. MCP: `agent_spawn` can
+  run in the background with `agent_result` to follow or resume it; `kaos serve
+  --agent-scope` limits a server to one agent and its children.
+- **Housekeeping.** Tests and lint run on every push and pull request. The numbers in the
+  docs are computed from code (`scripts/doc_facts.py`) and a test fails when they drift.
+  **Removed:** the `fuse` extra and the FUSE claims; the module never existed.
+- **`kaos app`** — the desktop app: an OpenHands-style client in a native window (macOS
+  WKWebView, Windows WebView2 via the new `[desktop]` extra; browser fallback). Onboarding,
+  streamed conversations with tool rows and permission cards, a Changes panel (diff, tests,
+  undo) and a Learning panel (what is in use, what the loop did and why, overrule buttons).
+- **Connectors** (`kaos/harness/connectors.py`, `kaos connectors`, the app's Connectors tab).
+  Give the agent MCP servers: your own (`~/.kaos/connectors.json`) and the project's
+  `.mcp.json`, which needs your approval per machine and per definition. The KAOS agent
+  uses their tools as `mcp__<connector>__<tool>` and asks first; ACP agents are handed the
+  same list. Secret values are never shown, and `${NAME}` reads them from the environment.
+  A catalogue of ready-made connectors (`kaos connectors catalog`, `add NAME`) and
+  `kaos connectors import` (from Claude Code, Claude Desktop, Cursor). Browser sign-in for
+  remote connectors (`login` / `logout`; saved owner-only, refreshed, never started by a
+  conversation). Resources (`list_resources` / `read_resource` tools) and prompts
+  (`/<connector>:<prompt>`). The app's manager opens from the sidebar without a
+  conversation. Failures say what to do (missing Node.js or uv, sign-in needed, unset variable).
+- **Harbor agent: task MCP servers and skills** (`kaos/harness/harbor_agent.py`,
+  `kaos/harness/mcp_bridge.py`). The agent now declares both capabilities. A task's MCP
+  servers are reached through a small relay copied into the task environment; its skills
+  are named in the instruction. Same in every arm.
+- **Model calls heal themselves** (`kaos/router/resilience.py`). The router classifies each
+  failure. Rate limits, overloads and network blips are waited out and retried within
+  `router.heal_budget` seconds (default 300 from `kaos.yaml` and for the zero-config agent);
+  refused sign-ins and oversized requests stop at once with advice. `~/.kaos/model_health.json`
+  remembers the wait that worked and a cooldown shared across sessions. Clients show a
+  "retrying in Ns" line. The router now raises `ModelCallError` (a `RuntimeError` with `kind`).
+  **Fix:** a failed `claude --print` reported only stderr, which hid the real reason.
+- **Autopilot** (`kaos/harness/autopilot.py`) — learning now runs by itself. Default
+  `harness.learning: auto`: sessions are scored with the project's known test command,
+  lessons go into use without a review step, the dream cycle runs after every session,
+  recurring failures are adopted and lessons the evidence argues against are retired, and
+  one lesson a day is measured by background replay inside the sandbox. **Behaviour change:**
+  proposals used to wait as `pending`; `--review` / `harness.learning: review` restores that.
+- **The KAOS agent works with no configuration and is the default** (`kaos chat`, `kaos app`).
+  Without a `kaos.yaml` it thinks with Claude through your Claude Code login or
+  `ANTHROPIC_API_KEY` (`kaos/harness/models.py`). **Fix:** the `claude_code` provider now runs
+  the nested CLI with no tools and no MCP servers; before, it could read, edit and run commands
+  by itself, outside the caller's permissions, journal and sandbox.
+- **Choose the KAOS agent's model: Claude, Codex or Gemini.** New `codex_cli` and
+  `gemini_cli` providers (`kaos/router/cli_models.py`) run the vendor CLI as a model only,
+  with the user's own login. Pick a listed model or type any id (`-a native:codex:<id>`).
+- **KAOS Desk has its own look**: ink surfaces, mono labels, a lime accent for action and
+  violet for memory, a split onboarding with a step rail, a terminal-style composer and a
+  status bar.
+- **KAOS asks once how to score a project.** With no test command known, the app shows its
+  guess from the project's files (make, npm/pnpm/yarn/bun, pytest, cargo, go) for you to
+  accept, replace or decline; the answer is stored per project (`~/.kaos/projects.json`). A
+  guess never scores anything until confirmed. Terminal clients show it as a `/verify` hint.
+- **Procedures.** A conversation whose tests passed can leave one reusable procedure, which
+  becomes a project-scoped skill shown to later conversations when it fits, scored by their
+  outcomes, and retired when it keeps failing. Not at `conservative` depth. Unproven: gate H5.
+- **Memory is chosen for the task.** Past six lessons, a conversation is handed the ones that
+  match its first message (plasticity ranker over the lessons' mirror skills), then the best
+  proven ones, plus two new ones on trial; facts likewise (limit twelve), plus up to four
+  related earlier notes. Selection happens at the first prompt, is journaled
+  (`memory_applied`) and shown in the conversation. Credit replays force-include the lesson
+  under test. Benchmark arms are unchanged. Unproven: gate H6.
+- **Learning depth** replaces a fixed lesson count: `conservative`, `medium` (default), `high`,
+  `ultra`, `genius` (`kaos lessons depth`, onboarding, Settings). The agent decides how many
+  lessons a conversation is worth; the depth sets how strict it is, a ceiling, and how many
+  past tasks a day are replayed to test lessons. The app shows the relative subscription cost
+  of each level. KAOS suggests one level deeper or shallower once five lessons have a verdict;
+  the change needs your approval. `kaos lessons budget` and `harness.auto.lessons_per_session`
+  are gone (an old stored number maps to the nearest depth).
+- **Model picker shows exact versions**: Claude is pinned (Sonnet 5.5, Opus 5.5, Fable 5.2,
+  Haiku 5.5); Codex lists the newest models its own CLI reports. Every onboarding option is a
+  pill. Vendors that are not signed in show as such.
+- **App icon** (`kaos/ui/static/icon.svg`, `.png`, `kaos.icns`, `kaos.ico`), used as the page
+  icon and the macOS Dock icon.
+- **Plasticity bridge** (`kaos/harness/plasticity.py`) — the harness now shares one learning
+  engine with the rest of KAOS. Matching skills from the skill library are shown with a
+  session's first prompt; session outcomes are recorded against those skills; accepted
+  lessons are mirrored into the library so plasticity scores them; `kaos lessons dream` /
+  `/dream` turns recurring failures into pending entries and flags weak lessons for review.
+  Not yet shown to improve results (gate H5, no probe written).
+- **`kaos chat`** — multi-turn coding sessions with your own agent over the Agent Client
+  Protocol (`-a claude | codex | gemini | opencode | openhands | copilot`) or the KAOS loop
+  with your own keys (`-a native`). The vendor's process holds its own login; KAOS never
+  touches a subscription token. Sessions are journaled, resumable and undoable
+  (`/undo`, `/diff`, `/verify`). The interactive client is full-screen (Textual): streamed
+  markdown, one line per tool call, inline permission prompts, a slash-command menu,
+  `shift+tab` mode switch, a session panel, and an end-of-session lesson review. `--plain`
+  keeps the line-by-line prompt.
+- **Workspace** — one real directory with path containment, a sandboxed shell
+  (`sandbox-exec` / `bwrap`, reported honestly as `none` when unavailable), shadow-git
+  snapshots that never touch the project's `.git`, and worktrees for isolated candidates.
+  The harness tools (`read_file`, `write_file`, `edit_file`, `glob`, `grep`, `bash`) replace
+  the VFS-only `fs_*` tools and the unsandboxed `shell_exec` for harness sessions.
+- **Memory bank** — MemRSI-style three layers (state / history / record) with validated
+  operations, provenance to journal events, and deterministic replay.
+- **Learning loop** — the agent proposes lessons from its own traces; they stay *pending*
+  until accepted (`kaos lessons`, RSI Studio). `kaos lessons credit` measures an entry by
+  leave-one-out replay. `--no-learn` switches it all off.
+- **`kaos consensus`** — second opinion, race and converge across agents in isolated
+  worktrees. Tests decide first, a blind judge second, nothing is averaged.
+- **`kaos studio`** — RSI Studio: improvement curve, learning feed, memory bank with
+  evidence, consensus runs, probe ledger, session replay.
+- **`kaos acp`** — KAOS as an ACP agent, so editors can connect to it while it drives your
+  agent behind them.
+- **`kaos up`**, **`kaos sessions`**.
+- **Terminal-Bench** — `kaos.harness.harbor_agent:KaosAgent` (a Harbor agent whose tools run
+  in the task container) and a pre-registered probe in `benchmarks/terminal_bench/`. The
+  falsification self-test passes. **The binding run has not been executed; no score is claimed.**
+- Schema v10 (additive): `harness_sessions`, `memory_bank`, `memory_bank_ops`, `consensus_runs`.
+- Router: plugin providers named in `kaos.yaml` resolve correctly (no more silent fall-through
+  to the local vLLM client); `contrib/kaos-plugin-codex`.
+
 ## [2.1.1] - 2026-09-02
 
 - **`kaos memory write <name> …` no longer crashes with a foreign-key error** when the
@@ -153,7 +506,7 @@ Follow-through on the v0.10 scoping panel (`docs/roadmap/v0.10-candidates.md`): 
 - **#7 plasticity-loop-closure remainder.** Consolidation re-proposal dedup: a human-rejected merge pair (both skills stay active) or an applied promote used to reappear every cycle; proposals now carry a canonical order-independent identity and any identity already on the journal is skipped. skill_apply / skill_outcome now thread `agent_id` into `record_outcome`, so `skill_uses` telemetry and the per-agent Hebbian association stop being written with NULL attribution.
 - **`storage-scale-bench` — single-DB does NOT saturate; per-agent-DB sharding REJECT-by-measurement.** Built `demo_storage_scale_bench/`; at 10k agents cross-agent FTS5 `memory_search` p95 is 9.2 ms (~55× under the sanity line). The real cost is write-commit contention, flat with scale. See the bench README.
 - **Default `synchronous` flipped `FULL` → `NORMAL` (behavior change).** The bench measured NORMAL ~125× faster on write p95 (1895 ms → 15 ms) and ~38× higher throughput (29 → 1118 ops/s) under 8-thread contention, zero lock errors. NORMAL is SQLite's recommended WAL setting; the only trade is that an OS crash / power loss (not an application crash) may lose the last few committed transactions — the database stays consistent and uncorrupted. `synchronous`/`wal_autocheckpoint` are now constructor args on `Kaos(...)`; pass `synchronous="FULL"` for the strictest durability. (Test suite also ~2× faster as a side effect.)
-- **Trust sweep: tool-count single source of truth + first CLI tests.** The MCP tool count was stated as 17/18/25/45/50/58 across six files simultaneously; `kaos setup` printed a hardcoded wrong number at install time. Now `build_tool_list()` / `mcp_tool_count()` are authoritative, all current-state docs say 58, and doc-consistency + dispatch-coverage tests (every registered tool has a dispatch branch and vice versa) prevent re-drift. First smoke tests for the previously untested `cli/main.py`.
+- **Trust sweep: tool-count single source of truth + first CLI tests.** The MCP tool count was stated as 17/18/25/45/50/58 across six files simultaneously; `kaos doctor fix` printed a hardcoded wrong number at install time. Now `build_tool_list()` / `mcp_tool_count()` are authoritative, all current-state docs say 58, and doc-consistency + dispatch-coverage tests (every registered tool has a dispatch branch and vice versa) prevent re-drift. First smoke tests for the previously untested `cli/main.py`.
 - **Plasticity loops closed for the MCP surface.** `agent_memory_search` now records `memory_hits` (default on) and threads `requesting_agent_id` — previously the neuroplasticity layer received zero signal from MCP-driven agents. Deprecated skills are now excluded from `SkillStore.search()`/`list()` by default (`include_deprecated` escape hatch); prune/merge was cosmetic before.
 - **Router/provider reliability sweep.** `ProposerStalled`/`TimeoutError` now pass through `GEPARouter._call_model` untouched — the blanket RuntimeError rewrap had silently defeated the v0.9 P0 #11 fix for router-routed calls. Fallback model is actually reachable (was dead config at the default `max_retries=1`); auth errors fail fast instead of burning retries; `ModelConfig.timeout` is forwarded to openai/anthropic/local clients (was silently dropped); every call runs under an absolute wall (`cfg.timeout + wall_margin`) because httpx read timeouts are between-bytes; malformed model-emitted tool args become `{"raw": ...}` instead of crashing routing; `agent_sdk` warns when OpenAI-style tools are dropped. Bonus: two present-but-empty kwarg bugs in `create_provider` — an openai model without an explicit endpoint always crashed at construction, and an empty `api_key_env` never fell back to the default env var.
 - **Verdict statistical rigor.** New `cluster_bootstrap_diff_ci` resamples runs (not queries) so gate intervals reflect run-to-run variance — single-run pass@1 varies 2.2–6.0pp even at temp 0, inside a +4pp gate's margin. New `check_power_budget` makes a lock-declared `statistics.runs_per_condition` binding: fewer runs than pre-registered VOIDs the verdict. Existing locks (no statistics block) remain valid single-run probes; neither prior binding verdict changes retroactively.
@@ -668,7 +1021,7 @@ If you have the MCP server running, restart it so it picks up the new code. Clau
 
 If upgrading from v0.1.0/v0.2.0:
 - Existing `kaos.yaml` configs and `kaos.db` databases work unchanged across versions.
-- New `provider: claude_code` option available -- run `kaos setup` to reconfigure.
+- New `provider: claude_code` option available -- run `kaos doctor fix` to reconfigure.
 - CLI commands now output JSON when piped. Use `--json` flag explicitly in scripts.
 - `kaos mh search --background` is the recommended way to run searches.
 - New commands: `kaos read`, `kaos logs`, `kaos mh search --dry-run`.
@@ -679,7 +1032,7 @@ If upgrading from v0.1.0/v0.2.0:
 
 - Paper-aligned Meta-Harness implementation (arXiv:2603.28052)
 - Multi-provider support: `local`, `openai`, `anthropic` (all raw httpx)
-- `kaos setup` interactive wizard with 6 presets
+- `kaos doctor fix` interactive wizard with 6 presets
 - 18 MCP tools (added `agent_pause`, `agent_resume`, `agent_checkpoints`, `mh_search`, `mh_frontier`, `mh_resume`)
 - Resume interrupted Meta-Harness searches
 - Dashboard Meta-Harness panel

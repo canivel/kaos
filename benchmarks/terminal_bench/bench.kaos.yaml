@@ -1,0 +1,13 @@
+# Model config for the Terminal-Bench probe. One model, both arms, and the
+# learn pass. Claude Sonnet 5.5 through the Claude Code login, used as a model
+# only (no tools of its own).
+models:
+  claude-sonnet-5-5:
+    provider: claude_code
+    model_id: claude-sonnet-5-5
+    max_context: 200000
+    timeout: 900
+    idle_timeout: 240
+router:
+  fallback_model: claude-sonnet-5-5
+  max_retries: 2

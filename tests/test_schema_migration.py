@@ -43,7 +43,7 @@ class TestFreshDatabase:
         v = fresh.conn.execute(
             "SELECT MAX(version) FROM schema_version"
         ).fetchone()[0]
-        assert v == SCHEMA_VERSION == 9
+        assert v == SCHEMA_VERSION == 10
 
     def test_track_a_column_present(self, fresh):
         assert "quality" in _cols(fresh.conn, "skill_uses")
@@ -136,7 +136,7 @@ class TestUpgradeFromV7:
         conn = sqlite3.connect(str(path))
         init_schema(conn)
         v = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
-        assert v == 9
+        assert v == 10
         assert "quality" in _cols(conn, "skill_uses")
         assert "critical_steps" in _tables(conn)
         assert "ideal_states" in _tables(conn)

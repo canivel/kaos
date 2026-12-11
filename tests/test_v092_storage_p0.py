@@ -8,7 +8,6 @@ docs/roadmap/v0.10-candidates.md, candidate core-storage-hardening).
 
 from __future__ import annotations
 
-import sqlite3
 import threading
 import time
 from pathlib import Path

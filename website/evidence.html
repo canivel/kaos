@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evidence · KAOS</title>
+<meta name="description" content="Every comparison KAOS has run on its own harness: what was tested, the numbers, what was decided, and what lost. Registered before each run.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="./">KA<i>O</i>S</a>
+  <nav aria-label="Main">
+    <a class="opt" href="./#lean">Lean</a>
+    <a class="opt" href="./#rules">Rules</a>
+    <a class="opt" href="./#others">Other harnesses</a>
+    <a href="evidence.html" aria-current="page">Evidence</a>
+    <a class="opt" href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs</a>
+    <a class="btn" href="download.html" data-download>Download</a>
+  </nav>
+</div></header>
+
+<main id="main">
+<section class="hero"><div class="wrap">
+  <p class="label">Evidence</p>
+  <h1>Every number on this site, and where it came from.</h1>
+  <p class="lead">We test our own harness the way we would want a vendor to test theirs. The plan is committed before the run. The results are published whichever way they fall. Nothing here is a benchmark score.</p>
+</div></section>
+
+<section><div class="wrap">
+  <p class="label">Method</p>
+  <h2>How a comparison is run.</h2>
+  <div class="grid2">
+    <div class="card"><h3>Registered first</h3><p>The arms, the tasks and how they were chosen, what is measured, the rule that decides and our own predictions go into one file. That file is committed before the first trial and never edited afterwards.</p></div>
+    <div class="card"><h3>Paired and interleaved</h3><p>Each trial is compared with the trial of the same task in the other arm, in the same round, with the order of arms reversed between rounds.</p></div>
+    <div class="card"><h3>Passes first, then tokens</h3><p>Getting the task right is read first. Then what a solved task took: every token of an arm, failed trials included, over the trials that passed. A change that is cheaper and passes fewer is not adopted.</p></div>
+    <div class="card"><h3>Limits said up front</h3><p>24 pairs can show a difference of about 4 trials and nothing smaller. Tasks are 12 chosen development tasks from Terminal-Bench 2, some picked because they had failed before. Trials that died on a provider or environment fault are void and listed.</p></div>
+  </div>
+  <p class="note" style="margin-top:18px">Rules, registrations and result files: <a href="https://github.com/canivel/kaos/tree/main/benchmarks/terminal_bench/dev">benchmarks/terminal_bench/dev</a>.</p>
+</div></section>
+
+<section id="claude-code"><div class="wrap">
+  <p class="label">11 December 2026 · 72 trials · Claude Opus 5.5</p>
+  <h2>KAOS beside Claude Code.</h2>
+  <p>The same model, the same 12 tasks, two rounds. KAOS's agent in two profiles against Claude Code as its own harness ships it.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Over valid pairs</th><th class="n">KAOS</th><th class="n">Claude Code</th><th>Reading</th></tr></thead>
+    <tbody>
+      <tr><td>Trials passed, default profile (21 pairs)</td><td class="n">19</td><td class="n">17</td><td>no difference this run can show (4 needed)</td></tr>
+      <tr><td>Trials passed, free profile (20 pairs)</td><td class="n">17</td><td class="n">16</td><td>no difference this run can show</td></tr>
+      <tr><td>Tokens per solved task</td><td class="n">79,613</td><td class="n">326,453</td><td>KAOS 24%; fewer tokens in every valid pair</td></tr>
+      <tr><td>List cost per solved task</td><td class="n">$0.42</td><td class="n">$0.31</td><td>KAOS 1.4 times; Claude Code cheaper in all but 4 pairs</td></tr>
+      <tr><td>Median trial time</td><td class="n">102 s</td><td class="n">51 s</td><td>Claude Code about twice as fast</td></tr>
+    </tbody>
+  </table></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Every trial as graded, of 24</th><th class="n">KAOS default</th><th class="n">KAOS free</th><th class="n">Claude Code</th></tr></thead>
+    <tbody>
+      <tr><td>Passed</td><td class="n">22</td><td class="n">21</td><td class="n">19</td></tr>
+      <tr><td>List cost, all trials</td><td class="n">$19.20</td><td class="n">$14.41</td><td class="n">$6.30</td></tr>
+      <tr><td>Tokens per solved task, against Claude Code</td><td class="n">41%</td><td class="n">31%</td><td class="n">100%</td></tr>
+    </tbody>
+  </table></div>
+  <div class="split" style="margin-top:26px">
+    <div>
+      <h3 style="margin-bottom:10px">Why fewer tokens cost more</h3>
+      <p>Claude Code read 95.5% of its input from the service's cache and paid about $0.94 per million tokens. KAOS started a new conversation with the model for every call and paid about $6.30 per million, close to the uncached price. One long task cost KAOS up to $9.47 a trial for that reason alone.</p>
+      <p>The fix keeps one conversation open and sends only what is new. In a first trial it read 42,427 tokens from cache where the old way read 11,326. It is a switch, off by default, until a registered comparison has measured it.</p>
+    </div>
+    <div>
+      <h3 style="margin-bottom:10px">What was set aside</h3>
+      <ul class="plain">
+        <li>Two Claude Code trials were served by another model (Opus 4.8) and are void under the registered rule. Both had passed.</li>
+        <li>One Claude Code trial failed while installing in the container. Void.</li>
+        <li>One KAOS trial lost a model call. Void, although it passed.</li>
+        <li>The tasks were picked for KAOS's earlier comparisons. That favours KAOS.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note">Our predictions, written before the run: right that passes would be level, wrong on cost. We predicted the free profile would be cheaper than Claude Code. <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/harnesses-2026-12-11.results.json">Results file</a></p>
+</div></section>
+
+<section id="checks"><div class="wrap">
+  <p class="label">10 December 2026 · 96 trials · Claude Sonnet 5.5</p>
+  <h2>Two checks that did not pay.</h2>
+  <p>A completion check makes the model verify every requirement by running something before it may stop. A reviewer hands the task and the record to a second reader with a fresh context. Both are the kind of feature a harness adds without testing.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Of 48 trials each</th><th class="n">With</th><th class="n">Without</th><th class="n">Extra cost</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>Completion check</td><td class="n">28</td><td class="n">29</td><td class="n">+67%</td><td>off by default</td></tr>
+      <tr><td>Reviewer</td><td class="n">29</td><td class="n">28</td><td class="n">+30%</td><td>off by default</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">The run can see a large effect and not a small one, used one model, and half its tasks were chosen because they had failed before. <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/ablation-2026-12-10.results.json">Results file</a></p>
+</div></section>
+
+<section id="free"><div class="wrap">
+  <p class="label">10 December 2026 · 96 trials · Sonnet 5.5 and Opus 5.5</p>
+  <h2>A freer profile: cheaper, not yet the default.</h2>
+  <p>After Freehand (arXiv 2612.02442): a short description of the runtime in place of rules, the shell as the only tool, calls that wait as long as the model asks, and a line of figures after every result.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Free against default</th><th class="n">Sonnet 5.5</th><th class="n">Opus 5.5</th></tr></thead>
+    <tbody>
+      <tr><td>Trials passed</td><td class="n">15 vs 16 of 24</td><td class="n">20 vs 19 of 22</td></tr>
+      <tr><td>List cost, as a share of default</td><td class="n">77%</td><td class="n">57%</td></tr>
+      <tr><td>Pairs where free was cheaper</td><td class="n">20 of 24</td><td class="n">15 of 22</td></tr>
+      <tr><td>Tokens per solved task, as a share</td><td class="n">65%</td><td class="n">51%</td></tr>
+      <tr><td>Registered verdict on cost</td><td class="n">cheaper</td><td class="n">undecided</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">On Opus the rule needed 16 cheaper pairs and got 15, so the default did not change. The run does not say which of the profile's four parts does the work. <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/profiles-2026-12-10.results.json">Results file</a></p>
+</div></section>
+
+<section id="record"><div class="wrap">
+  <p class="label">The longer record</p>
+  <h2>What did not ship.</h2>
+  <ul class="plain">
+    <li><strong>Six mechanisms, none shipped.</strong> In the cycle that introduced the rule that a mechanism must pass a hash-locked test it could fail, six candidates were tested. Each was rejected or void.</li>
+    <li><strong>A benchmark probe retired before it ran.</strong> Reading the code of the first Terminal-Bench probe showed it would not have measured its claim. It was retired unrun and a new one gets a new lock.</li>
+    <li><strong>A lesson-retiring rule that was wrong.</strong> Six failed conversations about something else used to retire a lesson. An independent reader running the code found it. Retiring now needs three replays or a clearly worse pass record.</li>
+  </ul>
+  <h3 style="margin:34px 0 12px">Not measured yet</h3>
+  <ul class="plain">
+    <li>Whether learned rules change results for a frontier model.</li>
+    <li>Team memory against personal memory (registered, not run).</li>
+    <li>KAOS beside opencode and OpenHands.</li>
+    <li>The session-reuse switch over a full comparison.</li>
+    <li>Any full benchmark.</li>
+  </ul>
+  <h3 style="margin:34px 0 12px">Papers we built on</h3>
+  <ul class="plain">
+    <li>Freehand, arXiv 2612.02442: a lean harness for strong models.</li>
+    <li>MemRSI, arXiv 2611.36706: memory as a bank changed by validated operations.</li>
+    <li>Self-Improvement Memory, arXiv 2611.18856: separate the tasks you learn on from the tasks you score on.</li>
+    <li>Anthropic, "Unhobbling agent harnesses": tell the model what done means and its real limits.</li>
+  </ul>
+  <p style="margin-top:22px">The reasoning in full: <a href="https://github.com/canivel/kaos/blob/main/docs/concepts.md">What KAOS is built on</a>.</p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span class="grow">KAOS · MIT licensed · built in the open</span>
+  <a href="https://github.com/canivel/kaos">GitHub</a>
+  <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Documentation</a>
+  <a href="./">Home</a>
+  <a href="download.html">Download</a>
+</div></footer>
+<script src="site.js" defer></script>
+</body>
+</html>

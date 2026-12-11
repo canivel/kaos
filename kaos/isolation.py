@@ -1,11 +1,15 @@
-"""Agent isolation — logical, FUSE, and Linux namespace isolation tiers."""
+"""Agent isolation — logical (SQL-scoped) isolation of each agent's filesystem.
+
+This is the only isolation tier KAOS ships. A FUSE/namespace tier used to be
+described here and in the docs, but the module it needed was never written,
+so it could not run; it has been removed rather than left as a claim. For
+OS-level confinement of the *commands* an agent runs, see the sandboxed shell
+in ``kaos.harness.workspace`` (``sandbox-exec`` on macOS, ``bwrap`` on Linux).
+"""
 
 from __future__ import annotations
 
-import os
-import platform
-import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -16,19 +20,16 @@ if TYPE_CHECKING:
 class IsolationConfig:
     """Configuration for agent isolation."""
 
-    mode: str = "logical"  # logical | fuse | namespace
-    fuse_mount_base: str = "/tmp/kaos"
-    cgroups_enabled: bool = False
-    memory_limit_mb: int = 4096
-    cpu_shares: int = 1024
+    mode: str = "logical"  # the only supported mode
 
 
 class LogicalIsolation:
     """
-    Tier 1 — Logical isolation via SQL scoping.
+    Logical isolation via SQL scoping.
 
-    Every VFS operation is scoped by agent_id. The SDK physically cannot
-    construct a query that crosses agent boundaries.
+    Every VFS operation is scoped by agent_id, so code holding this object
+    can only reach one agent's files and state. It is a scoping convenience,
+    not a security boundary against code with access to the database file.
     """
 
     def __init__(self, afs: Kaos, agent_id: str):
@@ -60,107 +61,16 @@ class LogicalIsolation:
         self.afs.set_state(self.agent_id, key, value)
 
 
-class IsolatedAgentProcess:
-    """
-    Tier 2 — Process isolation with FUSE-mounted VFS.
-
-    Runs the agent in a separate mount namespace with a FUSE-mounted virtual
-    filesystem. The agent process sees a normal filesystem — it has no idea
-    it's backed by a SQLite database.
-
-    NOTE: FUSE isolation requires Linux and the fusepy package.
-    """
-
-    def __init__(self, afs: Kaos, agent_id: str, config: IsolationConfig | None = None):
-        self.afs = afs
-        self.agent_id = agent_id
-        self.config = config or IsolationConfig()
-        self.mount_point = os.path.join(self.config.fuse_mount_base, agent_id)
-        self._mounted = False
-
-    def _check_platform(self) -> None:
-        if platform.system() != "Linux":
-            raise RuntimeError(
-                f"FUSE/namespace isolation requires Linux, got {platform.system()}. "
-                "Use 'logical' isolation mode on this platform."
-            )
-
-    def mount(self) -> str:
-        """Mount the agent's VFS via FUSE. Returns the mount point path."""
-        self._check_platform()
-        os.makedirs(self.mount_point, exist_ok=True)
-
-        try:
-            from kaos._fuse import AgentFUSE
-
-            self._fuse = AgentFUSE(self.afs, self.agent_id)
-            # FUSE mount runs in a background thread
-            import threading
-
-            self._fuse_thread = threading.Thread(
-                target=self._fuse.mount,
-                args=(self.mount_point,),
-                daemon=True,
-            )
-            self._fuse_thread.start()
-            self._mounted = True
-        except ImportError:
-            raise RuntimeError(
-                "FUSE isolation requires the 'fusepy' package. "
-                "Install with: uv pip install 'kaos-harness[fuse]'"
-            )
-
-        return self.mount_point
-
-    def unmount(self) -> None:
-        """Unmount the FUSE filesystem."""
-        if self._mounted:
-            os.system(f"fusermount -u {self.mount_point}")
-            self._mounted = False
-
-    def start(self) -> None:
-        """
-        Full isolation: mount namespace + FUSE + capabilities drop.
-
-        This creates a fully isolated environment where the agent process:
-        1. Has its own mount namespace (via unshare)
-        2. Sees only its FUSE-mounted VFS
-        3. Has dropped capabilities
-        4. Is resource-limited via cgroups
-        """
-        self._check_platform()
-        self.mount()
-
-        if self.config.cgroups_enabled:
-            self._setup_cgroups()
-
-    def _setup_cgroups(self) -> None:
-        """Set up cgroups v2 resource limits for the agent process."""
-        cgroup_path = f"/sys/fs/cgroup/kaos/{self.agent_id}"
-        os.makedirs(cgroup_path, exist_ok=True)
-
-        # Memory limit
-        mem_bytes = self.config.memory_limit_mb * 1024 * 1024
-        with open(f"{cgroup_path}/memory.max", "w") as f:
-            f.write(str(mem_bytes))
-
-        # CPU weight (shares equivalent)
-        with open(f"{cgroup_path}/cpu.weight", "w") as f:
-            f.write(str(self.config.cpu_shares))
-
-    def stop(self) -> None:
-        """Stop the isolated agent and clean up."""
-        self.unmount()
-
-
 def create_isolation(
     afs: Kaos, agent_id: str, config: IsolationConfig | None = None
-) -> LogicalIsolation | IsolatedAgentProcess:
-    """Factory to create the appropriate isolation level."""
+) -> LogicalIsolation:
+    """Factory to create the isolation wrapper for an agent."""
     config = config or IsolationConfig()
     if config.mode == "logical":
         return LogicalIsolation(afs, agent_id)
-    elif config.mode in ("fuse", "namespace"):
-        return IsolatedAgentProcess(afs, agent_id, config)
-    else:
-        raise ValueError(f"Unknown isolation mode: {config.mode}")
+    if config.mode in ("fuse", "namespace"):
+        raise ValueError(
+            f"Isolation mode '{config.mode}' is not available: KAOS ships only "
+            "'logical' isolation. Set isolation.mode: logical in kaos.yaml."
+        )
+    raise ValueError(f"Unknown isolation mode: {config.mode}")

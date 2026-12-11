@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import time
 
 import pytest
 
 from kaos.core import Kaos
-from kaos.dream import auto
 from kaos.dream.diagnosis import (
     Diagnosis,
     diagnose,

@@ -2,17 +2,10 @@ database:
   path: ./kaos.db
   wal_mode: true
   busy_timeout_ms: 5000
-  max_blob_size_mb: 100
   compression: zstd            # zstd | none
-  gc_interval_minutes: 30      # blob garbage collection
 
 isolation:
-  mode: logical                # logical | fuse | namespace
-  fuse_mount_base: /tmp/kaos
-  cgroups:
-    enabled: false
-    memory_limit_mb: 4096
-    cpu_shares: 1024
+  mode: logical                # SQL-scoped per-agent filesystems (the only mode)
 
 models:
   qwen2.5-coder-7b:

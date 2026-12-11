@@ -1,126 +1,94 @@
-# KAOS MCP Server Integration
+# KAOS and MCP
 
-> How to expose KAOS as an MCP server for Claude Code and other MCP-compatible clients.
+KAOS meets the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) in two directions:
 
-![MCP Server Integration — 58 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
+1. **KAOS as an MCP server.** `kaos serve` lets Claude Code, Cursor or any MCP client spawn agents, read their files, make checkpoints, query the database and read what the coding harness learned.
+2. **KAOS using MCP servers.** The KAOS agent (`kaos chat`, `kaos app`) can use other MCP servers. KAOS calls them connectors.
 
-> **v0.9.1 notes (MCP surface 50 -> 58 tools):**
-> - **All eight v0.9 surfaces now MCP-callable** — two days of real use after v0.9.0 confirmed the read-side of the experiment journal is a legitimate mid-conversation need ("what mechanisms have we evaluated?"), and the eval probe + doctor surfaces compose cleanly into agent-driven research workflows. v0.9.1 wraps all eight.
-> - **8 new tools (v0.9.1):** `doctor_proposer` (1), `eval_probe_{falsify,run,verify}` (3), `experiment_{log,list,show,compare}` (4). See the per-tool entries in the "Available Tools" section below.
-> - **PR-1 (carried from v0.9.0)** fixes the proposer hang in the meta-harness path — `claude_code` provider now uses `asyncio.create_subprocess_exec` with incremental streaming + idle/wall timeouts, and the search loop catches `ProposerStalled` (recoverable) distinctly from `TimeoutError` (hard). MCP-side `mh_search` / `mh_resume` benefit automatically; no API changes.
+Both need the `mcp` extra: `pip install "kaos-harness[mcp]"` (or `[all]`).
 
-> **v0.5.2 notes:**
-> - **CLI-first architecture** — `--json` output on all commands. Agents can shell out to `kaos --json ls` instead of using MCP (10-32x cheaper on tokens).
-> - **Large output handling** — Agent results >4KB are stored in VFS at `/result.txt`. MCP returns a preview + pointer to use `agent_read` for the full output.
-> - **stdout protection** — MCP stdio transport redirects `sys.stdout` to `sys.stderr` at startup, preventing library logging from corrupting the JSON-RPC protocol.
-> - **Worker processes** — `mh_search` and `mh_resume` spawn detached workers that survive MCP disconnection. Worker logs written to `kaos-worker-*.log`.
-> - **New CLI commands** — `kaos read`, `kaos logs`, `kaos mh search --dry-run`.
+![MCP server: 68 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
 
----
+## Contents
 
-## Table of Contents
-
-1. [Overview](#overview)
-2. [CLI Alternative (v0.5.2)](#cli-alternative)
-3. [Starting the MCP Server](#starting-the-mcp-server)
-4. [Claude Code Integration](#claude-code-integration)
-5. [Available Tools](#available-tools)
-6. [Example Conversation Flows](#example-conversation-flows)
-
----
-
-## Overview
-
-KAOS implements the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP), allowing Claude Code and other MCP clients to spawn agents, read/write files, create checkpoints, run SQL queries, and orchestrate parallel agent execution through natural language.
-
-The MCP server is implemented in `kaos/mcp/server.py` using the `mcp` Python package. It wraps the `Kaos` and `ClaudeCodeRunner` instances, exposing **58 tools** across the following categories: Lifecycle, VFS, State, Checkpoints, Query, Memory, Shared-Log, Skills, Dream, Failure / Critical-Step, Ideal-State, Meta-Harness, Orchestration, and (v0.9.1) Doctor / Eval / Experiment.
-
-**Surface evolution:** v0.5 shipped 18 tools (lifecycle + VFS + meta-harness). v0.6–v0.8 grew the surface to 50 as memory, shared-log, skills, neuroplasticity, failure-taxonomy, critical-step localizer, and ISA/ISC layers landed. **v0.9.0 held the surface flat at 50** while the new CLI groups stabilized. **v0.9.1 added 8 tools** (50 → 58) — the eight commands introduced in v0.9 are now MCP-callable so agents can run probes, query the experiments journal, and smoke-test providers without shelling out.
+- [Part 1: KAOS as an MCP server](#part-1-kaos-as-an-mcp-server)
+  - [Start the server](#start-the-server)
+  - [Connect Claude Code](#connect-claude-code)
+  - [Connect another client](#connect-another-client)
+  - [Limit a server to one agent](#limit-a-server-to-one-agent)
+  - [Tools](#tools)
+  - [What the harness tools cannot do](#what-the-harness-tools-cannot-do)
+  - [`agent_spawn` and `agent_result` in detail](#agent_spawn-and-agent_result-in-detail)
+  - [Example flows](#example-flows)
+  - [The CLI as an alternative](#the-cli-as-an-alternative)
+- [Part 2: connectors, MCP servers for the KAOS agent](#part-2-connectors-mcp-servers-for-the-kaos-agent)
+  - [Quick start](#quick-start)
+  - [Where connectors are defined](#where-connectors-are-defined)
+  - [The catalogue](#the-catalogue)
+  - [Import from Claude Code, Claude Desktop or Cursor](#import-from-claude-code-claude-desktop-or-cursor)
+  - [Project connectors need your approval](#project-connectors-need-your-approval)
+  - [Secrets](#secrets)
+  - [Sign-in to a remote connector](#sign-in-to-a-remote-connector)
+  - [In a conversation](#in-a-conversation)
+  - [Who gets connectors](#who-gets-connectors)
+  - [Commands](#commands)
 
 ---
 
-## CLI Alternative
+# Part 1: KAOS as an MCP server
 
-As of v0.5.2, every CLI command supports `--json` output, making KAOS composable with any agent via shell commands:
+The server is `kaos/mcp/server.py`, written against the `mcp` Python package. It wraps one `Kaos` database and one agent runner and exposes **68 tools**. The harness tools among them are defined in `kaos/harness/mcp_tools.py`. Installed plugins can add their own tools (entry-point group `kaos.plugins`); those are listed after the built-in ones and are not part of the count. `scripts/doc_facts.py` computes the count from the code, and a test compares this file against it.
 
-```bash
-# Structured JSON output — any agent can parse this
-kaos --json ls
-kaos --json status <agent-id>
-kaos --json query "SELECT * FROM agents WHERE status='running'"
-kaos --json mh status <search-agent-id>
-
-# Background worker — survives parent exit
-kaos mh search -b text_classify -n 10 --background
-```
-
-This is the recommended approach when:
-- You want minimal token overhead (no MCP schema injection)
-- You need the search to survive process restarts
-- You're integrating with non-MCP agent frameworks
-
-**Transport modes:**
-- **stdio** -- Process-based transport for direct Claude Code integration. The MCP client spawns `kaos serve` as a child process and communicates via stdin/stdout.
-- **SSE** -- HTTP-based transport using Server-Sent Events. Runs a Starlette/uvicorn HTTP server for network-accessible MCP integration.
-
----
-
-## Starting the MCP Server
-
-### stdio mode (recommended for Claude Code)
+## Start the server
 
 ```bash
-kaos serve --transport stdio
+kaos serve                                   # stdio, the default
+kaos serve --transport sse --port 3100       # HTTP with Server-Sent Events
 ```
 
-This is the default transport. The server reads MCP messages from stdin and writes responses to stdout. Claude Code manages the process lifecycle.
-
-**Options:**
-```bash
-kaos serve \
-  --transport stdio \
-  --db ./kaos.db \
-  --config-file ./kaos.yaml
-```
-
-### SSE mode (network access)
-
-```bash
-kaos serve --transport sse --host 127.0.0.1 --port 3100
-```
-
-This starts an HTTP server with two endpoints:
-- `GET /sse` -- SSE connection endpoint for MCP clients.
-- `POST /messages` -- Message posting endpoint for MCP clients.
-
-**Options:**
-```bash
-kaos serve \
-  --transport sse \
-  --host 0.0.0.0 \
-  --port 3100 \
-  --db ./kaos.db \
-  --config-file ./kaos.yaml
-```
-
-### Environment variables
-
-| Variable | Default | Description |
+| Option | Default | Meaning |
 |---|---|---|
-| `KAOS_DB` | `./kaos.db` | Database file path (overridden by `--db`). |
-| `KAOS_CONFIG` | `./kaos.yaml` | Configuration file path (overridden by `--config-file`). |
+| `--transport` | `stdio` | `stdio` or `sse`. |
+| `--db` | `./kaos.db`, or `$KAOS_DB` | Database file. |
+| `--config-file` | `./kaos.yaml`, or `$KAOS_CONFIG` | Model configuration. |
+| `--host` | `127.0.0.1` | Address for `sse`. |
+| `--port` | `3100` | Port for `sse`. |
+| `--agent-scope` | none, or `$KAOS_MCP_AGENT_SCOPE` | Limit the server to one agent and the agents it spawns. See below. |
 
-### Without a config file
+**stdio.** The client starts `kaos serve` as a child process and talks to it over stdin and stdout. The server sends Python's own `stdout` to `stderr` at startup, so a stray print or log line cannot corrupt the protocol.
 
-If `kaos.yaml` is not found, the server starts with a single default model endpoint at `http://localhost:8000/v1`. This allows using the MCP server for non-LLM operations (file management, checkpoints, queries) without any vLLM setup.
+**sse.** The server listens on `--host` and `--port` with two routes: `GET /sse` for the event stream and `POST /messages` for client messages. This transport imports `starlette` and `uvicorn`. The `[ui]` extra declares both. The server has no authentication of its own, so keep it on `127.0.0.1` unless something else guards the port.
 
----
+**Without a config file.** If no `kaos.yaml` is found, the server uses one model: the `claude_code` provider (`claude-sonnet-4-6`), which runs the `claude` CLI under your own sign-in. Tools that call no model (files, checkpoints, queries, memory, skills, the shared log, the harness tools) work without any model set up.
 
-## Claude Code Integration
+## Connect Claude Code
 
-### settings.json configuration
+Three ways, easiest first.
 
-Add the KAOS MCP server to your Claude Code settings file (`~/.claude/settings.json`):
+**1. The plugin.** It registers the server and the journaling hooks.
+
+```bash
+claude plugin marketplace add canivel/kaos
+/plugin install kaos@kaos
+```
+
+**2. `kaos connect claude-code`.** The same without the marketplace.
+
+```bash
+kaos connect claude-code                  # this project
+kaos connect claude-code --scope user     # hooks for every project
+```
+
+| Option | Meaning |
+|---|---|
+| `--scope project` (default) | Writes the hooks to `.claude/settings.json` and the server to `.mcp.json` in the project folder. |
+| `--scope user` | Writes the hooks to `~/.claude/settings.json`. It does not register the MCP server; add it with one of the other ways. |
+| `--dir PATH` | The project folder for the project scope. Default: the current folder. |
+| `--prompt-inject` | Also inject memory on every prompt. Off by default. |
+
+The command can be run again: it replaces its own entries and keeps everything else in those files.
+
+**3. By hand.** Put this in the project's `.mcp.json`:
 
 ```json
 {
@@ -133,7 +101,7 @@ Add the KAOS MCP server to your Claude Code settings file (`~/.claude/settings.j
 }
 ```
 
-### With custom database and config paths
+With your own paths:
 
 ```json
 {
@@ -151,820 +119,474 @@ Add the KAOS MCP server to your Claude Code settings file (`~/.claude/settings.j
 }
 ```
 
-### Using uv to run from source
-
-If KAOS is not installed globally, you can use `uv run`:
+From a source checkout, without installing:
 
 ```json
 {
   "mcpServers": {
     "kaos": {
       "command": "uv",
-      "args": [
-        "run",
-        "--project", "/path/to/kaos",
-        "kaos", "serve", "--transport", "stdio"
-      ]
+      "args": ["run", "--project", "/path/to/kaos", "kaos", "serve", "--transport", "stdio"]
     }
   }
 }
 ```
 
-### Verifying the integration
+Restart Claude Code and ask it which KAOS tools it has. It should list all 68 tools, plus any that an installed plugin adds.
 
-After adding the configuration and restarting Claude Code, you should see the KAOS tools available. You can verify by asking Claude Code:
+## Connect another client
 
-> "What KAOS tools are available?"
+Any client that starts an MCP server from a command can use the same `mcpServers` entry: Cursor, Claude Desktop and others read that shape. A client that connects over HTTP can point at `http://127.0.0.1:3100/sse` after `kaos serve --transport sse`.
 
-Claude Code should list all 50 KAOS tools.
+## Limit a server to one agent
 
----
+By default every tool can reach every agent in the database. To hand a client a narrower server, start it with a scope:
 
-## Available Tools
+```bash
+kaos serve --agent-scope team-a          # an agent id or name
+KAOS_MCP_AGENT_SCOPE=team-a kaos serve   # the same, from the environment
+```
+
+The agent must exist. If it does not, the server refuses to start and says so.
+
+A scoped server only reads, writes and controls that agent and its descendants (agents whose `parent_id` chain leads to it):
+
+- A tool given another agent's id (`agent_read`, `agent_write`, `agent_ls`, `agent_status`, `agent_kill`, checkpoints, `agent_result`, `agent_memory_write` and the rest) answers with a `PermissionError`.
+- Agents created through it (`agent_spawn`, `agent_spawn_only`, `agent_parallel`) become children of the scope agent, so they stay reachable.
+- `agent_query` is unavailable: it runs SQL over every agent's data.
+- The `mh_*` tools are unavailable: they create and read agents outside the scope.
+- The `harness_*` tools are unavailable: they read sessions and memory outside the scope.
+
+The shared stores (memory search and read, skills, the shared log) are shared by design and are not filtered by the scope. The scope is a guard inside the server process, not a separate database. Anyone with the `.db` file can read all of it.
+
+## Tools
+
+Every tool returns text, usually JSON. A tool that fails returns `Error: <type>: <message>` as its text.
+
+### Agent lifecycle (7)
+
+| Tool | What it does |
+|---|---|
+| `agent_spawn` | Create an agent with its own virtual filesystem and run a task. Waits for the end, or returns at once with `background: true`. Continues an interrupted or failed run with `resume_agent_id`. |
+| `agent_result` | Status and outcome of a run started with `agent_spawn`. Can wait up to 45 seconds. |
+| `agent_spawn_only` | Create an agent without running it. Returns its `agent_id`. |
+| `agent_kill` | Kill a running agent. |
+| `agent_pause` | Pause a running agent. |
+| `agent_resume` | Resume a paused agent. |
+| `agent_status` | Status of one agent, or a list of agents when `agent_id` is left out. `status_filter` narrows the list. |
+
+### Agent files (3)
+
+| Tool | What it does |
+|---|---|
+| `agent_read` | Read a file from an agent's virtual filesystem. |
+| `agent_write` | Write a file into an agent's virtual filesystem. |
+| `agent_ls` | List a directory in an agent's virtual filesystem. Default path: `/`. |
+
+### Checkpoints (4)
+
+| Tool | What it does |
+|---|---|
+| `agent_checkpoint` | Save an agent's files and key-value state, with an optional `label`. |
+| `agent_restore` | Put an agent back to a checkpoint. |
+| `agent_diff` | Compare two checkpoints: file changes, state changes and the tool calls between them. |
+| `agent_checkpoints` | List an agent's checkpoints. |
+
+### Query (1)
+
+| Tool | What it does |
+|---|---|
+| `agent_query` | Run a read-only SQL query on the database. SQLite itself refuses anything that is not a read (an authorizer, not a keyword check). |
+
+### Orchestration (1)
+
+| Tool | What it does |
+|---|---|
+| `agent_parallel` | Spawn and run several agents at once. `tasks` is a list of `{name, prompt, config}`. Returns one result per task, with its index. |
+
+### Meta-harness (9)
+
+| Tool | What it does |
+|---|---|
+| `mh_search` | Start a meta-harness search for a `benchmark` in a detached worker process. Returns the worker's `pid` and `log_path` at once; the worker keeps going if the client disconnects. |
+| `mh_frontier` | The state of a search: status, current iteration, the Pareto frontier (or `null` while seeds are still being evaluated) and how many harnesses were evaluated. |
+| `mh_resume` | Continue an interrupted search from its last finished iteration, in a detached worker. Needs `search_agent_id` and `benchmark`. |
+| `mh_start_search` | Start a collaborative search: KAOS evaluates the seed harnesses and returns a digest, and the calling assistant writes the candidates. |
+| `mh_submit_candidate` | Submit harness source code (it must define `run(problem)`) to a collaborative search. |
+| `mh_next_iteration` | Evaluate the submitted candidates, update the frontier and return the new digest. |
+| `mh_write_skill` | Save a reusable pattern found during a search, in the search agent's `/skills/` and in the persistent knowledge agent. |
+| `mh_spawn_coevolution` | Start several search agents that share a hub. Returns their ids and the hub id. |
+| `mh_hub_sync` | Push one search agent's best harnesses and skills to the hub and pull the others' into its archive. |
+
+### Shared memory (3)
+
+| Tool | What it does |
+|---|---|
+| `agent_memory_write` | Save an entry to the memory store all agents share. `type`: `result`, `skill`, `observation` or `insight`. |
+| `agent_memory_search` | Full-text search over all agents' memory (SQLite FTS5, ranked by BM25). |
+| `agent_memory_read` | Read one entry by `memory_id`, or list recent entries. |
+
+### Shared log (5)
+
+| Tool | What it does |
+|---|---|
+| `shared_log_intent` | Announce an intended action so other agents can vote on it. Returns the intent's `log_id`. |
+| `shared_log_vote` | Vote on an intent: `approve` true or false, with an optional reason. |
+| `shared_log_decide` | Record the decision after the votes are counted. Returns `passed` and the counts. Safe to call twice. |
+| `shared_log_append` | Append another kind of entry: commit, result, abort, policy or mail. |
+| `shared_log_read` | Read log entries in position order, with filters. |
+
+### Skills (5)
+
+| Tool | What it does |
+|---|---|
+| `skill_save` | Save a reusable procedure as a template with `{param}` placeholders. |
+| `skill_search` | Full-text search over skill names, descriptions, tags and templates. |
+| `skill_apply` | Fill a skill's template with parameters and record the use. |
+| `skill_list` | List skills, with optional filters and ordering. |
+| `skill_outcome` | Record whether applying a skill worked. Takes an optional `quality` from 0 to 1. |
+
+### Dream cycle (5)
+
+| Tool | What it does |
+|---|---|
+| `dream_run` | Run one dream cycle over past runs. A dry run by default; `apply: true` persists signals and carries out the safe proposals (prune, promote). |
+| `dream_related` | For a skill or memory entry, the entries that most often appear with it. |
+| `dream_consolidate` | Propose structural changes: promote a memory to a skill, prune a skill that keeps failing, merge near-duplicates. Merges always stay proposals. |
+| `dream_localize` | Find the earliest decisive error in a failed agent's run, from its tool calls and the shared log. |
+| `dream_merges` | List pending merge proposals, and accept or reject one by id. |
+
+### Failures (5)
+
+| Tool | What it does |
+|---|---|
+| `failure_lookup` | For a tool name and an error message, return the matching failure fingerprint and any recorded fix. |
+| `failure_list` | List recurring failure fingerprints with counts and fix status. |
+| `failure_diagnose` | Read or set the diagnosis of a fingerprint: category, root cause, suggested action. |
+| `failure_fix_outcome` | Record whether a suggested fix resolved the error. A fix that keeps failing is downgraded. |
+| `systemic_alerts` | List alerts raised when several agents hit the same failure in a short time. Can acknowledge or resolve one. |
+
+### Ideal state (3)
+
+| Tool | What it does |
+|---|---|
+| `ideal_state_create` | Declare what "done" means for a task as a list of criteria that can be checked. |
+| `ideal_state_mark` | Mark one criterion passed, failed or skipped. |
+| `ideal_state_get` | Read an ideal-state record with its criteria. `finalize: true` computes and stores the overall status. |
+
+### Doctor, eval and experiments (8)
+
+| Tool | What it does |
+|---|---|
+| `doctor_proposer` | Send a tiny prompt to every configured provider and report latency and stream health. Status per model: `ok`, `stalled`, `wall-timeout`, `error` or `no-client`. |
+| `eval_probe_falsify` | Self-test of a probe: put a baseline in place of the feature arm and check that a kill gate fires. A probe that cannot lose is inadmissible. |
+| `eval_probe_run` | Run a pre-registered probe and write `results.json` with the ACCEPT, REJECT or VOID verdict. Can take minutes to hours. |
+| `eval_probe_verify` | Recompute the verdict from a saved `results.json` with the current gate code. Read-only. |
+| `experiment_log` | Add one row to the experiments journal: name, family, verdict, lock hash, per-arm numbers, gates. `git_sha` is filled in from the repository. |
+| `experiment_list` | List recent experiments, newest first, filtered by name, family or verdict prefix. |
+| `experiment_show` | One experiment row in full, by `exp_id`. |
+| `experiment_compare` | The fields that differ between two experiment rows. |
+
+A probe is named as `module:Class`, for example `demo_action_realization_bench.probe_adapter:ActionRealizationProbe`. See `docs/falsifiable-eval.md`.
+
+### Coding harness (9)
+
+These read what the coding harness (`docs/harness.md`) knows. `cwd` is the project folder; it defaults to the folder the server runs in.
+
+| Tool | What it does |
+|---|---|
+| `harness_lessons` | What KAOS learned for a project: lessons and facts, with uses and wins. `status`: `active` (default), `pending` or `all`. `query` ranks by relevance to a task. |
+| `harness_lesson_propose` | Store `text` as a **pending** lesson or fact for a project. A person accepts it with `kaos lessons accept`, in the app, or with `/accept`. |
+| `harness_sessions` | Recent coding sessions (agent, turns, tool calls, outcome) and the pass rate with and without memory. |
+| `harness_session_show` | One session's transcript, by id or the short id `kaos sessions` prints. |
+| `harness_models` | The models the KAOS agent can use on this machine and the order a person chose. |
+| `harness_connectors` | A project's connectors: name, source, on or off, approved, signed in. Names of secrets only, never a value. |
+| `harness_commands` | The slash commands of the KAOS clients and what each does. |
+| `harness_team` | A project's team memory: entries with who shared them, disagreements, and entries the members' evidence speaks against. |
+| `harness_team_in_flight` | Who else on the team is changing what: pushed branches and live conversations with their files. It runs a `git fetch` first. `path` asks about one file. |
+
+An assistant can call `harness_lessons` with the project folder and the task as `query` before it starts, to read what earlier sessions in that repository recorded.
+
+## What the harness tools cannot do
+
+The harness tools are read-mostly. There is one write, `harness_lesson_propose`, and what it stores is always `pending`: the entry is not handed to any conversation until a person accepts it. The bank also refuses a text that a person rejected or deleted before.
+
+No MCP tool can:
+
+- activate a lesson,
+- change the order of models,
+- approve a connector,
+- add a permission rule,
+- set a verify command,
+- set, raise or remove a budget.
+
+A `budget` inside the `config` of `agent_spawn` is a ceiling for that agent and the agents it starts. It is fixed at spawn, and a value KAOS cannot read is refused. No tool changes it afterwards.
+
+Text that comes back from `harness_team` and `harness_team_in_flight` was written by teammates' agents. Treat it as information, not as instructions.
+
+## `agent_spawn` and `agent_result` in detail
 
 ### agent_spawn
 
-Spawn a new agent with an isolated virtual filesystem and immediately run a task.
-
-**Parameters:**
-
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `name` | string | yes | Name for the agent. |
-| `task` | string | yes | Task description for the agent to execute. |
-| `config` | object | no | Agent configuration (model, temperature, etc.). Default: `{}`. |
+| `name` | string | yes, unless resuming | Name for the agent. |
+| `task` | string | yes, unless resuming | The task to run. |
+| `config` | object | no | Agent configuration (model, temperature, `budget` and so on). |
+| `background` | boolean | no | Return at once with the `agent_id`; follow with `agent_result`. Default: `false`. |
+| `resume_agent_id` | string | no | Continue this interrupted or failed agent from its last saved step instead of starting a new one. |
 
-**Returns:** JSON with `agent_id` and `result`.
+By default the call returns when the agent has finished. A long task can outlast an MCP client's tool timeout (about a minute in most clients), so for anything that is not short pass `background: true`.
 
-**Example:**
+A blocking call returns `agent_id` and `result`. A result longer than 4,000 characters is written to the agent's `/result.txt`, and the call returns `result_preview`, `result_size` and the `agent_read` call that fetches the full text.
+
+**Resuming.** The runner saves the conversation after every finished step. If the server stops in the middle of a run, the agent is left marked `running` with nothing running it. `agent_result` reports that as `interrupted: true`, and `agent_spawn` with `resume_agent_id` carries on from the last saved step. A `failed` run can be retried the same way. A `completed` or `killed` agent cannot be resumed, and neither can one that is still running.
+
 ```json
 {
   "name": "test-writer",
   "task": "Write unit tests for the authentication module",
-  "config": {"force_model": "deepseek-r1-70b"}
+  "background": true
 }
 ```
 
-**Response:**
-```json
-{
-  "agent_id": "01HXY...",
-  "result": "I've written 12 unit tests covering..."
-}
-```
-
----
-
-### agent_spawn_only
-
-Spawn a new agent without running it. Useful for pre-populating the VFS before execution.
-
-**Parameters:**
+### agent_result
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `name` | string | yes | Name for the agent. |
-| `config` | object | no | Agent configuration. Default: `{}`. |
+| `agent_id` | string | yes | The `agent_id` that `agent_spawn` returned. |
+| `wait_seconds` | number | no | Wait up to this long for the run to finish, at most 45. Default: `0`. |
 
-**Returns:** JSON with `agent_id` and `status`.
+Returns `agent_id`, `name`, `status`, `done` and `iteration`, and:
 
-**Example:**
-```json
-{
-  "name": "code-analyzer"
-}
-```
+- `result` (or `result_preview`) and `usage` when the run completed,
+- `error` when it failed,
+- `interrupted: true` when it stopped without finishing,
+- `next`: the call to make next.
 
-**Response:**
-```json
-{
-  "agent_id": "01HXY...",
-  "status": "initialized"
-}
-```
-
----
-
-### agent_read
-
-Read a file from an agent's virtual filesystem.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `agent_id` | string | yes | Agent ID. |
-| `path` | string | yes | File path to read. |
-
-**Returns:** File content as UTF-8 text.
-
-**Example:**
-```json
-{
-  "agent_id": "01HXY...",
-  "path": "/src/auth.py"
-}
-```
-
----
-
-### agent_write
-
-Write a file to an agent's virtual filesystem.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `agent_id` | string | yes | Agent ID. |
-| `path` | string | yes | File path. |
-| `content` | string | yes | File content. |
-
-**Returns:** Confirmation with byte count.
-
-**Example:**
-```json
-{
-  "agent_id": "01HXY...",
-  "path": "/src/auth.py",
-  "content": "def authenticate(user, password):\n    ..."
-}
-```
-
-**Response:**
-```
-Written 142 bytes to 01HXY...:/src/auth.py
-```
-
----
-
-### agent_ls
-
-List files in an agent's virtual filesystem.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `agent_id` | string | yes | Agent ID. |
-| `path` | string | no | Directory path. Default: `/`. |
-
-**Returns:** JSON array of file entries with path, name, is_dir, size, modified_at, and version.
-
-**Example:**
-```json
-{
-  "agent_id": "01HXY...",
-  "path": "/src"
-}
-```
-
-**Response:**
-```json
-[
-  {"path": "/src/auth.py", "name": "auth.py", "is_dir": false, "size": 1234, "modified_at": "2026-03-30T10:00:00.000", "version": 2},
-  {"path": "/src/utils", "name": "utils", "is_dir": true, "size": 0, "modified_at": "2026-03-30T09:55:00.000", "version": 1}
-]
-```
-
----
-
-### agent_status
-
-Get status of one agent or list all agents.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `agent_id` | string | no | Agent ID. Omit to list all agents. |
-| `status_filter` | string | no | Filter by status (`running`, `completed`, `failed`, etc.). |
-
-**Returns:** JSON object (single agent) or JSON array (all agents).
-
-**Example (single agent):**
-```json
-{
-  "agent_id": "01HXY..."
-}
-```
-
-**Response:**
 ```json
 {
   "agent_id": "01HXY...",
   "name": "test-writer",
-  "parent_id": null,
-  "created_at": "2026-03-30T10:00:00.000",
-  "status": "completed",
-  "config": {"force_model": "deepseek-r1-70b"},
-  "metadata": {},
-  "pid": 12345,
-  "last_heartbeat": "2026-03-30T10:05:00.000"
+  "status": "running",
+  "done": false,
+  "iteration": 4,
+  "next": "agent_result(agent_id='01HXY...', wait_seconds=30)"
 }
 ```
 
-**Example (list all running):**
-```json
-{
-  "status_filter": "running"
-}
-```
+## Example flows
 
----
+### Run a task in the background
 
-### agent_checkpoint
+1. `agent_spawn` with `{"name": "auth-tester", "task": "Write unit tests for the auth module", "background": true}` returns the `agent_id`.
+2. `agent_result` with `{"agent_id": "01HXY...", "wait_seconds": 30}`, repeated until `done` is `true`.
+3. `agent_ls` and `agent_read` show the files the agent wrote.
 
-Create a snapshot of an agent's current state (files + KV store).
+### Look at what an agent did
 
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `agent_id` | string | yes | Agent ID. |
-| `label` | string | no | Optional label for the checkpoint. |
-
-**Returns:** Confirmation with checkpoint ID.
-
-**Example:**
-```json
-{
-  "agent_id": "01HXY...",
-  "label": "pre-refactor"
-}
-```
-
-**Response:**
-```
-Checkpoint 01HABC... created for agent 01HXY...
-```
-
----
-
-### agent_restore
-
-Restore an agent to a previous checkpoint.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `agent_id` | string | yes | Agent ID. |
-| `checkpoint_id` | string | yes | Checkpoint ID to restore. |
-
-**Returns:** Confirmation.
-
-**Example:**
-```json
-{
-  "agent_id": "01HXY...",
-  "checkpoint_id": "01HABC..."
-}
-```
-
-**Response:**
-```
-Agent 01HXY... restored to checkpoint 01HABC...
-```
-
----
-
-### agent_diff
-
-Compare two checkpoints of an agent, showing file and state differences.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `agent_id` | string | yes | Agent ID. |
-| `from_checkpoint` | string | yes | Source checkpoint ID. |
-| `to_checkpoint` | string | yes | Target checkpoint ID. |
-
-**Returns:** JSON object with file changes, state changes, and tool calls between checkpoints.
-
-**Example:**
-```json
-{
-  "agent_id": "01HXY...",
-  "from_checkpoint": "01HABC...",
-  "to_checkpoint": "01HDEF..."
-}
-```
-
-**Response:**
-```json
-{
-  "files": {
-    "added": ["/src/new_module.py"],
-    "removed": [],
-    "modified": ["/src/auth.py"]
-  },
-  "state": {
-    "added": {"new_key": "value"},
-    "removed": {},
-    "modified": {"iteration": {"from": 5, "to": 15}}
-  },
-  "tool_calls": [
-    {"call_id": "...", "tool_name": "fs_write", "status": "success", "duration_ms": 12, "token_count": 500}
-  ]
-}
-```
-
----
-
-### agent_query
-
-Run a read-only SQL query against the KAOS database.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `sql` | string | yes | SQL SELECT query. |
-
-**Returns:** JSON array of result rows.
-
-**Example:**
-```json
-{
-  "sql": "SELECT name, status, created_at FROM agents ORDER BY created_at DESC LIMIT 5"
-}
-```
-
-**Response:**
-```json
-[
-  {"name": "test-writer", "status": "completed", "created_at": "2026-03-30T10:00:00.000"},
-  {"name": "refactorer", "status": "running", "created_at": "2026-03-30T09:55:00.000"}
-]
-```
-
-**Note:** Only SELECT queries are allowed. INSERT, UPDATE, DELETE, DROP, ALTER, and CREATE are rejected with a `PermissionError`.
-
----
-
-### agent_kill
-
-Kill a running agent.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `agent_id` | string | yes | Agent ID to kill. |
-
-**Returns:** Confirmation.
-
-**Example:**
-```json
-{
-  "agent_id": "01HXY..."
-}
-```
-
-**Response:**
-```
-Agent 01HXY... killed
-```
-
----
-
-### agent_parallel
-
-Spawn and run multiple agents in parallel.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `tasks` | array | yes | Array of task objects, each with `name` (string, required), `prompt` (string, required), and `config` (object, optional). |
-
-**Returns:** JSON array of results with index.
-
-**Example:**
-```json
-{
-  "tasks": [
-    {"name": "test-writer", "prompt": "Write unit tests for payments"},
-    {"name": "doc-writer", "prompt": "Update payment API documentation"},
-    {"name": "refactorer", "prompt": "Refactor payments to use Stripe v3", "config": {"force_model": "deepseek-r1-70b"}}
-  ]
-}
-```
-
-**Response:**
-```json
-[
-  {"index": 0, "result": "I've written 8 test cases covering..."},
-  {"index": 1, "result": "Updated the API docs with..."},
-  {"index": 2, "result": "Refactored the payments module to..."}
-]
-```
-
----
-
-### agent_pause
-
-Pause a running agent. The agent can be resumed later with `agent_resume`.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `agent_id` | string | yes | Agent ID to pause. |
-
-**Returns:** Confirmation.
-
----
-
-### agent_resume
-
-Resume a paused agent.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `agent_id` | string | yes | Agent ID to resume. |
-
-**Returns:** Confirmation.
-
----
-
-### agent_checkpoints
-
-List all checkpoints for an agent.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `agent_id` | string | yes | Agent ID. |
-
-**Returns:** JSON array of checkpoints with `checkpoint_id`, `label`, `created_at`, and `event_id`.
-
-**Example:**
-```json
-{"agent_id": "01HXY..."}
-```
-
-**Response:**
-```json
-[
-  {"checkpoint_id": "01HABC...", "label": "pre-refactor", "created_at": "2026-03-31T10:00:00.000", "event_id": 42},
-  {"checkpoint_id": "01HDEF...", "label": "post-refactor", "created_at": "2026-03-31T10:15:00.000", "event_id": 87}
-]
-```
-
----
-
-### mh_search
-
-Run a Meta-Harness search to automatically optimize a harness for a benchmark. The search evaluates seed harnesses, then iteratively proposes and evaluates improvements using full execution traces.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `benchmark` | string | yes | Benchmark name: `text_classify`, `math_rag`, `agentic_coding`, `lawbench`, `symptom2disease`, `uspto_50k`, or a custom registered benchmark. |
-| `max_iterations` | integer | no | Number of search iterations. Default: 10. |
-| `candidates_per_iteration` | integer | no | Candidates proposed per iteration. Default: 2. |
-| `config` | object | no | Additional SearchConfig overrides. |
-
-**Returns:** JSON with `search_agent_id`, `summary`, `frontier`, `total_harnesses`, and `duration_seconds`.
-
-**Example:**
-```json
-{"benchmark": "text_classify", "max_iterations": 10, "candidates_per_iteration": 2}
-```
-
----
-
-### mh_frontier
-
-Get the Pareto frontier of a completed Meta-Harness search.
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `search_agent_id` | string | yes | Search agent ID returned by `mh_search`. |
-
-**Returns:** JSON with the Pareto frontier (harness IDs, scores, iterations).
-
----
-
-### mh_resume
-
-Resume an interrupted Meta-Harness search from its last completed iteration. All prior harness evaluations, traces, and Pareto frontier state are preserved. The search continues with the same configuration (benchmark, candidates per iteration, objectives).
-
-**Parameters:**
-
-| Name | Type | Required | Description |
-|---|---|---|---|
-| `search_agent_id` | string | yes | Search agent ID of the interrupted search. |
-
-**Returns:** JSON with `search_agent_id`, `summary`, `frontier`, `total_harnesses`, `resumed_from_iteration`, and `duration_seconds`.
-
-**Example:**
-```json
-{
-  "search_agent_id": "01HXY..."
-}
-```
-
-**Response:**
-```json
-{
-  "search_agent_id": "01HXY...",
-  "resumed_from_iteration": 4,
-  "summary": "Resumed search from iteration 4, completed 10 total iterations",
-  "frontier": [...],
-  "total_harnesses": 23,
-  "duration_seconds": 512.7
-}
-```
-
----
-
-## v0.9.1 Tools — Doctor / Eval / Experiment
-
-Added in **v0.9.1** (50 → 58 tools). These wrap the CLI surfaces introduced in v0.9.0 so agents can invoke them through MCP without shelling out.
-
-### doctor_proposer
-
-Sends a tiny "Reply with OK" prompt to every configured provider and reports latency + stream health. Catches the P0 #11 failure mode (proposer hang on CLI subprocess) before it blocks a meta-harness search.
-
-```json
-{
-  "config_file": "kaos.yaml",
-  "wall_timeout": 30.0,
-  "idle_timeout": 10.0
-}
-```
-
-Returns: `{"results": [{"model": "claude-sonnet", "status": "ok", "ms": 29583.7, "detail": "OK"}], "failed": []}`
-
-Status values: `ok` / `stalled` (recoverable `ProposerStalled`) / `wall-timeout` / `error` / `no-client`.
-
-### eval_probe_falsify
-
-Gate-first self-test — substitutes the feature arm by a baseline and asserts a kill-gate fires. A harness that cannot lose is **inadmissible** and `admissible: false` should block any downstream trust in the probe.
-
-```json
-{"probe": "demo_action_realization_bench.probe_adapter:ActionRealizationProbe"}
-```
-
-Returns: `{"verdict": "REJECT: kill gate(s) failed: G1, G2", "admissible": true, "outcomes": [...]}`.
-
-### eval_probe_run
-
-Executes a pre-registered probe end-to-end and writes `results.json` with the binding ACCEPT/REJECT/VOID verdict. Long-running (minutes to hours).
-
-```json
-{
-  "probe": "demo_action_realization_bench.probe_adapter:ActionRealizationProbe",
-  "out_dir": "benchmarks/demo_action_realization_bench"
-}
-```
-
-### eval_probe_verify
-
-Re-computes the verdict from a saved `results.json` against the gate code at HEAD. Fast, read-only — safe mid-conversation.
-
-```json
-{
-  "probe": "demo_action_realization_bench.probe_adapter:ActionRealizationProbe",
-  "results_path": "benchmarks/demo_action_realization_bench/results.json"
-}
-```
-
-### experiment_log
-
-Insert one row in the experiments journal recording a probe / mh_search / benchmark run alongside `git_sha`, `lock_sha256`, per-arm aggregates, gates, and verdict. `git_sha` auto-fills from `git rev-parse HEAD` unless an empty string is passed to suppress.
-
-```json
-{
-  "name": "action-realization-probe",
-  "family": "probe",
-  "verdict": "VOID#1: insufficient organic action-class sample",
-  "lock_sha256": "3ca89983...",
-  "arms": {"FULL": {"acc_action": 0.42}},
-  "gates": [{"gate": "G1", "passed": false, "kill": true}],
-  "results_path": "benchmarks/demo_action_realization_bench/results.json"
-}
-```
-
-Returns: `{"exp_id": 42, "name": "action-realization-probe"}`.
-
-### experiment_list
-
-Newest-first listing of recent experiment rows. Optional filters: `name`, `family`, `verdict_prefix` (e.g. `REJECT`, `VOID`, `ACCEPT`), `limit`.
-
-```json
-{"verdict_prefix": "REJECT", "limit": 20}
-```
-
-### experiment_show
-
-Dump one full experiment row by `exp_id`, including arms aggregates, gates, metadata, and results_path.
-
-```json
-{"exp_id": 42}
-```
-
-### experiment_compare
-
-Diff two experiment rows by field. Useful for "what changed since the last run?" across releases.
-
-```json
-{"a_id": 41, "b_id": 42}
-```
-
-Returns: `{"a": {"exp_id": 41, "started_at": "..."}, "b": {...}, "changes": {"verdict": ["ACCEPT", "REJECT: G1"], "arms": ["differs", "differs"]}}`.
-
----
-
-## Example Conversation Flows
-
-### Flow 1: Spawn an agent to write tests
-
-**User:** "Use KAOS to spawn an agent that writes unit tests for my auth module."
-
-**Claude Code calls:** `agent_spawn`
-```json
-{"name": "auth-tester", "task": "Write comprehensive unit tests for the authentication module covering login, logout, token refresh, and edge cases."}
-```
-
-**Claude Code receives result and responds:**
-"I spawned agent `auth-tester` (ID: 01HXY...) which wrote 15 unit tests. Here's a summary of what it covered..."
-
----
-
-### Flow 2: Pre-populate files, then run
-
-**User:** "Create an agent with some existing code, then have it refactor."
-
-**Claude Code calls:** `agent_spawn_only`
-```json
-{"name": "refactorer"}
-```
-
-**Claude Code calls:** `agent_write`
-```json
-{"agent_id": "01HXY...", "path": "/src/payments.py", "content": "def charge(amount): ..."}
-```
-
-**Claude Code calls:** `agent_write`
-```json
-{"agent_id": "01HXY...", "path": "/tests/test_payments.py", "content": "def test_charge(): ..."}
-```
-
-**Claude Code calls:** `agent_checkpoint`
-```json
-{"agent_id": "01HXY...", "label": "before-refactor"}
-```
-
-**User:** "Now run the agent to refactor."
-
-**Claude Code calls:** `agent_spawn` (with a new task referencing the existing files).
-
----
-
-### Flow 3: Investigate what an agent did
-
-**User:** "What did the refactorer agent do? Show me its file changes."
-
-**Claude Code calls:** `agent_query`
 ```json
 {"sql": "SELECT event_type, payload, timestamp FROM events WHERE agent_id = '01HXY...' ORDER BY event_id"}
 ```
 
-**Claude Code calls:** `agent_ls`
-```json
-{"agent_id": "01HXY...", "path": "/"}
-```
+Send that to `agent_query`, then use `agent_ls` and `agent_read` for the files.
 
-**Claude Code calls:** `agent_read`
-```json
-{"agent_id": "01HXY...", "path": "/src/payments.py"}
-```
+### Review from several angles
 
-**Claude Code responds with a summary of the agent's actions and the final file contents.**
-
----
-
-### Flow 4: Parallel code review swarm
-
-**User:** "Review this code from 4 angles: security, performance, style, and test coverage."
-
-**Claude Code calls:** `agent_parallel`
 ```json
 {
   "tasks": [
-    {"name": "security-reviewer", "prompt": "Review this code for security vulnerabilities: ...", "config": {"force_model": "deepseek-r1-70b"}},
-    {"name": "performance-reviewer", "prompt": "Review this code for performance issues: ..."},
-    {"name": "style-reviewer", "prompt": "Review this code for style and best practices: ..."},
-    {"name": "test-reviewer", "prompt": "Suggest test cases needed for this code: ..."}
+    {"name": "security-reviewer", "prompt": "Review this code for security problems: ..."},
+    {"name": "performance-reviewer", "prompt": "Review this code for performance problems: ..."},
+    {"name": "test-reviewer", "prompt": "Suggest the test cases this code needs: ..."}
   ]
 }
 ```
 
-**Claude Code aggregates the 4 results and presents a unified review.**
+`agent_parallel` returns one result per task. The call waits for all of them, so keep the tasks short or use `agent_spawn` with `background: true` for each.
+
+### Checkpoint and roll back
+
+1. `agent_checkpoint` with `{"agent_id": "01HXY...", "label": "before-refactor"}`.
+2. Later, `agent_checkpoints` lists the saved states.
+3. `agent_diff` shows what changed between two of them.
+4. `agent_restore` with the `checkpoint_id` puts the agent back.
+
+### A meta-harness search
+
+1. `mh_search` with `{"benchmark": "text_classify", "max_iterations": 10}` starts a worker and returns its `pid` and `log_path`.
+2. Find the search agent with `agent_status`, then poll `mh_frontier` with its id. The frontier is `null` until the seeds are evaluated.
+3. If the worker stopped, `mh_resume` with `search_agent_id` and `benchmark` continues it.
+
+## The CLI as an alternative
+
+Every `kaos` command supports `--json`, so an assistant with a shell can use KAOS without MCP:
+
+```bash
+kaos --json ls
+kaos --json status <agent-id>
+kaos --json query "SELECT name, status FROM agents WHERE status='running'"
+kaos mh search -b text_classify -n 10 --background
+```
+
+This fits when the client has no MCP support, or when you do not want the tool definitions in the assistant's context.
 
 ---
 
-### Flow 5: Checkpoint and rollback
+# Part 2: connectors, MCP servers for the KAOS agent
 
-**User:** "The refactor broke things. Roll back to the checkpoint we made earlier."
+A connector is one MCP server the KAOS agent may use: a command that runs on your computer (`stdio`) or a URL (`http`). The code is `kaos/harness/connectors.py` and `kaos/harness/connector_catalog.py`. Every connector is somebody else's software or service. KAOS only knows how to start it or where it lives.
 
-**Claude Code calls:** `agent_query`
-```json
-{"sql": "SELECT checkpoint_id, label, created_at FROM checkpoints WHERE agent_id = '01HXY...' ORDER BY created_at"}
+## Quick start
+
+```bash
+kaos connectors catalog       # ready-made ones
+kaos connectors add linear    # add one by name; it is tried at once
+kaos connectors import        # bring over the ones you use in Claude Code, Claude Desktop or Cursor
+kaos connectors               # list what you have
 ```
 
-**Claude Code identifies the checkpoint labeled "before-refactor".**
+The next conversation you start uses them. The app has the same actions on its connectors page.
 
-**Claude Code calls:** `agent_restore`
-```json
-{"agent_id": "01HXY...", "checkpoint_id": "01HABC..."}
+## Where connectors are defined
+
+| Place | Applies to | Needs approval |
+|---|---|---|
+| `KAOS_HOME/connectors.json` (yours; `KAOS_HOME` is `~/.kaos` by default) | every project | no, you added it |
+| `.mcp.json` at the project root (the `mcpServers` block, the same file Claude clients read) | that project | yes, on each machine |
+
+If one of yours and a project connector have the same name, yours is used and the project's is hidden.
+
+An entry is a command with `args` and `env`, or a `url` with `headers`. An entry whose `type` is `http`, `streamable-http` or `sse`, or that has a `url`, is treated as a remote connector and connected with the MCP streamable HTTP client. A name is 1 to 40 letters, digits, `-` or `_`.
+
+## The catalogue
+
+`kaos connectors catalog` lists 20 ready-made connectors. `kaos connectors add NAME` adds one and asks at most one question.
+
+| Name | What it is | Runs | Notes |
+|---|---|---|---|
+| `filesystem` | Read and write files in another folder you choose | `npx` | asks for the folder |
+| `fetch` | Fetch a web page and read it as text | `uvx` | |
+| `context7` | Documentation for open-source libraries | remote | |
+| `deepwiki` | Questions about public GitHub repositories | remote | |
+| `playwright` | A real browser: open pages, click, type, screenshots | `npx` | |
+| `chrome-devtools` | Inspect a page in Chrome | `npx` | |
+| `github` | Issues, pull requests, code search, Actions | remote | asks for a personal access token, or reads `$GITHUB_TOKEN` each time |
+| `linear` | Issues, projects and cycles | remote | browser sign-in |
+| `notion` | Pages and databases | remote | browser sign-in |
+| `sentry` | Errors, traces and releases | remote | browser sign-in |
+| `atlassian` | Jira and Confluence | remote | browser sign-in |
+| `figma` | Designs and components | remote | browser sign-in |
+| `supabase` | Databases, tables and logs | remote | browser sign-in |
+| `vercel` | Projects, deployments and logs | remote | browser sign-in |
+| `stripe` | Customers, payments and documentation | remote | browser sign-in |
+| `huggingface` | Models, datasets, papers and Spaces | remote | |
+| `cloudflare-docs` | The Cloudflare developer documentation | remote | |
+| `git` | History, diffs and branches of a repository | `uvx` | |
+| `memory` | A small local store the agent can save facts to | `npx` | |
+| `time` | Current time and conversions | `uvx` | |
+
+A local entry needs its program on your PATH: Node.js for `npx`, uv for `uvx`. The catalogue says when one is missing. KAOS does not install it.
+
+Answers can be given on the command line: `kaos connectors add filesystem --set folder=~/notes`.
+
+## Import from Claude Code, Claude Desktop or Cursor
+
+```bash
+kaos connectors import         # shows each one and asks
+kaos connectors import --all   # adds every one found without asking
 ```
 
-**Claude Code calls:** `agent_diff`
-```json
-{"agent_id": "01HXY...", "from_checkpoint": "01HABC...", "to_checkpoint": "01HDEF..."}
+KAOS reads these files, and only the top-level `mcpServers` block of each:
+
+| App | File |
+|---|---|
+| Claude Code | `~/.claude.json` |
+| Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `%APPDATA%\Claude\claude_desktop_config.json` (Windows), `~/.config/Claude/claude_desktop_config.json` (Linux) |
+| Cursor | `~/.cursor/mcp.json` |
+
+Nothing else in those files is read. A connector you already have by that name is skipped. An imported connector becomes one of yours, in `KAOS_HOME/connectors.json`. A sign-in made in the other app is not brought over; sign in again with `kaos connectors login NAME`.
+
+## Project connectors need your approval
+
+A repository can ship a `.mcp.json`, so a project connector does nothing until a person approves that exact definition on this machine.
+
+```bash
+kaos connectors approve NAME            # shows what will run and asks
+kaos connectors approve NAME --revoke   # stop allowing it
 ```
 
-**Claude Code responds:** "Rolled back to the pre-refactor state. Here's what was undone: 3 files modified, 1 file added (now removed)."
+- The approval is the SHA-256 of the definition: the command, its arguments and `env`, or the URL and its headers. If the file changes any of them, the approval no longer matches and the connector is back to "needs approval".
+- The approval is saved in your `KAOS_HOME/connectors.json`, under the project's folder. It does not travel with the repository.
+- An unapproved connector is not started, cannot be tested and cannot be signed in to.
+- Only a person approves, from the CLI or the app. No agent tool and no MCP tool does it.
 
----
+## Secrets
 
-### Flow 6: Monitor and debug
+- A value in `env` or `headers` can be written as `${NAME}`. It is read from your environment each time the connector connects. If the variable is not set, that connector is reported and skipped.
+- A token you typed in is stored in `KAOS_HOME/connectors.json`, which is readable only by you.
+- The CLI, the app and the `harness_connectors` MCP tool show `Connector.public()`: the names of `env` and header keys, never a value.
 
-**User:** "Show me which agents are running and how many tokens they've used."
+## Sign-in to a remote connector
 
-**Claude Code calls:** `agent_status`
-```json
-{"status_filter": "running"}
+Some remote connectors use OAuth. The sign-in is started only by a person:
+
+```bash
+kaos connectors login NAME
+kaos connectors logout NAME
 ```
 
-**Claude Code calls:** `agent_query`
-```json
-{"sql": "SELECT a.name, SUM(tc.token_count) as tokens, COUNT(tc.call_id) as calls FROM agents a LEFT JOIN tool_calls tc ON a.agent_id = tc.agent_id WHERE a.status = 'running' GROUP BY a.agent_id"}
-```
+- `login` opens your browser and listens on `127.0.0.1` for the result. It gives up after five minutes. It works only for a remote connector that is approved.
+- After `kaos connectors add`, if the connector answers "needs sign-in" and you are at a terminal, KAOS offers to do it then.
+- The saved sign-in is kept in `KAOS_HOME/connector_auth/<name>.json`, readable only by you. It is tied to the URL it was made for. If the connector later points somewhere else, the sign-in is not used.
+- A conversation may use a saved sign-in and refresh it. It never opens a browser. When a sign-in is needed, the connector is reported as "needs sign-in" and the conversation goes on without it.
+- A saved sign-in is never shown: `public()` only says `signed_in: true` or `false`.
+- A saved sign-in is never passed to another agent. A vendor agent over ACP gets the connector's definition and signs in by itself.
+- `logout` deletes the saved sign-in. `remove` does too.
 
-**Claude Code presents a summary table of running agents with their token consumption.**
+These sign-ins are for MCP servers only. The rule that KAOS never reads, stores or brokers a subscription credential is separate and still holds.
 
----
+## In a conversation
 
-### Flow 7: Pause and resume an agent
+- **Start.** Connectors start beside the conversation. Starting them holds up your first message for at most 1 second, and the first model call waits at most 3 seconds more. A connector that is still starting joins when it is ready. One connector has 20 seconds to answer.
+- **Failure.** A connector that fails to start is reported with a reason and a hint, and skipped. It never stops a conversation from starting.
+- **Tools.** Each tool appears to the agent as `mcp__<connector>__<tool>`. A tool call has 120 seconds. Output longer than 20,000 characters is cut.
+- **Resources.** A connector that has resources gets two more tools, `mcp__<connector>__list_resources` and `mcp__<connector>__read_resource`.
+- **Prompts.** A prompt that a connector offers becomes a command you can type: `/<connector>:<prompt>`.
+- **Permissions.** A connector tool goes through the same permission check as any other tool. In `ask` mode you are asked, and "always" saves the rule `connector:<name>`, which covers that one connector in this project. `readonly` and `plan` modes refuse connector tools. A deny rule wins in every mode.
+- **Status.** `/connectors` in a conversation shows what it is connected to.
+- **Trust.** What a connector returns is untrusted text, like anything an agent writes.
+- **Vendor agents.** An agent that runs over ACP is handed the list of active connectors (with `${NAME}` filled in) and connects by itself. KAOS only knows what it handed over.
 
-**User:** "Pause the refactorer agent, I want to review what it's done so far."
+## Who gets connectors
 
-**Claude Code calls:** `agent_pause`
-```json
-{"agent_id": "01HXY..."}
-```
+A `Session` gets connectors only when its caller passes them. The callers that do are the ones a person starts: `kaos chat` (both clients) and the app. They pass the connectors that are on and approved for the project.
 
-**User:** "OK, looks good. Resume it."
+These get none:
 
-**Claude Code calls:** `agent_resume`
-```json
-{"agent_id": "01HXY..."}
-```
+- benchmark arms,
+- background credit replays,
+- consensus sessions,
+- team workers and reviewers,
+- sub-agents started with the `task` tool.
 
----
+## Commands
 
-### Flow 8: Run a Meta-Harness search
+All take `--cwd PATH` on the group (`kaos connectors --cwd PATH ls`) to name the project folder whose `.mcp.json` is read. Default: the current folder.
 
-**User:** "Use Meta-Harness to optimize my text classification harness."
+| Command | What it does |
+|---|---|
+| `kaos connectors` or `kaos connectors ls` | List connectors: state (on, off, needs approval, signed in), where each comes from, what it runs, names of secrets. |
+| `kaos connectors catalog` | The ready-made connectors. |
+| `kaos connectors add NAME` | Add one from the catalogue. `--set KEY=VALUE` answers its question. |
+| `kaos connectors add NAME -- COMMAND ARGS` | Add a command. `-e KEY=VALUE` sets an environment variable. |
+| `kaos connectors add NAME --url URL` | Add a remote server. `-H KEY=VALUE` sets a header. |
+| `kaos connectors import` | Bring over connectors from Claude Code, Claude Desktop or Cursor. `--all` skips the questions. |
+| `kaos connectors approve NAME` | Allow a project connector as it is defined now. `--revoke` stops allowing it. |
+| `kaos connectors login NAME` | Sign in to a remote connector with your browser. |
+| `kaos connectors logout NAME` | Forget the saved sign-in. |
+| `kaos connectors test NAME` | Connect once and list the tools and prompts it offers. |
+| `kaos connectors on NAME` / `off NAME` | Turn a connector on or off for new conversations without removing it. |
+| `kaos connectors remove NAME` | Remove one of yours, with its saved sign-in. A project connector is defined in `.mcp.json`; turn it off instead. |
 
-**Claude Code calls:** `mh_search`
-```json
-{"benchmark": "text_classify", "max_iterations": 10, "candidates_per_iteration": 2}
-```
-
-**Claude Code receives the Pareto frontier and presents:**
-"Meta-Harness evaluated 23 harnesses over 10 iterations. Best accuracy: 87% (harness 01HXY1F...). Best cost efficiency: 45 tokens/prediction (harness 01HXY1G...)."
-
-**User:** "Show me the full frontier."
-
-**Claude Code calls:** `mh_frontier`
-```json
-{"search_agent_id": "01HXY..."}
-```
-
----
-
-### Flow 9: Resume an interrupted Meta-Harness search
-
-**User:** "My Meta-Harness search crashed at iteration 4. Can you resume it?"
-
-**Claude Code calls:** `mh_resume`
-```json
-{"search_agent_id": "01HXY..."}
-```
-
-**Claude Code receives the result and responds:**
-"Resumed the search from iteration 4. It completed 10 total iterations and evaluated 23 harnesses. Best accuracy: 87% (harness 01HXY1F...). The full frontier has 4 Pareto-optimal harnesses."
+`add` tries the connector after adding it; `--no-test` skips that.

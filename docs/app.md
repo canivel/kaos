@@ -1,0 +1,140 @@
+# The KAOS app
+
+KAOS is a desktop app for coding with the AI agent you already have. You
+choose a folder, describe the task and send. The agent works in a sandbox,
+everything it does is recorded and can be undone, and what it learns about
+your project is shown to you as short rules you can overrule.
+
+The same thing runs in a terminal (`kaos chat`) and inside an editor
+(`kaos acp`). This page covers the app and the terminal client. Every setting
+and rule is in [harness.md](harness.md); every command is in
+[cli-reference.md](cli-reference.md).
+
+## Install
+
+**Download.** One file per system, with Python and every dependency inside:
+
+| System | File | Then |
+| --- | --- | --- |
+| macOS, Apple silicon | `KAOS-macos-arm64.dmg` | open it, drag KAOS to Applications, open KAOS |
+| macOS, Intel | `KAOS-macos-x86_64.dmg` | the same |
+| Windows | `KAOS-Setup.exe` | run it; it installs for your user and adds `kaos` to PATH |
+| Linux | `kaos-linux-x86_64` | `chmod +x` it, then `./kaos-linux-x86_64 app` |
+
+They are attached to each
+[GitHub release](https://github.com/canivel/kaos/releases/latest). The
+installers are not code-signed yet: macOS asks you to open the app once with
+right-click, Open, and Windows SmartScreen warns. On Linux the app opens in
+your browser. The Windows build is written and unit-tested and has not been
+run on a real Windows machine yet ([details](harness.md#windows)).
+
+**Or with Python:**
+
+```bash
+pip install 'kaos-harness[desktop]'
+kaos doctor fix      # checks this computer and installs what is missing, after asking
+kaos app
+```
+
+## What you need
+
+KAOS brings no model of its own. It needs two things on the computer:
+
+- **Git.**
+- **An agent to think with**, signed in by you: Claude Code, Codex CLI or
+  Gemini CLI, or an API key. KAOS never reads or stores the sign-in.
+
+While either is missing, the home screen shows a "Before you start" card with
+an Install button per item. `kaos doctor fix` does the same in a terminal and
+asks before each install.
+
+## First run
+
+Four steps, about a minute:
+
+1. **Choose your agent.** The ones found on this computer can be selected. The
+   KAOS agent is the default: KAOS's own loop and tools on a model you choose.
+2. **Choose how KAOS works.** The models in the order you want them (KAOS
+   moves to the next when one hits its limit), a second agent for review if
+   you want one, the learning mode and the permission mode.
+3. **Read how learning works** and choose how many lessons a conversation may
+   add.
+4. **Start.**
+
+Everything here can be changed later in Settings.
+
+## A conversation
+
+- **Home** is one box: choose a folder, describe the task, send.
+- **Replies** appear as they are written. Each tool call is one row with its
+  output.
+- **Permission requests** are cards: Allow, Always, or Deny. "Always" saves a
+  rule for that command in this project. A deny rule wins in every mode.
+- **Stop** with `esc` or the stop button. Typing while the agent works queues
+  your message for the next turn.
+- **Changes** (right panel) lists changed files with the diff, runs the
+  tests, and undoes the last turn.
+- **Learning** (right panel) shows the rules in use for this project, the
+  pass rate with and without memory, and a feed of everything the learning
+  loop did and why. Each item can be overruled.
+- **Slash commands** work in the composer: `/plan` then `/go`, `/undo`,
+  `/diff`, `/model`, `/budget`, `/commit`, `/pr`, `/lessons`, `/team` and the
+  rest. `/help` lists them.
+
+There is no "end conversation" button. A conversation is wrapped up when it
+has been idle for three minutes, when you start another in the same project,
+or when you close the app. That is when it is scored and the agent reflects.
+
+## Which build am I running?
+
+The foot of the sidebar shows the version, the commit it was built from and
+that commit's date, for example `KAOS 3.0.0 · bbd7b87 · 2026-12-11`. The
+terminal client shows it on its top line and `kaos --version` prints it. A
+copy run from a checkout adds "+ local changes" when files were edited.
+
+## The terminal client
+
+```bash
+cd your-repo
+kaos chat                 # asks before edits and commands
+kaos chat --plan          # look and propose first; /go builds it
+kaos chat -p "fix the failing test" --verify "pytest -q"    # no window; exit code is the outcome
+kaos chat --continue      # the most recent conversation in this folder
+```
+
+A full-screen client: the transcript with one line per tool call, permission
+questions inline with the diff, `/` for commands, `@` to attach a file,
+`shift+tab` to change the permission mode, `esc` to stop, `ctrl+b` for the
+panel with memory, changed files and pending lessons.
+
+## Costs and limits
+
+- **Usage** is recorded per conversation: tokens in and out and the model that
+  answered. A model used through a sign-in counts against your plan, so KAOS
+  shows tokens and calls and never a made-up bill.
+- **A budget** is a ceiling you set (`/budget 2m`, `--budget '$5'`, Settings).
+  KAOS stops between model calls when it is reached. Only you can raise it.
+- **Cheaper calls on Claude Code.** Add `reuse_session: true` to a
+  `claude_code` model in `kaos.yaml` and KAOS keeps one conversation open with
+  the model, so the earlier part is read from the service's cache. It is off
+  by default until a full comparison has measured it.
+
+## Where things are kept
+
+| What | Where |
+| --- | --- |
+| Conversations, the journal, memory | `~/.kaos/kaos.db`, one SQLite file |
+| Your order of models, permission rules, hooks | `~/.kaos/` |
+| A team's shared memory | the team's own private repository |
+
+The app talks to a server on your own machine only. It binds to loopback and
+every call needs a token made for that launch.
+
+## Teams
+
+A team is a private repository with members and projects. Lessons a
+conversation learned are shared into it as add-only files, so git cannot
+conflict, and each member's app imports them. See
+[harness.md](harness.md#your-team-shared-memory-no-collisions). Whether team
+memory improves results has not been measured; the test is registered and not
+yet run.

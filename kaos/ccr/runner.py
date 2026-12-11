@@ -14,7 +14,7 @@ import json
 import logging
 import os
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, TYPE_CHECKING
 
 from kaos.ccr.prompts import build_system_prompt
@@ -108,6 +108,7 @@ class ClaudeCodeRunner:
         self.timeout_seconds = timeout_seconds
         self.max_parallel_agents = max_parallel_agents
         self.max_tool_iterations = max_tool_iterations
+        self.pause_poll_seconds = 1.0  # how often a paused agent checks back
         self._active_agents: dict[str, asyncio.Task] = {}
         self._semaphore = asyncio.Semaphore(max_parallel_agents)
 
@@ -115,11 +116,17 @@ class ClaudeCodeRunner:
         """Register a custom tool available to all agents."""
         self.tools.register(tool)
 
-    async def run_agent(self, agent_id: str, task: str) -> str:
+    async def run_agent(self, agent_id: str, task: str | None,
+                        resume: bool = False) -> str:
         """
         Main agent loop — plan, act, observe, repeat.
 
         Returns the agent's final output.
+
+        ``resume=True`` continues an interrupted run: the conversation and
+        step counter saved after the last completed step are loaded instead
+        of starting over (``task`` may then be None). A step that was cut off
+        midway is redone from its beginning.
         """
         # Validate that at least one provider is configured
         clients = getattr(self.router, "clients", None)
@@ -133,6 +140,12 @@ class ClaudeCodeRunner:
 
         agent_info = self.afs.status(agent_id)
         config = agent_info["config"]
+        if task is None:
+            task = self.afs.get_state_or(agent_id, "task")
+        if not task:
+            raise ValueError(
+                f"Agent {agent_id} has no task: pass one, or resume an agent "
+                "that was started with a task")
 
         # Set agent to running
         self.afs.set_status(agent_id, "running", pid=os.getpid())
@@ -153,37 +166,64 @@ class ClaudeCodeRunner:
             if _bench_inj:
                 system_prompt += _bench_inj
 
-        # Initialize conversation in state
-        conversation = [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": task},
-        ]
-        self.afs.set_state(agent_id, "conversation", conversation)
-        self.afs.set_state(agent_id, "iteration", 0)
-        self.afs.set_state(agent_id, "task", task)
+        saved = self.afs.get_state_or(agent_id, "conversation") if resume else None
+        if saved:
+            conversation = saved
+            first_iteration = int(self.afs.get_state_or(agent_id, "iteration", 0) or 0)
+            # a run that stopped at the step limit gets a fresh allowance
+            if first_iteration >= self.max_iterations:
+                first_iteration = 0
+            self.afs.events.log(agent_id, "agent_resume_run",
+                                {"from_iteration": first_iteration})
+            self.afs.conn.commit()
+        else:
+            # Initialize conversation in state
+            first_iteration = 0
+            conversation = [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": task},
+            ]
+            self.afs.set_state(agent_id, "conversation", conversation)
+            self.afs.set_state(agent_id, "iteration", 0)
+            self.afs.set_state(agent_id, "task", task)
 
         start_time = time.time()
+        paused_seconds = 0.0  # time spent paused does not count as running
         usage_tracker = UsageTracker()
 
         try:
-            for iteration in range(self.max_iterations):
-                # Check timeout
-                elapsed = time.time() - start_time
+            ledger = self._ledger(agent_id)
+            for iteration in range(first_iteration, self.max_iterations):
+                # Wait here while paused. A pause is not a step: it used to
+                # `continue` the loop, spending one of max_iterations per
+                # second, so an agent paused for ~100s failed with "Max
+                # iterations reached" without doing anything.
+                current_status = self.afs.status(agent_id)["status"]
+                if current_status == "paused":
+                    logger.info("Agent %s is paused, waiting...", agent_id)
+                    pause_started = time.time()
+                    while current_status == "paused":
+                        await asyncio.sleep(self.pause_poll_seconds)
+                        current_status = self.afs.status(agent_id)["status"]
+                    paused_seconds += time.time() - pause_started
+                    logger.info("Agent %s resumed (%s)", agent_id, current_status)
+
+                # Check timeout (running time only)
+                elapsed = time.time() - start_time - paused_seconds
                 if elapsed > self.timeout_seconds:
                     self.afs.fail(agent_id, error="Execution timeout")
                     raise TimeoutError(
                         f"Agent {agent_id} timed out after {elapsed:.0f}s"
                     )
 
-                # Check if paused
-                current_status = self.afs.status(agent_id)["status"]
-                if current_status == "paused":
-                    logger.info("Agent %s is paused, waiting...", agent_id)
-                    await asyncio.sleep(1)
-                    continue
                 if current_status == "killed":
                     logger.info("Agent %s was killed", agent_id)
                     return "Agent was killed"
+
+                # A ceiling a person set: stop before the call, never mid tool call.
+                halt = ledger.gate()
+                if halt:
+                    return self._budget_stop(agent_id, halt, usage_tracker)
 
                 # Route to appropriate model via GEPA
                 response = await self.router.route(
@@ -195,6 +235,7 @@ class ClaudeCodeRunner:
 
                 # Track usage per turn
                 usage_tracker.record(response.usage)
+                ledger.record(agent_id, response)
 
                 # Process assistant message
                 if response.content:
@@ -308,6 +349,27 @@ class ClaudeCodeRunner:
             if self.bench_hooks is not None:
                 self.bench_hooks.on_task_end(agent_id, succeeded=False)
             raise
+
+    def _ledger(self, agent_id: str):
+        """The agent's account (kaos.harness.budget): every model call is
+        journaled per agent; a ``budget`` in the agent's config is its ceiling,
+        and a child draws from its top-level parent's."""
+        from kaos.harness import budget
+
+        def say(level: str, text: str) -> None:
+            logger.warning("Agent %s budget: %s", agent_id, text)
+            self.afs.events.log(agent_id, "budget_" + level, {"text": text})
+            self.afs.conn.commit()
+        return budget.for_agent(self.afs, agent_id, self.router, say)
+
+    def _budget_stop(self, agent_id: str, note: str, usage_tracker: UsageTracker) -> str:
+        """The budget is used: end the run where it can be resumed from."""
+        self.afs.events.log(agent_id, "budget_stop", {"text": note})
+        self.afs.set_state(agent_id, "usage", usage_tracker.to_dict())
+        self.afs.fail(agent_id, error=note)
+        if self.bench_hooks is not None:
+            self.bench_hooks.on_task_end(agent_id, succeeded=False)
+        return note
 
     async def run_parallel(self, tasks: list[dict]) -> list[str]:
         """

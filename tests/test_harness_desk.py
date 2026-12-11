@@ -1,0 +1,638 @@
+"""KAOS Desk: the desktop app's backend, driven over HTTP with a scripted agent."""
+from pathlib import Path
+import json
+import os
+import subprocess
+import sys
+import time
+
+import pytest
+
+pytest.importorskip("starlette")
+pytest.importorskip("httpx")
+from starlette.testclient import TestClient  # noqa: E402
+
+from kaos import Kaos  # noqa: E402
+from kaos.harness.acp import AgentSpec  # noqa: E402
+from kaos.harness.bank import MemoryBank  # noqa: E402
+from kaos.harness.session import ACPBackend  # noqa: E402
+from kaos.ui.desk import Desk, create_app  # noqa: E402
+
+FAKE = os.path.join(os.path.dirname(__file__), "fake_acp_agent.py")
+PASS = f"{sys.executable} -c pass"
+REFLECTION = {"lessons": [{"text": "Run make gen before the tests", "evidence": "x"}],
+              "state": [], "history": []}
+
+
+@pytest.fixture(autouse=True)
+def _kaos_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path / "kaos-home"))
+    # whatever is installed on the machine running the tests must not matter
+    monkeypatch.setattr("kaos.harness.models._claude_cli", lambda: None)
+    monkeypatch.setattr("kaos.harness.models._codex_ready", lambda: False)
+    monkeypatch.setattr("kaos.harness.models._gemini_ready", lambda: False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr("kaos.harness.connector_catalog._sources", lambda: [])
+
+
+@pytest.fixture
+def repo(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "a.txt").write_text("one\n")
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    subprocess.run("git add -A && git -c user.name=t -c user.email=t@t commit -qm init",
+                   shell=True, cwd=root, check=True)
+    return root
+
+
+@pytest.fixture
+def desk(tmp_path):
+    afs = Kaos(str(tmp_path / "k.db"))
+    d = Desk(afs, {}, token="tok")
+    env = {"FAKE_ACTIONS": json.dumps([{"write": ["a.txt", "two\n"]}, {"say": "done **now**"}]),
+           "FAKE_REFLECTION": json.dumps(REFLECTION)}
+    d.backend_factory = lambda agent: ACPBackend(AgentSpec(agent, [sys.executable, FAKE], env=env))
+    yield d
+    afs.close()
+
+
+@pytest.fixture
+def client(desk):
+    with TestClient(create_app(desk), headers={"X-Kaos-Token": "tok"}) as c:
+        yield c
+
+
+def wait(client, cid, pred, timeout=20):
+    end = time.time() + timeout
+    while time.time() < end:
+        snap = client.get(f"/api/desk/conversations/{cid}").json()
+        if pred(snap):
+            return snap
+        time.sleep(0.05)
+    raise AssertionError(f"timed out; last events: {[e['type'] for e in snap['events']]}")
+
+
+def idle(snap):
+    return not snap["info"]["busy"] and any(e["type"] == "idle" for e in snap["events"])
+
+
+def test_every_call_needs_the_token_and_a_loopback_host(desk):
+    with TestClient(create_app(desk)) as c:
+        assert c.get("/api/desk/state").status_code == 403
+        assert c.post("/api/desk/conversations", json={"cwd": "/"}).status_code == 403
+        assert c.get("/api/desk/state", headers={"X-Kaos-Token": "nope"}).status_code == 403
+        ok = c.get("/api/desk/state", headers={"X-Kaos-Token": "tok"})
+        build = ok.json()["build"]
+        assert build["stamp"].startswith(build["version"]) and "commit" in build
+        assert ok.status_code == 200
+        assert c.get("/api/desk/state", headers={"X-Kaos-Token": "tok",
+                                                 "Host": "evil.example"}).status_code == 403
+        assert c.get("/desk", headers={"Host": "evil.example"}).status_code == 403
+        page = c.get("/desk")
+        assert page.status_code == 200 and 'content="tok"' in page.text
+        assert "__KAOS_TOKEN__" not in page.text
+        # the page never injects agent text as markup
+        assert "innerHTML" not in page.text.replace("no innerHTML anywhere", "")
+
+
+def test_state_and_preferences(client):
+    s = client.get("/api/desk/state").json()
+    names = {a["name"] for a in s["agents"]}
+    assert {"claude", "codex", "native"} <= names
+    native = s["agents"][0]
+    assert native["name"] == "native" and native["label"] == "KAOS agent"
+    assert native["available"] is False and "ANTHROPIC_API_KEY" in native["missing"]
+    assert s["prefs"]["onboarded"] is False and s["prefs"]["learning"] == "auto"
+    p = client.post("/api/desk/prefs", json={"agent": "claude", "second_agent": "codex",
+                                             "consensus": True, "learning": "bogus",
+                                             "mode": "nope", "onboarded": True}).json()
+    assert p["agent"] == "claude" and p["consensus"] is True and p["onboarded"] is True
+    assert p["learning"] == "auto" and p["mode"] == "ask"         # invalid values ignored
+    assert client.get("/api/desk/state").json()["prefs"]["second_agent"] == "codex"
+
+
+def test_conversation_permission_changes_and_automatic_learning(client, desk, repo):
+    assert client.post("/api/desk/conversations", json={"cwd": str(repo)}).status_code == 400
+    client.post("/api/desk/prefs", json={"agent": "fake"})
+    assert client.post("/api/desk/conversations",
+                       json={"cwd": "/no/such/dir", "text": "x"}).status_code == 400
+
+    info = client.post("/api/desk/conversations",
+                       json={"cwd": str(repo), "text": "change a.txt"}).json()
+    cid = info["id"]
+    assert info["agent"] == "fake" and info["mode"] == "ask"
+
+    # the agent's edit waits for the person
+    snap = wait(client, cid, lambda s: any(e["type"] == "ask" for e in s["events"]))
+    assert (repo / "a.txt").read_text() == "one\n"
+    ask = next(e for e in snap["events"] if e["type"] == "ask")["data"]
+    # sending while the agent works never stops it: a quick command runs beside the
+    # turn, anything else waits for it
+    assert client.post(f"/api/desk/conversations/{cid}/prompt",
+                       json={"text": "/mode"}).status_code == 200
+    assert desk.conversations[cid].busy and not desk.conversations[cid].queue
+    assert client.post(f"/api/desk/conversations/{cid}/prompt",
+                       json={"text": "/undo"}).status_code == 200
+    assert desk.conversations[cid].queue == ["/undo"] and desk.conversations[cid].busy
+    desk.conversations[cid].queue.clear()
+    client.post(f"/api/desk/conversations/{cid}/permission",
+                json={"id": ask["id"], "decision": "allow"})
+    snap = wait(client, cid, idle)
+    types = [e["type"] for e in snap["events"]]
+    assert types[:4] == ["info", "info_note", "note", "user"] and "text" in types
+    assert "New project: repo" in snap["events"][1]["data"]["text"]
+    assert "tool_call" in types
+    assert (repo / "a.txt").read_text() == "two\n"
+    assert "".join(e["data"]["text"] for e in snap["events"]
+                   if e["type"] == "text").startswith("done **now**")
+
+    d = client.get(f"/api/desk/conversations/{cid}/diff").json()
+    assert d["files"] == ["a.txt"] and "+two" in d["diff"]
+
+    v = client.post(f"/api/desk/conversations/{cid}/verify", json={"command": PASS}).json()
+    assert v["passed"] is True
+    assert client.post(f"/api/desk/conversations/{cid}/mode",
+                       json={"mode": "auto"}).json()["mode"] == "auto"
+    assert client.post(f"/api/desk/conversations/{cid}/mode",
+                       json={"mode": "x"}).status_code == 400
+
+    # finishing needs nothing else from the person: the lesson is in use
+    done = client.post(f"/api/desk/conversations/{cid}/finish", json={}).json()
+    assert done["closed"] is True and done["outcome"] == "pass"
+    snap = client.get(f"/api/desk/conversations/{cid}").json()
+    learned = next(e for e in snap["events"] if e["type"] == "learning")["data"]
+    assert [c["text"] for c in learned["cards"]] == ["Run make gen before the tests"]
+    assert learned["cards"][0]["status"] == "active"
+    bank = MemoryBank(desk.afs._get_conn)
+    lesson = bank.lessons(desk.conversations[cid].session.scope)[0]
+    assert lesson["text"] == "Run make gen before the tests" and lesson["uses"] == 0
+
+    recent = client.get("/api/desk/state").json()["recent"]
+    assert recent[0]["id"] == cid and recent[0]["title"] == "change a.txt"
+    assert recent[0]["outcome"] == "pass" and recent[0]["live"] is False
+    assert str(repo) in client.get("/api/desk/state").json()["prefs"]["folders"][0]
+
+    # the Learning tab: what happened, and a person can overrule it
+    L = client.get("/api/desk/learning", params={"cwd": str(repo)}).json()
+    assert [e["text"] for e in L["lessons"]] == ["Run make gen before the tests"]
+    assert L["feed"][0]["what"] == "learned" and L["feed"][0]["by"] == "agent"
+    assert L["verify"] == PASS and L["mode"] == "auto"
+    r = client.post("/api/desk/learning/entry",
+                    json={"entry_id": lesson["entry_id"], "status": "rejected"})
+    assert r.status_code == 200
+    L = client.get("/api/desk/learning", params={"cwd": str(repo)}).json()
+    assert L["lessons"] == [] and L["feed"][0]["what"] == "retired" and L["feed"][0]["by"] == "you"
+    assert client.post("/api/desk/learning/entry",
+                       json={"entry_id": "nope", "status": "active"}).status_code == 404
+
+    # a finished conversation can be continued; the transcript comes back
+    again = client.post("/api/desk/conversations",
+                        json={"resume": cid, "cwd": str(repo)}).json()
+    assert again["id"] == cid and again["closed"] is False
+    snap = client.get(f"/api/desk/conversations/{cid}").json()
+    assert [e["data"]["role"] for e in snap["events"] if e["type"] == "history"] \
+        == ["user", "assistant"]
+
+
+def test_a_new_conversation_settles_the_idle_one_in_the_same_project(client, desk, repo):
+    client.post("/api/desk/prefs", json={"agent": "fake", "mode": "auto"})
+    a = client.post("/api/desk/conversations",
+                    json={"cwd": str(repo), "text": "first"}).json()["id"]
+    wait(client, a, idle)
+    b = client.post("/api/desk/conversations",
+                    json={"cwd": str(repo), "text": "second"}).json()["id"]
+    snap = wait(client, a, lambda s: s["info"]["closed"])
+    assert any(e["type"] == "learning" for e in snap["events"])
+    wait(client, b, idle)
+    assert client.get(f"/api/desk/conversations/{b}").json()["info"]["closed"] is False
+
+
+def test_shutdown_wraps_up_open_conversations(desk, repo):
+    with TestClient(create_app(desk), headers={"X-Kaos-Token": "tok"}) as c:
+        c.post("/api/desk/prefs", json={"agent": "fake", "mode": "auto"})
+        cid = c.post("/api/desk/conversations",
+                     json={"cwd": str(repo), "text": "go"}).json()["id"]
+        wait(c, cid, idle)
+    conv = desk.conversations[cid]
+    assert conv.closed
+    row = desk.afs.conn.execute("SELECT ended_at FROM harness_sessions WHERE session_id = ?",
+                                (cid,)).fetchone()
+    assert row[0] is not None
+    assert MemoryBank(desk.afs._get_conn).lessons(conv.session.scope)
+
+
+def test_budget_is_set_and_suggestions_answered_through_the_app(client, desk, repo):
+    s = client.get("/api/desk/state").json()["budget"]
+    assert s["depth"] == "medium" and s["recommended"] == "medium" and s["proposal"] is None
+    assert len(s["levels"]) == 5
+    b = client.post("/api/desk/budget", json={"depth": "ultra", "tuning": True}).json()
+    assert b["depth"] == "ultra" and b["source"] == "you"
+    assert client.post("/api/desk/budget", json={"depth": "many"}).status_code == 400
+
+    from kaos.harness import autopilot
+    data = autopilot._read_budget()
+    data["proposal"] = {"from": "ultra", "to": "high", "reason": "r", "at": "now",
+                        "evidence": {"judged": 5, "useful": 1, "useful_rate": 0.2}}
+    autopilot._write_budget(data)
+    L = client.get("/api/desk/learning", params={"cwd": str(repo)}).json()
+    assert L["budget"]["proposal"]["to"] == "high" and "judged" in L["evidence"]
+    b = client.post("/api/desk/budget", json={"decision": "approve"}).json()
+    assert b["depth"] == "high" and b["proposal"] is None
+    with TestClient(create_app(desk)) as anon:
+        assert anon.post("/api/desk/budget", json={"depth": "genius"}).status_code == 403
+
+
+def test_kaos_agent_is_first_and_available_when_a_model_is_found(client, desk, monkeypatch):
+    monkeypatch.setattr("kaos.harness.models._claude_cli", lambda: "/usr/bin/claude")
+    agents = client.get("/api/desk/state").json()["agents"]
+    native = agents[0]
+    assert native["name"] == "native" and native["available"] and native["recommended"]
+    assert [m["label"] for m in native["models"] if m["family"] == "claude"] \
+        == ["Sonnet 5.5", "Opus 5.5", "Fable 5.2", "Haiku 5.5"]
+    assert [f["family"] for f in native["custom"]] == ["claude"]
+    assert "Sonnet 5.5" in native["description"]
+    p = client.post("/api/desk/prefs", json={"agent": "native", "model": "claude:opus"}).json()
+    assert p["model"] == "claude:opus"
+    # an alias saved by an earlier version shows as the pinned model it meant
+    assert client.get("/api/desk/state").json()["prefs"]["model"] == "claude:claude-opus-5-5"
+
+
+def test_the_app_settles_how_to_score_a_project_without_asking(client, desk, repo):
+    import subprocess
+
+    from kaos.harness import autopilot
+    (repo / "pytest.ini").write_text("[pytest]\n")
+    subprocess.run("git add -A && git -c user.name=t -c user.email=t@t commit -qm tests",
+                   shell=True, cwd=repo, check=True)
+    client.post("/api/desk/prefs", json={"agent": "fake", "mode": "auto"})
+    cid = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "hi"}).json()["id"]
+    snap = wait(client, cid, idle)
+    assert not any(e["type"] == "verify_ask" for e in snap["events"])
+    notes = [e["data"]["text"] for e in snap["events"] if e["type"] == "note"]
+    assert any("check its work here with `python -m pytest -q`" in n for n in notes)
+    assert snap["info"]["verify"] == "python -m pytest -q"
+    scope = desk.conversations[cid].session.scope
+    assert autopilot.known_verify(desk.afs, scope) == "python -m pytest -q"
+    # a person can still set their own, and the next conversation says nothing
+    url = f"/api/desk/conversations/{cid}/scoring"
+    assert client.post(url, json={"command": PASS}).json()["verify"] == PASS
+    done = client.post(f"/api/desk/conversations/{cid}/finish", json={}).json()
+    assert done["outcome"] == "pass"
+    cid2 = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "x"}).json()["id"]
+    snap = wait(client, cid2, idle)
+    assert not any("check its work" in e["data"].get("text", "") for e in snap["events"]
+                   if e["type"] == "note")
+    assert snap["info"]["verify"] == PASS
+
+
+def test_a_project_without_tests_is_told_once_and_never_asked(client, desk, repo):
+    client.post("/api/desk/prefs", json={"agent": "fake", "mode": "auto"})
+    cid = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "hi"}).json()["id"]
+    snap = wait(client, cid, idle)
+    assert not any(e["type"] == "verify_ask" for e in snap["events"])
+    assert any("No tests found" in e["data"].get("text", "") for e in snap["events"]
+               if e["type"] == "note")
+    client.post(f"/api/desk/conversations/{cid}/finish", json={})
+    cid2 = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "x"}).json()["id"]
+    snap = wait(client, cid2, idle)
+    assert not any("No tests found" in e["data"].get("text", "") for e in snap["events"]
+                   if e["type"] == "note")
+
+
+def test_quitting_with_a_conversation_open_on_screen_does_not_hang(desk, repo):
+    """The page holds an event stream open. The server must not wait on it
+    forever before shutting down (it did: the app hung on quit)."""
+    import threading
+
+    import httpx
+
+    from kaos.desktop import start_server, stop
+    desk.save_prefs({"agent": "fake", "mode": "auto", "learning": "off"})
+    server, thread, url = start_server(desk)
+    base, h = url.rsplit("/desk", 1)[0], {"X-Kaos-Token": "tok"}
+    cid = httpx.post(f"{base}/api/desk/conversations", headers=h,
+                     json={"cwd": str(repo), "text": "hi"}, timeout=20).json()["id"]
+    got = threading.Event()
+
+    def watch():                                     # what the open page does
+        try:
+            with httpx.stream("GET", f"{base}/api/desk/conversations/{cid}/stream",
+                              headers=h, timeout=None) as r:
+                for _ in r.iter_lines():
+                    got.set()
+        except httpx.HTTPError:
+            pass
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
+    assert got.wait(10)
+    t0 = time.time()
+    assert stop(desk, server, thread, echo=lambda *_: None, wait=30) is True
+    assert time.time() - t0 < 15
+    assert thread.daemon and desk.conversations[cid].closed
+
+
+def test_connectors_api(client, desk, repo):
+    """The app lists, adds, switches, approves and removes connectors, never
+    returns a secret value, and needs the token."""
+    with TestClient(create_app(desk)) as anon:
+        assert anon.get("/api/desk/connectors").status_code == 403
+    (repo / ".mcp.json").write_text(json.dumps(
+        {"mcpServers": {"proj": {"command": "proj-mcp", "args": ["--ro"]}}}))
+    cwd = str(repo)
+    post = lambda **body: client.post("/api/desk/connectors", json={"cwd": cwd, **body})  # noqa: E731
+
+    r = post(op="add", name="web", transport="http", url="https://example.com/mcp",
+             headers={"Authorization": "Bearer sk-live-1"})
+    assert r.status_code == 200 and "sk-live-1" not in r.text
+    by = {c["name"]: c for c in r.json()["connectors"]}
+    assert by["web"]["active"] and by["web"]["headers"] == ["Authorization"]
+    assert by["proj"]["scope"] == "project" and not by["proj"]["approved"]
+
+    assert post(op="test", name="proj").status_code == 400       # not approved yet
+    by = {c["name"]: c for c in post(op="approve", name="proj").json()["connectors"]}
+    assert by["proj"]["active"]
+    by = {c["name"]: c for c in post(op="disable", name="web").json()["connectors"]}
+    assert not by["web"]["active"]
+    assert post(op="remove", name="proj").status_code == 400     # defined by the project
+    names = [c["name"] for c in post(op="remove", name="web").json()["connectors"]]
+    assert names == ["proj"]
+    assert post(op="add", name="bad name", command="x").status_code == 400
+    assert client.get("/api/desk/connectors", params={"cwd": cwd}).json()["project_file"] == ".mcp.json"
+
+
+def test_connectors_catalog_import_and_sign_out(client, tmp_path, monkeypatch):
+    """Adding from the catalogue is one request; connectors found in other
+    apps can be brought over; a pasted token is never sent back."""
+    other = tmp_path / "other.json"
+    other.write_text(json.dumps({"mcpServers": {"notes": {"command": "notes-mcp"}}}))
+    monkeypatch.setattr("kaos.harness.connector_catalog._sources",
+                        lambda: [("Other App", other)])
+    post = lambda **body: client.post("/api/desk/connectors", json=body)  # noqa: E731
+
+    first = client.get("/api/desk/connectors").json()
+    assert {"github", "linear", "filesystem"} <= {e["id"] for e in first["catalog"]}
+    assert [(c["app"], c["name"]) for c in first["importable"]] == [("Other App", "notes")]
+
+    r = post(op="add_catalog", id="github", values={"token": "ghp_secret"})
+    assert r.status_code == 200 and "ghp_secret" not in r.text
+    data = r.json()
+    assert next(e for e in data["catalog"] if e["id"] == "github")["added"]
+    assert [c["name"] for c in data["connectors"]] == ["github"]
+    assert post(op="add_catalog", id="nope").status_code == 400
+
+    data = post(op="import", names=["notes", "not-there"]).json()
+    assert data["imported"] == ["notes"] and data["importable"] == []
+    assert post(op="login", name="notes").status_code == 400      # runs here: no sign-in
+    assert post(op="logout", name="github").status_code == 200
+
+
+def test_model_order_is_chosen_in_the_app(client, desk, monkeypatch):
+    monkeypatch.setattr("kaos.harness.models._claude_cli", lambda: "/usr/bin/claude")
+    native = client.get("/api/desk/state").json()["agents"][0]
+    assert native["order"] == ["claude:claude-sonnet-5-5"] and native["order_chosen"] is False
+    r = client.post("/api/desk/models",
+                    json={"order": ["claude:claude-haiku-5-5", "claude:claude-opus-5-5"]}).json()
+    assert r["order"] == ["claude:claude-haiku-5-5", "claude:claude-opus-5-5"] and r["chosen"]
+    native = client.get("/api/desk/state").json()["agents"][0]
+    assert native["order"][0] == "claude:claude-haiku-5-5"
+    assert "Haiku 5.5" in native["description"] and "next in your order" in native["description"]
+    assert client.get("/api/desk/state").json()["prefs"]["model"] is None
+    bad = client.post("/api/desk/models", json={"order": ["gemini:nope"]})
+    assert bad.status_code == 400 and "not a model available" in bad.json()["error"]
+
+
+def test_slash_commands_run_in_the_app(client, desk, repo):
+    listed = client.get("/api/desk/commands").json()["commands"]
+    assert {"/swarm", "/plan", "/goal", "/usage", "/permissions"} <= {c["name"] for c in listed}
+    client.post("/api/desk/prefs", json={"agent": "fake", "mode": "auto"})
+    cid = client.post("/api/desk/conversations",
+                      json={"cwd": str(repo), "text": "change a.txt"}).json()["id"]
+    wait(client, cid, idle)
+    before = len(client.get(f"/api/desk/conversations/{cid}").json()["events"])
+    for line in ("/usage", "/permissions allow bash:pytest*", "/mode plan", "/rename Tidy up"):
+        assert client.post(f"/api/desk/conversations/{cid}/prompt",
+                           json={"text": line}).status_code == 200
+        wait(client, cid, lambda s: not s["info"]["busy"])
+    snap = client.get(f"/api/desk/conversations/{cid}").json()
+    notes = [e["data"]["text"] for e in snap["events"][before:] if e["type"] == "note"]
+    assert any("1 turns" in n for n in notes)
+    assert any("Saved for this project: allow bash:pytest*" in n for n in notes)
+    assert snap["info"]["mode"] == "plan" and snap["info"]["turns"] == 1   # no agent turn spent
+    assert "usage_total" in snap["info"] and "todo" in snap["info"]
+    # the mode selector knows plan too
+    assert client.post(f"/api/desk/conversations/{cid}/mode",
+                       json={"mode": "ask"}).json()["mode"] == "ask"
+
+
+# ── the Team panel ──────────────────────────────────────────────────
+
+def test_team_panel_start_share_forget_and_claims(client, desk, repo, tmp_path):
+    from kaos.harness.workspace import scope_key
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Dana"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "d@example.test"],
+                   check=True)
+    sub = repo / "pkg"
+    sub.mkdir()
+    q = {"cwd": str(sub)}                       # a subfolder: the team is the repository's
+
+    t = client.get("/api/desk/team", params=q).json()
+    assert t["team"] is None and t["entries"] == [] and t["in_flight"] == []
+    assert t["not_shared"] == {"count": 0, "entries": []} and t["dir"] == ".kaos/team"
+    # nothing to share into yet: the team's own message, as a 400
+    r = client.post("/api/desk/team/share", json=q)
+    assert r.status_code == 400 and "not a team" in r.json()["error"]
+
+    r = client.post("/api/desk/team/init", json={**q, "name": "payments"})
+    assert r.status_code == 200 and r.json()["team"]["name"] == "payments"
+    assert (repo / ".kaos/team/team.json").is_file()
+
+    bank = MemoryBank(desk.afs._get_conn)
+    scope = scope_key(repo)
+    eid = bank.add(scope, "record", "Run make gen before the tests.", kind="lesson").entry_id
+    bank.add(scope, "record", "password = hunter2hunter2", kind="lesson")
+    t = client.get("/api/desk/team", params=q).json()
+    assert t["team"]["name"] == "payments" and t["claims_on"] is True
+    assert t["summary"]["line"] == "0 lessons and 0 facts from 0 people"
+    assert t["not_shared"]["count"] == 2
+
+    r = client.post("/api/desk/team/share", json=q).json()
+    assert r["shared"] == 1 and len(r["refused"]) == 1 and "password" in r["refused"][0]["why"]
+    t = client.get("/api/desk/team", params=q).json()
+    assert t["summary"]["lessons"] == 1 and t["summary"]["people"] == 1
+    assert t["entries"] == [{"entry_id": eid, "author": "Dana", "kind": "lesson",
+                             "subject": "", "text": "Run make gen before the tests.",
+                             "needs_verification": True, "uncommitted": True}]
+    assert t["not_shared"]["count"] == 1          # the secret stays private
+
+    bad = client.post("/api/desk/team/forget", json={**q, "entry_id": "ZZZZZZ"})
+    assert bad.status_code == 400 and "No single team entry" in bad.json()["error"]
+    r = client.post("/api/desk/team/forget", json={**q, "entry_id": eid, "reason": "wrong"})
+    assert r.status_code == 200 and r.json()["forgot"] == eid
+    assert client.get("/api/desk/team", params=q).json()["entries"] == []
+
+    assert client.post("/api/desk/team/claims", json={"on": False}).json() == {"claims_on": False}
+    assert client.get("/api/desk/team", params=q).json()["claims_on"] is False
+    assert client.post("/api/desk/team/claims", json={"on": True}).json() == {"claims_on": True}
+
+    assert client.get("/api/desk/team").status_code == 400            # no folder
+    assert client.post("/api/desk/team/nope", json=q).status_code == 404
+    notgit = tmp_path / "plain"
+    notgit.mkdir()
+    r = client.post("/api/desk/team/init", json={"cwd": str(notgit)})
+    assert r.status_code == 400 and "git init" in r.json()["error"]
+
+
+def test_team_panel_needs_the_token_and_shows_work_in_flight(desk, repo, tmp_path):
+    from kaos.harness import inflight, shared
+    origin = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+    g = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True,  # noqa: E731
+                                  capture_output=True)
+    g("config", "user.name", "Dana")
+    g("config", "user.email", "d@example.test")
+    shared.init(repo)
+    g("add", "-A")
+    g("commit", "-qm", "team")
+    main = subprocess.run(["git", "-C", str(repo), "symbolic-ref", "--short", "HEAD"],
+                          capture_output=True, text=True).stdout.strip()
+    g("remote", "add", "origin", str(origin))
+    g("push", "-q", "-u", "origin", main)
+    # a teammate's conversation, running now
+    mate = {"name": "Bob <script>", "slug": "bob", "id": "b0b"}
+    assert inflight.publish(repo, shared.load(repo), mate, "s1", "bob/limits", ["a.txt"])
+    with TestClient(create_app(desk)) as c:
+        q = {"cwd": str(repo)}
+        assert c.get("/api/desk/team", params=q).status_code == 403
+        assert c.post("/api/desk/team/init", json=q).status_code == 403
+        assert c.post("/api/desk/team/claims", json={"on": False},
+                      headers={"X-Kaos-Token": "nope"}).status_code == 403
+        t = c.get("/api/desk/team", params=q, headers={"X-Kaos-Token": "tok"}).json()
+        flight = t["in_flight"]
+        assert [(i["who"], i["branch"], i["pushed"], i["files"], i["file_count"])
+                for i in flight] == [("Bob <script>", "bob/limits", False, ["a.txt"], 1)]
+        assert flight[0]["ago"] == "just now"
+        page = c.get("/desk").text
+        assert 'data-tab="team"' in page and 'id="teambtn"' in page
+        assert "innerHTML" not in page.replace("no innerHTML anywhere", "")
+
+
+def test_budget_setting_reaches_new_conversations_and_bad_amounts_are_refused(
+        client, desk, repo):
+    assert client.get("/api/desk/state").json()["prefs"]["budget"] == ""
+    bad = client.post("/api/desk/prefs", json={"budget": "plenty"})
+    assert bad.status_code == 400 and "could not read 'plenty'" in bad.json()["error"]
+    p = client.post("/api/desk/prefs", json={"agent": "fake", "mode": "auto",
+                                             "learning": "off", "budget": "2m"}).json()
+    assert p["budget"] == "2m"
+    cid = client.post("/api/desk/conversations",
+                      json={"cwd": str(repo), "text": "change a.txt"}).json()["id"]
+    snap = wait(client, cid, idle)
+    assert snap["info"]["budget"]["conversation"] == {"tokens": 2_000_000}
+    assert desk.conversations[cid].session.ledger.conversation == {"tokens": 2_000_000}
+    # /budget typed in the composer changes it; the list has a place for usage
+    client.post(f"/api/desk/conversations/{cid}/prompt", json={"text": "/budget 40 calls"})
+    wait(client, cid, lambda s: any(
+        e["type"] == "note" and "40 calls" in str(e["data"].get("text")) for e in s["events"]))
+    assert desk.conversations[cid].session.ledger.conversation == {"calls": 40}
+    assert "usage" in client.get("/api/desk/state").json()["recent"][0]
+    assert client.post("/api/desk/prefs", json={"budget": "off"}).json()["budget"] == ""
+    page = client.get("/desk").text
+    assert "Budget per conversation" in page and "case 'budget'" in page
+
+
+def test_a_list_reaches_the_page_as_a_choice_and_a_number_answers_it(client, desk, repo):
+    client.post("/api/desk/prefs", json={"agent": "fake", "mode": "ask"})
+    cid = client.post("/api/desk/conversations", json={"cwd": str(repo), "text": "/mode"}).json()["id"]
+    snap = wait(client, cid, idle)
+    choice = next(e for e in snap["events"] if e["type"] == "choice")["data"]
+    assert [o["label"].split()[0] for o in choice["options"]] == ["ask", "auto", "readonly", "plan"]
+    assert choice["multi"] is False and "ask" in choice["words"]
+    client.post(f"/api/desk/conversations/{cid}/prompt", json={"text": "3"})
+    wait(client, cid, idle)
+    assert desk.conversations[cid].session.permissions.mode == "readonly"
+    src = (Path(__file__).parent.parent / "kaos/ui/static/desk.html").read_text(encoding="utf-8")
+    assert "drawChoice" in src and "innerHTML" not in src
+
+
+def test_a_message_sent_while_the_agent_works_waits_and_stop_drops_it(client, desk, repo):
+    client.post("/api/desk/prefs", json={"agent": "fake", "mode": "ask"})
+    cid = client.post("/api/desk/conversations",
+                      json={"cwd": str(repo), "text": "change a.txt"}).json()["id"]
+    snap = wait(client, cid, lambda s: any(e["type"] == "ask" for e in s["events"]))
+    conv = desk.conversations[cid]
+    client.post(f"/api/desk/conversations/{cid}/prompt", json={"text": "and then b.txt"})
+    assert conv.queue == ["and then b.txt"] and conv.busy
+    assert any(e["type"] == "queued" for e in conv.events)
+    ask = next(e for e in snap["events"] if e["type"] == "ask")["data"]
+    client.post(f"/api/desk/conversations/{cid}/permission",
+                json={"id": ask["id"], "decision": "allow"})
+    # the first turn ends, the waiting message is sent by itself
+    wait(client, cid, lambda s: [e["type"] for e in s["events"]].count("user") >= 2)
+    assert conv.queue == []
+    users = [e["data"]["text"] for e in conv.events if e["type"] == "user"]
+    assert users == ["change a.txt", "and then b.txt"]
+    # a stop drops what is waiting
+    snap = wait(client, cid, lambda s: [e["type"] for e in s["events"]].count("ask") >= 2
+                or idle(s))
+    if conv.busy:
+        client.post(f"/api/desk/conversations/{cid}/prompt", json={"text": "one more"})
+        assert conv.queue == ["one more"]
+        client.post(f"/api/desk/conversations/{cid}/cancel", json={})
+        wait(client, cid, idle)
+        assert conv.queue == []
+        assert any("dropped" in e["data"].get("text", "") for e in conv.events
+                   if e["type"] == "note")
+
+
+def test_the_plus_menu_finds_files_and_folders_of_the_project(client, repo):
+    (repo / "src" / "api").mkdir(parents=True)
+    (repo / "src" / "api" / "routes.py").write_text("x\n")
+    (repo / "src" / "main.py").write_text("y\n")
+    (repo / ".gitignore").write_text("secret.env\n")
+    (repo / "secret.env").write_text("TOKEN=1\n")
+    get = lambda q: client.get("/api/desk/files", params={"cwd": str(repo), "q": q}).json()["paths"]  # noqa: E731
+    assert get("rout") == [{"path": "src/api/routes.py", "folder": False}]
+    assert [p["path"] for p in get("src")][:2] == ["src/", "src/api/"]
+    assert get("secret") == []                              # ignored files are not offered
+    top = [p["path"] for p in get("")]
+    assert "a.txt" in top and "src/" in top
+    assert client.get("/api/desk/files", params={"cwd": "/no/such", "q": ""}).status_code == 400
+    assert TestClient(client.app).get("/api/desk/files", params={"cwd": str(repo)}).status_code == 403
+    src = (Path(__file__).parent.parent / "kaos/ui/static/desk.html").read_text(encoding="utf-8")
+    assert 'id="plus"' in src and 'id="plus-home"' in src and "innerHTML" not in src
+
+
+def test_team_panel_creates_a_team_adds_the_project_and_invites(client, desk, repo, tmp_path,
+                                                                monkeypatch):
+    import re
+
+    from kaos.harness import teamspace
+    monkeypatch.setattr(teamspace, "_URL", re.compile(r"^/.+\.git$"))
+    monkeypatch.setattr(teamspace, "github_login", lambda: None)
+    monkeypatch.setattr(teamspace, "publish_soon", lambda sp, msg: teamspace.publish(sp, msg))
+    space = tmp_path / "space.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(space)], check=True)
+    post = lambda action, **body: client.post(f"/api/desk/team/{action}", json=body)  # noqa: E731
+    view = lambda: client.get("/api/desk/team", params={"cwd": str(repo)}).json()  # noqa: E731
+    v = view()
+    assert v["team"] is None and v["teams"] == [] and v["project"]["name"] == "repo"
+    assert post("create", name="").status_code == 400
+    made = post("create", name="Payments", url=str(space)).json()
+    assert made["name"] == "Payments"
+    v = view()
+    assert v["team"] is None and v["teams"][0]["linked"] is False       # not this project's yet
+    linked = post("link", cwd=str(repo), team_id=made["team_id"]).json()
+    assert linked["team"] == "Payments" and linked["project"] == "repo"
+    v = view()
+    assert v["in_space"] and v["team"]["team_name"] == "Payments" and v["teams"][0]["linked"]
+    inv = post("invite", team_id=made["team_id"], user="@carol").json()
+    assert inv["member"] == "carol" and inv["join"] == f"kaos team join {space}"
+    assert post("invite", team_id=made["team_id"], user="bad name!").status_code == 400
+    assert [m["github"] for m in view()["teams"][0]["members"]] == [None, "carol"]
+    assert post("remove", team_id=made["team_id"], user="carol").json()["member"] == "carol"
+    assert post("invite", team_id="nope", user="x").status_code == 400
+    assert post("unlink", cwd=str(repo)).json() == {"unlinked": True}
+    assert view()["team"] is None
+    src = (Path(__file__).parent.parent / "kaos/ui/static/desk.html").read_text(encoding="utf-8")
+    assert "async function teamWizard" in src and 'id="teamwiz"' in src and "innerHTML" not in src

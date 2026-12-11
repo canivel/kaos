@@ -130,9 +130,9 @@ class Kaos:
 Files are stored as content-addressable blobs in the `blobs` table (`kaos/blobs.py`). The blob store provides:
 
 - **SHA-256 deduplication**: Identical file content across any number of agents shares a single blob. The content hash is the primary key.
-- **Reference counting**: Each blob tracks how many files reference it. When the count reaches zero, the blob is eligible for garbage collection.
+- **Reference counting**: Each blob counts how many times it was stored. The count is informational; garbage collection decides from the actual file rows and checkpoint manifests.
 - **zstd compression**: Blobs are compressed with zstandard at level 3 by default. This is transparent to callers -- `store()` compresses, `retrieve()` decompresses.
-- **Garbage collection**: `gc()` removes blobs with `ref_count <= 0`.
+- **Garbage collection**: `kaos gc` (`Kaos.gc()`) removes blobs that no file version and no checkpoint manifest refers to. It is a dry run unless `--apply` is given, and then VACUUMs the file. Old file versions are history and are only released with `--prune-history`.
 
 ```
 File Write Flow:
@@ -229,46 +229,24 @@ class LogicalIsolation:
 - Works on all platforms (Windows, macOS, Linux).
 - Isolation is enforced at the SQL level: every query includes `WHERE agent_id = ?`.
 
-### Tier 2 -- FUSE + Namespace Isolation (Linux Only)
+### What logical isolation is not
 
-For environments requiring OS-level process isolation, KAOS can mount each agent's VFS as a FUSE filesystem. The `IsolatedAgentProcess` class provides:
+Logical isolation scopes the SDK; it is not an OS sandbox. There is no FUSE
+mount, mount namespace or cgroup tier: earlier versions of this document
+described one, but it was never implemented and the claim has been removed.
 
-1. **FUSE mount**: The agent's virtual filesystem is mounted at `/tmp/kaos/<agent_id>`. The agent process sees a standard filesystem -- it has no knowledge that reads and writes are backed by SQLite.
-2. **Mount namespace**: Each agent runs in its own Linux mount namespace (via `unshare`), preventing cross-agent filesystem access at the kernel level.
-3. **cgroups v2 resource limits**: Optional memory and CPU limits via cgroups:
-   - `memory.max` caps the agent's memory usage.
-   - `cpu.weight` controls CPU scheduling priority.
-
-```
-Tier 2 Isolation Stack:
-
-  +-------------------+
-  | Agent Process      |
-  +-------------------+
-  | Mount Namespace    |  <-- unshare(CLONE_NEWNS)
-  +-------------------+
-  | FUSE Mount         |  <-- /tmp/kaos/<agent_id>
-  +-------------------+
-  | Kaos VFS Engine |
-  +-------------------+
-  | SQLite WAL         |
-  +-------------------+
-  | cgroups v2         |  <-- memory.max, cpu.weight
-  +-------------------+
-```
-
-**Requirements:**
-- Linux only (`platform.system() == "Linux"`).
-- `fusepy` package (`uv pip install kaos[fuse]`).
-- Root or appropriate capabilities for namespace/cgroup operations.
+What confines the *commands* an agent runs is the sandboxed shell in
+`kaos/harness/workspace.py` (`sandbox-exec` on macOS, `bwrap` on Linux), which
+limits writes to the working directory and temp dirs. `shell_exec` uses it
+when the machine has one and says so in its tool description when it does not.
 
 ### Isolation Factory
 
-The `create_isolation()` factory function selects the appropriate isolation tier based on configuration:
+The `create_isolation()` factory function returns the isolation wrapper for an agent:
 
 ```python
 isolation = create_isolation(afs, agent_id, config)
-# Returns LogicalIsolation or IsolatedAgentProcess
+# Returns LogicalIsolation (any other mode raises ValueError)
 ```
 
 ---
@@ -364,7 +342,7 @@ The `ToolRegistry` (`kaos/ccr/tools.py`) manages built-in and custom tools:
 | `fs_mkdir` | Create a directory |
 | `state_get` | Read a KV state value |
 | `state_set` | Write a KV state value |
-| `shell_exec` | Execute a shell command (with timeout) |
+| `shell_exec` | Execute a shell command on the host with a timeout. OS-sandboxed (writes confined to the working directory and temp dirs) when `sandbox-exec` (macOS) or `bwrap` (Linux) works; otherwise a plain shell, and the tool description says so. `KAOS_SHELL_SANDBOX=none` turns the sandbox off, `strict` refuses to run without one. |
 
 Tools with names prefixed by `fs_` or `state_` automatically have `agent_id` injected, ensuring they operate on the correct agent's namespace.
 
@@ -543,7 +521,7 @@ The MCP server (`kaos/mcp/server.py`) is implemented using the `mcp` Python pack
 - **stdio**: For direct process integration (used by Claude Code).
 - **SSE**: For HTTP-based integration via Server-Sent Events (uses Starlette + uvicorn).
 
-The server exposes 58 tools across its categories (Lifecycle, VFS, Checkpoints, Query, Orchestration, Meta-Harness) that map directly to `Kaos`, `ClaudeCodeRunner`, and `MetaHarnessSearch` operations. See [mcp-integration.md](mcp-integration.md) for the complete tool reference.
+The server exposes 68 tools across its categories (Lifecycle, VFS, Checkpoints, Query, Orchestration, Meta-Harness) that map directly to `Kaos`, `ClaudeCodeRunner`, and `MetaHarnessSearch` operations. See [mcp-integration.md](mcp-integration.md) for the complete tool reference.
 
 ### Server Initialization
 

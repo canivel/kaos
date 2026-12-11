@@ -1,7 +1,8 @@
 """MCP Server — exposes KAOS as an MCP server for Claude Code integration.
 
-Provides 58 tools covering:
-- Agent lifecycle: spawn, spawn_only, kill, pause, resume, status
+Tools cover (count: ``mcp_tool_count()``):
+- Agent lifecycle: spawn (blocking or background), result, spawn_only, kill,
+  pause, resume, status
 - Agent VFS: read, write, ls
 - Checkpoints: checkpoint, restore, diff, list_checkpoints
 - Query: SQL read-only queries
@@ -35,16 +36,106 @@ logger = logging.getLogger(__name__)
 # Module-level references set during server initialization
 _afs: Kaos | None = None
 _ccr: ClaudeCodeRunner | None = None
+# Optional access scope: when set, agent/file tools only reach this agent and
+# its descendants (see _enforce_scope). None = every agent, as before.
+_scope_root: str | None = None
+# Runs alive in THIS process: agent_id -> asyncio.Task (background) or None
+# (a blocking agent_spawn call that is still being awaited).
+_live_runs: dict[str, Any] = {}
 
 server = Server("kaos")
 
+SCOPE_ENV = "KAOS_MCP_AGENT_SCOPE"
+# How long one agent_result call may wait. MCP clients give up on a tool call
+# after about a minute, so a wait is capped below that and the caller polls.
+MAX_RESULT_WAIT_SECONDS = 45
 
-def init_server(afs: Kaos, ccr: ClaudeCodeRunner) -> Server:
-    """Initialize the MCP server with Kaos and CCR instances."""
-    global _afs, _ccr
+
+def init_server(afs: Kaos, ccr: ClaudeCodeRunner,
+                agent_scope: str | None = None) -> Server:
+    """Initialize the MCP server with Kaos and CCR instances.
+
+    ``agent_scope`` (or ``$KAOS_MCP_AGENT_SCOPE``): an agent id or name. When
+    given, tools can only read, write and control that agent and the agents
+    it spawns. Unset = no restriction (the default).
+    """
+    global _afs, _ccr, _scope_root
     _afs = afs
     _ccr = ccr
+    _live_runs.clear()
+    scope = agent_scope if agent_scope is not None else os.environ.get(SCOPE_ENV)
+    if scope:
+        try:
+            _scope_root = afs.resolve_agent(scope)
+        except ValueError:
+            raise ValueError(
+                f"MCP agent scope '{scope}' is not an agent in {afs.db_path}. "
+                f"Create it first (kaos spawn {scope}) or unset {SCOPE_ENV}."
+            ) from None
+    else:
+        _scope_root = None
     return server
+
+
+# ── Per-agent access scope ───────────────────────────────────────────
+
+# arguments that name an agent whose files/state the tool will touch
+_AGENT_ID_ARGS = ("agent_id", "search_agent_id", "source_agent_id",
+                  "requesting_agent_id", "resume_agent_id")
+# tools that cannot be confined to one agent's subtree
+_UNSCOPABLE_TOOLS = {
+    "agent_query": "it runs SQL over every agent's data",
+}
+
+
+def _in_scope(agent_id: str) -> bool:
+    """True if ``agent_id`` is the scope root or one of its descendants."""
+    if _scope_root is None:
+        return True
+    assert _afs is not None
+    current: str | None = agent_id
+    for _ in range(256):  # parent chains are short; this only guards a cycle
+        if current is None:
+            return False
+        if current == _scope_root:
+            return True
+        row = _afs.conn.execute(
+            "SELECT parent_id FROM agents WHERE agent_id = ?", (current,)
+        ).fetchone()
+        if row is None:
+            return False
+        current = row[0]
+    return False
+
+
+def _enforce_scope(name: str, args: dict[str, Any]) -> None:
+    """Refuse a call that reaches outside the server's agent scope."""
+    if _scope_root is None:
+        return
+    if name in _UNSCOPABLE_TOOLS or name.startswith(("mh_", "harness_")):
+        why = _UNSCOPABLE_TOOLS.get(
+            name, "it reads sessions and memory outside the scope"
+            if name.startswith("harness_")
+            else "it creates and reads agents outside the scope")
+        raise PermissionError(
+            f"{name} is not available on a scoped KAOS server: {why}. "
+            f"This server is limited to agent {_scope_root} and its children.")
+    for key in _AGENT_ID_ARGS:
+        value = args.get(key)
+        if value and not _in_scope(str(value)):
+            raise PermissionError(
+                f"Agent {value} is outside this server's scope "
+                f"(agent {_scope_root} and its children).")
+
+
+def _scoped_parent(requested: str | None = None) -> str | None:
+    """parent_id for an agent a tool is about to spawn: inside the scope when
+    one is set, otherwise whatever the caller asked for."""
+    if _scope_root is None:
+        return requested
+    if requested and _in_scope(requested):
+        return requested
+    return _scope_root
 
 
 @server.list_tools()
@@ -82,15 +173,44 @@ def _builtin_tool_list() -> list[Tool]:
         # ── Agent Lifecycle ──────────────────────────────────────
         Tool(
             name="agent_spawn",
-            description="Spawn a new agent with an isolated virtual filesystem and run a task",
+            description=(
+                "Spawn a new agent with an isolated virtual filesystem and run a task. "
+                "By default this waits until the agent finishes, which can exceed an MCP "
+                "client's tool timeout: pass background=true to get the agent_id back "
+                "immediately, then call agent_result to follow it. To continue a run that "
+                "was interrupted (server restart, failure), pass resume_agent_id instead "
+                "of name and task."
+            ),
             inputSchema={
                 "type": "object",
                 "properties": {
-                    "name": {"type": "string", "description": "Name for the agent"},
-                    "task": {"type": "string", "description": "Task description for the agent to execute"},
-                    "config": {"type": "object", "description": "Agent configuration (model, temperature, etc.)", "default": {}},
+                    "name": {"type": "string", "description": "Name for the agent (required unless resuming)"},
+                    "task": {"type": "string", "description": "Task description for the agent to execute (required unless resuming)"},
+                    "config": {"type": "object", "description": "Agent configuration (model, temperature, etc.). budget: a ceiling for this agent and the agents it starts, e.g. '2m' (tokens), '$5', '40 calls' or {tokens, usd, calls}; it is fixed at spawn", "default": {}},
+                    "background": {"type": "boolean", "default": False,
+                                   "description": "Return at once with the agent_id; get the outcome with agent_result"},
+                    "resume_agent_id": {"type": "string",
+                                        "description": "Continue this interrupted or failed agent from its last saved step"},
                 },
-                "required": ["name", "task"],
+            },
+        ),
+        Tool(
+            name="agent_result",
+            description=(
+                "Status and result of an agent run started with agent_spawn. Returns at "
+                "once, or waits up to wait_seconds (max 45) for the run to finish. "
+                "done=true means it ended; result holds the answer, error the failure. "
+                "interrupted=true means the run stopped without finishing and can be "
+                "continued with agent_spawn(resume_agent_id=...)."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "agent_id": {"type": "string", "description": "The agent_id returned by agent_spawn"},
+                    "wait_seconds": {"type": "number", "default": 0,
+                                     "description": "Wait up to this long for the run to finish (max 45)"},
+                },
+                "required": ["agent_id"],
             },
         ),
         Tool(
@@ -1136,7 +1256,18 @@ def _builtin_tool_list() -> list[Tool]:
                 "required": ["a_id", "b_id"],
             },
         ),
+
+        # ── The coding harness (kaos.harness.mcp_tools) ───────────
+        *_harness_tools(),
     ]
+
+
+def _harness_tools() -> list[Tool]:
+    """Read what the harness knows (lessons, sessions, models, connectors,
+    commands) and propose a lesson, which is always stored as pending."""
+    from kaos.harness.mcp_tools import TOOLS
+    return [Tool(name=t["name"], description=t["description"],
+                 inputSchema=t["input_schema"]) for t in TOOLS]
 
 
 def mcp_tool_count() -> int:
@@ -1158,11 +1289,110 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
     assert _afs is not None, "Server not initialized — call init_server() first"
 
     try:
+        _enforce_scope(name, arguments)
         result = await _dispatch(name, arguments)
         return [TextContent(type="text", text=result)]
     except Exception as e:
         logger.exception("Tool call failed: %s", name)
         return [TextContent(type="text", text=f"Error: {type(e).__name__}: {e}")]
+
+
+def _result_payload(agent_id: str, result: str) -> dict:
+    """An agent's final answer, shortened when large (full text in its VFS)."""
+    assert _afs is not None
+    if len(result) > 4000:
+        # Store full result in VFS for large outputs; return truncated preview
+        _afs.write(agent_id, "/result.txt", result.encode("utf-8", errors="replace"))
+        return {
+            "agent_id": agent_id,
+            "result_preview": result[:3500] + "\n\n... [truncated — full result in agent VFS /result.txt]",
+            "result_size": len(result),
+            "full_result_path": f"Use agent_read(agent_id='{agent_id}', path='/result.txt') for the full output",
+        }
+    return {"agent_id": agent_id, "result": result}
+
+
+def _pid_alive(pid: int | None) -> bool:
+    if not pid:
+        return False
+    try:
+        os.kill(int(pid), 0)
+    except PermissionError:
+        return True
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def _run_state(agent_id: str) -> dict:
+    """Where a run stands. ``live`` is True while some process is working on
+    it: this server (a task we hold) or another live process (its pid)."""
+    assert _afs is not None
+    info = _afs.status(agent_id)   # raises ValueError for an unknown agent
+    task = _live_runs.get(agent_id)
+    here = agent_id in _live_runs and (task is None or not task.done())
+    elsewhere = (not here and info["status"] in ("running", "paused")
+                 and info["pid"] not in (None, os.getpid())
+                 and _pid_alive(info["pid"]))
+    return {"status": info["status"], "name": info["name"], "pid": info["pid"],
+            "live": here or elsewhere, "here": here}
+
+
+async def _agent_result(agent_id: str, wait_seconds: float = 0) -> dict:
+    import asyncio as _asyncio
+    assert _afs is not None
+    wait_seconds = max(0.0, min(wait_seconds, MAX_RESULT_WAIT_SECONDS))
+    state = _run_state(agent_id)
+    if wait_seconds and state["live"]:
+        task = _live_runs.get(agent_id)
+        if task is not None:
+            await _asyncio.wait({task}, timeout=wait_seconds)
+        else:
+            loop = _asyncio.get_running_loop()
+            deadline = loop.time() + wait_seconds
+            while loop.time() < deadline:
+                await _asyncio.sleep(min(0.5, max(deadline - loop.time(), 0.01)))
+                if _afs.status(agent_id)["status"] not in ("running", "paused"):
+                    break
+        state = _run_state(agent_id)
+
+    task = _live_runs.get(agent_id)
+    if task is not None and task.done():
+        _live_runs.pop(agent_id, None)
+    status = state["status"]
+    if status == "initialized" and state["here"]:
+        status = "running"       # started here, about to take its first step
+    out: dict = {
+        "agent_id": agent_id,
+        "name": state["name"],
+        "status": status,
+        "done": status in ("completed", "failed", "killed"),
+        "iteration": _afs.get_state_or(agent_id, "iteration", 0),
+    }
+    if status == "completed":
+        out.update(_result_payload(agent_id, _afs.get_state_or(agent_id, "result", "") or ""))
+        out["usage"] = _afs.get_state_or(agent_id, "usage")
+    elif status == "failed":
+        row = _afs.conn.execute(
+            "SELECT payload FROM events WHERE agent_id = ? AND event_type = 'agent_fail' "
+            "ORDER BY event_id DESC LIMIT 1", (agent_id,)).fetchone()
+        try:
+            out["error"] = (json.loads(row[0]) or {}).get("error") if row else None
+        except (TypeError, ValueError):
+            out["error"] = None
+    resumable = _afs.get_state_or(agent_id, "conversation") is not None
+    if status in ("running", "paused") and not state["live"]:
+        # marked running, but no process is running it: the server or CLI
+        # that owned it went away
+        out["interrupted"] = True
+        out["next"] = (f"agent_spawn(resume_agent_id='{agent_id}', background=true)"
+                       if resumable else "start a new run with agent_spawn")
+    elif status == "failed" and resumable:
+        out["next"] = (f"To retry from the last saved step: "
+                       f"agent_spawn(resume_agent_id='{agent_id}', background=true)")
+    elif not out["done"]:
+        out["next"] = f"agent_result(agent_id='{agent_id}', wait_seconds=30)"
+    return out
 
 
 def _import_benchmarks() -> None:
@@ -1294,21 +1524,66 @@ async def _dispatch(name: str, args: dict[str, Any]) -> str:
     # ── Agent Lifecycle ──────────────────────────────────────
     if name == "agent_spawn":
         assert _ccr is not None, "agent_spawn requires ccr"
-        agent_id = _afs.spawn(name=args["name"], config=args.get("config", {}))
-        result = await _ccr.run_agent(agent_id, args["task"])
-        # Store full result in VFS for large outputs; return truncated preview
-        if len(result) > 4000:
-            _afs.write(agent_id, "/result.txt", result.encode("utf-8", errors="replace"))
+        resume_id = args.get("resume_agent_id")
+        if resume_id:
+            state = _run_state(resume_id)
+            if state["status"] == "completed":
+                raise ValueError(
+                    f"Agent {resume_id} already finished; read it with agent_result.")
+            if state["live"]:
+                raise ValueError(
+                    f"Agent {resume_id} is still running; follow it with agent_result.")
+            if state["status"] == "killed":
+                raise ValueError(
+                    f"Agent {resume_id} was killed and cannot be resumed; "
+                    "start a new run with name and task.")
+            if _afs.get_state_or(resume_id, "conversation") is None:
+                raise ValueError(
+                    f"Agent {resume_id} has no saved run to resume; "
+                    "start one with name and task.")
+            agent_id = resume_id
+            coro = _ccr.run_agent(agent_id, args.get("task"), resume=True)
+        else:
+            if not args.get("name") or not args.get("task"):
+                raise ValueError(
+                    "agent_spawn needs name and task (or resume_agent_id to "
+                    "continue an interrupted run).")
+            if (args.get("config") or {}).get("budget") is not None:
+                from kaos.harness.budget import normalise
+                normalise(args["config"]["budget"])       # refuse one KAOS cannot read
+            agent_id = _afs.spawn(name=args["name"], config=args.get("config", {}),
+                                  parent_id=_scoped_parent())
+            coro = _ccr.run_agent(agent_id, args["task"])
+
+        if args.get("background"):
+            import asyncio as _asyncio
+            task = _asyncio.ensure_future(coro)
+            _live_runs[agent_id] = task
+            # the runner records failures on the agent; retrieving the
+            # exception here only keeps asyncio from logging it as unhandled
+            task.add_done_callback(lambda t: t.cancelled() or t.exception())
+            await _asyncio.sleep(0)   # let the run mark itself as running
             return json.dumps({
                 "agent_id": agent_id,
-                "result_preview": result[:3500] + "\n\n... [truncated — full result in agent VFS /result.txt]",
-                "result_size": len(result),
-                "full_result_path": f"Use agent_read(agent_id='{agent_id}', path='/result.txt') for the full output",
+                "status": "running",
+                "resumed": bool(resume_id),
+                "next": f"agent_result(agent_id='{agent_id}', wait_seconds=30)",
             }, indent=2)
-        return json.dumps({"agent_id": agent_id, "result": result}, indent=2)
+
+        _live_runs[agent_id] = None
+        try:
+            result = await coro
+        finally:
+            _live_runs.pop(agent_id, None)
+        return json.dumps(_result_payload(agent_id, result), indent=2)
+
+    elif name == "agent_result":
+        return json.dumps(await _agent_result(
+            args["agent_id"], float(args.get("wait_seconds") or 0)), indent=2)
 
     elif name == "agent_spawn_only":
-        agent_id = _afs.spawn(name=args["name"], config=args.get("config", {}))
+        agent_id = _afs.spawn(name=args["name"], config=args.get("config", {}),
+                              parent_id=_scoped_parent())
         return json.dumps({"agent_id": agent_id, "status": "initialized"}, indent=2)
 
     elif name == "agent_kill":
@@ -1326,9 +1601,10 @@ async def _dispatch(name: str, args: dict[str, Any]) -> str:
     elif name == "agent_status":
         if args.get("agent_id"):
             return json.dumps(_afs.status(args["agent_id"]), indent=2)
-        return json.dumps(
-            _afs.list_agents(status_filter=args.get("status_filter")), indent=2
-        )
+        agents = _afs.list_agents(status_filter=args.get("status_filter"))
+        if _scope_root is not None:
+            agents = [a for a in agents if _in_scope(a["agent_id"])]
+        return json.dumps(agents, indent=2)
 
     # ── Agent VFS ────────────────────────────────────────────
     elif name == "agent_read":
@@ -1369,7 +1645,11 @@ async def _dispatch(name: str, args: dict[str, Any]) -> str:
 
     # ── Orchestration ────────────────────────────────────────
     elif name == "agent_parallel":
-        results = await _ccr.run_parallel(args["tasks"])
+        tasks = args["tasks"]
+        if _scope_root is not None:
+            tasks = [{**t, "parent_id": _scoped_parent(t.get("parent_id"))}
+                     for t in tasks]
+        results = await _ccr.run_parallel(tasks)
         return json.dumps(
             [{"index": i, "result": r} for i, r in enumerate(results)],
             indent=2,
@@ -1518,7 +1798,6 @@ async def _dispatch(name: str, args: dict[str, Any]) -> str:
         search = MetaHarnessSearch(_afs, _ccr.router, bench, config)
 
         # Step 1: init archive + evaluate seeds
-        import asyncio as _asyncio
         search.search_agent_id = search._init_archive()
         seeds = search._load_seeds()
 
@@ -1769,7 +2048,7 @@ async def _dispatch(name: str, args: dict[str, Any]) -> str:
                 h["source"] = ""
             try:
                 pp = _afs.read(search_agent_id, f"/harnesses/{hid}/per_problem.jsonl").decode()
-                h["per_problem"] = [json.loads(l) for l in pp.strip().split("\n") if l.strip()]
+                h["per_problem"] = [json.loads(ln) for ln in pp.strip().split("\n") if ln.strip()]
             except FileNotFoundError:
                 h["per_problem"] = []
             harness_data.append(h)
@@ -2374,6 +2653,10 @@ async def _dispatch(name: str, args: dict[str, Any]) -> str:
         return _dispatch_experiment_show(args)
     elif name == "experiment_compare":
         return _dispatch_experiment_compare(args)
+
+    elif name.startswith("harness_"):
+        from kaos.harness import mcp_tools
+        return mcp_tools.dispatch(_afs, name, args)
 
     else:
         from kaos.plugins import get_registry

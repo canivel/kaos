@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -297,7 +296,7 @@ def seeded_db(tmp_path):
     a2 = afs.spawn("fraud-agent")
 
     afs.write(a1, "/notes.md", b"# notes")
-    cp = afs.checkpoint(a1, label="after-notes")
+    afs.checkpoint(a1, label="after-notes")
 
     sk = SkillStore(afs.conn)
     sk.save(

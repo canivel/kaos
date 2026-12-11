@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 
 from kaos.dream.signals import DEFAULT_HALF_LIFE_DAYS, now_utc, recency_weight
 

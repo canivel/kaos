@@ -1,0 +1,51 @@
+{
+  "probe": "team-memory-harness",
+  "version": 1,
+  "registered": "2026-12-09",
+  "claim": "For a member who already has their own learned library, adding a teammate's lessons, carried through the team's memory files in a git repository, raises the KAOS harness pass rate on held-out Terminal-Bench tasks without regressing tasks the member's own library already solves.",
+  "datasets": {
+    "held_out": "terminal-bench/terminal-bench@4.1.0",
+    "development": "terminal-bench/terminal-bench-2",
+    "note": "Same datasets and the same exclusion rule as the terminal-bench-harness-learning probe. Lessons come ONLY from the development dataset. A dataset id that does not resolve at run time VOIDs the run."
+  },
+  "agent": "kaos.harness.harbor_agent:KaosAgent",
+  "members": {
+    "split": "the development tasks that produced at least one lesson are sorted by name; even positions (0, 2, ...) are member A's, odd positions are member B's",
+    "A": "the teammate: shares every lesson with kaos.harness.shared.share into a git repository and commits it",
+    "B": "the member under test: clones that repository and imports with kaos.harness.shared.sync; B never ran A's tasks"
+  },
+  "arms": {
+    "B0": {"memory": "off", "description": "bare KAOS harness, learning off"},
+    "PERSONAL": {"memory": "frozen", "library": "b", "description": "member B's own library"},
+    "TEAM": {"memory": "frozen", "library": "b_team", "description": "member B's own library plus member A's lessons as imported from the team files"}
+  },
+  "protocol": {
+    "samples_per_task": 5,
+    "min_valid_samples_per_task": 3,
+    "min_tasks": 30,
+    "same_model_config_all_arms": true,
+    "pass_threshold": 1.0,
+    "library": {
+      "acceptance_rule": "every lesson proposed by reflection on a development trial is accepted as-is; no hand editing; what a trial is handed is capped by MemoryBank.render (6000 chars), for both libraries alike",
+      "min_entries_per_member": 1,
+      "transport": "every lesson of member A must be present, with identical text, in B's bank after import; otherwise the run is VOID",
+      "built_before_first_held_out_trial": true,
+      "identified_by": "sha256 of each rendered library, recorded in every trial of its arm"
+    },
+    "no_retune_and_rerun": true
+  },
+  "gates": {
+    "G0": {"kill": false, "name": "sanity", "rule": "all three arms cover the same task set with >= min_tasks tasks and >= min_valid_samples_per_task valid trials per task; B0 pass rate >= 0.05; every PERSONAL trial carries the registered personal library sha256 and every TEAM trial the registered team library sha256, and the two differ; every B0 trial ran with memory off; the build manifest reports lossless transport"},
+    "G1": {"kill": true, "name": "the team's lessons help", "rule": "mean task pass rate TEAM - PERSONAL >= 0.03 AND the lower bound of the paired task-level bootstrap 95% CI (2000 resamples, seed 20261209) is > 0"},
+    "G2": {"kill": true, "name": "no leakage", "rule": "no lesson in either library is tagged with a task that appears in the held-out task set"},
+    "G3": {"kill": true, "name": "no regression", "rule": "of the tasks PERSONAL passes in a majority of its samples, TEAM passes a majority of samples on >= 90%"}
+  },
+  "constants": {
+    "g1_delta_floor": 0.03,
+    "g3_retention_floor": 0.9,
+    "b0_sanity_floor": 0.05,
+    "bootstrap_n": 2000,
+    "bootstrap_seed": 20261209
+  },
+  "falsification": "Substituting TEAM := PERSONAL (identical labels) must emit REJECT with G1 failed. A harness that cannot kill the feature is inadmissible."
+}

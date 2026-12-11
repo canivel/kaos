@@ -1,0 +1,301 @@
+{
+ "name": "profiles-2026-12-10",
+ "status": "registered before the first trial; this file is not edited afterwards. Results go in profiles-2026-12-10.results.json.",
+ "kind": "development comparison on evolve tasks. Not a benchmark claim and not a binding probe.",
+ "question": "Does the benchmark agent cost less, without passing fewer trials, when it is handed a description of its runtime and decides the rest itself (profile=free), and does the answer differ between Claude Sonnet 5.5 and Claude Opus 5.5?",
+ "why": "Freehand (arXiv 2612.02442v2) reports that with frontier models a harness that decides less scores about 5 points higher and costs about 45% less than the vendors' harnesses, and that with lower-tier models (Claude Sonnet 5.5 among them) the vendors' harnesses score higher. An independent reader of the paper found the cost result well supported, the score result weaker, and no single mechanism isolated. Our agent is already small (six tools, a 385-word prompt), so it is not known whether any of this carries over.",
+ "dataset": "terminal-bench/terminal-bench-2",
+ "agent": {
+  "entry": "kaos.harness.harbor_agent:KaosAgent",
+  "code_at": "the commit that adds this file",
+  "same_in_both_profiles": [
+   "commands start detached, so one that outlives its wait keeps running",
+   "the run is stopped at 98% of the task's time",
+   "automatic compaction at 70% of the context",
+   "memory off",
+   "completion check off, review off",
+   "step limit 500",
+   "the model, its config and the sign-in"
+  ]
+ },
+ "profiles_in_words": {
+  "current": "the agent as it was: a 385-word prompt with nine numbered rules, six tools (bash, read_file, write_file, edit_file, glob, grep) and report_problem, a call that waits at most 300 s and at most a quarter of the time left, a clock on every result with a wrap-up sentence in the last 15% of the time, a note after the same command three times",
+  "free": "a 203-word description of the runtime with no rules, bash as the only tool, a call that waits as long as the model asked (up to the time left), and one line after every result with the call number, the context size, the tokens used and the time used; no other notes"
+ },
+ "free_is_not_freehand": [
+  "the model cannot edit its own context here; compaction is automatic, as in the current profile",
+  "Freehand's sentence asking for efficiency is left out, and the meter shows tokens, not dollars, so that a lower cost is not asked for",
+  "each model call goes through the Claude CLI used as a model, which adds its own several thousand tokens per call in both profiles; the saving from a shorter prompt and fewer tool definitions is small beside it",
+  "four things change together (prompt, tools, waiting, meter); this run cannot say which one matters"
+ ],
+ "models": {
+  "claude-sonnet-5-5": {
+   "models": {
+    "claude-sonnet-5-5": {
+     "provider": "claude_code",
+     "model_id": "claude-sonnet-5-5",
+     "max_context": 200000,
+     "timeout": 900,
+     "idle_timeout": 240
+    }
+   },
+   "router": {
+    "fallback_model": "claude-sonnet-5-5",
+    "max_retries": 2
+   }
+  },
+  "claude-opus-5-5": {
+   "models": {
+    "claude-opus-5-5": {
+     "provider": "claude_code",
+     "model_id": "claude-opus-5-5",
+     "max_context": 200000,
+     "timeout": 900,
+     "idle_timeout": 240
+    }
+   },
+   "router": {
+    "fallback_model": "claude-opus-5-5",
+    "max_retries": 2
+   }
+  },
+  "note": "each model has a config of its own with no other model in it, so a failed call cannot fall back to the other model; tally.py lists the models each trial's journal recorded"
+ },
+ "machine": "macOS on Apple silicon, colima (vz) with Rosetta for x86 images, 8 CPUs, 16 GiB, 2 trials at a time",
+ "concurrency": 2,
+ "arms": {
+  "sonnet-current": [
+   "-m",
+   "claude-sonnet-5-5",
+   "--ak",
+   "profile=current"
+  ],
+  "sonnet-free": [
+   "-m",
+   "claude-sonnet-5-5",
+   "--ak",
+   "profile=free"
+  ],
+  "opus-current": [
+   "-m",
+   "claude-opus-5-5",
+   "--ak",
+   "profile=current"
+  ],
+  "opus-free": [
+   "-m",
+   "claude-opus-5-5",
+   "--ak",
+   "profile=free"
+  ]
+ },
+ "arm_config": {
+  "sonnet-current": "sonnet",
+  "sonnet-free": "sonnet",
+  "opus-current": "opus",
+  "opus-free": "opus"
+ },
+ "rounds": [
+  [
+   "sonnet-current",
+   "opus-free",
+   "sonnet-free",
+   "opus-current"
+  ],
+  [
+   "opus-current",
+   "sonnet-free",
+   "opus-free",
+   "sonnet-current"
+  ]
+ ],
+ "rounds_note": "one trial per task per arm per round. Within each model the profile that runs first in round 1 runs second in round 2, and the two models alternate, so time of day, load and a limit on the sign-in do not line up with a profile.",
+ "trials": "4 arms x 12 tasks x 2 rounds = 96",
+ "tasks": [
+  "compile-compcert",
+  "crack-7z-hash",
+  "mcmc-sampling-stan",
+  "build-pmars",
+  "model-extraction-relu-logits",
+  "query-optimize",
+  "raman-fitting",
+  "mteb-retrieve",
+  "sam-cell-seg",
+  "count-dataset-tokens",
+  "hf-model-inference",
+  "large-scale-text-editing"
+ ],
+ "strata": {
+  "long_commands": [
+   "compile-compcert",
+   "crack-7z-hash",
+   "mcmc-sampling-stan"
+  ],
+  "mixed": [
+   "build-pmars",
+   "model-extraction-relu-logits",
+   "query-optimize",
+   "raman-fitting"
+  ],
+  "floor": [
+   "mteb-retrieve",
+   "sam-cell-seg"
+  ],
+  "ceiling": [
+   "count-dataset-tokens",
+   "hf-model-inference",
+   "large-scale-text-editing"
+  ]
+ },
+ "selection": {
+  "rule": "Written before the draw. All tasks are evolve tasks (split.json). long_commands: evolve tasks whose one sample run (slice A or B) had at least 2 commands outlive their wait, cost at most 5 dollars at list price, with a task time limit of at most 2400 s, and not in ablation-2026-12-10; 3 drawn from that pool. The other three strata come from the 12 tasks of ablation-2026-12-10 by how many of their 8 Sonnet trials passed there: mixed = 2 to 6 (all four taken), floor = 0 (both taken), ceiling = 8 (3 drawn). Draws: rng = random.Random(20261210); rng.sample(sorted(long_pool), 3); rng.sample(sorted(ceiling_pool), 3).",
+  "long_pool": [
+   "caffe-cifar-10",
+   "compile-compcert",
+   "crack-7z-hash",
+   "mailman",
+   "mcmc-sampling-stan"
+  ],
+  "long_pool_left_out": {
+   "fix-ocaml-gc": "time limit 3600 s",
+   "install-windows-3-11": "sample run cost 11.99 dollars",
+   "query-optimize": "in ablation-2026-12-10 (it is in the mixed stratum)"
+  },
+  "ceiling_pool": [
+   "count-dataset-tokens",
+   "db-wal-recovery",
+   "hf-model-inference",
+   "large-scale-text-editing"
+  ],
+  "passes_of_8_in_ablation": {
+   "build-pmars": 3,
+   "count-dataset-tokens": 8,
+   "db-wal-recovery": 8,
+   "gcode-to-text": 1,
+   "hf-model-inference": 8,
+   "large-scale-text-editing": 8,
+   "make-mips-interpreter": 7,
+   "model-extraction-relu-logits": 4,
+   "mteb-retrieve": 0,
+   "query-optimize": 5,
+   "raman-fitting": 5,
+   "sam-cell-seg": 0
+  },
+  "sample_runs_of_the_long_tasks": {
+   "compile-compcert": {
+    "run": "dev5",
+    "passed": true,
+    "seconds": 2119,
+    "usd": 1.94,
+    "commands_cut_off": 4,
+    "limit_s": 2400
+   },
+   "crack-7z-hash": {
+    "run": "dev7",
+    "passed": true,
+    "seconds": 476,
+    "usd": 2.63,
+    "commands_cut_off": 2,
+    "limit_s": 900
+   },
+   "mcmc-sampling-stan": {
+    "run": "dev7",
+    "passed": true,
+    "seconds": 1745,
+    "usd": 3.86,
+    "commands_cut_off": 15,
+    "limit_s": 1800
+   }
+  },
+  "bias_to_keep_in_mind": "The long_commands stratum was chosen because the current profile's wait limit bound there, so it favours the free profile on cost by construction; it is reported by itself as well as in the total. The other nine tasks were chosen on results of the current agent with Sonnet. Nothing here says how a full-benchmark score would move."
+ },
+ "pairs": {
+  "sonnet": {
+   "with": "sonnet-free",
+   "without": "sonnet-current"
+  },
+  "opus": {
+   "with": "opus-free",
+   "without": "opus-current"
+  }
+ },
+ "factors": {
+  "free on sonnet": [
+   [
+    "sonnet-free"
+   ],
+   [
+    "sonnet-current"
+   ]
+  ],
+  "free on opus": [
+   [
+    "opus-free"
+   ],
+   [
+    "opus-current"
+   ]
+  ]
+ },
+ "measures": [
+  "list-price equivalent of each trial, from its journal (primary)",
+  "tokens (whole run)",
+  "passed (verifier reward 1.0)",
+  "seconds",
+  "tool calls",
+  "commands that outlived their wait",
+  "the models each trial's journal recorded"
+ ],
+ "trial_rules": [
+  "Every trial is listed.",
+  "A trial that ended on an error outside the agent's control is void whatever its grade: the environment could not be built, or the model provider failed or refused at any point of the run. Its pair (same model, task and round, the other profile) is left out of every comparison. The agent running out of the task's own time is a failure, not void.",
+  "A cell (one arm in one round) in which 3 or more trials ended on a failed model call is stopped with the run. It is rerun whole, once, after the limit has cleared; the first attempt is kept aside, listed and not counted. The same holds for a cell cut short because the machine slept or the run was stopped.",
+  "A trial whose journal shows a model other than its arm's is void.",
+  "No arm, task, threshold or rule is changed after the first trial."
+ ],
+ "decision_rule": {
+  "per_model_cost": {
+   "cheaper": "the free profile's total list-price cost over the valid pairs is at most 80% of the current profile's, and it is the cheaper trial in at least 17 of 24 pairs (70% of the valid pairs if some are void; 17 of 24 has a one-sided sign-test probability of 0.03 when nothing differs)",
+   "not_cheaper": "the ratio is 0.95 or more",
+   "undecided": "anything between"
+  },
+  "per_model_passes": {
+   "no_sign_of_harm": "the free profile passes at most 2 fewer trials than the current one over the valid pairs",
+   "worse": "4 or more fewer",
+   "undecided": "3 fewer"
+  },
+  "what_changes": {
+   "opus": "cheaper and no sign of harm: profile=free becomes the benchmark agent's default (the switch stays). worse: the default stays and the record says the free profile lost. Anything else: no default changes on this run; a second block of the same size decides, if the person agrees to its cost.",
+   "sonnet": "recorded as the check on the paper's claim about lower-tier models. If the free profile is worse here while it becomes the default on the Opus result, the docs say to run Sonnet-class models with profile=current."
+  },
+  "why_these_numbers": "Two groups of 24 trials with about 8 uncertain trials each differ by about 2 trials by chance, so this run can see harm of 4 trials (about 17 points) and cannot see the 5-point gain or the 7-point loss the paper reports, each about 1 to 2 trials here. Cost is measured on every trial and differs by tens of percent in the paper, so it is what this run can decide."
+ },
+ "predictions": {
+  "written": "2026-12-10, before the first trial, by the person who wrote the free profile and recommended this comparison",
+  "passes_of_24": {
+   "sonnet-current": 15,
+   "sonnet-free": 13,
+   "opus-current": 18,
+   "opus-free": 18
+  },
+  "cost_ratio_free_to_current": {
+   "sonnet": 0.8,
+   "opus": 0.85
+  },
+  "pairs_in_which_free_is_cheaper_of_24": {
+   "sonnet": 15,
+   "opus": 14
+  },
+  "by_stratum": {
+   "long_commands": "cost ratio about 0.65 in both models: one long wait in place of several polls",
+   "mixed, floor, ceiling": "cost ratio about 0.95: the model already used the shell for 864 of 868 tool calls, and the prompt is short in both profiles"
+  },
+  "verdict_i_expect": "undecided on cost for both models (a real saving in the long tasks, little elsewhere, too few pairs cheaper), no sign of harm on Opus, 2 fewer passes on Sonnet",
+  "what_the_paper_implies": {
+   "opus": "20 to 45% cheaper and about 1 more passing trial of 24",
+   "sonnet": "cheaper, and 1 to 2 fewer passing trials of 24"
+  },
+  "what_would_change_my_mind": "A cost ratio of 0.95 or more in both models means the paper's saving does not carry over to a harness that is already small, and the free profile is not worth pursuing here. A loss of 4 or more trials on Sonnet with none on Opus is the paper's reversal showing up in our agent."
+ },
+ "expected_cost": "about 85 dollars at list price (Sonnet about 23, Opus about 62, taking Opus at 2.75 times Sonnet per task as in the paper's Terminal-Bench 4 figures); about 7 to 8 hours"
+}

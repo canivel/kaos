@@ -34,3 +34,7 @@ kaos.yaml
 
 # Claude Code local settings + hook state (never commit)
 .claude/
+.DS_Store
+
+# written while a package is built (packaging/build.py)
+kaos/_build.json

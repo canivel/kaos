@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-import tempfile
 
 import pytest
 
@@ -280,7 +278,7 @@ class TestCheckpoints:
         afs.write(agent_id, "/file.txt", b"content")
         afs.set_state(agent_id, "progress", 50)
 
-        cp_id = afs.checkpoint(agent_id, label="mid-point")
+        afs.checkpoint(agent_id, label="mid-point")
         checkpoints = afs.list_checkpoints(agent_id)
         assert len(checkpoints) == 1
         assert checkpoints[0]["label"] == "mid-point"

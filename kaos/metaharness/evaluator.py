@@ -6,6 +6,12 @@ Each evaluation:
 3. Runs the harness against each problem
 4. Captures full execution traces (the critical ingredient per the paper)
 5. Returns scored results
+
+A candidate is code written by a model, so by default it is loaded and run in
+a child process (``kaos.metaharness.isolated``) with the per-problem timeout
+enforced by killing that process. ``isolation="inprocess"`` restores the old
+behaviour (exec inside the search process, where a hung candidate cannot be
+stopped) for callers that need to pass non-JSON inputs.
 """
 
 from __future__ import annotations
@@ -14,7 +20,6 @@ import asyncio
 import importlib.util
 import json
 import logging
-import sys
 import time
 import traceback
 from typing import Any, TYPE_CHECKING
@@ -38,11 +43,16 @@ class HarnessEvaluator:
         router: GEPARouter,
         benchmark: Benchmark,
         timeout_seconds: int = 300,
+        isolation: str = "subprocess",
     ):
+        if isolation not in ("subprocess", "inprocess"):
+            raise ValueError(
+                f"isolation must be 'subprocess' or 'inprocess', got {isolation!r}")
         self.afs = afs
         self.router = router
         self.benchmark = benchmark
         self.timeout_seconds = timeout_seconds
+        self.isolation = isolation
 
     async def evaluate(
         self,
@@ -75,17 +85,35 @@ class HarnessEvaluator:
         trace = []
         per_problem = []
 
+        proc = None
         try:
-            # Load the harness module dynamically
-            run_fn = self._load_harness(harness)
+            # Load the harness: in a child process by default
+            if self.isolation == "subprocess":
+                from kaos.metaharness.isolated import HarnessProcess
+                proc = HarnessProcess(
+                    harness.source_code, name=harness.harness_id[:12],
+                    llm=self._make_llm_callable() if self.router is not None else None,
+                )
+                await proc.start(timeout=max(float(self.timeout_seconds), 30.0))
+                run_fn = None
+            else:
+                run_fn = self._load_harness(harness)
 
             for problem in problems:
-                problem_start = time.time()
                 try:
-                    output = await asyncio.wait_for(
-                        self._run_single(run_fn, problem, agent_id),
-                        timeout=self.timeout_seconds,  # PER-PROBLEM (docs said so; code divided by n_problems, giving 60/32=1.9s and killing every real llm() call)
-                    )
+                    if proc is not None and not proc.alive:
+                        # the previous problem timed out or crashed the child
+                        await proc.start(timeout=max(float(self.timeout_seconds), 30.0))
+                    problem_start = time.time()
+                    try:
+                        output = await asyncio.wait_for(
+                            self._run_single(run_fn, problem, agent_id, proc),
+                            timeout=self.timeout_seconds,  # PER-PROBLEM (docs said so; code divided by n_problems, giving 60/32=1.9s and killing every real llm() call)
+                        )
+                    except asyncio.TimeoutError:
+                        if proc is not None:
+                            await proc.kill()   # the only way to stop a hung candidate
+                        raise
                     scores = self.benchmark.score(problem, output)
                     is_correct = scores.get("accuracy", scores.get("pass_rate", scores.get("f1_score", 0))) > 0.5
                     per_problem.append({
@@ -131,7 +159,8 @@ class HarnessEvaluator:
                         "type": "problem_error",
                         "problem_id": problem.problem_id,
                         "error": str(e),
-                        "traceback": traceback.format_exc()[-500:],
+                        "traceback": (getattr(e, "traceback", "")
+                                      or traceback.format_exc())[-500:],
                     })
 
             # Aggregate scores
@@ -178,13 +207,19 @@ class HarnessEvaluator:
         except Exception as e:
             duration_ms = int((time.time() - start_time) * 1000)
             self.afs.fail(agent_id, error=str(e))
+            name = type(e).__name__
+            if name == "HarnessLoadError":
+                name = "ValueError"   # what an in-process load failure reports
             return EvaluationResult(
                 harness_id=harness.harness_id,
                 scores={},
                 trace=trace,
                 duration_ms=duration_ms,
-                error=f"{type(e).__name__}: {e}",
+                error=f"{name}: {e}",
             )
+        finally:
+            if proc is not None:
+                await proc.kill()
 
     async def evaluate_parallel(
         self,
@@ -206,10 +241,13 @@ class HarnessEvaluator:
         run_fn: Any,
         problem: Problem,
         agent_id: str,
+        proc: Any = None,
     ) -> dict:
         """Run a harness's run() function on a single problem."""
+        if proc is not None:
+            result = await proc.run(problem.input)
         # Call the harness — may be sync or async
-        if asyncio.iscoroutinefunction(run_fn):
+        elif asyncio.iscoroutinefunction(run_fn):
             result = await run_fn(problem.input)
         else:
             result = await asyncio.get_event_loop().run_in_executor(
@@ -289,7 +327,7 @@ class HarnessEvaluator:
 
             # Run in the current event loop if possible, else create one
             try:
-                loop = _aio.get_running_loop()
+                _aio.get_running_loop()
                 # We're in an async context — run in executor to avoid blocking
                 import concurrent.futures
                 with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:

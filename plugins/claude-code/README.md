@@ -29,7 +29,7 @@ into `.claude/settings.json` + `.mcp.json` in the current project.
 | `PostToolUse` (async) | records the tool call in `tool_calls` + journal; `file_write` / `file_read` events for Edit/Write/Read | background |
 | `Stop` (async) | journals the turn; runs `kaos dream consolidate --apply` at most every 30 min | background |
 | `SessionEnd` (async) | marks the agent completed | background |
-| MCP | the 58-tool KAOS server (`kaos serve`) is registered automatically | — |
+| MCP | the 68-tool KAOS server (`kaos serve`) is registered automatically | — |
 | `/kaos:recall <query>` | skill: search team memory (weighted rank) and record which hits were useful | — |
 
 Where it writes: `./kaos.db` if the project already has one, otherwise

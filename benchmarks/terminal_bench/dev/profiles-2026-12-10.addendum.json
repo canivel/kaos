@@ -1,0 +1,35 @@
+{
+  "name": "profiles-2026-12-10 addendum",
+  "belongs_to": "profiles-2026-12-10.json, registered at 2854950 and not edited",
+  "written": "2026-12-10 17:41 EST, while the run was in progress. Round 1 had finished and two cells of round 2 (opus-current, sonnet-free) had started. When this was written no trial result, grade, tally or cost had been read: only the names of the cell folders and the runner's start lines.",
+  "why": "The person this work is for read the summary of the registration and answered, in their words: 'Cost is importand but performance which is a effect of cost also is more important meaning get it right with the least amount of tokens'. The registration puts cost first and uses passes as a guard. This file adds the reading they asked for: passes first, then how many tokens a solved task costs.",
+  "what_this_file_may_do": "It adds a measure and makes the rule for changing the default tighter. It cannot cause a change of default that the registration would not have made. The registered rule is still reported exactly as registered.",
+  "added_measures": {
+    "tokens_per_solved_task": "per arm, over its valid trials: the tally's whole-run token figure summed over every trial, failed trials included, divided by the number of trials that passed. Tokens spent on a trial that failed are still spent.",
+    "list_cost_per_solved_task": "the same with the list-price figure. An output token is priced several times an input token, so the two can disagree; both are shown."
+  },
+  "reading_per_model": {
+    "first_passes": {
+      "more": "the free profile passes 4 or more trials more than the current one over the valid pairs",
+      "fewer": "4 or more fewer (the registration's 'worse')",
+      "no_difference_this_run_can_show": "anything between; 24 pairs cannot resolve less (the registration's why_these_numbers)"
+    },
+    "then_efficiency": "the ratio free / current of tokens per solved task, and of list cost per solved task. Below 1 means a solved task took less with the free profile."
+  },
+  "what_changes": {
+    "opus": "profile=free becomes the benchmark agent's default only if all three hold: (a) the registered rule says so (cheaper, and no sign of harm); (b) the free profile passes at least as many trials as the current one; (c) its tokens per solved task are lower. If (a) holds and (b) or (c) does not, the default stays, and the results file says the registered rule alone would have changed it and which condition stopped it.",
+    "opus_more_passes_without_cheaper": "if the free profile passes 4 or more trials more but the registered rule does not call it cheaper, nothing changes on this run, as registered. The results file says so plainly and recommends the second block, which needs the person's agreement.",
+    "sonnet": "the same reading is recorded. No default depends on it."
+  },
+  "predictions": {
+    "written": "with this file, before any result was read; they follow from the registered predictions (passes of 24: sonnet 15 current and 13 free, opus 18 and 18; cost ratio 0.80 and 0.85)",
+    "tokens_per_solved_task_ratio_free_over_current": {"sonnet": 0.92, "opus": 0.85},
+    "list_cost_per_solved_task_ratio_free_over_current": {"sonnet": 0.92, "opus": 0.85},
+    "reading_expected": "no difference in passes that this run can show, on either model; a solved task somewhat cheaper with the free profile on Opus and about level on Sonnet; no change of default"
+  },
+  "limits": [
+    "With passes first, this run is a weak instrument: 24 pairs per model show a difference of 4 trials (about 17 points) and nothing smaller.",
+    "By the usual paired calculation (80% power, 5% two-sided, a quarter of the pairs disagreeing) a 5-point difference in passes needs about 800 pairs per model, 10 points about 200, 15 points about 90. That is a run over the whole benchmark, several times, not a second block of this size.",
+    "Tokens per solved task is a ratio with a small count underneath: one trial more or fewer among about 15 moves it by about 7%. Read it with the pass counts beside it, never alone."
+  ]
+}

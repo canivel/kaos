@@ -1,0 +1,56 @@
+name: ci
+
+# Tests and lint on every push and pull request. The same two commands a
+# contributor runs locally:
+#   uv run ruff check kaos tests
+#   uv run python -m pytest tests/ -q
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - run: uv sync --extra dev --extra benchmarks
+      - run: uv run ruff check kaos tests
+
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12"]
+        include:
+          - os: macos-latest
+            python: "3.12"
+          # Windows: written and unit-tested from macOS (tests/test_harness_hostos.py),
+          # not yet proven on a real machine. Test files that need a POSIX system are
+          # skipped with their reason (conftest.py). Until this job has been green
+          # once it reports its result without failing the pipeline.
+          - os: windows-latest
+            python: "3.12"
+            experimental: true
+    continue-on-error: ${{ matrix.experimental == true }}
+    steps:
+      - uses: actions/checkout@v4
+      # never touch a real ~/.kaos (the runner context is not available in a
+      # job's env, which made the whole workflow invalid)
+      - shell: bash
+        run: echo "KAOS_HOME=$RUNNER_TEMP/kaos-home" >> "$GITHUB_ENV"
+      - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --extra dev --extra benchmarks
+      - run: uv run python -m pytest tests/ -q -ra

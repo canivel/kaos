@@ -1,0 +1,20 @@
+{
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Content-Security-Policy", "value": "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" }
+      ]
+    }
+  ],
+  "redirects": [
+    { "source": "/docs", "destination": "https://github.com/canivel/kaos/blob/main/docs/README.md", "permanent": false },
+    { "source": "/github", "destination": "https://github.com/canivel/kaos", "permanent": false },
+    { "source": "/releases", "destination": "https://github.com/canivel/kaos/releases/latest", "permanent": false }
+  ]
+}

@@ -8,7 +8,6 @@ from kaos.core import Kaos
 from kaos.isolation import (
     IsolationConfig,
     LogicalIsolation,
-    IsolatedAgentProcess,
     create_isolation,
 )
 
@@ -87,9 +86,11 @@ class TestIsolationFactory:
 
     def test_create_fuse(self, afs: Kaos):
         agent_id = afs.spawn("factory-test")
-        config = IsolationConfig(mode="fuse")
-        iso = create_isolation(afs, agent_id, config)
-        assert isinstance(iso, IsolatedAgentProcess)
+        # FUSE isolation was documented but never existed; asking for it
+        # must say so instead of returning an object that cannot work
+        for mode in ("fuse", "namespace"):
+            with pytest.raises(ValueError, match="only\s+'logical'"):
+                create_isolation(afs, agent_id, IsolationConfig(mode=mode))
 
     def test_unknown_mode_raises(self, afs: Kaos):
         agent_id = afs.spawn("factory-test")

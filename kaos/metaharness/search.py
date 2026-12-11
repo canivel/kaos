@@ -17,14 +17,12 @@ import asyncio
 import json
 import logging
 import time
-from dataclasses import asdict
 from typing import TYPE_CHECKING
 
 from kaos.metaharness.evaluator import HarnessEvaluator
 from kaos.metaharness.harness import HarnessCandidate, EvaluationResult, SearchConfig
 from kaos.metaharness.pareto import compute_pareto, ParetoFrontier
 from kaos.router.providers import ProposerStalled
-from kaos.metaharness.prompts import build_pivot_prompt, build_reflect_prompt
 from kaos.metaharness.proposer import ProposerAgent
 
 if TYPE_CHECKING:
@@ -817,7 +815,7 @@ class MetaHarnessSearch:
             hits = mem.search(query=query, limit=limit)
             if not hits:
                 return ""
-            lines = [f"## Prior Results (from shared memory)\n"]
+            lines = ["## Prior Results (from shared memory)\n"]
             for h in hits:
                 lines.append(f"- [{h.type}] {h.content[:200]}")
             return "\n".join(lines)
@@ -986,7 +984,7 @@ class SearchResult:
     def summary(self) -> str:
         """Human-readable summary of the search."""
         lines = [
-            f"Meta-Harness Search Complete",
+            "Meta-Harness Search Complete",
             f"  Search agent: {self.search_agent_id[:14]}...",
             f"  Iterations: {self.iterations_completed}",
             f"  Harnesses evaluated: {self.total_harnesses_evaluated}",

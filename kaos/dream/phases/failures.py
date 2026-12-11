@@ -16,7 +16,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
 
-from kaos.dream.auto import fingerprint_of, normalise_error, record_failure_fingerprint
+from kaos.dream.auto import fingerprint_of, record_failure_fingerprint
 
 
 @dataclass

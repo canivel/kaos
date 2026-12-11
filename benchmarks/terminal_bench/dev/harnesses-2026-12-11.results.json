@@ -1,0 +1,1734 @@
+{
+ "what": "Results of harnesses-2026-12-11.json (registered at accb485, run 2026-12-11 06:58 to 11:45 EST, 72 trials, Opus 5.5, Claude Code 2.1.345). Not a benchmark claim: 12 development tasks chosen earlier for KAOS's own comparisons.",
+ "answer": "No difference in passes that this run can show. KAOS passed 2 more trials than Claude Code on the current profile and 1 more on free over the valid pairs; the registration needs 4. KAOS used about a quarter to a third of the tokens per solved task and cost more at list price, because almost none of its input was read from cache.",
+ "as_graded": {
+  "kaos-current": {
+   "trials": 24,
+   "passed": 22,
+   "errors": 0,
+   "list_usd": 19.2,
+   "median_seconds": 105.1,
+   "median_tokens": 56953.5
+  },
+  "kaos-free": {
+   "trials": 24,
+   "passed": 21,
+   "errors": 1,
+   "list_usd": 14.41,
+   "median_seconds": 81.2,
+   "median_tokens": 43478
+  },
+  "claude-code": {
+   "trials": 24,
+   "passed": 19,
+   "errors": 2,
+   "list_usd": 6.3,
+   "median_seconds": 53.8,
+   "median_tokens": 177459
+  }
+ },
+ "trial_rules_applied": [
+  "claude-code, count-dataset-tokens round 2: apt-get failed while installing Claude Code in the container (environment). Void.",
+  "claude-code, crack-7z-hash rounds 1 and 2: the session was served by claude-opus-4-8 for 43 of 45 messages, not the registered model. Void under 'other model'. Both passed.",
+  "kaos-free, model-extraction-relu-logits round 1: a model call failed (provider). Void, although the verifier passed it.",
+  "claude-code, compile-compcert round 1: out of task time at 2,400 s. Graded as the verifier graded it: a failure.",
+  "No cell stopped; nothing was rerun."
+ ],
+ "paired_after_rules": {
+  "kaos-current against claude-code": {
+   "valid_pairs": 21,
+   "passed_with": 19,
+   "passed_without": 17,
+   "tokens_per_solved_with": 79613,
+   "tokens_per_solved_without": 326453,
+   "tokens_per_solved_ratio": 0.244,
+   "list_usd_with": 8.05,
+   "list_usd_without": 5.21,
+   "list_usd_per_solved_with": 0.42,
+   "list_usd_per_solved_without": 0.31,
+   "list_usd_per_solved_ratio": 1.381,
+   "pairs_cheaper_with": 4,
+   "pairs_fewer_tokens_with": 21,
+   "median_seconds_with": 102.3,
+   "median_seconds_without": 50.7,
+   "void": [
+    {
+     "task": "count-dataset-tokens",
+     "round": "round2",
+     "why": [
+      "claude-code: NonZeroAgentExitCodeError"
+     ]
+    },
+    {
+     "task": "crack-7z-hash",
+     "round": "round1",
+     "why": [
+      "claude-code: served by claude-opus-4-8"
+     ]
+    },
+    {
+     "task": "crack-7z-hash",
+     "round": "round2",
+     "why": [
+      "claude-code: served by claude-opus-4-8"
+     ]
+    }
+   ]
+  },
+  "kaos-free against claude-code": {
+   "valid_pairs": 20,
+   "passed_with": 17,
+   "passed_without": 16,
+   "tokens_per_solved_with": 78992,
+   "tokens_per_solved_without": 336359,
+   "tokens_per_solved_ratio": 0.235,
+   "list_usd_with": 7.43,
+   "list_usd_without": 5.02,
+   "list_usd_per_solved_with": 0.44,
+   "list_usd_per_solved_without": 0.31,
+   "list_usd_per_solved_ratio": 1.393,
+   "pairs_cheaper_with": 4,
+   "pairs_fewer_tokens_with": 20,
+   "median_seconds_with": 81.2,
+   "median_seconds_without": 53.8,
+   "void": [
+    {
+     "task": "count-dataset-tokens",
+     "round": "round2",
+     "why": [
+      "claude-code: NonZeroAgentExitCodeError"
+     ]
+    },
+    {
+     "task": "crack-7z-hash",
+     "round": "round1",
+     "why": [
+      "claude-code: served by claude-opus-4-8"
+     ]
+    },
+    {
+     "task": "crack-7z-hash",
+     "round": "round2",
+     "why": [
+      "claude-code: served by claude-opus-4-8"
+     ]
+    },
+    {
+     "task": "model-extraction-relu-logits",
+     "round": "round1",
+     "why": [
+      "kaos-free: ModelCallError"
+     ]
+    }
+   ]
+  },
+  "kaos-free against kaos-current": {
+   "valid_pairs": 23,
+   "passed_with": 20,
+   "passed_without": 21,
+   "tokens_per_solved_with": 108802,
+   "tokens_per_solved_without": 144123,
+   "tokens_per_solved_ratio": 0.755,
+   "list_usd_with": 13.99,
+   "list_usd_without": 19.0,
+   "list_usd_per_solved_with": 0.7,
+   "list_usd_per_solved_without": 0.9,
+   "list_usd_per_solved_ratio": 0.773,
+   "pairs_cheaper_with": 14,
+   "pairs_fewer_tokens_with": 16,
+   "median_seconds_with": 81.2,
+   "median_seconds_without": 107.9,
+   "void": [
+    {
+     "task": "model-extraction-relu-logits",
+     "round": "round1",
+     "why": [
+      "kaos-free: ModelCallError"
+     ]
+    }
+   ]
+  }
+ },
+ "paired_as_graded": {
+  "kaos-current against claude-code": {
+   "pairs": 23,
+   "tokens_with": 3006520,
+   "tokens_without": 6700553,
+   "tokens_per_solved_with": 143168.0,
+   "tokens_per_solved_without": 352661.0,
+   "tokens_per_solved_ratio": 0.406,
+   "usd_per_solved_with": 0.9,
+   "usd_per_solved_without": 0.33,
+   "usd_per_solved_ratio": 2.722,
+   "passed_with": 21,
+   "passed_without": 19,
+   "list_usd_with": 18.96,
+   "list_usd_without": 6.3,
+   "cost_ratio": 3.009,
+   "pairs_cheaper_with": 4,
+   "token_ratio": 0.449,
+   "median_seconds_with": 107.9,
+   "median_seconds_without": 53.8,
+   "tool_calls_with": 194,
+   "tool_calls_without": 0,
+   "cut_off_with": 5,
+   "cut_off_without": 0,
+   "void": [
+    {
+     "task": "count-dataset-tokens",
+     "round": "round2",
+     "why": [
+      "claude-code: NonZeroAgentExitCodeError"
+     ]
+    }
+   ]
+  },
+  "kaos-free against claude-code": {
+   "pairs": 22,
+   "tokens_with": 2132561,
+   "tokens_without": 6532583,
+   "tokens_per_solved_with": 112240.0,
+   "tokens_per_solved_without": 362921.0,
+   "tokens_per_solved_ratio": 0.309,
+   "usd_per_solved_with": 0.72,
+   "usd_per_solved_without": 0.34,
+   "usd_per_solved_ratio": 2.134,
+   "passed_with": 19,
+   "passed_without": 18,
+   "list_usd_with": 13.76,
+   "list_usd_without": 6.11,
+   "cost_ratio": 2.252,
+   "pairs_cheaper_with": 4,
+   "token_ratio": 0.326,
+   "median_seconds_with": 84.55000000000001,
+   "median_seconds_without": 56.0,
+   "tool_calls_with": 162,
+   "tool_calls_without": 0,
+   "cut_off_with": 2,
+   "cut_off_without": 0,
+   "void": [
+    {
+     "task": "model-extraction-relu-logits",
+     "round": "round1",
+     "why": [
+      "kaos-free: ModelCallError"
+     ]
+    },
+    {
+     "task": "count-dataset-tokens",
+     "round": "round2",
+     "why": [
+      "claude-code: NonZeroAgentExitCodeError"
+     ]
+    }
+   ]
+  },
+  "kaos-free against kaos-current": {
+   "pairs": 23,
+   "tokens_with": 2176039,
+   "tokens_without": 3026583,
+   "tokens_per_solved_with": 108802.0,
+   "tokens_per_solved_without": 144123.0,
+   "tokens_per_solved_ratio": 0.755,
+   "usd_per_solved_with": 0.7,
+   "usd_per_solved_without": 0.9,
+   "usd_per_solved_ratio": 0.773,
+   "passed_with": 20,
+   "passed_without": 21,
+   "list_usd_with": 13.99,
+   "list_usd_without": 19.0,
+   "cost_ratio": 0.736,
+   "pairs_cheaper_with": 14,
+   "token_ratio": 0.719,
+   "median_seconds_with": 81.2,
+   "median_seconds_without": 107.9,
+   "tool_calls_with": 167,
+   "tool_calls_without": 194,
+   "cut_off_with": 2,
+   "cut_off_without": 5,
+   "void": [
+    {
+     "task": "model-extraction-relu-logits",
+     "round": "round1",
+     "why": [
+      "kaos-free: ModelCallError"
+     ]
+    }
+   ]
+  }
+ },
+ "reading": {
+  "kaos-current against claude-code": "19 against 17 of 21 valid pairs: no difference this run can show (4 needed).",
+  "kaos-free against claude-code": "17 against 16 of 20 valid pairs: no difference this run can show.",
+  "kaos-free against kaos-current": "reported only: 20 against 21 of 23 pairs, 0.755 of the tokens per solved task, cheaper in 14 of 23. Same direction as profiles-2026-12-10; it is not the second Opus block and changes no default.",
+  "tokens_per_solved_task": "KAOS 0.24 of Claude Code's after the rules (0.41 current and 0.31 free as graded); fewer tokens in every valid pair.",
+  "list_cost_per_solved_task": "KAOS 1.38 (current) and 1.39 (free) times Claude Code's after the rules; 2.72 and 2.13 as graded. The gap between the two readings is crack-7z-hash: KAOS spent $9.47, $1.44, $1.90 and $4.43 there against Claude Code's $0.49 and $0.60 on the other model. Claude Code was the cheaper trial in all but 4 pairs either way.",
+  "time": "Claude Code's median trial took about half as long (51 s against 102 s current, 54 s against 81 s free)."
+ },
+ "why_fewer_tokens_cost_more": {
+  "claude_code": "6.59M input tokens of which 6.29M (95.5%) were read from cache; $0.94 per million tokens overall.",
+  "kaos": "current 2.92M input, 206 calls, $6.28 per million tokens; free 2.13M input, 198 calls, $6.39 per million. That is about the uncached price: each call starts a new `claude --print` process and the context is paid for again.",
+  "limit": "KAOS's journal adds fresh, cache-written and cache-read input into one figure, so this is inferred from the price per token, not read from a record."
+ },
+ "what_it_does_not_show": [
+  "Which harness passes more tasks: the run shows a difference of 4 trials or more, and there was none.",
+  "Anything about tasks outside these 12, which were picked for KAOS's earlier comparisons.",
+  "The model that served KAOS's trials: KAOS records the model it asked for. Claude Code was moved to another model on crack-7z-hash; whether KAOS was too on that task is not recorded.",
+  "opencode and OpenHands: not run (they take an API key, not a subscription sign-in).",
+  "Claude Code's cost is its own estimate at list price; KAOS's is the CLI's reported figure."
+ ],
+ "predictions_against_results": {
+  "passes of 24": "kaos-current 19 predicted, 22; kaos-free 21, 21; claude-code 20, 19",
+  "reading": "'no difference' predicted; held",
+  "list cost per solved ratio over Claude Code": "1.5 and 0.9 predicted; 2.72 and 2.13 as graded, 1.38 and 1.39 after the rules. Wrong for free: I did not account for cache reads.",
+  "tokens per solved ratio": "0.8 and 0.45 predicted; 0.41 and 0.31 as graded. Direction right, size underestimated.",
+  "cost and time": "about $50 and 4 hours predicted; $39.91 and 4 h 47 min"
+ },
+ "next": [
+  "cache the prompt across KAOS's model calls (the cost gap)",
+  "record per call: the cache split, the model that served it, wall time, the model's text, the CLI version",
+  "find why crack-7z-hash costs KAOS 3 to 19 times what it costs Claude Code (evolve task, readable)"
+ ],
+ "trials": [
+  {
+   "round": "round1",
+   "arm": "claude-code",
+   "task": "build-pmars",
+   "passed": true,
+   "error": null,
+   "seconds": 34.8,
+   "tool_calls": null,
+   "tokens": 210270,
+   "usd": 0.1783708,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "claude-code",
+   "task": "compile-compcert",
+   "passed": false,
+   "error": "AgentTimeoutError",
+   "seconds": 2400.0,
+   "tool_calls": null,
+   "tokens": 606734,
+   "usd": 0.39926219999999996,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "claude-code",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 58.2,
+   "tool_calls": null,
+   "tokens": 153969,
+   "usd": 0.1361284,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "claude-code",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 458.7,
+   "tool_calls": null,
+   "tokens": 540132,
+   "usd": 0.4901741,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-4-8"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "claude-code",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 41.4,
+   "tool_calls": null,
+   "tokens": 123367,
+   "usd": 0.148778,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "claude-code",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 35.6,
+   "tool_calls": null,
+   "tokens": 74318,
+   "usd": 0.0768266,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "claude-code",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 1023.2,
+   "tool_calls": null,
+   "tokens": 451839,
+   "usd": 0.33626860000000003,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "claude-code",
+   "task": "model-extraction-relu-logits",
+   "passed": true,
+   "error": null,
+   "seconds": 50.7,
+   "tool_calls": null,
+   "tokens": 167970,
+   "usd": 0.1944686,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "claude-code",
+   "task": "mteb-retrieve",
+   "passed": true,
+   "error": null,
+   "seconds": 46.4,
+   "tool_calls": null,
+   "tokens": 93539,
+   "usd": 0.102756,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "claude-code",
+   "task": "query-optimize",
+   "passed": true,
+   "error": null,
+   "seconds": 220.2,
+   "tool_calls": null,
+   "tokens": 251321,
+   "usd": 0.22845100000000002,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "claude-code",
+   "task": "raman-fitting",
+   "passed": true,
+   "error": null,
+   "seconds": 43.7,
+   "tool_calls": null,
+   "tokens": 118749,
+   "usd": 0.1508088,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "claude-code",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 395.3,
+   "tool_calls": null,
+   "tokens": 400191,
+   "usd": 0.5750488000000001,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-current",
+   "task": "build-pmars",
+   "passed": true,
+   "error": null,
+   "seconds": 75.7,
+   "tool_calls": 5,
+   "tokens": 41093,
+   "usd": 0.1731222,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-current",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 735.7,
+   "tool_calls": 19,
+   "tokens": 188847,
+   "usd": 1.0380814,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-current",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 83.3,
+   "tool_calls": 6,
+   "tokens": 67114,
+   "usd": 0.3018096,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-current",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 791.4,
+   "tool_calls": 26,
+   "tokens": 1258861,
+   "usd": 9.474726200000001,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 2
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-current",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 67.7,
+   "tool_calls": 6,
+   "tokens": 44220,
+   "usd": 0.2072486,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-current",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 102.3,
+   "tool_calls": 4,
+   "tokens": 34577,
+   "usd": 0.1590944,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-current",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 188.8,
+   "tool_calls": 8,
+   "tokens": 57187,
+   "usd": 0.2481438,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-current",
+   "task": "model-extraction-relu-logits",
+   "passed": true,
+   "error": null,
+   "seconds": 52.8,
+   "tool_calls": 5,
+   "tokens": 31797,
+   "usd": 0.19469299999999998,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-current",
+   "task": "mteb-retrieve",
+   "passed": true,
+   "error": null,
+   "seconds": 50.9,
+   "tool_calls": 3,
+   "tokens": 29378,
+   "usd": 0.1326022,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-current",
+   "task": "query-optimize",
+   "passed": true,
+   "error": null,
+   "seconds": 187.2,
+   "tool_calls": 5,
+   "tokens": 63670,
+   "usd": 0.2733842,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 1
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-current",
+   "task": "raman-fitting",
+   "passed": true,
+   "error": null,
+   "seconds": 59.5,
+   "tool_calls": 6,
+   "tokens": 45220,
+   "usd": 0.20861860000000002,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-current",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 261.8,
+   "tool_calls": 9,
+   "tokens": 139382,
+   "usd": 0.9337206000000001,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-free",
+   "task": "build-pmars",
+   "passed": true,
+   "error": null,
+   "seconds": 81.2,
+   "tool_calls": 7,
+   "tokens": 60614,
+   "usd": 0.26616300000000004,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-free",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 1466.6,
+   "tool_calls": 24,
+   "tokens": 195721,
+   "usd": 1.1732293999999999,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-free",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 87.9,
+   "tool_calls": 6,
+   "tokens": 79210,
+   "usd": 0.34445479999999995,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-free",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 329.6,
+   "tool_calls": 13,
+   "tokens": 227421,
+   "usd": 1.8995274999999998,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-free",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 56.1,
+   "tool_calls": 4,
+   "tokens": 27476,
+   "usd": 0.15557959999999998,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-free",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 74.0,
+   "tool_calls": 3,
+   "tokens": 20440,
+   "usd": 0.09459859999999999,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-free",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 409.0,
+   "tool_calls": 16,
+   "tokens": 260733,
+   "usd": 1.085936,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-free",
+   "task": "model-extraction-relu-logits",
+   "passed": true,
+   "error": "ModelCallError",
+   "seconds": null,
+   "tool_calls": null,
+   "tokens": null,
+   "usd": 0.41970860000000004,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": null,
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 1
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-free",
+   "task": "mteb-retrieve",
+   "passed": true,
+   "error": null,
+   "seconds": 49.6,
+   "tool_calls": 3,
+   "tokens": 20014,
+   "usd": 0.1112642,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-free",
+   "task": "query-optimize",
+   "passed": true,
+   "error": null,
+   "seconds": 279.5,
+   "tool_calls": 4,
+   "tokens": 41849,
+   "usd": 0.2286996,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 1
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-free",
+   "task": "raman-fitting",
+   "passed": true,
+   "error": null,
+   "seconds": 65.3,
+   "tool_calls": 5,
+   "tokens": 39634,
+   "usd": 0.2387054,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round1",
+   "arm": "kaos-free",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 457.6,
+   "tool_calls": 9,
+   "tokens": 160387,
+   "usd": 1.0266078,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "claude-code",
+   "task": "build-pmars",
+   "passed": true,
+   "error": null,
+   "seconds": 37.5,
+   "tool_calls": null,
+   "tokens": 198123,
+   "usd": 0.1468006,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "claude-code",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 1492.2,
+   "tool_calls": null,
+   "tokens": 765587,
+   "usd": 0.47791160000000005,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "claude-code",
+   "task": "count-dataset-tokens",
+   "passed": false,
+   "error": "NonZeroAgentExitCodeError",
+   "seconds": null,
+   "tool_calls": null,
+   "tokens": null,
+   "usd": 0.0,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "claude-code",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 249.1,
+   "tool_calls": null,
+   "tokens": 610713,
+   "usd": 0.5971433,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-4-8"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "claude-code",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 46.1,
+   "tool_calls": null,
+   "tokens": 113982,
+   "usd": 0.1131528,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "claude-code",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 41.4,
+   "tool_calls": null,
+   "tokens": 114159,
+   "usd": 0.1019988,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "claude-code",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 1346.2,
+   "tool_calls": null,
+   "tokens": 518343,
+   "usd": 0.3193762,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "claude-code",
+   "task": "model-extraction-relu-logits",
+   "passed": false,
+   "error": null,
+   "seconds": 43.5,
+   "tool_calls": null,
+   "tokens": 123856,
+   "usd": 0.167924,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "claude-code",
+   "task": "mteb-retrieve",
+   "passed": true,
+   "error": null,
+   "seconds": 46.4,
+   "tool_calls": null,
+   "tokens": 74661,
+   "usd": 0.09974859999999999,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "claude-code",
+   "task": "query-optimize",
+   "passed": true,
+   "error": null,
+   "seconds": 755.1,
+   "tool_calls": null,
+   "tokens": 177459,
+   "usd": 0.1811126,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "claude-code",
+   "task": "raman-fitting",
+   "passed": true,
+   "error": null,
+   "seconds": 53.8,
+   "tool_calls": null,
+   "tokens": 162405,
+   "usd": 0.17726299999999998,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "claude-code",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 942.5,
+   "tool_calls": null,
+   "tokens": 648866,
+   "usd": 0.9018174000000001,
+   "checks": null,
+   "reviews": null,
+   "gaps": null,
+   "problems": 0,
+   "profile": "claude-code",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-current",
+   "task": "build-pmars",
+   "passed": true,
+   "error": null,
+   "seconds": 80.0,
+   "tool_calls": 7,
+   "tokens": 56720,
+   "usd": 0.21297080000000002,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-current",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 1109.7,
+   "tool_calls": 19,
+   "tokens": 198332,
+   "usd": 1.1144066,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-current",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 73.8,
+   "tool_calls": 5,
+   "tokens": 51860,
+   "usd": 0.23203799999999997,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-current",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 311.1,
+   "tool_calls": 12,
+   "tokens": 235021,
+   "usd": 1.4408701,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 1
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-current",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 61.7,
+   "tool_calls": 5,
+   "tokens": 36982,
+   "usd": 0.17066340000000002,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-current",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 107.9,
+   "tool_calls": 6,
+   "tokens": 41848,
+   "usd": 0.197458,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-current",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 296.2,
+   "tool_calls": 9,
+   "tokens": 59357,
+   "usd": 0.2978252,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-current",
+   "task": "model-extraction-relu-logits",
+   "passed": true,
+   "error": null,
+   "seconds": 133.6,
+   "tool_calls": 9,
+   "tokens": 84541,
+   "usd": 0.5172874,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-current",
+   "task": "mteb-retrieve",
+   "passed": true,
+   "error": null,
+   "seconds": 38.1,
+   "tool_calls": 3,
+   "tokens": 15964,
+   "usd": 0.09028459999999999,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-current",
+   "task": "query-optimize",
+   "passed": true,
+   "error": null,
+   "seconds": 276.8,
+   "tool_calls": 7,
+   "tokens": 68383,
+   "usd": 0.37423399999999996,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 1
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-current",
+   "task": "raman-fitting",
+   "passed": true,
+   "error": null,
+   "seconds": 61.5,
+   "tool_calls": 4,
+   "tokens": 37882,
+   "usd": 0.1989702,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-current",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 296.0,
+   "tool_calls": 11,
+   "tokens": 170144,
+   "usd": 1.0031436,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-free",
+   "task": "build-pmars",
+   "passed": true,
+   "error": null,
+   "seconds": 72.4,
+   "tool_calls": 6,
+   "tokens": 47248,
+   "usd": 0.2105666,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-free",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 418.0,
+   "tool_calls": 11,
+   "tokens": 91734,
+   "usd": 0.4886478,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-free",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 66.6,
+   "tool_calls": 5,
+   "tokens": 43478,
+   "usd": 0.2362854,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-free",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 811.5,
+   "tool_calls": 17,
+   "tokens": 562278,
+   "usd": 4.4255445,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-free",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 56.0,
+   "tool_calls": 4,
+   "tokens": 20404,
+   "usd": 0.1255132,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-free",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 63.9,
+   "tool_calls": 3,
+   "tokens": 37340,
+   "usd": 0.15827200000000002,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-free",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 181.4,
+   "tool_calls": 4,
+   "tokens": 22621,
+   "usd": 0.1593454,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-free",
+   "task": "model-extraction-relu-logits",
+   "passed": true,
+   "error": null,
+   "seconds": 36.8,
+   "tool_calls": 2,
+   "tokens": 18952,
+   "usd": 0.119245,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-free",
+   "task": "mteb-retrieve",
+   "passed": true,
+   "error": null,
+   "seconds": 42.0,
+   "tool_calls": 2,
+   "tokens": 14406,
+   "usd": 0.07188919999999999,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-free",
+   "task": "query-optimize",
+   "passed": false,
+   "error": null,
+   "seconds": 289.4,
+   "tool_calls": 6,
+   "tokens": 51040,
+   "usd": 0.2880842,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 1
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-free",
+   "task": "raman-fitting",
+   "passed": true,
+   "error": null,
+   "seconds": 73.3,
+   "tool_calls": 6,
+   "tokens": 42754,
+   "usd": 0.3312084,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  },
+  {
+   "round": "round2",
+   "arm": "kaos-free",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 359.2,
+   "tool_calls": 7,
+   "tokens": 90285,
+   "usd": 0.7524379999999999,
+   "checks": 0,
+   "reviews": 0,
+   "gaps": 0,
+   "problems": 0,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0
+  }
+ ]
+}
