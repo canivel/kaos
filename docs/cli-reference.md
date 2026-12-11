@@ -14,7 +14,7 @@ kaos [--version] [--json] COMMAND [ARGS]...
 
 | Option | What it does |
 |---|---|
-| `--version` | Print the version, commit and date, then exit. Example: `kaos, version 2.1.1 · bbd7b87 · 2026-12-11` |
+| `--version` | Print the version, commit and date, then exit. Example: `kaos, version 3.0.0 · bbd7b87 · 2026-12-11` |
 | `--json` | Output structured JSON. It goes before the command name: `kaos --json ls`. It turns on by itself when the output is piped. |
 | `--help` | Help for `kaos`, or for any command or sub-command. Not repeated in the tables below. |
 

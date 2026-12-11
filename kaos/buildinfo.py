@@ -57,7 +57,7 @@ def info() -> dict:
 
 
 def stamp() -> str:
-    """One line for a person: ``2.1.1 · 1318489 · 2026-12-11``."""
+    """One line for a person: ``3.0.0 · 1318489 · 2026-12-11``."""
     i = info()
     parts = [i["version"]]
     if i["commit"]:

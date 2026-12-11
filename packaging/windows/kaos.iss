@@ -1,5 +1,5 @@
 ; Inno Setup script for KAOS. Built by packaging/build.py on Windows:
-;   iscc /DAppVersion=2.1.1 /DSourceDir=dist\KAOS /DOutputDir=dist packaging\windows\kaos.iss
+;   iscc /DAppVersion=3.0.0 /DSourceDir=dist\KAOS /DOutputDir=dist packaging\windows\kaos.iss
 ; Installs for the current user (no administrator prompt), adds the `kaos`
 ; command to the user's PATH, and offers to run the first-time check.
 

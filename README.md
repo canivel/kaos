@@ -5,7 +5,7 @@ with the AI agent you already have. It runs the agent in a sandbox, records
 everything it does in one SQLite file, and learns short, tested rules about
 your project in place of an ever-growing pile of notes.
 
-[![Version](https://img.shields.io/badge/version-2.1.1-blueviolet)]()
+[![Version](https://img.shields.io/badge/version-3.0.0-blueviolet)]()
 [![Python](https://img.shields.io/badge/python-3.11+-blue)]()
 [![License](https://img.shields.io/badge/license-MIT-blue)]()
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21533588.svg)](https://doi.org/10.5281/zenodo.21533588)
@@ -81,7 +81,7 @@ kaos chat -p "fix the failing test" --verify "pytest -q"     # headless; exit co
 kaos consensus "fix the failing tests" --agents claude,codex --verify "pytest -q"
 kaos lessons                              # what was learned, with the evidence
 kaos usage                                # tokens and calls, by day, project and model
-kaos --version                            # 2.1.1 · <commit> · <date>: which build this is
+kaos --version                            # 3.0.0 · <commit> · <date>: which build this is
 ```
 
 In a conversation: `/plan` then `/go`, `/undo`, `/diff`, `/model`, `/budget`,

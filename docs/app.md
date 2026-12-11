@@ -88,7 +88,7 @@ or when you close the app. That is when it is scored and the agent reflects.
 ## Which build am I running?
 
 The foot of the sidebar shows the version, the commit it was built from and
-that commit's date, for example `KAOS 2.1.1 · bbd7b87 · 2026-12-11`. The
+that commit's date, for example `KAOS 3.0.0 · bbd7b87 · 2026-12-11`. The
 terminal client shows it on its top line and `kaos --version` prints it. A
 copy run from a checkout adds "+ local changes" when files were edited.
 

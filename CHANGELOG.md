@@ -4,6 +4,8 @@ All notable changes to KAOS are documented here.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-11
+
 **The harness.** KAOS becomes a coding harness around the agents you already run
 (`docs/harness.md`, `docs/roadmap/v3-harness.md`). This supersedes the "do not build a
 coding agent" position of the v0.11 roadmap.
