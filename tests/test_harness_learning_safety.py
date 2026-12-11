@@ -268,7 +268,7 @@ async def test_credit_replay_leaves_out_what_the_replayed_conversation_taught(
 
 
 async def test_each_use_of_memory_is_recorded_with_its_model_and_cost(afs, repo):
-    src = await learned_session(afs, repo)
+    await learned_session(afs, repo)
     nxt = Session(afs, Workspace(repo, sandbox="none"),
                   ACPBackend(spec(FAKE_ACTIONS=[{"say": "ok"}])), permissions=Permissions("auto"))
     await nxt.start()

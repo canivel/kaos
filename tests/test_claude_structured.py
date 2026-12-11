@@ -120,6 +120,9 @@ def test_an_older_cli_keeps_the_text_protocol(tmp_path, monkeypatch):
 # ── one CLI conversation per conversation (reuse_session) ────────────
 
 
+SESSION_HELP = HELP + "--resume [value]\n--session-id <uuid>\n"
+
+
 def _session_cli(tmp_path, fail_resume: bool = False) -> str:
     """A stand-in `claude` with conversations: it appends every call to a log
     and, like the real one, reports a continued conversation's cost so far."""
@@ -128,7 +131,7 @@ def _session_cli(tmp_path, fail_resume: bool = False) -> str:
     exe.write_text(f"""#!/usr/bin/env python3
 import json, os, sys
 if "--help" in sys.argv:
-    sys.stdout.write({HELP + '--resume [value]\n--session-id <uuid>\n'!r}); sys.exit(0)
+    sys.stdout.write({SESSION_HELP!r}); sys.exit(0)
 args = sys.argv[1:]
 n = sum(1 for _ in open({str(log)!r})) if os.path.exists({str(log)!r}) else 0
 with open({str(log)!r}, "a") as f:
