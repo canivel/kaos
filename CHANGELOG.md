@@ -26,6 +26,10 @@ coding agent" position of the v0.11 roadmap.
   - **Unattended runs can report problems** (`report_problem`): a missing file, a tool
     that fails silently. Data only.
   - **`max_output_tokens`** per model in kaos.yaml (API providers default to 4,096).
+  - **The build you are running is shown**: the version with the commit and its date
+    (`2.1.1 · 1318489 · 2026-12-11`) in `kaos --version`, at the foot of the app's
+    sidebar and on the terminal client's top line. A packaged program carries the commit
+    it was built from; a checkout also says when it has local changes.
   - **`reuse_session`** per `claude_code` model in kaos.yaml, off by default: one CLI
     conversation is kept per conversation and continued with only what is new, so the
     earlier part is read from the service's cache. Until now every call said the whole

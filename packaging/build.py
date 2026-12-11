@@ -35,6 +35,19 @@ def run(cmd: list[str], **kw) -> None:
     subprocess.run(cmd, check=True, **kw)
 
 
+def stamp_build() -> Path:
+    """Write the commit this package is built from where the program reads it
+    (kaos/buildinfo.py). The commit and its date only: nothing of this machine."""
+    import json
+    sys.path.insert(0, str(ROOT))
+    from kaos import buildinfo
+    found = buildinfo.from_checkout()
+    buildinfo.BUILD_FILE.write_text(json.dumps(
+        {"commit": found.get("commit", ""), "date": found.get("date", ""),
+         "changed": bool(found.get("changed"))}), encoding="utf-8")
+    return buildinfo.BUILD_FILE
+
+
 def pyinstaller(onefile: bool) -> None:
     env = {**os.environ, "KAOS_VERSION": version(), "KAOS_ONEFILE": "1" if onefile else "0"}
     run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
@@ -94,7 +107,11 @@ def linux() -> Path:
 
 def main() -> int:
     DIST.mkdir(exist_ok=True)
-    built = {"darwin": macos, "win32": windows}.get(sys.platform, linux)()
+    stamped = stamp_build()
+    try:
+        built = {"darwin": macos, "win32": windows}.get(sys.platform, linux)()
+    finally:
+        stamped.unlink(missing_ok=True)         # a checkout asks git, never a stale file
     print(f"\nbuilt: {built}")
     return 0
 

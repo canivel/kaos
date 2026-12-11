@@ -31,6 +31,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, StreamingResponse
 from starlette.routing import Route
 
+from kaos import buildinfo
 from kaos.harness import autopilot, connector_catalog, connectors
 from kaos.harness.bank import MemoryBank
 from kaos.harness import hooks as _hooks
@@ -748,6 +749,7 @@ async def api_state(request: Request) -> JSONResponse:
         "agents": d.agents(), "prefs": d.prefs(), "recent": d.recent(),
         "home": str(Path.home()), "platform": sys.platform, "sandbox": detect_sandbox(),
         "native_window": d.window is not None, "db": d.afs.db_path,
+        "build": {**buildinfo.info(), "stamp": buildinfo.stamp()},
         "credit_per_day": autopilot.settings(d.config)["credit_per_day"],
         "budget": autopilot.load_budget(d.config)})
 

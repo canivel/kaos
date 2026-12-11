@@ -65,6 +65,7 @@ button { cursor: pointer; }
 .dot.pass { background: var(--good); } .dot.fail { background: var(--bad); } .dot.live { background: var(--lime); box-shadow: 0 0 8px rgba(198,255,61,.7); }
 .foot { border-top: 1px solid var(--line); padding: 12px; display: flex; flex-direction: column; gap: 2px; }
 .foot button, .foot a { background: none; border: 0; color: var(--dim); text-align: left; padding: 5px 6px; border-radius: 6px; text-decoration: none; font-size: 13px; }
+#build { color: var(--dim); font-size: 11px; padding: 6px 6px 0; opacity: .75; user-select: text; }
 .foot button:hover, .foot a:hover { background: var(--card); color: var(--text); }
 .loopcard { border: 1px solid var(--line); border-radius: var(--r); padding: 9px 10px; margin-bottom: 8px; background: var(--card); font-size: 12.5px; color: var(--dim); }
 .loopcard .h { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
@@ -343,6 +344,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
       <button id="teambtn">Team</button>
       <button id="settings">Settings</button>
       <a id="studio" target="_blank" rel="noopener">RSI Studio</a>
+      <div id="build" title="The version of KAOS you are running and the commit it was built from"></div>
     </div>
   </aside>
   <main id="main">
@@ -508,6 +510,7 @@ function renderBar() {
 
 async function refresh() {
   S = await api('state');
+  $('build').textContent = S.build && S.build.stamp ? 'KAOS ' + S.build.stamp : '';
   const mode = S.prefs.learning, lv = level(S.budget.depth);
   $('learnstate').replaceChildren(...[
     el('div', { class: 'h' }, mode === 'off' ? null : el('i', { class: 'pulse' }), el('b', { text: 'Learning ' + { auto: 'on', review: 'asks first', off: 'off' }[mode] })),

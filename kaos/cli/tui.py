@@ -412,7 +412,9 @@ class ChatApp(App[dict]):
             root = "…/" + "/".join(root.split(os.sep)[-3:])
         top = self._q("#top", Static)
         if top is not None:
-            top.update(f"[b]KAOS[/b]  {escape(self.backend.name)}  ·  {escape(root)}  ·  {sb}")
+            from kaos.buildinfo import stamp
+            top.update(f"[b]KAOS[/b] [dim]{escape(stamp())}[/dim]  "
+                       f"{escape(self.backend.name)}  ·  {escape(root)}  ·  {sb}")
 
     def _render_status(self) -> None:
         s = self.session

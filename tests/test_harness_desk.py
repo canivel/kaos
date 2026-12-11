@@ -83,6 +83,8 @@ def test_every_call_needs_the_token_and_a_loopback_host(desk):
         assert c.post("/api/desk/conversations", json={"cwd": "/"}).status_code == 403
         assert c.get("/api/desk/state", headers={"X-Kaos-Token": "nope"}).status_code == 403
         ok = c.get("/api/desk/state", headers={"X-Kaos-Token": "tok"})
+        build = ok.json()["build"]
+        assert build["stamp"].startswith(build["version"]) and "commit" in build
         assert ok.status_code == 200
         assert c.get("/api/desk/state", headers={"X-Kaos-Token": "tok",
                                                  "Host": "evil.example"}).status_code == 403

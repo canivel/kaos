@@ -21,6 +21,7 @@ from rich.table import Table
 from rich.text import Text
 
 from kaos import __version__ as _kaos_version
+from kaos.buildinfo import stamp as _build_stamp
 from kaos.core import Kaos
 
 console = Console()
@@ -201,7 +202,7 @@ class GroupedHelp(click.Group):
 
 
 @click.group(cls=GroupedHelp)
-@click.version_option(version=_kaos_version, prog_name="kaos")
+@click.version_option(version=_build_stamp(), prog_name="kaos")
 @click.option("--json", "json_output", is_flag=True, default=False,
               help="Output structured JSON (auto-enabled when piped)")
 @click.pass_context
