@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download · KAOS</title>
+<meta name="description" content="Download the KAOS desktop app for macOS, Windows or Linux from GitHub Releases, or install it with Python.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="./">KA<i>O</i>S</a>
+  <nav aria-label="Main">
+    <a class="opt" href="./#lean">Lean</a>
+    <a class="opt" href="./#rules">Rules</a>
+    <a class="opt" href="./#others">Other harnesses</a>
+    <a href="evidence.html">Evidence</a>
+    <a class="opt" href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs</a>
+    <a class="btn" href="download.html" aria-current="page">Download</a>
+  </nav>
+</div></header>
+
+<main id="main">
+<section class="hero"><div class="wrap">
+  <p class="label">Download</p>
+  <h1>Get KAOS.</h1>
+  <p class="lead">One file per system, with Python and every dependency inside. Free, MIT licensed, served from GitHub Releases.</p>
+  <div class="cta">
+    <a class="btn big" id="primary" href="https://github.com/canivel/kaos/releases/latest">Open the latest release</a>
+    <small id="primary-note">Pick your system below.</small>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <p class="label">Installers</p>
+  <h2>Choose your system.</h2>
+  <div class="grid3">
+    <div class="card" data-os="mac"><h3>macOS</h3>
+      <p>Open the .dmg, drag KAOS to Applications, open KAOS.</p>
+      <a class="btn" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-arm64.dmg">Apple silicon .dmg</a>
+      <a class="btn ghost" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-x86_64.dmg">Intel .dmg</a>
+      <p class="note" style="margin-top:14px">Not code-signed yet. The first time, right-click KAOS and choose Open.</p></div>
+    <div class="card" data-os="win"><h3>Windows</h3>
+      <p>Run the Setup. It installs for your user, adds <code>kaos</code> to PATH and offers the first-time check.</p>
+      <a class="btn" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-Setup.exe">KAOS-Setup.exe</a>
+      <p class="note" style="margin-top:14px">Not code-signed yet, so SmartScreen warns. The Windows build is written and unit-tested and has not been run on a real Windows machine yet. There is no sandbox on Windows, and KAOS says so.</p></div>
+    <div class="card" data-os="linux"><h3>Linux</h3>
+      <p>One executable file. The app opens in your browser.</p>
+      <a class="btn" href="https://github.com/canivel/kaos/releases/latest/download/kaos-linux-x86_64">kaos-linux-x86_64</a>
+      <pre style="margin-top:14px"><code>chmod +x kaos-linux-x86_64
+./kaos-linux-x86_64 doctor fix
+./kaos-linux-x86_64 app</code></pre></div>
+  </div>
+  <p class="note" style="margin-top:18px"><a href="https://github.com/canivel/kaos/releases">All releases and older versions</a> · <a href="https://github.com/canivel/kaos/blob/main/packaging/README.md">How the installers are built and what is verified</a></p>
+</div></section>
+
+<section><div class="wrap">
+  <p class="label">With Python</p>
+  <h2>Or install it with pip.</h2>
+  <pre><code>pip install 'kaos-harness[desktop]'
+kaos doctor fix      <span class="c"># checks this computer, installs what is missing after asking</span>
+kaos app             <span class="c"># the desktop app</span>
+cd your-repo &amp;&amp; kaos chat    <span class="c"># the same thing in a terminal</span></code></pre>
+  <p>Python 3.11 or newer. The base package is small: <code>pip install kaos-harness</code> has four dependencies, and the app, model providers and MCP server are extras.</p>
+</div></section>
+
+<section><div class="wrap">
+  <p class="label">Before you start</p>
+  <h2>What KAOS needs on your computer.</h2>
+  <div class="grid2">
+    <div class="card"><h3>Git</h3><p>KAOS snapshots your work so any turn can be undone, and teams share memory through git.</p></div>
+    <div class="card"><h3>An agent, signed in by you</h3><p>Claude Code, Codex CLI or Gemini CLI, or an API key, or a local model. KAOS brings no model of its own and never reads your sign-in.</p></div>
+  </div>
+  <p style="margin-top:22px">While either is missing, the app's home screen shows a "Before you start" card with an Install button for each. <code>kaos doctor fix</code> does the same in a terminal and asks before each install. A command that needs an administrator password is shown, never run.</p>
+  <h3 style="margin:34px 0 12px">First run</h3>
+  <ol class="plain" style="padding-left:22px;max-width:680px">
+    <li>Choose your agent. The ones found on this computer can be selected.</li>
+    <li>Choose your models in order, the learning mode and the permission mode.</li>
+    <li>Read how learning works and choose how many lessons a conversation may add.</li>
+    <li>Choose a folder, describe the task, send.</li>
+  </ol>
+  <h3 style="margin:34px 0 12px">Which build am I running?</h3>
+  <p>The foot of the app's sidebar shows the version, the commit and its date, for example <code>KAOS 2.1.1 · bbd7b87 · 2026-12-11</code>. <code>kaos --version</code> prints the same.</p>
+  <p><a href="https://github.com/canivel/kaos/blob/main/docs/app.md">The app guide</a> · <a href="https://github.com/canivel/kaos/blob/main/docs/cli-reference.md">Every command</a></p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span class="grow">KAOS · MIT licensed · built in the open</span>
+  <a href="https://github.com/canivel/kaos">GitHub</a>
+  <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Documentation</a>
+  <a href="./">Home</a>
+  <a href="evidence.html">Evidence</a>
+</div></footer>
+<script src="site.js" defer></script>
+</body>
+</html>

@@ -1,57 +1,126 @@
-# KAOS — sandboxed AI agents that remember what worked
+# KAOS: a lean coding harness that learns rules
 
-Run teams of AI agents on your machine. Each agent works in its own sandbox inside one SQLite file, every action it takes is on the record (auditing an agent is a SQL query), and the lessons that actually worked come back next time. No cloud account, no GPU, no embeddings.
+KAOS is a desktop app, a terminal client and an editor backend for coding
+with the AI agent you already have. It runs the agent in a sandbox, records
+everything it does in one SQLite file, and learns short, tested rules about
+your project in place of an ever-growing pile of notes.
+
+[![Version](https://img.shields.io/badge/version-2.1.1-blueviolet)]()
+[![Python](https://img.shields.io/badge/python-3.11+-blue)]()
+[![License](https://img.shields.io/badge/license-MIT-blue)]()
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21533588.svg)](https://doi.org/10.5281/zenodo.21533588)
+
+## Get the app
+
+| System | Download | Then |
+| --- | --- | --- |
+| macOS, Apple silicon | [KAOS-macos-arm64.dmg](https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-arm64.dmg) | drag KAOS to Applications and open it |
+| macOS, Intel | [KAOS-macos-x86_64.dmg](https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-x86_64.dmg) | the same |
+| Windows | [KAOS-Setup.exe](https://github.com/canivel/kaos/releases/latest/download/KAOS-Setup.exe) | run it |
+| Linux | [kaos-linux-x86_64](https://github.com/canivel/kaos/releases/latest/download/kaos-linux-x86_64) | `chmod +x` it, then `./kaos-linux-x86_64 app` |
+
+Or with Python:
 
 ```bash
-pip install kaos-harness && kaos demo --print      # ~2 s · no API keys · writes nothing to your directory
+pip install 'kaos-harness[desktop]'
+kaos doctor fix          # checks this computer, installs what is missing after asking
+kaos app                 # the desktop app
+cd your-repo && kaos chat    # the same thing in a terminal
 ```
 
+You need Git and one agent signed in by you: Claude Code, Codex CLI or Gemini
+CLI, or an API key. The installers are not code-signed yet, and the Windows
+build has not been run on a real Windows machine yet
+([what is verified](packaging/README.md#what-is-verified)).
+Guide: [docs/app.md](docs/app.md).
+
+## Why another harness
+
+**It is lean, and we measured it.** Every rule, tool and automatic check a
+harness adds is paid for on every model call. We test each one and switch off
+what does not pay. A completion check and a second reviewer both looked like
+obvious wins: over 96 trials neither passed more tasks, and they cost 67% and
+30% more, so both are off. Beside Claude Code on the same model and tasks,
+KAOS passed as many trials as far as the run can show and used about a
+quarter of the tokens per solved task.
+
+**It learns rules, not notes.** After a conversation the agent may propose at
+most three short lessons. A later conversation is handed at most six lessons
+and twelve facts, chosen for the task. Each lesson is replayed with and
+without in the background and retired when the evidence goes against it. A
+lesson you reject is not learned again. Every change is logged with its
+source and can be reversed.
+
+**The agent and the subscription are yours.** KAOS drives Claude Code, Codex,
+Gemini CLI, opencode, OpenHands or Copilot over the Agent Client Protocol, or
+runs its own agent on a model you choose. It never reads, stores or passes on
+a sign-in.
+
+**Everything is on the record.** Every model call, tool call and file change
+is a row in one SQLite file. Any turn can be undone. Commands run in a
+sandbox where the system has one. Permissions and budgets are set by you and
+enforced by KAOS, not by the model.
+
+**We publish what lost.** The same comparison with Claude Code showed KAOS
+costing more at list price, because it paid for its whole context on every
+call while Claude Code read 95% of its input from cache. The fix
+(`reuse_session`) is in and is off by default until a full comparison has
+measured it. Whether learned rules improve results for a frontier model is
+not measured yet. No benchmark score is claimed.
+
+The reasoning and the numbers: [docs/concepts.md](docs/concepts.md). Every
+registered comparison and its results:
+[benchmarks/terminal_bench/dev/](benchmarks/terminal_bench/dev/README.md).
+
+## What a day with it looks like
+
+```bash
+kaos app                                  # choose a folder, describe the task, send
+kaos chat --plan                          # look and propose first; /go builds it
+kaos chat -p "fix the failing test" --verify "pytest -q"     # headless; exit code is the outcome
+kaos consensus "fix the failing tests" --agents claude,codex --verify "pytest -q"
+kaos lessons                              # what was learned, with the evidence
+kaos usage                                # tokens and calls, by day, project and model
+kaos --version                            # 2.1.1 · <commit> · <date>: which build this is
 ```
-  KAOS · local-first agent harness · no keys · no cloud · MIT
-  ──────────────────────────────────────────────────────────────────
-  Seeded 2,000 agents × 25 memories = 50,000 entries in a temp SQLite file   1.1 s
 
-  [1/3] Cross-agent memory search      query: "payment" OR "retry" OR "idempotency"
-    #720    observation agent-0028 Payment duplicate processing in reporting: root cause traced; fix = Idempoten…
-    #954    skill       agent-0038 Payment duplicate processing in checkout: root cause traced; fix = Idempotenc…
-    #1058   insight     agent-0042 Payment duplicate processing in refunds: root cause traced; fix = Idempotency…
-    50,000 entries searched · p95 15.0 ms over 20 runs · measured now, not quoted
+In a conversation: `/plan` then `/go`, `/undo`, `/diff`, `/model`, `/budget`,
+`/commit`, `/pr`, `/issue 42`, `/lessons`, `/team`. `/help` lists them all.
 
-  [2/3] The audit trail is a table
-    started_at               agent      tool      status   input
-    2026-09-02T16:30:11.864  fix-agent  fs_read   success  {"path": "/src/payments.py"}
-    2026-09-02T16:30:11.864  fix-agent  fs_write  success  {"path": "/src/payments.py"}
-    2026-09-02T16:30:11.864  fix-agent  fs_write  success  {"path": "/tests/test_payments.py"}
-    SELECT * FROM tool_calls WHERE agent_id = ?   — plain SQL, forever
+## Documentation
 
-  [3/3] Plug it into Claude Code
-    claude plugin marketplace add canivel/kaos   →   /plugin install kaos@kaos
-    or:  pip install kaos-harness && kaos connect claude-code
+| | |
+| --- | --- |
+| [The app](docs/app.md) | install, first run, a conversation, costs, teams |
+| [What KAOS is built on](docs/concepts.md) | the ideas, the papers they came from, what our tests said |
+| [The harness](docs/harness.md) | every setting and rule: agents, models, permissions, learning, connectors, teams, Windows |
+| [CLI reference](docs/cli-reference.md) | every command and flag |
+| [MCP](docs/mcp-integration.md) | KAOS as an MCP server, and MCP servers as connectors for the agent |
+| [Falsifiable eval](docs/falsifiable-eval.md) | how a mechanism is tested before it ships |
+| [All documentation](docs/README.md) | the runtime, schema, architecture, tutorials |
+
+---
+
+# The runtime underneath
+
+The harness is built on the KAOS kernel: isolated agent filesystems,
+checkpoints, an append-only journal, cross-agent memory and an MCP server, all
+in one SQLite file. It can be used by itself, from Claude Code or as a
+library. The rest of this page covers it.
+
+```bash
+pip install kaos-harness && kaos demo --print      # about 2 s, no API keys, writes nothing to your directory
 ```
 
-**Use it from Claude Code** — a flight recorder and team memory for every session you already run:
+**From Claude Code**, as a flight recorder and team memory for the sessions
+you already run:
 
 ```bash
 claude plugin marketplace add canivel/kaos
-/plugin install kaos@kaos          # sessions journaled into kaos.db; team lessons recalled at session start
+/plugin install kaos@kaos
 ```
 
-**Or use it as a coding harness** — bring the agent and subscription you already have:
-
-```bash
-kaos up                                   # which agents, logins and sandbox this machine has
-cd your-repo && kaos chat                 # Claude Code, Codex, Gemini CLI, opencode… over ACP — or your own keys
-kaos consensus "fix the failing tests" --agents claude,codex --verify "pytest -q"
-kaos studio                               # RSI Studio: what was learned, the evidence, whether it helped
-```
-
-Every session is journaled, undoable and sandboxed. Lessons the agent proposes from its own
-traces stay pending until you accept them, and each one can be measured by leave-one-out
-replay. Consensus runs agents in isolated worktrees; tests decide first, a blind judge second.
-See [docs/harness.md](docs/harness.md). No benchmark score is claimed yet — the
-[Terminal-Bench probe](benchmarks/terminal_bench/README.md) is registered and not yet run.
-
-**Or run your own swarm** — the live dashboard needs no keys either:
+**Or run your own swarm:**
 
 ```bash
 pip install 'kaos-harness[all]' && kaos demo      # dashboard with an example fleet
@@ -60,19 +129,7 @@ kaos parallel -t security "find vulnerabilities in auth.py" \
               -t docs     "update API docs"      # three isolated agents, one Gantt timeline
 ```
 
-![KAOS — parallel agents, Gantt dashboard, live events](docs/demos/kaos_03_parallel_agents.gif)
-
-[![Version](https://img.shields.io/badge/version-2.1.1-blueviolet)]()
-[![Python](https://img.shields.io/badge/python-3.11+-blue)]()
-[![License](https://img.shields.io/badge/license-MIT-blue)]()
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21533588.svg)](https://doi.org/10.5281/zenodo.21533588)
-[![Discipline](https://img.shields.io/badge/mechanisms%20evaluated-15%20·%200%20shipped%20on%20hope-fd79a8)]()
-[![Research](https://img.shields.io/badge/research%20integrations-9-brightgreen)]()
-[![MCP tools](https://img.shields.io/badge/MCP%20tools-68-00DC82)]()
-
-**A local-first multi-agent harness.** Every agent runs in an isolated, auditable runtime backed by one SQLite file — a flight recorder for your fleet. Its memory self-tunes with use (neuroplasticity — usage-weighted memory and skill ranking). And it is the only framework whose own mechanisms must pass **pre-registered, falsifiable kill gates** before they ship. Measured, not claimed.
-
-> The industry spent 2026 agreeing that [the harness matters more than the model](https://addyosmani.com/blog/agent-harness-engineering/). KAOS was built on that premise — it synthesizes the strongest published solution to each hard problem in agentic AI (every capability traces to a paper or OSS project), and it answers the critique the harness-engineering discourse hasn't solved: **verification that a harness change actually helped.** See [how it compares](https://canivel.github.io/kaos/#compare) to Hermes, LangGraph, ADK, Letta, CrewAI, and the rest.
+![KAOS: parallel agents, Gantt dashboard, live events](docs/demos/kaos_03_parallel_agents.gif)
 
 ## Install what you need
 

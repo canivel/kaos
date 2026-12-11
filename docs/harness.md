@@ -53,8 +53,9 @@ The server binds to loopback only and every call needs a per-launch token
 embedded in the page; requests with a non-loopback Host are refused.
 
 Verified on macOS (a real Claude conversation end to end, and the native
-window). Not yet run on Windows (see [Windows](#windows)). There is no packaged installer yet: the app
-needs a Python install.
+window). Not yet run on Windows (see [Windows](#windows)). The foot of the
+sidebar shows which build is running: version, commit and date. A guide for
+people using the app is in [app.md](app.md).
 
 ## Bring your own agent
 

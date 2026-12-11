@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KAOS: a lean coding harness that learns rules</title>
+<meta name="description" content="KAOS runs the AI coding agent you already have in a sandbox, records everything it does, and learns short, tested rules about your project. Desktop app for macOS, Windows and Linux. Open source.">
+<meta property="og:title" content="KAOS: a lean coding harness that learns rules">
+<meta property="og:description" content="Fewer tokens per solved task. Rules that are tested, not notes that pile up. Your agent, your subscription. Every result published, lost ones included.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="./">KA<i>O</i>S</a>
+  <nav aria-label="Main">
+    <a class="opt" href="#lean">Lean</a>
+    <a class="opt" href="#rules">Rules</a>
+    <a class="opt" href="#others">Other harnesses</a>
+    <a href="evidence.html">Evidence</a>
+    <a class="opt" href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs</a>
+    <a class="btn" href="download.html" data-download>Download</a>
+  </nav>
+</div></header>
+
+<main id="main">
+<section class="hero"><div class="wrap">
+  <p class="label">Open source coding harness · macOS · Windows · Linux</p>
+  <h1>The coding harness that spends less and <em>learns rules</em>.</h1>
+  <p class="lead">KAOS runs the AI agent you already pay for. It keeps the agent's instructions short, records every step, and turns what it learns about your project into a few tested rules, not a pile of notes you pay to resend on every call.</p>
+  <div class="cta">
+    <a class="btn big" href="download.html" data-download>Download KAOS</a>
+    <a class="btn big ghost" href="evidence.html">See the evidence</a>
+    <small>Free and MIT licensed. Works with Claude Code, Codex, Gemini CLI, opencode, OpenHands and Copilot.</small>
+  </div>
+  <div class="figures">
+    <div><b>¼</b><span>of Claude Code's tokens per solved task, same model, same tasks. Passes were level.<a href="#fn1" aria-label="Note 1"><sup>1</sup></a></span></div>
+    <div><b>6</b><span>lessons at most are handed to a conversation, chosen for the task. Memory has a ceiling.</span></div>
+    <div><b>0</b><span>sign-ins read, stored or passed on. Your agent keeps its own login.</span></div>
+  </div>
+</div></section>
+
+<section id="lean"><div class="wrap">
+  <p class="label">01 · Lean</p>
+  <h2>Most harnesses add. We measure, then subtract.</h2>
+  <div class="split">
+    <div>
+      <p>A harness is the program around the model: its instructions, its tools, its checks. Every line of that is sent with every model call, and you pay for it each time.</p>
+      <p>The usual answer to a failed task is one more rule in the prompt, one more tool, one more automatic review. Each sounds reasonable. Few are ever tested, and together they become the largest part of the bill.</p>
+      <p>KAOS tests each one against the same agent without it, on the same tasks, with the rule that decides written down before the run. What does not pay is switched off.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>We built</th><th>Passed</th><th>Cost</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>A completion check: the model must verify every requirement before it stops</td><td class="n">28 vs 29</td><td class="n">+67%</td><td><span class="off">off</span></td></tr>
+          <tr><td>A reviewer: a second reader with a fresh context</td><td class="n">29 vs 28</td><td class="n">+30%</td><td><span class="off">off</span></td></tr>
+          <tr><td>A freer profile: a short description, the shell only, the model's own timeouts</td><td class="n">15 vs 16</td><td class="n">−23%</td><td><span class="tag">switch</span></td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">Trials passed with the feature against without, of 48 (first two rows) and 24 (third, Sonnet 5.5). Development tasks, not a benchmark score. <a href="evidence.html">Method and files</a>.</p>
+    </div>
+    <div>
+      <div class="bars" role="img" aria-label="KAOS against Claude Code: 79,613 tokens per solved task against 326,453; 19 of 21 trials passed against 17; list cost per solved task 42 cents against 31 cents.">
+        <h3>KAOS beside Claude Code</h3>
+        <div class="bar k"><span>KAOS</span><i style="width:24.4%"></i><span class="num">79,613</span></div>
+        <div class="bar"><span>Claude Code</span><i style="width:100%"></i><span class="num">326,453</span></div>
+        <p>Tokens per solved task. Lower is better.</p>
+        <hr>
+        <div class="bar k"><span>KAOS</span><i style="width:90.5%"></i><span class="num">19 of 21</span></div>
+        <div class="bar"><span>Claude Code</span><i style="width:81%"></i><span class="num">17 of 21</span></div>
+        <p>Trials passed. The run cannot show a difference smaller than 4.</p>
+        <hr>
+        <div class="bar k"><span>KAOS</span><i style="width:100%"></i><span class="num">$0.42</span></div>
+        <div class="bar"><span>Claude Code</span><i style="width:74%"></i><span class="num">$0.31</span></div>
+        <p>List cost per solved task. Here KAOS lost: it paid full price for its context on every call while Claude Code read 95% of its input from cache. The fix is built and not yet measured.</p>
+      </div>
+      <p class="note" id="fn1" style="margin-top:12px"><sup>1</sup> 12 chosen development tasks, 21 valid pairs, Claude Opus 5.5, registered before the run. Counting every trial as graded the token figure is 41%. Not a Terminal-Bench score.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="rules"><div class="wrap">
+  <p class="label">02 · Rules</p>
+  <h2>It learns rules. Not open-ended notes that only cost more tokens.</h2>
+  <p class="lead" style="margin-bottom:34px">Agent memory usually means a notes file. It grows with every session, nobody checks it, and all of it is sent again on every call. KAOS keeps a short list of rules, each with its source and its evidence.</p>
+  <div class="versus">
+    <div class="them">
+      <h3>Open-ended memory</h3>
+      <ul>
+        <li>Notes and summaries appended after each session</li>
+        <li>Grows without a limit</li>
+        <li>The whole file goes into every prompt</li>
+        <li>A wrong note stays until someone finds it</li>
+        <li>Nothing says whether a note ever helped</li>
+      </ul>
+    </div>
+    <div>
+      <h3>KAOS</h3>
+      <ul>
+        <li>At most three short lessons from a conversation</li>
+        <li>At most six lessons and twelve facts handed over, chosen for the task</li>
+        <li>Each change logged with its source and reason, reversible</li>
+        <li>Each lesson replayed with and without it, in the background</li>
+        <li>Retired when the evidence goes against it. A rejected lesson is not learned again</li>
+      </ul>
+    </div>
+  </div>
+  <ol class="life">
+    <li><b>Scored</b>A conversation that changed files is scored by your project's own tests.</li>
+    <li><b>Proposed</b>The agent reads a report of its own run and proposes up to three lessons.</li>
+    <li><b>Handed over</b>The next conversation gets the few that match its task, and says which.</li>
+    <li><b>Tested</b>One lesson a day is replayed on its task with and without it.</li>
+    <li><b>Kept or retired</b>Three replays against it, or a clearly worse pass record, retires it.</li>
+  </ol>
+  <div class="split" style="margin-top:48px">
+    <div>
+      <h3 style="margin-bottom:14px">What a rule looks like</h3>
+      <div class="lesson">Run the migrations with <code>make db-test</code> before the API tests; they fail with a missing table otherwise.
+        <span class="meta">lesson · from the conversation of 3 Dec · credit +1 of 3 replays · in use</span></div>
+      <div class="lesson gone">Always rebuild the frontend before running any test.
+        <span class="meta">lesson · retired: 3 replays, no difference, slower</span></div>
+      <p class="note" style="margin-top:12px">An illustration of the Learning panel, not a screenshot.</p>
+    </div>
+    <div>
+      <h3 style="margin-bottom:14px">The loop cannot grade itself</h3>
+      <p>The check command is read once from your project's last commit, never from what an agent wrote. The loop cannot edit its evaluator, the way memory is read, or a budget. It may suggest how deeply to learn. Only you apply it.</p>
+      <p><strong>What we have not shown yet:</strong> that learned rules raise the pass rate for a frontier model. The measuring is built. The test has not been run, and we will publish it either way.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="yours"><div class="wrap">
+  <p class="label">03 · Yours</p>
+  <h2>Your agent. Your subscription. Your record.</h2>
+  <div class="grid3">
+    <div class="card"><h3>Bring the agent you have</h3>
+      <p>KAOS drives the vendor's own program over the Agent Client Protocol, or runs its own agent on a model you choose. It never reads, stores or passes on a sign-in.</p>
+      <ul class="agents"><li>Claude Code</li><li>Codex</li><li>Gemini CLI</li><li>opencode</li><li>OpenHands</li><li>Copilot</li><li>API keys</li><li>local models</li></ul></div>
+    <div class="card"><h3>Everything on the record</h3>
+      <p>Every model call, tool call and file change is a row in one SQLite file on your machine. Any turn can be undone. Auditing an agent is a query.</p>
+      <pre><code>SELECT tool_name, status, duration_ms
+FROM tool_calls WHERE agent_id = ?;</code></pre></div>
+    <div class="card"><h3>You set the limits</h3>
+      <p>Commands run in a sandbox where the system has one. Permission rules are saved only when you answer "always". A budget is a ceiling KAOS enforces between model calls. Nothing an agent outputs can change either.</p></div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h3>A model order, not one model</h3><p>Pick your models in order. When one hits its limit KAOS carries on with the next in the same conversation and returns when the limit resets.</p></div>
+    <div class="card"><h3>A second opinion when it matters</h3><p>Run two agents on the same task in separate worktrees. Tests decide first, a blind judge second.</p></div>
+    <div class="card"><h3>Teams through git</h3><p>A team's lessons live in its own private repository as add-only files, so git cannot conflict. No server, no account with us.</p></div>
+  </div>
+</div></section>
+
+<section id="others"><div class="wrap">
+  <p class="label">04 · Other harnesses</p>
+  <h2>How KAOS differs from the harness you use now.</h2>
+  <p class="lead" style="margin-bottom:30px">Claude Code, Codex, opencode and OpenHands are good programs, and KAOS can run every one of them as its agent. The difference is in what the harness does around the model.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th style="width:24%">Question to ask a harness</th><th>KAOS</th></tr></thead>
+    <tbody>
+      <tr><td>How much does it send on every call?</td><td>A short prompt, the shell and file tools. In our comparison KAOS's first call carried about 2,400 to 3,600 tokens of input. Extra checks are off unless a test showed they pay.</td></tr>
+      <tr><td>What does its memory cost as the project ages?</td><td>The same as on day one: six lessons, twelve facts, four notes at most.</td></tr>
+      <tr><td>Who checks what it remembered?</td><td>Replays with and without each lesson, and you. Every entry has a source, a reason and an undo.</td></tr>
+      <tr><td>Whose model and whose bill?</td><td>Yours. Any of six agents, an API key or a local model, in the order you choose.</td></tr>
+      <tr><td>Can you see what it did?</td><td>One SQLite file with every call, command, output and file snapshot.</td></tr>
+      <tr><td>Does it publish results it lost?</td><td>Yes. Two features switched off after testing, one cost comparison lost to Claude Code, one probe retired before running. All in the repository.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Measured so far: KAOS beside Claude Code. opencode and OpenHands sign in with an API key only and have not been compared yet. We make no claim about them.</p>
+</div></section>
+
+<section id="unknown"><div class="wrap">
+  <p class="label">05 · Honest list</p>
+  <h2>What we do not know yet.</h2>
+  <ul class="plain">
+    <li>Whether learned rules change results for a frontier model.</li>
+    <li>Whether a team's shared memory beats personal memory. The test is registered and not run.</li>
+    <li>What keeping one conversation open with the model does to cost over a full comparison. A first trial read 42,000 tokens from cache where it used to read 11,000.</li>
+    <li>Any score on a full benchmark. None is claimed.</li>
+    <li>Windows on a real machine. The code is written and unit-tested only.</li>
+  </ul>
+  <p>Each of these gets a registered test before it gets a sentence on this page.</p>
+</div></section>
+
+<section id="get"><div class="wrap">
+  <p class="label">06 · Get it</p>
+  <h2>Download KAOS.</h2>
+  <div class="grid3">
+    <div class="card"><h3>macOS</h3><p>Apple silicon or Intel. Drag to Applications.</p>
+      <a class="btn" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-arm64.dmg">Apple silicon .dmg</a>
+      <a class="btn ghost" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-x86_64.dmg">Intel .dmg</a></div>
+    <div class="card"><h3>Windows</h3><p>Installs for your user and adds <code>kaos</code> to PATH.</p>
+      <a class="btn" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-Setup.exe">KAOS-Setup.exe</a></div>
+    <div class="card"><h3>Linux</h3><p>One file. The app opens in your browser.</p>
+      <a class="btn" href="https://github.com/canivel/kaos/releases/latest/download/kaos-linux-x86_64">kaos-linux-x86_64</a></div>
+  </div>
+  <p class="note" style="margin-top:18px">You need Git and one agent signed in by you. <a href="download.html">Requirements, first run and Python install</a> · <a href="https://github.com/canivel/kaos/releases">All releases</a></p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span class="grow">KAOS · MIT licensed · built in the open</span>
+  <a href="https://github.com/canivel/kaos">GitHub</a>
+  <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Documentation</a>
+  <a href="evidence.html">Evidence</a>
+  <a href="download.html">Download</a>
+  <a href="https://github.com/canivel/kaos/blob/main/CHANGELOG.md">Changelog</a>
+</div></footer>
+<script src="site.js" defer></script>
+</body>
+</html>

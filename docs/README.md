@@ -1,107 +1,82 @@
-# KAOS Documentation
+# KAOS documentation
 
-**Kernel for Agent Orchestration & Sandboxing** — runtime infrastructure for multi-agent AI.
+KAOS is a lean coding harness that learns rules: a desktop app, a terminal
+client and an editor backend around the AI agent you already have, built on a
+runtime that keeps every agent's files, actions and memory in one SQLite file.
 
-Every agent gets an isolated filesystem, automatic checkpointing, a full audit trail, and a live dashboard — all in a single SQLite file.
-
----
-
-## Get started
-
-```bash
-git clone https://github.com/canivel/kaos.git && cd kaos
-uv sync
-kaos setup       # configure models, init database, install MCP server
-kaos demo        # see it in action — no API keys needed
-```
-
----
-
-## Philosophy
+## Start here
 
 | | |
-|---|---|
-| [Design Philosophy](philosophy.md) | Why KAOS integrates research rather than inventing solutions, integration criteria, what's next |
+| --- | --- |
+| [The app](app.md) | install, first run, a conversation, costs and limits, teams |
+| [What KAOS is built on](concepts.md) | lean harness, rules not notes, your own agent, everything on record; the papers and what our tests said |
+| [The harness](harness.md) | the full reference: agents and models, sessions, commands, budgets, permissions, hooks, learning, connectors, consensus, teams, editors, Windows, what is not built yet |
 
----
-
-## Guides
-
-| Guide | What it covers |
-|---|---|
-| [Dashboard](dashboard.md) | Gantt timeline, agent inspector, live events, multi-project |
-| [Checkpoints](checkpoints.md) | Snapshot, restore, diff, auto-checkpointing, storage |
-| [Use Cases](use-cases.md) | Code review swarm, parallel refactor, self-healing, post-mortem, incident response, ML research |
-| [MCP Integration](mcp-integration.md) | Claude Code / Cursor setup, all 68 MCP tools |
-| [Meta-Harness](meta-harness.md) | Automated prompt/strategy optimization search |
-| [CLI Reference](cli-reference.md) | Every command, every flag |
-| [Falsifiable Eval](falsifiable-eval.md) | The kill-switch primitive: probe lifecycle, lock discipline, stats, CI gating |
-| [Cross-Agent Memory](memory.md) | FTS5 searchable memory across agents and sessions |
-| [Skill Library](skills.md) | FTS5 cross-agent procedural skill templates with usage tracking |
-| [Shared Log](shared-log.md) | LogAct intent/vote/decide coordination protocol |
-
----
+```bash
+pip install 'kaos-harness[desktop]'
+kaos doctor fix      # checks this computer, installs what is missing after asking
+kaos app             # or: cd your-repo && kaos chat
+```
 
 ## Reference
 
-| Reference | What it covers |
-|---|---|
-| [Schema](schema.md) | All 30 SQLite tables, columns, indexes |
-| [Architecture](architecture.md) | Internal subsystems, data flow, design decisions |
-| [Deployment](deployment.md) | vLLM setup, production config, Docker |
+| | |
+| --- | --- |
+| [CLI reference](cli-reference.md) | every command and flag |
+| [MCP](mcp-integration.md) | KAOS as an MCP server (all 68 MCP tools), and MCP servers as connectors for the agent |
+| [Schema](schema.md) | all 30 SQLite tables, columns and indexes |
+| [Architecture](architecture.md) | internal subsystems, data flow, design decisions |
+| [Deployment](deployment.md) | local models with vLLM, production config, Docker |
+| [Installers](../packaging/README.md) | how the .dmg, the Windows Setup and the Linux file are built, and what is verified |
 
----
+## How we test our own claims
+
+| | |
+| --- | --- |
+| [Falsifiable eval](falsifiable-eval.md) | a mechanism must pass a registered, hash-locked test it could fail before it ships |
+| [Development comparisons](../benchmarks/terminal_bench/dev/README.md) | every registered comparison of the benchmark agent with its results, lost ones included |
+| [Philosophy](philosophy.md) | why KAOS integrates research in place of inventing, and the criteria |
+
+## The runtime
+
+| | |
+| --- | --- |
+| [Checkpoints](checkpoints.md) | snapshot, restore, diff, automatic checkpoints |
+| [Cross-agent memory](memory.md) | searchable memory across agents and sessions |
+| [Skill library](skills.md) | procedural skill templates with usage tracking |
+| [Neuroplasticity](neuroplasticity.md) | how the library ranks and prunes itself with use |
+| [Shared log](shared-log.md) | the intent, vote, decide protocol for coordination |
+| [Dashboard](dashboard.md) | Gantt timeline, agent inspector, live events |
+| [Meta-Harness](meta-harness.md) | automated search over prompts and strategies |
+| [Use cases](use-cases.md) | code review swarm, parallel refactor, post-mortem, incident response |
 
 ## Tutorials
 
-| Tutorial | What it covers |
-|---|---|
-| [Local Agents](tutorial-local-agents.md) | Running fully autonomous agents with local vLLM |
-| [Autoresearch](tutorial-autoresearch.md) | N parallel hypothesis agents, SQL result comparison |
+| | |
+| --- | --- |
+| [Local agents](tutorial-local-agents.md) | fully autonomous agents on a local vLLM |
+| [Autoresearch](tutorial-autoresearch.md) | parallel hypothesis agents, results compared in SQL |
 
----
+## Words used throughout
 
-## Use with AI coding tools
+**Harness.** The program around a model: workspace, tools, limits, memory.
 
-After `kaos setup`, KAOS is available as an MCP tool in Claude Code, Cursor, and other compatible clients. Just describe what you want:
+**Lesson.** One short rule learned from a conversation, with its source. A
+conversation is handed six at most.
 
-```
-with kaos, review my payments module — security agent and test-writing agent in parallel
-```
+**Credit.** What a lesson is worth: the same task replayed with and without
+it.
 
-```
-with kaos, refactor auth.py — implement, test, and document in parallel
-```
+**Journal.** The append-only record of every model call, tool call and state
+change, in the `events` table.
 
-```
-with kaos, show me all agents that failed in the last run and what errors they hit
-```
+**Checkpoint.** A snapshot of an agent's files and state. Restoring one is
+how a turn is undone.
 
-See [MCP Integration](mcp-integration.md) for setup details.
+**Connector.** An MCP server the agent may use, started only after you
+approved it.
 
----
+**Single `.db` file.** The whole runtime is one SQLite file. Copy it to back
+it up, open it in any SQLite client.
 
-## Key concepts
-
-**Virtual filesystem (VFS)** — each agent has its own isolated filesystem inside the SQLite database. Agents cannot access each other's files. Operations are enforced at the SQL level (`WHERE agent_id = ?`), not by convention.
-
-**Checkpoint** — a snapshot of an agent's files and KV state at a point in time. Restore to any checkpoint in milliseconds. Diff two checkpoints to see exactly what changed. See [Checkpoints](checkpoints.md).
-
-**Audit trail** — every file read, write, tool call, state change, and lifecycle event is recorded as an append-only row in the `events` table. Query with SQL. See [Schema](schema.md).
-
-**GEPA router** — the Generalized Execution Planning & Allocation router classifies task complexity and routes to the right model tier. Trivial → local 7B. Complex → 70B or Claude. See [Architecture](architecture.md).
-
-**Single `.db` file** — the entire runtime is one SQLite file. Copy it to back up. Open it in any SQLite client. Send it to a teammate. No cloud, no server.
-
----
-
-## Examples
-
-See [`examples/`](../examples/) in the repository root:
-
-- `library_basics.py` — VFS operations without LLMs
-- `code_review_swarm.py` — 4 parallel review agents
-- `parallel_refactor.py` — implement + test + document simultaneously
-- `self_healing_agent.py` — checkpoint + auto-restore on failure
-- `autonomous_research_lab.py` — N hypothesis agents with SQL result comparison
-- `meta_harness_*.py` — automated prompt/strategy optimization
+Examples are in [`examples/`](../examples/).
