@@ -333,6 +333,13 @@
      "status": "switch, off by default. The rule for Opus was missed by one pair; a second block of 24 Opus pairs decides, if the person agrees to it. The four parts of the profile have not been told apart."
     }
    ]
+  },
+  {
+   "id": "P10",
+   "name": "KAOS pays the uncached price for its context on every model call",
+   "opened": "2026-12-11",
+   "evidence": "harnesses-2026-12-11.results.json: KAOS used 0.24 to 0.41 of Claude Code's tokens per solved task and cost 1.4 to 2.7 times as much at list price; Claude Code read 95.5% of its input from cache ($0.94 per million tokens), KAOS paid $6.28 to $6.39 per million. Inferred from price per token: the journal keeps no cache split. Also seen: KAOS records the model asked for, not the one that served the call; crack-7z-hash cost KAOS $1.44 to $9.47 a trial.",
+   "attempts": []
   }
  ]
 }
