@@ -252,6 +252,9 @@ async def test_a_connector_prompt_command_reaches_the_model_expanded(tmp_path):
         connectors=[C.Connector(name="echo", command=sys.executable, args=[SERVER])])
     try:
         await session.start()
+        # connectors start beside the conversation; a slow machine needs more
+        # than the second a conversation waits (first seen on the macOS runner)
+        await session.backend._connectors_settled(30)
         await session.prompt("/echo:shout hello")
         missing = await session.prompt("/echo:shout")       # required argument left out
     finally:

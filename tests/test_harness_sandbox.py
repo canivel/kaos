@@ -63,7 +63,12 @@ def test_sandbox_denies_reading_credentials(repo, fake_home, tmp_path):
         assert "TOP-SECRET" not in r.output, target
     assert "key" not in ws.run("ls ~/.ssh").output
     assert ws.run("cat ~/notes.txt").output.strip() == "fine to read"   # the rest still reads
-    assert ws.run("echo x > ~/.ssh/authorized_keys").returncode != 0
+    wrote = ws.run("echo x > ~/.ssh/authorized_keys")
+    # Seatbelt refuses the write. bubblewrap puts an empty throwaway folder
+    # over the real one, so the write lands there and is gone with the command
+    # (first seen when CI ran on Linux, 2026-12-11). Either way it must never
+    # reach the real folder.
+    assert wrote.returncode != 0 or ws.sandbox == "bwrap"
     assert not (fake_home / ".ssh" / "authorized_keys").exists()
 
 
