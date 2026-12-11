@@ -34,6 +34,7 @@ Three habits, taken from the papers the second pass read on 2026-12-10
 | `profiles-2026-12-10.json` | the registered comparison of the agent as it was against `profile=free` (a description for a prompt, the shell only, the model's own timeouts), with Sonnet and Opus |
 | `profiles-2026-12-10.addendum.json` | written during that run, before any result was read: passes are read first, then tokens per solved task; it can only make a change of default harder |
 | `profiles-2026-12-10.results.json` | its results: cheaper on Sonnet by the rule with no sign of harm; on Opus a much lower total that missed the rule by one pair; no difference in passes the run can show; the default did not change |
+| `harnesses-2026-12-11.json` | the registered comparison of KAOS's agent (both profiles) against Claude Code, same tasks, Opus 5.5 |
 
 One trial is a direction, not an effect: every table says how many samples
 it rests on, and a registered decision rule says in advance what size of

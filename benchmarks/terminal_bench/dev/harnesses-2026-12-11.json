@@ -1,0 +1,154 @@
+{
+ "name": "harnesses-2026-12-11",
+ "status": "registered before the first trial; not edited afterwards. Results go in harnesses-2026-12-11.results.json.",
+ "kind": "registered comparison",
+ "question": "On the same tasks and the same model, does KAOS's benchmark agent pass as many tasks as Claude Code, and what does a solved task take with each?",
+ "why": "The person asked whether KAOS is a better harness. Nothing so far has put it beside another harness. Their order of reading (2026-12-10): getting the task right first, then the fewest tokens.",
+ "dataset": "terminal-bench/terminal-bench-2",
+ "model": "claude-opus-5-5 for every arm, through the person's Claude subscription",
+ "arms": {
+  "kaos-current": [
+   "-m",
+   "claude-opus-5-5",
+   "--ak",
+   "profile=current"
+  ],
+  "kaos-free": [
+   "-m",
+   "claude-opus-5-5",
+   "--ak",
+   "profile=free"
+  ],
+  "claude-code": [
+   "-m",
+   "anthropic/claude-opus-5-5"
+  ]
+ },
+ "arm_config": {
+  "kaos-current": "opus",
+  "kaos-free": "opus"
+ },
+ "arm_agent": {
+  "claude-code": "claude-code"
+ },
+ "arms_in_words": {
+  "kaos-current": "KAOS's benchmark agent as it is by default (completion check off, review off, memory off), code at the commit that adds this file. The model is reached through the claude program on the host with its tools off; KAOS runs the commands in the task container.",
+  "kaos-free": "the same with profile=free",
+  "claude-code": "Harbor's own claude-code agent with its defaults: Claude Code installed in the task container at the version Harbor fetches (2.1.345 in the smoke test), signed in with a token the person created (CLAUDE_FORCE_OAUTH). Nothing of it is configured by us."
+ },
+ "not_compared": "opencode and OpenHands were asked for. In Harbor both sign in with an API key only, and none is available; a subscription token is not handed to them. They need a block of their own.",
+ "differences_that_are_not_the_harness": [
+  "KAOS's agent knows the task's time limit and is stopped at 98% of it; Claude Code is not told the limit and Harbor stops it at 100%.",
+  "KAOS reaches the model through one claude --print process per call on the host; Claude Code holds one session in the container. Seconds are therefore not compared.",
+  "Claude Code picks its own reasoning settings; KAOS's calls use the CLI's defaults."
+ ],
+ "machine": "macOS on Apple silicon, colima (vz) with Rosetta for x86 images, 8 CPUs, 16 GiB, 2 trials at a time",
+ "concurrency": 2,
+ "rounds": [
+  [
+   "kaos-current",
+   "claude-code",
+   "kaos-free"
+  ],
+  [
+   "kaos-free",
+   "claude-code",
+   "kaos-current"
+  ]
+ ],
+ "trials": 72,
+ "tasks": [
+  "compile-compcert",
+  "crack-7z-hash",
+  "mcmc-sampling-stan",
+  "build-pmars",
+  "model-extraction-relu-logits",
+  "query-optimize",
+  "raman-fitting",
+  "mteb-retrieve",
+  "sam-cell-seg",
+  "count-dataset-tokens",
+  "hf-model-inference",
+  "large-scale-text-editing"
+ ],
+ "strata": {
+  "long_commands": [
+   "compile-compcert",
+   "crack-7z-hash",
+   "mcmc-sampling-stan"
+  ],
+  "mixed": [
+   "build-pmars",
+   "model-extraction-relu-logits",
+   "query-optimize",
+   "raman-fitting"
+  ],
+  "floor": [
+   "mteb-retrieve",
+   "sam-cell-seg"
+  ],
+  "ceiling": [
+   "count-dataset-tokens",
+   "hf-model-inference",
+   "large-scale-text-editing"
+  ]
+ },
+ "selection": "the 12 development tasks of profiles-2026-12-10.json, unchanged (its rule and pools are recorded there). They were drawn for another question: three for long commands, four of uncertain outcome, two that always failed with Sonnet, three that always passed. KAOS's agent was developed on evolve tasks, these among them; Claude Code was not. That favours KAOS.",
+ "pairs": {
+  "kaos-current against claude-code": {
+   "with": "kaos-current",
+   "without": "claude-code"
+  },
+  "kaos-free against claude-code": {
+   "with": "kaos-free",
+   "without": "claude-code"
+  },
+  "kaos-free against kaos-current": {
+   "with": "kaos-free",
+   "without": "kaos-current"
+  }
+ },
+ "measures": [
+  "passed (verifier reward 1.0): read first",
+  "tokens per solved task: every token of the arm's valid trials, failed ones included, over the trials that passed. KAOS: the three input figures the CLI reports plus output. Claude Code: Harbor's n_input_tokens plus n_output_tokens. Whether the two count cached input alike is checked on the first trials and said in the results.",
+  "list cost per solved task: both are the claude program's own cost figure, so this is the like-for-like one",
+  "the model each trial recorded"
+ ],
+ "trial_rules": [
+  "Every trial is listed.",
+  "A trial that ended on an error outside the harness's control is void whatever its grade, and its pairs are left out: the environment could not be built, the provider failed or refused at any point (a subscription limit included), or the verifier ran out of its own time. A harness running out of the task's time is graded as the verifier grades it.",
+  "A KAOS cell with 3 or more failed model calls, or a Claude Code cell with 4 or more errored trials, stops the run. It is rerun whole, once, after the limit has cleared; the first attempt is kept aside, listed and not counted.",
+  "A trial that recorded another model than claude-opus-5-5 is void.",
+  "No arm, task, threshold or rule is changed after the first trial."
+ ],
+ "reading": {
+  "passes_each_kaos_arm_against_claude_code": {
+   "behind": "KAOS passes 4 or more trials fewer over the valid pairs",
+   "ahead": "4 or more trials more",
+   "no_difference_this_run_can_show": "anything between; 24 pairs cannot resolve less than about 17 points"
+  },
+  "then": "tokens per solved task and list cost per solved task, as ratios KAOS over Claude Code, with the number of pairs in which KAOS was the cheaper trial",
+  "what_changes": "No default changes on this run. kaos-free against kaos-current is reported; it is not the second block of profiles-2026-12-10, which the person declined.",
+  "what_may_be_said": "Only the sentence the reading gives, with '12 chosen development tasks, 24 pairs, one model'. 'Ahead' or 'behind' is not a Terminal-Bench score."
+ },
+ "predictions": {
+  "written": "before the first trial, after one smoke trial of each arm on a task outside the comparison (openssl-selfsigned-cert: Claude Code $0.14, kaos-current $0.22, kaos-free $0.13; all passed)",
+  "passes_of_24": {
+   "kaos-current": 19,
+   "kaos-free": 21,
+   "claude-code": 20
+  },
+  "reading": "no difference this run can show, for both KAOS arms",
+  "list_cost_per_solved_task_ratio_over_claude_code": {
+   "kaos-current": 1.5,
+   "kaos-free": 0.9
+  },
+  "tokens_per_solved_task_ratio_over_claude_code": {
+   "kaos-current": 0.8,
+   "kaos-free": 0.45
+  },
+  "why": "Claude Code sends a much larger prompt on every call but keeps one session, so most of it is read from cache at a tenth of the price; KAOS starts a process per call. I expect Claude Code to use more tokens and cost about the same as kaos-free.",
+  "where_i_am_biased": "I built KAOS's agent and want it to hold up. The task set favours it. I have set 'behind' and 'ahead' at the same distance and will report a 'behind' as plainly as an 'ahead'."
+ },
+ "expected_cost": "about $50 at list price, on the subscription, not billed; about 4 hours"
+}

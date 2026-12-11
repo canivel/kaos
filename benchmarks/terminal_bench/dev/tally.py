@@ -47,6 +47,9 @@ def trials(out_dir: str) -> list[dict]:
                 run = json.load(open(d + "agent/kaos_run.json"))
             except (OSError, ValueError):
                 run = {}
+            if not run and (res.get("agent_info") or {}).get("name") not in (None, "kaos"):
+                rows.append(other_harness(row, res))
+                continue
             usage = run.get("usage") or {}
             row.update(seconds=run.get("seconds"), tool_calls=run.get("tool_calls"),
                        tokens=usage.get("total_tokens"), checks=run.get("checks"),
@@ -70,6 +73,31 @@ def trials(out_dir: str) -> list[dict]:
                 pass
             rows.append(row)
     return rows
+
+
+def other_harness(row: dict, res: dict) -> dict:
+    """A trial of one of Harbor's own agents: what Harbor recorded for it.
+
+    Input tokens there include the cached ones, as KAOS's do (it adds the three
+    figures the CLI reports), and the cost is the agent's own estimate at list
+    price. Tool calls and cut-off commands are not recorded the same way and
+    are left empty.
+    """
+    info, used = res.get("agent_info") or {}, res.get("agent_result") or {}
+    span = res.get("agent_execution") or {}
+    try:
+        from datetime import datetime
+        at = lambda k: datetime.fromisoformat(span[k].replace("Z", "+00:00"))
+        row["seconds"] = round((at("finished_at") - at("started_at")).total_seconds(), 1)
+    except (KeyError, ValueError, AttributeError):
+        pass
+    if used.get("n_input_tokens") is not None:
+        row["tokens"] = (used.get("n_input_tokens") or 0) + (used.get("n_output_tokens") or 0)
+    row["usd"] = used.get("cost_usd") or 0.0
+    row["profile"] = info.get("name")
+    row["models"] = sorted((used.get("model_usage") or {}).keys()) or [
+        m for m in [(info.get("model_info") or {}).get("name")] if m]
+    return row
 
 
 def median(xs: list[float]) -> float | None:
