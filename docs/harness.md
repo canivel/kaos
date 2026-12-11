@@ -1061,9 +1061,25 @@ rules, the shell as its only tool, calls that wait as long as it asks, and a
 line of figures (context, tokens, time) after every result. It follows
 Freehand (arXiv 2612.02442), which reports lower cost and higher scores from
 such a harness with the strongest models and the reverse with smaller ones. It
-is off by default: the comparison registered in
+is off by default. The comparison registered in
 [`profiles-2026-12-10.json`](../benchmarks/terminal_bench/dev/profiles-2026-12-10.json)
-decides whether that changes.
+([results](../benchmarks/terminal_bench/dev/profiles-2026-12-10.results.json):
+96 trials on 12 development tasks, Sonnet 5.5 and Opus 5.5) found:
+
+| | Sonnet 5.5 | Opus 5.5 |
+|---|---|---|
+| Trials passed, free against current | 15 against 16, of 24 | 20 against 19, of 22 pairs (22 against 19 of all 24) |
+| List cost, free as a share of current | 77% | 57% |
+| Pairs where free was the cheaper trial | 20 of 24 | 15 of 22 |
+| Tokens per solved task, free as a share of current | 65% | 51% |
+| Registered verdict on cost | cheaper | undecided (16 pairs were needed) |
+
+The default did not change: the rule asked for a lower total and for most pairs
+to be cheaper, and on Opus the total rests on a few long runs (the median pair
+cost 81% as much). The run cannot show a difference in passes smaller than
+about 4 trials of 24, it does not say which of the profile's four parts does
+the work, and its tasks were chosen, not drawn from the whole benchmark. It is
+not a Terminal-Bench score.
 
 ## Python
 

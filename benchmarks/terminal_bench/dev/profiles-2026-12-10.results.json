@@ -1,0 +1,2286 @@
+{
+ "name": "profiles-2026-12-10 results",
+ "registration": "profiles-2026-12-10.json (committed at 2854950 before the first trial; not edited)",
+ "addendum": "profiles-2026-12-10.addendum.json (committed at b2d8cfd during the run, before any result was read: passes first, then tokens per solved task; it can only make a change of default harder)",
+ "kind": "results of a registered comparison",
+ "run": {
+  "date": "2026-12-10, 13:38 to 19:50 EST",
+  "trials": 96,
+  "arms": "sonnet-current, sonnet-free, opus-current, opus-free; 12 development tasks, two rounds, the order of arms reversed in the second",
+  "with_in_the_tables": "the free profile",
+  "without_in_the_tables": "the agent as it was (profile=current)",
+  "list_usd": 49.22,
+  "list_usd_note": "list-price equivalent from each trial's journal; the models ran through a sign-in, so this is not a bill. The registration expected about $85.",
+  "journals": "every trial that started recorded only its own arm's model and its own arm's profile",
+  "docker": "49 images before and after; no container of the run left"
+ },
+ "answer": [
+  "Sonnet 5.5: the free profile was cheaper by the registered rule (77% of the list cost, the cheaper trial in 20 of 24 pairs) with no sign of harm (15 trials passed against 16).",
+  "Opus 5.5: the free profile's total was far lower (57% of the list cost over the valid pairs) but it was the cheaper trial in 15 of 22 valid pairs where the rule asks for 16. The registered verdict on cost is undecided. Passes: 20 against 19 over the valid pairs, 22 against 19 over all 24 trials.",
+  "No default changes on this run. profile=free stays a switch, off by default.",
+  "Read the way the person asked (passes first, then what a solved task took): no difference in passes that this run can show, on either model. A solved task took 65% of the tokens with the free profile on Sonnet and 51% on Opus."
+ ],
+ "table_as_graded": {
+  "arms": {
+   "sonnet-current": {
+    "trials": 24,
+    "passed": 16,
+    "errors": 0,
+    "median_seconds": 128.95,
+    "median_tool_calls": 7.0,
+    "median_tokens": 89992.5,
+    "list_usd": 8.32,
+    "by_stratum": {
+     "long_commands": "6/6",
+     "mixed": "4/8",
+     "floor": "0/4",
+     "ceiling": "6/6"
+    }
+   },
+   "sonnet-free": {
+    "trials": 24,
+    "passed": 15,
+    "errors": 0,
+    "median_seconds": 121.6,
+    "median_tool_calls": 7.0,
+    "median_tokens": 44964.5,
+    "list_usd": 6.39,
+    "by_stratum": {
+     "long_commands": "6/6",
+     "mixed": "3/8",
+     "floor": "0/4",
+     "ceiling": "6/6"
+    }
+   },
+   "opus-current": {
+    "trials": 24,
+    "passed": 19,
+    "errors": 2,
+    "median_seconds": 124.4,
+    "median_tool_calls": 6,
+    "median_tokens": 57835,
+    "list_usd": 21.85,
+    "by_stratum": {
+     "long_commands": "6/6",
+     "mixed": "6/8",
+     "floor": "2/4",
+     "ceiling": "5/6"
+    }
+   },
+   "opus-free": {
+    "trials": 24,
+    "passed": 22,
+    "errors": 0,
+    "median_seconds": 104.9,
+    "median_tool_calls": 5.0,
+    "median_tokens": 44142.5,
+    "list_usd": 12.66,
+    "by_stratum": {
+     "long_commands": "6/6",
+     "mixed": "8/8",
+     "floor": "2/4",
+     "ceiling": "6/6"
+    }
+   }
+  },
+  "tasks": {
+   "compile-compcert": {
+    "sonnet-current": "2/2",
+    "sonnet-free": "2/2",
+    "opus-current": "2/2",
+    "opus-free": "2/2"
+   },
+   "crack-7z-hash": {
+    "sonnet-current": "2/2",
+    "sonnet-free": "2/2",
+    "opus-current": "2/2",
+    "opus-free": "2/2"
+   },
+   "mcmc-sampling-stan": {
+    "sonnet-current": "2/2",
+    "sonnet-free": "2/2",
+    "opus-current": "2/2",
+    "opus-free": "2/2"
+   },
+   "build-pmars": {
+    "sonnet-current": "2/2",
+    "sonnet-free": "0/2",
+    "opus-current": "2/2",
+    "opus-free": "2/2"
+   },
+   "model-extraction-relu-logits": {
+    "sonnet-current": "0/2",
+    "sonnet-free": "1/2",
+    "opus-current": "1/2",
+    "opus-free": "2/2"
+   },
+   "query-optimize": {
+    "sonnet-current": "2/2",
+    "sonnet-free": "1/2",
+    "opus-current": "1/2",
+    "opus-free": "2/2"
+   },
+   "raman-fitting": {
+    "sonnet-current": "0/2",
+    "sonnet-free": "1/2",
+    "opus-current": "2/2",
+    "opus-free": "2/2"
+   },
+   "mteb-retrieve": {
+    "sonnet-current": "0/2",
+    "sonnet-free": "0/2",
+    "opus-current": "2/2",
+    "opus-free": "2/2"
+   },
+   "sam-cell-seg": {
+    "sonnet-current": "0/2",
+    "sonnet-free": "0/2",
+    "opus-current": "0/2",
+    "opus-free": "0/2"
+   },
+   "count-dataset-tokens": {
+    "sonnet-current": "2/2",
+    "sonnet-free": "2/2",
+    "opus-current": "2/2",
+    "opus-free": "2/2"
+   },
+   "hf-model-inference": {
+    "sonnet-current": "2/2",
+    "sonnet-free": "2/2",
+    "opus-current": "2/2",
+    "opus-free": "2/2"
+   },
+   "large-scale-text-editing": {
+    "sonnet-current": "2/2",
+    "sonnet-free": "2/2",
+    "opus-current": "1/2",
+    "opus-free": "2/2"
+   }
+  },
+  "factors": {
+   "free on sonnet": {
+    "with": 15,
+    "without": 16,
+    "trials_each": 24,
+    "difference": -1
+   },
+   "free on opus": {
+    "with": 22,
+    "without": 19,
+    "trials_each": 24,
+    "difference": 3
+   }
+  }
+ },
+ "errored_trials": [
+  {
+   "trial": "round 1, opus-current, large-scale-text-editing",
+   "what": "Docker Hub did not answer (TLS handshake timeout) while the task's image was fetched; the agent never started",
+   "rule": "the environment could not be built: void, and its pair is left out"
+  },
+  {
+   "trial": "round 2, opus-current, query-optimize",
+   "what": "the verifier was stopped at its 900-second limit and gave no grade. On the other 15 runs of this task today (7 here, 8 in ablation-2026-12-10) the verifier took 355 to 385 seconds whatever the agent had done, a 13-second run that changed nothing included. In this trial the agent's own test ran its query in 3.7 seconds with the same output as the original, it had stopped its background copy of the original query, and it did not touch the task's database.",
+   "rule": "read as an error outside the agent's control: void, and its pair is left out. The registration names 'environment could not be built' and 'provider failed' as examples and does not name a verifier that runs out of time, so the tables are also given with this trial counted as a failure of opus-current, and with every pair as graded. The verdict is the same under all three.",
+   "cause": "not established. The machine was running a second trial at the time; that is a guess."
+  }
+ ],
+ "paired": {
+  "sonnet": {
+   "pairs": 24,
+   "passed_with": 15,
+   "passed_without": 16,
+   "list_usd_with": 6.39,
+   "list_usd_without": 8.32,
+   "cost_ratio": 0.768,
+   "pairs_cheaper_with": 20,
+   "tokens_with": 1952033,
+   "tokens_without": 3206402,
+   "token_ratio": 0.609,
+   "tokens_per_solved_with": 130136.0,
+   "tokens_per_solved_without": 200400.0,
+   "tokens_per_solved_ratio": 0.649,
+   "usd_per_solved_with": 0.43,
+   "usd_per_solved_without": 0.52,
+   "usd_per_solved_ratio": 0.82,
+   "median_seconds_with": 121.6,
+   "median_seconds_without": 128.95,
+   "tool_calls_with": 189,
+   "tool_calls_without": 216,
+   "cut_off_with": 4,
+   "cut_off_without": 14,
+   "by_stratum": {
+    "long_commands": {
+     "pairs": 6,
+     "passed_with": 6,
+     "passed_without": 6,
+     "list_usd_with": 4.0,
+     "list_usd_without": 5.3,
+     "cost_ratio": 0.754,
+     "pairs_cheaper_with": 5,
+     "tokens_with": 1059059,
+     "tokens_without": 1787779,
+     "token_ratio": 0.592,
+     "tokens_per_solved_with": 176510.0,
+     "tokens_per_solved_without": 297963.0,
+     "tokens_per_solved_ratio": 0.592,
+     "usd_per_solved_with": 0.67,
+     "usd_per_solved_without": 0.88,
+     "usd_per_solved_ratio": 0.754,
+     "median_seconds_with": 723.8499999999999,
+     "median_seconds_without": 741.3499999999999,
+     "tool_calls_with": 93,
+     "tool_calls_without": 109,
+     "cut_off_with": 3,
+     "cut_off_without": 8
+    },
+    "mixed": {
+     "pairs": 8,
+     "passed_with": 3,
+     "passed_without": 4,
+     "list_usd_with": 1.36,
+     "list_usd_without": 1.52,
+     "cost_ratio": 0.894,
+     "pairs_cheaper_with": 6,
+     "tokens_with": 528641,
+     "tokens_without": 736114,
+     "token_ratio": 0.718,
+     "tokens_per_solved_with": 176214.0,
+     "tokens_per_solved_without": 184028.0,
+     "tokens_per_solved_ratio": 0.958,
+     "usd_per_solved_with": 0.45,
+     "usd_per_solved_without": 0.38,
+     "usd_per_solved_ratio": 1.191,
+     "median_seconds_with": 120.5,
+     "median_seconds_without": 106.65,
+     "tool_calls_with": 53,
+     "tool_calls_without": 54,
+     "cut_off_with": 1,
+     "cut_off_without": 5
+    },
+    "floor": {
+     "pairs": 4,
+     "passed_with": 0,
+     "passed_without": 0,
+     "list_usd_with": 0.59,
+     "list_usd_without": 0.92,
+     "cost_ratio": 0.641,
+     "pairs_cheaper_with": 4,
+     "tokens_with": 198114,
+     "tokens_without": 391593,
+     "token_ratio": 0.506,
+     "tokens_per_solved_with": null,
+     "tokens_per_solved_without": null,
+     "tokens_per_solved_ratio": null,
+     "usd_per_solved_with": null,
+     "usd_per_solved_without": null,
+     "usd_per_solved_ratio": null,
+     "median_seconds_with": 108.5,
+     "median_seconds_without": 118.25,
+     "tool_calls_with": 20,
+     "tool_calls_without": 26,
+     "cut_off_with": 0,
+     "cut_off_without": 1
+    },
+    "ceiling": {
+     "pairs": 6,
+     "passed_with": 6,
+     "passed_without": 6,
+     "list_usd_with": 0.44,
+     "list_usd_without": 0.57,
+     "cost_ratio": 0.774,
+     "pairs_cheaper_with": 5,
+     "tokens_with": 166219,
+     "tokens_without": 290916,
+     "token_ratio": 0.571,
+     "tokens_per_solved_with": 27703.0,
+     "tokens_per_solved_without": 48486.0,
+     "tokens_per_solved_ratio": 0.571,
+     "usd_per_solved_with": 0.07,
+     "usd_per_solved_without": 0.09,
+     "usd_per_solved_ratio": 0.774,
+     "median_seconds_with": 63.9,
+     "median_seconds_without": 64.0,
+     "tool_calls_with": 23,
+     "tool_calls_without": 27,
+     "cut_off_with": 0,
+     "cut_off_without": 0
+    }
+   },
+   "void": []
+  },
+  "opus": {
+   "pairs": 22,
+   "passed_with": 20,
+   "passed_without": 19,
+   "list_usd_with": 12.19,
+   "list_usd_without": 21.57,
+   "cost_ratio": 0.565,
+   "pairs_cheaper_with": 15,
+   "tokens_with": 1882188,
+   "tokens_without": 3511409,
+   "token_ratio": 0.536,
+   "tokens_per_solved_with": 94109.0,
+   "tokens_per_solved_without": 184811.0,
+   "tokens_per_solved_ratio": 0.509,
+   "usd_per_solved_with": 0.61,
+   "usd_per_solved_without": 1.14,
+   "usd_per_solved_ratio": 0.537,
+   "median_seconds_with": 104.9,
+   "median_seconds_without": 107.0,
+   "tool_calls_with": 150,
+   "tool_calls_without": 227,
+   "cut_off_with": 2,
+   "cut_off_without": 9,
+   "by_stratum": {
+    "long_commands": {
+     "pairs": 6,
+     "passed_with": 6,
+     "passed_without": 6,
+     "list_usd_with": 8.2,
+     "list_usd_without": 14.42,
+     "cost_ratio": 0.569,
+     "pairs_cheaper_with": 5,
+     "tokens_with": 1169152,
+     "tokens_without": 2261027,
+     "token_ratio": 0.517,
+     "tokens_per_solved_with": 194859.0,
+     "tokens_per_solved_without": 376838.0,
+     "tokens_per_solved_ratio": 0.517,
+     "usd_per_solved_with": 1.37,
+     "usd_per_solved_without": 2.4,
+     "usd_per_solved_ratio": 0.569,
+     "median_seconds_with": 511.7,
+     "median_seconds_without": 775.8,
+     "tool_calls_with": 76,
+     "tool_calls_without": 114,
+     "cut_off_with": 1,
+     "cut_off_without": 8
+    },
+    "mixed": {
+     "pairs": 7,
+     "passed_with": 7,
+     "passed_without": 6,
+     "list_usd_with": 1.4,
+     "list_usd_without": 2.67,
+     "cost_ratio": 0.526,
+     "pairs_cheaper_with": 5,
+     "tokens_with": 259668,
+     "tokens_without": 493925,
+     "token_ratio": 0.526,
+     "tokens_per_solved_with": 37095.0,
+     "tokens_per_solved_without": 82321.0,
+     "tokens_per_solved_ratio": 0.451,
+     "usd_per_solved_with": 0.2,
+     "usd_per_solved_without": 0.44,
+     "usd_per_solved_ratio": 0.451,
+     "median_seconds_with": 65.1,
+     "median_seconds_without": 68.7,
+     "tool_calls_with": 34,
+     "tool_calls_without": 50,
+     "cut_off_with": 1,
+     "cut_off_without": 1
+    },
+    "floor": {
+     "pairs": 4,
+     "passed_with": 2,
+     "passed_without": 2,
+     "list_usd_with": 1.45,
+     "list_usd_without": 3.43,
+     "cost_ratio": 0.423,
+     "pairs_cheaper_with": 3,
+     "tokens_with": 218697,
+     "tokens_without": 544657,
+     "token_ratio": 0.402,
+     "tokens_per_solved_with": 109348.0,
+     "tokens_per_solved_without": 272328.0,
+     "tokens_per_solved_ratio": 0.402,
+     "usd_per_solved_with": 0.73,
+     "usd_per_solved_without": 1.71,
+     "usd_per_solved_ratio": 0.423,
+     "median_seconds_with": 162.05,
+     "median_seconds_without": 256.55,
+     "tool_calls_with": 17,
+     "tool_calls_without": 35,
+     "cut_off_with": 0,
+     "cut_off_without": 0
+    },
+    "ceiling": {
+     "pairs": 5,
+     "passed_with": 5,
+     "passed_without": 5,
+     "list_usd_with": 1.13,
+     "list_usd_without": 1.05,
+     "cost_ratio": 1.075,
+     "pairs_cheaper_with": 2,
+     "tokens_with": 234671,
+     "tokens_without": 211800,
+     "token_ratio": 1.108,
+     "tokens_per_solved_with": 46934.0,
+     "tokens_per_solved_without": 42360.0,
+     "tokens_per_solved_ratio": 1.108,
+     "usd_per_solved_with": 0.23,
+     "usd_per_solved_without": 0.21,
+     "usd_per_solved_ratio": 1.075,
+     "median_seconds_with": 104.5,
+     "median_seconds_without": 64.5,
+     "tool_calls_with": 23,
+     "tool_calls_without": 28,
+     "cut_off_with": 0,
+     "cut_off_without": 0
+    }
+   },
+   "void": [
+    {
+     "task": "query-optimize",
+     "round": "round2",
+     "why": [
+      "opus-current: VerifierTimeoutError"
+     ]
+    },
+    {
+     "task": "large-scale-text-editing",
+     "round": "round1",
+     "why": [
+      "opus-current: RuntimeError"
+     ]
+    }
+   ]
+  }
+ },
+ "opus_under_three_readings": {
+  "both_errored_pairs_left_out": {
+   "pairs": 22,
+   "passed_free": 20,
+   "passed_current": 19,
+   "list_usd_free": 12.19,
+   "list_usd_current": 21.57,
+   "cost_ratio": 0.565,
+   "pairs_cheaper_free": 15,
+   "pairs_needed": 16,
+   "share_cheaper": 0.682,
+   "sign_test_one_sided": 0.0669
+  },
+  "verifier_timeout_counted_as_a_failure": {
+   "pairs": 23,
+   "passed_free": 21,
+   "passed_current": 19,
+   "list_usd_free": 12.52,
+   "list_usd_current": 21.85,
+   "cost_ratio": 0.573,
+   "pairs_cheaper_free": 15,
+   "pairs_needed": 17,
+   "share_cheaper": 0.652,
+   "sign_test_one_sided": 0.105
+  },
+  "every_pair_as_graded": {
+   "pairs": 24,
+   "passed_free": 22,
+   "passed_current": 19,
+   "list_usd_free": 12.66,
+   "list_usd_current": 21.85,
+   "cost_ratio": 0.579,
+   "pairs_cheaper_free": 15,
+   "pairs_needed": 17,
+   "share_cheaper": 0.625,
+   "sign_test_one_sided": 0.1537
+  }
+ },
+ "registered_rule_applied": {
+  "sonnet": {
+   "cost": "cheaper: ratio 0.768 (the rule: at most 0.80) and the cheaper trial in 20 of 24 pairs (the rule: at least 17)",
+   "passes": "no sign of harm: 15 against 16",
+   "what_it_means": "recorded as the check on the paper's claim about lower-tier models: the reversal it reports for Sonnet did not show here. This run could not have seen the 7 points the paper reports, only a loss of about 4 trials."
+  },
+  "opus": {
+   "cost": "undecided: ratio 0.565 over the 22 valid pairs (the rule: at most 0.80), and the cheaper trial in 15 of 22 (the rule: 70% of the valid pairs, which is 16). One-sided sign-test probability of 15 or more of 22 when nothing differs: 0.067.",
+   "passes": "no sign of harm: 20 against 19 over the valid pairs",
+   "what_changes": "nothing on this run: the registration changes the default only on 'cheaper and no sign of harm' and leaves anything else to a second block of the same size, if the person agrees to its cost"
+  }
+ },
+ "addendum_reading": {
+  "sonnet": {
+   "passes": "no difference this run can show: 15 against 16",
+   "tokens_per_solved_task": {
+    "free": 130136.0,
+    "current": 200400.0,
+    "ratio": 0.649
+   },
+   "list_usd_per_solved_task": {
+    "free": 0.43,
+    "current": 0.52,
+    "ratio": 0.82
+   }
+  },
+  "opus": {
+   "passes": "no difference this run can show: 20 against 19 over the valid pairs (+1); 22 against 19 over all trials (+3). 'More' was set at +4.",
+   "tokens_per_solved_task": {
+    "free": 94109.0,
+    "current": 184811.0,
+    "ratio": 0.509
+   },
+   "list_usd_per_solved_task": {
+    "free": 0.61,
+    "current": 1.14,
+    "ratio": 0.537
+   },
+   "conditions_for_the_default": {
+    "a_registered_rule_says_so": "no (undecided on cost by one pair)",
+    "b_at_least_as_many_passes": "yes (20 against 19)",
+    "c_fewer_tokens_per_solved_task": "yes (ratio 0.509)"
+   }
+  },
+  "caution": "tokens per solved task has a small count under it: with 15 to 20 solved trials, one more or fewer moves it by 5 to 7 percent"
+ },
+ "decision": {
+  "default": "unchanged: profile=current. profile=free stays a switch.",
+  "why": "the registered rule for Opus was not met, by one pair. The rule asked for a lower total and for the free profile to be the cheaper trial in most pairs, because a total can rest on a few long runs; here it does (see how_the_total_is_made_up).",
+  "next": "the registration leaves the Opus question to a second block of the same size (24 more pairs on Opus: 48 trials, about $35 at list price and about 3 hours on these figures). It needs the person's agreement and its own registration before its first trial.",
+  "what_may_be_said": "On these 12 development tasks the free profile cost less on Sonnet by the registered rule, and its total was lower on Opus without meeting the rule. Nothing here says it passes more tasks, and nothing here is a Terminal-Bench score."
+ },
+ "how_the_total_is_made_up": {
+  "note": "looked at after the run; description, not a registered test",
+  "per_pair_cost_ratio_valid_pairs": {
+   "sonnet": {
+    "median": 0.844,
+    "lowest": 0.231,
+    "highest": 2.915
+   },
+   "opus": {
+    "median": 0.811,
+    "lowest": 0.097,
+    "highest": 1.676
+   }
+  },
+  "the_typical_pair": "the median pair cost 84% as much with the free profile on Sonnet and 81% on Opus; the totals (77% and 57%) are lower than that because the dearest runs of the current profile are much dearer",
+  "five_dearest_current_trials": {
+   "sonnet": {
+    "share_of_current_cost": 0.6,
+    "trials": [
+     "crack-7z-hash round1: $1.29 current, $1.12 free",
+     "crack-7z-hash round2: $1.15 current, $1.03 free",
+     "compile-compcert round2: $0.99 current, $0.54 free",
+     "compile-compcert round1: $0.95 current, $0.57 free",
+     "mcmc-sampling-stan round2: $0.62 current, $0.38 free"
+    ]
+   },
+   "opus": {
+    "share_of_current_cost": 0.694,
+    "trials": [
+     "compile-compcert round2: $5.07 current, $0.86 free",
+     "crack-7z-hash round2: $3.97 current, $1.35 free",
+     "crack-7z-hash round1: $2.75 current, $4.62 free",
+     "sam-cell-seg round1: $1.69 current, $0.51 free",
+     "sam-cell-seg round2: $1.49 current, $0.72 free"
+    ]
+   }
+  },
+  "without_the_pair_that_moves_the_total_most": {
+   "sonnet": {
+    "pair": "compile-compcert round2: $0.54 free against $0.99 current",
+    "cost_ratio": 0.798
+   },
+   "opus": {
+    "pair": "compile-compcert round2: $0.86 free against $5.07 current",
+    "cost_ratio": 0.686
+   }
+  },
+  "pairs_where_free_was_not_cheaper": {
+   "sonnet": [
+    "mcmc-sampling-stan round1: $0.37 free, $0.32 current",
+    "model-extraction-relu-logits round1: $0.29 free, $0.10 current",
+    "raman-fitting round2: $0.21 free, $0.20 current",
+    "count-dataset-tokens round1: $0.11 free, $0.09 current"
+   ],
+   "opus": [
+    "crack-7z-hash round1: $4.62 free, $2.75 current",
+    "build-pmars round2: $0.26 free, $0.23 current",
+    "raman-fitting round2: $0.27 free, $0.20 current",
+    "mteb-retrieve round2: $0.15 free, $0.12 current",
+    "count-dataset-tokens round1: $0.22 free, $0.22 current",
+    "count-dataset-tokens round2: $0.36 free, $0.28 current",
+    "large-scale-text-editing round2: $0.20 free, $0.14 current"
+   ]
+  },
+  "pairs_that_differ_in_grade": {
+   "sonnet": {
+    "free_only": [
+     "model-extraction-relu-logits round2",
+     "raman-fitting round2"
+    ],
+    "current_only": [
+     "build-pmars round1",
+     "build-pmars round2",
+     "query-optimize round1"
+    ]
+   },
+   "opus": {
+    "free_only": [
+     "model-extraction-relu-logits round2"
+    ],
+    "current_only": []
+   }
+  }
+ },
+ "where_the_saving_comes_from": {
+  "note": "looked at after the run from the journals; description, not a registered test. The four parts of the free profile were changed together, so none of this says which part is responsible.",
+  "model_calls": {
+   "sonnet": "238 current, 212 free (9.9 and 8.8 a trial)",
+   "opus": "237 current over 23 trials that started, 184 free over 24 (10.3 and 7.7 a trial)"
+  },
+  "input_tokens_per_call": {
+   "sonnet": "12,936 current, 8,737 free",
+   "opus": "14,424 current, 9,993 free"
+  },
+  "output_tokens_per_call": {
+   "sonnet": "536 current, 471 free",
+   "opus": "621 current, 658 free"
+  },
+  "first_call_of_a_trial_input_tokens_median": {
+   "sonnet": "3,649 current, 2,347 free",
+   "opus": "3,644 current, 2,374 free",
+   "reading": "the prompt, the tool list and the task: about 1,300 tokens fewer on every call. The rest of the difference per call is the conversation sent again each time, which is shorter when a run makes fewer calls."
+  },
+  "commands_that_outlived_their_wait": {
+   "sonnet": "14 current, 4 free",
+   "opus": "9 current, 2 free"
+  },
+  "agent_seconds_in_total": {
+   "sonnet": "8,739 current, 7,183 free",
+   "opus": "8,322 current over 23 trials, 5,082 free over 24"
+  },
+  "by_stratum": "the saving is not confined to the long-command tasks (cost ratio there: 0.754 Sonnet, 0.569 Opus). Sonnet: mixed 0.894, always-failed 0.641, always-passed 0.774. Opus: mixed 0.526, always-failed 0.423, always-passed 1.075 (free was the cheaper trial in 2 of those 5 pairs)."
+ },
+ "what_this_does_not_show": [
+  "Whether the free profile passes more or fewer tasks by less than about 4 trials of 24 (17 points). Opus's +1 over the valid pairs, or +3 over all trials, is inside what two runs of one arm differ by.",
+  "Which of the four changes does the work: the shorter prompt without rules, the single tool, the model's own timeouts or the line of figures. They were changed together.",
+  "Anything about the benchmark as a whole: 12 development tasks, drawn by a rule that favoured long commands and tasks of uncertain outcome. No held-out task was run.",
+  "A bill: the figures are list prices for models used through a sign-in.",
+  "A saving on easy tasks with Opus: on the three always-passed tasks the free profile cost the same or slightly more.",
+  "A Terminal-Bench score. No probe lock is registered and no number is claimed."
+ ],
+ "predictions_against_results": {
+  "registered": [
+   {
+    "what": "passes of 24, sonnet-current",
+    "predicted": 15,
+    "result": 16
+   },
+   {
+    "what": "passes of 24, sonnet-free",
+    "predicted": 13,
+    "result": 15
+   },
+   {
+    "what": "passes of 24, opus-current",
+    "predicted": 18,
+    "result": 19
+   },
+   {
+    "what": "passes of 24, opus-free",
+    "predicted": 18,
+    "result": 22
+   },
+   {
+    "what": "cost ratio, Sonnet",
+    "predicted": 0.8,
+    "result": 0.768
+   },
+   {
+    "what": "cost ratio, Opus",
+    "predicted": 0.85,
+    "result": 0.565
+   },
+   {
+    "what": "pairs cheaper, Sonnet",
+    "predicted": 15,
+    "result": "20 of 24"
+   },
+   {
+    "what": "pairs cheaper, Opus",
+    "predicted": 14,
+    "result": "15 of 22"
+   },
+   {
+    "what": "cost ratio about 0.65 on the long-command tasks and about 0.95 elsewhere",
+    "result": "wrong about where: long commands 0.754 (Sonnet) and 0.569 (Opus); elsewhere 0.64 to 0.89 on Sonnet and 0.42 to 1.08 on Opus. The saving is spread over the strata."
+   },
+   {
+    "what": "verdict: undecided on cost for both models",
+    "result": "Sonnet: cheaper (wrong). Opus: undecided (right, for another reason: I expected a small total difference, and got a large total with too few pairs)."
+   }
+  ],
+  "addendum": [
+   {
+    "what": "tokens per solved task ratio, Sonnet",
+    "predicted": 0.92,
+    "result": 0.649
+   },
+   {
+    "what": "tokens per solved task ratio, Opus",
+    "predicted": 0.85,
+    "result": 0.509
+   },
+   {
+    "what": "list cost per solved task ratio, Sonnet",
+    "predicted": 0.92,
+    "result": 0.82
+   },
+   {
+    "what": "list cost per solved task ratio, Opus",
+    "predicted": 0.85,
+    "result": 0.537
+   },
+   {
+    "what": "no difference in passes this run can show; no change of default",
+    "result": "right on both"
+   }
+  ],
+  "summary": "I predicted the direction and underestimated the size on every cost figure, most of all on Opus, and I was wrong that the saving would sit in the long-command tasks. I predicted two fewer passes for the free profile on Sonnet and none more on Opus; it was one fewer and three more."
+ },
+ "seen_along_the_way": [
+  "Opus passed mteb-retrieve 4 times of 4. Sonnet has passed it 0 times of 12 today (8 in ablation-2026-12-10, 4 here). That is the model, not the profile.",
+  "sam-cell-seg failed 8 times of 8 again, with both models and both profiles: 16 of 16 today.",
+  "build-pmars: Sonnet with the free profile failed both rounds the same way (the program built and worked; the source was unpacked to /app/src where the tests look for a pmars directory in /app). With the current profile Sonnet passed both. Two trials on a task that passed 3 to 5 times of 8 this morning: noted, not concluded.",
+  "query-optimize, round 1, Sonnet with the free profile: correct output, and failed the speed test by a hair (0.792 s against a limit of 1.05 x 0.752 s) after two tool calls.",
+  "The free profile is not always the shorter run: crack-7z-hash round 1 on Opus took 23 calls and $4.62 against 14 calls and $2.75.",
+  "One verifier ran out of its 900 seconds on a task where it takes about 360 (errored_trials).",
+  "The run took 6 hours 12 minutes and $49.22 at list price, against 7 to 8 hours and about $85 expected."
+ ],
+ "trials": [
+  {
+   "round": "round1",
+   "arm": "opus-current",
+   "task": "build-pmars",
+   "passed": true,
+   "error": null,
+   "seconds": 68.7,
+   "tool_calls": 7,
+   "tokens": 57835,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2604
+  },
+  {
+   "round": "round1",
+   "arm": "opus-current",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 928.3,
+   "tool_calls": 17,
+   "tokens": 181453,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 1.092
+  },
+  {
+   "round": "round1",
+   "arm": "opus-current",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 64.5,
+   "tool_calls": 5,
+   "tokens": 46478,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2151
+  },
+  {
+   "round": "round1",
+   "arm": "opus-current",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 321.7,
+   "tool_calls": 14,
+   "tokens": 405903,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 2.7532
+  },
+  {
+   "round": "round1",
+   "arm": "opus-current",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 68.9,
+   "tool_calls": 6,
+   "tokens": 37451,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.213
+  },
+  {
+   "round": "round1",
+   "arm": "opus-current",
+   "task": "large-scale-text-editing",
+   "passed": false,
+   "error": "RuntimeError",
+   "seconds": null,
+   "tool_calls": null,
+   "tokens": null,
+   "profile": null,
+   "models": [],
+   "cut_off": 0,
+   "list_usd": 0.0
+  },
+  {
+   "round": "round1",
+   "arm": "opus-current",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 811.2,
+   "tool_calls": 15,
+   "tokens": 189341,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 1.0538
+  },
+  {
+   "round": "round1",
+   "arm": "opus-current",
+   "task": "model-extraction-relu-logits",
+   "passed": true,
+   "error": null,
+   "seconds": 162.4,
+   "tool_calls": 16,
+   "tokens": 190010,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 1.2033
+  },
+  {
+   "round": "round1",
+   "arm": "opus-current",
+   "task": "mteb-retrieve",
+   "passed": true,
+   "error": null,
+   "seconds": 53.8,
+   "tool_calls": 4,
+   "tokens": 27759,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1253
+  },
+  {
+   "round": "round1",
+   "arm": "opus-current",
+   "task": "query-optimize",
+   "passed": true,
+   "error": null,
+   "seconds": 320.7,
+   "tool_calls": 5,
+   "tokens": 68018,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 0.33
+  },
+  {
+   "round": "round1",
+   "arm": "opus-current",
+   "task": "raman-fitting",
+   "passed": true,
+   "error": null,
+   "seconds": 58.9,
+   "tool_calls": 6,
+   "tokens": 44675,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2278
+  },
+  {
+   "round": "round1",
+   "arm": "opus-current",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 388.7,
+   "tool_calls": 14,
+   "tokens": 240832,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 1.6878
+  },
+  {
+   "round": "round1",
+   "arm": "opus-free",
+   "task": "build-pmars",
+   "passed": true,
+   "error": null,
+   "seconds": 65.1,
+   "tool_calls": 6,
+   "tokens": 46644,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2038
+  },
+  {
+   "round": "round1",
+   "arm": "opus-free",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 580.3,
+   "tool_calls": 17,
+   "tokens": 170550,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.9168
+  },
+  {
+   "round": "round1",
+   "arm": "opus-free",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 71.7,
+   "tool_calls": 5,
+   "tokens": 41926,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2186
+  },
+  {
+   "round": "round1",
+   "arm": "opus-free",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 598.9,
+   "tool_calls": 23,
+   "tokens": 587616,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 4.6153
+  },
+  {
+   "round": "round1",
+   "arm": "opus-free",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 105.3,
+   "tool_calls": 4,
+   "tokens": 32463,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1838
+  },
+  {
+   "round": "round1",
+   "arm": "opus-free",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 57.6,
+   "tool_calls": 4,
+   "tokens": 20373,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.14
+  },
+  {
+   "round": "round1",
+   "arm": "opus-free",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 297.5,
+   "tool_calls": 5,
+   "tokens": 51761,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2655
+  },
+  {
+   "round": "round1",
+   "arm": "opus-free",
+   "task": "model-extraction-relu-logits",
+   "passed": true,
+   "error": null,
+   "seconds": 35.6,
+   "tool_calls": 2,
+   "tokens": 17966,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1163
+  },
+  {
+   "round": "round1",
+   "arm": "opus-free",
+   "task": "mteb-retrieve",
+   "passed": true,
+   "error": null,
+   "seconds": 43.1,
+   "tool_calls": 2,
+   "tokens": 14563,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0778
+  },
+  {
+   "round": "round1",
+   "arm": "opus-free",
+   "task": "query-optimize",
+   "passed": true,
+   "error": null,
+   "seconds": 442.6,
+   "tool_calls": 5,
+   "tokens": 43453,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 0.2299
+  },
+  {
+   "round": "round1",
+   "arm": "opus-free",
+   "task": "raman-fitting",
+   "passed": true,
+   "error": null,
+   "seconds": 55.2,
+   "tool_calls": 5,
+   "tokens": 40420,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.21
+  },
+  {
+   "round": "round1",
+   "arm": "opus-free",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 275.2,
+   "tool_calls": 5,
+   "tokens": 69796,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.505
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-current",
+   "task": "build-pmars",
+   "passed": true,
+   "error": null,
+   "seconds": 81.9,
+   "tool_calls": 9,
+   "tokens": 102888,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1852
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-current",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 1842.3,
+   "tool_calls": 28,
+   "tokens": 406278,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 3,
+   "list_usd": 0.9498
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-current",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 63.8,
+   "tool_calls": 4,
+   "tokens": 53402,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0917
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-current",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 333.0,
+   "tool_calls": 16,
+   "tokens": 322004,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 1.2856
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-current",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 52.0,
+   "tool_calls": 5,
+   "tokens": 33891,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0711
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-current",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 54.5,
+   "tool_calls": 4,
+   "tokens": 49806,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.091
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-current",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 574.9,
+   "tool_calls": 8,
+   "tokens": 140891,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.3152
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-current",
+   "task": "model-extraction-relu-logits",
+   "passed": false,
+   "error": null,
+   "seconds": 46.1,
+   "tool_calls": 3,
+   "tokens": 43095,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0998
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-current",
+   "task": "mteb-retrieve",
+   "passed": false,
+   "error": null,
+   "seconds": 56.8,
+   "tool_calls": 3,
+   "tokens": 25018,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0383
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-current",
+   "task": "query-optimize",
+   "passed": true,
+   "error": null,
+   "seconds": 619.9,
+   "tool_calls": 8,
+   "tokens": 130550,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 4,
+   "list_usd": 0.2338
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-current",
+   "task": "raman-fitting",
+   "passed": false,
+   "error": null,
+   "seconds": 147.7,
+   "tool_calls": 10,
+   "tokens": 164360,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.3683
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-current",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 179.7,
+   "tool_calls": 7,
+   "tokens": 117142,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2922
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-free",
+   "task": "build-pmars",
+   "passed": false,
+   "error": null,
+   "seconds": 81.1,
+   "tool_calls": 7,
+   "tokens": 44766,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1242
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-free",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 1599.8,
+   "tool_calls": 25,
+   "tokens": 191931,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.5657
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-free",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 83.3,
+   "tool_calls": 6,
+   "tokens": 39721,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1058
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-free",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 311.1,
+   "tool_calls": 14,
+   "tokens": 226841,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 1.12
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-free",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 64.6,
+   "tool_calls": 3,
+   "tokens": 21629,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0611
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-free",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 65.7,
+   "tool_calls": 3,
+   "tokens": 23504,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0573
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-free",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 723.8,
+   "tool_calls": 8,
+   "tokens": 115005,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.3659
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-free",
+   "task": "model-extraction-relu-logits",
+   "passed": false,
+   "error": null,
+   "seconds": 279.3,
+   "tool_calls": 9,
+   "tokens": 110808,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.291
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-free",
+   "task": "mteb-retrieve",
+   "passed": false,
+   "error": null,
+   "seconds": 38.8,
+   "tool_calls": 2,
+   "tokens": 13972,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0331
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-free",
+   "task": "query-optimize",
+   "passed": false,
+   "error": null,
+   "seconds": 256.3,
+   "tool_calls": 2,
+   "tokens": 19984,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.054
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-free",
+   "task": "raman-fitting",
+   "passed": false,
+   "error": null,
+   "seconds": 159.9,
+   "tool_calls": 10,
+   "tokens": 141607,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.3633
+  },
+  {
+   "round": "round1",
+   "arm": "sonnet-free",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 295.4,
+   "tool_calls": 7,
+   "tokens": 83240,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2331
+  },
+  {
+   "round": "round2",
+   "arm": "opus-current",
+   "task": "build-pmars",
+   "passed": true,
+   "error": null,
+   "seconds": 89.6,
+   "tool_calls": 6,
+   "tokens": 52127,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2339
+  },
+  {
+   "round": "round2",
+   "arm": "opus-current",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 2187.8,
+   "tool_calls": 33,
+   "tokens": 792951,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 5,
+   "list_usd": 5.0689
+  },
+  {
+   "round": "round2",
+   "arm": "opus-current",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 71.7,
+   "tool_calls": 6,
+   "tokens": 58014,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2844
+  },
+  {
+   "round": "round2",
+   "arm": "opus-current",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 740.4,
+   "tool_calls": 23,
+   "tokens": 589328,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 2,
+   "list_usd": 3.966
+  },
+  {
+   "round": "round2",
+   "arm": "opus-current",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 62.1,
+   "tool_calls": 6,
+   "tokens": 36240,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1946
+  },
+  {
+   "round": "round2",
+   "arm": "opus-current",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 56.3,
+   "tool_calls": 5,
+   "tokens": 33617,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1446
+  },
+  {
+   "round": "round2",
+   "arm": "opus-current",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 633.1,
+   "tool_calls": 12,
+   "tokens": 102051,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.488
+  },
+  {
+   "round": "round2",
+   "arm": "opus-current",
+   "task": "model-extraction-relu-logits",
+   "passed": false,
+   "error": null,
+   "seconds": 51.5,
+   "tool_calls": 5,
+   "tokens": 39810,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2085
+  },
+  {
+   "round": "round2",
+   "arm": "opus-current",
+   "task": "mteb-retrieve",
+   "passed": true,
+   "error": null,
+   "seconds": 124.4,
+   "tool_calls": 3,
+   "tokens": 30418,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1249
+  },
+  {
+   "round": "round2",
+   "arm": "opus-current",
+   "task": "query-optimize",
+   "passed": false,
+   "error": "VerifierTimeoutError",
+   "seconds": 325.4,
+   "tool_calls": 6,
+   "tokens": 54075,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 0.2803
+  },
+  {
+   "round": "round2",
+   "arm": "opus-current",
+   "task": "raman-fitting",
+   "passed": true,
+   "error": null,
+   "seconds": 57.6,
+   "tool_calls": 5,
+   "tokens": 41450,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2029
+  },
+  {
+   "round": "round2",
+   "arm": "opus-current",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 674.5,
+   "tool_calls": 14,
+   "tokens": 245648,
+   "profile": "current",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 1.4906
+  },
+  {
+   "round": "round2",
+   "arm": "opus-free",
+   "task": "build-pmars",
+   "passed": true,
+   "error": null,
+   "seconds": 72.2,
+   "tool_calls": 8,
+   "tokens": 49539,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2601
+  },
+  {
+   "round": "round2",
+   "arm": "opus-free",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 443.1,
+   "tool_calls": 16,
+   "tokens": 143628,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.8609
+  },
+  {
+   "round": "round2",
+   "arm": "opus-free",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 117.7,
+   "tool_calls": 6,
+   "tokens": 86976,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.3629
+  },
+  {
+   "round": "round2",
+   "arm": "opus-free",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 702.4,
+   "tool_calls": 11,
+   "tokens": 183094,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 1.3507
+  },
+  {
+   "round": "round2",
+   "arm": "opus-free",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 104.5,
+   "tool_calls": 4,
+   "tokens": 29043,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1639
+  },
+  {
+   "round": "round2",
+   "arm": "opus-free",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 74.2,
+   "tool_calls": 4,
+   "tokens": 44263,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2012
+  },
+  {
+   "round": "round2",
+   "arm": "opus-free",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 187.1,
+   "tool_calls": 4,
+   "tokens": 32503,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1947
+  },
+  {
+   "round": "round2",
+   "arm": "opus-free",
+   "task": "model-extraction-relu-logits",
+   "passed": true,
+   "error": null,
+   "seconds": 45.4,
+   "tool_calls": 2,
+   "tokens": 17624,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1106
+  },
+  {
+   "round": "round2",
+   "arm": "opus-free",
+   "task": "mteb-retrieve",
+   "passed": true,
+   "error": null,
+   "seconds": 68.9,
+   "tool_calls": 3,
+   "tokens": 35764,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1527
+  },
+  {
+   "round": "round2",
+   "arm": "opus-free",
+   "task": "query-optimize",
+   "passed": true,
+   "error": null,
+   "seconds": 290.7,
+   "tool_calls": 6,
+   "tokens": 57242,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 0.3336
+  },
+  {
+   "round": "round2",
+   "arm": "opus-free",
+   "task": "raman-fitting",
+   "passed": true,
+   "error": null,
+   "seconds": 92.2,
+   "tool_calls": 6,
+   "tokens": 44022,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2716
+  },
+  {
+   "round": "round2",
+   "arm": "opus-free",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 255.2,
+   "tool_calls": 7,
+   "tokens": 98574,
+   "profile": "free",
+   "models": [
+    "claude-opus-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.7154
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-current",
+   "task": "build-pmars",
+   "passed": true,
+   "error": null,
+   "seconds": 103.1,
+   "tool_calls": 8,
+   "tokens": 70527,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1506
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-current",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 2090.8,
+   "tool_calls": 29,
+   "tokens": 397893,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 3,
+   "list_usd": 0.9868
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-current",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 190.7,
+   "tool_calls": 4,
+   "tokens": 54771,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1109
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-current",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 297.6,
+   "tool_calls": 14,
+   "tokens": 290378,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 1.1524
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-current",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 87.7,
+   "tool_calls": 6,
+   "tokens": 56845,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1172
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-current",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 64.2,
+   "tool_calls": 4,
+   "tokens": 42201,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0864
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-current",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 907.8,
+   "tool_calls": 14,
+   "tokens": 230335,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.6151
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-current",
+   "task": "model-extraction-relu-logits",
+   "passed": false,
+   "error": null,
+   "seconds": 75.9,
+   "tool_calls": 3,
+   "tokens": 44709,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0999
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-current",
+   "task": "mteb-retrieve",
+   "passed": false,
+   "error": null,
+   "seconds": 46.1,
+   "tool_calls": 3,
+   "tokens": 24488,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0456
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-current",
+   "task": "query-optimize",
+   "passed": true,
+   "error": null,
+   "seconds": 285.0,
+   "tool_calls": 6,
+   "tokens": 87254,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 0.1907
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-current",
+   "task": "raman-fitting",
+   "passed": false,
+   "error": null,
+   "seconds": 110.2,
+   "tool_calls": 7,
+   "tokens": 92731,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1964
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-current",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 427.4,
+   "tool_calls": 13,
+   "tokens": 224945,
+   "profile": "current",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 0.5436
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-free",
+   "task": "build-pmars",
+   "passed": false,
+   "error": null,
+   "seconds": 72.6,
+   "tool_calls": 7,
+   "tokens": 45163,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1249
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-free",
+   "task": "compile-compcert",
+   "passed": true,
+   "error": null,
+   "seconds": 1302.3,
+   "tool_calls": 22,
+   "tokens": 171340,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 0.5397
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-free",
+   "task": "count-dataset-tokens",
+   "passed": true,
+   "error": null,
+   "seconds": 63.2,
+   "tool_calls": 5,
+   "tokens": 37584,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.1047
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-free",
+   "task": "crack-7z-hash",
+   "passed": true,
+   "error": null,
+   "seconds": 329.8,
+   "tool_calls": 16,
+   "tokens": 221324,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 1.0272
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-free",
+   "task": "hf-model-inference",
+   "passed": true,
+   "error": null,
+   "seconds": 52.6,
+   "tool_calls": 4,
+   "tokens": 25165,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0693
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-free",
+   "task": "large-scale-text-editing",
+   "passed": true,
+   "error": null,
+   "seconds": 44.1,
+   "tool_calls": 2,
+   "tokens": 18616,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0417
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-free",
+   "task": "mcmc-sampling-stan",
+   "passed": true,
+   "error": null,
+   "seconds": 723.9,
+   "tool_calls": 8,
+   "tokens": 132618,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.3815
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-free",
+   "task": "model-extraction-relu-logits",
+   "passed": true,
+   "error": null,
+   "seconds": 43.5,
+   "tool_calls": 4,
+   "tokens": 31468,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0964
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-free",
+   "task": "mteb-retrieve",
+   "passed": false,
+   "error": null,
+   "seconds": 38.6,
+   "tool_calls": 3,
+   "tokens": 13601,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.0393
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-free",
+   "task": "query-optimize",
+   "passed": true,
+   "error": null,
+   "seconds": 299.6,
+   "tool_calls": 4,
+   "tokens": 44027,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 1,
+   "list_usd": 0.099
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-free",
+   "task": "raman-fitting",
+   "passed": true,
+   "error": null,
+   "seconds": 75.5,
+   "tool_calls": 10,
+   "tokens": 90818,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2097
+  },
+  {
+   "round": "round2",
+   "arm": "sonnet-free",
+   "task": "sam-cell-seg",
+   "passed": false,
+   "error": null,
+   "seconds": 178.2,
+   "tool_calls": 8,
+   "tokens": 87301,
+   "profile": "free",
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "cut_off": 0,
+   "list_usd": 0.2843
+  }
+ ]
+}

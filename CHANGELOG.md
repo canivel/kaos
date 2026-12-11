@@ -37,6 +37,19 @@ coding agent" position of the v0.11 roadmap.
     The run can see a large effect and not a small one. Results and the predictions they
     were held against: `benchmarks/terminal_bench/dev/ablation-2026-12-10.results.json`.
     `--ak completion_check=true` and `--ak review=true` turn them on.
+  - **Benchmark agent: `--ak profile=free`, off by default.** After Freehand (arXiv
+    2612.02442): a description of the runtime in place of rules, the shell as the only
+    tool, calls that wait as long as the model asks, one line of figures after each
+    result. A comparison registered before it ran (12 development tasks, two rounds, 96
+    trials, Sonnet 5.5 and Opus 5.5) found it cheaper on Sonnet by the registered rule
+    (77% of the list cost, the cheaper trial in 20 of 24 pairs; 15 trials passed against
+    16). On Opus the total was 57% of the cost, but it was the cheaper trial in 15 of 22
+    valid pairs where the rule asked for 16, so the default did not change (20 passed
+    against 19). Tokens per solved task: 65% on Sonnet, 51% on Opus. The run cannot show
+    a small difference in passes and is not a benchmark score. Results:
+    `benchmarks/terminal_bench/dev/profiles-2026-12-10.results.json`.
+  - **Fix:** a failed `claude --print` call reported only the end of its output (usage
+    figures); the reason is now kept first.
   - **The Terminal-Bench probe is retired unrun.** As locked it would have handed the
     scored arm a library cut to its newest ~49 of ~267 lessons. Development now follows
     `benchmarks/terminal_bench/dev/`: evolve and held-out tasks apart, an improvement

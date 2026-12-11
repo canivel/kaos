@@ -322,7 +322,15 @@
       "passes of 24: Sonnet 15 current and 13 free, Opus 18 and 18"
      ],
      "prediction_note": "registered in profiles-2026-12-10.json before the first trial",
-     "status": "switch; being measured"
+     "result": [
+      "96 trials, 12 development tasks, two rounds (profiles-2026-12-10.results.json)",
+      "Sonnet: cheaper by the registered rule (cost ratio 0.768, the cheaper trial in 20 of 24 pairs), no sign of harm (15 passed against 16)",
+      "Opus: undecided by the registered rule (cost ratio 0.565 over 22 valid pairs, the cheaper trial in 15 where 16 were needed); 20 passed against 19 over the valid pairs, 22 against 19 over all 24 trials",
+      "tokens per solved task, free against current (addendum, written during the run before any result was read): 0.649 on Sonnet, 0.509 on Opus",
+      "passes: no difference this run can show, on either model"
+     ],
+     "predictions_held": "direction right, size underestimated on every cost figure (Opus most); wrong that the saving would sit in the long-command tasks; passes predicted 15/13 and 18/18, got 16/15 and 19/22",
+     "status": "switch, off by default. The rule for Opus was missed by one pair; a second block of 24 Opus pairs decides, if the person agrees to it. The four parts of the profile have not been told apart."
     }
    ]
   }

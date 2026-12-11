@@ -130,7 +130,22 @@ def paired(reg: dict, rows: list[dict]) -> dict:
             usd_w, usd_wo = sum(x["usd"] for x in w), sum(x["usd"] for x in wo)
             tok_w = sum(x["tokens"] or 0 for x in w)
             tok_wo = sum(x["tokens"] or 0 for x in wo)
+            ok_w, ok_wo = sum(x["passed"] for x in w), sum(x["passed"] for x in wo)
+
+            def each(total, solved, digits):
+                # what a solved task took: failed trials' spending is still spending
+                return round(total / solved, digits) if solved else None
+
+            def ratio(a, b):
+                return round(a / b, 3) if a is not None and b else None
             return {"pairs": len(items),
+                    "tokens_with": tok_w, "tokens_without": tok_wo,
+                    "tokens_per_solved_with": each(tok_w, ok_w, 0),
+                    "tokens_per_solved_without": each(tok_wo, ok_wo, 0),
+                    "tokens_per_solved_ratio": ratio(each(tok_w, ok_w, 0), each(tok_wo, ok_wo, 0)),
+                    "usd_per_solved_with": each(usd_w, ok_w, 2),
+                    "usd_per_solved_without": each(usd_wo, ok_wo, 2),
+                    "usd_per_solved_ratio": ratio(each(usd_w, ok_w, 4), each(usd_wo, ok_wo, 4)),
                     "passed_with": sum(x["passed"] for x in w),
                     "passed_without": sum(x["passed"] for x in wo),
                     "list_usd_with": round(usd_w, 2), "list_usd_without": round(usd_wo, 2),
@@ -173,6 +188,10 @@ def main(argv: list[str]) -> int:
               f"${p['list_usd_with']} against ${p['list_usd_without']} (ratio {p['cost_ratio']}), "
               f"cheaper in {p['pairs_cheaper_with']} pairs | tokens ratio {p['token_ratio']} | "
               f"cut-off commands {p['cut_off_with']} against {p['cut_off_without']}")
+        print(f"    per solved task: {p['tokens_per_solved_with']} tokens against "
+              f"{p['tokens_per_solved_without']} (ratio {p['tokens_per_solved_ratio']}), "
+              f"list ${p['usd_per_solved_with']} against ${p['usd_per_solved_without']} "
+              f"(ratio {p['usd_per_solved_ratio']})")
         for s, b in p["by_stratum"].items():
             print(f"    {s:14} {b['pairs']} pairs  passed {b['passed_with']}/{b['passed_without']}"
                   f"  cost ratio {b['cost_ratio']}  cheaper in {b['pairs_cheaper_with']}")
