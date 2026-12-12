@@ -1,4 +1,9 @@
-[![KAOS. A coding harness that learns from your corrections. Desktop, terminal and editor.](docs/images/kaos.png)](https://www.kaosharness.com/)
+<a href="https://www.kaosharness.com/">
+  <picture>
+    <source media="(max-width: 680px)" srcset="docs/images/kaos-memory-mobile.png">
+    <img width="100%" alt="KAOS, a self-improving coding harness. It reuses deterministic checks across sessions and ranks or retires lessons based on test results." src="docs/images/kaos-memory.png">
+  </picture>
+</a>
 
 <p align="center">
   <a href="https://github.com/canivel/kaos/releases/latest"><strong>Download KAOS</strong></a>　·　
@@ -14,7 +19,12 @@
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
 
-KAOS is a coding harness that learns **deterministic checks** from your corrections. When a teammate changes the same project, KAOS can run the check automatically, even if they use a different model. Nobody has to remember which prompt fixed the bug.
+**KAOS learns from the results of one session to guide the next.** It looks for recurring failures, verifies fixes against your tests and uses the results to decide what to keep. When a project fact changes, KAOS keeps the earlier version in its history. Your team can reuse project memory across frontier and local models.
+
+- **Deterministic checks** run automatically on matching edits. A verified regression test can catch the same bug months later, even if the next developer has never seen it.
+- KAOS ranks **written lessons** by relevance, recency and past results, then selects up to six for the next task. It can replay the same task with and without a lesson, then retire advice that consistently hurts results.
+
+[How KAOS selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](https://www.kaosharness.com/evidence)
 
 ## How one developer’s correction helps the team
 
