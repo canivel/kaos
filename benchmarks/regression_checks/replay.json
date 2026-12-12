@@ -1,0 +1,68 @@
+[
+  {
+    "case": "catalog",
+    "learned": [
+      "Public catalog excludes discontinued"
+    ],
+    "bad": {
+      "hits": 1,
+      "problems": [
+        "test_public_catalog_regression.py: Public catalog excludes discontinued. Read the assertion and fix the implementation. Keep the regression test unchanged."
+      ]
+    },
+    "control": {
+      "hits": 0,
+      "problems": []
+    }
+  },
+  {
+    "case": "options",
+    "learned": [
+      "days must equal 7",
+      "drafts must equal false"
+    ],
+    "bad": {
+      "hits": 1,
+      "problems": [
+        "options.json:1  drafts must equal false"
+      ]
+    },
+    "control": {
+      "hits": 0,
+      "problems": []
+    }
+  },
+  {
+    "case": "recipients",
+    "learned": [
+      "Enabled recipients in order",
+      "Use roster.enabled() instead of roster.all_names()"
+    ],
+    "bad": {
+      "hits": 1,
+      "problems": [
+        "test_send_delivery.py: Enabled recipients in order. Read the assertion and fix the implementation. Keep the regression test unchanged."
+      ]
+    },
+    "control": {
+      "hits": 0,
+      "problems": []
+    }
+  },
+  {
+    "case": "retry",
+    "learned": [
+      "Backoff cap"
+    ],
+    "bad": {
+      "hits": 1,
+      "problems": [
+        "delay-cap.test.js: Backoff cap. Read the assertion and fix the implementation. Keep the regression test unchanged."
+      ]
+    },
+    "control": {
+      "hits": 0,
+      "problems": []
+    }
+  }
+]

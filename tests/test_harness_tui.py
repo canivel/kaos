@@ -1,4 +1,5 @@
 """The full-screen chat client, driven headlessly against a scripted agent."""
+import asyncio
 import json
 import os
 import subprocess
@@ -181,8 +182,18 @@ async def test_agent_that_cannot_start_shows_a_usable_error(env):
 
 async def test_shared_commands_queueing_and_file_completion(env):
     afs, ws, repo = env
-    app = ChatApp(afs, ws, backend(FAKE_ACTIONS=[{"sleep": 0.6}, {"say": "ok "}]),
-                  mode="auto", learning=False)
+    # Keep the first turn in flight until we observe the queued message.
+    # A fixed agent delay races slow event loops on shared runners.
+    release = asyncio.Event()
+    agent = backend(FAKE_ACTIONS=[{"say": "ok "}])
+    send = agent.prompt
+
+    async def gated(text):
+        await asyncio.wait_for(release.wait(), timeout=10)
+        return await send(text)
+
+    agent.prompt = gated
+    app = ChatApp(afs, ws, agent, mode="auto", learning=False)
     async with app.run_test(size=(140, 44)) as pilot:
         await settle(pilot, app)
         await pilot.click("#prompt")
@@ -222,6 +233,7 @@ async def test_shared_commands_queueing_and_file_completion(env):
         await pilot.pause(0.1)
         assert app._queue == ["and then this"]
         assert any("queued: and then this" in t for _, t in texts(app))
+        release.set()
         for _ in range(80):
             await pilot.pause(0.1)
             if app.session.turns == 2 and not app._busy:

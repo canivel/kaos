@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import sqlite3
+import threading
 
 import zstandard as zstd
 
@@ -19,9 +20,9 @@ class BlobStore:
         # across two connections).
         self._conn_ref = conn
         self.use_compression = compression == "zstd"
-        if self.use_compression:
-            self._compressor = zstd.ZstdCompressor(level=3)
-            self._decompressor = zstd.ZstdDecompressor()
+        # A BlobStore is shared by parallel agent workers. Zstd contexts have
+        # mutable native state and release the GIL during compression.
+        self._codecs = threading.local()
 
     @property
     def conn(self) -> sqlite3.Connection:
@@ -36,18 +37,17 @@ class BlobStore:
         content_hash = hashlib.sha256(content).hexdigest()
         size = len(content)
 
-        existing = self.conn.execute(
-            "SELECT ref_count FROM blobs WHERE content_hash = ?", (content_hash,)
-        ).fetchone()
-
-        if existing:
-            self.conn.execute(
-                "UPDATE blobs SET ref_count = ref_count + 1 WHERE content_hash = ?",
-                (content_hash,),
-            )
-        else:
+        # A second writer may be storing the same bytes. Acquire the write
+        # transaction on the increment and handle an insert race in autocommit.
+        updated = self.conn.execute(
+            "UPDATE blobs SET ref_count = ref_count + 1 WHERE content_hash = ?",
+            (content_hash,),
+        )
+        if updated.rowcount == 0:
             if self.use_compression:
-                stored_content = self._compressor.compress(content)
+                if not hasattr(self._codecs, "compressor"):
+                    self._codecs.compressor = zstd.ZstdCompressor(level=3)
+                stored_content = self._codecs.compressor.compress(content)
                 compressed = 1
             else:
                 stored_content = content
@@ -55,7 +55,8 @@ class BlobStore:
 
             self.conn.execute(
                 "INSERT INTO blobs (content_hash, content, compressed, ref_count) "
-                "VALUES (?, ?, ?, 1)",
+                "VALUES (?, ?, ?, 1) ON CONFLICT(content_hash) DO UPDATE "
+                "SET ref_count = ref_count + 1",
                 (content_hash, stored_content, compressed),
             )
 
@@ -73,7 +74,9 @@ class BlobStore:
 
         content, compressed = row
         if compressed:
-            return self._decompressor.decompress(content)
+            if not hasattr(self._codecs, "decompressor"):
+                self._codecs.decompressor = zstd.ZstdDecompressor()
+            return self._codecs.decompressor.decompress(content)
         return bytes(content)
 
     def release(self, content_hash: str) -> None:

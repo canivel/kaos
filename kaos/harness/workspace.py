@@ -512,16 +512,17 @@ class Workspace:
                 out.append(rp)
         return out
 
-    def _wrap(self, command: str, pipefail: bool = False) -> list[str]:
+    def _wrap(self, command: str, pipefail: bool = False, *,
+              writable: list[str] | None = None) -> list[str]:
         # non-login shell: the command sees exactly the environment KAOS was
         # started in (an activated venv stays activated). bash here, PowerShell
         # (or Git Bash, when the person chose it) on Windows.
         shell = hostos.shell_argv(command, pipefail)
         if self.sandbox == "seatbelt":
             return ["sandbox-exec", "-p",
-                    _seatbelt_profile(self._writable_paths(), self.network), *shell]
+                    _seatbelt_profile(writable or self._writable_paths(), self.network), *shell]
         if self.sandbox == "bwrap":
-            writable = self._writable_paths()
+            writable = writable or self._writable_paths()
             # a mount can only protect what exists, so make sure the hooks
             # directory does (git creates it empty on init anyway)
             for p in git_guard_paths(writable):

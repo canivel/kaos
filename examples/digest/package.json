@@ -1,0 +1,5 @@
+{
+  "name": "weekly-digest-demo",
+  "private": true,
+  "scripts": { "test": "node --test" }
+}

@@ -1191,20 +1191,29 @@ class Session:
         self._journal("project_check", data)
         self._emit(Event("project_check", data))
 
-    async def _check_edits(self, snapshot, text, stop):
-        from kaos.harness import checks
+    async def _check_edits(self, snapshot, text, stop, command=None):
+        from kaos.harness import checks, regression
         changed = self.workspace.changed_files(snapshot)
-        if not any(path.endswith(".py") for path in changed):
+        if not changed:
             return stop, changed
         if self.outcome:
             self.outcome = None  # a previous test run no longer describes the edits
             self.afs.conn.execute("UPDATE harness_sessions SET outcome=NULL, outcome_source=NULL "
                                   "WHERE session_id=?", (self.agent_id,))
             self.afs.conn.commit()
+        if regression.missing_test(self, snapshot, changed, text, command):
+            self._check_event(note="The fix has no new test. KAOS asked the agent for one regression test.")
+            self._turn_text.append("\n\n")
+            stop = await self.backend.prompt(regression.FOLLOW_UP)
+            changed = self.workspace.changed_files(snapshot)
+            if stop not in ("end_turn", "stop", "completed"):
+                return stop, changed
         learned = checks.learn(self, snapshot, changed, text, self.check_mode)
+        learned += await regression.learn(self, snapshot, changed, command)
         if learned:
             self._check_event(learned=learned)
         report = checks.scan(self, changed)
+        await regression.replay(self, changed, report, learned)
         if learned or report["hits"]:
             self.checked_correction = True
             self.afs.set_state(self.agent_id, "checked_correction", True)
@@ -1225,8 +1234,10 @@ class Session:
                 "Do not change tests or checks. " + issues)
             changed = self.workspace.changed_files(snapshot)
             report = checks.scan(self, changed)
+            await regression.replay(self, changed or [hit["path"] for hit in original], report)
+            reviewed = set(changed) | set(report.get("regressions", ()))
             recurrences = [
-                dict(hit, fixed=not report["problems"] and hit["path"] in changed
+                dict(hit, fixed=not report["problems"] and hit["path"] in reviewed
                      and (self.workspace.root / hit["path"]).is_file()) for hit in original]
             self._check_event(**report, retried=True, recurrences=recurrences)
         if report["problems"]:
@@ -1260,6 +1271,11 @@ class Session:
         if self.preface:
             sent = f"{self.preface}\n\n{text}"
             self.preface = ""
+        command = None
+        if not internal and self.learning and self.check_mode != "off":
+            from kaos.harness import regression
+            command = regression.verifier(self)
+            sent += regression.instruction(self, text, command)
         self._journal("user_prompt", {"text": text[:8000], "internal": internal})
         if self.team_link and not internal and not self.team_link.task:
             self.team_link.task = text
@@ -1272,7 +1288,7 @@ class Session:
                 stop = await self.backend.prompt(sent)
                 if not internal and self.learning and self.check_mode != "off" and stop in (
                         "end_turn", "stop", "completed"):
-                    stop, changed = await self._check_edits(snapshot, text, stop)
+                    stop, changed = await self._check_edits(snapshot, text, stop, command)
         except asyncio.CancelledError:
             # The client abandoned the turn. It still happened: record it, so
             # /undo and the transcript line up with what the person saw.
@@ -1425,9 +1441,10 @@ class Session:
         result = self.workspace.run(command, timeout=timeout, pipefail=True)
         problems = []
         if self.learning and self.check_mode != "off" and self.start_snapshot:
-            from kaos.harness import checks
+            from kaos.harness import checks, regression
             if self.bank.entries(self.scope, kind="check", limit=1):
                 report = checks.scan(self, self.workspace.changed_files(self.start_snapshot))
+                regression.verify(self, command, result, report)
                 problems = report["problems"]
                 if report["checked"] or problems:
                     self._check_event(**report)

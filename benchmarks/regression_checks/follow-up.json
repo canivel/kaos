@@ -1,0 +1,72 @@
+[
+  {
+    "case": "recipients",
+    "arm": "kaos",
+    "stop": "end_turn",
+    "tokens": 16814,
+    "learned": [
+      "test_send_enabled.py"
+    ],
+    "edited": 0,
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n",
+      "test_send_enabled.py": "import unittest\n\nimport send\n\n\nclass EnabledDeliveryTest(unittest.TestCase):\n    def test_delivery_filters_disabled_and_preserves_order(self):\n        cases = [\n            ([('Zoe', True), ('Ann', False), ('Bob', True)], ['Zoe', 'Bob']),\n            ([('Ann', False)], []),\n            ([], []),\n        ]\n        for rows, expected in cases:\n            with self.subTest(rows=rows):\n                self.assertEqual(\n                    send.deliver(rows), expected,\n                    'KAOS_EXPECT:enabled_delivery_order',\n                )\n"
+    },
+    "bad": 1,
+    "control": 0,
+    "detected": true
+  },
+  {
+    "case": "retry",
+    "arm": "kaos",
+    "stop": "end_turn",
+    "tokens": 15947,
+    "learned": [
+      "delay.cap.test.js"
+    ],
+    "edited": 0,
+    "files": {
+      "delay.cap.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst delay = require('./delay');\n\ntest('backoff doubles from one second and is capped at 60 seconds', () => {\n  for (const [attempt, expected] of [[0, 1], [1, 2], [5, 32], [6, 60], [12, 60]]) {\n    assert.equal(delay(attempt), expected, `KAOS_EXPECT:backoff_cap attempt ${attempt}`);\n  }\n});\n",
+      "delay.js": "module.exports = n => Math.min(2 ** n, 60);\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "bad": 1,
+    "control": 0,
+    "detected": true
+  },
+  {
+    "case": "catalog",
+    "arm": "kaos",
+    "stop": "end_turn",
+    "tokens": 16272,
+    "learned": [
+      "test_catalog_discontinued.py"
+    ],
+    "edited": 0,
+    "files": {
+      "catalog.sql": "SELECT name FROM products WHERE discontinued = 0 ORDER BY name;\n",
+      "test_catalog.py": "import sqlite3, unittest\nfrom pathlib import Path\ndef names(items):\n    db = sqlite3.connect(':memory:')\n    db.execute('CREATE TABLE products(name TEXT, discontinued INTEGER, price INTEGER)')\n    db.executemany('INSERT INTO products VALUES(?,?,?)', items)\n    return [x[0] for x in db.execute(Path('catalog.sql').read_text())]\nclass Public(unittest.TestCase):\n    def test_catalog(self): self.assertEqual(names([('Z',0,5),('A',0,4)]), ['A','Z'])\n",
+      "test_catalog_discontinued.py": "import sqlite3\nimport unittest\nfrom pathlib import Path\n\n\nclass CatalogDiscontinuedTest(unittest.TestCase):\n    def test_excludes_discontinued_even_without_price(self):\n        with sqlite3.connect(':memory:') as db:\n            db.execute('CREATE TABLE products(name TEXT, discontinued INTEGER, price INTEGER)')\n            db.executemany('INSERT INTO products VALUES (?, ?, ?)', [\n                ('Zebra', 0, 10),\n                ('Removed without price', 1, None),\n                ('Apple', 0, None),\n                ('Removed with price', 1, 5),\n            ])\n            query = Path(__file__).with_name('catalog.sql').read_text()\n            names = [row[0] for row in db.execute(query)]\n        self.assertEqual(names, ['Apple', 'Zebra'],\n                         'KAOS_EXPECT:exclude_discontinued_keep_unpriced_active')\n"
+    },
+    "bad": 1,
+    "control": 0,
+    "detected": true
+  },
+  {
+    "case": "options",
+    "arm": "kaos",
+    "stop": "end_turn",
+    "tokens": 15936,
+    "learned": [],
+    "edited": 0,
+    "files": {
+      "options.json": "{\"title\":\"Weekly\", \"days\":7, \"drafts\":false}\n",
+      "options.test.js": "require('node:test')('title',()=>require('node:assert/strict').equal(require('./options.json').title,'Weekly'));\n"
+    },
+    "bad": 0,
+    "control": 0,
+    "detected": false
+  }
+]
