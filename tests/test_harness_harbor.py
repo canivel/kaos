@@ -29,9 +29,10 @@ class LocalEnv:
             bash = find_git_bash()
             if not bash:
                 pytest.skip("the local Harbor stand-in needs bash")
-            command = command.replace(str(Path(self.root).parent),
-                                      Path(self.root).parent.as_posix()).replace("\\", "/")
-            argv = [bash, "-c", "python3() { python \"$@\"; }; " + command]
+            import re
+            # Translate Windows paths, preserving shell escapes such as printf's \n.
+            command = re.sub(r"[A-Za-z]:\\[\w.\\-]+", lambda m: Path(m[0]).as_posix(), command)
+            argv = [bash, "-c", 'export PATH="/usr/bin:$PATH"; ' + command]
         else:
             argv = ["/bin/sh", "-c", command]
         p = await asyncio.create_subprocess_exec(
