@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7f3">
+  <title>Marginalia — Your reading list</title>
+  <style>
+    :root { color-scheme: light; --ink:#252b25; --muted:#858980; --green:#415c48; --line:#e7e8e1; --paper:#f8f7f3; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; font-size:14px; }
+    button, input, select { font:inherit; } button { cursor:pointer; }
+    .shell { max-width:1440px; min-height:100vh; margin:auto; display:grid; grid-template-columns:230px 1fr; background:#fff; }
+    .sidebar { border-right:1px solid var(--line); padding:35px 22px 24px; display:flex; flex-direction:column; background:#fbfbf8; }
+    .brand { display:flex; align-items:center; gap:10px; padding:0 8px; font-family:Georgia,'Times New Roman',serif; font-weight:700; font-size:20px; letter-spacing:-.8px; }
+    .brand-mark { width:31px; height:31px; display:grid; place-items:center; color:#fff; background:var(--green); border-radius:8px; font-family:Georgia,serif; font-size:21px; font-style:italic; }
+    .side-label { color:#a3a79e; font-size:10px; font-weight:700; letter-spacing:1.5px; margin:65px 10px 15px; }
+    .nav-item { display:flex; align-items:center; gap:12px; width:100%; padding:12px 13px; border:0; border-radius:7px; text-align:left; background:#eaf0e9; color:#3f5d47; font-weight:700; }
+    .nav-item svg { width:17px; height:17px; }
+    .side-bottom { margin-top:auto; padding:20px 9px 3px; color:#979b91; font-size:11px; line-height:1.7; }
+    .side-bottom strong { display:block; color:#6b7168; font-size:12px; font-weight:600; }
+    main { min-width:0; }
+    .topbar { height:82px; padding:0 6.5%; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); }
+    .breadcrumb { color:#a0a49b; font-size:12px; } .breadcrumb span { color:#4f564e; font-weight:600; }
+    .profile { display:flex; align-items:center; gap:10px; color:#656c62; font-size:12px; font-weight:600; }
+    .avatar { display:grid; place-items:center; width:31px; height:31px; border-radius:50%; background:#e9eee6; color:#4d6953; font-family:Georgia,serif; font-style:italic; font-size:16px; }
+    .content { max-width:1120px; margin:auto; padding:55px 6.5% 80px; }
+    .eyebrow { color:#829383; font-size:10px; font-weight:700; letter-spacing:1.8px; text-transform:uppercase; }
+    .intro { display:flex; align-items:end; justify-content:space-between; gap:20px; margin-bottom:36px; }
+    h1 { font-family:Georgia,'Times New Roman',serif; font-size:clamp(36px,4vw,50px); font-weight:500; letter-spacing:-1.8px; line-height:1.1; margin:13px 0 12px; }
+    .intro p { margin:0; color:#8b9087; line-height:1.6; }
+    .primary { display:inline-flex; align-items:center; justify-content:center; gap:10px; border:1px solid var(--green); border-radius:6px; background:var(--green); color:white; padding:12px 17px; font-weight:600; font-size:12px; white-space:nowrap; }
+    .primary:hover { background:#344c39; } .plus { font-size:19px; line-height:12px; font-weight:400; }
+    .feature { min-height:193px; padding:33px 37px; border-radius:9px; background:#eef2e9; display:flex; justify-content:space-between; align-items:center; overflow:hidden; position:relative; }
+    .feature-copy { position:relative; z-index:1; } .feature .eyebrow { color:#748b75; }
+    .feature h2 { font-family:Georgia,'Times New Roman',serif; font-weight:500; font-size:27px; line-height:1.3; letter-spacing:-.5px; margin:13px 0 8px; }
+    .feature h2 em { color:#708d72; font-weight:500; } .feature p { margin:0; color:#849183; font-size:12px; }
+    .feature-art { position:absolute; right:7%; bottom:-30px; width:230px; height:200px; opacity:.75; }
+    .sun { position:absolute; width:151px; height:151px; border:1px solid #c3d0bd; border-radius:50%; top:0; left:39px; }
+    .art-book { position:absolute; width:125px; height:155px; bottom:3px; left:50px; border-radius:3px 8px 8px 3px; background:#a8baa0; transform:rotate(-13deg); box-shadow:inset 7px 0 #91a88b, 8px 8px 0 #d5dfd0; }
+    .art-book:after { content:''; position:absolute; inset:27px 24px; border:1px solid #d9e3d4; }
+    .section-head { display:flex; align-items:end; justify-content:space-between; margin:48px 0 21px; gap:20px; }
+    .section-head h2 { font-family:Georgia,'Times New Roman',serif; font-size:25px; font-weight:500; letter-spacing:-.5px; margin:0 0 6px; }
+    .section-head p { color:#999e95; font-size:12px; margin:0; }
+    .count { color:#8e968c; font-size:11px; white-space:nowrap; }
+    .book-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
+    .book-card { border:1px solid var(--line); border-radius:8px; padding:13px; min-width:0; background:#fff; }
+    .cover-area { height:210px; border-radius:5px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+    .book-cover { width:118px; height:166px; position:relative; box-shadow:5px 7px 13px #252b2525, inset 5px 0 #00000018; padding:21px 13px 12px 17px; display:flex; flex-direction:column; text-align:center; align-items:center; justify-content:space-between; color:#f6f1e8; }
+    .cover-author { font-size:7px; letter-spacing:1.1px; text-transform:uppercase; line-height:1.4; }
+    .cover-title { font-family:Georgia,'Times New Roman',serif; font-size:19px; line-height:1.08; overflow-wrap:anywhere; }
+    .cover-ornament { font-size:18px; opacity:.8; }
+    .book-info { padding:19px 5px 6px; }
+    .book-info h3 { margin:0 0 6px; font-family:Georgia,'Times New Roman',serif; font-size:17px; font-weight:600; overflow-wrap:anywhere; }
+    .author { color:#9a9e96; font-size:12px; margin:0; overflow-wrap:anywhere; }
+    .card-bottom { border-top:1px solid #f0f1ed; margin-top:19px; padding-top:14px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .status { display:inline-flex; align-items:center; gap:6px; color:#788b78; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.6px; }
+    .status:before { content:''; width:6px; height:6px; background:#9bb49a; border-radius:50%; }
+    .delete { border:0; background:transparent; color:#a9ada5; padding:5px; line-height:0; border-radius:4px; } .delete:hover { color:#a5524e; background:#faf1f0; } .delete svg { width:16px; height:16px; }
+    .empty { grid-column:1/-1; border:1px dashed #d9ded6; border-radius:8px; text-align:center; padding:45px 20px; color:#8c948a; line-height:1.7; }
+    dialog { width:min(440px,calc(100% - 32px)); border:0; border-radius:10px; padding:30px; box-shadow:0 20px 80px #202b2033; color:var(--ink); } dialog::backdrop { background:#1d291f80; }
+    dialog h2 { font-family:Georgia,'Times New Roman',serif; font-size:25px; font-weight:500; margin:0 0 8px; } dialog p { color:#858c82; line-height:1.6; margin:0 0 23px; }
+    label { display:block; font-weight:600; font-size:12px; margin:17px 0 7px; } input { width:100%; border:1px solid #dce1da; border-radius:5px; padding:12px; outline:none; } input:focus { border-color:#739078; box-shadow:0 0 0 3px #eaf0e9; }
+    .dialog-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:25px; } .secondary { border:1px solid #e0e4dd; border-radius:6px; background:white; padding:11px 17px; color:#6a7168; font-size:12px; font-weight:600; } .danger { background:#9f514c; border-color:#9f514c; } .danger:hover { background:#86423e; }
+    @media(max-width:800px) { .shell { grid-template-columns:1fr; } .sidebar { padding:18px 6%; border-right:0; border-bottom:1px solid var(--line); flex-direction:row; align-items:center; justify-content:space-between; } .side-label,.side-bottom { display:none; } .nav-item { width:auto; padding:10px; font-size:12px; } .topbar { height:58px; padding:0 6%; } .content { padding:40px 6% 60px; } }
+    @media(max-width:600px) { .intro { align-items:flex-start; flex-direction:column; } .feature { min-height:175px; padding:27px 23px; } .feature h2 { font-size:23px; } .feature-art { right:-70px; opacity:.35; } .book-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } .cover-area { height:180px; } .book-cover { transform:scale(.85); } .book-card { padding:9px; } .book-info h3 { font-size:15px; } .section-head { margin-top:38px; } }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">m</span> marginalia<span style="color:#91a891">.</span></div>
+    <div class="side-label">YOUR SPACE</div>
+    <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5.5C7 4.5 9.5 5 12 7v12c-2.5-2-5-2.5-8-1.5zM20 5.5C17 4.5 14.5 5 12 7v12c2.5-2 5-2.5 8-1.5z"/></svg> My reading list</div>
+    <div class="side-bottom"><strong>A little space for books.</strong>Made for your next good read.</div>
+  </aside>
+  <main>
+    <header class="topbar"><div class="breadcrumb">Your space &nbsp; / &nbsp; <span>Reading list</span></div><div class="profile"><span class="avatar">r</span> Reader</div></header>
+    <div class="content">
+      <section class="intro"><div><div class="eyebrow">YOUR PERSONAL LIBRARY</div><h1>My reading list<span style="color:#95aa94">.</span></h1><p>A little home for all the books you want to read.</p></div><button class="primary" id="open-add" type="button"><span class="plus">+</span> Add a book</button></section>
+      <section class="feature"><div class="feature-copy"><div class="eyebrow">A NOTE TO YOURSELF</div><h2>So many books,<br><em>so much to discover.</em></h2><p>Keep the stories you don't want to forget, right here.</p></div><div class="feature-art" aria-hidden="true"><div class="sun"></div><div class="art-book"></div></div></section>
+      <section aria-labelledby="shelf-title"><div class="section-head"><div><h2 id="shelf-title">Your bookshelf</h2><p>A collection of stories waiting for you.</p></div><div class="count" id="book-count"></div></div><div class="book-grid" id="book-grid"></div></section>
+    </div>
+  </main>
+</div>
+<dialog id="add-dialog" aria-labelledby="add-title"><form id="add-form"><h2 id="add-title">Add a book</h2><p>Make a little room on your bookshelf.</p><label for="title">Book title</label><input id="title" name="title" placeholder="e.g. The Secret History" required maxlength="120"><label for="author">Author</label><input id="author" name="author" placeholder="e.g. Donna Tartt" required maxlength="120"><div class="dialog-actions"><button class="secondary" type="button" data-close="add-dialog">Cancel</button><button class="primary" type="submit">Add to bookshelf</button></div></form></dialog>
+<dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-message"><h2 id="delete-title">Remove this book?</h2><p id="delete-message"></p><div class="dialog-actions"><button class="secondary" type="button" data-close="delete-dialog">Cancel</button><button class="primary danger" id="confirm-delete" type="button">Remove book</button></div></dialog>
+<script>
+  const storageKey = 'marginalia-reading-list-v1';
+  const samples = [
+    { title: 'The Secret History', author: 'Donna Tartt', color: 0 },
+    { title: 'Little Women', author: 'Louisa May Alcott', color: 1 },
+    { title: 'The Midnight Library', author: 'Matt Haig', color: 2 }
+  ];
+  const palettes = [ ['#e9e6dc','#596c5b'], ['#f2e8e2','#b58071'], ['#e5eaf0','#526679'], ['#efe9dd','#a58d68'], ['#ece6ef','#80758b'] ];
+  let books;
+  try { const saved = JSON.parse(localStorage.getItem(storageKey)); books = Array.isArray(saved) ? saved : samples.slice(); } catch { books = samples.slice(); }
+  const grid = document.querySelector('#book-grid');
+  const count = document.querySelector('#book-count');
+  const addDialog = document.querySelector('#add-dialog');
+  const deleteDialog = document.querySelector('#delete-dialog');
+  const form = document.querySelector('#add-form');
+  let pendingDelete = null;
+  function save() { try { localStorage.setItem(storageKey, JSON.stringify(books)); } catch { /* The list still works for this session. */ } }
+  function element(tag, className, text) { const node = document.createElement(tag); node.className = className; if (text !== undefined) node.textContent = text; return node; }
+  function render() {
+    grid.replaceChildren();
+    count.textContent = `${books.length} ${books.length === 1 ? 'book' : 'books'}`;
+    if (!books.length) { grid.append(element('div', 'empty', 'Your bookshelf is empty. Add a book to get started.')); return; }
+    books.forEach((book, index) => {
+      const card = element('article', 'book-card');
+      const area = element('div', 'cover-area');
+      const palette = palettes[book.color % palettes.length] || palettes[0];
+      area.style.background = palette[0];
+      const cover = element('div', 'book-cover'); cover.style.background = palette[1]; cover.setAttribute('aria-hidden', 'true');
+      cover.append(element('span', 'cover-author', book.author), element('span', 'cover-title', book.title), element('span', 'cover-ornament', '✳')); area.append(cover);
+      const info = element('div', 'book-info'); info.append(element('h3', '', book.title), element('p', 'author', book.author));
+      const bottom = element('div', 'card-bottom'); bottom.append(element('span', 'status', 'Want to read'));
+      const remove = element('button', 'delete'); remove.type = 'button'; remove.setAttribute('aria-label', `Remove ${book.title}`);
+      remove.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5.5 7l1 12h11l1-12M9 7V4h6v3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      remove.addEventListener('click', () => { pendingDelete = index; document.querySelector('#delete-message').textContent = `Are you sure you want to remove “${book.title}” from your reading list?`; deleteDialog.showModal(); });
+      bottom.append(remove); info.append(bottom); card.append(area, info); grid.append(card);
+    });
+  }
+  document.querySelector('#open-add').addEventListener('click', () => addDialog.showModal());
+  document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.close).close()));
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const title = form.elements.title.value.trim(); const author = form.elements.author.value.trim();
+    if (!title || !author) { (title ? form.elements.author : form.elements.title).focus(); return; }
+    books.push({ title, author, color: books.length % palettes.length }); save(); render(); form.reset(); addDialog.close();
+  });
+  document.querySelector('#confirm-delete').addEventListener('click', () => { if (pendingDelete !== null) { books.splice(pendingDelete, 1); save(); render(); } pendingDelete = null; deleteDialog.close(); });
+  deleteDialog.addEventListener('close', () => { pendingDelete = null; });
+  render();
+</script>
+</body>
+</html>

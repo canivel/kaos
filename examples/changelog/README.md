@@ -1,6 +1,6 @@
 # Learning from weekly release notes
 
-[Watch the 88-second recording](https://www.kaosharness.com/#how) or run the recorded tests locally with Node.js 22. No packages or model calls are needed to replay the saved tests.
+[Watch the 88-second recording](https://www.kaosharness.com/assets/weekly.mp4) or run the recorded tests locally with Node.js 22. No packages or model calls are needed to replay the saved tests.
 
 ```sh
 node examples/changelog/replay.js

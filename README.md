@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/canivel/kaos/releases/latest"><strong>Download KAOS</strong></a>　·　
-  <a href="https://www.kaosharness.com/#how">Watch KAOS learn three checks</a>　·　
+  <a href="https://www.kaosharness.com/#how">Watch KAOS check a second app</a>　·　
   <a href="docs/README.md">Documentation</a>　·　
   <a href="benchmarks/regression_checks/README.md">Evaluation</a>
 </p>
@@ -15,13 +15,15 @@
 
 KAOS can turn a correction into a **regression test** using your project’s own tools. It checks code, configuration and data in any language your test runner supports. It can also learn exact text checks for documentation and source files.
 
-## What happens when the old release template comes back?
+## How a correction in one app changed the next one
 
-[![KAOS catches a draft, an internal update and a duplicate in a new conversation.](docs/images/weekly.jpg)](https://www.kaosharness.com/#how)
+[![KAOS catches Google Fonts on lines 7 and 8 of the new invoice tracker](docs/images/two-apps.jpg)](https://www.kaosharness.com/#how)
 
-We asked the agent to keep drafts out of customer release notes. A later import included a staff update, then a duplicate headline. Each correction added a test. When we restored the old template in a new conversation, KAOS ran all three, showed the agent what failed and verified the repair.
+We asked the agent to remove Google Fonts from a reading list. KAOS verified the edit and saved two exact text checks. Then we opened a different folder in the same KAOS project and asked for an invoice tracker. We never mentioned the font rule in that conversation.
 
-[Watch the 88-second demo](https://www.kaosharness.com/#how) · [Replay the three tests](examples/changelog/README.md) · [See how validation works](docs/project-checks.md#behavior-tests) · [Try the email example](examples/digest/README.md)
+The first draft added Google Fonts again. KAOS flagged lines 7 and 8, asked the agent for a repair and checked the result. The repaired app made zero external requests in our separate offline browser test.
+
+[Watch the 64-second demo](https://www.kaosharness.com/#how) · [Replay both apps](examples/two-apps/README.md) · [Inspect the first draft](examples/two-apps/invoices-before.html#L7-L9) · [Compare the repair](examples/two-apps/invoices-after.html#L8) · [Try a behavior test](examples/changelog/README.md)
 
 | What you need | What KAOS checks |
 | --- | --- |
