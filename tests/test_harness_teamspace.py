@@ -304,3 +304,37 @@ def test_a_team_can_live_in_an_organisation_the_person_belongs_to(world, monkeyp
         teamspace.create("Payments")                     # no owner named: the person's own
     monkeypatch.setattr(teamspace, "github_login", lambda: None)
     assert teamspace.owners() == []
+
+
+async def test_existing_team_member_receives_a_new_check_before_the_first_edit(world):
+    from kaos.harness import autopilot, checks
+    from tests.test_regression_checks import Editor
+
+    alice, bob, space = world
+    alice.here()
+    sp = teamspace.create("Research", space)
+    teamspace.link(sp, projects.ensure(alice.papers)[0])
+    bob.here()
+    teamspace.join(space)
+    projects.ensure(bob.papers)
+    assert not shared.ops(shared.home(bob.papers))
+    alice.here()
+    async with Session(alice.afs, Workspace(alice.papers, sandbox="none"),
+                       Editor({"notes.md": "citations"}), remote=True,
+                       permissions=Permissions("auto")) as first:
+        await first.prompt("Replace `notes` with `citations`.")
+        assert first.checked_correction
+        await autopilot.wrap_up(first, {})
+        assert shared.summary(shared.home(alice.papers))["checks"] == 1
+    bob.here()
+    assert not shared.ops(shared.home(bob.papers))  # no manual sync
+    editor = Editor({"index.md": "new notes"}, {"index.md": "new citations"})
+    async with Session(bob.afs, Workspace(bob.papers, sandbox="none"), editor,
+                       remote=True, permissions=Permissions("auto")) as second:
+        assert len(list(checks.entries(second.bank, second.scope))) == 1
+        await second.prompt("Draft the index.")
+        assert "citations" not in editor.prompts[0] and "citations" in editor.prompts[1]
+        row = checks.timeline(bob.afs, second.scope)[0]
+        assert row["recent"][0]["fixed"]
+        assert not shared.shareable(second.bank, second.scope, shared.home(bob.papers))
+    assert not list(checks.entries(bob.bank, scope_key(bob.repo)))

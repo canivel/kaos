@@ -139,11 +139,10 @@ every call needs a token made for that launch.
 
 ## Teams
 
-[Watch two developers share a regression test](https://www.kaosharness.com/#team). Commit the test with the fix. After pulling that change, a teammate can use **Changes → Run tests** to check their own edits. [Try both checkouts](../examples/team-board/README.md).
+In **Team**, create or join a private team and link the project. With automatic learning and sharing, KAOS sends new check definitions to the team space when a conversation ends. A teammate’s next conversation imports them. For a repository team, commit the files in `.kaos/team/memory/` with your changes. Commit any generated test with the code in either setup.
 
-A team is a private repository with members and projects. Lessons a
-conversation learned are shared into it as add-only files, so git cannot
-conflict, and each member's app imports them. See
-[harness.md](harness.md#your-team-shared-memory-no-collisions). Whether team
-memory improves results has not been measured; the test is registered and not
-yet run.
+Open **Learning** to see the author of a shared check and any failures on your machine. You can disable a check locally. Use **Team → Forget** to remove it for the team.
+
+[Configure checks and review what gets shared](project-checks.md#sharing-a-regression-test-with-a-teammate) · [Replay the automatic workflow](../examples/team-board/README.md#replay-automatic-sync) · [Watch the original manual workflow](https://www.kaosharness.com/#team)
+
+We tested the handoff between separate checkouts. A comparison of task success rates with and without team memory has not yet run.

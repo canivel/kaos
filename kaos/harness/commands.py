@@ -941,7 +941,7 @@ class Commands:
                 "Learned in this project, not shared yet:"
             more = f" {len(rest)} more from earlier conversations: /share everything." \
                 if mine is here and rest else ""
-            self._choose("/share", [(e["entry_id"], e["text"][:150]) for e in mine[:30]],
+            self._choose("/share", [(e["entry_id"], shared.display_text(e)[:150]) for e in mine[:30]],
                          "Pick what to share: one or several, or type all (the ones "
                          "listed)." + more, words=("all",), multi=True, title=title)
             self._share_listed = [e["entry_id"] for e in mine[:30]]
@@ -975,7 +975,7 @@ class Commands:
             sp = teamspace.space_of(mem)
             if sp is not None:
                 await asyncio.to_thread(teamspace.pull, sp)
-        got = shared.sync(s.bank, s.scope, mem)
+        got = shared.sync(s.bank, s.scope, mem, check_mode=s.check_mode)
         if got["imported"] or got["activated"] or got["removed"]:
             self.say(f"Team memory: {got['imported'] + got['activated']} new, "
                      f"{got['removed']} removed.", "")

@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KAOS · A coding harness that learns checks across models</title>
-  <meta name="description" content="KAOS learns deterministic checks from your corrections and runs them automatically across models. Watch GPT and local Qwen work on the same scoreboard.">
-  <meta property="og:title" content="KAOS · A coding harness that learns checks across models">
-  <meta property="og:description" content="KAOS learns deterministic checks from your corrections and runs them automatically across models. Watch GPT and local Qwen work on the same scoreboard.">
+  <title>KAOS · A self-improving coding harness</title>
+  <meta name="description" content="KAOS learns deterministic checks and reuses them across sessions and models. It ranks project lessons by test results and retires advice that leads to more failures.">
+  <meta property="og:title" content="KAOS · A self-improving coding harness">
+  <meta property="og:description" content="KAOS learns deterministic checks and reuses them across sessions and models. It ranks project lessons by test results and retires advice that leads to more failures.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,7 +15,7 @@
   <meta name="theme-color" content="#08080b">
   <meta property="og:url" content="https://www.kaosharness.com/">
   <meta property="og:image" content="https://www.kaosharness.com/assets/social.jpg">
-  <meta property="og:image:alt" content="KAOS · A coding harness that learns checks across models">
+  <meta property="og:image:alt" content="KAOS · A self-improving coding harness">
   <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
@@ -39,11 +39,11 @@
 </header>
 <main id="main">
   <section class="hero">
-    <div class="wrap">
+    <div class="wrap hero-main">
       <div class="intro">
         <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.2.1"><i></i>KAOS Desktop 3.2.1 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
-        <h1>Your rules work<br><em>across models.</em></h1>
-        <p>KAOS is a coding harness that learns deterministic checks from your corrections. It automatically selects and runs them on later edits, even when you switch from a frontier model to a local one.</p>
+        <h1>A <em>self-improving</em><br>coding harness.</h1>
+        <p>KAOS learns deterministic checks and runs them automatically on later edits, even when you switch models. It uses test results to rank lessons and retire those that lead to more failures.</p>
         <div class="cta">
           <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Get KAOS</a>
           <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch · 2:35</a>
@@ -60,6 +60,23 @@
         </div>
       </div>
     </div>
+    <details class="wrap memory-cycle" id="memory">
+      <summary><h2>How KAOS decides what to keep</h2></summary>
+      <div class="memory-body">
+        <div class="memory-art" aria-hidden="true">
+          <img src="assets/project-memory.webp" width="1116" height="864" alt="" loading="lazy">
+          <svg viewBox="0 0 558 432" fill="none">
+            <path transform="translate(56 42)" pathLength="100" d="M42 158C55 134 84 129 105 125S170 147 198 133S221 69 250 70S270 108 298 111S307 188 351 175S379 135 395 135"/>
+          </svg>
+        </div>
+        <ol>
+          <li><h3>Find repeated failures</h3><p>When the same failure appears in two sessions, KAOS can record the pattern and the fix that worked.</p></li>
+          <li><h3>Verify the fix</h3><p>For a new regression check, the test must fail twice on the original code and pass twice on the fix. KAOS runs the check again on later edits.</p></li>
+          <li><h3>Rank lessons for the next task</h3><p>KAOS ranks written lessons by relevance, recency and past results. It selects up to six per task. Deterministic checks run separately.</p></li>
+          <li><h3>Update project memory</h3><p>KAOS keeps a history of changes to project facts. It can replay a task with and without a lesson and retire that lesson if repeated runs score worse. You can review the decision in Learning.</p></li>
+        </ol>
+      </div>
+    </details>
   </section>
   <section class="agents" aria-label="Compatible agents">
     <div class="wrap">
@@ -138,7 +155,7 @@
     <div class="wrap reveal">
       <p class="label">KAOS Desktop · 2 min 36 sec · Team walkthrough</p>
       <h2>How Mia’s fix catches a bug in Leo’s code</h2>
-      <p class="lead">Mia presses Undo and deletes Leo’s card from their shared whiteboard. KAOS helps turn her correction into a regression test. Mia commits the test with her fix. When Leo changes how the board stores history, that same test catches the bug again.</p>
+      <p class="lead">Mia presses Undo and deletes Leo’s card from their shared whiteboard. KAOS helps turn her correction into a regression test. When Leo changes how the board stores history, that same test catches the bug again.</p>
       <div class="chapters" role="group" aria-label="Team walkthrough chapters">
         <button data-time="0" aria-pressed="true"><span>00:00</span>Undo on a shared board</button>
         <button data-time="32" aria-pressed="false"><span>00:32</span>Mia’s correction</button>
@@ -168,9 +185,9 @@
         <summary>What did Leo get when he pulled Mia’s change?</summary>
         <p><strong>The code and the test.</strong> Mia told GPT-6.1 Terra that Undo should only remove the current author’s last card. KAOS verified that the new test failed twice on the original code and passed twice on the fix. We merged both files in a local Git repository and pulled them into Leo’s checkout.</p>
         <p><strong>A separate conversation.</strong> We deliberately supplied an adapter that dropped the author check. Leo’s agent reported the failure. Leo clicked Run tests in Changes, asked the agent for a repair and reran the suite. The test file stayed identical.</p>
-        <p><strong>What travels through Git.</strong> Leo can run the test because it is part of the project suite. Team memory sync shares lessons and facts. It doesn’t copy Mia’s conversation or activate her local check in Leo’s Learning panel.</p>
+        <p><strong>What changed since this recording.</strong> In Desktop 3.2.1 Leo ran the test manually. In the new source replay, KAOS imports Mia’s check, catches the regression and requests a repair automatically.</p>
       </details>
-      <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/team-board">Replay both checkouts and inspect the test ↗</a>
+      <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/team-board">Replay automatic sync in two KAOS sessions ↗</a>
     </div>
   </section>
   <section class="block" id="lean">
@@ -280,7 +297,7 @@
         <details><summary>How does KAOS decide when to retire a lesson?</summary><p>In automatic mode, KAOS can use a new lesson right away. It can retire the lesson if results are worse overall after at least three paired replays, or if sessions using it have a clearly worse pass record. Replays require a working sandbox and use your agent subscription. In review mode, you decide which lessons to accept or retire.</p></details>
         <details><summary>How do I connect tools to my project?</summary><p>Open Connectors from the sidebar to add a service or an MCP server. The session panel shows which tools are connected. Use the + menu to attach files or folders to a message.</p></details>
         <details><summary>Can I switch models during a session?</summary><p>Yes. Pick a model with <code>/model</code> or set a fallback order. When a model hits its limit, KAOS can continue the conversation with the next one. You can also use an API key or a local model.</p></details>
-        <details><summary>How does my team share lessons?</summary><p>KAOS can store shared lessons in a private Git repository your team controls. Each change gets its own file. You choose which projects and team members share memory.</p></details>
+        <details><summary>How does my team share checks?</summary><p>In the source version, KAOS shares new checks in a private team space or through reviewed files in your repository. Commit generated tests with your code. With automatic learning on, teammates import the checks when they start a conversation. Regression tests use each developer’s local runner and permissions.</p></details>
         <details><summary>Can an agent change how its work is scored?</summary><p>You can set the test command yourself or let KAOS detect it from your project’s last commit. The learning process can’t change the evaluator, the way memory is selected or your budget.</p></details>
       </div>
     </div>

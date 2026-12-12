@@ -94,7 +94,7 @@ def test_a_lesson_travels_from_one_person_to_the_other(team):
     got = bob.bank.get(eid)
     assert got["status"] == "active" and got["text"] == "Run make codegen before the tests."
     assert bob.sync()["imported"] == 0                                       # applied once
-    assert shared.summary(bob.root) == {"lessons": 1, "facts": 0, "people": 1,
+    assert shared.summary(bob.root) == {"checks": 0, "lessons": 1, "facts": 0, "people": 1,
                                         "disagreements": 0}
 
 
@@ -489,7 +489,7 @@ def test_the_command_line_starts_a_team_and_shows_it(tmp_path, monkeypatch):
     afs.close()
     assert "Shared 1 with the team" in run("share").output
     st = status()
-    assert st["summary"] == {"lessons": 1, "facts": 0, "people": 1, "disagreements": 0}
+    assert st["summary"] == {"checks": 0, "lessons": 1, "facts": 0, "people": 1, "disagreements": 0}
     assert st["entries"][0]["author"] == "Dana" and st["team"]["protect"] == ["main"]
     lines = "\n".join(line for _, line in inflight.report(root))
     assert "1 lesson and 0 facts from 1 person" in lines and "Dana: Use uv, not pip." in lines
@@ -665,3 +665,94 @@ def test_mcp_tools_show_the_team_read_only(team):
     assert fl["in_flight"][0]["branch"] == "bob/limits" and "Bob's branch" in fl["notices"][0]
     assert {"harness_team", "harness_team_in_flight"} <= mcp_tools.NAMES
     assert not any(w in n for n in mcp_tools.NAMES for w in ("share", "forget", "fold"))
+
+
+def share_check(alice, **fields):
+    data = dict(kind="literal", directory=".", suffix=".js", target="old  name", replacement="new")
+    data.update(fields)
+    eid = alice.learn(json.dumps(data, sort_keys=True), kind="check", subject="app.js")
+    result = shared.share(alice.bank, alice.scope, alice.root)
+    return eid, result
+
+
+def test_check_requires_reviewed_bytes_and_respects_local_choices(team):
+    from kaos.harness import checks
+    alice, bob = team
+    eid, result = share_check(alice)
+    path = bob.root / result["paths"][0]
+    alice.commit()
+    # Fetch a proposed change without merging it into main.
+    git(alice.root, "push", "-q", "origin", "HEAD:proposal")
+    git(bob.root, "fetch", "-q")
+    git(bob.root, "checkout", "-q", "proposal")
+    assert not bob.sync()["imported"] and bob.bank.get(eid) is None
+    git(alice.root, "push", "-q")
+    git(bob.root, "fetch", "-q")
+    raw = path.read_bytes()
+    path.write_bytes(raw.replace(b"old  name", b"evil"))
+    assert not bob.sync()["imported"] and bob.bank.get(eid) is None
+    path.write_bytes(raw)
+    shared.sync(bob.bank, bob.scope, bob.root, check_mode="off")
+    assert bob.bank.get(eid) is None
+    assert shared.sync(bob.bank, bob.scope, bob.root, check_mode="review")["held"] == 1
+    bob.sync()
+    assert bob.bank.get(eid)["status"] == "pending"
+    bob.bank.set_status(bob.scope, eid, "active")
+    rule, item = next(checks.entries(bob.bank, bob.scope))
+    assert rule.target == "old  name" and shared.display_text(item) == "Use new instead of old  name"
+    assert not bob.bank.render(bob.scope, "old  name")
+    assert checks.timeline(bob.afs, bob.scope)[0]["author"] == "Alice"
+    bob.bank.set_status(bob.scope, eid, "rejected")
+    bob.sync()
+    assert bob.bank.get(eid)["status"] == "rejected"
+
+
+def test_folded_checks_import_once_and_team_removal_requires_review(team):
+    alice, bob = team
+    eid, _ = share_check(alice)
+    alice.learn("Only board owners can rename a board.")
+    shared.share(alice.bank, alice.scope, alice.root)
+    alice.commit()
+    git(alice.root, "push", "-q")
+    assert shared.fold(alice.root)["kept"] == 2
+    alice.commit()
+    git(alice.root, "push", "-q")
+    git(bob.root, "pull", "-q")
+    assert bob.sync()["imported"] == 2 and bob.sync()["imported"] == 0
+    assert bob.bank.get(eid)["status"] == "active"
+    assert not shared.shareable(bob.bank, bob.scope, bob.root)
+    shared.forget(alice.bank, alice.scope, alice.root, eid)
+    alice.commit()
+    git(alice.root, "push", "-q")
+    git(bob.root, "pull", "-q")
+    assert bob.sync()["removed"] == 1
+    assert bob.bank.get(eid)["status"] == "deleted"
+
+
+def test_invalid_check_and_private_literals_do_not_travel(team):
+    alice, _ = team
+    _, result = share_check(alice, target='token="abcd1234secret"')
+    assert result["refused"] and not result["paths"]
+    for data in ({"kind": "shell", "command": "echo hello"}, {"kind": "literal"},
+                 {"kind": "setting", "path": "../config.json", "key": "low", "expected": True}):
+        shared._write(alice.root, dict(op_id=shared.new_ulid(), entry_id=shared.new_ulid(),
+                                      operation="ADD", layer="record", kind="check", text=json.dumps(data)))
+    assert not shared.ops(alice.root)
+
+
+def test_repository_team_respects_project_subfolders_and_check_types(team):
+    from kaos.harness import checks
+    alice, bob = team
+    for person in (alice, bob):
+        (person.root / "web").mkdir()
+        person.scope = str((person.root / "web").resolve())
+    for rule in (dict(kind="call", target="time.sleep", directory="."),
+                 dict(kind="setting", path="app.json", key="offline", expected=True)):
+        alice.learn(json.dumps(rule), kind="check")
+    assert len(shared.share(alice.bank, alice.scope, alice.root)["shared"]) == 2
+    alice.commit()
+    git(alice.root, "push", "-q")
+    git(bob.root, "pull", "-q")
+    assert not shared.sync(bob.bank, str(bob.root), bob.root)["imported"]
+    assert bob.sync()["imported"] == 2
+    assert {r.kind for r, _ in checks.entries(bob.bank, bob.scope)} == {"call", "setting"}

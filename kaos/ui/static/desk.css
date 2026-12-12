@@ -126,3 +126,4 @@ select.pill { appearance: auto; min-width: 0; padding-inline: 5px; }
 .proof { display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 4px;font:11px var(--mono) }
 .proof span { border-radius:6px;padding:5px 7px;color:#94ebbe;background:#142c25 }
 .proof span:first-child { color:#ffacb0;background:#381f29 }
+.check-pass { color:#94ebbe }

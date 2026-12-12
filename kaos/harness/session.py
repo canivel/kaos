@@ -1030,12 +1030,19 @@ class Session:
             if note and note not in self._team_notes:
                 self._team_notes.append(note)
 
-    def _join_team(self) -> None:
+    async def _join_team(self) -> None:
         """A project with a team file: import its memory and link up. Never
         stops a conversation from starting."""
         try:
             from kaos.harness import inflight, shared
-            self.team = shared.load(shared.home(self.workspace.root))
+            mem = shared.home(self.workspace.root)
+            if shared.in_space(mem):
+                from kaos.harness import teamspace
+                sp = teamspace.space_of(mem)
+                if sp is not None:
+                    # Refresh before the first edit. Offline sessions use the cached clone.
+                    await asyncio.to_thread(teamspace.pull, sp, timeout=4)
+            self.team = shared.load(mem)
             if self.team is None:
                 return
             self.team_link = inflight.Link(
@@ -1161,7 +1168,7 @@ class Session:
                 self.preface, self.applied_entries = build_preface(self.bank, self.scope)
 
         if self.remote:
-            self._join_team()
+            await self._join_team()
         await self.backend.start(self)
         if self.backend.resume_token():
             self.afs.set_state(self.agent_id, "backend_session", self.backend.resume_token())

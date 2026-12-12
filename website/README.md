@@ -18,6 +18,9 @@ From the linked `website/` folder, use `npx vercel` for a preview or
 - The shared header and footer are in each HTML file. The complete logo is
   `assets/kaos-wordmark.svg`. The K mark is in
   `assets/kaos.svg` and `favicon.svg`. The social preview is `assets/social.jpg`.
+- The memory illustration uses `assets/project-memory.webp`. Its animated path
+  in `index.html` follows the connections in the image. Check the expanded
+  section with the keyboard and reduced motion enabled.
 - `weave.js` draws the homepage trefoil with WebGL 2. Check drag, pause,
   reduced motion, the static fallback (`assets/weave.jpg`) and mobile scrolling.
 - `site.js` handles navigation, the recording chapters, the interactive gateway replay and

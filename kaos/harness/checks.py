@@ -338,6 +338,11 @@ def timeline(afs, scope):
         for hit in report.get("recurrences", []):
             found[hit["entry_id"]].append(dict(file=hit["path"], line=hit["line"],
                                                fixed=hit["fixed"], at=at))
-    return [dict(describe(rule, item), recent=found[item["entry_id"]][:3])
+    def author(item):
+        row = afs.conn.execute("SELECT payload FROM memory_bank_ops WHERE op_id = ?",
+                               (item["created_op"],)).fetchone()
+        return json.loads(row[0]).get("team", {}).get("author") if row else None
+
+    return [dict(describe(rule, item), author=author(item), recent=found[item["entry_id"]][:3])
             for rule, item in entries(MemoryBank(afs._get_conn), scope,
                                       ("active", "pending", "rejected"))]

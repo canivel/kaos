@@ -390,7 +390,8 @@ What happens by itself in a team project:
 
 | What | How |
 | --- | --- |
-| What KAOS learns is shared | at the end of a conversation each new lesson or fact becomes one small file in `.kaos/team/memory/`. It travels with your next commit and reaches the others when the branch is merged, so the pull request is the team's review |
+| What KAOS learns is shared | Automatic sharing writes a file for each new active check, lesson or fact. Private team spaces push these files automatically. Repository teams commit them in `.kaos/team/memory/` and review them in the pull request. |
+| [Teammates’ checks](project-checks.md#sharing-a-regression-test-with-a-teammate) run on your edits | KAOS imports matching default-branch definitions at conversation start. Review mode requires your approval. Commit any generated tests with the code and use the same project test command. |
 | Teammates' lessons reach you | imported at the start of a conversation. A file on the default branch is in use; one that exists only on someone's unmerged branch waits as pending |
 | Work stays off the default branch | the first change in a conversation moves it to a branch named after you and the task (`maria/fix-login-timeout`). Pushing the default branch is denied by the team file |
 | You hear about overlap before it hurts | before the agent first changes a file, it is told if a teammate's pushed branch, or a conversation of theirs that is running now, changes the same file |

@@ -310,8 +310,11 @@ def _share_with_team(session: "Session", mode: str) -> None:
         else:
             res = shared.share(session.bank, session.scope, root, session_id=session.agent_id)
             shared.record_evidence(session.bank, session.scope, root)
-            text = (f"Shared {len(res['shared'])} learned here with the team. It reaches "
-                    f"everyone when your branch is merged (/pr).") if res["shared"] else ""
+            text = ""
+            if res["shared"]:
+                delivery = ("Syncing to the team space." if shared.in_space(root) else
+                            "Commit the files in .kaos/team/memory with your changes.")
+                text = f"Shared {len(res['shared'])} learned here with the team. {delivery}"
             if res["refused"]:
                 text += (" " if text else "") + (
                     f"{len(res['refused'])} kept private: "
@@ -383,9 +386,12 @@ def activity(afs, scope: str, limit: int = 40) -> list[dict]:
         else:
             what = {"active": "accepted", "rejected": "retired"}.get(p.get("status"),
                                                                      p.get("status") or "changed")
+        by = "kaos" if r[2] == AUTOPILOT else ("agent" if r[2] else "you")
+        if r[1] == "ADD" and r[8] == "check" and p.get("team"):
+            what, by = "imported", "kaos"
         out.append({
             "op_id": r[0], "what": what, "automatic": r[2] == AUTOPILOT,
-            "by": "kaos" if r[2] == AUTOPILOT else ("agent" if r[2] else "you"),
+            "by": by,
             "entry_id": r[3] or p.get("entry_id"), "reason": p.get("reason") or "",
             "at": r[6], "text": r[7] or p.get("text") or "", "kind": r[8], "layer": r[9],
             "status": r[10], "uses": r[11] or 0, "wins": r[12] or 0,

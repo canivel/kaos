@@ -667,3 +667,33 @@ def test_review_project_checks(client, desk, repo):
         assert client.post("/api/desk/learning/entry",
                            json={"entry_id": entry["entry_id"], "status": status}).is_success
         assert bool(client.post(path, json={}).json()["problems"]) == (status == "active")
+
+
+def test_team_check_shows_author_and_waits_for_desktop_approval(client, desk, repo):
+    from kaos._ids import new_ulid
+    from kaos.harness import shared
+
+    client.post("/api/desk/prefs", json={"agent": "fake", "learning": "review"})
+    subprocess.run(["git", "-C", str(repo), "branch", "-M", "main"], check=True)
+    shared.init(repo)
+    eid = new_ulid()
+    shared._write(repo, dict(op_id=new_ulid(), entry_id=eid, author="Mia", layer="record",
+                             operation="ADD", kind="check", subject="a.txt", text=json.dumps(
+                                 dict(kind="literal", directory=".", suffix=".txt",
+                                      target="old", replacement="new"))))
+    subprocess.run(["git", "-C", str(repo), "add", ".kaos/team"], check=True)
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=Mia", "-c", "user.email=m@m",
+                    "commit", "-qm", "Share the check"], check=True)
+    q = {"cwd": str(repo)}
+    team = client.get("/api/desk/team", params=q).json()
+    assert team["summary"]["checks"] == 1
+    card = team["entries"][0]
+    assert card["text"] == "Use new instead of old"
+    assert card["status"] == "pending" and card["author"] == "Mia"
+    learning = client.get("/api/desk/learning", params=q).json()
+    assert learning["checks"][0]["author"] == "Mia"
+    assert learning["feed"][0]["what"] == "imported"
+    for status in ("active", "rejected"):
+        assert client.post("/api/desk/learning/entry",
+                           json={"entry_id": eid, "status": status}).is_success
+        assert client.get("/api/desk/team", params=q).json()["entries"][0]["status"] == status
