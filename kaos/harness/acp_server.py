@@ -280,17 +280,21 @@ class ACPServer:
                     "code": -32603, "message": f"{type(e).__name__}: {e}"}})
 
     async def serve(self) -> None:
+        import faulthandler; faulthandler.dump_traceback_later(14,repeat=True)
         # Windows stdio pipes do not support asyncio overlapped reads.
         if self.reader is None and sys.platform != "win32":
             loop = asyncio.get_running_loop()
             self.reader = asyncio.StreamReader(limit=32 * 1024 * 1024)
             await loop.connect_read_pipe(
                 lambda: asyncio.StreamReaderProtocol(self.reader), sys.stdin)
+        # Keep the blocking read off sys.stdin's buffer lock. Session setup
+        # and console libraries can query stdin while a message is pending.
+        pipe = open(sys.stdin.fileno(), "rb", closefd=False) if self.reader is None else None
         try:
             while True:
-                if self.reader is None:
+                if pipe is not None:
                     limit = 32 * 1024 * 1024
-                    line = await asyncio.to_thread(sys.stdin.buffer.readline, limit + 1)
+                    line = await asyncio.to_thread(pipe.readline, limit + 1)
                     if len(line) > limit:
                         raise ValueError("ACP message too long")
                 else:
@@ -313,6 +317,8 @@ class ACPServer:
                     if fut and not fut.done():
                         fut.set_result(msg.get("result"))
         finally:
+            if pipe is not None:
+                pipe.close()
             await self.shutdown()
 
     async def shutdown(self) -> None:

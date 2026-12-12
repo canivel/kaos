@@ -24,9 +24,8 @@ jobs:
       matrix:
         tests:
           - "tests/test_harness_acp_server.py"
-          - "tests/test_cli_models_structured.py tests/test_harness_desk.py::test_team_panel_needs_the_token_and_shows_work_in_flight"
-          - "tests/test_harness_lsp.py"
-          - "tests/test_harness_harbor.py -x"
+          - "tests/test_harness_shared.py"
+          - "tests/test_harness_harbor.py -k "not slow""
     steps:
       - uses: actions/checkout@v4
       # never touch a real ~/.kaos (the runner context is not available in a

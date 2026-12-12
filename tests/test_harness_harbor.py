@@ -260,7 +260,7 @@ async def test_task_skills_are_named_in_the_instruction(tmp_path):
     sent = [m["content"] for m in router.seen[0] if m.get("role") == "user"][0]
     assert sent.startswith("fix the page")
     assert "web-perf: Measure and fix layout shift." in sent
-    assert str(skills / "perf" / "SKILL.md") in sent
+    assert (skills / "perf" / "SKILL.md").as_posix() in sent
     assert [m["content"] for m in plain.seen[0] if m.get("role") == "user"] == ["fix the page"]
 
 
@@ -373,11 +373,12 @@ async def test_shell_results_say_what_to_do_next(tmp_path, monkeypatch):
     assert "shell call itself failed" in out and "job-0001.log" in out
 
 
+@pytest.mark.skipif(not shutil.which("pkill"), reason="detached process cleanup needs POSIX pkill")
 async def test_a_slow_command_keeps_running_and_hands_back_control(tmp_path, monkeypatch):
     """A command that outlives its wait is not killed: the model gets what it
     wrote so far, the log to follow, and can pick up the result later."""
     from kaos.harness import harbor_agent as H
-    monkeypatch.setattr(H, "OUTPUT_DIR", str(tmp_path / "jobs"))
+    monkeypatch.setattr(H, "OUTPUT_DIR", (tmp_path / "jobs").as_posix())
     t = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path))
     t0 = time.time()
     out = await t.bash("echo started; sleep 3; echo finished > done.txt; echo end; exit 7",
@@ -551,7 +552,7 @@ async def test_the_free_profile_describes_the_runtime_and_decides_nothing(tmp_pa
     waits as long as the model asked, and every result ends in a line of
     figures with no advice. Off unless asked for."""
     from kaos.harness import harbor_agent as H
-    monkeypatch.setattr(H, "OUTPUT_DIR", str(tmp_path / "jobs"))
+    monkeypatch.setattr(H, "OUTPUT_DIR", (tmp_path / "jobs").as_posix())
     task = tmp_path / "task"
     (task / "environment").mkdir(parents=True)
     (task / "task.toml").write_text("[agent]\ntimeout_sec = 1800.0\n")
@@ -595,7 +596,7 @@ async def test_the_free_profile_waits_as_long_as_the_model_asks(tmp_path, monkey
     quarter of the time left, after which the model has to poll. The free
     profile honours the model's own timeout up to the task's limit."""
     from kaos.harness import harbor_agent as H
-    monkeypatch.setattr(H, "OUTPUT_DIR", str(tmp_path / "jobs"))
+    monkeypatch.setattr(H, "OUTPUT_DIR", (tmp_path / "jobs").as_posix())
     waits = []
     real = H.EnvironmentTools._job_script
 
