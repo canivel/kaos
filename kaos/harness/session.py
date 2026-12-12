@@ -1196,19 +1196,25 @@ class Session:
         changed = self.workspace.changed_files(snapshot)
         if not any(path.endswith(".py") for path in changed):
             return stop, changed
-        self.outcome = None  # a previous test run no longer describes the edits
+        if self.outcome:
+            self.outcome = None  # a previous test run no longer describes the edits
+            self.afs.conn.execute("UPDATE harness_sessions SET outcome=NULL, outcome_source=NULL "
+                                  "WHERE session_id=?", (self.agent_id,))
+            self.afs.conn.commit()
         learned = checks.learn(self, snapshot, changed, text, self.check_mode)
         if learned:
-            self.checked_correction = True
-            self.afs.set_state(self.agent_id, "checked_correction", True)
             self._check_event(learned=learned)
         report = checks.scan(self, changed)
+        if learned or report["hits"]:
+            self.checked_correction = True
+            self.afs.set_state(self.agent_id, "checked_correction", True)
         if not report["checked"] and not report["problems"]:
             return stop, changed
-        repair = bool(report["problems"] and self.permissions.mode in ("ask", "auto")
+        repair = bool(report["hits"] and getattr(self.permissions, "mode", "") in ("ask", "auto")
                       and not self._budget_gate())
         self._check_event(**report, repair=repair)
         if repair:
+            original = report["hits"]
             # One bounded continuation, in the same turn, permission mode and
             # ledger. File names are untrusted data. Never run a learned command.
             issues = json.dumps(report["problems"][:8], ensure_ascii=True).replace("@", r"\u0040")
@@ -1219,7 +1225,10 @@ class Session:
                 "Do not change tests or checks. " + issues)
             changed = self.workspace.changed_files(snapshot)
             report = checks.scan(self, changed)
-            self._check_event(**report, retried=True)
+            recurrences = [
+                dict(hit, fixed=not report["problems"] and hit["path"] in changed
+                     and (self.workspace.root / hit["path"]).is_file()) for hit in original]
+            self._check_event(**report, retried=True, recurrences=recurrences)
         if report["problems"]:
             self.set_outcome("fail", "project_check")
             self._turn_text.append("\nProject checks failed:\n" + "\n".join(report["problems"]))

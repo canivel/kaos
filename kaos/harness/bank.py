@@ -93,7 +93,7 @@ class MemoryBank:
             if not target:
                 return f"{operation} requires a target entry"
             row = self.conn.execute(
-                "SELECT layer, status, scope FROM memory_bank WHERE entry_id = ?",
+                "SELECT layer, status, scope, kind FROM memory_bank WHERE entry_id = ?",
                 (target,)).fetchone()
             if row is None:
                 return f"target entry {target} does not exist"
@@ -103,6 +103,8 @@ class MemoryBank:
                     and not op.get("allow_record_delete"):
                 # MemRSI: "Never destroy meaningful historical evidence."
                 return "records are evidence and cannot be deleted; UPDATE the state instead"
+            if operation == "UPDATE" and row[3] == "check":
+                return "disable a project check and learn a new one instead"
             if operation == "UPDATE" and row[0] == "history":
                 return "history is append-only; ADD a new event instead"
             if operation == "UPDATE" and row[1] in ("superseded", "deleted", "rejected"):
@@ -124,6 +126,14 @@ class MemoryBank:
                 return f"invalid kind {op.get('kind')!r}"
             if op.get("status", "active") not in ("pending", "active"):
                 return "a new entry must be pending or active"
+            if op.get("kind") == "check":
+                from kaos.harness.checks import Rule
+                if op["layer"] != "record":
+                    return "project checks belong in the record layer"
+                try:
+                    Rule(**json.loads(text))
+                except (TypeError, ValueError):
+                    return "invalid Python project check"
             if not trusted:
                 # duplicates add tokens, not knowledge; and what a person or the
                 # evidence turned down is not learned again under the same words

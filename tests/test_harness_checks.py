@@ -173,3 +173,10 @@ async def test_bad_input_cannot_pass_and_deleted_file_is_skipped(project):
     (s.workspace.root / path).unlink()
     assert not checks.scan(s, [path])["problems"]
     await s.close()
+
+
+def test_not_from_sample_code_or_invalid_rule(project):
+    from kaos.harness.bank import MemoryBank
+    assert not list(checks.candidates("Show an example. ```Never import os```"))
+    bank = MemoryBank(project[0]._get_conn)
+    assert not bank.add("x", "record", '{"kind":"shell"}', kind="check").accepted

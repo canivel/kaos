@@ -683,8 +683,7 @@ class Desk:
                 "lessons": bank.lessons(scope),
                 "facts": bank.entries(scope, layer="state", kind="fact"),
                 "procedures": _procedures(self.afs, scope),
-                "checks": [checks.describe(rule, entry) for rule, entry in
-                           checks.entries(bank, scope, ("active", "pending", "rejected"))],
+                "checks": checks.timeline(self.afs, scope),
                 "pending": [e for e in bank.entries(scope, status="pending")
                             if e["kind"] != "check"],
                 "summary": curve["summary"],
@@ -970,6 +969,15 @@ async def api_action(request: Request) -> JSONResponse:
                 raise ValueError("the agent is still working")
             conv.emit("note", {"text": "last turn undone" if conv.session.undo()
                                else "nothing to undo"})
+        elif action == "checks":
+            from kaos.harness.checks import scan
+            s = conv.session
+            if conv.busy or not s.learning or s.check_mode == "off":
+                raise ValueError("Finish the turn and enable learning first.")
+            changed = s.workspace.changed_files(s.start_snapshot)
+            report = scan(s, changed)
+            conv.emit("project_check", report)
+            return JSONResponse(report)
         elif action == "verify":
             return JSONResponse(await d.verify(conv, body.get("command")))
         elif action == "scoring":

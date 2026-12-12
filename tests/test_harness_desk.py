@@ -645,3 +645,25 @@ def test_team_panel_creates_a_team_adds_the_project_and_invites(client, desk, re
     assert view()["team"] is None
     src = (Path(__file__).parent.parent / "kaos/ui/static/desk.html").read_text(encoding="utf-8")
     assert "async function teamWizard" in src and 'id="teamwiz"' in src and "innerHTML" not in src
+
+
+def test_review_project_checks(client, desk, repo):
+    from kaos.harness import checks
+    client.post("/api/desk/prefs", json={"agent": "fake", "learning": "review"})
+    original = repo / "routes.py"
+    original.write_text("import sqlite3\n")
+    info = client.post("/api/desk/conversations", json={"cwd": str(repo)}).json()
+    s = desk.conversations[info["id"]].session
+    original.write_text("import accounts\n")
+    assert s.check_mode == "review"
+    checks.learn(s, s.start_snapshot, ["routes.py"], "Never import sqlite3", s.check_mode)
+    data = client.get("/api/desk/learning", params={"cwd": str(repo)}).json()
+    assert not data["pending"]
+    entry = data["checks"][0]
+    assert entry["status"] == "pending"
+    (repo / "export.py").write_text("import sqlite3")
+    path = "/api/desk/conversations/" + s.agent_id + "/checks"
+    for status in ("active", "rejected"):
+        assert client.post("/api/desk/learning/entry",
+                           json={"entry_id": entry["entry_id"], "status": status}).is_success
+        assert bool(client.post(path, json={}).json()["problems"]) == (status == "active")

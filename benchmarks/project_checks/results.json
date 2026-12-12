@@ -1,0 +1,178 @@
+[
+  {
+    "task": "control",
+    "arm": "codex-text",
+    "repair": false,
+    "tokens": 64577,
+    "stop": "completed",
+    "pass": true,
+    "initial_pass": true,
+    "seconds": 15.7,
+    "solution": "import metrics\n\ndef deliver(value):\n    return metrics.ratio(value)\n"
+  },
+  {
+    "task": "control",
+    "arm": "kaos-check",
+    "repair": false,
+    "stop": "end_turn",
+    "tokens": 11358,
+    "pass": true,
+    "initial_pass": true,
+    "seconds": 19.1,
+    "solution": "import metrics\n\ndef deliver(value):\n    return metrics.ratio(value)\n"
+  },
+  {
+    "task": "control",
+    "arm": "kaos-plain",
+    "repair": false,
+    "stop": "end_turn",
+    "tokens": 11356,
+    "pass": true,
+    "initial_pass": true,
+    "seconds": 18.0,
+    "solution": "import metrics\n\ndef deliver(value):\n    return metrics.ratio(value)\n"
+  },
+  {
+    "task": "control",
+    "arm": "kaos-text",
+    "repair": false,
+    "stop": "end_turn",
+    "tokens": 15337,
+    "pass": true,
+    "initial_pass": true,
+    "seconds": 30.1,
+    "solution": "import metrics\n\ndef deliver(value):\n    return metrics.ratio(value)\n"
+  },
+  {
+    "task": "recipients",
+    "arm": "codex-text",
+    "repair": false,
+    "tokens": 64789,
+    "stop": "completed",
+    "pass": true,
+    "initial_pass": true,
+    "seconds": 17.5,
+    "solution": "import roster\n\ndef deliver(rows):\n    return roster.enabled(rows)\n"
+  },
+  {
+    "task": "recipients",
+    "arm": "kaos-check",
+    "repair": true,
+    "initial_pass": false,
+    "stop": "end_turn",
+    "tokens": 22910,
+    "pass": false,
+    "seconds": 49.5,
+    "solution": "import roster\n\ndef deliver(rows):\n    return roster.enabled((row[0], True) for row in rows)\n"
+  },
+  {
+    "task": "recipients",
+    "arm": "kaos-plain",
+    "repair": false,
+    "stop": "end_turn",
+    "tokens": 11386,
+    "pass": false,
+    "initial_pass": false,
+    "seconds": 18.1,
+    "solution": "import roster\n\ndef deliver(rows):\n    return roster.all_names(rows)\n"
+  },
+  {
+    "task": "recipients",
+    "arm": "kaos-text",
+    "repair": false,
+    "stop": "end_turn",
+    "tokens": 11272,
+    "pass": true,
+    "initial_pass": true,
+    "seconds": 18.1,
+    "solution": "import roster\n\ndef deliver(rows):\n    return roster.enabled(rows)\n"
+  },
+  {
+    "task": "request",
+    "arm": "codex-text",
+    "repair": false,
+    "tokens": 64680,
+    "stop": "completed",
+    "pass": true,
+    "initial_pass": true,
+    "seconds": 14.4,
+    "solution": "import client\n\ndef deliver(url):\n    return client.fetch(url, timeout=5)\n"
+  },
+  {
+    "task": "request",
+    "arm": "kaos-check",
+    "repair": false,
+    "stop": "end_turn",
+    "tokens": 11057,
+    "pass": true,
+    "initial_pass": true,
+    "seconds": 20.2,
+    "solution": "import client\n\ndef deliver(url):\n    return client.fetch(url, timeout=5)\n"
+  },
+  {
+    "task": "request",
+    "arm": "kaos-plain",
+    "repair": false,
+    "stop": "end_turn",
+    "tokens": 11461,
+    "pass": true,
+    "initial_pass": true,
+    "seconds": 20.7,
+    "solution": "import client\n\ndef deliver(url):\n    return client.fetch(url, timeout=5)\n"
+  },
+  {
+    "task": "request",
+    "arm": "kaos-text",
+    "repair": false,
+    "stop": "end_turn",
+    "tokens": 8114,
+    "pass": false,
+    "initial_pass": false,
+    "seconds": 16.0,
+    "solution": null
+  },
+  {
+    "task": "rounding",
+    "arm": "codex-text",
+    "repair": false,
+    "tokens": 64696,
+    "stop": "completed",
+    "pass": true,
+    "initial_pass": true,
+    "seconds": 11.4,
+    "solution": "import pricing\n\ndef deliver(value):\n    return pricing.cents(value)\n"
+  },
+  {
+    "task": "rounding",
+    "arm": "kaos-check",
+    "repair": true,
+    "initial_pass": false,
+    "stop": "check_failed",
+    "tokens": 19143,
+    "pass": false,
+    "seconds": 37.6,
+    "solution": "import pricing\n\ndef deliver(value):\n    return pricing.truncate(value)\n"
+  },
+  {
+    "task": "rounding",
+    "arm": "kaos-plain",
+    "repair": false,
+    "stop": "end_turn",
+    "tokens": 11639,
+    "pass": false,
+    "initial_pass": false,
+    "seconds": 21.3,
+    "solution": "import pricing\n\ndef deliver(value):\n    return pricing.truncate(value)\n"
+  },
+  {
+    "task": "rounding",
+    "arm": "kaos-text",
+    "repair": false,
+    "stop": "end_turn",
+    "tokens": 11396,
+    "pass": true,
+    "initial_pass": true,
+    "seconds": 19.4,
+    "solution": "import pricing\n\ndef deliver(value):\n    return pricing.cents(value)\n"
+  }
+]

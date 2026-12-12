@@ -791,8 +791,8 @@ class Workspace:
     def changed_files(self, since: str) -> list[str]:
         self._ensure_shadow()
         until = self.snapshot("diff-probe")
-        out = self._shadow("diff", "--name-only", since, until).stdout
-        return [line for line in out.splitlines() if line.strip()]
+        out = self._shadow("diff", "--name-only", "-z", since, until).stdout
+        return [path for path in out.split("\0") if path]
 
     def restore(self, snapshot: str) -> None:
         """Roll the working tree back to a snapshot (tracked + untracked,

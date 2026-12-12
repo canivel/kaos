@@ -813,7 +813,7 @@ function handle(ev) {
       if (d.problems) {
         const bad = d.problems.length;
         add(el('div', { class: 'cardx check-result ' + (bad ? 'fail' : 'pass') },
-          el('h4', { text: bad ? 'Project check failed' : d.checked ? (d.retried ? 'Fix passed the project checks' : 'Project checks passed') : 'No matching changes left' }),
+          el('h4', { text: bad ? 'Project check failed' : d.checked ? (d.retried ? 'Fix passed the project checks' : 'Project checks passed') : 'No matching Python changes' }),
           ...d.problems.slice(0, 8).map(text => el('div', { class: 'check-path', text })),
           d.repair ? el('div', { text: 'KAOS sent the failure to the agent for one repair.' }) : null));
       }
@@ -1479,8 +1479,10 @@ async function drawPane() {
       checks.push(el('div', { class: 'lesson rule' },
         el('div', { class: 'who', text: pending ? 'Review required' : active ? 'Active · Python' : 'Disabled' }),
         el('b', { text: c.title }),
+        el('div', { class: 'check-path', text: 'Learned in ' + c.file }),
         el('div', { class: 'check-path', text: (c.directory === '.' ? '' : c.directory + '/') + '**/*.py' }),
         el('div', { class: 'proof' }, el('span', { text: 'Before · Failed' }), '→', el('span', { text: 'After · Passed' })),
+        ...(c.recent || []).map(hit => el('div', { class: 'check-path', text: (hit.fixed ? 'Repaired · ' : 'Review · ') + hit.file + ':' + hit.line })),
         el('div', { class: 'meta' },
           !active ? el('button', { class: 'btn primary', text: 'Enable', onclick: () => setStatus(c.entry_id, 'active') }) : null,
           active || pending ? el('button', { class: 'btn', text: active ? 'Disable' : 'Reject', onclick: () => setStatus(c.entry_id, 'rejected') }) : null)));
@@ -1488,6 +1490,12 @@ async function drawPane() {
     checks.push(el('div', { class: 'empty', text: L.mode === 'off' ? 'Checks are off for new conversations.' :
       L.checks.length ? 'KAOS checks edited files locally. The agent sees the rule only if a check fails.' :
       'Try “Use accounts.active_names instead of db.execute.” KAOS checks the Python code before and after the edit.' }));
+    if (cur.info.live && cur.info.learning && L.checks.some(c => c.status === 'active')) {
+      checks.push(el('button', { class: 'btn primary', text: 'Check session changes', onclick: async () => {
+        try { await api('conversations/' + id + '/checks', {}); }
+        catch (e) { add(el('div', { class: 'note err', text: e.message })); }
+      } }));
+    }
     kids.unshift(...checks);
     if (L.pending.length) {
       kids.push(el('h3', { text: 'Waiting for review · ' + L.pending.length }));

@@ -13,6 +13,8 @@ from pathlib import PurePosixPath
 import re
 import subprocess
 
+from kaos.harness.bank import MemoryBank
+
 MAX_BYTES = 512_000
 _NAME = r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*"
 _BAN = re.compile(
@@ -34,6 +36,19 @@ class Rule:
     target: str
     keyword: str = ""
     replacement: str = ""
+
+    def __post_init__(self):
+        if (self.kind not in ("import", "call", "keyword")
+                or not isinstance(self.directory, str)
+                or not self.directory or PurePosixPath(self.directory).is_absolute()
+                or ".." in PurePosixPath(self.directory).parts
+                or not all(isinstance(v, str) for v in (self.target, self.keyword, self.replacement))
+                or not re.fullmatch(_NAME, self.target)
+                or bool(self.keyword) != (self.kind == "keyword")
+                or (self.keyword and not self.keyword.isidentifier())
+                or (self.replacement and (self.kind != "call"
+                    or not re.fullmatch(_NAME, self.replacement)))):
+            raise ValueError("invalid Python project check")
 
     @property
     def title(self):
@@ -90,7 +105,8 @@ class Rule:
 
 def candidates(text):
     """Accept explicit prohibitions and required named arguments only."""
-    clean = text.replace("’", "'").replace("`", "")
+    clean = re.sub(r"```.*?(?:```|$)", " ", text, flags=re.S)
+    clean = clean.replace("’", "'").replace("`", "")
     for match in _REPLACE.finditer(clean):
         yield "call", match[1], "", match[2]
     for match in _PREFER.finditer(clean):
@@ -156,7 +172,10 @@ def learn(session, snapshot, changed, text, mode):
         if old is None or new is None:
             continue
         for pattern in patterns:
-            rule = Rule(str(PurePosixPath(path).parent), *pattern)
+            try:
+                rule = Rule(str(PurePosixPath(path).parent), *pattern)
+            except ValueError:
+                continue
             if rule in known or not list(rule.violations(old)) or list(rule.violations(new)):
                 continue
             if rule.replacement:
@@ -180,13 +199,14 @@ def learn(session, snapshot, changed, text, mode):
 
 def scan(session, paths):
     """Check touched Python files, including new files. A deletion has no imports."""
-    rules = [r for r, _ in entries(session.bank, session.scope)]
+    rules = list(entries(session.bank, session.scope))
+    hits = []
     checked = 0
     problems = []
     for path in sorted(set(paths)):
         if not path.endswith(".py"):
             continue
-        applicable = [r for r in rules if r.applies(path)]
+        applicable = [(r, e) for r, e in rules if r.applies(path)]
         if not applicable:
             continue
         try:
@@ -197,8 +217,27 @@ def scan(session, paths):
         if tree is None:
             continue
         checked += len(applicable)
-        for rule in applicable:
+        for rule, entry in applicable:
             lines = sorted(set(rule.violations(tree)))
             if lines:
+                hits.append(dict(entry_id=entry["entry_id"], path=path, line=lines[0]))
                 problems.append(f"{path}:{lines[0]}  {rule.title}")
-    return {"checked": checked, "problems": problems}
+    return {"checked": checked, "problems": problems, "hits": hits}
+
+
+def timeline(afs, scope):
+    """Recent observed recurrences for the Learning panel, by rule id."""
+    import collections
+
+    found = collections.defaultdict(list)
+    for payload, at in afs.conn.execute(
+            "SELECT e.payload,e.timestamp FROM events e JOIN harness_sessions s "
+            "ON e.agent_id=s.session_id WHERE s.scope=? AND e.event_type='project_check' "
+            "ORDER BY e.event_id DESC LIMIT 200", (scope,)):
+        report = json.loads(payload)
+        for hit in report.get("recurrences", []):
+            found[hit["entry_id"]].append(dict(file=hit["path"], line=hit["line"],
+                                               fixed=hit["fixed"], at=at))
+    return [dict(describe(rule, item), recent=found[item["entry_id"]][:3])
+            for rule, item in entries(MemoryBank(afs._get_conn), scope,
+                                      ("active", "pending", "rejected"))]
