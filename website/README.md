@@ -31,4 +31,4 @@ From the linked `website/` folder, use `npx vercel` for a preview or
 
 ## Desktop recording
 
-The [weekly release notes](../examples/changelog/README.md) recording shows KAOS Desktop with GPT-6.1 Terra. Both cuts are 88 seconds. Keep the landscape and portrait MP4s, posters, weekly.vtt, cue times and transcript aligned. The four interactive versions use the same final input. The earlier recordings remain at assets/digest.mp4 and assets/session.mp4.
+The [two-app recording](../examples/two-apps/README.md) shows KAOS Desktop with GPT-6.1 Terra. Both cuts are 64 seconds. Keep the landscape and portrait MP4s, posters, two-apps.vtt, chapter times and transcript aligned. The editable example scans the recorded HTML as text. The same-origin JSON file contains the before and after invoice files in order. The browser does not execute the drafts. The earlier videos remain at assets/weekly.mp4, assets/digest.mp4 and assets/session.mp4.

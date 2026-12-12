@@ -1,0 +1,46 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.000
+The reading list tries to load Google Fonts.
+
+00:00:04.000 --> 00:00:08.000
+I asked for a reading list with three books, an add button and delete confirmation.
+
+00:00:08.000 --> 00:00:12.000
+An offline browser test catches the blocked stylesheet request.
+
+00:00:12.000 --> 00:00:18.000
+I ask for system fonts and tell the agent to exclude fonts.googleapis.com and fonts.gstatic.com.
+
+00:00:18.000 --> 00:00:22.000
+KAOS sees both domains in the original HTML. The edit removed them.
+
+00:00:22.000 --> 00:00:26.000
+Learning shows two active exact text checks for HTML files.
+
+00:00:26.000 --> 00:00:30.000
+Library and Invoices share a KAOS project called Studio.
+
+00:00:30.000 --> 00:00:36.000
+I ask for an invoice tracker in a fresh conversation. I don't repeat the font rule.
+
+00:00:36.000 --> 00:00:40.000
+The first draft tries to fetch Google Fonts again.
+
+00:00:40.000 --> 00:00:44.000
+KAOS flags lines 7 and 8 and automatically requests a repair.
+
+00:00:44.000 --> 00:00:49.000
+The agent edits the HTML in the same turn.
+
+00:00:49.000 --> 00:00:53.000
+The diff shows three removed links and a system font stack.
+
+00:00:53.000 --> 00:00:57.000
+KAOS checks the repaired file. Both checks pass.
+
+00:00:57.000 --> 00:01:01.000
+I mark an invoice paid offline. The paid total rises to $5,600.
+
+00:01:01.000 --> 00:01:04.000
+The repaired app makes zero external requests in our browser test.

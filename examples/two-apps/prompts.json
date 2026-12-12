@@ -1,0 +1,5 @@
+[
+  "Build a reading list app. Let me add books and ask before deleting one. Use a single index.html with three sample books.",
+  "Edit index.html to use system fonts. Never use `fonts.googleapis.com` or external fonts in our apps. Never use `fonts.gstatic.com` either.",
+  "Build an invoice tracker with three sample invoices and a Mark paid button. Use a single index.html with polished typography."
+]

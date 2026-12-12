@@ -44,8 +44,8 @@ if (video) {
   const chapters = [...document.querySelectorAll('.chapters button')];
   function selectFormat() {
     if (!video.currentSrc) return;
-    const portrait = video.currentSrc.endsWith('weekly-mobile.mp4');
-    video.poster = portrait ? 'assets/weekly-mobile.jpg' : 'assets/weekly.jpg';
+    const portrait = video.currentSrc.endsWith('two-apps-mobile.mp4');
+    video.poster = portrait ? 'assets/two-apps-mobile.jpg' : 'assets/two-apps.jpg';
     video.width = portrait ? 1080 : 1920;
     video.height = portrait ? 1350 : 1080;
     document.querySelector('#recording-details a[download]').href = video.currentSrc;
@@ -169,7 +169,7 @@ if (video) {
   const captions = video.querySelector('track').track;
   const speeds = [1, 1.25, 1.5, 2, 0.75];
   function move(amount) {
-    video.currentTime = Math.max(0, Math.min(video.duration || 88, video.currentTime + amount));
+    video.currentTime = Math.max(0, Math.min(video.duration || 64, video.currentTime + amount));
   }
   bar.querySelectorAll('[data-move]').forEach(button => {
     button.addEventListener('click', () => {
@@ -198,47 +198,52 @@ if (video) {
 
 const replay = document.querySelector('.replay-demo');
 if (replay) {
-  // The same five inputs and four implementations as examples/changelog.
-  const data = [
-    { title: 'Offline maps', status: 'shipped', audience: 'public' },
-    { title: 'Trip planner', status: 'draft', audience: 'public' },
-    { title: 'Staff dashboard', status: 'shipped', audience: 'internal' },
-    { title: 'Faster search', status: 'shipped', audience: 'public' },
-    { title: 'Offline maps', status: 'shipped', audience: 'public' },
-  ];
-  const versions = [
-    items => items.map(item => item.title),
-    items => items.filter(item => item.status !== 'draft').map(item => item.title),
-    items => items.filter(item => item.status !== 'draft' && item.audience !== 'internal').map(item => item.title),
-    items => [...new Set(items.filter(item => item.status !== 'draft' && item.audience !== 'internal')
-                              .map(item => item.title.trim()))],
-  ];
-  const buttons = replay.querySelectorAll('button');
-  function compare(index) {
-    const titles = versions[index](data);
-    let issues = 0;
-    const list = titles.map((title, i) => {
-      const item = data.find(d => d.title === title);
-      const issue = item.status === 'draft' ? 'Draft' : item.audience === 'internal' ? 'Internal'
-        : titles.indexOf(title) < i ? 'Duplicate' : '';
-      const row = document.createElement('li');
-      const tag = document.createElement('span');
-      if (issue) {
-        row.className = 'issue';
-        issues++;
+  const source = replay.querySelector('textarea');
+  const result = replay.querySelector('[role=status]');
+  const choices = replay.querySelectorAll('button');
+  const domains = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+
+  // Literal.violations in kaos/harness/checks.py reports the first matching line.
+  function checkSource() {
+    const lines = source.value.split(/\r\n?|[\n\v\f\x1c-\x1e\x85\u2028\u2029]/);
+    result.replaceChildren(...domains.map(domain => {
+      const n = lines.findIndex(line => line.includes(domain));
+      const row = document.createElement('div');
+      const state = document.createElement(n < 0 ? 'strong' : 'button');
+      row.classList.toggle('failed', n >= 0);
+      state.textContent = n < 0 ? 'Pass' : 'Fail · L' + (n + 1);
+      if (n >= 0) {
+        state.setAttribute('aria-label', state.textContent + ' · Select ' + domain);
+        state.addEventListener('click', () => {
+          const start = source.value.indexOf(domain);
+          source.focus({ preventScroll: true });
+          source.setSelectionRange(start, start + domain.length);
+          source.scrollIntoView({ block: 'nearest' });
+        });
       }
-      tag.textContent = issue || '✓';
-      row.append(title, tag);
+      row.append(domain, state);
       return row;
-    });
-    replay.querySelector('ol').replaceChildren(...list);
-    replay.querySelector('.entry-count').textContent = titles.length + ' updates';
-    replay.querySelector('.result').textContent = issues
-      ? issues + (issues === 1 ? ' entry needs' : ' entries need') + ' attention.'
-      : 'Both updates are public, shipped and unique.';
-    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+    }));
   }
-  buttons.forEach(b => b.addEventListener('click', () => compare(Number(b.dataset.rev))));
-  compare(0);
-  replay.hidden = false;
+
+  fetch('assets/invoice-drafts.json').then(response => {
+    if (!response.ok) throw Error('Cannot load the recorded drafts');
+    return response.json();
+  }).then(drafts => {
+    function load(index) {
+      source.value = drafts[index];
+      // Start just above the first font link, with the surrounding HTML visible.
+      source.scrollTop = index ? 0 : parseFloat(getComputedStyle(source).lineHeight) * 5;
+      source.scrollLeft = 0;
+      choices.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+      checkSource();
+    }
+    choices.forEach((button, index) => button.addEventListener('click', () => load(index)));
+    source.addEventListener('input', () => {
+      choices.forEach(b => b.setAttribute('aria-pressed', 'false'));
+      checkSource();
+    });
+    replay.hidden = false;
+    load(0);
+  }).catch(() => { replay.hidden = true; });
 }

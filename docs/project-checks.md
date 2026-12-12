@@ -2,9 +2,9 @@
 
 # Turn corrections into repeatable checks
 
-[![The JavaScript digest test fails on the original implementation and passes after the edit](../website/assets/digest.png)](https://www.kaosharness.com/#how)
+[![KAOS reports the Google Fonts imports in the second app](images/two-apps.jpg)](https://www.kaosharness.com/#how)
 
-**[Try the JavaScript digest →](../examples/digest/README.md)**　·　[Watch the desktop session](https://www.kaosharness.com/#how)　·　[Compare test coverage](../benchmarks/regression_checks/README.md)
+**[Run the two-app example →](../examples/two-apps/README.md)**　·　[Watch the desktop session](https://www.kaosharness.com/#how)　·　[Compare test coverage](../benchmarks/regression_checks/README.md)
 
 | What you correct | How KAOS checks it | Where it applies |
 | --- | --- | --- |
@@ -13,7 +13,7 @@
 | A deprecated endpoint appears in a file | [Exact text](#exact-text) | Matching extensions in the original directory and its subdirectories |
 | A Python call is missing a keyword | [Syntax check](#python-syntax) | Changed Python files in that directory and its subdirectories |
 
-[Watch KAOS learn three tests across multiple sessions](https://www.kaosharness.com/#how) or [run the recorded project](../examples/changelog/README.md).
+[Watch the earlier release notes example](https://www.kaosharness.com/assets/weekly.mp4) or [run its three behavior tests](../examples/changelog/README.md).
 
 ### Windows regression checks
 
@@ -68,6 +68,8 @@ KAOS looks for the key name in a sentence with “must,” “always,” “neve
 [See the JSON regression and the replay](../benchmarks/regression_checks/README.md#follow-up-on-the-json-miss)
 
 ## Exact text
+
+In the [two-app example](../examples/two-apps/README.md), we grouped a reading list and an invoice tracker under one KAOS project. Removing two Google Fonts domains in the first app taught KAOS two checks. The second app inherited those checks because both folders shared the project and the new file matched `**/*.html`. A separate project did not inherit them. The browser network test in the video was an independent verification.
 
 Use backticks around each exact phrase. The following are separate messages.
 
