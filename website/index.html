@@ -40,7 +40,7 @@
   <section class="hero">
     <div class="wrap">
       <div class="intro">
-        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.2.0"><i></i>KAOS Desktop 3.2.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
+        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.2.1"><i></i>KAOS Desktop 3.2.1 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
         <h1>Turn corrections<br><em>into checks.</em></h1>
         <p>Correct your coding agent once. KAOS can turn that correction into a test and run it on future edits, in any language your test runner supports.</p>
         <div class="cta">
@@ -207,7 +207,7 @@
         </article>
       </div>
       <div class="questions" id="others">
-        <details><summary>Which languages and files can KAOS check?</summary><p>KAOS can use your project’s own test command for any language, including tests for SQL, configuration and data. The test suite must run offline in a clean copy. Desktop 3.2.0 supports automatic validation on macOS and Linux with a working sandbox. The development build also supports Windows AppContainer. For any UTF-8 text file, try “Use <code>`/v2/users`</code> instead of <code>`/v1/users`</code>.” For JSON, YAML and TOML, KAOS can check required numbers and flags. Python also supports checks for imports, calls and required keywords. <a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Read the guide ↗</a></p></details>
+        <details><summary>Which languages and files can KAOS check?</summary><p>KAOS can use your project’s own test command for any language, including tests for SQL, configuration and data. The test suite must run offline in a clean copy. Automatic validation uses sandbox-exec on macOS, bubblewrap on Linux and AppContainer on Windows. Your test runner must be accessible inside the sandbox. For any UTF-8 text file, try “Use <code>`/v2/users`</code> instead of <code>`/v1/users`</code>.” For JSON, YAML and TOML, KAOS can check required numbers and flags. Python also supports checks for imports, calls and required keywords. <a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Read the guide ↗</a></p></details>
         <details><summary>How does KAOS validate a regression test?</summary><p>The agent adds a test to the project. KAOS runs the same test on both versions. The new assertion must fail twice on the original and the suite must pass twice on the edit. You can review the test file and its history in Learning. Each test covers the cases it exercises.</p></details>
         <details><summary>What happens when a check fails?</summary><p>KAOS can request one repair under your current permissions and budget. It checks the result again. You can disable the check in Learning. A generated test stays in your project and can also run in CI.</p></details>
         <details><summary>Does the rule go into every prompt?</summary><p>KAOS keeps checks out of the prompt. Your agent can read test files in your project. When a check fails, KAOS can send a diagnostic. Written memory is separate, with up to six lessons selected for a task.</p></details>
@@ -223,7 +223,7 @@
     <div class="wrap reveal">
       <img src="assets/kaos.svg" width="68" height="62" alt="">
       <h2>Try KAOS in your project</h2>
-      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.2.0/docs/app.md">Read the app guide ↗</a></div>
+      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.2.1/docs/app.md">Read the app guide ↗</a></div>
     </div>
   </section>
 </main>

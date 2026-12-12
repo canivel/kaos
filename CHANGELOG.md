@@ -4,6 +4,18 @@ All notable changes to KAOS are documented here.
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-12
+
+- KAOS can now validate and replay regression tests on Windows in a temporary
+  AppContainer. The test runner must be readable inside the container. Windows
+  support remains experimental. Ordinary shell commands and manual tests run
+  without a sandbox.
+- Fault localization now checks which file or state key changed before a
+  failure. The median number of candidate steps on the 12 synthetic traces
+  fell from 9.5 to 1.
+- Added an 88-second desktop walkthrough and a runnable release notes example
+  with three tests learned from corrections in separate conversations.
+
 ## [3.0.1] - 2026-12-11
 
 - Updated the desktop client, onboarding, menus and app icons to use the new KAOS design.
