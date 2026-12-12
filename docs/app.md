@@ -65,7 +65,7 @@ Everything here can be changed later in Settings.
 
 ## A conversation
 
-- **Home** is one box: choose a folder, describe the task, send.
+- **Home** lets you choose a folder, adjust agent, permission and learning settings, and edit a quick task before sending it.
 - **Replies** appear as they are written. Each tool call is one row with its
   output.
 - **Permission requests** are cards: Allow, Always, or Deny. "Always" saves a
@@ -81,9 +81,11 @@ Everything here can be changed later in Settings.
   `/diff`, `/model`, `/budget`, `/commit`, `/pr`, `/lessons`, `/team` and the
   rest. `/help` lists them.
 
-There is no "end conversation" button. A conversation is wrapped up when it
-has been idle for three minutes, when you start another in the same project,
-or when you close the app. That is when it is scored and the agent reflects.
+Select **Finish** after the agent stops to end the session. If learning is
+enabled, KAOS opens the Learning panel. In review mode you choose **Accept**
+or **Reject** for each proposed entry. KAOS also reviews idle conversations
+after three minutes, when you start another in the same project, and when you
+close the app.
 
 ## Which build am I running?
 

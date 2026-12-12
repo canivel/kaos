@@ -96,6 +96,15 @@ def test_every_call_needs_the_token_and_a_loopback_host(desk):
         assert "innerHTML" not in page.text.replace("no innerHTML anywhere", "")
 
 
+def test_desktop_assets_are_served_with_the_client(client):
+    page = client.get("/desk").text
+    for name in ("desk.css", "kaos-wordmark.svg", "kaos.svg", "icon.svg",
+                 "geist.woff2", "geist-mono.woff2"):
+        assert f"/static/{name}" in page
+        asset = client.get(f"/static/{name}")
+        assert asset.status_code == 200 and asset.content
+
+
 def test_state_and_preferences(client):
     s = client.get("/api/desk/state").json()
     names = {a["name"] for a in s["agents"]}

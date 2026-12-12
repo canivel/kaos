@@ -4,6 +4,18 @@ All notable changes to KAOS are documented here.
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-11
+
+- Updated the desktop client, onboarding, menus and app icons to use the new KAOS design.
+- New conversations have shortcuts for agent, permissions and learning settings.
+  Quick tasks now fill in an editable prompt before you send it.
+- The Changes panel shows additions and deletions. File approvals include a
+  color-coded preview and the full request. Finish ends a session and opens
+  project memory when learning is enabled. In review mode you can accept or
+  reject each proposed entry.
+- The installer workflow uses Python 3.12 and current macOS runners. Each
+  platform uploads versioned and stable filenames.
+
 ## [3.0.0] - 2026-12-11
 
 **The harness.** KAOS becomes a coding harness around the agents you already run

@@ -41,9 +41,10 @@ Windows, through pywebview). Without the `[desktop]` extra, or with
   rate with and without memory, and an activity feed of everything the loop
   did and why, each with a way to overrule it.
 
-There is no "end conversation" or "learn" button. A conversation is wrapped up
-when it has been idle for three minutes, when you start another one in the
-same project, and when you close the app.
+Select **Finish** to end an idle session and open the Learning panel if
+learning is enabled. KAOS also reviews a conversation after three minutes
+of inactivity, when you start another in the same project, and when you
+close the app. In review mode proposed entries wait for your approval.
 
 The window is a thin shell: agents, the sandboxed shell and everything else
 that acts on the machine live in the Python process behind it, a normal

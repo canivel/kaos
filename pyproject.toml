@@ -1,6 +1,6 @@
 [project]
 name = "kaos-harness"
-version = "3.0.0"
+version = "3.0.1"
 description = "KAOS — Kernel for Agent Orchestration & Sandboxing. Isolated, auditable, portable agent runtimes backed by SQLite."
 readme = "README.md"
 license = "MIT"
@@ -68,7 +68,7 @@ benchmarks = [
 ]
 
 [project.urls]
-Homepage = "https://canivel.github.io/kaos/"
+Homepage = "https://www.kaosharness.com/"
 Repository = "https://github.com/canivel/kaos"
 Changelog = "https://github.com/canivel/kaos/blob/main/CHANGELOG.md"
 
