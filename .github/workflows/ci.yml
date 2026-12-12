@@ -25,7 +25,8 @@ jobs:
         tests:
           - "tests/test_harness_acp_server.py"
           - "tests/test_harness_shared.py"
-          - "tests/test_harness_harbor.py -k "not slow""
+          - "tests/test_harness_harbor.py"
+          - "tests/test_harness_team.py tests/test_harness_teamspace.py"
     steps:
       - uses: actions/checkout@v4
       # never touch a real ~/.kaos (the runner context is not available in a
