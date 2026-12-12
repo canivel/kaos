@@ -168,7 +168,8 @@ def counts(info: dict) -> str:
     """``3 lessons and 1 fact from 2 people``."""
     def n(k: int, word: str, plural: str = "") -> str:
         return f"{k} {word if k == 1 else (plural or word + 's')}"
-    return (f"{n(info['lessons'], 'lesson')} and {n(info['facts'], 'fact')} from "
+    checks = n(info["checks"], "check") + ", " if info.get("checks") else ""
+    return (f"{checks}{n(info['lessons'], 'lesson')} and {n(info['facts'], 'fact')} from "
             f"{n(info['people'], 'person', 'people')}")
 
 
@@ -313,18 +314,13 @@ class Link:
         try:
             fetch(self.root)
             shared.org_fetch(self.team)     # used from the next conversation on
-            if shared.in_space(self.mem):   # teammates' new entries, likewise
-                from kaos.harness import teamspace
-                sp = teamspace.space_of(self.mem)
-                if sp is not None:
-                    teamspace.pull(sp)
         except Exception:  # noqa: BLE001
             pass
 
     def start(self) -> str:
         """Import the team's memory; returns the line to show the person."""
         s = self.session
-        got = shared.sync(s.bank, s.scope, self.mem)
+        got = shared.sync(s.bank, s.scope, self.mem, check_mode=getattr(s, "check_mode", "auto"))
         if hasattr(s.permissions, "extra_deny"):
             s.permissions.extra_deny = shared.deny_rules(self.team)
         if has_remote(self.root) or self.team.get("organisation") or shared.in_space(self.mem):
@@ -332,14 +328,13 @@ class Link:
         info = shared.summary(self.mem)
         label = (f"{self.team['team_name']} · project {self.team['name']}"
                  if self.team.get("team_name") else self.team["name"])
-        if not (info["lessons"] or info["facts"]):
-            return (f"Team {label}: nothing shared yet. What KAOS learns here "
-                    f"is shared with the team when your branch is merged.")
+        if not (info["lessons"] or info["facts"] or info.get("checks")):
+            return f"Team {label}: nothing shared yet. Sharing is set to {self.team['memory']['share']}."
         line = f"Team {label}: {counts(info)}"
         if got["imported"]:
             line += f" · {got['imported']} new"
         if got["held"]:
-            line += f" · {got['held']} waiting for review on a branch"
+            line += f" · {got['held']} waiting for review"
         if info["disagreements"]:
             line += f" · {info['disagreements']} the team disagrees on (/team)"
         return line
@@ -460,7 +455,7 @@ def report(root, bank=None, scope: str = "") -> list[tuple[str, str]]:
     for e in entries[:12]:
         mark = " (not verified yet)" if e["needs_verification"] else ""
         subj = f"{e['subject']}: " if e.get("subject") else ""
-        out.append(("", f"  {e['entry_id'][-6:]} {e['author']}: {subj}{e['text'][:140]}{mark}"))
+        out.append(("", f"  {e['entry_id'][-6:]} {e['author']}: {subj}{shared.display_text(e)[:140]}{mark}"))
     if len(entries) > 12:
         out.append(("dim", f"  … and {len(entries) - 12} more in {shared.TEAM_DIR}/memory"))
     if bank is not None:

@@ -19,6 +19,7 @@
 | A required number or flag | [Settings check](project-checks.md#settings) | Check a JSON, TOML or YAML field even if the keys move. |
 | A deprecated path or phrase | Exact text check | [Scan code, docs and configuration](project-checks.md#exact-text) with no test setup. |
 | A prohibited import or call | Local project check | [Check a later edit](project-checks.md) without adding a rule to every prompt. |
+| A bug a teammate already fixed | [Team check sync](project-checks.md#sharing-a-regression-test-with-a-teammate) | [Run two sessions](../examples/team-board/README.md#replay-automatic-sync) and see the second one catch the regression. |
 | A repository convention | Written lesson | [Replay a task](harness.md#learning-you-can-see) with and without the advice. |
 | A required tool version | Project fact | [Review memory](app.md#a-conversation) and update it as the project changes. |
 | A sequence you reuse | Procedure | [Save a working approach](harness.md#procedures-successful-work-becomes-a-skill) for a later task. |

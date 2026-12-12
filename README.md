@@ -3,6 +3,7 @@
 <p align="center">
   <a href="https://github.com/canivel/kaos/releases/latest"><strong>Download KAOS</strong></a>　·　
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in KAOS</a>　·　
+  <a href="https://www.kaosharness.com/#team">Watch the team demo</a>　·　
   <a href="docs/README.md">Documentation</a>　·　
   <a href="benchmarks/regression_checks/README.md">Evaluation</a>
 </p>
@@ -13,9 +14,31 @@
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
 
-KAOS is a coding harness that learns **deterministic checks** from your corrections. Switch from a frontier model to a local one and the same project checks still run. KAOS selects them automatically after edits.
+KAOS is a coding harness that learns **deterministic checks** from your corrections. When a teammate changes the same project, KAOS can run the check automatically, even if they use a different model. Nobody has to remember which prompt fixed the bug.
 
-## What happens when the next model makes the same mistake?
+## How one developer’s correction helps the team
+
+[![Mia and Leo share a whiteboard. Undo should remove only the current author’s latest card.](website/assets/team.jpg)](https://www.kaosharness.com/#team)
+
+Mia presses Undo and deletes Leo’s card. She tells her agent to remove only her own latest card. Leo later replaces the history adapter. His version brings the bug back.
+
+| What each developer does | What KAOS does |
+| --- | --- |
+| **Mia corrects Undo.** | Checks that [the new test](examples/team-board/board.test.js) fails twice on the old code and passes twice on the fix. |
+| **The team merges the fix and test.** | Shares the check definition through the linked team space or a reviewed file in the code repository. Leo’s next session imports it automatically. |
+| **Leo changes how the board stores history.** | Runs the project suite. The new adapter deletes the wrong card. KAOS sends the failure to Leo’s agent, requests one repair and verifies the same test again. |
+
+| Team · Leo’s checkout | Learning · After Leo’s edit |
+| --- | --- |
+| ![KAOS imported Mia’s Undo check and selects it automatically](docs/images/team-check.png) | ![The same check passed after the repair in Leo’s session](docs/images/team-repair.png) |
+
+In the replay, Leo’s prompt was “Use the history adapter to store board changes.” It said nothing about Undo. The check ran because it belonged to the project. The model saw the failure when it needed to fix the code.
+
+**[Replay automatic sync in two KAOS sessions](examples/team-board/README.md#replay-automatic-sync)** · [Set up team checks](docs/project-checks.md#sharing-a-regression-test-with-a-teammate) · [Watch the original team walkthrough](https://www.kaosharness.com/#team)
+
+The automatic replay uses recorded edits and real KAOS sessions. Automatic team check sync is available [from source](#get-the-desktop-app). In the Desktop 3.2.1 recording, Leo runs the shared test manually.
+
+## How checks work across frontier and local models
 
 [![GPT and local Qwen use the same two checks in the Arena project](docs/images/arena.jpg)](https://www.kaosharness.com/#how)
 
@@ -26,8 +49,6 @@ In a fresh conversation we ask **local Qwen** to integrate a sample feed. Its sc
 A written reminder depends on the model following it. The tests run locally, even if the model overlooks the rule. Each new verified test extends what the project checks without adding another instruction to every prompt.
 
 [Watch the narrated walkthrough](https://www.kaosharness.com/#how) · [Replay all five versions](examples/arena/README.md) · [Read the repaired scorer](examples/arena/score.js) · [Try two apps in one project](examples/two-apps/README.md)
-
-**[Watch the team walkthrough](https://www.kaosharness.com/#team)** · Mia commits a test for Undo on a shared whiteboard. Leo pulls her change and uses the same test to catch a regression in his new history adapter. [Replay both checkouts](examples/team-board/README.md).
 
 | What you need | What KAOS checks |
 | --- | --- |

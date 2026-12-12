@@ -31,11 +31,24 @@ Each invocation gets its own snapshot, temporary profile and process tree. A ref
 
 ## Sharing a regression test with a teammate
 
-Commit the generated test alongside the code that passes it. A teammate who pulls the change can run the same assertion through the project test command. In KAOS Desktop, open **Changes → Run tests**. Include the file in your CI test suite to check future branches.
+In the [whiteboard example](../examples/team-board/README.md#replay-automatic-sync), Mia corrects Undo. Leo asks for a different history adapter. KAOS imports Mia’s check and detects the regression without adding her conversation to Leo’s prompt.
 
-In the [shared whiteboard walkthrough](https://www.kaosharness.com/#team), Mia’s correction catches an Undo bug in Leo’s new code. Git carries the test. The [team memory service](harness.md#your-team-shared-memory-no-collisions) shares lessons and facts separately. Pulling the test does not copy Mia’s active check into Leo’s Learning panel.
+### Set up automatic sync
 
-[Replay the two checkouts](../examples/team-board/README.md) · [Read Mia’s test](../examples/team-board/board.test.js)
+1. Open the same project on both machines. In **Team**, create or join a private team and link the project. For a team that reviews memory in the code repository, run `kaos team init` there and merge `.kaos/team/`.
+2. Choose **Automatic** learning and automatic team sharing. At the end of the conversation KAOS shares newly active checks from that conversation. Earlier private checks stay local until you share them in **Team**.
+3. Commit generated tests with the fix. A private team space pushes check definitions separately. For a repository team, include the new files in `.kaos/team/memory/` in the pull request too. Review the rules and any literal values before merging.
+4. Pull the project changes. Start a new KAOS conversation. KAOS refreshes a linked private team space and imports matching default-branch files. If offline, it uses the cached copy. **Team** lists shared checks. **Learning** shows who shared a check, whether it is enabled and which later edits triggered it.
+
+KAOS selects active checks after edits. Exact text, settings and Python syntax checks use the original file or directory scope. Regression checks run with the recipient’s configured test command, permissions and sandbox. The test file and command must match the saved hashes. A missing test, different line endings or a different command can prevent replay. Inspect the warning and check your local setup. A successful repair requires the same check to pass.
+
+### What gets shared
+
+A check definition includes the author, project-relative paths and rule data. Exact text checks can include the text you removed and its replacement. A regression definition includes a label and fingerprints of the test and command. Git carries the actual test with the code. The definition excludes the executable command, chat transcript and local permission choices. The secret filter catches common credential formats and can miss sensitive values. Use manual sharing for sensitive projects.
+
+**Ask me first** leaves incoming checks pending. **Off** skips importing and running new checks. Disabling a check in **Learning** affects your copy and survives later syncs. **Forget** in **Team** removes it for teammates after the removal syncs. Removing a check leaves the test file in your repository.
+
+[Watch the original manual workflow](https://www.kaosharness.com/#team) · [Read Mia’s test](../examples/team-board/board.test.js) · [Team settings](harness.md#your-team-shared-memory-no-collisions)
 
 ## What to say
 

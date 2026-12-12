@@ -1125,7 +1125,7 @@ def _team_root(cwd: str) -> Path:
     return Path(top) if top else start
 
 
-def _team_view(db_path: str, cwd: str) -> dict:
+def _team_view(db_path: str, cwd: str, check_mode: str = "auto") -> dict:
     """Everything the Team panel shows. Runs in a worker thread with its own
     database handle: it waits on git and, when there is a remote, the network."""
     from kaos import Kaos
@@ -1145,7 +1145,7 @@ def _team_view(db_path: str, cwd: str) -> dict:
                       "projects": [p["name"] for p in teamspace.team_projects(sp)],
                       "join": f"kaos team join {sp['url']}",
                       "linked": tie.get("team_id") == sp["team_id"]})
-    out: dict = {"root": str(root), "team": team, "summary": None, "entries": [],
+    out: dict = {"root": str(root), "team": team, "learning": check_mode, "summary": None, "entries": [],
                  "project": {"name": project["name"], "folders": project["folders"]}
                  if project else {"name": code.name, "folders": [str(code)]},
                  "teams": teams, "in_space": shared.in_space(root),
@@ -1162,9 +1162,20 @@ def _team_view(db_path: str, cwd: str) -> dict:
     afs = Kaos(db_path)
     try:
         bank, scope = MemoryBank(afs._get_conn), scope_key(code)
-        shared.sync(bank, scope, root)
-        pick = lambda e: {k: e.get(k) for k in (  # noqa: E731
-            "entry_id", "author", "kind", "subject", "text", "needs_verification")}
+        shared.sync(bank, scope, root, check_mode=check_mode)
+
+        def pick(e):
+            item = {k: e.get(k) for k in (
+                "entry_id", "author", "kind", "subject", "needs_verification")}
+            item["text"] = shared.display_text(e)
+            if e["kind"] == "check":
+                from kaos.harness.checks import decode, describe
+                item["scope"] = describe(decode(e["text"]), {**e, "status": ""})["scope"]
+                local = bank.get(e["entry_id"])
+                item["status"] = (local["status"] if local and local["scope"] == scope
+                                  and local["text"] == e["text"] else "not imported")
+            return item
+
         live = sorted(shared.live(shared.ops(root)).values(), key=lambda e: e["op_id"],
                       reverse=True)
         mine = shared.shareable(bank, scope, root)
@@ -1183,7 +1194,7 @@ def _team_view(db_path: str, cwd: str) -> dict:
             summary={**shared.summary(root), "line": inflight.counts(shared.summary(root))},
             entries=[{**pick(e), "uncommitted": e["entry_id"] in fresh} for e in live[:200]],
             not_shared={"count": len(mine),
-                        "entries": [{"entry_id": e["entry_id"], "text": e["text"][:200],
+                        "entries": [{"entry_id": e["entry_id"], "text": shared.display_text(e)[:200],
                                      "kind": e["kind"],
                                      "conversation": talk(e["source_session"])}
                                     for e in reversed(mine[-60:])]},
@@ -1271,7 +1282,7 @@ async def api_team(request: Request) -> JSONResponse:
         return _fail(ValueError("folder not found"))
     try:
         return JSONResponse(await asyncio.to_thread(
-            _team_view, _desk(request).afs.db_path, cwd))
+            _team_view, _desk(request).afs.db_path, cwd, _desk(request).prefs()["learning"]))
     except Exception as e:  # noqa: BLE001
         return _fail(e)
 

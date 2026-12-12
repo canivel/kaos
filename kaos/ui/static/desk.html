@@ -1331,7 +1331,7 @@ async function drawTeam(pane, cwd, stillHere) {
   if (mine) kids.push(el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Invite people', onclick: () => teamWizard(cwd, 2, redraw) }), el('button', { class: 'btn', text: 'How the team works', onclick: () => teamWizard(cwd, 3, redraw) })), membersOf(mine));
   // What is yours and not shared: one row each, so you choose. Nothing is shared in bulk by a single click.
   if (T.not_shared.count) {
-    const shared = (r) => (r.shared ? 'Shared. It reaches the team when your branch is merged; until you commit you can take it back.' : '') + (r.refused.length ? ' Kept private: ' + r.refused[0].why + '.' : '');
+    const shared = (r) => (r.shared ? (T.in_space ? 'Syncing to the team space.' : 'Commit the shared files and merge your branch to share them with the team.') : '') + (r.refused.length ? ' Kept private: ' + r.refused[0].why + '.' : '');
     kids.push(el('h3', { text: 'Yours, not shared · ' + T.not_shared.count }),
       el('div', { class: 'note', text: 'What KAOS learned in this project on your computer. Share the ones your team should have.' }));
     for (const e of T.not_shared.entries) kids.push(el('div', { class: 'conn' },
@@ -1364,15 +1364,21 @@ async function drawTeam(pane, cwd, stillHere) {
   kids.push(el('h3', { text: 'Shared memory · ' + T.entries.length }));
   if (!T.entries.length) kids.push(el('div', { class: 'empty', text: 'Nothing shared yet. What KAOS learns here is shared when a conversation ends.' }));
   for (const e of T.entries) {
-    const forget = el('button', { class: 'btn', text: 'forget', onclick: () => {
+    const forget = el('button', { class: 'btn', text: 'Forget for team', onclick: () => {
       forget.replaceWith(el('span', { class: 'who', text: 'Remove for everyone? ' }),
-        el('button', { class: 'btn', text: 'yes, forget', onclick: () => act('forget', { entry_id: e.entry_id }, () => 'Removed. It is gone for everyone when your branch is merged.') }),
+        el('button', { class: 'btn', text: 'yes, forget', onclick: () => act('forget', { entry_id: e.entry_id }, () => T.in_space ? 'Syncing removal to the team space.' : 'Commit and merge the removal to update the team.') }),
         el('button', { class: 'btn', text: 'keep', onclick: redraw }));
     } });
-    kids.push(el('div', { class: 'conn' },
-      el('div', { class: 'top' }, el('b', { text: e.author }), el('span', { class: 'tag', text: e.kind }),
-        e.needs_verification ? el('span', { class: 'tag warn', text: 'not verified yet' }) : null),
-      el('div', { class: 'body', text: (e.subject ? e.subject + ': ' : '') + e.text }),
+    const check = e.kind === 'check';
+    kids.push(el('div', { class: check ? 'conn rule' : 'conn' },
+      check ? el('div', { class: 'who', text: 'Team check · ' + e.status }) :
+        el('div', { class: 'top' }, el('b', { text: e.author }), el('span', { class: 'tag', text: e.kind }),
+          e.needs_verification ? el('span', { class: 'tag warn', text: 'not verified yet' }) : null),
+      check ? el('b', { text: e.text }) :
+        el('div', { class: 'body', text: (e.subject ? e.subject + ': ' : '') + e.text }),
+      check ? el('div', { class: 'check-path', text: 'Shared by ' + e.author + ' · ' + e.subject }) : null,
+      check ? el('div', { class: 'check-path', text: e.scope }) : null,
+      check && e.status === 'active' && T.learning !== 'off' ? el('div', { class: 'body', text: 'KAOS selects this check automatically after matching edits.' }) : null,
       el('div', { class: 'row' }, e.uncommitted
         ? el('button', { class: 'btn', text: 'take back', title: 'Not committed yet: nobody else has it', onclick: () => act('take_back', { entry_id: e.entry_id }, () => 'Taken back. It is yours only again.') })
         : forget)));
@@ -1483,8 +1489,10 @@ async function drawPane() {
         el('b', { text: c.title }),
         el('div', { class: 'check-path', text: 'Learned in ' + c.file }),
         el('div', { class: 'check-path', text: c.scope || '**/*.py' }),
+        c.author ? el('div', { class: 'check-path', text: 'Shared by ' + c.author + ' · Team' }) :
         el('div', { class: 'proof' }, el('span', { text: c.kind === 'regression' ? 'Before · Failed twice' : 'Before · Failed' }), '→', el('span', { text: c.kind === 'regression' ? 'After · Passed twice' : 'After · Passed' })),
-        ...(c.recent || []).map(hit => el('div', { class: 'check-path', text: (hit.fixed ? 'Repaired · ' : 'Review · ') + hit.file + ':' + hit.line })),
+        ...(c.recent || []).map(hit => el('div', { class: 'check-path' },
+          el('span', { class: hit.fixed ? 'check-pass' : '', text: hit.fixed ? 'Passed after repair' : 'Review failure' }), ' · ' + hit.file + ':' + hit.line)),
         el('div', { class: 'meta' },
           !active ? el('button', { class: 'btn primary', text: 'Enable', onclick: () => setStatus(c.entry_id, 'active') }) : null,
           active || pending ? el('button', { class: 'btn', text: active ? 'Disable' : 'Reject', onclick: () => setStatus(c.entry_id, 'rejected') }) : null)));

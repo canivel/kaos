@@ -1599,7 +1599,8 @@ def team_status(ctx):
             sp = teamspace.space_of(o["root"])
             if sp is not None:
                 teamspace.pull(sp)
-        shared.sync(o["bank"], o["scope"], o["root"])
+        from kaos.harness.autopilot import settings
+        shared.sync(o["bank"], o["scope"], o["root"], check_mode=settings(load_config(None))["mode"])
     teams = [{"name": s["name"], "url": s["url"], "members": len(teamspace.members(s)),
               "projects": [p["name"] for p in teamspace.team_projects(s)]}
              for s in teamspace.spaces()]

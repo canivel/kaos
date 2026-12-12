@@ -8,6 +8,30 @@
 
 Mia and Leo are building a shared whiteboard. Mia adds a card, then Leo adds one. When Mia presses Undo, the [original implementation](original.js) removes Leo’s card because it always removes the last card on the board.
 
+## Replay automatic sync
+
+Use the current source checkout with KAOS installed, Git, Node.js 22 or newer and a [supported regression sandbox](../../docs/project-checks.md#behavior-tests). Run this from the repository root.
+
+```sh
+python examples/team-board/sync.py
+```
+
+The [script](sync.py) opens two KAOS sessions with separate databases and a temporary local Git remote. It uses the saved edits as the agent responses. It needs no model key or network service.
+
+```text
+Mia learned: Undo own latest card · failed twice before and passed twice after
+Leo imported: Undo own latest card · shared by Mia
+KAOS caught the wrong deletion, requested one repair and verified it.
+```
+
+Mia’s session shares the learned definition when it ends. The script commits that file with the test, pushes to the local default branch and pulls the changes in Leo’s checkout. Both sessions have `node --test` configured locally. Leo asks for the history adapter. The script checks that the rule was absent from his first prompt, the repair request named it, and the test stayed unchanged.
+
+| Leo’s Team panel | Leo’s Learning panel |
+| --- | --- |
+| ![Mia shared the Undo check](../../docs/images/team-check.png) | ![The imported check passed after repair](../../docs/images/team-repair.png) |
+
+The recorded edits make this a repeatable test of KAOS selection, sync and replay. They do not measure how often a particular model writes a successful fix.
+
 ## Replay both checkouts
 
 With Git and Node.js 22 or newer, run this from the repository root.
@@ -42,7 +66,7 @@ KAOS asked the agent for a regression test. The same assertion failed twice on t
 
 Mia’s branch included both `board.js` and `board.test.js`. We merged it into the local sample repository’s main branch. Leo pulled that change, including the test. He could run it in **Changes → Run tests** or in CI.
 
-Git transferred the test file. KAOS Team memory sync separately shares lessons and facts. Leo’s checkout did not inherit Mia’s conversation or her local active-check status. This example covers regression tests committed to a repository. It does not demonstrate synchronization of local syntax, text or settings checks.
+We recorded this with Desktop 3.2.1. Git transferred the test file. Leo ran it manually. The [automatic replay above](#replay-automatic-sync) uses the same edits with the new team sync feature.
 
 ### 01:28 · Leo tries another implementation
 

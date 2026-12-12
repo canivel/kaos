@@ -275,8 +275,12 @@ def leave(sp: dict) -> None:
 # ── keeping the clone current ───────────────────────────────────────
 
 def pull(sp: dict, timeout: int = 45) -> bool:
-    d = sp["dir"]
-    return _git(d, "pull", "-q", "--rebase", "--autostash", timeout=timeout)[0] == 0
+    if not _push_lock.acquire(timeout=timeout):
+        return False
+    try:
+        return _git(sp["dir"], "pull", "-q", "--rebase", "--autostash", timeout=timeout)[0] == 0
+    finally:
+        _push_lock.release()
 
 
 def publish(sp: dict, message: str, timeout: int = 60) -> bool:
