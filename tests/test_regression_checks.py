@@ -309,3 +309,17 @@ def test_explicitly_unsandboxed_workspace_cannot_run_checks(tmp_path):
         assert ws.check_sandbox == "none"
         with pytest.raises(WorkspaceError):
             regression._run(ws, "invalid", "echo ignored")
+
+
+def test_nested_snapshot_store_does_not_copy_itself(tmp_path, monkeypatch):
+    home = tmp_path / "state [local]"
+    monkeypatch.setenv("KAOS_HOME", str(home))
+    ws = Workspace(tmp_path, sandbox="none")
+    (tmp_path / "hello.txt").write_text("first")
+    before = ws.snapshot()
+    (tmp_path / "hello.txt").write_text("second")
+    assert ws.changed_files(before) == ["hello.txt"]
+    assert ws._shadow("ls-tree", "-r", "--name-only", "HEAD").stdout.splitlines() == ["hello.txt"]
+    ws.restore(before)
+    assert (tmp_path / "hello.txt").read_text() == "first"
+    assert ws.has_snapshot(before)

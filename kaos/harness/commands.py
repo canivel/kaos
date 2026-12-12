@@ -1037,7 +1037,7 @@ class Commands:
             self.say("There is no handoff note on this branch. Someone writes one with "
                      "/handoff; check out their branch (or git_pull) and try again.", "warn")
             return
-        rels = [str(n.relative_to(root)) for n in reversed(notes)]      # newest first
+        rels = [n.relative_to(root).as_posix() for n in reversed(notes)]      # newest first
         if arg and arg.strip() not in rels:
             self.say("That is not one of the handoff notes here.", "warn")
             arg = ""

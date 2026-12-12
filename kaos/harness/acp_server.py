@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from typing import Any
 
@@ -286,11 +287,20 @@ class ACPServer:
             self.reader = asyncio.StreamReader(limit=32 * 1024 * 1024)
             await loop.connect_read_pipe(
                 lambda: asyncio.StreamReaderProtocol(self.reader), sys.stdin)
+        pipe = None
+        if self.reader is None:
+            # Git for Windows can wait on a pipe that another thread is
+            # reading. Keep the ACP channel private to this server. Children
+            # without an explicit stdin get EOF, never editor traffic.
+            fd = sys.stdin.fileno()
+            pipe = os.fdopen(os.dup(fd), "rb")
+            with open(os.devnull, "rb") as empty:
+                os.dup2(empty.fileno(), fd)
         try:
             while True:
-                if self.reader is None:
+                if pipe is not None:
                     limit = 32 * 1024 * 1024
-                    line = await asyncio.to_thread(sys.stdin.buffer.readline, limit + 1)
+                    line = await asyncio.to_thread(pipe.readline, limit + 1)
                     if len(line) > limit:
                         raise ValueError("ACP message too long")
                 else:
@@ -313,6 +323,9 @@ class ACPServer:
                     if fut and not fut.done():
                         fut.set_result(msg.get("result"))
         finally:
+            if pipe is not None:
+                os.dup2(pipe.fileno(), fd)
+                pipe.close()
             await self.shutdown()
 
     async def shutdown(self) -> None:
