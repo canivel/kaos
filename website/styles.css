@@ -342,3 +342,5 @@ body:has(.scene.paused) .limits span:after{animation-play-state:paused}
 @media(min-width:961px){
   .inner .packages p{margin:0;min-height:10em}
 }
+
+.inner .packages h2 small{display:inline-block;vertical-align:middle;font:500 11px/1.6 var(--sans);letter-spacing:0;padding:2px 7px;border-radius:6px;color:#ffc584;background:#34281b}
