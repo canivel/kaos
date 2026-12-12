@@ -39,8 +39,8 @@
 <section class="opening"><div class="wrap">
   <p class="label">Evidence</p>
   <h1>Harness <em>comparisons</em></h1>
-  <p class="lead">We register the tasks, predictions and decision rules before each comparison. We publish every outcome, including the features we switched off. These runs cover 12 selected development tasks.</p>
-  <div class="jump"><a href="#claude-code">Claude Code ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#record">Limitations ↓</a></div>
+  <p class="lead">We register the tasks, predictions and decision rules before each comparison. We publish every outcome, including the features we switched off. The coding harness comparisons cover 12 selected development tasks.</p>
+  <div class="jump"><a href="#claude-code">Claude Code ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Desktop 3.0.1 ↓</a><a href="#record">Limitations ↓</a></div>
 </div></section>
 
 <section><div class="wrap reveal">
@@ -125,6 +125,14 @@
     </tbody>
   </table></div>
   <p class="note">On Opus the rule needed 16 cheaper pairs and got 15, so the default did not change. The run does not say which of the profile's four parts does the work. <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/profiles-2026-12-10.results.json">Results file</a></p>
+</div></section>
+
+<section id="desktop-evaluation"><div class="wrap reveal">
+  <p class="label">Desktop 3.0.1 · Post-release evaluation</p>
+  <h2>Fault localization missed its target</h2>
+  <p>The desktop installers passed their <a href="https://github.com/canivel/kaos/actions/runs/48921614537">packaging checks</a>. A separate <a href="https://github.com/canivel/kaos/actions/runs/48922659637">evaluation of the underlying runtime</a> failed.</p>
+  <p>In Agent Forensics Bench, finding a fault took a median of 9.5 journal entries across 12 cases. The <a href="https://github.com/canivel/kaos/blob/desktop-v3.0.1/benchmarks/afb/preregistration.json">registered limit</a> was 5. The <a href="https://github.com/canivel/kaos/blob/desktop-v3.0.1/benchmarks/afb/results/kaos_v2.0.2.json">earlier run on 2.0.2</a> also reported 9.5.</p>
+  <p>Two other scripts, PRG and LongMemEval, rejected the workflow’s <code>--output</code> argument. Neither produced a result.</p>
 </div></section>
 
 <section id="record"><div class="wrap reveal">

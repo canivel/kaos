@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Install KAOS · Get started</title>
-<meta name="description" content="Install KAOS with Python on macOS, Windows or Linux. Set up the desktop app, terminal client or editor integration.">
+<meta name="description" content="Download the KAOS desktop app for macOS, Windows or Linux. Get the installer, set up your first project or install from PyPI.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
   <link rel="canonical" href="https://www.kaosharness.com/download">
@@ -14,7 +14,7 @@
   <meta property="og:image:alt" content="KAOS · A coding harness that learns">
   <meta name="twitter:card" content="summary_large_image">
   <meta property="og:title" content="Install KAOS · Get started">
-  <meta property="og:description" content="Install KAOS with Python on macOS, Windows or Linux. Set up the desktop app, terminal client or editor integration.">
+  <meta property="og:description" content="Download the KAOS desktop app for macOS, Windows or Linux. Get the installer, set up your first project or install from PyPI.">
   <meta property="og:type" content="website">
 </head>
 <body>
@@ -36,14 +36,53 @@
   </div>
 </header>
 <main class="inner" id="main">
+  <section id="installers">
+    <div class="wrap">
+      <p class="label">Desktop · 3.0.1</p>
+      <h1>Download <em>KAOS</em></h1>
+      <p class="lead">Choose your computer below. Python is included. To start a session, you’ll need Git and a signed-in agent, an API key or a local model.</p>
+      <div class="grid3 packages">
+        <article class="card">
+          <h2>macOS</h2>
+          <p>Open the disk image and drag KAOS to Applications. These builds aren’t notarized by Apple.</p>
+          <a class="btn" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-arm64.dmg">Apple silicon .dmg ↓</a>
+          <a class="link" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-x86_64.dmg">Intel Mac .dmg ↓</a>
+        </article>
+        <article class="card">
+          <h2>Windows</h2>
+          <p>Run the installer for your user account. The build is unsigned. KAOS doesn’t sandbox commands on Windows.</p>
+          <a class="btn" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-Setup.exe">Windows .exe ↓</a>
+        </article>
+        <article class="card">
+          <h2>Linux</h2>
+          <p>Make the file executable and launch it with the <code>app</code> argument. The desktop interface opens in your browser.</p>
+          <a class="btn" href="https://github.com/canivel/kaos/releases/latest/download/kaos-linux-x86_64">Linux x86_64 ↓</a>
+          <details><summary>Launch instructions</summary><pre><code>chmod +x kaos-linux-x86_64
+./kaos-linux-x86_64 app</code></pre></details>
+        </article>
+      </div>
+      <p class="note">The builds passed command-line checks on all four GitHub runners. We haven’t tested the full desktop workflow on every platform. <a href="https://github.com/canivel/kaos/releases/latest">Release notes and checksums ↗</a></p>
+    </div>
+  </section>
   <section>
-    <div class="wrap split">
+    <div class="wrap split reveal">
       <div>
-        <p class="label">Get started · v3.0.0</p>
-        <h1>Install <em>KAOS</em></h1>
-        <p class="lead">You’ll need Python 3.11 or newer, Git and a coding agent you’ve signed in to. You can also use an API key or a local model.</p>
-        <p>Run these commands in a Python virtual environment. The setup check asks before installing anything.</p>
-        <a class="link" href="https://github.com/canivel/kaos/blob/main/docs/app.md">Read the app guide <span>↗</span></a>
+        <p class="label">First session</p>
+        <h2>Open a project</h2>
+        <p>Choose your agent and permission mode, then pick a folder. Start with a quick task or write your own. You can review each edit and run your tests from the Changes panel.</p>
+        <p>Choose <strong>Finish</strong> to review what KAOS learned. In review mode, new entries wait for you to accept or reject them.</p>
+        <a class="link" href="./#how">Watch a desktop session →</a>
+      </div>
+      <a href="./#how"><img class="install-image" src="assets/desk.png" width="1280" height="782" alt="A KAOS session showing the agent and its one-line change to the shipping calculation"></a>
+    </div>
+  </section>
+  <section id="python">
+    <div class="wrap split reveal">
+      <div>
+        <p class="label">Python 3.11 or newer</p>
+        <h2>Install from PyPI</h2>
+        <p>Run these commands in a virtual environment. The setup check asks before installing anything. The Python package may be an earlier version than the desktop release.</p>
+        <a class="link" href="https://github.com/canivel/kaos/blob/desktop-v3.0.1/docs/app.md">App guide ↗</a>
       </div>
       <div class="demo">
         <div class="command">
@@ -53,30 +92,6 @@ kaos doctor fix
 kaos app</code></pre>
         </div>
       </div>
-    </div>
-  </section>
-  <section>
-    <div class="wrap reveal">
-      <p class="label">First session</p>
-      <h2>Choose where to work</h2>
-      <div class="grid3">
-        <div class="card"><h3>Desktop</h3><p>Run <code>kaos app</code>. Choose your agent, permission settings and learning mode. Open a project folder and describe the task.</p><a class="link" href="https://github.com/canivel/kaos/blob/main/docs/app.md">App guide ↗</a></div>
-        <div class="card"><h3>Terminal</h3><p>Run <code>kaos chat --plan</code> in your repository. Read the proposed steps and type <code>/go</code> to start making changes.</p><a class="link" href="https://github.com/canivel/kaos/blob/main/docs/cli-reference.md">CLI reference ↗</a></div>
-        <div class="card"><h3>Editor</h3><p>Set <code>kaos acp</code> as the agent command in an editor that supports the Agent Client Protocol.</p><a class="link" href="https://github.com/canivel/kaos/blob/main/docs/harness.md#use-it-from-an-editor">Editor setup ↗</a></div>
-      </div>
-    </div>
-  </section>
-  <section id="installers">
-    <div class="wrap reveal">
-      <p class="label">Downloads</p>
-      <h2>Desktop installers</h2>
-      <p class="lead">Check the assets on <a href="https://github.com/canivel/kaos/releases/latest">GitHub Releases</a> for your system. If the release only lists source code, use the Python install above.</p>
-      <div class="questions">
-        <details><summary>macOS</summary><p>Choose <code>KAOS-macos-arm64.dmg</code> for Apple silicon or <code>KAOS-macos-x86_64.dmg</code> for Intel. Open the disk image and drag KAOS to Applications. The installers are unsigned.</p></details>
-        <details><summary>Windows</summary><p><code>KAOS-Setup.exe</code> installs KAOS for your user and adds it to PATH. The installer is unsigned and hasn’t been tested on a Windows machine. KAOS has no command sandbox on Windows.</p></details>
-        <details><summary>Linux</summary><p>Download <code>kaos-linux-x86_64</code>, run <code>chmod +x kaos-linux-x86_64</code> and start it with <code>./kaos-linux-x86_64 app</code>. The app opens in your browser.</p></details>
-      </div>
-      <a class="link" href="https://github.com/canivel/kaos/blob/main/packaging/README.md">Build and verification details ↗</a>
     </div>
   </section>
 </main>

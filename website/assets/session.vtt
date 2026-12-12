@@ -1,0 +1,26 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.000
+We approve the edit that includes orders of exactly $50.
+
+00:00:05.100 --> 00:00:09.000
+KAOS asks before the agent runs the tests.
+
+00:00:09.100 --> 00:00:13.900
+The Changes panel shows the one-line fix in shipping.py.
+
+00:00:14.000 --> 00:00:18.000
+We run the tests again. All three cases pass.
+
+00:00:18.100 --> 00:00:23.900
+We finish the conversation. KAOS checks what it learned.
+
+00:00:24.000 --> 00:00:29.900
+We accept the shipping rule and leave the other fact pending.
+
+00:00:30.000 --> 00:00:37.900
+We start a new conversation and ask about free shipping.
+
+00:00:38.000 --> 00:00:44.400
+KAOS includes the project fact. The agent checks the code
+and confirms that orders of $50 or more ship free.

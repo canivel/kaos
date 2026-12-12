@@ -47,11 +47,26 @@ function selectOne(selector, onSelect) {
   }));
 }
 
-selectOne('.steps button', index => {
-  document.querySelectorAll('.transcript > div').forEach((page, i) => {
-    page.hidden = i !== index;
+const video = document.querySelector('.recording video');
+if (video) {
+  const chapters = [...document.querySelectorAll('.chapters button')];
+  function watch(time) {
+    video.currentTime = time;
+    video.play().catch(() => { /* Native controls remain available. */ });
+  }
+  chapters.forEach(button => button.addEventListener('click', () => watch(+button.dataset.time)));
+  document.querySelectorAll('[data-watch]').forEach(link => link.addEventListener('click', e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    video.scrollIntoView({ block: 'center' });
+    video.focus({ preventScroll: true });
+    watch(0);
+  }));
+  video.addEventListener('timeupdate', () => {
+    const active = chapters.filter(b => +b.dataset.time <= video.currentTime).pop();
+    for (const b of chapters) b.setAttribute('aria-pressed', String(b === active));
   });
-});
+}
 
 // Default profile, 21 valid pairs, harnesses-2026-12-11.results.json.
 const metrics = [

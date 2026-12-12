@@ -40,19 +40,21 @@
   <section class="hero">
     <div class="wrap">
       <div class="intro">
-        <a class="version" href="https://github.com/canivel/kaos/releases/tag/v3.0.0"><i></i>KAOS v3.0.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
+        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.0.1"><i></i>KAOS Desktop 3.0.1 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
         <h1>A coding harness<br><em>that learns.</em></h1>
-        <p>KAOS runs your AI coding agent, records every change, and tests what it learns about your project.</p>
+        <p>Use the KAOS desktop app to review edits, run tests and choose what your agent remembers across sessions.</p>
         <div class="cta">
-          <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Install KAOS</a>
-          <a class="btn ghost" href="https://github.com/canivel/kaos"><img src="assets/github.svg" width="20" height="20" alt="">View on GitHub</a>
+          <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Get KAOS</a>
+          <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch session</a>
         </div>
         <div class="platforms">Open source <b>·</b> macOS <b>·</b> Windows <b>·</b> Linux</div>
       </div>
+      <a href="#how" class="desk-shot" data-watch aria-label="Watch a recorded KAOS desktop session">
+        <video muted playsinline loop preload="none" width="1280" height="782" aria-hidden="true" poster="assets/desk.png" src="assets/preview.mp4"></video>
+      </a>
       <div class="scene">
         <canvas aria-hidden="true"></canvas>
         <div class="scene-controls">
-          <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse rx="10" ry="5" cx="12" cy="12" transform="rotate(-28 12 12)"/><circle cx="12" cy="12" r="1.6"/></svg>Drag to rotate</span>
           <button type="button" aria-label="Pause animation"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="pause" d="M6 4h2.5v12H6zm5.5 0H14v12h-2.5z"/><path class="play" d="m6 3 10 7-10 7z"/></svg></button>
         </div>
       </div>
@@ -71,58 +73,37 @@
   </section>
   <section class="block" id="how">
     <div class="wrap reveal" id="rules">
-      <p class="label">How it works</p>
-      <h2>How a session becomes a rule</h2>
-      <div class="walk split">
-        <div class="steps" role="group" aria-label="Session steps">
-          <button aria-pressed="true">Run a task</button>
-          <p>Choose a project and ask your agent to fix a failing test. KAOS records the commands, file changes and test results in a local SQLite file.</p>
-          <button aria-pressed="false">Review the lesson</button>
-          <p>After the session, your agent can propose up to three rules. In review mode, you decide which ones to accept. KAOS remembers what you reject.</p>
-          <button aria-pressed="false">Use it in the next session</button>
-          <p>KAOS selects up to six relevant lessons, twelve facts and four earlier notes for a task. You can see what it chose and where each rule came from.</p>
-          <button aria-pressed="false">Test the rule</button>
-          <p>KAOS replays a task with and without the lesson. It retires rules after three replays against them or a clearly worse pass record. You can undo either decision.</p>
-        </div>
-        <div class="demo">
-          <div class="window">
-            <div class="bar"><img width="23" alt="" src="assets/kaos.svg"> <span>kaos / api</span> <small>Example session</small></div>
-            <div class="transcript" aria-live="polite">
-              <div>
-                <p><b>❯</b> Fix the failing API tests.</p>
-                <p><span>$</span> pytest tests/api<br><i>Missing table “users”</i></p>
-                <p><span>$</span> make db-test<br>Database migrations applied.</p>
-                <p><span>$</span> pytest tests/api<br><strong>✓ All tests passed</strong></p>
-              </div>
-              <div hidden>
-                <p><b>◇</b> Proposed lesson</p>
-                <p class="rule">Run <b>make db-test</b> before the API tests. The test database needs the latest migrations.</p>
-                <p><span>Source</span> &nbsp; Fix the failing API tests</p>
-                <p><strong>✓ Accepted for this project</strong></p>
-              </div>
-              <div hidden>
-                <p><b>❯</b> Add a test for the users endpoint.</p>
-                <p><b>↳</b> Project lesson selected</p>
-                <p class="rule">Run <b>make db-test</b> before the API tests. The test database needs the latest migrations.</p>
-                <p><span>$</span> make db-test &amp;&amp; pytest tests/api</p>
-              </div>
-              <div hidden>
-                <p><b>↻</b> Lesson replay</p>
-                <p><span>Without lesson</span><br><i>Missing table “users”</i></p>
-                <p><span>With lesson</span><br><strong>✓ All tests passed</strong></p>
-                <p>Recorded in the project’s learning history.</p>
-              </div>
-            </div>
-          </div>
-        </div>
+      <p class="label">Desktop session · 44 seconds</p>
+      <h2>Watch KAOS fix a checkout bug</h2>
+      <p class="lead">An order of exactly $50 should ship free. In this recording, the agent fixes the calculation. We test the change and approve the shipping rule for the next conversation.</p>
+      <div class="chapters" role="group" aria-label="Jump to a moment in the recording">
+        <button data-time="0" aria-pressed="true"><span>00:00</span>Approve the edit</button>
+        <button data-time="14" aria-pressed="false"><span>00:14</span>Run the tests</button>
+        <button data-time="24" aria-pressed="false"><span>00:24</span>Review memory</button>
+        <button data-time="30" aria-pressed="false"><span>00:30</span>Use it again</button>
       </div>
+      <figure class="recording">
+        <video controls muted playsinline preload="metadata" poster="assets/desk.png" width="1280" height="782" aria-label="Recorded KAOS desktop session on a sample checkout project" aria-describedby="recording-details">
+          <source src="assets/session.mp4" type="video/mp4">
+          <track kind="captions" src="assets/session.vtt" srclang="en" label="English">
+          <a href="assets/session.mp4">Download the recording</a>
+        </video>
+        <figcaption id="recording-details">Recorded in the KAOS desktop client with Sonnet 5.5 on a sample project. The recording follows two conversations in a development build. Waiting time has been shortened.</figcaption>
+      </figure>
+      <details class="session-notes">
+        <summary>Read the session transcript</summary>
+        <p><strong>00:00 · Approval</strong> The agent reads the shipping code and its tests. KAOS shows the proposed edit from <code>&gt;</code> to <code>&gt;=</code> before changing the file. We allow the edit and the test command.</p>
+        <p><strong>00:14 · Changes</strong> The panel shows one line removed and one added in <code>shipping.py</code>. We run the tests again. The $49, $50 and $51 cases all pass.</p>
+        <p><strong>00:24 · Learning</strong> We finish the conversation. KAOS proposes two facts. We accept the shipping threshold and leave the test command pending.</p>
+        <p><strong>00:30 · Next conversation</strong> We ask when an order qualifies for free shipping. KAOS records one project fact and one related note in context. The agent checks the code and confirms that orders of $50 or more ship free.</p>
+      </details>
     </div>
   </section>
   <section class="block" id="features">
     <div class="wrap reveal" id="yours">
       <p class="label">Features</p>
       <h2>You decide what your agent can do</h2>
-      <p class="lead">Use KAOS on your desktop, in the terminal or in an editor that supports the Agent Client Protocol. Your sign-in stays with your agent.</p>
+      <p class="lead">Choose your agent and permission mode before sending a task. During a session, the Changes and Learning panels show what your agent edited and what it proposes to remember.</p>
       <div class="grid3">
         <article class="card">
           <div class="diagram limits" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -146,6 +127,8 @@
         </article>
       </div>
       <div class="questions" id="others">
+        <details><summary>How does KAOS test what it learns?</summary><p>KAOS can replay a task with and without a lesson. It retires a lesson after three replays against it or a clearly worse pass record. The Learning panel lets you review the history and reverse a decision. Project facts are stored separately from lessons.</p></details>
+        <details><summary>How do I connect tools to my project?</summary><p>Open Connectors from the sidebar to add a service or an MCP server. The session panel shows which tools are connected. Use the + menu to attach files or folders to a message.</p></details>
         <details><summary>Can I switch models during a session?</summary><p>Yes. Pick a model with <code>/model</code> or set a fallback order. When a model hits its limit, KAOS can continue the conversation with the next one. You can also use an API key or a local model.</p></details>
         <details><summary>How does my team share lessons?</summary><p>KAOS can store shared lessons in a private Git repository your team controls. Each change gets its own file. You choose which projects and team members share memory.</p></details>
         <details><summary>Can an agent change how its work is scored?</summary><p>KAOS reads the check command from your project’s last commit. The learning process can’t change the evaluator, the way memory is selected or your budget.</p></details>
@@ -181,7 +164,7 @@
     <div class="wrap reveal">
       <img src="assets/kaos.svg" width="68" height="62" alt="">
       <h2>Try KAOS in your project</h2>
-      <div class="cta"><a class="btn" href="download.html">Get started <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/main/docs/app.md">Read the app guide ↗</a></div>
+      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.0.1/docs/app.md">Read the app guide ↗</a></div>
     </div>
   </section>
 </main>
