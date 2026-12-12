@@ -41,7 +41,19 @@ Give the agent an observable result to check. In this example the test should in
 
 > Fix options.json. The weekly report must have seven days of history and exclude drafts. Keep its current title.
 
-Suppose the edit changes `days` from 30 to 7 and `drafts` from true to false. KAOS saves two typed assertions. The file can change formatting or key order. The check fails if a required field disappears, changes value or changes type. The number zero cannot stand in for a boolean false.
+In the packaged desktop app, we started with this file.
+
+```json
+{"days": 30, "drafts": true, "title": "Weekly"}
+```
+
+The agent changed `days` to 7 and `drafts` to false. KAOS saved two checks. The title stayed untouched.
+
+[![KAOS Desktop 3.2 learns independent checks for days and drafts in options.json](images/settings.png)](https://www.kaosharness.com/#settings)
+
+To reproduce a regression, change `drafts` back to true in the same conversation and select **Check session changes**. Only the drafts check should fail.
+
+KAOS compares the value and type of each field. The file can change formatting or key order. The check fails if a required field disappears, changes value or changes type. The number zero cannot stand in for a boolean false.
 
 KAOS looks for the key name in a sentence with “must,” “always,” “never” or “required.” It takes the expected value from the corrected file, so review the values in Learning. It does not translate “seven” into 7. The same feature works for numeric and boolean fields in YAML and TOML. It follows mapping keys up to eight levels deep, considers up to 4,096 keys and saves up to eight checks per file. It skips strings, arrays and newly added keys. Checks use the file path and the full field path. They run without a model, test command or sandbox.
 

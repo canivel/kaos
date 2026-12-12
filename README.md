@@ -30,6 +30,7 @@ In another conversation, we deliberately turn the subscription flags into string
 | What you need | What KAOS checks |
 | --- | --- |
 | Preserve behavior across edits | [Regression tests](docs/project-checks.md#behavior-tests) run with the project’s command. The generated test file can run in your CI. |
+| Preserve report settings | [Field checks](docs/project-checks.md#settings) keep required values in JSON, TOML and YAML. [Change a field in your browser](https://www.kaosharness.com/#settings). |
 | Keep old endpoints out of guides | [Exact text](docs/project-checks.md#exact-text) matches quoted phrases in files with the same extension and directory scope. |
 | Stop direct database calls in Python | [Syntax checks](examples/customer_directory/README.md) catch the same call in a second file. [Watch the CSV walkthrough](https://www.kaosharness.com/assets/session.mp4). |
 
