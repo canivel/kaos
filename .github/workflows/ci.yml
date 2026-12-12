@@ -19,6 +19,13 @@ concurrency:
 jobs:
   diagnostic:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_harness_harbor.py"
+          - "tests/test_mcp_background_and_scope.py tests/test_metaharness_isolation.py tests/test_harness_hostos.py"
+          - "tests/test_harness_acp_server.py tests/test_cli_models_structured.py tests/test_harness_lsp.py"
     steps:
       - uses: actions/checkout@v4
       # never touch a real ~/.kaos (the runner context is not available in a
@@ -29,23 +36,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --extra dev --extra benchmarks
-      # The Windows check runner can read system installations, but not a
-      # user's virtualenv. Use a dedicated copy of the interpreter for tests.
-      - name: Install test interpreter for AppContainer
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $src = uv run python -c 'import sys; print(sys.base_prefix)'
-          $dest = Join-Path $env:ProgramFiles "KaosTestPython"
-          New-Item -ItemType Directory -Path $dest | Out-Null
-          Copy-Item "$src/*.exe","$src/*.dll","$src/Lib","$src/DLLs" $dest -Recurse
-          Copy-Item (Get-Command node.exe).Source "$dest/node.exe"
-          $dest >> $env:GITHUB_PATH
-          "KAOS_TEST_PYTHON=$dest/python.exe" >> $env:GITHUB_ENV
-      - name: Validate native execution
-        run: |
-          uv run python -c "import tempfile,os,pathlib;from kaos.harness import wincheck; root=pathlib.Path(tempfile.mkdtemp()); ctx=wincheck.profile(root); sid=ctx.__enter__();print(wincheck.run(root,'node -v',dict(PATH=os.environ['PATH'], HOME=str(root)),sid));ctx.__exit__(None,None,None)"
-        continue-on-error: true
-      - name: Test Windows isolation and learning
-        if: runner.os == 'Windows'
-        run: uv run python -m pytest tests/test_regression_checks.py -v --tb=short
+      - run: uv run python -m pytest ${{ matrix.tests }} -ra -q --tb=short

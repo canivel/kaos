@@ -583,3 +583,13 @@ def test_saving_rules_and_sign_ins_never_calls_chmod_on_windows(monkeypatch, tmp
     assert store.get("proj")["allow"] == ["bash:git status*"]
     connectors._write_user({"connectors": {}, "projects": {}})
     assert connectors._user_path().exists()
+
+
+def test_deny_all_applies_to_complex_invocations(monkeypatch):
+    from kaos.harness.permissions import denied
+    fake_windows(monkeypatch, {"pwsh": "pwsh.exe"})
+    command = '& "C:/Program Files/Python/python.exe" -m unittest'
+    assert denied("bash", command, ["bash:*"])
+    assert not matches("bash", command, ["bash:*"])
+    assert denied("bash", "git status && npm test", ["bash:npm*"])
+    assert not denied("bash", "git status", ["bash:npm*"])
