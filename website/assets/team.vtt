@@ -1,0 +1,103 @@
+WEBVTT
+
+00:00:00.360 --> 00:00:02.488
+When one developer fixes a bug,
+
+00:00:02.488 --> 00:00:07.692
+how does that help the next person on the team? Let's follow Mia and Leo.
+
+00:00:09.360 --> 00:00:11.944
+They're building a shared whiteboard.
+
+00:00:11.944 --> 00:00:15.626
+Mia adds a purple card. Then Leo adds a blue one.
+
+00:00:17.360 --> 00:00:20.317
+Mia presses undo. Watch the blue card.
+
+00:00:20.317 --> 00:00:24.079
+It disappears, even though it belongs to Leo.
+
+00:00:25.360 --> 00:00:28.790
+The app simply removes the last card on the board.
+
+00:00:28.790 --> 00:00:31.360
+It never checks who pressed undo.
+
+00:00:32.360 --> 00:00:35.612
+Mia tells her coding agent what should happen.
+
+00:00:35.612 --> 00:00:40.113
+Undo should remove her own last card, and leave Leo's alone.
+
+00:00:41.360 --> 00:00:43.682
+KAOS asks the agent for a test.
+
+00:00:43.682 --> 00:00:49.619
+The test puts both people on the same board, then checks which cards survive.
+
+00:00:51.360 --> 00:00:55.008
+KAOS tries the test twice on the original code.
+
+00:00:55.008 --> 00:00:59.918
+It fails both times. On the corrected code, it passes twice.
+
+00:01:01.360 --> 00:01:05.182
+Now look at the same board. When Mia presses undo,
+
+00:01:05.182 --> 00:01:08.904
+her purple card disappears. Leo's card stays.
+
+00:01:10.360 --> 00:01:13.901
+Here's the step that makes this useful to the team.
+
+00:01:13.901 --> 00:01:17.316
+Mia commits the test right alongside her fix.
+
+00:01:18.360 --> 00:01:23.589
+Leo pulls the change into his own checkout. He gets the test through Git.
+
+00:01:23.589 --> 00:01:27.259
+He doesn't need Mia's chat or her local memory.
+
+00:01:28.360 --> 00:01:32.734
+Leo has a different task. He wants to try a new history adapter.
+
+00:01:32.734 --> 00:01:36.112
+We picked a version that brings the bug back.
+
+00:01:37.360 --> 00:01:40.611
+Leo opens Changes and clicks Run Tests.
+
+00:01:40.611 --> 00:01:45.837
+KAOS uses the test command the team saved in the repository.
+
+00:01:47.360 --> 00:01:51.915
+There's the failure. The new adapter has removed Leo's card again.
+
+00:01:51.915 --> 00:01:54.236
+The test Mia added caught it.
+
+00:01:55.360 --> 00:01:59.876
+Leo asks his agent to make the adapter pass the existing test.
+
+00:01:59.876 --> 00:02:03.380
+He doesn't have to explain Mia's rule again.
+
+00:02:04.360 --> 00:02:08.511
+The agent changes the adapter. Leo runs the suite again.
+
+00:02:08.511 --> 00:02:13.449
+The same test passes, without a single change to the test file.
+
+00:02:14.360 --> 00:02:18.275
+Let's check both directions. When Mia presses undo,
+
+00:02:18.275 --> 00:02:22.991
+Leo keeps his card. When Leo presses undo, Mia keeps hers.
+
+00:02:24.360 --> 00:02:29.717
+The team can run this test on the next branch, or in continuous integration.
+
+00:02:29.717 --> 00:02:33.684
+Each new test covers another decision the team made.

@@ -1,0 +1,1 @@
+{"name":"board","type":"module","scripts":{"test":"node --test"}}

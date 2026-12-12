@@ -25,6 +25,7 @@
     <a class="brand" href="./"><img alt="KAOS" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
     <nav id="nav" aria-label="Main">
       <a href="./#how">How it works</a>
+      <a href="./#team">Team demo</a>
       <a href="./#features">Features</a>
       <a href="evidence.html">Evidence</a>
       <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
@@ -109,6 +110,7 @@
         <p><strong>Automatic selection.</strong> After the edit, KAOS found both active regression checks for Arena. It matched the test file fingerprints and the saved command, then ran the project suite offline. Qwen had already run the tests and offered to fix the failures. KAOS independently verified both failures, requested a repair and checked the result without another user message.</p>
         <p>We shortened waits, zoomed in on the desktop and added diagrams. We kept the two learned checks and cleared notes from earlier recording attempts. The example uses automatic learning and permissions in a single project. A different project has its own checks. In a separate replay with identical files, KAOS selected both checks in Arena and none in a second project. <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/arena#verify-automatic-selection-in-kaos">Run the selection test ↗</a> Model responses can vary.</p>
       </details>
+      <a class="link" href="#team" data-watch>Watch how two teammates share a test <span aria-hidden="true">▶</span></a>
       <section class="replay-demo" aria-labelledby="compare-title" hidden>
         <div class="compare-intro">
           <p class="label">Replay five versions</p>
@@ -130,6 +132,45 @@
           <p class="match-detail"></p>
         </div>
       </section>
+    </div>
+  </section>
+  <section class="block" id="team">
+    <div class="wrap reveal">
+      <p class="label">KAOS Desktop · 2 min 36 sec · Team walkthrough</p>
+      <h2>How Mia’s fix catches a bug in Leo’s code</h2>
+      <p class="lead">Mia presses Undo and deletes Leo’s card from their shared whiteboard. KAOS helps turn her correction into a regression test. Mia commits the test with her fix. When Leo changes how the board stores history, that same test catches the bug again.</p>
+      <div class="chapters" role="group" aria-label="Team walkthrough chapters">
+        <button data-time="0" aria-pressed="true"><span>00:00</span>Undo on a shared board</button>
+        <button data-time="32" aria-pressed="false"><span>00:32</span>Mia’s correction</button>
+        <button data-time="70" aria-pressed="false"><span>01:10</span>Share the test</button>
+        <button data-time="88" aria-pressed="false"><span>01:28</span>Leo’s new adapter</button>
+        <button data-time="124" aria-pressed="false"><span>02:04</span>Verify the repair</button>
+      </div>
+      <figure class="recording">
+        <div class="screen">
+          <video controls playsinline preload="metadata" poster="assets/team.jpg" width="1920" height="1080" aria-label="How Mia shares the Undo regression test with Leo through Git" aria-describedby="team-details">
+            <source media="(max-width: 640px)" src="assets/team-mobile.mp4" type="video/mp4">
+            <source src="assets/team.mp4" type="video/mp4">
+            <track kind="captions" src="assets/team.vtt" srclang="en" label="English">
+            <a href="assets/team.mp4">Download the recording</a>
+          </video>
+        </div>
+        <div class="transport" hidden>
+          <button data-move="-5" aria-label="↶ 5s back">↶ 5s</button>
+          <button data-move="5" aria-label="5s ↷ forward">5s ↷</button>
+          <button class="moment" data-move="chapter">Replay chapter</button>
+          <button class="speed" aria-label="1× playback speed">1×</button>
+          <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
+        </div>
+        <figcaption id="team-details">Two KAOS Desktop sessions with separate local databases and Git checkouts. The animated board uses the recorded code. Mia and Leo are example teammates. The voice is synthetic. <a class="link" href="assets/team.mp4" download>Save video ↓</a></figcaption>
+      </figure>
+      <details class="session-notes">
+        <summary>What did Leo get when he pulled Mia’s change?</summary>
+        <p><strong>The code and the test.</strong> Mia told GPT-6.1 Terra that Undo should only remove the current author’s last card. KAOS verified that the new test failed twice on the original code and passed twice on the fix. We merged both files in a local Git repository and pulled them into Leo’s checkout.</p>
+        <p><strong>A separate conversation.</strong> We deliberately supplied an adapter that dropped the author check. Leo’s agent reported the failure. Leo clicked Run tests in Changes, asked the agent for a repair and reran the suite. The test file stayed identical.</p>
+        <p><strong>What travels through Git.</strong> Leo can run the test because it is part of the project suite. Team memory sync shares lessons and facts. It doesn’t copy Mia’s conversation or activate her local check in Leo’s Learning panel.</p>
+      </details>
+      <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/team-board">Replay both checkouts and inspect the test ↗</a>
     </div>
   </section>
   <section class="block" id="lean">
