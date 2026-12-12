@@ -27,6 +27,8 @@ A written reminder depends on the model following it. The tests run locally, eve
 
 [Watch the narrated walkthrough](https://www.kaosharness.com/#how) · [Replay all five versions](examples/arena/README.md) · [Read the repaired scorer](examples/arena/score.js) · [Try two apps in one project](examples/two-apps/README.md)
 
+**[Watch the team walkthrough](https://www.kaosharness.com/#team)** · Mia commits a test for Undo on a shared whiteboard. Leo pulls her change and uses the same test to catch a regression in his new history adapter. [Replay both checkouts](examples/team-board/README.md).
+
 | What you need | What KAOS checks |
 | --- | --- |
 | Preserve behavior across edits | [Regression tests](docs/project-checks.md#behavior-tests) run with the project’s command. The generated test file can run in your CI. |

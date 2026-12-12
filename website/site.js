@@ -39,16 +39,22 @@ if (!motion.matches && 'IntersectionObserver' in window) {
   });
 }
 
-const video = document.querySelector('.recording video');
-if (video) {
-  const chapters = [...document.querySelectorAll('.chapters button')];
+const recordings = document.querySelectorAll('.recording video');
+for (const video of recordings) {
+  const section = video.closest('section');
+  video.addEventListener('play', () => {
+    for (const other of recordings) {
+      if (other !== video) other.pause();
+    }
+  });
+  const chapters = [...section.querySelectorAll('.chapters button')];
   function selectFormat() {
     if (!video.currentSrc) return;
-    const portrait = video.currentSrc.endsWith('arena-mobile.mp4');
-    video.poster = portrait ? 'assets/arena-mobile.jpg' : 'assets/arena.jpg';
+    const portrait = video.currentSrc.endsWith('-mobile.mp4');
+    video.poster = video.currentSrc.replace(/\.mp4$/, '.jpg');
     video.width = portrait ? 1080 : 1920;
     video.height = portrait ? 1350 : 1080;
-    document.querySelector('#recording-details a[download]').href = video.currentSrc;
+    section.querySelector('a[download]').href = video.currentSrc;
   }
   video.addEventListener('loadedmetadata', selectFormat);
   selectFormat();
@@ -57,7 +63,7 @@ if (video) {
     video.play().catch(() => { /* Native controls remain available. */ });
   }
   chapters.forEach(button => button.addEventListener('click', () => watch(+button.dataset.time)));
-  document.querySelectorAll('[data-watch]').forEach(link => link.addEventListener('click', e => {
+  document.querySelectorAll(`[data-watch][href="#${section.id}"]`).forEach(link => link.addEventListener('click', e => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     video.scrollIntoView({ block: 'center' });
@@ -68,6 +74,37 @@ if (video) {
     const active = chapters.filter(b => +b.dataset.time <= video.currentTime).pop();
     for (const b of chapters) b.setAttribute('aria-pressed', String(b === active));
   });
+  const bar = section.querySelector('.transport');
+  const speed = bar.querySelector('.speed');
+  const cc = bar.querySelector('.subtitles');
+  const captions = video.querySelector('track').track;
+  const speeds = [1, 0.85, 0.75, 1.25, 1.5, 2];
+  function move(amount) {
+    video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + amount));
+  }
+  bar.querySelectorAll('[data-move]').forEach(button => {
+    button.addEventListener('click', () => {
+      if (button.dataset.move === 'chapter') {
+        section.querySelector('.chapters [aria-pressed=true]').click();
+      } else move(Number(button.dataset.move));
+    });
+  });
+  speed.addEventListener('click', () => {
+    video.playbackRate = speeds[(speeds.indexOf(video.playbackRate) + 1) % speeds.length];
+  });
+  video.addEventListener('ratechange', () => {
+    speed.textContent = video.playbackRate + '×';
+    speed.setAttribute('aria-label', video.playbackRate + '× playback speed');
+  });
+  cc.addEventListener('click', () => {
+    const show = captions.mode !== 'showing';
+    for (const track of video.textTracks) track.mode = 'disabled';
+    captions.mode = show ? 'showing' : 'disabled';
+  });
+  video.textTracks.addEventListener('change', () => {
+    cc.setAttribute('aria-pressed', String([...video.textTracks].some(track => track.mode === 'showing')));
+  });
+  bar.hidden = false;
 }
 
 const gateway = document.querySelector('.gateway');
@@ -171,40 +208,6 @@ if (settingsDemo) {
     });
   });
   updateSettings();
-}
-
-if (video) {
-  const bar = document.querySelector('.transport');
-  const speed = bar.querySelector('.speed');
-  const cc = bar.querySelector('.subtitles');
-  const captions = video.querySelector('track').track;
-  const speeds = [1, 0.85, 0.75, 1.25, 1.5, 2];
-  function move(amount) {
-    video.currentTime = Math.max(0, Math.min(video.duration || 155, video.currentTime + amount));
-  }
-  bar.querySelectorAll('[data-move]').forEach(button => {
-    button.addEventListener('click', () => {
-      if (button.dataset.move === 'chapter') {
-        document.querySelector('.chapters [aria-pressed=true]').click();
-      } else move(Number(button.dataset.move));
-    });
-  });
-  speed.addEventListener('click', () => {
-    video.playbackRate = speeds[(speeds.indexOf(video.playbackRate) + 1) % speeds.length];
-  });
-  video.addEventListener('ratechange', () => {
-    speed.textContent = video.playbackRate + '×';
-    speed.setAttribute('aria-label', video.playbackRate + '× playback speed');
-  });
-  cc.addEventListener('click', () => {
-    const show = captions.mode !== 'showing';
-    for (const track of video.textTracks) track.mode = 'disabled';
-    captions.mode = show ? 'showing' : 'disabled';
-  });
-  video.textTracks.addEventListener('change', () => {
-    cc.setAttribute('aria-pressed', String([...video.textTracks].some(track => track.mode === 'showing')));
-  });
-  bar.hidden = false;
 }
 
 const replay = document.querySelector('.replay-demo');

@@ -29,6 +29,14 @@ Open a project with automatic sandbox selection. Use a test runner installed whe
 
 Each invocation gets its own snapshot, temporary profile and process tree. A refused launch, missing runner or timeout cannot count as a successful validation. KAOS never retries that check outside the container. This applies to automatic test validation and replay. Ordinary shell commands and manual test runs still use your normal Windows account.
 
+## Sharing a regression test with a teammate
+
+Commit the generated test alongside the code that passes it. A teammate who pulls the change can run the same assertion through the project test command. In KAOS Desktop, open **Changes → Run tests**. Include the file in your CI test suite to check future branches.
+
+In the [shared whiteboard walkthrough](https://www.kaosharness.com/#team), Mia’s correction catches an Undo bug in Leo’s new code. Git carries the test. The [team memory service](harness.md#your-team-shared-memory-no-collisions) shares lessons and facts separately. Pulling the test does not copy Mia’s active check into Leo’s Learning panel.
+
+[Replay the two checkouts](../examples/team-board/README.md) · [Read Mia’s test](../examples/team-board/board.test.js)
+
 ## What to say
 
 > Fix the weekly digest. It still sends to people who unsubscribed. Keep active subscribers in order.

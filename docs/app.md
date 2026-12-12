@@ -139,6 +139,8 @@ every call needs a token made for that launch.
 
 ## Teams
 
+[Watch two developers share a regression test](https://www.kaosharness.com/#team). Commit the test with the fix. After pulling that change, a teammate can use **Changes → Run tests** to check their own edits. [Try both checkouts](../examples/team-board/README.md).
+
 A team is a private repository with members and projects. Lessons a
 conversation learned are shared into it as add-only files, so git cannot
 conflict, and each member's app imports them. See
