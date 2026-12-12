@@ -227,3 +227,37 @@ async def test_flaky_assertion_is_not_learned(project, monkeypatch):
         await s.prompt("Fix this.")
         assert not regression.active(s)
         assert not s.checked_correction
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path,original,edited,valid,invalid", [
+    ("options.json", '{"drafts": true, "days": 30}', '{"drafts": false, "days": 7}',
+     '{"days":7,"drafts":false}', '{"days":7,"drafts":0}'),
+    ("profile.toml", '[reports]\ndays=30', '[reports]\ndays=7', '[reports]\ndays = 7', '[reports]\ndays=5'),
+    ("site.yml", 'export:\n  drafts: true', 'export:\n  drafts: false',
+     '{"export":{"drafts":false}}', 'export: {}'),
+])
+async def test_required_setting_follows_the_key(project, path, original, edited, valid, invalid):
+    project[1].write_text(path, original)
+    async with Session(*project, Editor({path: edited})) as s:
+        await s.prompt("Fix the report. It must have seven days of history and exclude drafts.")
+        assert s.checked_correction
+        rules = list(checks.entries(s.bank, s.scope))
+        assert rules and all(rule.kind == "setting" for rule, _ in rules)
+        s.workspace.write_text(path, valid)
+        assert not checks.scan(s, [path])["problems"]
+        s.workspace.write_text(path, invalid)
+        assert checks.scan(s, [path])["hits"]
+        s.workspace.write_text(path, "{")
+        assert checks.scan(s, [path])["problems"]
+        (s.workspace.root / path).unlink()
+        assert checks.scan(s, [path])["problems"]
+        assert not checks.scan(s, ["other/" + path])["checked"]
+
+
+@pytest.mark.asyncio
+async def test_never_record_strings_or_unmentioned_settings(project):
+    project[1].write_text("settings.json", '{"key":"aaa","interval":2}')
+    async with Session(*project, Editor({"settings.json": '{"key":"bbb","interval":9}'})) as s:
+        await s.prompt("The key must change. Update interval.")
+        assert not list(checks.entries(s.bank, s.scope))

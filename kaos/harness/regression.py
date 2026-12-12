@@ -95,6 +95,9 @@ def missing_test(session, before, paths, text, command):
             or re.search(r"\b(?:stop|wait|leave|skip|no|without|don't|do not|just)\b",
                          text.replace("’", "'"), re.I)):
         return False
+    from kaos.harness import settings_checks
+    if settings_checks.mentions(text) and all(path.endswith(settings_checks.SUFFIXES) for path in paths):
+        return False
     for path in paths:
         if (re.search(r"(?:^|[/_.-])(?:tests?|specs?)(?:[/_.-]|$)", path, re.I)
                 or not (session.workspace.root / path).is_file()

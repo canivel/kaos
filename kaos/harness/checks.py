@@ -2,7 +2,7 @@
 
 Only learn a restriction when the same predicate fails on the snapshot and
 passes on the edit. A stored rule is data, never Python, a shell command or
-a user-supplied regular expression. Rules apply to the corrected directory.
+a user-supplied regular expression. Rules apply to a file or directory.
 """
 from __future__ import annotations
 
@@ -13,7 +13,9 @@ from pathlib import PurePosixPath
 import re
 import subprocess
 
+from kaos.harness import settings_checks
 from kaos.harness.bank import MemoryBank
+from kaos.harness.settings_checks import Setting
 from kaos.harness.regression import Regression
 
 MAX_BYTES = 512_000
@@ -170,7 +172,7 @@ def decode(text):
     data = json.loads(text)
     if not isinstance(data, dict):
         raise ValueError("expected a check object")
-    cls = {"regression": Regression, "literal": Literal}.get(data.get("kind"), Rule)
+    cls = {"regression": Regression, "literal": Literal, "setting": Setting}.get(data.get("kind"), Rule)
     return cls(**data)
 
 
@@ -190,6 +192,9 @@ def describe(rule, entry):
                 status=entry["status"], entry_id=entry["entry_id"])
     if isinstance(rule, Regression):
         return dict(info, directory=".", scope="Project test suite", type="Behavior")
+    if isinstance(rule, Setting):
+        return dict(info, directory=str(PurePosixPath(rule.path).parent),
+                    scope="Field · " + rule.key, type="Setting")
     suffix = rule.suffix if isinstance(rule, Literal) else ".py"
     pattern = (rule.directory + "/" if rule.directory != "." else "") + "**/*" + suffix
     return dict(info, directory=rule.directory, scope=pattern if suffix else "Extensionless files in " + rule.directory,
@@ -228,7 +233,8 @@ def learn(session, snapshot, changed, text, mode):
         return []
     patterns = list(dict.fromkeys(candidates(text)))
     literals = list(_literal_candidates(text))
-    if not patterns and not literals:
+    words = settings_checks.mentions(text)
+    if not patterns and not literals and not words:
         return []
     saved = []
     known = {rule for rule, _ in entries(session.bank, session.scope, None)}
@@ -245,11 +251,15 @@ def learn(session, snapshot, changed, text, mode):
             saved.append(describe(rule, session.bank.get(res.entry_id)))
 
     for path in changed:
-        if literals:
+        if literals or (words and path.endswith(settings_checks.SUFFIXES)):
             try:
                 original = _source(session.workspace, path, snapshot)
                 edited = _source(session.workspace, path)
                 if original is not None and edited is not None:
+                    if words and path.endswith(settings_checks.SUFFIXES):
+                        for rule in settings_checks.learn(path, original, edited, words):
+                            if rule not in known:
+                                save(rule, path, 1)
                     for target, replacement in literals:
                         file = PurePosixPath(path)
                         rule = Literal("literal", str(file.parent), file.suffix, target, replacement)
@@ -286,27 +296,29 @@ def learn(session, snapshot, changed, text, mode):
 
 
 def scan(session, paths):
-    """Scan changed text and Python files. Project tests run separately."""
+    """Scan changed text, configuration and Python files. Project tests run separately."""
     rules = list(entries(session.bank, session.scope))
     hits = []
     checked = 0
     problems = []
     for path in sorted(set(paths)):
         applicable = [(r, e) for r, e in rules if not isinstance(r, Regression)
-                      and (isinstance(r, Literal) or path.endswith(".py")) and r.applies(path)]
+                      and (not isinstance(r, Rule) or path.endswith(".py")) and r.applies(path)]
         if not applicable:
             continue
         try:
             source = _source(session.workspace, path)
             if source is None:
-                continue
+                applicable = [(r, e) for r, e in applicable if isinstance(r, Setting)]
             tree = ast.parse(source) if any(isinstance(r, Rule) for r, _ in applicable) else None
+            data = settings_checks.parse(path, source) if any(isinstance(r, Setting) for r, _ in applicable) else None
         except _PARSE_ERRORS:
             problems.append(f"{path} could not be checked. Check file size, encoding and syntax.")
             continue
         checked += len(applicable)
         for rule, entry in applicable:
-            lines = sorted(set(rule.violations(source if isinstance(rule, Literal) else tree)))
+            value = data if isinstance(rule, Setting) else source if isinstance(rule, Literal) else tree
+            lines = sorted(set(rule.violations(value)))
             if lines:
                 hits.append(dict(entry_id=entry["entry_id"], path=path, line=lines[0]))
                 problems.append(f"{path}:{lines[0]}  {rule.title}")
