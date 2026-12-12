@@ -5,6 +5,7 @@ import asyncio
 import json
 import os
 import subprocess
+import sys
 from types import SimpleNamespace
 
 import httpx
@@ -178,22 +179,24 @@ def test_cli_stream_without_a_schema_passes_text_blocks():
     assert got == ["Hel", "lo"]
 
 
-FAKE_CLI = '''#!/bin/sh
-case "$*" in *--help*) echo "--system-prompt-file --json-schema stream-json --tools \
---strict-mcp-config --setting-sources --include-partial-messages"; exit 0;; esac
-printf '%s\\n' "$@" > "{args}"
-cat > /dev/null
-cat "{fixture}"
-'''
+FAKE_CLI = r"""
+import sys
+from pathlib import Path
+if "--help" in sys.argv:
+    print("--system-prompt-file --json-schema stream-json --tools "
+          "--strict-mcp-config --setting-sources --include-partial-messages")
+else:
+    Path(__file__).with_name("args.txt").write_text("\n".join(sys.argv[2:]))
+    sys.stdin.buffer.read()
+    sys.stdout.buffer.write(Path(sys.argv[1]).read_bytes())
+"""
 
 
 def _fake_cli(tmp_path) -> ClaudeCodeProvider:
-    exe = tmp_path / "claude"
-    exe.write_text(FAKE_CLI.replace("{args}", str(tmp_path / "args.txt"))
-                   .replace("{fixture}", FIXTURE))
-    exe.chmod(0o755)
+    exe = tmp_path / "claude.py"
+    exe.write_text(FAKE_CLI)
     p = ClaudeCodeProvider(model_id="haiku", timeout=30, idle_timeout=30)
-    p._claude_exe = str(exe)
+    p._resolve_cmd = lambda: [sys.executable, str(exe), FIXTURE]
     return p
 
 
