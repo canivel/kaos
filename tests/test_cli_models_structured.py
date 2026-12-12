@@ -4,6 +4,8 @@ import asyncio
 import json
 import os
 import stat
+import subprocess
+import sys
 
 import pytest
 
@@ -35,6 +37,29 @@ CODEX_CATALOG = {"models": [{"slug": "gpt-x", "tool_mode": "code_mode_only",
                              "multi_agent_version": "v2", "apply_patch_tool_type": "freeform",
                              "experimental_supported_tools": ["clock"],
                              "supports_search_tool": True, "context_window": 1000}]}
+
+
+@pytest.fixture(autouse=True)
+def fake_interpreter(tmp_path, monkeypatch):
+    """Windows does not interpret the shebang on these two test scripts."""
+    if os.name != "nt":
+        return
+    start = subprocess.Popen
+    start_async = asyncio.create_subprocess_exec
+    scripts = (str(tmp_path / "codex"), str(tmp_path / "gemini"))
+
+    async def launch_async(*args, **kwargs):
+        if args[0] in scripts:
+            args = (sys.executable, *args)
+        return await start_async(*args, **kwargs)
+
+    def launch(args, *other, **kwargs):
+        if args[0] in scripts:
+            args = [sys.executable, *args]
+        return start(args, *other, **kwargs)
+
+    monkeypatch.setattr(subprocess, "Popen", launch)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", launch_async)
 
 
 def _fake(tmp_path, name: str, spec: dict) -> str:

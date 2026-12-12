@@ -113,7 +113,9 @@ def test_asking_for_bash_without_git_bash_stays_on_powershell(monkeypatch):
 
 
 def test_configure_takes_harness_shell_and_the_environment_wins(monkeypatch):
-    monkeypatch.delenv(hostos.SHELL_ENV, raising=False)
+    # Restore the original environment even if the variable was absent.
+    monkeypatch.setenv(hostos.SHELL_ENV, "")
+    monkeypatch.delenv(hostos.SHELL_ENV)
     hostos.configure({"harness": {"shell": "Bash"}})
     assert hostos.shell_preference() == "bash"
     hostos.configure({"harness": {"shell": "powershell"}})   # already set: kept
@@ -559,9 +561,11 @@ def test_git_helpers_get_no_console_on_windows(monkeypatch, tmp_path):
 
     def fake_run(argv, **kw):
         seen.append(kw)
-        return subprocess.CompletedProcess(argv, 0, "", "")
+        empty = "" if kw.get("text") else b""
+        return subprocess.CompletedProcess(argv, 0, empty, empty)
     monkeypatch.setattr(inflight.subprocess, "run", fake_run)
-    inflight._git(tmp_path, "status")
+    inflight._git(tmp_path, "mktree", stdin="100644 blob abc\tclaim.json\n")
+    assert seen[0]["input"] == b"100644 blob abc\tclaim.json\n"
     monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
     shared.org_fetch({"organisation": "https://example.invalid/org.git"})
     assert len(seen) == 2
@@ -581,3 +585,13 @@ def test_saving_rules_and_sign_ins_never_calls_chmod_on_windows(monkeypatch, tmp
     assert store.get("proj")["allow"] == ["bash:git status*"]
     connectors._write_user({"connectors": {}, "projects": {}})
     assert connectors._user_path().exists()
+
+
+def test_deny_all_applies_to_complex_invocations(monkeypatch):
+    from kaos.harness.permissions import denied
+    fake_windows(monkeypatch, {"pwsh": "pwsh.exe"})
+    command = '& "C:/Program Files/Python/python.exe" -m unittest'
+    assert denied("bash", command, ["bash:*"])
+    assert not matches("bash", command, ["bash:*"])
+    assert denied("bash", "git status && npm test", ["bash:npm*"])
+    assert not denied("bash", "git status", ["bash:npm*"])

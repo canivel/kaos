@@ -365,3 +365,38 @@ body:has(.scene.paused) .limits span:after{animation-play-state:paused}
 .settings-fields button.failed{background:#471f2c;border-color:#bf5c78}
 .settings-demo [role=status]{color:#92e2c6;font-size:16px;margin-top:18px;min-height:3em}
 .settings-demo [role=status].failed{color:#ffafba}
+
+/* Chapter selection, native playback and local comparison */
+@media(min-width:761px){.chapters{grid-template-columns:repeat(5,1fr)}}
+@media(max-width:760px){.chapters button:last-child{grid-column:1/-1}}
+.transport:not([hidden]),.revisions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.transport{margin:14px 0 22px}
+.transport button,.revisions button{border-radius:10px;color:var(--text);border:1px solid #393744;padding:9px 15px;min-height:42px;font-size:15px;background:#16151f}
+.transport .speed{margin-left:auto;min-width:78px}
+.transport button:hover,.revisions button:hover{border-color:var(--accent)}
+.transport [aria-pressed=true],.revisions [aria-pressed=true]{color:#19132a;background:var(--accent)}
+.replay-demo:not([hidden]){margin-top:72px;display:grid;grid-template-columns:1fr 1fr;gap:8%;align-items:center}
+.compare-intro h3{font-size:clamp(31px,3.3vw,52px);font-weight:540;line-height:1.12;letter-spacing:-.055em;margin:16px 0}
+.compare-intro p:not(.label){font-size:18px;margin-bottom:26px}
+.notes-preview{background:#f7f6fc;color:#1b172c;border-radius:22px;padding:clamp(20px,3vw,42px);min-height:415px}
+.notes-preview div,.notes-preview li{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.notes-preview strong{color:#1b172c;font-size:clamp(21px,2vw,32px);letter-spacing:-.04em}
+.notes-preview .entry-count{font:13px var(--mono);color:#534c66}
+.notes-preview ol{list-style:none;padding:0;margin:20px 0;min-height:254px}
+.notes-preview li{background:#eae9f3;padding:8px 16px;border-radius:10px;margin:6px 0;min-height:46px;font-weight:550}
+.notes-preview li span{color:#156c4e;font-size:14px}
+.notes-preview li.issue{background:#f9dce1;color:#812d42}
+.notes-preview li.issue span{color:#8b2542}
+.notes-preview .result{color:#534c66;font-size:15px}
+@media(max-width:850px){
+ .replay-demo:not([hidden]){grid-template-columns:1fr;gap:30px;margin-top:44px}
+}
+@media(max-width:590px){
+ .transport:not([hidden]),.revisions{gap:5px}
+ .transport button,.revisions button{padding:8px 9px;font-size:13px}
+ .transport .speed{min-width:54px}
+ .transport .moment{order:1;flex:1 0 100%}
+ .notes-preview li{padding:8px 10px;font-size:14px}
+ .notes-preview .entry-count{font-size:11px}
+ .notes-preview li span{font-size:12px}
+}

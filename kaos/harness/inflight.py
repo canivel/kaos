@@ -39,12 +39,15 @@ _ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_AUTHOR_NAME": "kaos", "GIT_AUTHOR_EMAIL
 
 
 def _git(root, *args: str, timeout: int = 30, stdin: str | None = None) -> tuple[int, str]:
+    # Git's mktree protocol requires LF. Text mode on Windows appends a CR
+    # to the name of claim.json, so a subsequent "git show" misses the claim.
     try:
         r = subprocess.run(
-            ["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout,
-            input=stdin, stdin=None if stdin is not None else subprocess.DEVNULL,
+            ["git", "-C", str(root), *args], capture_output=True, timeout=timeout,
+            input=stdin.encode() if stdin is not None else None,
+            stdin=None if stdin is not None else subprocess.DEVNULL,
             env={**os.environ, **_ENV}, **hostos.spawn_kwargs())
-        return r.returncode, r.stdout.strip()
+        return r.returncode, r.stdout.decode("utf-8", errors="replace").strip()
     except (OSError, subprocess.SubprocessError):
         return 1, ""
 

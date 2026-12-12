@@ -48,7 +48,7 @@ class Person:
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    monkeypatch.setattr(teamspace, "_URL", re.compile(r"^/.+\.git$"))
+    monkeypatch.setattr(teamspace, "_URL", re.compile(r"^(?:/|[A-Za-z]:[\\/]).+\.git$"))
     monkeypatch.setattr(teamspace, "github_login", lambda: None)
     # publish at once, so a test sees the push
     monkeypatch.setattr(teamspace, "publish_soon", lambda sp, msg: teamspace.publish(sp, msg))

@@ -1,0 +1,64 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.000
+Trip planner is still a draft, but it appears in the customer preview.
+
+00:00:05.000 --> 00:00:09.000
+We ask KAOS to keep drafts out of the weekly release notes.
+
+00:00:09.000 --> 00:00:14.000
+The new test fails twice on the original and passes twice on the fix.
+
+00:00:14.000 --> 00:00:18.000
+KAOS saves the check. Its test file stays in the project.
+
+00:00:18.000 --> 00:00:22.000
+A new feed includes a staff dashboard. The draft is already gone.
+
+00:00:22.000 --> 00:00:26.000
+In a new conversation, we ask KAOS to exclude internal updates.
+
+00:00:26.000 --> 00:00:30.000
+KAOS tests the second correction and runs the first test again.
+
+00:00:30.000 --> 00:00:34.000
+Learning now lists two active checks in the same project.
+
+00:00:34.000 --> 00:00:38.000
+We ask the agent to bring back an older template.
+
+00:00:38.000 --> 00:00:42.000
+The old template includes both the draft and the staff dashboard.
+
+00:00:42.000 --> 00:00:47.000
+KAOS runs both saved tests. Both fail. It asks the agent for a repair.
+
+00:00:47.000 --> 00:00:51.000
+The agent fixes the template. KAOS runs the tests again. Both pass.
+
+00:00:51.000 --> 00:00:55.000
+Customers see Offline maps and Faster search.
+
+00:00:55.000 --> 00:00:59.000
+The next import lists Offline maps twice. The two tests still pass.
+
+00:00:59.000 --> 00:01:03.000
+We ask KAOS to keep the first copy of each title.
+
+00:01:03.000 --> 00:01:07.000
+KAOS validates a third test and runs all three together.
+
+00:01:07.000 --> 00:01:11.000
+We restore the old template with this new data. All three mistakes return.
+
+00:01:11.000 --> 00:01:15.000
+In another conversation, KAOS flags the draft, staff update and duplicate.
+
+00:01:15.000 --> 00:01:19.000
+The agent repairs the template. KAOS verifies all three checks.
+
+00:01:19.000 --> 00:01:24.000
+The final preview contains two unique public updates.
+
+00:01:24.000 --> 00:01:28.000
+KAOS saved three checks from three corrections.

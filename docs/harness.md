@@ -56,7 +56,7 @@ The server binds to loopback only and every call needs a per-launch token
 embedded in the page; requests with a non-loopback Host are refused.
 
 Verified on macOS (a real Claude conversation end to end, and the native
-window). Not yet run on Windows (see [Windows](#windows)). The foot of the
+window). See [Windows](#windows) for the native checks and the limits of shell isolation. The foot of the
 sidebar shows which build is running: version, commit and date. A guide for
 people using the app is in [app.md](app.md).
 
@@ -1119,16 +1119,9 @@ asyncio.run(main())
 
 ## Windows
 
-**Status: written, not yet run on Windows.** The code was written on macOS.
-Each Windows choice sits behind a small function in `kaos/harness/hostos.py`,
-and `tests/test_harness_hostos.py` checks the exact program, arguments,
-process flags and kill command KAOS would hand to Windows. That proves what
-KAOS asks for, not that Windows does it. CI has a `windows-latest` job that
-reports without failing the pipeline until it has been green once; test files
-that need a POSIX system are skipped there with their reason (`conftest.py`).
+The [Windows regression run](https://github.com/canivel/kaos/actions/runs/48994467295) exercised the Python and JavaScript checks on a native Windows runner. The test suite also verifies host file isolation, blocked loopback access and timeouts. Those tests cover command execution, not the native desktop window.
 
-What is different there:
-
+- **Automatic regression checks** use a [disposable AppContainer](project-checks.md#windows-regression-checks) for each clean copy. The runner must be accessible to the container. If it cannot launch, the check cannot be validated.
 - **The shell is PowerShell.** `pwsh` (PowerShell 7) when it is installed, else
   `powershell.exe` (Windows PowerShell 5.1), started with `-NoProfile
   -NonInteractive -Command`. The `bash` tool keeps its name and its description
@@ -1141,14 +1134,14 @@ What is different there:
 
   It is used when Git for Windows' `bash.exe` is found; WSL's `bash.exe` is
   never taken for it. Otherwise KAOS stays on PowerShell.
-- **There is no sandbox.** Windows has no `sandbox-exec` or `bwrap`, so the
+- **Ordinary shell commands are unsandboxed.** Windows has no `sandbox-exec` or `bwrap`, so the
   mode is `none` and `kaos up`, the app and the terminal client say so. A
   shell command can write anywhere your account can and can read your SSH
   keys. What still holds: the file tools only touch paths inside the
   workspace, refuse `.git/hooks` and `.git/config` (and names Windows reads as
   those, such as `config::$DATA` or `config.`), and the permission modes and
   rules apply as everywhere else. `strict` sandboxing refuses to start.
-- **Nothing runs unattended.** Background credit (replaying a task with and
+- **Background credit is disabled.** Background credit (replaying a task with and
   without a lesson) only runs inside a working sandbox, so on Windows it is
   off. Measure a lesson yourself with `kaos lessons credit`.
 - **Plan mode and "always" rules are stricter under PowerShell.** Only a short

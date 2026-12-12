@@ -393,6 +393,10 @@ class Workspace:
         self.network = network
         self.strict = strict
         self.sandbox = detect_sandbox() if sandbox == "auto" else sandbox
+        # Only disposable regression copies get a Windows AppContainer.
+        # Live workspace commands must continue to report their actual isolation.
+        self.check_sandbox = ("appcontainer" if sandbox == "auto" and hostos.is_windows()
+                              else self.sandbox)
         if strict and self.sandbox == "none":
             raise WorkspaceError(
                 "strict sandboxing requested but no sandbox mechanism is "
@@ -746,7 +750,7 @@ class Workspace:
     _EXCLUDES = (".git\n.kaos/\n*.db\n*.db-wal\n*.db-shm\n__pycache__/\n*.pyc\n"
                  "node_modules/\n.venv/\n.pytest_cache/\n.ruff_cache/\n.mypy_cache/\n")
 
-    def _ensure_shadow(self) -> None:
+    def _ensure_shadow(self) -> str | None:
         fresh = not (self._shadow_dir / "HEAD").exists()
         if fresh:
             self._shadow_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -756,10 +760,26 @@ class Workspace:
         info = self._shadow_dir / "info"
         info.mkdir(exist_ok=True)
         exclude = info / "exclude"
-        if fresh or not exclude.exists() or exclude.read_text() != self._EXCLUDES:
-            exclude.write_text(self._EXCLUDES)
+        rules = self._EXCLUDES
+        nested = None
+        # A custom KAOS_HOME can sit inside the checkout. Staging the object
+        # store itself makes each successive snapshot grow exponentially.
+        store = self._shadow_dir.parent.resolve()
+        if store.is_relative_to(self.root):
+            rel = store.relative_to(self.root).as_posix()
+            if rel == "." or "\n" in rel or "\r" in rel:
+                raise WorkspaceError("Choose a snapshot directory outside this workspace")
+            literal = "".join(("\\" + c) if c in "\\*?[]" else c for c in rel)
+            rules += f"/{literal}/\n"
+            nested = f":(top,literal){rel}"
+            if not fresh and (not exclude.exists() or exclude.read_text() != rules):
+                # Upgrade old indexes without removing files from disk.
+                self._shadow("rm", "-rf", "--cached", "--ignore-unmatch", "--", nested)
+        if fresh or not exclude.exists() or exclude.read_text() != rules:
+            exclude.write_text(rules)
         if fresh:
             self._shadow("config", "core.autocrlf", "false")
+        return nested
 
     def snapshot(self, label: str = "") -> str:
         """Record the current tree. Returns a snapshot id (a commit sha)."""
@@ -798,7 +818,9 @@ class Workspace:
     def restore(self, snapshot: str) -> None:
         """Roll the working tree back to a snapshot (tracked + untracked,
         ignored files are left alone)."""
-        self._ensure_shadow()
+        nested = self._ensure_shadow()
+        if nested and self._shadow("ls-tree", snapshot, "--", nested).stdout:
+            raise WorkspaceError("Cannot restore a snapshot containing its own storage")
         self.snapshot("pre-restore")           # the undo is itself undoable
         self._shadow("read-tree", "--reset", "-u", snapshot)
         self._shadow("clean", "-fdq")

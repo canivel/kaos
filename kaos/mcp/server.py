@@ -28,6 +28,7 @@ from mcp.server import Server
 from mcp.types import TextContent, Tool
 
 from kaos.core import Kaos
+from kaos.harness.hostos import pid_alive as _pid_alive
 from kaos.ccr.runner import ClaudeCodeRunner
 from kaos.router.gepa import GEPARouter
 
@@ -1310,18 +1311,6 @@ def _result_payload(agent_id: str, result: str) -> dict:
             "full_result_path": f"Use agent_read(agent_id='{agent_id}', path='/result.txt') for the full output",
         }
     return {"agent_id": agent_id, "result": result}
-
-
-def _pid_alive(pid: int | None) -> bool:
-    if not pid:
-        return False
-    try:
-        os.kill(int(pid), 0)
-    except PermissionError:
-        return True
-    except (OSError, ValueError):
-        return False
-    return True
 
 
 def _run_state(agent_id: str) -> dict:

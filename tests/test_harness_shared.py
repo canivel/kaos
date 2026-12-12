@@ -578,7 +578,7 @@ def test_folding_keeps_what_is_current_and_everyone_ends_up_the_same(team):
 def test_an_organisations_memory_stands_above_the_teams(team, tmp_path, monkeypatch):
     alice, bob = team
     import re
-    monkeypatch.setattr(shared, "_ORG_URL", re.compile(r"^/.+\.git$"))   # a local path here
+    monkeypatch.setattr(shared, "_ORG_URL", re.compile(r"^(?:/|[A-Za-z]:[\\/]).+\.git$"))   # a local path here
     org_origin = tmp_path / "org.git"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(org_origin)], check=True)
     org = tmp_path / "org"

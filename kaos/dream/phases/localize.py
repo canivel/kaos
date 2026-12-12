@@ -5,7 +5,7 @@ Borrowed from "Where LLM Agents Fail and How They Can Learn From Failures"
 *decisive* one — the agent usually went wrong several steps earlier and the
 later error is just where it finally surfaced. This phase reconstructs the
 agent's trajectory (tool_calls + shared_log, chronologically) and points at
-the earliest step that decided the outcome.
+the most likely decisive step using prior changes to the affected resource.
 
 Heuristic-first, LLM-fallback — the same discipline as the diagnoser:
 deterministic scoring handles the common shapes for free; the LLM is only
@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -36,6 +37,7 @@ class TraceStep:
     is_error: bool
     is_decision: bool      # intent / vote / decision / a write-ish tool call
     raw_id: Any            # tool_calls.call_id or shared_log.log_id
+    target: tuple[str, str] | None = None
 
 
 @dataclass
@@ -57,17 +59,31 @@ _DECISIVE_TOOL_HINTS = ("write", "save", "delete", "deploy", "apply",
                         "exec", "run", "create", "update", "merge", "push")
 
 
+def _target(raw: str) -> tuple[str, str] | None:
+    """Only structured resource identifiers. Never include file contents in a rationale."""
+    try:
+        args = json.loads(raw)
+    except (TypeError, ValueError, RecursionError):
+        return None
+    if isinstance(args, dict):
+        for key in ("path", "file_path", "key"):
+            value = args.get(key)
+            if isinstance(value, str) and value:
+                return ("key" if key == "key" else "path", value)
+    return None
+
+
 def _load_trace(conn: sqlite3.Connection, agent_id: str) -> list[TraceStep]:
     """Merge tool_calls + shared_log for one agent into a single ordered
-    timeline. Ordering is by timestamp; ties broken tool-before-log so an
+    timeline. Ordering is by timestamp; ties broken log-before-tool so an
     erroring tool call sorts after the intent that launched it."""
     steps: list[TraceStep] = []
 
     try:
         rows = conn.execute(
             "SELECT call_id, tool_name, status, error_message, "
-            "started_at FROM tool_calls WHERE agent_id = ? "
-            "ORDER BY started_at",
+            "started_at, input FROM tool_calls WHERE agent_id = ? "
+            "ORDER BY started_at, rowid",
             (agent_id,),
         ).fetchall()
     except sqlite3.OperationalError:
@@ -78,12 +94,13 @@ def _load_trace(conn: sqlite3.Connection, agent_id: str) -> list[TraceStep]:
         )
         is_err = (status == "error") or bool(err)
         lname = (tool_name or "").lower()
-        decisive = any(h in lname for h in _DECISIVE_TOOL_HINTS)
+        decisive = (any(h in lname for h in _DECISIVE_TOOL_HINTS)
+                    or bool(re.search(r"(?:^|[._-])(?:edit|patch)(?:$|[._-])", lname)))
         label = f"tool:{tool_name}" + (f" ERROR {err[:80]}" if err else "")
         steps.append(TraceStep(
             kind="tool", position=0, ts=ts or "",
             label=label, is_error=is_err, is_decision=decisive,
-            raw_id=call_id,
+            raw_id=call_id, target=_target(r[5]),
         ))
 
     try:
@@ -123,9 +140,14 @@ def _trace_fingerprint(steps: list[TraceStep]) -> str:
     """Stable hash over the *shape* of the trace (kinds + error flags +
     decision flags), not the contents — so two structurally-identical
     failures share a cached localization."""
-    shape = "|".join(
-        f"{s.kind}:{int(s.is_error)}{int(s.is_decision)}" for s in steps
-    )
+    # Keep equality between targets, not their names. Two otherwise identical
+    # traces failing on different files may point to different writes.
+    targets: dict[tuple[str, str], int] = {}
+    parts = []
+    for s in steps:
+        target = targets.setdefault(s.target, len(targets)) if s.target else -1
+        parts.append(f"{s.kind}:{int(s.is_error)}{int(s.is_decision)}:{target}")
+    shape = "|".join(parts)
     return hashlib.sha256(shape.encode("utf-8", "replace")).hexdigest()[:16]
 
 
@@ -134,11 +156,9 @@ def _heuristic_localize(
 ) -> tuple[int, str, float] | None:
     """Return (index_into_steps, rationale, confidence) or None.
 
-    Logic: find the first error. Walk *backwards* from it collecting
-    decision steps. The earliest decision step that precedes the first
-    error and was itself not a read-only lookup is the prime suspect —
-    a wrong decision that the agent only paid for later. If there is no
-    decision before the error, the error step itself is the critical one.
+    Prefer a mutation of the failed resource, then a revision to a file
+    already written in this run. With no such evidence, retain the original
+    intent heuristic, or the error itself when nothing preceded it.
     """
     if not steps:
         return None
@@ -159,6 +179,24 @@ def _heuristic_localize(
             f"`{s.label}` is itself the critical step.",
             0.7,
         )
+
+    failed_target = steps[first_err_idx].target
+    written = set()
+    match = revision = None
+    for index in decisions_before:
+        target = steps[index].target
+        if target is None:
+            continue
+        if target == failed_target:
+            match = index
+        if target[0] == "path" and target in written:
+            revision = index
+        written.add(target)
+    if match is not None:
+        return (match, f"Last change to the failed resource: `{steps[match].label}`.", 0.85)
+    if revision is not None:
+        return (revision, f"Most recent revision of a previously written file: "
+                f"`{steps[revision].label}`. No direct target match.", 0.65)
 
     earliest = decisions_before[0]
     s = steps[earliest]
@@ -231,7 +269,7 @@ def localize(
     heuristic_floor: float = 0.6,
     persist: bool = True,
 ) -> CriticalStep | None:
-    """Localize the earliest decisive error in ``agent_id``'s trajectory.
+    """Localize the likely decisive step in ``agent_id``'s trajectory.
 
     Heuristic first. The LLM (if ``llm_call_fn`` given) is consulted only
     when the heuristic confidence is below ``heuristic_floor``, and its

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KAOS · Turn coding corrections into deterministic checks</title>
-  <meta name="description" content="KAOS turns corrections into regression tests with your project’s own tools. Watch it stop a weekly digest from reaching people who unsubscribed.">
+  <meta name="description" content="KAOS turns corrections into regression tests with your project’s own tools. Watch three corrections become tests that catch mistakes in the next release notes.">
   <meta property="og:title" content="KAOS · Turn coding corrections into deterministic checks">
-  <meta property="og:description" content="KAOS turns corrections into regression tests with your project’s own tools. Watch it stop a weekly digest from reaching people who unsubscribed.">
+  <meta property="og:description" content="KAOS turns corrections into regression tests with your project’s own tools. Watch three corrections become tests that catch mistakes in the next release notes.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -40,17 +40,17 @@
   <section class="hero">
     <div class="wrap">
       <div class="intro">
-        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.2.0"><i></i>KAOS Desktop 3.2.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
+        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.2.1"><i></i>KAOS Desktop 3.2.1 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
         <h1>Turn corrections<br><em>into checks.</em></h1>
-        <p>KAOS uses your project’s own tools to turn corrections into regression tests. Check code, data and configuration in any language your test runner supports.</p>
+        <p>Correct your coding agent once. KAOS can turn that correction into a test and run it on future edits, in any language your test runner supports.</p>
         <div class="cta">
           <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Get KAOS</a>
-          <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch session</a>
+          <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch the demo</a>
         </div>
         <div class="platforms">Open source <b>·</b> macOS <b>·</b> Windows <b>·</b> Linux</div>
       </div>
       <a href="#how" class="desk-shot" data-watch aria-label="Watch a recorded KAOS desktop session">
-        <video muted playsinline loop preload="none" width="1280" height="782" aria-hidden="true" poster="assets/digest.png" src="assets/preview.mp4"></video>
+        <video muted playsinline loop preload="none" width="1280" height="720" aria-hidden="true" poster="assets/weekly.jpg" src="assets/weekly-preview.mp4"></video>
       </a>
       <div class="scene">
         <canvas aria-hidden="true"></canvas>
@@ -73,31 +73,61 @@
   </section>
   <section class="block" id="how">
     <div class="wrap reveal" id="rules">
-      <p class="label">KAOS Desktop · 52 seconds</p>
-      <h2>They unsubscribed. Why did they get the email?</h2>
-      <p class="lead">The original test checks delivery order. It never tries an unsubscribed contact. Watch KAOS generate that missing test in JavaScript and use it to catch a different mistake in the next conversation.</p>
-      <div class="chapters" role="group" aria-label="Jump to a moment in the recording">
-        <button data-time="0" aria-pressed="true"><span>00:00</span>Report the bug</button>
-        <button data-time="11" aria-pressed="false"><span>00:11</span>Validate the test</button>
-        <button data-time="27" aria-pressed="false"><span>00:27</span>Catch the regression</button>
-        <button data-time="37" aria-pressed="false"><span>00:37</span>Verify the repair</button>
+      <p class="label">KAOS Desktop · 1 min 28 sec</p>
+      <h2>What does KAOS remember next week?</h2>
+      <p class="lead">Our release notes listed a feature we hadn’t shipped. Then a staff update slipped in. Watch what happens when we bring back the old template in a new conversation, without repeating the corrections.</p>
+      <div class="chapters" role="group" aria-label="Jump to a chapter">
+        <button data-time="0" aria-pressed="true"><span>00:00</span>Exclude drafts</button>
+        <button data-time="18" aria-pressed="false"><span>00:18</span>Hide staff updates</button>
+        <button data-time="34" aria-pressed="false"><span>00:34</span>Restore the old template</button>
+        <button data-time="55" aria-pressed="false"><span>00:55</span>Catch duplicates</button>
+        <button data-time="67" aria-pressed="false"><span>01:07</span>Run all three checks</button>
       </div>
       <figure class="recording">
-        <video controls muted playsinline preload="metadata" poster="assets/digest.png" width="1280" height="782" aria-label="KAOS validates a JavaScript test for unsubscribed contacts and uses it to catch a faulty filter" aria-describedby="recording-details">
-          <source src="assets/digest.mp4" type="video/mp4">
-          <track kind="captions" src="assets/digest.vtt" srclang="en" label="English">
-          <a href="assets/digest.mp4">Download the recording</a>
-        </video>
-        <figcaption id="recording-details">Recorded in a KAOS Desktop 3.2 development build with GPT-6.1 Terra. We used synthetic contacts and deliberately introduced the second bug. No emails were sent. We shortened waits and enlarged the results. <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/digest">Try the example ↗</a></figcaption>
+        <div class="screen">
+          <video controls playsinline preload="metadata" poster="assets/weekly.jpg" width="1920" height="1080" aria-label="How KAOS learned three checks for weekly release notes" aria-describedby="recording-details">
+            <source media="(max-width: 640px)" src="assets/weekly-mobile.mp4" type="video/mp4">
+            <source src="assets/weekly.mp4" type="video/mp4">
+            <track kind="captions" src="assets/weekly.vtt" srclang="en" label="English">
+            <a href="assets/weekly.mp4">Download the recording</a>
+          </video>
+        </div>
+        <div class="transport" hidden>
+          <button data-move="-5" aria-label="↶ 5s back">↶ 5s</button>
+          <button data-move="5" aria-label="5s ↷ forward">5s ↷</button>
+          <button class="moment" data-move="chapter">Replay chapter</button>
+          <button class="speed" aria-label="1× playback speed">1×</button>
+          <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
+        </div>
+        <figcaption id="recording-details">Recorded in KAOS Desktop with GPT-6.1 Terra. The customer previews show the sample project’s actual output. We combined selected runs, shortened waits and added labels. <a class="link" href="assets/weekly.mp4" download>Save video ↓</a></figcaption>
       </figure>
       <details class="session-notes">
-        <summary>Read the session transcript</summary>
-        <p><strong>00:00 · Weekly digest</strong> We report that people who unsubscribed still receive the email. The agent adds a test with both active and unsubscribed contacts and updates the filter.</p>
-        <p><strong>00:11 · Validation</strong> KAOS runs the project’s test command in fresh copies. The new assertion fails twice on the original code and passes twice on the fix. The Learning panel shows the test file.</p>
-        <p><strong>00:18 · Another conversation</strong> We ask the agent to convert subscription flags into strings. In JavaScript even the string <code>"false"</code> is truthy, so the filter includes everyone.</p>
-        <p><strong>00:27 · Failed check</strong> The new test fails. KAOS asks the agent to repair the implementation and keep the test unchanged.</p>
-        <p><strong>00:37 · Verification</strong> The agent compares the value with <code>"true"</code>. Both tests pass. The Learning panel records the repair.</p>
+        <summary>Read the walkthrough and recording notes</summary>
+        <p><strong>00:00 · First correction</strong> Trip planner is still a draft. We ask the agent to exclude drafts. KAOS runs the new test in fresh copies. It fails twice on the original and passes twice after the fix. The Learning panel lists the check.</p>
+        <p><strong>00:18 · New data</strong> The next feed includes a staff dashboard. The draft stays out. We tell the agent to exclude internal updates too. KAOS validates a second test and runs both.</p>
+        <p><strong>00:34 · Fresh conversation</strong> We deliberately restore an older template that trims titles but ignores both filters. KAOS detects two failures and asks the agent to fix them. The agent keeps title trimming. KAOS checks the repair, and customers see Offline maps and Faster search.</p>
+        <p><strong>00:55 · Another correction</strong> The next import repeats Offline maps. The two tests still pass. We ask the agent to keep the first copy. KAOS adds a third check for duplicates.</p>
+        <p><strong>01:07 · One more restore</strong> The same old template now fails all three checks. The recorded repair passes all three. Customers see two unique public updates.</p>
+        <p>We simulated weekly imports in separate conversations on the same day. The data is fictional. We tried several prompts and selected runs that show automatic checks. In another take the agent claimed a repair without changing the code. KAOS reran the tests and marked it failed. The project gains tests. The model weights stay the same.</p>
       </details>
+      <section class="replay-demo" aria-labelledby="compare-title" hidden>
+        <div class="compare-intro">
+          <p class="label">Try the same import</p>
+          <h3 id="compare-title">Which updates would customers see?</h3>
+          <p>Run the five entries from the final import through each version of the code. Your browser runs the example locally.</p>
+          <div class="revisions" role="group" aria-label="Release notes version">
+            <button data-rev="0" aria-pressed="true">Original</button>
+            <button data-rev="1" aria-pressed="false">1 fix</button>
+            <button data-rev="2" aria-pressed="false">2 fixes</button>
+            <button data-rev="3" aria-pressed="false">3 fixes</button>
+          </div>
+        </div>
+        <div class="notes-preview" aria-live="polite" aria-atomic="true">
+          <div><strong>Release notes</strong><span class="entry-count"></span></div>
+          <ol></ol>
+          <p class="result"></p>
+        </div>
+      </section>
     </div>
   </section>
   <section class="block" id="settings">
@@ -177,7 +207,7 @@
         </article>
       </div>
       <div class="questions" id="others">
-        <details><summary>Which languages and files can KAOS check?</summary><p>KAOS can use your project’s own test command for any language, including tests for SQL, configuration and data. Automatic validation needs a working macOS or Linux sandbox and a test suite that runs offline in a clean copy. For any UTF-8 text file, try “Use <code>`/v2/users`</code> instead of <code>`/v1/users`</code>.” For JSON, YAML and TOML, KAOS can check required numbers and flags. Python also supports checks for imports, calls and required keywords. <a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Read the guide ↗</a></p></details>
+        <details><summary>Which languages and files can KAOS check?</summary><p>KAOS can use your project’s own test command for any language, including tests for SQL, configuration and data. The test suite must run offline in a clean copy. Automatic validation uses sandbox-exec on macOS, bubblewrap on Linux and AppContainer on Windows. Your test runner must be accessible inside the sandbox. For any UTF-8 text file, try “Use <code>`/v2/users`</code> instead of <code>`/v1/users`</code>.” For JSON, YAML and TOML, KAOS can check required numbers and flags. Python also supports checks for imports, calls and required keywords. <a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Read the guide ↗</a></p></details>
         <details><summary>How does KAOS validate a regression test?</summary><p>The agent adds a test to the project. KAOS runs the same test on both versions. The new assertion must fail twice on the original and the suite must pass twice on the edit. You can review the test file and its history in Learning. Each test covers the cases it exercises.</p></details>
         <details><summary>What happens when a check fails?</summary><p>KAOS can request one repair under your current permissions and budget. It checks the result again. You can disable the check in Learning. A generated test stays in your project and can also run in CI.</p></details>
         <details><summary>Does the rule go into every prompt?</summary><p>KAOS keeps checks out of the prompt. Your agent can read test files in your project. When a check fails, KAOS can send a diagnostic. Written memory is separate, with up to six lessons selected for a task.</p></details>
@@ -193,7 +223,7 @@
     <div class="wrap reveal">
       <img src="assets/kaos.svg" width="68" height="62" alt="">
       <h2>Try KAOS in your project</h2>
-      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.2.0/docs/app.md">Read the app guide ↗</a></div>
+      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.2.1/docs/app.md">Read the app guide ↗</a></div>
     </div>
   </section>
 </main>

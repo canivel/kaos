@@ -14,8 +14,8 @@ On Windows:
 - **Process trees.** A command starts in its own process group with no console
   window; the tree is ended with ``taskkill /T /F /PID``. There is no polite
   stop first: a console program without a shared console cannot be sent one.
-- **Sandbox.** There is none. ``detect_sandbox`` says ``none`` and everything
-  that needs a real sandbox (background credit) stays off.
+- **Sandbox.** Live commands are unsandboxed. Only clean-copy checks use
+  AppContainer (see wincheck.py). Background credit stays off.
 - **Owner-only files.** ``chmod`` means nothing there. The protection is the
   access list of the user profile that holds ``KAOS_HOME``; ``restrict_to_owner``
   does nothing and says so by returning False.
@@ -255,3 +255,24 @@ def odd_windows_name(part: str) -> bool:
     ``config.`` and ``config `` all open ``config``. A guard that compares
     names must refuse these."""
     return ":" in part or (part not in (".", "..") and part != part.rstrip(". "))
+
+
+def pid_alive(pid: int | None) -> bool:
+    if not pid:
+        return False
+    try:
+        if os.name == "nt":
+            # On Windows signal 0 is CTRL_C_EVENT, not a liveness check.
+            import _winapi
+            # SYNCHRONIZE grants wait access only.
+            handle = _winapi.OpenProcess(0x00100000, False, int(pid))
+            try:
+                return _winapi.WaitForSingleObject(handle, 0) == _winapi.WAIT_TIMEOUT
+            finally:
+                _winapi.CloseHandle(handle)
+        os.kill(int(pid), 0)
+    except PermissionError:
+        return True
+    except (OSError, ValueError):
+        return False
+    return True

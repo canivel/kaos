@@ -1,5 +1,6 @@
 """The public session loop learns and reuses tests without model calls in CI."""
 import json
+import os
 import shutil
 import sys
 
@@ -66,7 +67,8 @@ async def test_literal_check_any_text(project, extension):
         assert checks.timeline(later.afs, later.scope)[0]["recent"][0]["fixed"]
 
 
-COMMAND = f'"{sys.executable}" -m unittest discover'
+COMMAND = (f'& "{os.environ.get("KAOS_TEST_PYTHON", sys.executable)}" -m unittest discover'
+           if os.name == "nt" else f'"{sys.executable}" -m unittest discover')
 TEST = """import unittest
 import json
 from pathlib import Path
@@ -81,7 +83,7 @@ FIX = {"report.json": GOOD, "test_report.py": TEST}
 
 
 def configured(project, *edits, mode="auto", command=COMMAND, permissions=None):
-    if project[1].sandbox == "none":
+    if project[1].check_sandbox == "none":
         pytest.skip("regression validation requires an OS sandbox")
     return Session(*project, Editor(*edits), permissions=permissions or Permissions("auto"),
                    config={"harness": {"verify": command, "learning": mode}})
@@ -196,7 +198,7 @@ async def test_follow_up_respects_scope(project, message):
 
 @pytest.mark.asyncio
 async def test_unsupported_sandbox_never_runs_a_generated_test(project, monkeypatch):
-    monkeypatch.setattr(project[1], "sandbox", "none")
+    monkeypatch.setattr(project[1], "check_sandbox", "none")
     project[1].write_text("report.json", BAD)
     monkeypatch.setattr(regression, "_run", lambda *_: pytest.fail("unsandboxed command"))
     async with Session(*project, Editor(FIX), permissions=Permissions("auto"),
@@ -261,3 +263,63 @@ async def test_never_record_strings_or_unmentioned_settings(project):
     async with Session(*project, Editor({"settings.json": '{"key":"bbb","interval":9}'})) as s:
         await s.prompt("The key must change. Update interval.")
         assert not list(checks.entries(s.bank, s.scope))
+
+
+@pytest.mark.skipif(os.name != "nt", reason="requires a Windows AppContainer")
+def test_windows_checks_isolated_from_workspace_and_host(project, monkeypatch):
+    import socket
+    ws = project[1]
+    assert ws.sandbox == "none" and ws.check_sandbox == "appcontainer"
+    monkeypatch.setenv("KAOS_PRIVATE_VALUE", "must stay private")
+    ws.write_text("original.txt", "unchanged")
+    private = ws.root.parent / "unrelated.txt"
+    private.write_text("private")
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        port = listener.getsockname()[1]
+        ws.write_text("probe.js", f"""
+const fs = require('node:fs'), assert = require('node:assert');
+assert(!process.env.KAOS_PRIVATE_VALUE);
+assert.throws(() => fs.readFileSync({json.dumps(str(private))}), err => ['EPERM','EACCES'].includes(err.code));
+assert.throws(() => fs.writeFileSync({json.dumps(str(private))},'modified'), err => ['EPERM','EACCES'].includes(err.code));
+fs.writeFileSync('original.txt','copy');
+const s = require('node:net').connect({port}, '127.0.0.1');
+s.on('connect', () => process.exit(2));
+s.on('error', () => console.log('isolated'));
+""")
+        result = regression._run(ws, ws.snapshot("sandbox probe"), "node probe.js")
+    assert result.sandbox == "appcontainer"
+    assert result.returncode == 0 and "isolated" in result.output, result
+    assert private.read_text() == "private" and (ws.root / "original.txt").read_text() == "unchanged"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="requires a Windows AppContainer")
+def test_windows_timeout_stops_the_command(tmp_path):
+    from kaos.harness import wincheck
+    with wincheck.profile(tmp_path) as sid:
+        env = {"HOME": str(tmp_path), "PATH": os.environ["PATH"]}
+        result = wincheck.run(tmp_path, "Start-Sleep -Seconds 60", env, sid, timeout=1)
+    assert result.timed_out and result.returncode == 124
+
+
+def test_explicitly_unsandboxed_workspace_cannot_run_checks(tmp_path):
+    from kaos.harness.workspace import WorkspaceError
+    with Workspace(tmp_path, sandbox="none") as ws:
+        assert ws.check_sandbox == "none"
+        with pytest.raises(WorkspaceError):
+            regression._run(ws, "invalid", "echo ignored")
+
+
+def test_nested_snapshot_store_does_not_copy_itself(tmp_path, monkeypatch):
+    home = tmp_path / "state [local]"
+    monkeypatch.setenv("KAOS_HOME", str(home))
+    ws = Workspace(tmp_path, sandbox="none")
+    (tmp_path / "hello.txt").write_text("first")
+    before = ws.snapshot()
+    (tmp_path / "hello.txt").write_text("second")
+    assert ws.changed_files(before) == ["hello.txt"]
+    assert ws._shadow("ls-tree", "-r", "--name-only", "HEAD").stdout.splitlines() == ["hello.txt"]
+    ws.restore(before)
+    assert (tmp_path / "hello.txt").read_text() == "first"
+    assert ws.has_snapshot(before)

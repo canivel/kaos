@@ -23,8 +23,20 @@ class LocalEnv:
 
     async def exec(self, command, cwd=None, env=None, timeout_sec=None, user=None):
         import os
-        p = await asyncio.create_subprocess_shell(
-            command, cwd=cwd or self.root, stdout=asyncio.subprocess.PIPE,
+        if os.name == "nt":
+            # Harbor runs in a POSIX container. Use Git Bash for this local double.
+            from kaos.harness.hostos import find_git_bash
+            bash = find_git_bash()
+            if not bash:
+                pytest.skip("the local Harbor stand-in needs bash")
+            import re
+            # Translate Windows paths, preserving shell escapes such as printf's \n.
+            command = re.sub(r"[A-Za-z]:\\[\w.\\-]+", lambda m: Path(m[0]).as_posix(), command)
+            argv = [bash, "-c", 'export PATH="/usr/bin:$PATH"; ' + command]
+        else:
+            argv = ["/bin/sh", "-c", command]
+        p = await asyncio.create_subprocess_exec(
+            *argv, cwd=cwd or self.root, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, env={**os.environ, **(env or {})})
         out, err = await asyncio.wait_for(p.communicate(), timeout_sec)
         return SimpleNamespace(stdout=out.decode(), stderr=err.decode(),
@@ -165,6 +177,7 @@ def _mcp_app(transport, seen_headers):
 
 
 @pytest.mark.parametrize("transport", ["sse", "streamable-http"])
+@pytest.mark.skipif(not shutil.which("pkill"), reason="local relay cleanup needs POSIX pkill")
 async def test_task_mcp_server_reaches_the_agent_through_the_relay(tmp_path, transport, monkeypatch):
     """The relay holds one MCP session inside the environment, so state
     survives between one-shot calls; credentials travel in the exec env."""
@@ -247,7 +260,7 @@ async def test_task_skills_are_named_in_the_instruction(tmp_path):
     sent = [m["content"] for m in router.seen[0] if m.get("role") == "user"][0]
     assert sent.startswith("fix the page")
     assert "web-perf: Measure and fix layout shift." in sent
-    assert str(skills / "perf" / "SKILL.md") in sent
+    assert (skills / "perf" / "SKILL.md").as_posix() in sent
     assert [m["content"] for m in plain.seen[0] if m.get("role") == "user"] == ["fix the page"]
 
 
@@ -360,11 +373,12 @@ async def test_shell_results_say_what_to_do_next(tmp_path, monkeypatch):
     assert "shell call itself failed" in out and "job-0001.log" in out
 
 
+@pytest.mark.skipif(not shutil.which("pkill"), reason="detached process cleanup needs POSIX pkill")
 async def test_a_slow_command_keeps_running_and_hands_back_control(tmp_path, monkeypatch):
     """A command that outlives its wait is not killed: the model gets what it
     wrote so far, the log to follow, and can pick up the result later."""
     from kaos.harness import harbor_agent as H
-    monkeypatch.setattr(H, "OUTPUT_DIR", str(tmp_path / "jobs"))
+    monkeypatch.setattr(H, "OUTPUT_DIR", (tmp_path / "jobs").as_posix())
     t = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path))
     t0 = time.time()
     out = await t.bash("echo started; sleep 3; echo finished > done.txt; echo end; exit 7",
@@ -403,19 +417,31 @@ def test_only_the_mark_on_its_own_last_line_confirms():
     assert not H.says_done("") and not H.says_done(None)
 
 
-async def test_a_turn_that_runs_over_is_stopped_before_the_benchmark_kills_it(tmp_path):
+async def test_a_turn_that_runs_over_is_stopped_before_the_benchmark_kills_it(tmp_path, monkeypatch):
     """Found on the development set: the model kept working past its time and
     the benchmark killed the agent. The run now ends by itself, with a result."""
     from kaos.harness import harbor_agent as H
+
+    from kaos.harness.session import Session
+
+    # Measure the deadline independently of committing the final Git snapshot.
+    cancelled = []
+    cancel = Session.cancel
+
+    async def record_cancel(session):
+        cancelled.append(time.monotonic())
+        await cancel(session)
+
+    monkeypatch.setattr(Session, "cancel", record_cancel)
 
     class Forever(ScriptedRouter):
         async def route(self, agent_id, messages, tools, config):
             return reply("", [("bash", {"command": "sleep 0.3; echo again"})])
     afs = Kaos(str(tmp_path / "trial.db"))
-    t0 = time.time()
+    t0 = time.monotonic()
     out = await H.run_task(afs, Forever([]), LocalEnv(tmp_path), "do it", cwd=str(tmp_path),
                            scratch=str(tmp_path), time_budget_sec=4)
-    assert 3 < time.time() - t0 < 6
+    assert cancelled and 3 < cancelled[0] - t0 < 6
     assert out["stop_reason"] == "cancelled" and out["tool_calls"] >= 2
     assert out["confirmed"] is False and out["checks"] == 0
     afs.close()
@@ -538,7 +564,7 @@ async def test_the_free_profile_describes_the_runtime_and_decides_nothing(tmp_pa
     waits as long as the model asked, and every result ends in a line of
     figures with no advice. Off unless asked for."""
     from kaos.harness import harbor_agent as H
-    monkeypatch.setattr(H, "OUTPUT_DIR", str(tmp_path / "jobs"))
+    monkeypatch.setattr(H, "OUTPUT_DIR", (tmp_path / "jobs").as_posix())
     task = tmp_path / "task"
     (task / "environment").mkdir(parents=True)
     (task / "task.toml").write_text("[agent]\ntimeout_sec = 1800.0\n")
@@ -582,7 +608,7 @@ async def test_the_free_profile_waits_as_long_as_the_model_asks(tmp_path, monkey
     quarter of the time left, after which the model has to poll. The free
     profile honours the model's own timeout up to the task's limit."""
     from kaos.harness import harbor_agent as H
-    monkeypatch.setattr(H, "OUTPUT_DIR", str(tmp_path / "jobs"))
+    monkeypatch.setattr(H, "OUTPUT_DIR", (tmp_path / "jobs").as_posix())
     waits = []
     real = H.EnvironmentTools._job_script
 

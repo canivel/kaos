@@ -2,30 +2,26 @@
 
 <p align="center">
   <a href="https://github.com/canivel/kaos/releases/latest"><strong>Download KAOS</strong></a>　·　
-  <a href="https://www.kaosharness.com/#how">Watch the 52-second demo</a>　·　
+  <a href="https://www.kaosharness.com/#how">Watch KAOS learn three checks</a>　·　
   <a href="docs/README.md">Documentation</a>　·　
   <a href="benchmarks/regression_checks/README.md">Evaluation</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.2.0" src="https://img.shields.io/badge/version-3.2.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.2.1" src="https://img.shields.io/badge/version-3.2.1-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
 
 KAOS can turn a correction into a **regression test** using your project’s own tools. It checks code, configuration and data in any language your test runner supports. It can also learn exact text checks for documentation and source files.
 
-## Who gets the weekly digest?
+## What happens when the old release template comes back?
 
-> Fix the weekly digest. It still sends to people who unsubscribed. Keep active subscribers in order.
+[![KAOS catches a draft, an internal update and a duplicate in a new conversation.](docs/images/weekly.jpg)](https://www.kaosharness.com/#how)
 
-[![The KAOS desktop agent creates a JavaScript test, catches a regression and verifies its repair](docs/images/digest.gif)](https://www.kaosharness.com/#how)
+We asked the agent to keep drafts out of customer release notes. A later import included a staff update, then a duplicate headline. Each correction added a test. When we restored the old template in a new conversation, KAOS ran all three, showed the agent what failed and verified the repair.
 
-The original JavaScript test checks two active subscribers. The agent adds a test that includes people who opted out. KAOS verifies that it fails twice against the original code and passes twice after the fix.
-
-In another conversation, we deliberately turn the subscription flags into strings. The string `"false"` is truthy in JavaScript. The original test passes, the new test fails, and KAOS asks the agent for one repair.
-
-**[Run the digest example →](examples/digest/README.md)**　[Watch the 52-second recording](https://www.kaosharness.com/#how)　[How KAOS validates tests](docs/project-checks.md#behavior-tests)
+[Watch the 88-second demo](https://www.kaosharness.com/#how) · [Replay the three tests](examples/changelog/README.md) · [See how validation works](docs/project-checks.md#behavior-tests) · [Try the email example](examples/digest/README.md)
 
 | What you need | What KAOS checks |
 | --- | --- |
@@ -34,7 +30,7 @@ In another conversation, we deliberately turn the subscription flags into string
 | Keep old endpoints out of guides | [Exact text](docs/project-checks.md#exact-text) matches quoted phrases in files with the same extension and directory scope. |
 | Stop direct database calls in Python | [Syntax checks](examples/customer_directory/README.md) catch the same call in a second file. [Watch the CSV walkthrough](https://www.kaosharness.com/assets/session.mp4). |
 
-Automatic regression validation needs a working macOS or Linux sandbox and an offline test command that works in a clean copy. You can review evidence and disable a check in **Learning**.
+Automatic regression validation requires an offline test suite that runs in a clean copy. KAOS uses sandbox-exec on macOS, bubblewrap on Linux and a disposable AppContainer for Windows regression checks. You can review evidence and disable a check in **Learning**.
 
 ## Get the desktop app
 
@@ -42,7 +38,7 @@ Automatic regression validation needs a working macOS or Linux sandbox and an of
 | --- | --- | --- | --- |
 | Drag KAOS to Applications | Drag KAOS to Applications | Make the file executable and run it with `app` | Run the installer |
 
-Bring Git and a signed-in coding agent, API key or local model. Python is included. macOS builds are not notarized. The Windows installer is unsigned, and Windows commands run without a sandbox. [Installation and limitations](docs/app.md#install) · [Release checksums](https://github.com/canivel/kaos/releases/latest)
+Bring Git and a signed-in coding agent, API key or local model. Python is included. macOS builds are not notarized. The Windows installer is unsigned, and ordinary Windows shell commands run without a sandbox. [Installation and limitations](docs/app.md#install) · [Release checksums](https://github.com/canivel/kaos/releases/latest)
 
 <details>
 <summary><strong>Run from source, use the terminal or connect an editor</strong></summary>

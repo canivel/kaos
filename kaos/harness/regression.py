@@ -7,6 +7,7 @@ eligible. Use fresh network-disabled copies for the counterfactual and replay.
 from __future__ import annotations
 
 import asyncio
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass
 import hashlib
 import json
@@ -17,7 +18,7 @@ import subprocess
 import tempfile
 
 from kaos.harness import autopilot
-from kaos.harness.permissions import matches
+from kaos.harness.permissions import denied
 from kaos.harness.workspace import Workspace, WorkspaceError
 
 _MARK = re.compile(rb"\bKAOS_EXPECT:([a-z][a-z0-9_-]{2,62})\b")
@@ -47,7 +48,7 @@ class Regression:
     def __post_init__(self):
         if (type(self.line) is not int or not 1 <= self.line <= _LIMIT
                 or self.kind != "regression" or not isinstance(self.test, str)
-                or not self.test or self.test.startswith(("/", "-")) or "\\" in self.test
+                or not self.test or self.test.startswith(("/", "-")) or "\\" in self.test or ":" in self.test
                 or any(p in ("", ".", "..", ".git") for p in self.test.split("/"))
                 or any(ord(c) < 32 for c in self.test)
                 or not re.fullmatch("[a-z][a-z0-9_-]{2,62}", self.label)
@@ -65,11 +66,11 @@ def verifier(session):
 
 
 def instruction(session, text, command):
-    if (not command or session.workspace.sandbox == "none"
+    if (not command or session.workspace.check_sandbox == "none"
             or getattr(session.permissions, "mode", "") not in ("ask", "auto")
             or not _CORRECTION.search(text) or _RESTRICTED.search(text.replace("’", "'"))):
         return ""
-    if hasattr(session.permissions, "rules") and matches("bash", command, session.permissions.rules()["deny"]):
+    if hasattr(session.permissions, "rules") and denied("bash", command, session.permissions.rules()["deny"]):
         return ""
     return (
         "\n\n[KAOS regression test] If this corrects observable behavior and the user's "
@@ -139,7 +140,7 @@ def candidate(workspace, before, paths):
 
 
 async def _permit(session, command, purpose):
-    if session.workspace.sandbox not in ("seatbelt", "bwrap"):
+    if session.workspace.check_sandbox not in ("seatbelt", "bwrap", "appcontainer"):
         return False
     detail = {"command": command}
     if not await session._decide(purpose + " · " + command, "execute", detail, tool="bash"):
@@ -154,8 +155,13 @@ async def _permit(session, command, purpose):
 
 def _run(workspace, snapshot, command, overlay=None):
     """Only materialize the new test on the old tree. No repo mutation or live secrets."""
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
         root = Path(tmp).resolve()
+        if workspace.check_sandbox == "appcontainer":
+            from kaos.harness import wincheck
+            sid = stack.enter_context(wincheck.profile(root))
+        elif workspace.check_sandbox not in ("seatbelt", "bwrap"):
+            raise WorkspaceError("Regression checks require an offline sandbox")
         repo = root / "project"
         repo.mkdir()
         workspace._checkout_snapshot(snapshot, repo)
@@ -169,7 +175,9 @@ def _run(workspace, snapshot, command, overlay=None):
                 file.write(data)
         env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL") if k in os.environ}
         env.update(HOME=str(root), TMPDIR=str(root), CI="1", PYTHONDONTWRITEBYTECODE="1")
-        with Workspace(repo, sandbox=workspace.sandbox, network=False, strict=True) as copy:
+        if workspace.check_sandbox == "appcontainer":
+            return wincheck.run(repo, command, env, sid)
+        with Workspace(repo, sandbox=workspace.check_sandbox, network=False, strict=True) as copy:
             argv = copy._wrap(command, pipefail=True, writable=[str(root)])
             return copy._execute(argv, command, 30, repo, env, copy.sandbox)
 
@@ -189,7 +197,7 @@ def _validate(workspace, before, after, command, rule, data):
 
 
 async def learn(session, before, changed, command):
-    if not command or session.check_mode == "off" or session.workspace.sandbox == "none":
+    if not command or session.check_mode == "off" or session.workspace.check_sandbox == "none":
         return []
     from kaos.harness import checks
     try:
