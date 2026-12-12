@@ -162,3 +162,30 @@ class TestPersistence:
         _tool(afs, aid, "c1", "read-only-thing")
         assert localize(afs.conn, aid) is None
         assert latest_for_agent(afs.conn, aid) is None
+
+
+@pytest.mark.parametrize("error_target, expected", [
+    ({"path": "a"}, "revise-a"),
+    ({"file_path": "b"}, "revise-b"),
+    ({"key": "a"}, "state"),
+    ({"path": "unknown"}, "revise-b"),
+    ({}, "revise-b"),
+])
+def test_matches_resource_before_falling_back_to_revision(afs, error_target, expected):
+    import json
+    aid = afs.spawn("example")
+    for cid, name, args in [
+        ("setup", "write_file", {"path": "a"}),
+        ("read", "read_file", {"path": "a"}),
+        ("create", "fs_write", {"path": "b"}),
+        ("revise-a", "edit_file", {"file_path": "a", "content": "sensitive"}),
+        ("revise-b", "fs_write", {"path": "b"}),
+        ("state", "state_update", {"key": "a"}),
+        ("failure", "read_file", error_target),
+        ("too-late", "write_file", {"path": "a"}),
+    ]:
+        _tool(afs, aid, cid, name, status="error" if cid == "failure" else "success")
+        afs.conn.execute("UPDATE tool_calls SET input = ? WHERE call_id = ?", (json.dumps(args), cid))
+    result = localize(afs.conn, aid)
+    assert result.tool_call_id == expected
+    assert "sensitive" not in result.rationale

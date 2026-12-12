@@ -1,0 +1,8 @@
+{
+  "name": "afb-v1-target-revision",
+  "baseline": "82199a31058937c7e0bc5d0ea58fba0beea6cf62",
+  "lock": "018a9fff8831d9795d7aef0285742d2eadb3c3fa02ad73a3879c360dd303c35c",
+  "rule": "Before the first failure, prefer the last mutation of its exact path or state key. Otherwise prefer the most recent revision of an already written file over setup writes. Keep the earliest decision when there is no target evidence. Never inspect contents or the planted marker.",
+  "gates": ["AFB v1 all original gates", "demo_critical_step_bench 5/5 within one step"],
+  "scope": "Known synthetic workload, not a holdout."
+}
