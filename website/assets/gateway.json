@@ -1,0 +1,46 @@
+[
+  {
+    "file": "original.js",
+    "private": {
+      "attempts": 1,
+      "calls": 1
+    },
+    "public": {
+      "attempts": 1,
+      "calls": 1
+    }
+  },
+  {
+    "file": "corrected.js",
+    "private": {
+      "attempts": 1,
+      "calls": 0
+    },
+    "public": {
+      "attempts": 1,
+      "calls": 1
+    }
+  },
+  {
+    "file": "retry.js",
+    "private": {
+      "attempts": 2,
+      "calls": 1
+    },
+    "public": {
+      "attempts": 2,
+      "calls": 1
+    }
+  },
+  {
+    "file": "route.js",
+    "private": {
+      "attempts": 2,
+      "calls": 0
+    },
+    "public": {
+      "attempts": 2,
+      "calls": 1
+    }
+  }
+]

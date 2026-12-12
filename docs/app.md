@@ -6,7 +6,7 @@ Open a project, choose an agent and describe the change you want. The Changes pa
 
 [![KAOS Desktop showing a correction in the Learning panel](../website/assets/digest.png)](https://www.kaosharness.com/#how)
 
-**[Download a build](https://github.com/canivel/kaos/releases/latest)**　·　[Try the customer directory](../examples/customer_directory/README.md)　·　[Terminal commands](cli-reference.md)
+**[Download a build](https://github.com/canivel/kaos/releases/latest)**　·　[Try the AI gateway](../examples/gateway/README.md)　·　[Terminal commands](cli-reference.md)
 
 ## Install
 

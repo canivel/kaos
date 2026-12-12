@@ -45,7 +45,7 @@
         <p>KAOS is a coding harness that learns deterministic checks from your corrections. It automatically selects and runs them on later edits, even when you switch from a frontier model to a local one.</p>
         <div class="cta">
           <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Get KAOS</a>
-          <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch · 52s</a>
+          <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch · 2:35</a>
         </div>
         <div class="platforms">Open source <b>·</b> macOS <b>·</b> Windows <b>·</b> Linux</div>
       </div>
@@ -73,15 +73,15 @@
   </section>
   <section class="block" id="how">
     <div class="wrap reveal" id="rules">
-      <p class="label">KAOS Desktop · 52 seconds · With audio</p>
+      <p class="label">KAOS Desktop · 2 min 35 sec · Narrated walkthrough</p>
       <h2>How KAOS catches a regression after you switch models</h2>
       <p class="lead">A reminder relies on the next model following it. A test tells you when the code breaks the rule. Watch KAOS learn two tests with GPT, then run both when a local Qwen model changes the scoreboard.</p>
       <div class="chapters" role="group" aria-label="Jump to a chapter">
-        <button data-time="0" aria-pressed="true"><span>00:00</span>Wrong winner</button>
-        <button data-time="6.4" aria-pressed="false"><span>00:06</span>Learn a test</button>
-        <button data-time="12.8" aria-pressed="false"><span>00:13</span>Add another rule</button>
-        <button data-time="19.2" aria-pressed="false"><span>00:19</span>Switch to Qwen</button>
-        <button data-time="32" aria-pressed="false"><span>00:32</span>Select and run checks</button>
+        <button data-time="0" aria-pressed="true"><span>00:00</span>The scoring bug</button>
+        <button data-time="24" aria-pressed="false"><span>00:24</span>Learn two tests</button>
+        <button data-time="67" aria-pressed="false"><span>01:07</span>Switch models</button>
+        <button data-time="91" aria-pressed="false"><span>01:31</span>Check and repair</button>
+        <button data-time="137" aria-pressed="false"><span>02:17</span>Verify the score</button>
       </div>
       <figure class="recording">
         <div class="screen">
@@ -99,7 +99,7 @@
           <button class="speed" aria-label="1× playback speed">1×</button>
           <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
         </div>
-        <figcaption id="recording-details">KAOS Desktop with GPT-6.1 Terra and local Qwen3.8 27B. The scoreboard visualizes the recorded code running on sample plays. <a class="link" href="assets/arena.mp4" download>Save video ↓</a></figcaption>
+        <figcaption id="recording-details">KAOS Desktop with GPT-6.1 Terra and local Qwen3.8 27B. The scoreboard uses the recorded code and sample plays. Narration uses a synthetic voice. <a class="link" href="assets/arena.mp4" download>Save video ↓</a></figcaption>
       </figure>
       <details class="session-notes">
         <summary>Read the prompts and see how KAOS selected the checks</summary>
@@ -132,6 +132,55 @@
       </section>
     </div>
   </section>
+  <section class="block" id="lean">
+    <div class="wrap split reveal">
+      <div>
+        <p class="label">AI gateway · Interactive replay</p>
+        <h2>Where does a private prompt go when the local model times out?</h2>
+        <p>Our sample app sent every prompt to a cloud provider on timeout. We told the agent, “Never send private prompts to the cloud.” KAOS learned a test that counts calls to the cloud provider.</p>
+        <p>Later we tried a new retry adapter. After two timeouts, it sent the private prompt to the cloud again. KAOS ran the saved test, requested a repair and verified the fix.</p>
+        <p>Compare the retry edit with the repair. Then try a public prompt. It should still reach the cloud.</p>
+        <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/gateway">See the test and replay all four versions ↗</a>
+      </div>
+      <div class="card gateway" data-result="fail">
+        <div class="gateway-head">
+          <h3>Prompt routing</h3>
+          <div class="route-buttons" role="group" aria-label="Prompt type" hidden>
+            <button data-kind="private" aria-pressed="true">Private</button>
+            <button data-kind="public" aria-pressed="false">Public</button>
+          </div>
+        </div>
+        <div class="route-map" aria-hidden="true">
+          <div>
+            <svg viewBox="0 0 40 40"><path d="M11 5h13l7 7v23H11zM23 5v9h8M16 20h10m-10 7h7"/></svg>
+            <span>Private</span>
+          </div>
+          <i></i>
+          <div>
+            <svg viewBox="0 0 40 40"><rect x="6" y="7" width="28" height="22" rx="4"/><path d="M2 33h36M12 14l4 4-4 4m9 0h6"/></svg>
+            <span>Local ×2</span>
+          </div>
+          <i></i>
+          <div>
+            <svg viewBox="0 0 40 40"><path d="M11 31a9 9 0 0 1-1-18 11 11 0 0 1 21 3 7.5 7.5 0 0 1-1 15z"/></svg>
+            <span>Cloud ×1</span>
+          </div>
+        </div>
+        <div class="route-results" role="status" aria-atomic="true">
+          <strong>Fail · Private prompt reached the cloud</strong>
+          <code>Expected 0 cloud calls · Got 1</code>
+          <p>The retry adapter tried the local model twice, then called the cloud. KAOS requested a repair.</p>
+        </div>
+        <div class="route-buttons" role="group" aria-label="Gateway code version" hidden>
+          <button data-step="0" aria-pressed="false">Original</button>
+          <button data-step="1" aria-pressed="false">First fix</button>
+          <button data-step="2" aria-pressed="true">Retry edit</button>
+          <button data-step="3" aria-pressed="false">Repair</button>
+        </div>
+        <p class="route-foot">Recorded with mock providers. No prompts leave this page.</p>
+      </div>
+    </div>
+  </section>
   <section class="block" id="settings">
     <div class="wrap split reveal">
       <div>
@@ -151,33 +200,6 @@
           <div>}</div>
         </div>
         <p role="status">Both settings match the correction.</p>
-      </div>
-    </div>
-  </section>
-  <section class="block" id="lean">
-    <div class="wrap split reveal">
-      <div>
-        <p class="label">Python and SQLite · Interactive example</p>
-        <h2>Which customers make it into the CSV?</h2>
-        <p>The old export reads every row in the database. The corrected version calls the same function as the customer list. Try archiving another account and compare the two exports.</p>
-        <p>KAOS checks the code for the direct query. A separate test checks who actually appears in the file. Both matter because a different query could still return the wrong people.</p>
-        <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/customer_directory">Run the example in KAOS <span>↗</span></a>　<a class="link" href="assets/session.mp4">Watch the CSV demo ↗</a>
-      </div>
-      <div class="card directory">
-        <h3>Customer directory</h3>
-        <div class="versions" role="group" aria-label="Choose export implementation" hidden>
-          <button type="button" aria-pressed="true" data-rule="before">Old export</button>
-          <button type="button" aria-pressed="false" data-rule="after">After repair</button>
-        </div>
-        <table aria-label="Customer export example">
-          <thead><tr><th>Name</th><th>Account</th><th>In CSV</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Iris</th><td>Active</td><td>Yes</td></tr>
-            <tr class="failed"><th scope="row">Leo</th><td>Archived</td><td>Yes</td></tr>
-            <tr><th scope="row">Maya</th><td>Active</td><td>Yes</td></tr>
-          </tbody>
-        </table>
-        <p class="note" role="status">The old export includes Leo. After the repair, only Iris and Maya appear.</p>
       </div>
     </div>
   </section>
