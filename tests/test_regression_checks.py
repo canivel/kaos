@@ -281,8 +281,8 @@ def test_windows_checks_isolated_from_workspace_and_host(project, monkeypatch):
         ws.write_text("probe.js", f"""
 const fs = require('node:fs'), assert = require('node:assert');
 assert(!process.env.KAOS_PRIVATE_VALUE);
-assert.throws(() => fs.readFileSync({json.dumps(str(private))}), {{code:'EACCES'}});
-assert.throws(() => fs.writeFileSync({json.dumps(str(private))},'modified'), {{code:'EACCES'}});
+assert.throws(() => fs.readFileSync({json.dumps(str(private))}), err => ['EPERM','EACCES'].includes(err.code));
+assert.throws(() => fs.writeFileSync({json.dumps(str(private))},'modified'), err => ['EPERM','EACCES'].includes(err.code));
 fs.writeFileSync('original.txt','copy');
 const s = require('node:net').connect({port}, '127.0.0.1');
 s.on('connect', () => process.exit(2));
@@ -292,3 +292,20 @@ s.on('error', () => console.log('isolated'));
     assert result.sandbox == "appcontainer"
     assert result.returncode == 0 and "isolated" in result.output, result
     assert private.read_text() == "private" and (ws.root / "original.txt").read_text() == "unchanged"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="requires a Windows AppContainer")
+def test_windows_timeout_stops_the_command(tmp_path):
+    from kaos.harness import wincheck
+    with wincheck.profile(tmp_path) as sid:
+        env = {"HOME": str(tmp_path), "PATH": os.environ["PATH"]}
+        result = wincheck.run(tmp_path, "Start-Sleep -Seconds 60", env, sid, timeout=1)
+    assert result.timed_out and result.returncode == 124
+
+
+def test_explicitly_unsandboxed_workspace_cannot_run_checks(tmp_path):
+    from kaos.harness.workspace import WorkspaceError
+    with Workspace(tmp_path, sandbox="none") as ws:
+        assert ws.check_sandbox == "none"
+        with pytest.raises(WorkspaceError):
+            regression._run(ws, "invalid", "echo ignored")
