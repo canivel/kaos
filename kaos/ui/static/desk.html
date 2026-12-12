@@ -802,7 +802,24 @@ function handle(ev) {
     case 'memory': add(el('div', { class: 'note', text: 'memory: ' + (d.ranked ? d.lessons + ' of ' + plural(d.total_lessons, 'lesson') + ' chosen for this task' : plural(d.lessons, 'lesson')) + ', ' + (d.facts < d.total_facts ? d.facts + ' of ' : '') + plural(d.total_facts, 'project fact') + (d.related ? ', ' + plural(d.related, 'related note') : '') + ' · about ' + Math.round(d.chars / 4) + ' tokens, sent once' })); break;
     case 'info': if (d.applied_entries) add(el('div', { class: 'note', text: 'memory: ' + plural(d.applied_entries, 'thing') + ' KAOS learned earlier in this project ' + (d.applied_entries === 1 ? 'is' : 'are') + ' in use' })); break;
     case 'plan': if ((d.entries || []).length) add(el('div', { class: 'cardx' }, el('h4', { text: 'Plan' }), el('ul', {}, d.entries.map(e => el('li', { text: (e.status === 'completed' ? '✓ ' : e.status === 'in_progress' ? '▸ ' : '') + (e.content || '') }))))); cur.text = null; break;
-    case 'verify': add(el('div', { class: 'cardx ' + (d.passed ? 'pass' : 'fail') }, el('h4', { text: 'Tests ' + (d.passed ? 'passed' : 'failed') }), el('div', { class: 'cmd', text: '$ ' + d.command }), d.passed ? null : el('pre', { text: (d.output || '').slice(-1500), style: 'margin:8px 0 0;font:12px var(--mono);white-space:pre-wrap;color:var(--dim)' }))); break;
+    case 'project_check': {
+      cur.text = null;
+      for (const rule of d.learned || []) {
+        add(el('div', { class: 'cardx learn check-result' },
+          el('h4', { text: rule.status === 'pending' ? 'Check ready for review' : 'Learned a project check' }),
+          el('b', { text: rule.title }), el('div', { class: 'check-path', text: rule.file }),
+          el('div', { class: 'proof' }, el('span', { text: 'Before · Failed' }), '→', el('span', { text: 'After · Passed' }))));
+      }
+      if (d.problems) {
+        const bad = d.problems.length;
+        add(el('div', { class: 'cardx check-result ' + (bad ? 'fail' : 'pass') },
+          el('h4', { text: bad ? 'Project check failed' : d.checked ? (d.retried ? 'Fix passed the project checks' : 'Project checks passed') : 'No matching changes left' }),
+          ...d.problems.slice(0, 8).map(text => el('div', { class: 'check-path', text })),
+          d.repair ? el('div', { text: 'KAOS sent the failure to the agent for one repair.' }) : null));
+      }
+      if (tab === 'learning' && !cur.replay) renderPane();
+      break; }
+    case 'verify': add(el('div', { class: 'cardx ' + (d.passed ? 'pass' : 'fail') }, el('h4', { text: 'Tests ' + (d.passed ? 'passed' : 'failed') }), el('div', { class: 'cmd', text: '$ ' + d.command }), d.output?.trim() ? el('pre', { text: d.output.slice(-1500), style: 'margin:8px 0 0;font:12px var(--mono);white-space:pre-wrap;color:var(--dim)' }) : null)); break;
     case 'consensus': add(el('div', { class: 'cardx' }, el('h4', { text: 'Second opinion · ' + label(d.reviewer) }), el('div', { text: d.reason }), (d.issues || []).length ? el('ul', {}, d.issues.map(i => el('li', { text: String(i) }))) : null)); cur.text = null; break;
     case 'verify_ask': {
       const input = el('input', { type: 'text', value: d.suggested || '', placeholder: 'test command, e.g. pytest -q', spellcheck: 'false', style: 'flex:1;min-width:160px;background:var(--ink);border:1px solid var(--line2);border-radius:6px;padding:6px 9px;font:12.5px var(--mono);outline:none' });
@@ -1450,12 +1467,28 @@ async function drawPane() {
         el('p', { text: P.reason }),
         el('div', { class: 'nums', text: P.evidence.judged + ' with a verdict · ' + Math.round(P.evidence.useful_rate * 100) + '% earned their place' + (P.evidence.measured ? ' · ' + P.evidence.measured + ' measured by replay, average effect ' + (P.evidence.mean_credit > 0 ? '+' : '') + P.evidence.mean_credit : '') + (P.evidence.reflections ? ' · level limit reached in ' + P.evidence.at_cap + ' of ' + P.evidence.reflections : '') }),
         el('div', { style: 'display:flex;gap:8px' }, el('button', { class: 'btn primary', text: 'Approve', onclick: () => decide('approve') }), el('button', { class: 'btn', text: 'Keep ' + level(P.from).label, onclick: () => decide('decline') }))) : null,
-      el('div', { class: 'stat' },
+      L.sessions.length && el('div', { class: 'stat' },
         el('div', {}, el('b', { text: pct(L.summary.with_memory) }), el('span', { text: 'tests pass with memory · ' + L.summary.with_memory.n + ' scored' })),
         el('div', {}, el('b', { text: pct(L.summary.without_memory) }), el('span', { text: 'without memory · ' + L.summary.without_memory.n + ' scored' }))),
-      el('div', { class: 'spark', title: 'Each square is a conversation: green passed, red failed, grey not scored. An outline means memory was in use.' },
+      L.sessions.length && el('div', { class: 'spark', title: 'Each square is a conversation: green passed, red failed, grey not scored. An outline means memory was in use.' },
         L.sessions.map(s => el('i', { class: (s.outcome || '') + (s.applied ? ' mem' : '') }))),
       el('div', { class: 'empty', text: (L.mode === 'auto' ? 'Learning is automatic; you can overrule any of it. ' : L.mode === 'review' ? 'Review new entries before KAOS uses them. ' : 'Learning is off. ') + 'Depth: ' + level(B.depth).label + (E.judged ? '; ' + E.useful + ' of ' + E.judged + ' with a verdict earned their place so far.' : '; none has a verdict yet.') + (B.tuning ? '' : ' Suggestions are off.') })].filter(Boolean);
+    const checks = [el('div', { class: 'section-title', text: 'Project checks' })];
+    for (const c of L.checks) {
+      const active = c.status === 'active', pending = c.status === 'pending';
+      checks.push(el('div', { class: 'lesson rule' },
+        el('div', { class: 'who', text: pending ? 'Review required' : active ? 'Active · Python' : 'Disabled' }),
+        el('b', { text: c.title }),
+        el('div', { class: 'check-path', text: (c.directory === '.' ? '' : c.directory + '/') + '**/*.py' }),
+        el('div', { class: 'proof' }, el('span', { text: 'Before · Failed' }), '→', el('span', { text: 'After · Passed' })),
+        el('div', { class: 'meta' },
+          !active ? el('button', { class: 'btn primary', text: 'Enable', onclick: () => setStatus(c.entry_id, 'active') }) : null,
+          active || pending ? el('button', { class: 'btn', text: active ? 'Disable' : 'Reject', onclick: () => setStatus(c.entry_id, 'rejected') }) : null)));
+    }
+    checks.push(el('div', { class: 'empty', text: L.mode === 'off' ? 'Checks are off for new conversations.' :
+      L.checks.length ? 'KAOS checks edited files locally. The agent sees the rule only if a check fails.' :
+      'Try “Use accounts.active_names instead of db.execute.” KAOS checks the Python code before and after the edit.' }));
+    kids.unshift(...checks);
     if (L.pending.length) {
       kids.push(el('h3', { text: 'Waiting for review · ' + L.pending.length }));
       for (const e of L.pending) kids.push(el('div', { class: 'lesson' },
@@ -1464,7 +1497,7 @@ async function drawPane() {
     }
     const procs = L.procedures || [];
     kids.push(el('h3', { text: 'In use · ' + (L.lessons.length + L.facts.length + procs.length) }));
-    if (!L.lessons.length && !L.facts.length && !procs.length) kids.push(el('div', { class: 'empty', text: 'Nothing learned for this folder yet. It fills in as you work.' }));
+    if (!L.lessons.length && !L.facts.length && !procs.length) kids.push(el('div', { class: 'empty', text: 'No written lessons, facts or procedures in use.' }));
     for (const e of L.lessons.concat(procs, L.facts)) kids.push(el('div', { class: 'lesson' },
       e.kind === 'procedure' ? el('div', { style: 'white-space:pre-wrap', text: (e.subject ? e.subject + ': ' : '') + e.text }) : md((e.subject && e.kind !== 'lesson' ? e.subject + ': ' : '') + e.text),
       el('div', { class: 'meta' }, el('span', { text: e.kind === 'fact' ? 'fact' : e.kind === 'procedure' ? 'skill' : 'lesson' }),
@@ -1477,7 +1510,7 @@ async function drawPane() {
       if (a.what === 'noted') continue;
       kids.push(el('div', { class: 'feed' },
         el('div', { class: 'w' }, (a.by === 'kaos' ? 'kaos ' : a.by === 'agent' ? 'agent ' : 'you '), el('b', { class: a.what, text: a.what }), ' · ' + (a.at || '').slice(0, 16).replace('T', ' ')),
-        el('div', { text: a.text }), a.reason ? el('div', { class: 'r', text: a.reason }) : null,
+        el('div', { text: L.checks.find(c => c.entry_id === a.entry_id)?.title || a.text }), a.reason ? el('div', { class: 'r', text: a.reason }) : null,
         a.what === 'retired' && a.status === 'rejected' && a.kind === 'lesson' ? el('button', { class: 'link', text: 'put it back', onclick: () => setStatus(a.entry_id, 'active') }) : null));
     }
     pane.replaceChildren(...kids);

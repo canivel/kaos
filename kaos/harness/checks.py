@@ -1,0 +1,204 @@
+"""Compile explicit Python corrections into local checks, without running user code.
+
+Only learn a restriction when the same predicate fails on the snapshot and
+passes on the edit. A stored rule is data, never Python, a shell command or
+a user-supplied regular expression. Rules apply to the corrected directory.
+"""
+from __future__ import annotations
+
+import ast
+from dataclasses import asdict, dataclass
+import json
+from pathlib import PurePosixPath
+import re
+import subprocess
+
+MAX_BYTES = 512_000
+_NAME = r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*"
+_BAN = re.compile(
+    rf"\b(?:never|do not|don't|must not|should not|stop|avoid)\s+"
+    rf"(import(?:ing)?|call(?:ing)?|us(?:e|ing))\s+({_NAME})\b", re.I)
+_REPLACE = re.compile(
+    rf"\breplace\s+({_NAME})(?:\(\))?\s+with\s+({_NAME})\b", re.I)
+_PREFER = re.compile(
+    rf"\buse\s+({_NAME})(?:\(\))?\s+instead of\s+({_NAME})\b", re.I)
+_REQUIRE = re.compile(
+    rf"\b(?:always|must)\s+(?:pass|set|supply|include)\s+(?:a |the )?"
+    rf"([a-z_]\w*)\s+(?:keyword |argument )?(?:to|on|in|for)\s+({_NAME})\b", re.I)
+
+
+@dataclass(frozen=True)
+class Rule:
+    directory: str
+    kind: str
+    target: str
+    keyword: str = ""
+    replacement: str = ""
+
+    @property
+    def title(self):
+        if self.kind == "import":
+            return f"No direct imports of {self.target}"
+        if self.kind == "keyword":
+            return f"{self.target}() requires {self.keyword}="
+        if self.replacement:
+            return f"Use {self.replacement}() instead of {self.target}()"
+        return f"No calls to {self.target}()"
+
+    def applies(self, path):
+        return PurePosixPath(self.directory) in PurePosixPath(path).parents
+
+    def violations(self, tree):
+        # Resolve common import aliases, including 'from x import y as z'.
+        names = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for item in node.names:
+                    if item.asname:
+                        names[item.asname] = item.name
+                    if self.kind == "import" and self._module(item.name):
+                        yield node.lineno
+            elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+                for item in node.names:
+                    full = node.module + "." + item.name
+                    names[item.asname or item.name] = full
+                    if self.kind == "import" and (self._module(node.module) or full == self.target):
+                        yield node.lineno
+        if self.kind == "import":
+            return
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            parts = []
+            expr = node.func
+            while isinstance(expr, ast.Attribute):
+                parts.append(expr.attr)
+                expr = expr.value
+            if not isinstance(expr, ast.Name):
+                continue
+            name = ".".join([names.get(expr.id, expr.id), *reversed(parts)])
+            raw = ".".join([expr.id, *reversed(parts)])
+            if self.target not in (name, raw):
+                continue
+            if self.kind == "keyword" and any(k.arg == self.keyword for k in node.keywords):
+                continue
+            yield node.lineno
+
+    def _module(self, name):
+        return name == self.target or name.startswith(self.target + ".")
+
+
+def candidates(text):
+    """Accept explicit prohibitions and required named arguments only."""
+    clean = text.replace("’", "'").replace("`", "")
+    for match in _REPLACE.finditer(clean):
+        yield "call", match[1], "", match[2]
+    for match in _PREFER.finditer(clean):
+        yield "call", match[2], "", match[1]
+    for match in _BAN.finditer(clean):
+        action, name = match.groups()
+        kind = "import" if action.lower().startswith("import") else "call"
+        if action.lower().startswith("us") and "." not in name and not clean[match.end():].startswith("("):
+            continue
+        yield kind, name, ""
+    for match in _REQUIRE.finditer(clean):
+        keyword, name = match.groups()
+        yield "keyword", name, keyword
+
+
+def entries(bank, scope, status="active"):
+    for item in bank.entries(scope, kind="check", status=status, limit=-1):
+        rule = Rule(**json.loads(item["text"]))
+        yield rule, item
+
+
+def describe(rule, entry):
+    return dict(title=rule.title, directory=rule.directory, file=entry["subject"],
+                status=entry["status"], entry_id=entry["entry_id"])
+
+
+def _parse(workspace, path, snapshot=None):
+    if snapshot:
+        ref = f"{snapshot}:{path}"
+        size = workspace._shadow("cat-file", "-s", ref, check=False)
+        if size.returncode or int(size.stdout) > MAX_BYTES:
+            return None
+        source = workspace._shadow("cat-file", "blob", ref).stdout
+    else:
+        file = workspace.resolve(path)
+        if not file.exists():
+            return None
+        if not file.is_file() or file.stat().st_size > MAX_BYTES or (workspace.root / path).is_symlink():
+            raise ValueError("not a regular Python source file under 512 KB")
+        source = file.read_text(encoding="utf-8-sig")
+    return ast.parse(source)
+
+
+_PARSE_ERRORS = (OSError, ValueError, RuntimeError, SyntaxError, subprocess.SubprocessError)
+
+
+def learn(session, snapshot, changed, text, mode):
+    if mode == "off":
+        return []
+    patterns = list(dict.fromkeys(candidates(text)))
+    if not patterns:
+        return []
+    saved = []
+    known = {rule for rule, _ in entries(session.bank, session.scope, None)}
+    for path in changed:
+        if not path.endswith(".py"):
+            continue
+        try:
+            old = _parse(session.workspace, path, snapshot)
+            new = _parse(session.workspace, path)
+        except _PARSE_ERRORS:
+            continue
+        if old is None or new is None:
+            continue
+        for pattern in patterns:
+            rule = Rule(str(PurePosixPath(path).parent), *pattern)
+            if rule in known or not list(rule.violations(old)) or list(rule.violations(new)):
+                continue
+            if rule.replacement:
+                preferred = Rule(rule.directory, "call", rule.replacement)
+                if not list(preferred.violations(new)):
+                    continue
+            # A required keyword needs a passing example, not a deleted call.
+            if rule.keyword and not list(Rule(rule.directory, "call", rule.target).violations(new)):
+                continue
+            proof = session._journal("check_proof", dict(
+                snapshot=snapshot, path=path, line=min(rule.violations(old)), rule=asdict(rule)))
+            res = session.bank.add(session.scope, "record", json.dumps(asdict(rule), sort_keys=True),
+                                   kind="check", subject=path, session_id=session.agent_id,
+                                   source_events=[proof] if proof else [],
+                                   status="pending" if mode == "review" else "active")
+            if res.accepted:
+                known.add(rule)
+                saved.append(describe(rule, session.bank.get(res.entry_id)))
+    return saved
+
+
+def scan(session, paths):
+    """Check touched Python files, including new files. A deletion has no imports."""
+    rules = [r for r, _ in entries(session.bank, session.scope)]
+    checked = 0
+    problems = []
+    for path in sorted(set(paths)):
+        if not path.endswith(".py"):
+            continue
+        applicable = [r for r in rules if r.applies(path)]
+        if not applicable:
+            continue
+        try:
+            tree = _parse(session.workspace, path)
+        except _PARSE_ERRORS:
+            problems.append(f"{path} could not be checked. Check file size, encoding and syntax.")
+            continue
+        if tree is None:
+            continue
+        checked += len(applicable)
+        for rule in applicable:
+            lines = sorted(set(rule.violations(tree)))
+            if lines:
+                problems.append(f"{path}:{lines[0]}  {rule.title}")
+    return {"checked": checked, "problems": problems}

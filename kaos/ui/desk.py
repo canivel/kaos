@@ -355,6 +355,7 @@ class Desk:
                           connectors=connectors.active(ws.root),
                           hooks=_hooks.load(self.config), remote=True, budget=ceilings,
                           config=self.config)
+        session.check_mode = prefs["learning"]
         conv = Conversation(self, session, agent, str(ws.root))
         session.on_event = conv.on_event
         session.permissions = Permissions(prefs["mode"], ask=conv.ask)
@@ -672,6 +673,7 @@ class Desk:
         return out
 
     def learning(self, cwd: str) -> dict:
+        from kaos.harness import checks
         from kaos.harness.learning import improvement_curve
         scope = scope_key(cwd)
         bank = MemoryBank(self.afs._get_conn)
@@ -681,7 +683,10 @@ class Desk:
                 "lessons": bank.lessons(scope),
                 "facts": bank.entries(scope, layer="state", kind="fact"),
                 "procedures": _procedures(self.afs, scope),
-                "pending": bank.entries(scope, status="pending"),
+                "checks": [checks.describe(rule, entry) for rule, entry in
+                           checks.entries(bank, scope, ("active", "pending", "rejected"))],
+                "pending": [e for e in bank.entries(scope, status="pending")
+                            if e["kind"] != "check"],
                 "summary": curve["summary"],
                 "sessions": [{"outcome": s["outcome"], "applied": s["applied"],
                               "rate": s["rolling_pass_rate"]} for s in curve["sessions"][-40:]],

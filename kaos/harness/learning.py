@@ -382,6 +382,10 @@ async def reflect(session: "Session", auto_accept: bool = False,
     proposed). Never raises — a failed reflection must not fail the session."""
     if not session.learning or session.turns == 0:
         return []
+    # The correction already has executable evidence. Don't ask for another
+    # version of it as instructions, facts or an automatically suggested skill.
+    if getattr(session, "checked_correction", False):
+        return []
     from kaos.harness.session import Permissions
     report, cited = diagnostic_report(session)
     saved = session.permissions

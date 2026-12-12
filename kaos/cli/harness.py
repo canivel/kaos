@@ -201,6 +201,14 @@ class StreamPrinter:
         elif ev.type == "retry":
             from kaos.router.resilience import retry_note
             console.print(f"[dim]{retry_note(d)}[/dim]")
+        elif ev.type == "project_check":
+            self._nl()
+            for rule in d.get("learned", []):
+                console.print("Project check (" + rule["status"] + "): " + escape(rule["title"]))
+            for problem in d.get("problems", []):
+                console.print("[red]" + escape(problem) + "[/red]")
+            if d.get("checked") and not d.get("problems"):
+                console.print("[green]Project checks passed[/green]")
         elif ev.type == "info_note":
             self._nl()
             console.print(f"[dim]{escape(str(d.get('text') or ''))}[/dim]")

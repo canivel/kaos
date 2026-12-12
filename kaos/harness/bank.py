@@ -30,7 +30,7 @@ from typing import Any
 from kaos._ids import new_ulid
 
 LAYERS = ("state", "history", "record")
-KINDS = ("fact", "lesson", "event", "observation", "procedure")
+KINDS = ("fact", "lesson", "event", "observation", "procedure", "check")
 OPERATIONS = ("ADD", "UPDATE", "DELETE", "NOOP", "STATUS")
 STATUSES = ("pending", "active", "rejected", "superseded", "deleted")
 MAX_TEXT = 2000
@@ -130,11 +130,13 @@ class MemoryBank:
                 # (found by running it, 2026-12-10: a rejected lesson's exact
                 # text was accepted on the next reflection)
                 mine = _norm(op.get("text") or "")
-                again = op.get("kind", "fact") in ("lesson", "procedure")
+                again = op.get("kind", "fact") in ("lesson", "procedure", "check")
                 for eid, text, status in self.conn.execute(
                         "SELECT entry_id, text, status FROM memory_bank WHERE scope = ? "
                         "AND layer = ? AND status IN ('active','pending','rejected','deleted')",
                         (scope, op["layer"])).fetchall():
+                    if op.get("kind") == "check" and text != op["text"]:
+                        continue
                     if _norm(text) != mine:
                         continue
                     if status in ("active", "pending"):
@@ -293,6 +295,8 @@ class MemoryBank:
         terms = {t for t in re.findall(r"[a-zA-Z0-9_]{3,}", query.lower())}
         scored = []
         for e in self.entries(scope, status="active", limit=2000):
+            if e["kind"] == "check":
+                continue  # Executable rules never enter model context.
             hay = f"{e['subject']} {e['text']}".lower()
             score = sum(1 for t in terms if t in hay)
             if score:
