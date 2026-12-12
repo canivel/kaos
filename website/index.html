@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KAOS · A coding harness that learns from your tests</title>
-  <meta name="description" content="KAOS uses deterministic checks in your project to test what your coding agent learns. See how it compares runs and keeps prompts lean.">
-  <meta property="og:title" content="KAOS · A coding harness that learns from your tests">
-  <meta property="og:description" content="KAOS uses deterministic checks in your project to test what your coding agent learns. See how it compares runs and keeps prompts lean.">
+  <title>KAOS · Turn coding corrections into deterministic checks</title>
+  <meta name="description" content="KAOS is a coding harness that learns local Python checks from your corrections. Watch it catch an archived account in a CSV export across two conversations.">
+  <meta property="og:title" content="KAOS · Turn coding corrections into deterministic checks">
+  <meta property="og:description" content="KAOS is a coding harness that learns local Python checks from your corrections. Watch it catch an archived account in a CSV export across two conversations.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,7 +15,7 @@
   <meta name="theme-color" content="#08080b">
   <meta property="og:url" content="https://www.kaosharness.com/">
   <meta property="og:image" content="https://www.kaosharness.com/assets/social.jpg">
-  <meta property="og:image:alt" content="KAOS · A coding harness that learns from your tests">
+  <meta property="og:image:alt" content="KAOS · Turn coding corrections into deterministic checks">
   <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
@@ -40,9 +40,9 @@
   <section class="hero">
     <div class="wrap">
       <div class="intro">
-        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.0.1"><i></i>KAOS Desktop 3.0.1 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
-        <h1>A harness that<br><em>learns from tests.</em></h1>
-        <p>KAOS can replay a coding task with and without a lesson. Your project’s deterministic checks help decide which lessons stay in the prompt.</p>
+        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.1.0"><i></i>KAOS Desktop 3.1.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
+        <h1>Turn corrections<br><em>into checks.</em></h1>
+        <p>KAOS can learn a deterministic check when you correct a Python edit. It runs locally on future changes. Your coding agent sees the rule only when a check fails.</p>
         <div class="cta">
           <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Get KAOS</a>
           <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch session</a>
@@ -73,57 +73,57 @@
   </section>
   <section class="block" id="how">
     <div class="wrap reveal" id="rules">
-      <p class="label">Desktop session · 44 seconds</p>
-      <h2>Should a $50 order ship free?</h2>
-      <p class="lead">Yes, but checkout charges for shipping. Watch the agent fix the bug in KAOS, then see the tests for $49, $50 and $51 pass. We save the rule as a project fact for the next conversation.</p>
+      <p class="label">KAOS Desktop · 52 seconds</p>
+      <h2>Why is Leo still in the export?</h2>
+      <p class="lead">Leo archived his account. We fix the customer list, then copy an old CSV export in a later conversation. The unit tests pass, but the export still includes Leo. Watch KAOS catch the same database call in a different file.</p>
       <div class="chapters" role="group" aria-label="Jump to a moment in the recording">
-        <button data-time="0" aria-pressed="true"><span>00:00</span>Approve the edit</button>
-        <button data-time="14" aria-pressed="false"><span>00:14</span>Run the tests</button>
-        <button data-time="24" aria-pressed="false"><span>00:24</span>Review memory</button>
-        <button data-time="30" aria-pressed="false"><span>00:30</span>Use it again</button>
+        <button data-time="0" aria-pressed="true"><span>00:00</span>Correct the list</button>
+        <button data-time="9" aria-pressed="false"><span>00:09</span>See the new check</button>
+        <button data-time="26" aria-pressed="false"><span>00:26</span>Catch the regression</button>
+        <button data-time="40" aria-pressed="false"><span>00:40</span>Compare the CSVs</button>
       </div>
       <figure class="recording">
-        <video controls muted playsinline preload="metadata" poster="assets/desk.png" width="1280" height="782" aria-label="Recorded KAOS desktop session on a sample checkout project" aria-describedby="recording-details">
+        <video controls muted playsinline preload="metadata" poster="assets/desk.png" width="1280" height="782" aria-label="KAOS learns a Python check and catches a regression during a CSV migration" aria-describedby="recording-details">
           <source src="assets/session.mp4" type="video/mp4">
           <track kind="captions" src="assets/session.vtt" srclang="en" label="English">
           <a href="assets/session.mp4">Download the recording</a>
         </video>
-        <figcaption id="recording-details">Recorded in the KAOS desktop client with Sonnet 5.5 on a sample project. The recording follows two conversations in a development build. Waiting time has been shortened.</figcaption>
+        <figcaption id="recording-details">Recorded in a KAOS Desktop 3.1 development build with GPT-6.1 Terra. We used sample data and deliberately copied the old code to reproduce the bug. We shortened the waits and zoomed in on the results.</figcaption>
       </figure>
       <details class="session-notes">
         <summary>Read the session transcript</summary>
-        <p><strong>00:00 · Approval</strong> The agent reads the shipping code and its tests. KAOS shows the proposed edit from <code>&gt;</code> to <code>&gt;=</code> before changing the file. We allow the edit and the test command.</p>
-        <p><strong>00:14 · Changes</strong> The panel shows one line removed and one added in <code>shipping.py</code>. We run the tests again. The $49, $50 and $51 cases all pass.</p>
-        <p><strong>00:24 · Learning</strong> We finish the conversation. KAOS proposes two facts. We accept the shipping threshold and leave the test command pending.</p>
-        <p><strong>00:30 · Next conversation</strong> We ask when an order qualifies for free shipping. KAOS records one project fact and one related note in context. The agent checks the code and confirms that orders of $50 or more ship free.</p>
+        <p><strong>00:00 · Customer list</strong> We ask the agent to use <code>accounts.active_names</code> instead of <code>db.execute</code> in web handlers. The agent fixes <code>web/listing.py</code>.</p>
+        <p><strong>00:09 · Learning</strong> The original file fails the new check. The edit passes. KAOS saves a rule for Python files under <code>web/</code>.</p>
+        <p><strong>00:16 · Migration</strong> We ask for a copy of the legacy export and a repair if KAOS flags a problem. The agent copies the file and the unit tests pass.</p>
+        <p><strong>00:26 · Failed check</strong> KAOS finds the direct query on line four of <code>web/export.py</code>. It sends the failure to the agent, which switches to the active account list. KAOS checks the edit again.</p>
+        <p><strong>00:40 · Independent test</strong> We add and run a separate comparison. The old export lists Iris, Leo and Maya. The new one lists Iris and Maya.</p>
       </details>
     </div>
   </section>
   <section class="block" id="lean">
     <div class="wrap split reveal">
       <div>
-        <p class="label">Deterministic checks</p>
-        <h2>How KAOS keeps prompts lean</h2>
-        <p>A reminder to check free shipping only works if the agent follows it. A test for the $50 order catches the same bug every time it runs, even if the prompt says nothing about shipping.</p>
-        <p>KAOS runs the same tests on both versions of a replayed task. In automatic mode, it can retire a lesson if the agent repeatedly does worse with it.</p>
-        <p>For each conversation, KAOS selects up to six lessons based on the task and past results. You can review its decisions in the Learning panel.</p>
-        <a class="link" href="https://github.com/canivel/kaos/blob/desktop-v3.0.1/docs/harness.md#learning-you-can-see">How KAOS evaluates a lesson <span>↗</span></a>
+        <p class="label">Interactive example</p>
+        <h2>Which customers make it into the CSV?</h2>
+        <p>The old export reads every row in the database. The corrected version calls the same function as the customer list. Try archiving another account and compare the two exports.</p>
+        <p>KAOS checks the code for the direct query. A separate test checks who actually appears in the file. Both matter because a different query could still return the wrong people.</p>
+        <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/customer_directory">Run the example in KAOS <span>↗</span></a>
       </div>
-      <div class="card shipping">
-        <h3>Free shipping starts at $50</h3>
-        <div class="versions" role="group" aria-label="Compare shipping rules" hidden>
-          <button type="button" aria-pressed="true" data-rule="before">Before the fix</button>
-          <button type="button" aria-pressed="false" data-rule="after">After the fix</button>
+      <div class="card directory">
+        <h3>Customer directory</h3>
+        <div class="versions" role="group" aria-label="Choose export implementation" hidden>
+          <button type="button" aria-pressed="true" data-rule="before">Old export</button>
+          <button type="button" aria-pressed="false" data-rule="after">After repair</button>
         </div>
-        <table aria-label="Example shipping tests">
-          <thead><tr><th>Order</th><th>Expected</th><th>Actual</th><th>Test</th></tr></thead>
+        <table aria-label="Customer export example">
+          <thead><tr><th>Name</th><th>Account</th><th>In CSV</th></tr></thead>
           <tbody>
-            <tr data-order="49" data-free="false"><th scope="row">$49</th><td>Paid</td><td>Paid</td><td>Pass</td></tr>
-            <tr data-order="50" data-free="true" class="failed"><th scope="row">$50</th><td>Free</td><td>Paid</td><td>Fail</td></tr>
-            <tr data-order="51" data-free="true"><th scope="row">$51</th><td>Free</td><td>Free</td><td>Pass</td></tr>
+            <tr><th scope="row">Iris</th><td>Active</td><td>Yes</td></tr>
+            <tr class="failed"><th scope="row">Leo</th><td>Archived</td><td>Yes</td></tr>
+            <tr><th scope="row">Maya</th><td>Active</td><td>Yes</td></tr>
           </tbody>
         </table>
-        <p class="note" role="status">The original rule gives free shipping only on orders above $50. An order of exactly $50 fails the test.</p>
+        <p class="note" role="status">The old export includes Leo. After the repair, only Iris and Maya appear.</p>
       </div>
     </div>
   </section>
@@ -155,7 +155,9 @@
         </article>
       </div>
       <div class="questions" id="others">
-        <details><summary>Does KAOS write a test for every lesson?</summary><p>KAOS stores lessons as short written instructions. Your tests live in your project. If a mistake should always fail a check, add a regression test to your suite. KAOS can then use it to score future changes. Without a test command, KAOS can remember lessons but can’t score them.</p></details>
+        <details><summary>Which corrections can KAOS turn into checks?</summary><p>KAOS recognizes explicit Python corrections such as “Never import sqlite3,” “Use accounts.active_names instead of db.execute” and “Always pass timeout to requests.get.” It checks the syntax of the original file and the edit. The rule applies to changed Python files in that directory and its subdirectories. Other sessions can still produce short written lessons.</p></details>
+        <details><summary>What happens when a check fails?</summary><p>KAOS can send the file, line and rule back for one repair under your current permissions and budget. It checks the result again. A passing code check only confirms the pattern is gone. Keep your behavior tests. In the Learning panel you can review, disable and rerun checks.</p></details>
+        <details><summary>Does the rule go into every prompt?</summary><p>KAOS stores the check locally and runs it on edited files. It only sends a diagnostic to the agent when the check fails. Written memory is separate. KAOS selects up to six written lessons for a task.</p></details>
         <details><summary>How does KAOS decide when to retire a lesson?</summary><p>In automatic mode, KAOS can use a new lesson right away. It can retire the lesson if results are worse overall after at least three paired replays, or if sessions using it have a clearly worse pass record. Replays require a working sandbox and use your agent subscription. In review mode, you decide which lessons to accept or retire.</p></details>
         <details><summary>How do I connect tools to my project?</summary><p>Open Connectors from the sidebar to add a service or an MCP server. The session panel shows which tools are connected. Use the + menu to attach files or folders to a message.</p></details>
         <details><summary>Can I switch models during a session?</summary><p>Yes. Pick a model with <code>/model</code> or set a fallback order. When a model hits its limit, KAOS can continue the conversation with the next one. You can also use an API key or a local model.</p></details>
@@ -168,7 +170,7 @@
     <div class="wrap reveal">
       <img src="assets/kaos.svg" width="68" height="62" alt="">
       <h2>Try KAOS in your project</h2>
-      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.0.1/docs/app.md">Read the app guide ↗</a></div>
+      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/docs/app.md">Read the app guide ↗</a></div>
     </div>
   </section>
 </main>

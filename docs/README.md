@@ -1,82 +1,46 @@
-# KAOS documentation
+[![KAOS documentation](images/guide.png)](../README.md)
 
-KAOS is a lean coding harness that learns rules: a desktop app, a terminal
-client and an editor backend around the AI agent you already have, built on a
-runtime that keeps every agent's files, actions and memory in one SQLite file.
+[**Get the app**](app.md#install)　·　[**Watch a session**](https://www.kaosharness.com/#how)　·　[**Run the example**](../examples/customer_directory/README.md)　·　[**Command reference**](cli-reference.md)
 
-## Start here
+## Start with a project
 
-| | |
+| [01　Set up KAOS](app.md) | [02　Correct a mistake](project-checks.md) | [03　Verify the result](../examples/customer_directory/README.md) |
+| --- | --- | --- |
+| Choose your agent and open a folder. | Teach KAOS a Python rule and inspect what it saved. | Copy an old export and compare the actual rows. |
+| [Install and connect →](app.md#install) | [Inspect a check →](project-checks.md#inspect-a-check) | [Run the CSV test →](../examples/customer_directory/README.md#verify-the-rows) |
+
+[![The KAOS Learning panel shows the original failure and the passing edit.](../website/assets/desk.png)](project-checks.md)
+
+## Choose what to keep
+
+| Project knowledge | Where it lives | How to use it |
+| --- | --- | --- |
+| A prohibited import or call | Local project check | [Check a later edit](project-checks.md) without adding a rule to every prompt. |
+| A repository convention | Written lesson | [Replay a task](harness.md#learning-you-can-see) with and without the advice. |
+| A required tool version | Project fact | [Review memory](app.md#a-conversation) and update it as the project changes. |
+| A sequence you reuse | Procedure | [Save a working approach](harness.md#procedures-successful-work-becomes-a-skill) for a later task. |
+
+## Work with your agent
+
+- **Choose a client**　[Desktop](app.md) · [Terminal](app.md#the-terminal-client) · [Editor](harness.md#use-it-from-an-editor)
+- **Configure a project**　[Models and agents](harness.md#bring-your-own-agent) · [Costs and limits](app.md#costs-and-limits) · [Connectors](harness.md#connectors)
+- **Review changes**　[Sessions](harness.md#sessions) · [Consensus](harness.md#consensus) · [Team memory](app.md#teams)
+- **Troubleshoot**　[Model failures](harness.md#when-a-model-call-fails) · [Windows](harness.md#windows) · [Build and installer checks](../packaging/README.md)
+
+## Developer reference
+
+| Area | Guides |
 | --- | --- |
-| [The app](app.md) | install, first run, a conversation, costs and limits, teams |
-| [What KAOS is built on](concepts.md) | lean harness, rules not notes, your own agent, everything on record; the papers and what our tests said |
-| [The harness](harness.md) | the full reference: agents and models, sessions, commands, budgets, permissions, hooks, learning, connectors, consensus, teams, editors, Windows, what is not built yet |
+| Clients and APIs | [Harness settings](harness.md) · [CLI](cli-reference.md) · [MCP tools](mcp-integration.md) · [Python](runtime.md#python-library) |
+| Runtime | [Developer examples](runtime.md) · [Architecture](architecture.md) · [SQLite schema](schema.md) · [Checkpoints](checkpoints.md) |
+| Memory | [Cross-agent search](memory.md) · [Skill library](skills.md) · [Ranking and pruning](neuroplasticity.md) · [Shared log](shared-log.md) |
+| Operations | [Dashboard](dashboard.md) · [Deployment](deployment.md) · [Meta-Harness](meta-harness.md) |
+| Tutorials | [Local models](tutorial-local-agents.md) · [Autoresearch](tutorial-autoresearch.md) · [Use cases](use-cases.md) · [Code examples](../examples/) |
 
-```bash
-pip install 'kaos-harness[desktop]'
-kaos doctor fix      # checks this computer, installs what is missing after asking
-kaos app             # or: cd your-repo && kaos chat
-```
+The base runtime runs on 4 dependencies. The router supports **7 providers**. The MCP server exposes 68 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
 
-## Reference
+## Evidence and research
 
-| | |
-| --- | --- |
-| [CLI reference](cli-reference.md) | every command and flag |
-| [MCP](mcp-integration.md) | KAOS as an MCP server (all 68 MCP tools), and MCP servers as connectors for the agent |
-| [Schema](schema.md) | all 30 SQLite tables, columns and indexes |
-| [Architecture](architecture.md) | internal subsystems, data flow, design decisions |
-| [Deployment](deployment.md) | local models with vLLM, production config, Docker |
-| [Installers](../packaging/README.md) | how the .dmg, the Windows Setup and the Linux file are built, and what is verified |
+[Project checks vs. written lessons](../benchmarks/project_checks/README.md) · [Previous development comparisons](../benchmarks/terminal_bench/dev/README.md) · [Evaluation protocol](falsifiable-eval.md)
 
-## How we test our own claims
-
-| | |
-| --- | --- |
-| [Falsifiable eval](falsifiable-eval.md) | a mechanism must pass a registered, hash-locked test it could fail before it ships |
-| [Development comparisons](../benchmarks/terminal_bench/dev/README.md) | every registered comparison of the benchmark agent with its results, lost ones included |
-| [Philosophy](philosophy.md) | why KAOS integrates research in place of inventing, and the criteria |
-
-## The runtime
-
-| | |
-| --- | --- |
-| [Checkpoints](checkpoints.md) | snapshot, restore, diff, automatic checkpoints |
-| [Cross-agent memory](memory.md) | searchable memory across agents and sessions |
-| [Skill library](skills.md) | procedural skill templates with usage tracking |
-| [Neuroplasticity](neuroplasticity.md) | how the library ranks and prunes itself with use |
-| [Shared log](shared-log.md) | the intent, vote, decide protocol for coordination |
-| [Dashboard](dashboard.md) | Gantt timeline, agent inspector, live events |
-| [Meta-Harness](meta-harness.md) | automated search over prompts and strategies |
-| [Use cases](use-cases.md) | code review swarm, parallel refactor, post-mortem, incident response |
-
-## Tutorials
-
-| | |
-| --- | --- |
-| [Local agents](tutorial-local-agents.md) | fully autonomous agents on a local vLLM |
-| [Autoresearch](tutorial-autoresearch.md) | parallel hypothesis agents, results compared in SQL |
-
-## Words used throughout
-
-**Harness.** The program around a model: workspace, tools, limits, memory.
-
-**Lesson.** One short rule learned from a conversation, with its source. A
-conversation is handed six at most.
-
-**Credit.** What a lesson is worth: the same task replayed with and without
-it.
-
-**Journal.** The append-only record of every model call, tool call and state
-change, in the `events` table.
-
-**Checkpoint.** A snapshot of an agent's files and state. Restoring one is
-how a turn is undone.
-
-**Connector.** An MCP server the agent may use, started only after you
-approved it.
-
-**Single `.db` file.** The whole runtime is one SQLite file. Copy it to back
-it up, open it in any SQLite client.
-
-Examples are in [`examples/`](../examples/).
+[Design decisions](concepts.md) · [Research criteria](philosophy.md) · [Credits and citations](credits.md)

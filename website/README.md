@@ -20,8 +20,8 @@ From the linked `website/` folder, use `npx vercel` for a preview or
   `assets/kaos.svg` and `favicon.svg`. The social preview is `assets/social.jpg`.
 - `weave.js` draws the homepage trefoil with WebGL 2. Check drag, pause,
   reduced motion, the static fallback (`assets/weave.jpg`) and mobile scrolling.
-- `site.js` handles navigation, the recording chapters, the comparison chart and
-  copying install commands. Update the chart values and the HTML together.
+- `site.js` handles navigation, the recording chapters, the interactive customer directory and
+  copying install commands.
 - Keep the limits of each comparison alongside its results. Use registered
   runs in `benchmarks/terminal_bench/dev/`. Include negative results and
   distinguish unknowns from measured outcomes. No benchmark score is claimed.
@@ -31,15 +31,4 @@ From the linked `website/` folder, use `npx vercel` for a preview or
 
 ## Desktop recording
 
-The preview and full video show real sessions in the development client that
-became Desktop 3.0.1. They use a disposable checkout with a failing shipping
-threshold test. Only the session contents, pointer highlights and shorter
-waits appear in the recording. Keep local paths, credentials and unrelated
-projects out of future recordings. Update the English captions, transcript,
-chapter offsets, poster and social image together.
-
-## Assets
-
-Geist and Geist Mono are local Latin variable fonts from Fontsource.
-The agent marks come from @lobehub/icons-static-svg, and the GitHub mark
-comes from @primer/octicons. License files are included in `assets/`.
+The 52-second recording follows a correction and a deliberate migration in the 3.1 development client with GPT-6.1 Terra. Use the customer directory example and add compare.py only after the export is repaired. Keep the chapter offsets, WebVTT track, transcript and preview in sync. The browser directory is a separate illustration. The app runs the actual checks in the recording.

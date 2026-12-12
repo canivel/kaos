@@ -60,27 +60,47 @@ if (video) {
   });
 }
 
-const versions = document.querySelector('.shipping .versions');
-if (versions) {
-  const buttons = versions.querySelectorAll('button');
-  const rows = document.querySelectorAll('.shipping tbody tr');
-  function checkShipping(selected) {
-    const fixed = selected.dataset.rule === 'after';
-    for (const button of buttons) button.setAttribute('aria-pressed', String(button === selected));
+const example = document.querySelector('.directory');
+if (example) {
+  const versions = example.querySelector('.versions');
+  const rows = [...example.querySelectorAll('tbody tr')];
+  let fixed = false;
+  function renderExport() {
+    const exported = [];
+    const errors = [];
     for (const row of rows) {
-      const total = Number(row.dataset.order);
-      const free = fixed ? total >= 50 : total > 50;
-      const passed = free === (row.dataset.free === 'true');
-      row.cells[2].textContent = free ? 'Free' : 'Paid';
-      row.cells[3].textContent = passed ? 'Pass' : 'Fail';
-      row.classList.toggle('failed', !passed);
+      const name = row.cells[0].textContent;
+      const button = row.querySelector('button');
+      const archived = button.getAttribute('aria-pressed') === 'true';
+      const include = !fixed || !archived;
+      button.textContent = archived ? 'Archived' : 'Active';
+      button.setAttribute('aria-label', button.textContent + ' · Change account status for ' + name);
+      row.cells[2].textContent = include ? 'Yes' : 'No';
+      row.classList.toggle('failed', archived && include);
+      if (include) exported.push(name);
+      if (archived && include) errors.push(name);
     }
-    document.querySelector('.shipping [role="status"]').textContent = fixed
-      ? 'The fix includes orders of exactly $50. All three tests pass, and the results for $49 and $51 stay the same.'
-      : 'The original rule gives free shipping only on orders above $50. An order of exactly $50 fails the test.';
+    const issue = errors.length ? 'Archived accounts included (' + errors.join(', ') + ').'
+      : 'No archived accounts included.';
+    example.querySelector('[role=status]').textContent =
+      (exported.length ? 'CSV rows · ' + exported.join(' · ') : 'No CSV rows') + '. ' + issue;
   }
-  for (const button of buttons) button.addEventListener('click', () => checkShipping(button));
+  for (const row of rows) {
+    const button = document.createElement('button');
+    button.setAttribute('aria-pressed', String(row.cells[1].textContent === 'Archived'));
+    button.addEventListener('click', () => {
+      button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+      renderExport();
+    });
+    row.cells[1].replaceChildren(button);
+  }
+  for (const button of versions.children) button.addEventListener('click', () => {
+    for (const item of versions.children) item.setAttribute('aria-pressed', String(button === item));
+    fixed = button.dataset.rule === 'after';
+    renderExport();
+  });
   versions.hidden = false;
+  renderExport();
 }
 
 document.querySelectorAll('.copy').forEach(button => {

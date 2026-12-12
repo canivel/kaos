@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#08080b">
   <meta property="og:url" content="https://www.kaosharness.com/evidence">
   <meta property="og:image" content="https://www.kaosharness.com/assets/social.jpg">
-  <meta property="og:image:alt" content="KAOS · A coding harness that learns from your tests">
+  <meta property="og:image:alt" content="KAOS · Turn coding corrections into deterministic checks">
   <meta name="twitter:card" content="summary_large_image">
   <meta property="og:title" content="Evidence · KAOS">
   <meta property="og:description" content="Every comparison KAOS has run on its own harness: what was tested, the numbers, what was decided, and what lost. Registered before each run.">
@@ -40,7 +40,7 @@
   <p class="label">Evidence</p>
   <h1>Harness <em>comparisons</em></h1>
   <p class="lead">We register the tasks, predictions and decision rules before each comparison. We publish every outcome, including the features we switched off. The coding harness comparisons cover 12 selected development tasks.</p>
-  <div class="jump"><a href="#claude-code">Claude Code ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Desktop 3.0.1 ↓</a><a href="#record">Limitations ↓</a></div>
+  <div class="jump"><a href="#claude-code">Claude Code ↓</a><a href="#transfer">Project checks ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Desktop 3.1.0 ↓</a><a href="#record">Limitations ↓</a></div>
 </div></section>
 
 <section><div class="wrap reveal">
@@ -53,6 +53,23 @@
     <div class="card"><h3>What the test can detect</h3><p>With 24 pairs, the registered rule requires a difference of at least four passes. Tasks are 12 chosen development tasks from Terminal-Bench 2, some picked because they had failed before. Trials that died on a provider or environment fault are void and listed.</p></div>
   </div>
   <p class="note" style="margin-top:18px">Rules, registrations and result files: <a href="https://github.com/canivel/kaos/tree/main/benchmarks/terminal_bench/dev">benchmarks/terminal_bench/dev</a>.</p>
+</div></section>
+
+<section id="transfer"><div class="wrap reveal">
+  <p class="label">Project checks · December 12, 2026</p>
+  <h2>Did a correction transfer to another file?</h2>
+  <p>We ran four Python tasks with GPT-6.1 Terra in each setup. The agent saw a corrected example, then ported a legacy helper to a different file. We tested the result on new inputs.</p>
+  <div class="tablewrap" role="region" aria-label="Project check comparison" tabindex="0"><table>
+    <thead><tr><th>Setup</th><th>Behavior tests passed</th><th>Reported tokens per pass</th></tr></thead>
+    <tbody>
+      <tr><td>KAOS with learned checks</td><td>2 of 4</td><td>32,234</td></tr>
+      <tr><td>KAOS with a written lesson</td><td>3 of 4</td><td>15,373</td></tr>
+      <tr><td>KAOS without memory</td><td>2 of 4</td><td>22,921</td></tr>
+      <tr><td>Codex with AGENTS.md</td><td>4 of 4</td><td>64,685.5</td></tr>
+    </tbody>
+  </table></div>
+  <p>KAOS caught two prohibited calls. Neither repair passed the independent test. One kept the old call. The other used the right helper but marked every recipient as enabled. The check passed while the output was still wrong.</p>
+  <p>These four constructed tasks cannot establish a general ranking. We included failed trials in token totals. The tools and context differ between harnesses. The customer directory video is a separate example. <a href="https://github.com/canivel/kaos/tree/main/benchmarks/project_checks">Read the plan, all 16 trials and generated solutions</a>.</p>
 </div></section>
 
 <section id="claude-code"><div class="wrap reveal">
@@ -128,11 +145,11 @@
 </div></section>
 
 <section id="desktop-evaluation"><div class="wrap reveal">
-  <p class="label">Desktop 3.0.1 · Post-release evaluation</p>
+  <p class="label">Desktop 3.1.0 · Local runtime evaluation</p>
   <h2>Fault localization missed its target</h2>
-  <p>The desktop installers passed their <a href="https://github.com/canivel/kaos/actions/runs/48921614537">packaging checks</a>. A separate <a href="https://github.com/canivel/kaos/actions/runs/48922659637">evaluation of the underlying runtime</a> failed.</p>
-  <p>In Agent Forensics Bench, finding a fault took a median of 9.5 journal entries across 12 cases. The <a href="https://github.com/canivel/kaos/blob/desktop-v3.0.1/benchmarks/afb/preregistration.json">registered limit</a> was 5. The <a href="https://github.com/canivel/kaos/blob/desktop-v3.0.1/benchmarks/afb/results/kaos_v2.0.2.json">earlier run on 2.0.2</a> also reported 9.5.</p>
-  <p>Two other scripts, PRG and LongMemEval, rejected the workflow’s <code>--output</code> argument. Neither produced a result.</p>
+  <p>All four builds passed the <a href="https://github.com/canivel/kaos/actions/runs/48976734636">packaging checks</a>. We also ran three separate tests of the runtime on the same code.</p>
+  <p>In <a href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/benchmarks/afb/results/kaos_v3.1.0.json">Agent Forensics Bench</a>, finding a fault took a median of 9.5 journal entries across 12 cases. The <a href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/benchmarks/afb/preregistration.json">registered limit</a> was 5. The <a href="https://github.com/canivel/kaos/actions/runs/48922659637">3.0.1 evaluation</a> also reported 9.5.</p>
+  <p>We fixed the arguments that prevented two other scripts from running on 3.0.1. <a href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/benchmarks/longmemeval/results/kaos_v3.1.0.json">LongMemEval</a> passed its retrieval thresholds. The <a href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/benchmarks/prg/results/kaos_v3.1.0.json">Paraphrase Recall Gap</a> run produced a valid measurement. Neither evaluates code repairs.</p>
 </div></section>
 
 <section id="record"><div class="wrap reveal">
@@ -145,7 +162,7 @@
   </ul>
   <h3 style="margin:34px 0 12px">Not measured yet</h3>
   <ul class="plain">
-    <li>Whether learned rules change results for a frontier model.</li>
+    <li>Whether project checks improve results across a representative set of coding tasks.</li>
     <li>Team memory against personal memory (registered, not run).</li>
     <li>KAOS beside opencode and OpenHands.</li>
     <li>The session-reuse switch over a full comparison.</li>

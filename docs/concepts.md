@@ -14,8 +14,7 @@ Two rules hold for everything below.
 
 ## 1. A harness should be lean
 
-Every instruction, tool description and automatic check a harness adds is
-paid for on every model call. Some of it helps. Much of it only spends tokens.
+Instructions and tool descriptions take up model context. A local Python check runs outside the prompt. A failed check can still cost an additional repair attempt.
 
 **Where it came from.** Freehand (arXiv 2612.02442) reports that with the
 strongest models a harness with one shell tool, a short description of the
@@ -47,11 +46,13 @@ model in `kaos.yaml`) keeps one conversation open with the model so the
 earlier part is read from cache. Its effect on a full comparison is not
 measured yet.
 
-## 2. Memory should be rules, not notes
+## 2. What belongs in project memory
 
-A memory that keeps everything grows with every conversation, and all of it
-is paid for again each time it is handed to the model. KAOS keeps short rules
-and facts, hands over a fixed few, and tests each one.
+For an explicit Python correction, KAOS can save a local syntax check. Written lessons and facts cover conventions that still need explanation. We compare both approaches in the [transfer study](../benchmarks/project_checks/README.md).
+
+[![The difference between checking a call and verifying its result](images/workflow.png)](project-checks.md)
+
+[Lauren Tan’s talk on enforceable rules](https://www.youtube.com/watch?v=O_zcc6Xl12g&t=416s), discussed in [Matthew Berman’s video](https://www.youtube.com/watch?v=wxKtyHbCT1w&t=1044s), explains why a correction can belong in code. [Freehand](https://arxiv.org/abs/2612.02442) and [Anthropic’s harness study](https://claude.dev/blog/unhobbling-agent-harnesses/) discuss when fixed instructions can get in a model’s way.
 
 **Where it came from.** MemRSI (arXiv 2611.36706) keeps memory as a bank of
 entries changed only through validated operations, each with its source, and
@@ -69,7 +70,7 @@ scored on, and records every change with what it was meant to fix.
   chosen and about how many tokens it cost.
 - **Every change is a logged operation** with a source and a reason, shown in
   the app and reversible. Nothing is learned out of sight.
-- **Each rule is tested.** In the background, one lesson a day is replayed on
+- **KAOS can test a written lesson.** In the background, one lesson a day is replayed on
   its own task with and without it. A lesson is retired only after three such
   replays argue against it, or when the conversations that were handed it pass
   clearly less often than the project's others.
@@ -79,8 +80,8 @@ scored on, and records every change with what it was meant to fix.
   evaluator or the way memory is read. The check command is read once from the
   project's last commit, never from what an agent wrote.
 
-**What is not measured.** Whether lessons improve results for a frontier
-model. We have built the means to measure it and have not run that test. In
+**What the comparison leaves open.** Four tasks cannot establish whether
+lessons improve results in general. In
 `auto` mode a lesson goes into use at once and is tested afterwards, which is
 the reverse of MemRSI's order; `review` mode holds it until you accept it.
 

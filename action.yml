@@ -47,7 +47,16 @@ runs:
           runner="benchmarks/$name/run_$name.py"
           if [ -f "$runner" ]; then
             echo "::group::$name"
-            uv run python "$runner" --output "results/$name.json" || echo "$name exited non-zero (verdict recorded)"
+            flag=--output
+            case "$name" in
+              prg) flag=--out ;;
+              longmemeval)
+                flag=--out
+                uv run python benchmarks/longmemeval/download.py || echo "Dataset unavailable. Check the result for a VOID verdict."
+                ;;
+            esac
+            uv run python "$runner" "$flag" "results/$name.json" || echo "$name exited non-zero"
+            test -s "results/$name.json" || { echo "::error::$name produced no result"; exit 1; }
             echo "::endgroup::"
           else
             echo "warning: $runner not found — skipping $name"

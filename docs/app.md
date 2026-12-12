@@ -1,14 +1,12 @@
-# The KAOS app
+[Documentation](README.md)　/　**Desktop**　·　[Project checks](project-checks.md)　·　[Settings](harness.md)
 
-KAOS is a desktop app for coding with the AI agent you already have. You
-choose a folder, describe the task and send. The agent works in a sandbox,
-everything it does is recorded and can be undone, and what it learns about
-your project is shown to you as short rules you can overrule.
+# Get started with KAOS Desktop
 
-The same thing runs in a terminal (`kaos chat`) and inside an editor
-(`kaos acp`). This page covers the app and the terminal client. Every setting
-and rule is in [harness.md](harness.md); every command is in
-[cli-reference.md](cli-reference.md).
+Open a project, choose an agent and describe the change you want. The Changes panel shows the diff and runs your tests. The Learning panel shows project checks and the files where they caught a mistake.
+
+[![KAOS Desktop showing a correction in the Learning panel](../website/assets/desk.png)](https://www.kaosharness.com/#how)
+
+**[Download a build](https://github.com/canivel/kaos/releases/latest)**　·　[Try the customer directory](../examples/customer_directory/README.md)　·　[Terminal commands](cli-reference.md)
 
 ## Install
 
@@ -25,10 +23,9 @@ They are attached to each
 [GitHub release](https://github.com/canivel/kaos/releases/latest). The
 installers are not code-signed yet: macOS asks you to open the app once with
 right-click, Open, and Windows SmartScreen warns. On Linux the app opens in
-your browser. The Windows build is written and unit-tested and has not been
-run on a real Windows machine yet ([details](harness.md#windows)).
+your browser. Windows is experimental. The build runs on a Windows CI runner, but the full suite has known failures and commands run without a sandbox. [Windows details](harness.md#windows).
 
-**Or with Python:**
+The PyPI package may be older than the desktop release. To run the latest checks from Python, use the [source installation steps](../README.md#get-the-desktop-app).
 
 ```bash
 pip install 'kaos-harness[desktop]'
@@ -62,6 +59,14 @@ Four steps, about a minute:
 4. **Start.**
 
 Everything here can be changed later in Settings.
+
+## Try a correction
+
+Open the [sample customer directory](../examples/customer_directory/README.md). Ask for the customer list to use the active account helper. When the agent edits the file, open **Learning**. In review mode, choose **Enable** on the new rule before starting another conversation.
+
+[![The project check flags a copied query after unit tests pass](images/recurrence.png)](project-checks.md#the-recorded-session)
+
+Select **Check session changes** to scan edited files again. To test behavior, open **Changes** and run the project’s tests. [See which corrections are supported](project-checks.md#what-to-say).
 
 ## A conversation
 
