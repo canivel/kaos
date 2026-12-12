@@ -101,3 +101,36 @@ class TestBlobStore:
         assert stats["total_blobs"] == 2
         assert stats["total_stored_bytes"] > 0
         assert stats["total_references"] == 2
+
+
+def test_parallel_compression_and_duplicate_references(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+
+    path = str(tmp_path / "parallel.db")
+    local = threading.local()
+    barrier = threading.Barrier(6)
+    store = BlobStore(lambda: local.conn)
+    conn = sqlite3.connect(path)
+    init_schema(conn)
+
+    def worker(i):
+        local.conn = sqlite3.connect(path, isolation_level=None)
+        try:
+            barrier.wait(timeout=10)
+            for n in range(12):
+                data = (f"{i}-{n}".encode() if n else b"same") * 65000
+                key, _ = store.store(data)
+                assert store.retrieve(key) == data
+            return store._codecs.compressor, store._codecs.decompressor
+        finally:
+            local.conn.close()
+
+    try:
+        with ThreadPoolExecutor(6) as pool:
+            codecs = list(pool.map(worker, range(6)))
+            assert len({id(c) for c, _ in codecs}) == 6
+            assert len({id(d) for _, d in codecs}) == 6
+        assert conn.execute("SELECT COUNT(*), SUM(ref_count), MAX(ref_count) FROM blobs").fetchone() == (67, 72, 6)
+    finally:
+        conn.close()
