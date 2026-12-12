@@ -50,5 +50,5 @@ def test_kaos_version_prints_the_stamp():
 
 def test_the_app_page_shows_the_build_as_text_only():
     from pathlib import Path
-    page = (Path(buildinfo.__file__).parent / "ui" / "static" / "desk.html").read_text()
+    page = (Path(buildinfo.__file__).parent / "ui" / "static" / "desk.html").read_text(encoding="utf-8")
     assert 'id="build"' in page and "$('build').textContent" in page

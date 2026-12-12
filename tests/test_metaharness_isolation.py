@@ -104,9 +104,8 @@ def run(problem):
     pids = [int(x) for x in marker.read_text().split()]
     assert len(pids) == 2 and pids[0] != pids[1]      # restarted after the kill
     time.sleep(0.2)
-    for pid in pids:
-        with pytest.raises(ProcessLookupError):
-            os.kill(pid, 0)                           # no child left behind
+    from kaos.harness.hostos import pid_alive
+    assert not any(pid_alive(pid) for pid in pids)  # no child left behind
 
 
 def test_sys_exit_or_crash_in_a_candidate_is_one_failed_problem(afs):

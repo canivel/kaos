@@ -113,7 +113,9 @@ def test_asking_for_bash_without_git_bash_stays_on_powershell(monkeypatch):
 
 
 def test_configure_takes_harness_shell_and_the_environment_wins(monkeypatch):
-    monkeypatch.delenv(hostos.SHELL_ENV, raising=False)
+    # Restore the original environment even if the variable was absent.
+    monkeypatch.setenv(hostos.SHELL_ENV, "")
+    monkeypatch.delenv(hostos.SHELL_ENV)
     hostos.configure({"harness": {"shell": "Bash"}})
     assert hostos.shell_preference() == "bash"
     hostos.configure({"harness": {"shell": "powershell"}})   # already set: kept

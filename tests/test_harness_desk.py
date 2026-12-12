@@ -617,7 +617,7 @@ def test_team_panel_creates_a_team_adds_the_project_and_invites(client, desk, re
     import re
 
     from kaos.harness import teamspace
-    monkeypatch.setattr(teamspace, "_URL", re.compile(r"^/.+\.git$"))
+    monkeypatch.setattr(teamspace, "_URL", re.compile(r"^(?:/|[A-Za-z]:[\\/]).+\.git$"))
     monkeypatch.setattr(teamspace, "github_login", lambda: None)
     monkeypatch.setattr(teamspace, "publish_soon", lambda sp, msg: teamspace.publish(sp, msg))
     space = tmp_path / "space.git"

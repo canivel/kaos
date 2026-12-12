@@ -338,7 +338,7 @@ def ops(root: Path | str) -> list[dict]:
     if not base.is_dir():
         return out
     for path in sorted(base.glob("*/*.json"))[:MAX_FILES]:
-        rel = str(path.relative_to(root))
+        rel = path.relative_to(root).as_posix()
         try:
             if path.is_symlink():
                 continue                        # never follow a link out of the folder
@@ -383,7 +383,7 @@ def gone(root: Path | str, reviewed: set[str] | None = None) -> set[str]:
     """Entry ids that folded files say were replaced or removed."""
     out: set[str] = set()
     for path in (team_dir(root) / "memory").glob("*/fold-*.json"):
-        if reviewed is not None and str(path.relative_to(root)) not in reviewed:
+        if reviewed is not None and path.relative_to(root).as_posix() not in reviewed:
             continue
         data = _fold(path) or {}
         out |= {g for g in data.get("gone") or [] if isinstance(g, str) and _ID.match(g)}
@@ -418,7 +418,7 @@ def fold(root: Path | str) -> dict:
     for rel in paths:
         (root / rel).unlink(missing_ok=True)
     published(root, "Fold the memory files")
-    return {"folded": len(paths), "kept": len(current), "path": str(target.relative_to(root))}
+    return {"folded": len(paths), "kept": len(current), "path": target.relative_to(root).as_posix()}
 
 
 def reviewed_paths(root: Path | str) -> set[str] | None:
@@ -439,7 +439,7 @@ def _write(root: Path | str, op: dict) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"v": 1, **op}, indent=1, ensure_ascii=False) + "\n",
                     encoding="utf-8")
-    return str(path.relative_to(root))
+    return path.relative_to(root).as_posix()
 
 
 def live(all_ops: list[dict]) -> dict[str, dict]:
@@ -850,7 +850,7 @@ def record_evidence(bank: MemoryBank, scope: str, root: Path | str,
         # only ever this member's files, so nobody else's change touches them
         old.unlink(missing_ok=True)
     published(root, f"{who['name']}: how the team's entries did here")
-    return str(path.relative_to(root))
+    return path.relative_to(root).as_posix()
 
 
 def doubtful(root: Path | str) -> list[dict]:

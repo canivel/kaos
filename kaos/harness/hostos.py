@@ -255,3 +255,24 @@ def odd_windows_name(part: str) -> bool:
     ``config.`` and ``config `` all open ``config``. A guard that compares
     names must refuse these."""
     return ":" in part or (part not in (".", "..") and part != part.rstrip(". "))
+
+
+def pid_alive(pid: int | None) -> bool:
+    if not pid:
+        return False
+    try:
+        if os.name == "nt":
+            # On Windows signal 0 is CTRL_C_EVENT, not a liveness check.
+            import _winapi
+            # SYNCHRONIZE grants wait access only.
+            handle = _winapi.OpenProcess(0x00100000, False, int(pid))
+            try:
+                return _winapi.WaitForSingleObject(handle, 0) == _winapi.WAIT_TIMEOUT
+            finally:
+                _winapi.CloseHandle(handle)
+        os.kill(int(pid), 0)
+    except PermissionError:
+        return True
+    except (OSError, ValueError):
+        return False
+    return True

@@ -203,7 +203,7 @@ async def test_usage_totals_and_the_answering_model_are_tracked(afs, repo):
     ("python3 script.py", False), ("", False),
 ])
 def test_read_only_commands(command, readonly):
-    assert P.is_readonly_command(command) is readonly
+    assert P.is_readonly_command(command, shell="bash") is readonly
 
 
 @pytest.mark.parametrize("command,pattern", [
@@ -211,7 +211,8 @@ def test_read_only_commands(command, readonly):
     ("uv run pytest", "uv run*"), ("FOO=1 npm test", "npm test*"),
     ("make test && make lint", "make test && make lint"), ("ls", "ls*"),
 ])
-def test_always_remembers_the_command_not_every_command(command, pattern):
+def test_always_remembers_the_command_not_every_command(command, pattern, monkeypatch):
+    monkeypatch.setattr(P.hostos, "is_powershell", lambda: False)
     assert P.command_pattern(command) == pattern
 
 
@@ -342,7 +343,8 @@ async def test_your_hooks_can_block_a_tool_and_add_to_its_result(afs, repo, tmp_
     (tmp_path / "kaos-home").mkdir(exist_ok=True)
     hooks.path().write_text(_json.dumps({
         "pre_tool": [{"match": "bash", "command":
-                      "grep -q 'rm -rf' && { echo 'no deleting'; exit 2; } || exit 0"}],
+                      ("python -c \"import sys; bad = 'rm -rf' in sys.stdin.read(); "
+                       "print('no deleting' if bad else ''); sys.exit(2 if bad else 0)\"")}],
         "post_tool": [{"match": "write_file|edit_file", "command": "echo lint: line too long"}],
         "turn_end": ["echo turn finished"]}))
     loaded = hooks.load({"harness": {"hooks": {"turn_end": [{"command": "echo from yaml"}]}}})
@@ -409,14 +411,16 @@ async def test_a_sub_agent_answers_in_its_own_context_and_cannot_change_files(af
 
 
 async def test_sub_agents_asked_for_together_run_at_the_same_time(afs, repo):
-    import time as _time
-    started: list[float] = []
+    started = []
+    both_started = asyncio.Event()
 
     class Timed(ScriptedRouter):
         async def route(self, agent_id, messages, tools, config):
             if "sub-agent" in str(messages[-1].get("content")):
-                started.append(_time.time())
-                await asyncio.sleep(0.4)
+                started.append(agent_id)
+                if len(started) == 2:
+                    both_started.set()
+                await asyncio.wait_for(both_started.wait(), 5)
                 return reply(f"answer {len(started)}")
             return await super().route(agent_id, messages, tools, config)
     router = Timed([
@@ -426,12 +430,10 @@ async def test_sub_agents_asked_for_together_run_at_the_same_time(afs, repo):
         reply("both answered")])
     s = Session(afs, ws(repo), NativeBackend(router), permissions=Permissions("auto"),
                 learning=False)
-    t0 = _time.time()
     async with s:
         r = await s.prompt("ask two things")
     assert r.text == "both answered" and len(started) == 2
-    assert abs(started[0] - started[1]) < 0.3            # started together, not in turn
-    assert _time.time() - t0 < 1.6
+    assert both_started.is_set()
     results = [m["content"] for m in router.seen[-1] if m["role"] == "tool"]
     assert results[0].startswith("answer") and results[1].startswith("answer")
     assert "one" in results[2]                            # a.txt, in the order asked

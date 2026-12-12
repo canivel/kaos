@@ -195,7 +195,10 @@ def test_the_server_starts_through_the_sandbox_wrapper_in_the_workspace(
     t.lsp.on_start = said.append
     assert "found BUG here" in t.write_file("m.py", "BUG\n")
     t.write_file("n.py", "BUG\n")
-    assert len(wrapped) == 1 and wrapped[0].startswith("exec ") and "fake_lsp_server" in wrapped[0]
+    if os.name == "nt":
+        assert not wrapped and list(procs(t.lsp)[0].args) == list(FAKE.argv)
+    else:
+        assert len(wrapped) == 1 and wrapped[0].startswith("exec ") and "fake_lsp_server" in wrapped[0]
     assert [s.name for s in said] == ["fake"]          # once, not per file
     lines = log.read_text().splitlines()
     assert lines[0] == f"initialize {repo.resolve()}"   # its directory is the workspace

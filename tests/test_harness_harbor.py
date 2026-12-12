@@ -23,8 +23,19 @@ class LocalEnv:
 
     async def exec(self, command, cwd=None, env=None, timeout_sec=None, user=None):
         import os
-        p = await asyncio.create_subprocess_shell(
-            command, cwd=cwd or self.root, stdout=asyncio.subprocess.PIPE,
+        if os.name == "nt":
+            # Harbor runs in a POSIX container. Use Git Bash for this local double.
+            from kaos.harness.hostos import find_git_bash
+            bash = find_git_bash()
+            if not bash:
+                pytest.skip("the local Harbor stand-in needs bash")
+            command = command.replace(str(Path(self.root).parent),
+                                      Path(self.root).parent.as_posix()).replace("\\", "/")
+            argv = [bash, "-c", "python3() { python \"$@\"; }; " + command]
+        else:
+            argv = ["/bin/sh", "-c", command]
+        p = await asyncio.create_subprocess_exec(
+            *argv, cwd=cwd or self.root, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, env={**os.environ, **(env or {})})
         out, err = await asyncio.wait_for(p.communicate(), timeout_sec)
         return SimpleNamespace(stdout=out.decode(), stderr=err.decode(),
@@ -165,6 +176,7 @@ def _mcp_app(transport, seen_headers):
 
 
 @pytest.mark.parametrize("transport", ["sse", "streamable-http"])
+@pytest.mark.skipif(not shutil.which("pkill"), reason="local relay cleanup needs POSIX pkill")
 async def test_task_mcp_server_reaches_the_agent_through_the_relay(tmp_path, transport, monkeypatch):
     """The relay holds one MCP session inside the environment, so state
     survives between one-shot calls; credentials travel in the exec env."""

@@ -37,6 +37,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
+from kaos.harness import hostos
 from kaos.harness.workspace import Workspace, _kill_tree
 
 DEFAULT_WAIT = 2.5            # seconds an edit may wait for a server's answer
@@ -165,13 +166,14 @@ class _Client:
         self._found: dict[str, tuple[int, list]] = {}   # file key -> (arrival, diagnostics)
         self._arrivals = 0
         if os.name == "nt":
-            command = subprocess.list2cmdline(spec.argv)
+            # PowerShell transforms native stdout and can break byte-framed LSP.
+            argv = hostos.resolve_argv(list(spec.argv))
         else:
-            command = "exec " + shlex.join(spec.argv)
+            argv = workspace._wrap("exec " + shlex.join(spec.argv))
         # the same wrapper a shell command gets: writes stay in the workspace,
         # credentials stay unreadable
         self.proc = subprocess.Popen(
-            workspace._wrap(command), cwd=str(self.root), env=dict(os.environ),
+            argv, cwd=str(self.root), env=dict(os.environ),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             start_new_session=os.name != "nt")
         self._finalizer = weakref.finalize(self, _kill, self.proc)
