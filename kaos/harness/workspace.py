@@ -393,6 +393,10 @@ class Workspace:
         self.network = network
         self.strict = strict
         self.sandbox = detect_sandbox() if sandbox == "auto" else sandbox
+        # Only disposable regression copies get a Windows AppContainer.
+        # Live workspace commands must continue to report their actual isolation.
+        self.check_sandbox = ("appcontainer" if sandbox == "auto" and hostos.is_windows()
+                              else self.sandbox)
         if strict and self.sandbox == "none":
             raise WorkspaceError(
                 "strict sandboxing requested but no sandbox mechanism is "

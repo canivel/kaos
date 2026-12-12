@@ -53,4 +53,20 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: uv sync --extra dev --extra benchmarks
-      - run: uv run python -m pytest tests/ -q -ra
+      # The Windows check runner can read system installations, but not a
+      # user's virtualenv. Use a dedicated copy of the interpreter for tests.
+      - name: Install test interpreter for AppContainer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $src = uv run python -c 'import sys; print(sys.base_prefix)'
+          $dest = Join-Path $env:ProgramFiles "KaosTestPython"
+          New-Item -ItemType Directory -Path $dest | Out-Null
+          Copy-Item "$src/*.exe","$src/*.dll","$src/Lib","$src/DLLs" $dest -Recurse
+          "KAOS_TEST_PYTHON=$dest/python.exe" >> $env:GITHUB_ENV
+      - name: Test Windows isolation and learning
+        if: runner.os == 'Windows'
+        run: uv run python -m pytest tests/test_regression_checks.py -v --tb=short
+      - name: Run the suite
+        if: ${{ !cancelled() }}
+        run: uv run python -m pytest tests/ -q -ra
