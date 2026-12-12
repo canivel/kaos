@@ -45,13 +45,21 @@ def fake_interpreter(tmp_path, monkeypatch):
     if os.name != "nt":
         return
     start = subprocess.Popen
+    start_async = asyncio.create_subprocess_exec
+    scripts = (str(tmp_path / "codex"), str(tmp_path / "gemini"))
+
+    async def launch_async(*args, **kwargs):
+        if args[0] in scripts:
+            args = (sys.executable, *args)
+        return await start_async(*args, **kwargs)
 
     def launch(args, *other, **kwargs):
-        if args[0] in (str(tmp_path / "codex"), str(tmp_path / "gemini")):
+        if args[0] in scripts:
             args = [sys.executable, *args]
         return start(args, *other, **kwargs)
 
     monkeypatch.setattr(subprocess, "Popen", launch)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", launch_async)
 
 
 def _fake(tmp_path, name: str, spec: dict) -> str:

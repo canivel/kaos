@@ -9,6 +9,12 @@ framework: [`compat/run_external.md`](compat/run_external.md).
 uv run python benchmarks/afb/run_afb.py            # -> results/kaos_v<version>.json, exit 0 only on ACCEPT
 ```
 
+## Target-aware localization
+
+The [registered follow-up](localization_probe.json) uses the original seed, generator, lock and thresholds. It looks for the most recent change to the failed path or key. If no target matches, a revision to a previously written file takes priority over an initial write. Without that evidence it retains the original heuristic.
+
+The [new run](results/target_revision.json) passed all six gates. Median entries inspected fell from 9.5 to 1, with 12/12 exact hits. The [earlier five scenarios](../demo_critical_step_bench/README.md) still passed, all five exact. These are known synthetic cases. AFB has one file revision after setup, so this result says little about choosing among multiple unrelated revisions.
+
 ## KAOS 2.0.2 self-run — verdict: **REJECT** (fault localization)
 
 Pre-registered lock `preregistration.json`

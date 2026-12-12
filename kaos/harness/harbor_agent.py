@@ -34,7 +34,7 @@ import os
 import shlex
 import tempfile
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from kaos.ccr.tools import ToolDefinition, ToolRegistry
@@ -484,14 +484,14 @@ class EnvironmentTools:
         return base64.b64decode((r.stdout or "").strip()).decode("utf-8", errors="replace")
 
     async def write_file(self, path: str, content: str) -> str:
-        parent = str(Path(path).parent)
+        parent = str(PurePosixPath(path).parent)
         if parent not in ("", "."):
             await self._sh(f"mkdir -p {shlex.quote(parent)}")
         target = path
         if not path.startswith("/") and self.cwd:
             target = f"{self.cwd.rstrip('/')}/{path}"
         with tempfile.NamedTemporaryFile("w", suffix=".kaos", delete=False,
-                                         encoding="utf-8") as f:
+                                         encoding="utf-8", newline="") as f:
             f.write(content)
             tmp = f.name
         try:

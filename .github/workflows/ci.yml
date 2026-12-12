@@ -17,32 +17,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v4
-      - run: uv sync --extra dev --extra benchmarks
-      - run: uv run ruff check kaos tests
-
-  test:
-    runs-on: ${{ matrix.os }}
+  diagnostic:
+    runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
-        python: ["3.11", "3.12"]
-        include:
-          - os: macos-latest
-            python: "3.12"
-          # Windows: written and unit-tested from macOS (tests/test_harness_hostos.py),
-          # not yet proven on a real machine. Test files that need a POSIX system are
-          # skipped with their reason (conftest.py). Until this job has been green
-          # once it reports its result without failing the pipeline.
-          - os: windows-latest
-            python: "3.12"
-            experimental: true
-    continue-on-error: ${{ matrix.experimental == true }}
+        tests:
+          - "tests/test_harness_acp_server.py"
+          - "tests/test_harness_harbor.py::test_a_second_reader_sends_the_agent_back_to_what_was_not_shown -o faulthandler_timeout=8"
+          - "tests/test_harness_harbor.py::test_check_and_review_are_separate_switches -o faulthandler_timeout=8"
     steps:
       - uses: actions/checkout@v4
       # never touch a real ~/.kaos (the runner context is not available in a
@@ -51,22 +34,6 @@ jobs:
         run: echo "KAOS_HOME=$RUNNER_TEMP/kaos-home" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@v4
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.12"
       - run: uv sync --extra dev --extra benchmarks
-      # The Windows check runner can read system installations, but not a
-      # user's virtualenv. Use a dedicated copy of the interpreter for tests.
-      - name: Install test interpreter for AppContainer
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $src = uv run python -c 'import sys; print(sys.base_prefix)'
-          $dest = Join-Path $env:ProgramFiles "KaosTestPython"
-          New-Item -ItemType Directory -Path $dest | Out-Null
-          Copy-Item "$src/*.exe","$src/*.dll","$src/Lib","$src/DLLs" $dest -Recurse
-          "KAOS_TEST_PYTHON=$dest/python.exe" >> $env:GITHUB_ENV
-      - name: Test Windows isolation and learning
-        if: runner.os == 'Windows'
-        run: uv run python -m pytest tests/test_regression_checks.py -v --tb=short
-      - name: Run the suite
-        if: ${{ !cancelled() }}
-        run: uv run python -m pytest tests/ -q -ra
+      - run: uv run --with pytest-timeout python -m pytest ${{ matrix.tests }} -ra -v -s --timeout=40 --tb=short

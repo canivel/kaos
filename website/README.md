@@ -31,4 +31,4 @@ From the linked `website/` folder, use `npx vercel` for a preview or
 
 ## Desktop recording
 
-The 52-second JavaScript recording uses the digest project and the 3.2 development client with GPT-6.1 Terra. The digest.mp4 recording, digest.vtt captions, preview.mp4 and chapter offsets belong together. The Python customer directory recording remains at assets/session.mp4. The interactive customer directory is a separate illustration.
+The [weekly release notes](../examples/changelog/README.md) recording shows KAOS Desktop with GPT-6.1 Terra. Both cuts are 88 seconds. Keep the landscape and portrait MP4s, posters, weekly.vtt, cue times and transcript aligned. The four interactive versions use the same final input. The earlier recordings remain at assets/digest.mp4 and assets/session.mp4.

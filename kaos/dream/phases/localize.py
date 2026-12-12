@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -54,7 +55,7 @@ class CriticalStep:
 # Tool names / log types that "lock in" a direction — a wrong one here is
 # far more decisive than a wrong read-only lookup.
 _DECISIVE_LOG_TYPES = {"intent", "vote", "decision", "commit"}
-_DECISIVE_TOOL_HINTS = ("write", "edit", "patch", "save", "delete", "deploy", "apply",
+_DECISIVE_TOOL_HINTS = ("write", "save", "delete", "deploy", "apply",
                         "exec", "run", "create", "update", "merge", "push")
 
 
@@ -93,7 +94,8 @@ def _load_trace(conn: sqlite3.Connection, agent_id: str) -> list[TraceStep]:
         )
         is_err = (status == "error") or bool(err)
         lname = (tool_name or "").lower()
-        decisive = any(h in lname for h in _DECISIVE_TOOL_HINTS)
+        decisive = (any(h in lname for h in _DECISIVE_TOOL_HINTS)
+                    or bool(re.search(r"(?:^|[._-])(?:edit|patch)(?:$|[._-])", lname)))
         label = f"tool:{tool_name}" + (f" ERROR {err[:80]}" if err else "")
         steps.append(TraceStep(
             kind="tool", position=0, ts=ts or "",
@@ -138,9 +140,14 @@ def _trace_fingerprint(steps: list[TraceStep]) -> str:
     """Stable hash over the *shape* of the trace (kinds + error flags +
     decision flags), not the contents — so two structurally-identical
     failures share a cached localization."""
-    shape = "|".join(
-        f"{s.kind}:{int(s.is_error)}{int(s.is_decision)}" for s in steps
-    )
+    # Keep equality between targets, not their names. Two otherwise identical
+    # traces failing on different files may point to different writes.
+    targets: dict[tuple[str, str], int] = {}
+    parts = []
+    for s in steps:
+        target = targets.setdefault(s.target, len(targets)) if s.target else -1
+        parts.append(f"{s.kind}:{int(s.is_error)}{int(s.is_decision)}:{target}")
+    shape = "|".join(parts)
     return hashlib.sha256(shape.encode("utf-8", "replace")).hexdigest()[:16]
 
 
@@ -262,7 +269,7 @@ def localize(
     heuristic_floor: float = 0.6,
     persist: bool = True,
 ) -> CriticalStep | None:
-    """Localize the earliest decisive error in ``agent_id``'s trajectory.
+    """Localize the likely decisive step in ``agent_id``'s trajectory.
 
     Heuristic first. The LLM (if ``llm_call_fn`` given) is consulted only
     when the heuristic confidence is below ``heuristic_floor``, and its
