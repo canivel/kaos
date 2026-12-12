@@ -1,0 +1,49 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.200
+[Electronic beat] After a reconnect, Nova gets credit for play 47 twice and takes the lead.
+
+00:00:03.200 --> 00:00:06.400
+We tell GPT each play ID should score once. KAOS asks for a test.
+
+00:00:06.400 --> 00:00:09.600
+KAOS runs it twice on each version. The test catches the bug both times and passes after the fix.
+
+00:00:09.600 --> 00:00:12.800
+A saved instruction asks the agent to remember. A test can measure the score directly.
+
+00:00:12.800 --> 00:00:16.000
+We correct a second bug. A play the referee voids should never score.
+
+00:00:16.000 --> 00:00:19.200
+KAOS validates the new test. Both checks are active in Arena.
+
+00:00:19.200 --> 00:00:22.400
+We switch from GPT-6.1 Terra to a local Qwen model and open a new conversation.
+
+00:00:22.400 --> 00:00:25.600
+Integrate the new broadcast feed. Start with an exact copy of feed.js as score.js. Leave verification to KAOS.
+
+00:00:25.600 --> 00:00:28.800
+The sample scorer counts every play, including duplicates and voids. Nova leads 102 to 99.
+
+00:00:28.800 --> 00:00:32.000
+Qwen reports two failures and offers to fix them if asked.
+
+00:00:32.000 --> 00:00:35.200
+KAOS selects both active Arena checks. The test files and command still match.
+
+00:00:35.200 --> 00:00:38.400
+[Bass accent] Both tests fail. KAOS sends Qwen the diagnostics.
+
+00:00:38.400 --> 00:00:41.600
+Qwen fixes both bugs in the broadcast scorer.
+
+00:00:41.600 --> 00:00:44.800
+KAOS automatically reruns the tests. Both pass.
+
+00:00:44.800 --> 00:00:48.000
+Pulse wins 99 to 98. The duplicate and the void play no longer count.
+
+00:00:48.000 --> 00:00:52.000
+KAOS learns deterministic checks from corrections and runs them across models. [Music ends]

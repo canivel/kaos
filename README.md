@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/canivel/kaos/releases/latest"><strong>Download KAOS</strong></a>　·　
-  <a href="https://www.kaosharness.com/#how">Watch KAOS check a second app</a>　·　
+  <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in KAOS</a>　·　
   <a href="docs/README.md">Documentation</a>　·　
   <a href="benchmarks/regression_checks/README.md">Evaluation</a>
 </p>
@@ -13,17 +13,19 @@
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
 
-KAOS can turn a correction into a **regression test** using your project’s own tools. It checks code, configuration and data in any language your test runner supports. It can also learn exact text checks for documentation and source files.
+KAOS is a coding harness that learns **deterministic checks** from your corrections. Switch from a frontier model to a local one and the same project checks still run. KAOS selects them automatically after edits.
 
-## How a correction in one app changed the next one
+## What happens when the next model makes the same mistake?
 
-[![KAOS catches Google Fonts on lines 7 and 8 of the new invoice tracker](docs/images/two-apps.jpg)](https://www.kaosharness.com/#how)
+[![GPT and local Qwen use the same two checks in the Arena project](docs/images/arena.jpg)](https://www.kaosharness.com/#how)
 
-We asked the agent to remove Google Fonts from a reading list. KAOS verified the edit and saved two exact text checks. Then we opened a different folder in the same KAOS project and asked for an invoice tracker. We never mentioned the font rule in that conversation.
+A reconnect delivers the same play twice. The scoreboard names the wrong winner. We tell GPT to count each play ID once. KAOS asks for a test and verifies that it fails twice on the old code and passes twice on the fix. A second correction adds a test for void plays.
 
-The first draft added Google Fonts again. KAOS flagged lines 7 and 8, asked the agent for a repair and checked the result. The repaired app made zero external requests in our separate offline browser test.
+In a fresh conversation we ask **local Qwen** to integrate a sample feed. Its scorer counts every play. We never mention the two rules. KAOS recognizes the project, runs both checks, sends the failures to Qwen and verifies the repair. The score goes from **102–99 to 98–99**.
 
-[Watch the 64-second demo](https://www.kaosharness.com/#how) · [Replay both apps](examples/two-apps/README.md) · [Inspect the first draft](examples/two-apps/invoices-before.html#L7-L9) · [Compare the repair](examples/two-apps/invoices-after.html#L8) · [Try a behavior test](examples/changelog/README.md)
+A written reminder depends on the model following it. The tests run locally, even if the model overlooks the rule. Each new verified test extends what the project checks without adding another instruction to every prompt.
+
+[Watch the 52-second recording](https://www.kaosharness.com/#how) · [Replay all five versions](examples/arena/README.md) · [Read the repaired scorer](examples/arena/score.js) · [Try two apps in one project](examples/two-apps/README.md)
 
 | What you need | What KAOS checks |
 | --- | --- |

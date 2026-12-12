@@ -1,8 +1,8 @@
 # How a font decision carried over to a second app
 
-[Watch the 64-second recording](https://www.kaosharness.com/#how) · [See the prompts](prompts.json) · [Read the checker](../../kaos/harness/checks.py)
+[Watch the 64-second recording](https://www.kaosharness.com/assets/two-apps.mp4) · [See the prompts](prompts.json) · [Read the checker](../../kaos/harness/checks.py)
 
-[![KAOS flags two Google Fonts domains in the new invoice app and requests a repair](../../docs/images/two-apps.jpg)](https://www.kaosharness.com/#how)
+[![KAOS flags two Google Fonts domains in the new invoice app and requests a repair](../../docs/images/two-apps.jpg)](https://www.kaosharness.com/assets/two-apps.mp4)
 
 The developer asked for a reading list. The agent built it in a single HTML file with a Google Fonts stylesheet. That adds a third-party request on page load. We wanted the app to use system fonts offline.
 

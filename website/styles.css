@@ -381,14 +381,18 @@ body:has(.scene.paused) .limits span:after{animation-play-state:paused}
 .replay-demo>*{min-width:0}
 .compare-intro .link{display:inline-block;margin-top:24px}
 .source-check{border:1px solid #413650;background:linear-gradient(135deg,#211b31,#111018);border-radius:22px;padding:clamp(14px,2vw,28px);font:14px/1.6 var(--mono);color:#eee8fc}
-.source-check label{display:block;color:var(--accent);margin-bottom:15px}
-.source-check textarea{display:block;box-sizing:border-box;width:100%;min-height:245px;background:#0e0c16;color:#f3eeff;resize:vertical;padding:14px;border-radius:10px;border:1px solid #4b435e;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;font:14px/1.7 var(--mono);tab-size:2}
-.source-check textarea:focus-visible{outline:2px solid var(--accent)}
+.match-meta{display:flex;flex-wrap:wrap;gap:5px;justify-content:space-between;color:#cac1df}
+.match-meta b{font-weight:500;color:#c6acff}
+.match-score{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;text-align:center;font-size:17px;text-transform:uppercase;letter-spacing:.06em}
+.match-score div{padding:14px 0;border-radius:12px;color:#ff9fb3;background:linear-gradient(130deg,#452236,#221425)}
+.match-score div+div{color:#85e1ff;background:linear-gradient(130deg,#16334a,#0f1b30)}
+.match-score strong{display:block;color:white;font:600 clamp(52px,6vw,86px)/1.12 Geist,sans-serif;letter-spacing:-.07em}
+.source-check .match-detail{border-top:1px solid #393347;padding-top:15px;margin:0;min-height:5.5em;font:16px/1.5 Geist,sans-serif;color:#d0c9df}
 #source-result{padding-top:12px}
 #source-result>div{display:flex;justify-content:space-between;gap:6px;padding:10px 0;flex-wrap:wrap;overflow-wrap:anywhere}
 #source-result>div+div{border-top:1px solid #393347}
 #source-result strong{color:#8beac5;font-weight:500}
-#source-result button{font:inherit;color:#ffadb1;text-decoration:underline;text-underline-offset:4px;min-height:26px}
+#source-result .failed strong{color:#ffadb1}
 @media(max-width:850px){
  .replay-demo:not([hidden]){grid-template-columns:1fr;gap:30px;margin-top:44px}
 }
@@ -398,5 +402,5 @@ body:has(.scene.paused) .limits span:after{animation-play-state:paused}
  .transport .speed{min-width:54px}
  .transport .moment{order:1;flex:1 0 100%}
  .source-check{font-size:12px}
- .source-check textarea{font-size:16px}
+
 }

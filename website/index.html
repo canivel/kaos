@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KAOS · Turn coding corrections into deterministic checks</title>
-  <meta name="description" content="Watch KAOS turn a font dependency you rejected in one app into local checks that catch it in a second app. Inspect both drafts and replay the checks.">
-  <meta property="og:title" content="KAOS · Turn coding corrections into deterministic checks">
-  <meta property="og:description" content="Watch KAOS turn a font dependency you rejected in one app into local checks that catch it in a second app. Inspect both drafts and replay the checks.">
+  <title>KAOS · A coding harness that learns checks across models</title>
+  <meta name="description" content="KAOS learns deterministic checks from your corrections and runs them automatically across models. Watch GPT and local Qwen work on the same scoreboard.">
+  <meta property="og:title" content="KAOS · A coding harness that learns checks across models">
+  <meta property="og:description" content="KAOS learns deterministic checks from your corrections and runs them automatically across models. Watch GPT and local Qwen work on the same scoreboard.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,7 +15,7 @@
   <meta name="theme-color" content="#08080b">
   <meta property="og:url" content="https://www.kaosharness.com/">
   <meta property="og:image" content="https://www.kaosharness.com/assets/social.jpg">
-  <meta property="og:image:alt" content="KAOS · Turn coding corrections into deterministic checks">
+  <meta property="og:image:alt" content="KAOS · A coding harness that learns checks across models">
   <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
@@ -41,16 +41,16 @@
     <div class="wrap">
       <div class="intro">
         <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.2.1"><i></i>KAOS Desktop 3.2.1 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
-        <h1>Turn corrections<br><em>into checks.</em></h1>
-        <p>Tell your coding agent what to change. KAOS can save a deterministic check, run it locally on future edits and ask the agent to fix violations.</p>
+        <h1>Your rules work<br><em>across models.</em></h1>
+        <p>KAOS is a coding harness that learns deterministic checks from your corrections. It automatically selects and runs them on later edits, even when you switch from a frontier model to a local one.</p>
         <div class="cta">
           <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Get KAOS</a>
-          <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch the demo</a>
+          <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch · 52s</a>
         </div>
         <div class="platforms">Open source <b>·</b> macOS <b>·</b> Windows <b>·</b> Linux</div>
       </div>
-      <a href="#how" class="desk-shot" data-watch aria-label="Watch a recorded KAOS desktop session">
-        <video muted playsinline loop preload="none" width="1280" height="720" aria-hidden="true" poster="assets/two-apps.jpg" src="assets/two-apps-preview.mp4"></video>
+      <a href="#how" class="desk-shot" data-watch aria-label="Watch GPT and local Qwen in KAOS Desktop with sound">
+        <video muted playsinline loop preload="none" width="1280" height="720" aria-hidden="true" poster="assets/arena.jpg" src="assets/arena-preview.mp4"></video>
       </a>
       <div class="scene">
         <canvas aria-hidden="true"></canvas>
@@ -73,23 +73,23 @@
   </section>
   <section class="block" id="how">
     <div class="wrap reveal" id="rules">
-      <p class="label">KAOS Desktop · 1 min 04 sec</p>
-      <h2>KAOS caught Google Fonts in the next app</h2>
-      <p class="lead">We told the agent to remove Google Fonts from a reading list. Then we asked for an invoice tracker in a fresh conversation. The agent added Google Fonts again. KAOS flagged the code and verified the repair before the turn ended.</p>
+      <p class="label">KAOS Desktop · 52 seconds · With audio</p>
+      <h2>How KAOS catches a regression after you switch models</h2>
+      <p class="lead">A reminder relies on the next model following it. A test tells you when the code breaks the rule. Watch KAOS learn two tests with GPT, then run both when a local Qwen model changes the scoreboard.</p>
       <div class="chapters" role="group" aria-label="Jump to a chapter">
-        <button data-time="0" aria-pressed="true"><span>00:00</span>Build the reading list</button>
-        <button data-time="12" aria-pressed="false"><span>00:12</span>Save the correction</button>
-        <button data-time="26" aria-pressed="false"><span>00:26</span>Build a second app</button>
-        <button data-time="40" aria-pressed="false"><span>00:40</span>Catch the import</button>
-        <button data-time="53" aria-pressed="false"><span>00:53</span>Verify the repair</button>
+        <button data-time="0" aria-pressed="true"><span>00:00</span>Wrong winner</button>
+        <button data-time="6.4" aria-pressed="false"><span>00:06</span>Learn a test</button>
+        <button data-time="12.8" aria-pressed="false"><span>00:13</span>Add another rule</button>
+        <button data-time="19.2" aria-pressed="false"><span>00:19</span>Switch to Qwen</button>
+        <button data-time="32" aria-pressed="false"><span>00:32</span>Select and run checks</button>
       </div>
       <figure class="recording">
         <div class="screen">
-          <video controls playsinline preload="metadata" poster="assets/two-apps.jpg" width="1920" height="1080" aria-label="How a correction in a reading list catches a dependency in an invoice tracker" aria-describedby="recording-details">
-            <source media="(max-width: 640px)" src="assets/two-apps-mobile.mp4" type="video/mp4">
-            <source src="assets/two-apps.mp4" type="video/mp4">
-            <track kind="captions" src="assets/two-apps.vtt" srclang="en" label="English">
-            <a href="assets/two-apps.mp4">Download the recording</a>
+          <video controls playsinline preload="metadata" poster="assets/arena.jpg" width="1920" height="1080" aria-label="How KAOS uses two tests learned with GPT to check a local Qwen edit" aria-describedby="recording-details">
+            <source media="(max-width: 640px)" src="assets/arena-mobile.mp4" type="video/mp4">
+            <source src="assets/arena.mp4" type="video/mp4">
+            <track kind="captions" src="assets/arena.vtt" srclang="en" label="English">
+            <a href="assets/arena.mp4">Download the recording</a>
           </video>
         </div>
         <div class="transport" hidden>
@@ -99,31 +99,35 @@
           <button class="speed" aria-label="1× playback speed">1×</button>
           <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
         </div>
-        <figcaption id="recording-details">Recorded in KAOS Desktop with GPT-6.1 Terra. Library and Invoices are separate folders in one KAOS project. Both share its checks. <a class="link" href="assets/two-apps.mp4" download>Save video ↓</a></figcaption>
+        <figcaption id="recording-details">KAOS Desktop with GPT-6.1 Terra and local Qwen3.8 27B. The scoreboard visualizes the recorded code running on sample plays. <a class="link" href="assets/arena.mp4" download>Save video ↓</a></figcaption>
       </figure>
       <details class="session-notes">
-        <summary>Read the prompts, scope and recording notes</summary>
-        <p><strong>Reading list.</strong> “Build a reading list app. Let me add books and ask before deleting one. Use a single index.html with three sample books.” The page requested a stylesheet from Google Fonts.</p>
-        <p><strong>Correction.</strong> “Edit index.html to use system fonts. Never use <code>`fonts.googleapis.com`</code> or external fonts in our apps. Never use <code>`fonts.gstatic.com`</code> either.” KAOS verified that both strings were present before the edit and absent after it. It saved two exact text checks for HTML files.</p>
-        <p><strong>Invoice tracker.</strong> “Build an invoice tracker with three sample invoices and a Mark paid button. Use a single index.html with polished typography.” The first draft referenced Google Fonts. KAOS sent the failure to the agent and checked the repair in the same turn.</p>
-        <p><strong>Scope.</strong> We grouped both folders in Studio before recording. Unrelated projects do not inherit these rules. Each check matches a case-sensitive string, including in comments. Other font hosts and dynamically assembled URLs can escape these checks.</p>
-        <p><strong>Recording.</strong> We selected takes and shortened waits. The app views use the generated files. We recorded HTTP requests separately in Chromium with the network blocked and added the results to the video. That browser test is independent of the KAOS source checks.</p>
+        <summary>Read the prompts and see how KAOS selected the checks</summary>
+        <p><strong>First correction with GPT.</strong> “Fix the scoreboard. After a reconnect we count the same play twice. Each play ID should score once.” KAOS asked the agent to add a regression test. The test failed twice on the previous code and passed twice on the fix. Automatic learning activated it.</p>
+        <p><strong>Second correction with GPT.</strong> “Fix scoring again. A play marked void must never count toward the final score.” KAOS validated a separate test for void plays. Both tests live in the repository.</p>
+        <p><strong>New conversation with Qwen.</strong> “Integrate the new broadcast feed. Start with an exact copy of feed.js as score.js. Leave verification to KAOS.” We supplied a sample feed that sums every play. It deliberately reproduces both bugs.</p>
+        <p><strong>Automatic selection.</strong> After the edit, KAOS found both active regression checks for Arena. It matched the test file fingerprints and the saved command, then ran the project suite offline. Qwen had already run the tests and offered to fix the failures. KAOS independently verified both failures, requested a repair and checked the result without another user message.</p>
+        <p>We shortened waits, zoomed in on the desktop and added diagrams. We kept the two learned checks and cleared notes from earlier recording attempts. The example uses automatic learning and permissions in a single project. A different project has its own checks. In a separate replay with identical files, KAOS selected both checks in Arena and none in a second project. <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/arena#verify-automatic-selection-in-kaos">Run the selection test ↗</a> Model responses can vary.</p>
       </details>
       <section class="replay-demo" aria-labelledby="compare-title" hidden>
         <div class="compare-intro">
-          <p class="label">Replay the source checks</p>
-          <h3 id="compare-title">What did KAOS catch?</h3>
-          <p>Compare the invoice app’s first draft with the agent’s repair. Edit the HTML to try another import. Your browser checks the text locally and never runs the code.</p>
-          <div class="revisions" role="group" aria-label="Invoice source">
-            <button data-rev="0" aria-pressed="true">First draft</button>
-            <button data-rev="1" aria-pressed="false">After repair</button>
+          <p class="label">Replay five versions</p>
+          <h3 id="compare-title">Which team actually won?</h3>
+          <p>Nova trails 96–99. One two-point play arrives twice. The referee voids a different two-pointer. Compare the score and both test results at each step.</p>
+          <div class="revisions" role="group" aria-label="Recorded scoring code">
+            <button data-rev="0" aria-pressed="false">Original</button>
+            <button data-rev="1" aria-pressed="false">GPT · First fix</button>
+            <button data-rev="2" aria-pressed="false">GPT · Both fixes</button>
+            <button data-rev="3" aria-pressed="true">Qwen · Feed</button>
+            <button data-rev="4" aria-pressed="false">Qwen · Repair</button>
           </div>
-          <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/two-apps">Replay both builds with KAOS ↗</a>
+          <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/arena">Run the recorded code and tests ↗</a>
         </div>
-        <div class="source-check">
-          <label for="invoice-source">Invoices / index.html</label>
-          <textarea id="invoice-source" rows="6" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="source-result"></textarea>
-          <div id="source-result" role="status" aria-live="polite" aria-atomic="true"></div>
+        <div class="source-check" role="status" aria-atomic="true">
+          <div class="match-meta"><span></span><b></b></div>
+          <div class="match-score"><div>Nova<strong></strong></div><div>Pulse<strong></strong></div></div>
+          <div id="source-result"></div>
+          <p class="match-detail"></p>
         </div>
       </section>
     </div>
@@ -180,8 +184,8 @@
   <section class="block" id="features">
     <div class="wrap reveal" id="yours">
       <p class="label">Features</p>
-      <h2>You decide what your agent can do</h2>
-      <p class="lead">Choose your agent and permission mode before sending a task. During a session, the Changes and Learning panels show what your agent edited and what it proposes to remember.</p>
+      <h2>What KAOS remembers and what you control</h2>
+      <p class="lead">Open Learning to see which checks are active and how KAOS verified them. Review new checks before activation or let KAOS activate them automatically. You can disable any check.</p>
       <div class="grid3">
         <article class="card">
           <div class="diagram limits" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -205,6 +209,7 @@
         </article>
       </div>
       <div class="questions" id="others">
+        <details><summary>Do I need to remind the next model?</summary><p>No. With automatic learning on, KAOS can activate a check after it verifies a correction. On later edits it selects active checks for the current project. Text and syntax checks match file paths. Regression checks use the project’s test suite. Switching models keeps those checks available. A separate project has its own rules.</p></details>
         <details><summary>Which languages and files can KAOS check?</summary><p>KAOS can use your project’s own test command for any language, including tests for SQL, configuration and data. The test suite must run offline in a clean copy. Automatic validation uses sandbox-exec on macOS, bubblewrap on Linux and AppContainer on Windows. Your test runner must be accessible inside the sandbox. For any UTF-8 text file, try “Use <code>`/v2/users`</code> instead of <code>`/v1/users`</code>.” For JSON, YAML and TOML, KAOS can check required numbers and flags. Python also supports checks for imports, calls and required keywords. <a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Read the guide ↗</a></p></details>
         <details><summary>How does KAOS validate a regression test?</summary><p>The agent adds a test to the project. KAOS runs the same test on both versions. The new assertion must fail twice on the original and the suite must pass twice on the edit. You can review the test file and its history in Learning. Each test covers the cases it exercises.</p></details>
         <details><summary>What happens when a check fails?</summary><p>KAOS can request one repair under your current permissions and budget. It checks the result again. You can disable the check in Learning. A generated test stays in your project and can also run in CI.</p></details>
