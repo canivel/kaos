@@ -70,47 +70,58 @@ if (video) {
   });
 }
 
-const example = document.querySelector('.directory');
-if (example) {
-  const versions = example.querySelector('.versions');
-  const rows = [...example.querySelectorAll('tbody tr')];
-  let fixed = false;
-  function renderExport() {
-    const exported = [];
-    const errors = [];
-    for (const row of rows) {
-      const name = row.cells[0].textContent;
-      const button = row.querySelector('button');
-      const archived = button.getAttribute('aria-pressed') === 'true';
-      const include = !fixed || !archived;
-      button.textContent = archived ? 'Archived' : 'Active';
-      button.setAttribute('aria-label', button.textContent + ' · Change account status for ' + name);
-      row.cells[2].textContent = include ? 'Yes' : 'No';
-      row.classList.toggle('failed', archived && include);
-      if (include) exported.push(name);
-      if (archived && include) errors.push(name);
+const gateway = document.querySelector('.gateway');
+if (gateway) {
+  // The fixture contains actual provider call counts from examples/gateway/replay.js.
+  fetch('assets/gateway.json').then(response => {
+    if (!response.ok) throw Error('Cannot load gateway replay');
+    return response.json();
+  }).then(stages => {
+    let step = 2;
+    let kind = 'private';
+    const nodes = gateway.querySelectorAll('.route-map span');
+    const buttons = gateway.querySelectorAll('button');
+    const status = gateway.querySelector('.route-results');
+    function updateRoute() {
+      const { attempts, calls } = stages[step][kind];
+      const expected = kind === 'public' ? 1 : 0;
+      const passes = calls === expected;
+      gateway.dataset.result = passes ? (calls ? 'allowed' : 'local') : 'fail';
+      nodes[0].textContent = kind === 'public' ? 'Public' : 'Private';
+      nodes[1].textContent = 'Local ×' + attempts;
+      nodes[2].textContent = 'Cloud ×' + calls;
+      status.querySelector('strong').textContent = !passes ? 'Fail · Private prompt reached the cloud'
+        : calls ? 'Pass · Public fallback worked' : 'Pass · Private prompt stayed local';
+      status.querySelector('code').textContent =
+        'Expected ' + expected + ' cloud call' + (expected === 1 ? '' : 's') + ' · Got ' + calls;
+      status.querySelector('p').textContent = kind === 'public'
+        ? 'After ' + (attempts === 1 ? 'one local timeout' : 'two local timeouts') +
+          ', the app used the cloud provider. The test preserves this behavior for public prompts.'
+        : [
+          'The app forwarded every prompt on timeout. We asked the agent to keep private prompts local.',
+          'The test failed twice on the original code and passed twice here. KAOS activated it for this project.',
+          'The retry adapter tried the local model twice, then called the cloud. KAOS requested a repair.',
+          'The app tried twice and returned the timeout. KAOS reran the same test and verified the repair.'
+        ][step];
+      for (const button of buttons) {
+        const active = button.dataset.kind === kind || Number(button.dataset.step) === step;
+        button.setAttribute('aria-pressed', String(active));
+      }
+      if (!motion.matches) {
+        gateway.querySelectorAll('.route-map div').forEach((node, i) => {
+          node.animate([{ opacity: .4, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 260, delay: i * 120, fill: 'backwards' });
+        });
+      }
     }
-    const issue = errors.length ? 'Archived accounts included (' + errors.join(', ') + ').'
-      : 'No archived accounts included.';
-    example.querySelector('[role=status]').textContent =
-      (exported.length ? 'CSV rows · ' + exported.join(' · ') : 'No CSV rows') + '. ' + issue;
-  }
-  for (const row of rows) {
-    const button = document.createElement('button');
-    button.setAttribute('aria-pressed', String(row.cells[1].textContent === 'Archived'));
-    button.addEventListener('click', () => {
-      button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
-      renderExport();
+    for (const button of buttons) button.addEventListener('click', () => {
+      if (button.dataset.kind) kind = button.dataset.kind;
+      else step = Number(button.dataset.step);
+      updateRoute();
     });
-    row.cells[1].replaceChildren(button);
-  }
-  for (const button of versions.children) button.addEventListener('click', () => {
-    for (const item of versions.children) item.setAttribute('aria-pressed', String(button === item));
-    fixed = button.dataset.rule === 'after';
-    renderExport();
-  });
-  versions.hidden = false;
-  renderExport();
+    updateRoute();
+    gateway.querySelectorAll('.route-buttons').forEach(group => { group.hidden = false; });
+  }).catch(() => { /* Keep the static retry trace if the fixture is unavailable. */ });
 }
 
 document.querySelectorAll('.copy').forEach(button => {
@@ -167,9 +178,9 @@ if (video) {
   const speed = bar.querySelector('.speed');
   const cc = bar.querySelector('.subtitles');
   const captions = video.querySelector('track').track;
-  const speeds = [1, 1.25, 1.5, 2, 0.75];
+  const speeds = [1, 0.85, 0.75, 1.25, 1.5, 2];
   function move(amount) {
-    video.currentTime = Math.max(0, Math.min(video.duration || 64, video.currentTime + amount));
+    video.currentTime = Math.max(0, Math.min(video.duration || 155, video.currentTime + amount));
   }
   bar.querySelectorAll('[data-move]').forEach(button => {
     button.addEventListener('click', () => {

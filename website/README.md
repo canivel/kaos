@@ -20,7 +20,7 @@ From the linked `website/` folder, use `npx vercel` for a preview or
   `assets/kaos.svg` and `favicon.svg`. The social preview is `assets/social.jpg`.
 - `weave.js` draws the homepage trefoil with WebGL 2. Check drag, pause,
   reduced motion, the static fallback (`assets/weave.jpg`) and mobile scrolling.
-- `site.js` handles navigation, the recording chapters, the interactive customer directory and
+- `site.js` handles navigation, the recording chapters, the interactive gateway replay and
   copying install commands.
 - Keep the limits of each comparison alongside its results. Use registered
   runs in `benchmarks/terminal_bench/dev/`. Include negative results and
@@ -31,4 +31,4 @@ From the linked `website/` folder, use `npx vercel` for a preview or
 
 ## Desktop recording
 
-The [Arena recording](../examples/arena/README.md) follows two corrections with GPT and a fresh conversation with local Qwen. The landscape and portrait cuts run for 52 seconds. Keep the posters, MP4s, English captions, chapter times and recording notes aligned. The interactive replay reads the recorded test results. Regenerate them from the repository root with `node examples/arena/replay.js > website/assets/arena.json`. The [previous two-app example](../examples/two-apps/README.md) remains available.
+The [Arena recording](../examples/arena/README.md) follows two corrections with GPT and a fresh conversation with local Qwen. The landscape and portrait cuts run for 2 minutes 35 seconds. Keep the posters, MP4s, English captions, chapter times and recording notes aligned. The gateway replay reads mock provider call counts from `assets/gateway.json`. Regenerate them with `node examples/gateway/replay.js > website/assets/gateway.json`. The scoreboard replay reads the recorded test results. Regenerate them from the repository root with `node examples/arena/replay.js > website/assets/arena.json`. The [previous two-app example](../examples/two-apps/README.md) remains available.

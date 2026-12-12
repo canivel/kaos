@@ -91,11 +91,17 @@ KAOS learns only if the original file contained the prohibited text and the edit
 
 The scope follows the corrected file’s directory and extension. Extensionless files match other extensionless files. Files must be UTF-8 text up to 512,000 bytes. A check scans the entire changed file. No command, sandbox or model is required for the scan.
 
+## What happens when an AI gateway retries a private prompt?
+
+Our sample gateway tried a local model first. When it timed out, the gateway sent every prompt to a cloud provider. We asked the agent to allow cloud fallback only for public prompts.
+
+KAOS validated a test that checks both the returned timeout and which prompts reached a mock cloud provider. When a later edit added a second local attempt, it also brought back the unwanted cloud call. KAOS ran the active check automatically, sent the failure to the agent and verified the repair.
+
+[![KAOS catches the private timeout regression in the new retry adapter](images/gateway-failure.jpg)](https://www.kaosharness.com/#lean)
+
+[Compare private and public prompts](https://www.kaosharness.com/#lean) · [Run all four versions](../examples/gateway/README.md) · [Read the test](../examples/gateway/route.test.js)
+
 ## Python syntax
-
-[![A Python correction and a later regression in a different file](images/workflow.png)](https://www.kaosharness.com/assets/session.mp4)
-
-**[Open the customer directory](../examples/customer_directory/README.md)**　·　[Watch the Python recording](https://www.kaosharness.com/assets/session.mp4)　·　[Inspect the implementation](../kaos/harness/checks.py)
 
 Name the API and the change you want. Use a file where the old behavior already exists. KAOS needs evidence from both versions.
 
@@ -112,7 +118,7 @@ KAOS recognizes a small set of explicit English phrases. It does not infer arbit
 
 Open **Learning → Project checks**. Each card shows where KAOS saw the correction, the directory it covers, the original failure and the passing edit.
 
-![A new check recorded from web/listing.py in the Learning panel](../website/assets/desk.png)
+![The active timeout regression test in the Learning panel](images/gateway-learning.png)
 
 | Mode | When a check starts running |
 | --- | --- |
@@ -124,34 +130,6 @@ Choose **Disable** to stop using an active check. A rejected check stays disable
 
 A Python syntax rule covers Python files under the corrected file’s directory, including subdirectories. If you correct a file at the project root, the check covers that project tree. KAOS scans the entire touched file, so it can also find an older issue in a different part of that file.
 
-## The recorded session
-
-[Watch the Python and SQLite walkthrough](https://www.kaosharness.com/assets/session.mp4)
-
-### 00:00　Correct the customer list
-
-An archived customer appears because a web handler selects every row. The correction names the project’s existing function for active accounts. KAOS tests the rule on the pre-edit snapshot and the new file. The first fails and the second passes. At **00:09**, the Learning panel shows the new rule.
-
-### 00:16　Reproduce the bug in a different file
-
-In a later conversation we deliberately ask the agent to copy a legacy export and fix any violations. The prompt contains no API names. The normal tests cover active accounts in the export, so the copy passes them. At **00:26**, the local check catches the direct query.
-
-![The regular tests passed but the check found db.execute on line four of the export](images/recurrence.png)
-
-### 00:31　Inspect the repair
-
-KAOS sends the file, line and rule to the agent for one repair. Normal permissions and model budgets still apply. The agent can make several tool calls within that attempt. KAOS checks the resulting edit again. A remaining violation fails verification even when the test command exits successfully.
-
-![KAOS shows where it learned the check and where the agent repaired a recurrence](images/repair.png)
-
-### 00:40　Verify the exported rows
-
-We add a separate comparison after the edit. Both exports run on the same three sample accounts. The corrected CSV excludes Leo and keeps Iris and Maya in order.
-
-![The app shows the original and corrected CSV contents in the test output](images/export.png)
-
-We recorded selected conversations in a development build with GPT-6.1 Terra. An earlier port used the active list on its first try. The deliberate copy makes the failure reproducible. The video shortens waits and enlarges the relevant parts of the screen.
-
 ## Python syntax limits and cost
 
 - Checks use static Python syntax. Dynamic imports, runtime dispatch, shadowed names and aliases can produce misses or false positives. Files over 512,000 bytes and unreadable or invalid Python sources cannot be checked. KAOS reports an error for affected files under an active rule.
@@ -159,4 +137,4 @@ We recorded selected conversations in a development build with GPT-6.1 Terra. An
 - The automatic repair can use your subscription. A passing check only confirms that the forbidden pattern is gone. In the [four-task development comparison](../benchmarks/project_checks/README.md), one repair changed the call but still returned the wrong people.
 - A conversation that learns a check or triggers a matching violation skips the usual end-of-session reflection. Other conversations can still add written lessons and facts. The project check itself stays out of the memory preface.
 
-[Run the example →](../examples/customer_directory/README.md)　·　[Learning reference](harness.md#learning-you-can-see)　·　[Results and limitations](../benchmarks/project_checks/README.md)
+[Run the gateway example →](../examples/gateway/README.md)　·　[Learning reference](harness.md#learning-you-can-see)　·　[Results and limitations](../benchmarks/project_checks/README.md)

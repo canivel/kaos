@@ -71,6 +71,6 @@ KAOS can ask for one repair under the current permissions and budget. A model ca
 
 ### Recording notes
 
-The film uses the KAOS Desktop interface with automatic learning and permissions in an isolated sample project. We restored the corrected project and its two learned checks for the local take, clearing unrelated notes from earlier attempts. We shortened waits and added close-ups, explanatory diagrams, music and a scoreboard drawn from the scorer outputs. No model benchmark is implied.
+The [2 minute 35 second walkthrough](https://www.kaosharness.com/#how) uses synthetic narration and the KAOS Desktop interface with automatic learning and permissions in an isolated sample project. We restored the corrected project and its two learned checks for the local take, clearing unrelated notes from earlier attempts. We shortened waits and added close-ups, explanatory diagrams, music and a scoreboard drawn from the scorer outputs. No model benchmark is implied.
 
 [How KAOS selects checks](../../docs/project-checks.md) · [Watch the film](https://www.kaosharness.com/#how) · [Try file matching across two apps](../two-apps/README.md)
