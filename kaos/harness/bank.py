@@ -30,7 +30,7 @@ from typing import Any
 from kaos._ids import new_ulid
 
 LAYERS = ("state", "history", "record")
-KINDS = ("fact", "lesson", "event", "observation", "procedure")
+KINDS = ("fact", "lesson", "event", "observation", "procedure", "check")
 OPERATIONS = ("ADD", "UPDATE", "DELETE", "NOOP", "STATUS")
 STATUSES = ("pending", "active", "rejected", "superseded", "deleted")
 MAX_TEXT = 2000
@@ -93,7 +93,7 @@ class MemoryBank:
             if not target:
                 return f"{operation} requires a target entry"
             row = self.conn.execute(
-                "SELECT layer, status, scope FROM memory_bank WHERE entry_id = ?",
+                "SELECT layer, status, scope, kind FROM memory_bank WHERE entry_id = ?",
                 (target,)).fetchone()
             if row is None:
                 return f"target entry {target} does not exist"
@@ -103,6 +103,8 @@ class MemoryBank:
                     and not op.get("allow_record_delete"):
                 # MemRSI: "Never destroy meaningful historical evidence."
                 return "records are evidence and cannot be deleted; UPDATE the state instead"
+            if operation == "UPDATE" and row[3] == "check":
+                return "disable a project check and learn a new one instead"
             if operation == "UPDATE" and row[0] == "history":
                 return "history is append-only; ADD a new event instead"
             if operation == "UPDATE" and row[1] in ("superseded", "deleted", "rejected"):
@@ -124,17 +126,27 @@ class MemoryBank:
                 return f"invalid kind {op.get('kind')!r}"
             if op.get("status", "active") not in ("pending", "active"):
                 return "a new entry must be pending or active"
+            if op.get("kind") == "check":
+                from kaos.harness.checks import Rule
+                if op["layer"] != "record":
+                    return "project checks belong in the record layer"
+                try:
+                    Rule(**json.loads(text))
+                except (TypeError, ValueError):
+                    return "invalid Python project check"
             if not trusted:
                 # duplicates add tokens, not knowledge; and what a person or the
                 # evidence turned down is not learned again under the same words
                 # (found by running it, 2026-12-10: a rejected lesson's exact
                 # text was accepted on the next reflection)
                 mine = _norm(op.get("text") or "")
-                again = op.get("kind", "fact") in ("lesson", "procedure")
+                again = op.get("kind", "fact") in ("lesson", "procedure", "check")
                 for eid, text, status in self.conn.execute(
                         "SELECT entry_id, text, status FROM memory_bank WHERE scope = ? "
                         "AND layer = ? AND status IN ('active','pending','rejected','deleted')",
                         (scope, op["layer"])).fetchall():
+                    if op.get("kind") == "check" and text != op["text"]:
+                        continue
                     if _norm(text) != mine:
                         continue
                     if status in ("active", "pending"):
@@ -293,6 +305,8 @@ class MemoryBank:
         terms = {t for t in re.findall(r"[a-zA-Z0-9_]{3,}", query.lower())}
         scored = []
         for e in self.entries(scope, status="active", limit=2000):
+            if e["kind"] == "check":
+                continue  # Executable rules never enter model context.
             hay = f"{e['subject']} {e['text']}".lower()
             score = sum(1 for t in terms if t in hay)
             if score:

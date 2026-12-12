@@ -1,3 +1,5 @@
+[Documentation](README.md)　/　**Harness reference**　·　[Desktop](app.md)　·　[Project checks](project-checks.md)
+
 # The KAOS harness
 
 A coding harness on top of the KAOS kernel. Bring the agent and the
@@ -41,9 +43,10 @@ Windows, through pywebview). Without the `[desktop]` extra, or with
   rate with and without memory, and an activity feed of everything the loop
   did and why, each with a way to overrule it.
 
-There is no "end conversation" or "learn" button. A conversation is wrapped up
-when it has been idle for three minutes, when you start another one in the
-same project, and when you close the app.
+Select **Finish** to end an idle session and open the Learning panel if
+learning is enabled. KAOS also reviews a conversation after three minutes
+of inactivity, when you start another in the same project, and when you
+close the app. In review mode proposed entries wait for your approval.
 
 The window is a thin shell: agents, the sandboxed shell and everything else
 that acts on the machine live in the Python process behind it, a normal
@@ -640,6 +643,16 @@ What every session gets, whatever the agent:
 
 ## Learning you can see
 
+### Python project checks
+
+[![The project check lifecycle](images/workflow.png)](project-checks.md)
+
+A supported correction creates a local syntax check if the original file fails and the corrected one passes. KAOS runs the check on later edits and can request one repair. Checks stay out of the memory preface. They use the selected learning mode. A conversation that learns or triggers a check skips the written reflection below.
+
+[Supported phrases, scope, examples and limitations](project-checks.md) · [Implementation](../kaos/harness/checks.py)
+
+### Written lessons and facts
+
 Learning runs by itself (`kaos/harness/autopilot.py`). When a session ends:
 
 1. **It is scored.** If it changed files and nobody ran the tests, KAOS runs
@@ -1163,7 +1176,7 @@ What is different there:
 
 - a Terminal-Bench score, and a probe that would justify claiming learning helps
   (the first one was retired unrun; see Benchmarks)
-- any measurement of whether memory changes results for a frontier model
+- whether project checks improve results across a representative set of coding tasks
 - a probe for consensus against the best single agent at equal usage
 - a probe for whether showing library skills to a session helps
 - signed installers: the .dmg and the Linux executable are built and checked on

@@ -7,45 +7,76 @@
 <meta name="description" content="Every comparison KAOS has run on its own harness: what was tested, the numbers, what was decided, and what lost. Registered before each run.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
+  <link rel="canonical" href="https://www.kaosharness.com/evidence">
+  <meta name="theme-color" content="#08080b">
+  <meta property="og:url" content="https://www.kaosharness.com/evidence">
+  <meta property="og:image" content="https://www.kaosharness.com/assets/social.jpg">
+  <meta property="og:image:alt" content="KAOS · Turn coding corrections into deterministic checks">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:title" content="Evidence · KAOS">
+  <meta property="og:description" content="Every comparison KAOS has run on its own harness: what was tested, the numbers, what was decided, and what lost. Registered before each run.">
+  <meta property="og:type" content="website">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="nav"><div class="wrap">
-  <a class="brand" href="./">KA<i>O</i>S</a>
-  <nav aria-label="Main">
-    <a class="opt" href="./#lean">Lean</a>
-    <a class="opt" href="./#rules">Rules</a>
-    <a class="opt" href="./#others">Other harnesses</a>
-    <a href="evidence.html" aria-current="page">Evidence</a>
-    <a class="opt" href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs</a>
-    <a class="btn" href="download.html" data-download>Download</a>
-  </nav>
-</div></header>
-
-<main id="main">
-<section class="hero"><div class="wrap">
+<header>
+  <div class="wrap top">
+    <a class="brand" href="./"><img alt="KAOS" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
+    <nav id="nav" aria-label="Main">
+      <a href="./#how">How it works</a>
+      <a href="./#features">Features</a>
+      <a aria-current="page" href="evidence.html">Evidence</a>
+      <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+    </nav>
+    <div class="actions">
+      <a class="github" aria-label="KAOS on GitHub" href="https://github.com/canivel/kaos"><img src="assets/github.svg" width="22" height="22" alt=""></a>
+      <a class="btn small" href="download.html">Get started <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+<main class="inner" id="main">
+<section class="opening"><div class="wrap">
   <p class="label">Evidence</p>
-  <h1>Every number on this site, and where it came from.</h1>
-  <p class="lead">We test our own harness the way we would want a vendor to test theirs. The plan is committed before the run. The results are published whichever way they fall. Nothing here is a benchmark score.</p>
+  <h1>Harness <em>comparisons</em></h1>
+  <p class="lead">We register the tasks, predictions and decision rules before each comparison. We publish every outcome, including the features we switched off. The coding harness comparisons cover 12 selected development tasks.</p>
+  <div class="jump"><a href="#claude-code">Claude Code ↓</a><a href="#transfer">Project checks ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Desktop 3.1.0 ↓</a><a href="#record">Limitations ↓</a></div>
 </div></section>
 
-<section><div class="wrap">
+<section><div class="wrap reveal">
   <p class="label">Method</p>
-  <h2>How a comparison is run.</h2>
+  <h2>How we test KAOS</h2>
   <div class="grid2">
     <div class="card"><h3>Registered first</h3><p>The arms, the tasks and how they were chosen, what is measured, the rule that decides and our own predictions go into one file. That file is committed before the first trial and never edited afterwards.</p></div>
     <div class="card"><h3>Paired and interleaved</h3><p>Each trial is compared with the trial of the same task in the other arm, in the same round, with the order of arms reversed between rounds.</p></div>
     <div class="card"><h3>Passes first, then tokens</h3><p>Getting the task right is read first. Then what a solved task took: every token of an arm, failed trials included, over the trials that passed. A change that is cheaper and passes fewer is not adopted.</p></div>
-    <div class="card"><h3>Limits said up front</h3><p>24 pairs can show a difference of about 4 trials and nothing smaller. Tasks are 12 chosen development tasks from Terminal-Bench 2, some picked because they had failed before. Trials that died on a provider or environment fault are void and listed.</p></div>
+    <div class="card"><h3>What the test can detect</h3><p>With 24 pairs, the registered rule requires a difference of at least four passes. Tasks are 12 chosen development tasks from Terminal-Bench 2, some picked because they had failed before. Trials that died on a provider or environment fault are void and listed.</p></div>
   </div>
   <p class="note" style="margin-top:18px">Rules, registrations and result files: <a href="https://github.com/canivel/kaos/tree/main/benchmarks/terminal_bench/dev">benchmarks/terminal_bench/dev</a>.</p>
 </div></section>
 
-<section id="claude-code"><div class="wrap">
+<section id="transfer"><div class="wrap reveal">
+  <p class="label">Project checks · December 12, 2026</p>
+  <h2>Did a correction transfer to another file?</h2>
+  <p>We ran four Python tasks with GPT-6.1 Terra in each setup. The agent saw a corrected example, then ported a legacy helper to a different file. We tested the result on new inputs.</p>
+  <div class="tablewrap" role="region" aria-label="Project check comparison" tabindex="0"><table>
+    <thead><tr><th>Setup</th><th>Behavior tests passed</th><th>Reported tokens per pass</th></tr></thead>
+    <tbody>
+      <tr><td>KAOS with learned checks</td><td>2 of 4</td><td>32,234</td></tr>
+      <tr><td>KAOS with a written lesson</td><td>3 of 4</td><td>15,373</td></tr>
+      <tr><td>KAOS without memory</td><td>2 of 4</td><td>22,921</td></tr>
+      <tr><td>Codex with AGENTS.md</td><td>4 of 4</td><td>64,685.5</td></tr>
+    </tbody>
+  </table></div>
+  <p>KAOS caught two prohibited calls. Neither repair passed the independent test. One kept the old call. The other used the right helper but marked every recipient as enabled. The check passed while the output was still wrong.</p>
+  <p>These four constructed tasks cannot establish a general ranking. We included failed trials in token totals. The tools and context differ between harnesses. The customer directory video is a separate example. <a href="https://github.com/canivel/kaos/tree/main/benchmarks/project_checks">Read the plan, all 16 trials and generated solutions</a>.</p>
+</div></section>
+
+<section id="claude-code"><div class="wrap reveal">
   <p class="label">11 December 2026 · 72 trials · Claude Opus 5.5</p>
-  <h2>KAOS beside Claude Code.</h2>
-  <p>The same model, the same 12 tasks, two rounds. KAOS's agent in two profiles against Claude Code as its own harness ships it.</p>
-  <div class="tablewrap"><table>
+  <h2>KAOS and Claude Code</h2>
+  <p>We compared two KAOS profiles with Claude Code on the same model and the same 12 tasks over two rounds. Token, cost and time figures in the first table use the default profile.</p>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Valid pairs against Claude Code"><table>
     <thead><tr><th>Over valid pairs</th><th class="n">KAOS</th><th class="n">Claude Code</th><th>Reading</th></tr></thead>
     <tbody>
       <tr><td>Trials passed, default profile (21 pairs)</td><td class="n">19</td><td class="n">17</td><td>no difference this run can show (4 needed)</td></tr>
@@ -55,7 +86,7 @@
       <tr><td>Median trial time</td><td class="n">102 s</td><td class="n">51 s</td><td>Claude Code about twice as fast</td></tr>
     </tbody>
   </table></div>
-  <div class="tablewrap"><table>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="All graded trials"><table>
     <thead><tr><th>Every trial as graded, of 24</th><th class="n">KAOS default</th><th class="n">KAOS free</th><th class="n">Claude Code</th></tr></thead>
     <tbody>
       <tr><td>Passed</td><td class="n">22</td><td class="n">21</td><td class="n">19</td></tr>
@@ -82,25 +113,25 @@
   <p class="note">Our predictions, written before the run: right that passes would be level, wrong on cost. We predicted the free profile would be cheaper than Claude Code. <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/harnesses-2026-12-11.results.json">Results file</a></p>
 </div></section>
 
-<section id="checks"><div class="wrap">
+<section id="checks"><div class="wrap reveal">
   <p class="label">10 December 2026 · 96 trials · Claude Sonnet 5.5</p>
-  <h2>Two checks that did not pay.</h2>
-  <p>A completion check makes the model verify every requirement by running something before it may stop. A reviewer hands the task and the record to a second reader with a fresh context. Both are the kind of feature a harness adds without testing.</p>
-  <div class="tablewrap"><table>
+  <h2>Two checks we turned off</h2>
+  <p>A completion check makes the model verify every requirement by running something before it may stop. A reviewer hands the task and the record to a second reader with a fresh context. Neither produced a clear change in pass rates.</p>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Completion check and reviewer"><table>
     <thead><tr><th>Of 48 trials each</th><th class="n">With</th><th class="n">Without</th><th class="n">Extra cost</th><th>Decision</th></tr></thead>
     <tbody>
       <tr><td>Completion check</td><td class="n">28</td><td class="n">29</td><td class="n">+67%</td><td>off by default</td></tr>
       <tr><td>Reviewer</td><td class="n">29</td><td class="n">28</td><td class="n">+30%</td><td>off by default</td></tr>
     </tbody>
   </table></div>
-  <p class="note">The run can see a large effect and not a small one, used one model, and half its tasks were chosen because they had failed before. <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/ablation-2026-12-10.results.json">Results file</a></p>
+  <p class="note">This run could only detect a large effect. We used one model and chose half the tasks because they had failed before. <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/ablation-2026-12-10.results.json">Results file</a></p>
 </div></section>
 
-<section id="free"><div class="wrap">
+<section id="free"><div class="wrap reveal">
   <p class="label">10 December 2026 · 96 trials · Sonnet 5.5 and Opus 5.5</p>
-  <h2>A freer profile: cheaper, not yet the default.</h2>
+  <h2>Testing a shorter prompt and fewer tools</h2>
   <p>After Freehand (arXiv 2612.02442): a short description of the runtime in place of rules, the shell as the only tool, calls that wait as long as the model asks, and a line of figures after every result.</p>
-  <div class="tablewrap"><table>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Free and default profiles"><table>
     <thead><tr><th>Free against default</th><th class="n">Sonnet 5.5</th><th class="n">Opus 5.5</th></tr></thead>
     <tbody>
       <tr><td>Trials passed</td><td class="n">15 vs 16 of 24</td><td class="n">20 vs 19 of 22</td></tr>
@@ -113,9 +144,17 @@
   <p class="note">On Opus the rule needed 16 cheaper pairs and got 15, so the default did not change. The run does not say which of the profile's four parts does the work. <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/profiles-2026-12-10.results.json">Results file</a></p>
 </div></section>
 
-<section id="record"><div class="wrap">
+<section id="desktop-evaluation"><div class="wrap reveal">
+  <p class="label">Desktop 3.1.0 · Local runtime evaluation</p>
+  <h2>Fault localization missed its target</h2>
+  <p>All four builds passed the <a href="https://github.com/canivel/kaos/actions/runs/48976734636">packaging checks</a>. We also ran three separate tests of the runtime on the same code.</p>
+  <p>In <a href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/benchmarks/afb/results/kaos_v3.1.0.json">Agent Forensics Bench</a>, finding a fault took a median of 9.5 journal entries across 12 cases. The <a href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/benchmarks/afb/preregistration.json">registered limit</a> was 5. The <a href="https://github.com/canivel/kaos/actions/runs/48922659637">3.0.1 evaluation</a> also reported 9.5.</p>
+  <p>We fixed the arguments that prevented two other scripts from running on 3.0.1. <a href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/benchmarks/longmemeval/results/kaos_v3.1.0.json">LongMemEval</a> passed its retrieval thresholds. The <a href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/benchmarks/prg/results/kaos_v3.1.0.json">Paraphrase Recall Gap</a> run produced a valid measurement. Neither evaluates code repairs.</p>
+</div></section>
+
+<section id="record"><div class="wrap reveal">
   <p class="label">The longer record</p>
-  <h2>What did not ship.</h2>
+  <h2>What we ruled out</h2>
   <ul class="plain">
     <li><strong>Six mechanisms, none shipped.</strong> In the cycle that introduced the rule that a mechanism must pass a hash-locked test it could fail, six candidates were tested. Each was rejected or void.</li>
     <li><strong>A benchmark probe retired before it ran.</strong> Reading the code of the first Terminal-Bench probe showed it would not have measured its claim. It was retired unrun and a new one gets a new lock.</li>
@@ -123,30 +162,36 @@
   </ul>
   <h3 style="margin:34px 0 12px">Not measured yet</h3>
   <ul class="plain">
-    <li>Whether learned rules change results for a frontier model.</li>
+    <li>Whether project checks improve results across a representative set of coding tasks.</li>
     <li>Team memory against personal memory (registered, not run).</li>
     <li>KAOS beside opencode and OpenHands.</li>
     <li>The session-reuse switch over a full comparison.</li>
     <li>Any full benchmark.</li>
   </ul>
-  <h3 style="margin:34px 0 12px">Papers we built on</h3>
+  <h3 style="margin:34px 0 12px">Why we use project checks</h3>
+  <p>A test can catch the same mistake across models and sessions. Written advice can also help, but its value depends on the task and the model. That’s why KAOS can replay a task with and without a lesson and run the same checks on both changes.</p>
+  <p>These sources explain the design choices. They don’t measure KAOS.</p>
   <ul class="plain">
-    <li>Freehand, arXiv 2612.02442: a lean harness for strong models.</li>
-    <li>MemRSI, arXiv 2611.36706: memory as a bank changed by validated operations.</li>
-    <li>Self-Improvement Memory, arXiv 2611.18856: separate the tasks you learn on from the tasks you score on.</li>
-    <li>Anthropic, "Unhobbling agent harnesses": tell the model what done means and its real limits.</li>
+    <li><a href="https://www.youtube.com/watch?v=wxKtyHbCT1w&amp;t=1044s">Matthew Berman’s discussion of deterministic checks</a> includes an excerpt from <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g&amp;t=416s">Lauren Tan’s talk on enforcing project rules in code</a>.</li>
+    <li><a href="https://arxiv.org/abs/2612.02442">Freehand</a> examines how the same harness can help one model and constrain another.</li>
+    <li>In <a href="https://claude.dev/blog/unhobbling-agent-harnesses/">Unhobbling agent harnesses</a>, Lance Martin describes how to identify instructions a model no longer needs. <a href="https://www.youtube.com/watch?v=AnUH-wLTizU">Philipp Schmid tests how much of his harness Gemini needs</a>.</li>
+    <li><a href="https://arxiv.org/abs/2611.36706">MemRSI</a> evaluates memory revisions before adopting them. KAOS in automatic mode uses a lesson first and can test it later.</li>
+    <li><a href="https://arxiv.org/abs/2611.18856">Self-Improvement Memory</a> separates tasks used for learning from tasks used for evaluation.</li>
   </ul>
-  <p style="margin-top:22px">The reasoning in full: <a href="https://github.com/canivel/kaos/blob/main/docs/concepts.md">What KAOS is built on</a>.</p>
+  <p style="margin-top:22px"><a href="https://github.com/canivel/kaos/blob/main/docs/concepts.md">Read about the design of KAOS</a>.</p>
 </div></section>
 </main>
 
-<footer><div class="wrap">
-  <span class="grow">KAOS · MIT licensed · built in the open</span>
-  <a href="https://github.com/canivel/kaos">GitHub</a>
-  <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Documentation</a>
-  <a href="./">Home</a>
-  <a href="download.html">Download</a>
-</div></footer>
+<footer>
+  <div class="wrap">
+    <a class="brand" href="./"><img alt="KAOS" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
+    <a class="license" href="https://github.com/canivel/kaos/blob/main/LICENSE">MIT License</a>
+    <a href="https://github.com/canivel/kaos">GitHub</a>
+    <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs</a>
+    <a href="evidence.html">Evidence</a>
+    <a href="download.html">Install</a>
+  </div>
+</footer>
 <script src="site.js" defer></script>
 </body>
 </html>

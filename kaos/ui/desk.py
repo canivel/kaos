@@ -355,6 +355,7 @@ class Desk:
                           connectors=connectors.active(ws.root),
                           hooks=_hooks.load(self.config), remote=True, budget=ceilings,
                           config=self.config)
+        session.check_mode = prefs["learning"]
         conv = Conversation(self, session, agent, str(ws.root))
         session.on_event = conv.on_event
         session.permissions = Permissions(prefs["mode"], ask=conv.ask)
@@ -672,6 +673,7 @@ class Desk:
         return out
 
     def learning(self, cwd: str) -> dict:
+        from kaos.harness import checks
         from kaos.harness.learning import improvement_curve
         scope = scope_key(cwd)
         bank = MemoryBank(self.afs._get_conn)
@@ -681,7 +683,9 @@ class Desk:
                 "lessons": bank.lessons(scope),
                 "facts": bank.entries(scope, layer="state", kind="fact"),
                 "procedures": _procedures(self.afs, scope),
-                "pending": bank.entries(scope, status="pending"),
+                "checks": checks.timeline(self.afs, scope),
+                "pending": [e for e in bank.entries(scope, status="pending")
+                            if e["kind"] != "check"],
                 "summary": curve["summary"],
                 "sessions": [{"outcome": s["outcome"], "applied": s["applied"],
                               "rate": s["rolling_pass_rate"]} for s in curve["sessions"][-40:]],
@@ -965,6 +969,15 @@ async def api_action(request: Request) -> JSONResponse:
                 raise ValueError("the agent is still working")
             conv.emit("note", {"text": "last turn undone" if conv.session.undo()
                                else "nothing to undo"})
+        elif action == "checks":
+            from kaos.harness.checks import scan
+            s = conv.session
+            if conv.busy or not s.learning or s.check_mode == "off":
+                raise ValueError("Finish the turn and enable learning first.")
+            changed = s.workspace.changed_files(s.start_snapshot)
+            report = scan(s, changed)
+            conv.emit("project_check", report)
+            return JSONResponse(report)
         elif action == "verify":
             return JSONResponse(await d.verify(conv, body.get("command")))
         elif action == "scoring":

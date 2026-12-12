@@ -1,42 +1,34 @@
-# The KAOS website
+# KAOS website
 
-Static pages: no build step, no external requests, no tracking.
+[www.kaosharness.com](https://www.kaosharness.com/) runs on the
+`kaos-harness` Vercel project. The root domain redirects to www. This is a
+static site with no build, tracking, third-party scripts or remote fonts.
 
-| File | Page |
-| --- | --- |
-| `index.html` | what KAOS is and how it differs |
-| `evidence.html` | every number on the site and where it came from |
-| `download.html` | installers from GitHub Releases, pip, requirements |
-| `styles.css`, `site.js`, `favicon.svg` | shared |
-| `vercel.json` | clean URLs, security headers, short links (`/docs`, `/github`, `/releases`) |
+Run locally from the repository root with
+`npx serve website -l 4173`. Open
+[localhost:4173](http://localhost:4173). Use a server that supports HTTP byte ranges to test chapter seeking.
+Vercel serves the same pages with clean URLs and handles the short links
+`/docs`, `/github` and `/releases`.
 
-## See it locally
+From the linked `website/` folder, use `npx vercel` for a preview or
+`npx vercel --prod` to publish. Keep the framework preset on Other.
 
-```bash
-python3 -m http.server 4173 --directory website
-```
+## Updating the site
 
-## Host it on Vercel
+- The shared header and footer are in each HTML file. The complete logo is
+  `assets/kaos-wordmark.svg`. The K mark is in
+  `assets/kaos.svg` and `favicon.svg`. The social preview is `assets/social.jpg`.
+- `weave.js` draws the homepage trefoil with WebGL 2. Check drag, pause,
+  reduced motion, the static fallback (`assets/weave.jpg`) and mobile scrolling.
+- `site.js` handles navigation, the recording chapters, the interactive customer directory and
+  copying install commands.
+- Keep the limits of each comparison alongside its results. Use registered
+  runs in `benchmarks/terminal_bench/dev/`. Include negative results and
+  distinguish unknowns from measured outcomes. No benchmark score is claimed.
+- Check current GitHub release assets before linking to binaries. The install
+  page uses the stable names on the latest release. Test all four downloads. Update the version and release notes link when a release ships.
+- The desktop guide links to the released tag. Update it alongside the release notes.
 
-Set the project's **Root Directory** to `website`, framework preset "Other",
-no build command. Or from a terminal:
+## Desktop recording
 
-```bash
-cd website && vercel            # a preview
-cd website && vercel --prod     # production
-```
-
-Add the domain under the project's Domains once it is bought.
-
-## Rules for what the pages say
-
-- A number appears only if a registered comparison produced it, with its
-  limits beside it (`benchmarks/terminal_bench/dev/`). No benchmark score is
-  claimed.
-- Results that went against KAOS are shown like the others.
-- What is not measured is listed as not measured.
-- Download links use `releases/latest/download/<name>` with the version-free
-  names the packaging workflow attaches (`KAOS-macos-arm64.dmg`,
-  `KAOS-macos-x86_64.dmg`, `KAOS-Setup.exe`, `kaos-linux-x86_64`). They work
-  once a release carrying those files exists.
-- Links to documentation point at the `main` branch on GitHub.
+The 52-second recording follows a correction and a deliberate migration in the 3.1 development client with GPT-6.1 Terra. Use the customer directory example and add compare.py only after the export is repaired. Keep the chapter offsets, WebVTT track, transcript and preview in sync. The browser directory is a separate illustration. The app runs the actual checks in the recording.

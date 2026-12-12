@@ -96,6 +96,15 @@ def test_every_call_needs_the_token_and_a_loopback_host(desk):
         assert "innerHTML" not in page.text.replace("no innerHTML anywhere", "")
 
 
+def test_desktop_assets_are_served_with_the_client(client):
+    page = client.get("/desk").text
+    for name in ("desk.css", "kaos-wordmark.svg", "kaos.svg", "icon.svg",
+                 "geist.woff2", "geist-mono.woff2"):
+        assert f"/static/{name}" in page
+        asset = client.get(f"/static/{name}")
+        assert asset.status_code == 200 and asset.content
+
+
 def test_state_and_preferences(client):
     s = client.get("/api/desk/state").json()
     names = {a["name"] for a in s["agents"]}
@@ -636,3 +645,25 @@ def test_team_panel_creates_a_team_adds_the_project_and_invites(client, desk, re
     assert view()["team"] is None
     src = (Path(__file__).parent.parent / "kaos/ui/static/desk.html").read_text(encoding="utf-8")
     assert "async function teamWizard" in src and 'id="teamwiz"' in src and "innerHTML" not in src
+
+
+def test_review_project_checks(client, desk, repo):
+    from kaos.harness import checks
+    client.post("/api/desk/prefs", json={"agent": "fake", "learning": "review"})
+    original = repo / "routes.py"
+    original.write_text("import sqlite3\n")
+    info = client.post("/api/desk/conversations", json={"cwd": str(repo)}).json()
+    s = desk.conversations[info["id"]].session
+    original.write_text("import accounts\n")
+    assert s.check_mode == "review"
+    checks.learn(s, s.start_snapshot, ["routes.py"], "Never import sqlite3", s.check_mode)
+    data = client.get("/api/desk/learning", params={"cwd": str(repo)}).json()
+    assert not data["pending"]
+    entry = data["checks"][0]
+    assert entry["status"] == "pending"
+    (repo / "export.py").write_text("import sqlite3")
+    path = "/api/desk/conversations/" + s.agent_id + "/checks"
+    for status in ("active", "rejected"):
+        assert client.post("/api/desk/learning/entry",
+                           json={"entry_id": entry["entry_id"], "status": status}).is_success
+        assert bool(client.post(path, json={}).json()["problems"]) == (status == "active")

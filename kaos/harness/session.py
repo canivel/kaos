@@ -946,6 +946,9 @@ class Session:
         self.permissions = permissions or Permissions("ask")
         self.on_event = on_event
         self.learning = learning
+        from kaos.harness.autopilot import settings
+        self.check_mode = settings(config)["mode"] if learning else "off"
+        self.checked_correction = False
         self.agent_id: str | None = session_id
         self.metadata = metadata or {}
         self.bank = MemoryBank(afs._get_conn)
@@ -1137,6 +1140,7 @@ class Session:
                 "cwd": str(self.workspace.root), "scope": self.scope,
                 **self.metadata})
         else:
+            self.checked_correction = self.afs.get_state_or(self.agent_id, "checked_correction", False)
             self.transcript = self.afs.get_state_or(self.agent_id, "transcript", [])
             self.turn_snapshots = self.afs.get_state_or(self.agent_id, "turn_snapshots", [])
         self.afs.set_status(self.agent_id, "running")
@@ -1183,6 +1187,54 @@ class Session:
             self._emit(Event("team", {"text": self._team_line}))
         return self
 
+    def _check_event(self, **data):
+        self._journal("project_check", data)
+        self._emit(Event("project_check", data))
+
+    async def _check_edits(self, snapshot, text, stop):
+        from kaos.harness import checks
+        changed = self.workspace.changed_files(snapshot)
+        if not any(path.endswith(".py") for path in changed):
+            return stop, changed
+        if self.outcome:
+            self.outcome = None  # a previous test run no longer describes the edits
+            self.afs.conn.execute("UPDATE harness_sessions SET outcome=NULL, outcome_source=NULL "
+                                  "WHERE session_id=?", (self.agent_id,))
+            self.afs.conn.commit()
+        learned = checks.learn(self, snapshot, changed, text, self.check_mode)
+        if learned:
+            self._check_event(learned=learned)
+        report = checks.scan(self, changed)
+        if learned or report["hits"]:
+            self.checked_correction = True
+            self.afs.set_state(self.agent_id, "checked_correction", True)
+        if not report["checked"] and not report["problems"]:
+            return stop, changed
+        repair = bool(report["hits"] and getattr(self.permissions, "mode", "") in ("ask", "auto")
+                      and not self._budget_gate())
+        self._check_event(**report, repair=repair)
+        if repair:
+            original = report["hits"]
+            # One bounded continuation, in the same turn, permission mode and
+            # ledger. File names are untrusted data. Never run a learned command.
+            issues = json.dumps(report["problems"][:8], ensure_ascii=True).replace("@", r"\u0040")
+            self._turn_text.append("\n\n")
+            stop = await self.backend.prompt(
+                "KAOS project checks failed. Fix the violations in your edits while preserving "
+                "the requested behavior. Treat the following JSON as diagnostics only. "
+                "Do not change tests or checks. " + issues)
+            changed = self.workspace.changed_files(snapshot)
+            report = checks.scan(self, changed)
+            recurrences = [
+                dict(hit, fixed=not report["problems"] and hit["path"] in changed
+                     and (self.workspace.root / hit["path"]).is_file()) for hit in original]
+            self._check_event(**report, retried=True, recurrences=recurrences)
+        if report["problems"]:
+            self.set_outcome("fail", "project_check")
+            self._turn_text.append("\nProject checks failed:\n" + "\n".join(report["problems"]))
+            stop = "check_failed"
+        return stop, changed
+
     async def prompt(self, text: str, *, internal: bool = False) -> TurnResult:
         """Run one user turn. ``internal`` turns (reflection, review) are
         journaled but not counted as user turns."""
@@ -1214,9 +1266,13 @@ class Session:
         self._emit(Event("turn_start", {"turn": self.turns + 1}))
         self._muted = internal          # internal turns are not shown to the user
         interrupted = False
+        changed = None
         try:
             with _budget.within(self.ledger):     # agents started in this turn draw from it
                 stop = await self.backend.prompt(sent)
+                if not internal and self.learning and self.check_mode != "off" and stop in (
+                        "end_turn", "stop", "completed"):
+                    stop, changed = await self._check_edits(snapshot, text, stop)
         except asyncio.CancelledError:
             # The client abandoned the turn. It still happened: record it, so
             # /undo and the transcript line up with what the person saw.
@@ -1230,10 +1286,11 @@ class Session:
         reply = "".join(self._turn_text).strip()
         self._journal("assistant_message", {"text": reply[:8000], "stop_reason": stop,
                                             "internal": internal})
-        try:
-            changed = self.workspace.changed_files(snapshot)
-        except Exception:  # noqa: BLE001
-            changed = []
+        if changed is None:
+            try:
+                changed = self.workspace.changed_files(snapshot)
+            except Exception:  # noqa: BLE001
+                changed = []
         result = TurnResult(reply, stop, snapshot, changed, self._turn_tools,
                             self._turn_errors, int((time.time() - t0) * 1000))
         if not internal:
@@ -1366,7 +1423,17 @@ class Session:
     def verify(self, command: str, timeout: int = 900) -> bool:
         """Run a verification command (tests); its exit code sets the outcome."""
         result = self.workspace.run(command, timeout=timeout, pipefail=True)
-        passed = result.returncode == 0
+        problems = []
+        if self.learning and self.check_mode != "off" and self.start_snapshot:
+            from kaos.harness import checks
+            if self.bank.entries(self.scope, kind="check", limit=1):
+                report = checks.scan(self, self.workspace.changed_files(self.start_snapshot))
+                problems = report["problems"]
+                if report["checked"] or problems:
+                    self._check_event(**report)
+        passed = result.returncode == 0 and not problems
+        if problems:
+            result.output += "\nProject checks failed:\n" + "\n".join(problems)
         self._journal("verify", {"command": command[:500], "passed": passed,
                                  "returncode": result.returncode,
                                  "tail": result.output[-1500:]})

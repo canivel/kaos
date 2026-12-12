@@ -1,25 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#171c26"/><stop offset="1" stop-color="#06070a"/>
+    <linearGradient id="bg" x2=".25" y2="1">
+      <stop stop-color="#251f36"/><stop offset="1" stop-color="#08080c"/>
     </linearGradient>
-    <radialGradient id="glow" cx="392" cy="512" r="330" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#c6ff3d" stop-opacity=".30"/><stop offset="1" stop-color="#c6ff3d" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="dots" width="48" height="48" patternUnits="userSpaceOnUse" x="100" y="100">
-      <circle cx="24" cy="24" r="2.4" fill="#fff" fill-opacity=".07"/>
-    </pattern>
-    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+    <linearGradient id="k" x2=".3" y2="1">
+      <stop stop-color="#ddd0ff"/><stop offset="1" stop-color="#ac86ff"/>
+    </linearGradient>
   </defs>
-  <g clip-path="url(#tile)">
-    <rect x="100" y="100" width="824" height="824" fill="url(#bg)"/>
-    <rect x="100" y="100" width="824" height="824" fill="url(#dots)"/>
-    <rect x="100" y="100" width="824" height="824" fill="url(#glow)"/>
-  </g>
-  <rect x="102" y="102" width="820" height="820" rx="184" fill="none" stroke="#2f3746" stroke-width="4"/>
-  <g fill="none" stroke="#eef1f6" stroke-width="60" stroke-linecap="square" stroke-linejoin="miter">
-    <path d="M392 306v412"/>
-    <path d="M392 512l244-206M392 512l244 206"/>
-  </g>
-  <rect x="330" y="450" width="124" height="124" fill="#c6ff3d"/>
+  <rect x="94" y="94" width="836" height="836" rx="188" fill="url(#bg)" stroke="#433754" stroke-width="5"/>
+  <path transform="translate(183 220) scale(14.6)" fill="url(#k)" d="M2 2h10v16L2 30zM2 38 31 2h12L14 38zM23 31l6-7.5L42 38H29z"/>
 </svg>

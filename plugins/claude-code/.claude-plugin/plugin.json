@@ -1,9 +1,9 @@
 {
   "name": "kaos",
   "description": "Flight recorder + team memory for Claude Code: every session is journaled into kaos.db (audit = SQL) and relevant lessons are injected at session start. Local-first, no embeddings, no cloud.",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "author": { "name": "Danilo Canivel" },
-  "homepage": "https://canivel.github.io/kaos/",
+  "homepage": "https://www.kaosharness.com/",
   "repository": "https://github.com/canivel/kaos",
   "license": "MIT",
   "keywords": ["memory", "audit", "flight-recorder", "multi-agent", "sqlite", "local-first"]

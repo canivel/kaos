@@ -1,1 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#17150f"/><text x="32" y="44" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace" font-weight="700" font-size="34" fill="#fb923c">K</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 40" fill="#b9a0ff">
+  <path d="M2 2h10v16L2 30zM2 38 31 2h12L14 38zM23 31l6-7.5L42 38H29z"/>
+</svg>

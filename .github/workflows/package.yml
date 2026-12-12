@@ -12,6 +12,10 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Build this tag and attach the files to its release (empty: build this branch, attach nothing)"
+        required: false
 
 permissions:
   contents: write
@@ -22,14 +26,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14          # Apple silicon
-          - os: macos-13          # Intel
+          - os: macos-latest      # Apple silicon
+          - os: macos-15-intel    # Intel
           - os: windows-latest
           - os: ubuntu-22.04      # an older glibc, so the file runs on more systems
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: astral-sh/setup-uv@v4
+        with:
+          # Without a version uv took the newest Python there is (3.15 on
+          # 2026-12-11), for which a dependency had no wheel yet.
+          python-version: "3.12"
       - name: Inno Setup (Windows)
         if: runner.os == 'Windows'
         run: choco install innosetup --no-progress -y
@@ -66,7 +76,7 @@ jobs:
             dist/kaos-*-linux-*
           if-no-files-found: error
       - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -78,6 +88,10 @@ jobs:
             plain=$(echo "$f" | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+[^-.]*//')
             [ "$plain" = "$f" ] || cp "$f" "$plain"
           done
-          files=$(ls dist/*.dmg dist/KAOS-Setup*.exe dist/kaos-*linux-* 2>/dev/null)
-          gh release upload "$GITHUB_REF_NAME" $files --clobber || \
-            (gh release create "$GITHUB_REF_NAME" --generate-notes && gh release upload "$GITHUB_REF_NAME" $files --clobber)
+          # Each system builds only its own files, so most of these patterns
+          # match nothing: that must not fail the step (it did, 2026-12-11).
+          files=$(ls dist/*.dmg dist/KAOS-Setup*.exe dist/kaos-*linux-* 2>/dev/null || true)
+          [ -n "$files" ] || { echo "nothing was built"; exit 1; }
+          tag="${{ inputs.tag || github.ref_name }}"
+          gh release upload "$tag" $files --clobber || \
+            (gh release create "$tag" --generate-notes && gh release upload "$tag" $files --clobber)

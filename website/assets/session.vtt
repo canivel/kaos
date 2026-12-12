@@ -1,0 +1,42 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.800
+Archived customers appear in the web app.
+We ask the agent to use the active account list.
+
+00:00:07.000 --> 00:00:11.800
+KAOS checks the original file and the edit.
+The direct query fails. The replacement passes.
+
+00:00:12.000 --> 00:00:15.800
+The Learning panel shows a new check
+for Python files under web/.
+
+00:00:16.000 --> 00:00:22.900
+In a later conversation we deliberately copy
+the old CSV export to reproduce the mistake.
+
+00:00:23.000 --> 00:00:25.950
+The agent copies the file and runs the unit tests.
+
+00:00:26.000 --> 00:00:30.900
+The unit tests pass. KAOS flags the direct
+database query in web/export.py on line four.
+
+00:00:31.000 --> 00:00:35.800
+KAOS sends the failure to the agent.
+The agent uses accounts.active_names instead.
+
+00:00:36.000 --> 00:00:39.900
+The check passes. The Learning panel shows
+where the rule came from and where it fired.
+
+00:00:40.000 --> 00:00:43.950
+We add a separate test to compare both exports.
+
+00:00:44.000 --> 00:00:48.000
+Leo archived his account. The old export
+still includes him. The new one excludes him.
+
+00:00:48.100 --> 00:00:51.900
+Iris and Maya remain in the new CSV.
