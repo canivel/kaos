@@ -223,6 +223,23 @@ def matches(category: str, subject: str, rules: list[str]) -> bool:
     return any(_match_one(category, subject, r) for r in rules)
 
 
+def denied(category: str, subject: str, rules: list[str]) -> bool:
+    """A denial applies to any matching part, including complex shell lines.
+
+    Do not reuse allow matching here: complex PowerShell invocations need
+    exact approval, but a blanket denial must still stop them.
+    """
+    if category != "bash":
+        return matches(category, subject, rules)
+    parts = [subject.strip(), *segments(subject)]
+    for rule in rules:
+        cat, _, pattern = rule.partition(":")
+        if cat == category and any(fnmatch.fnmatchcase(p, pattern or "*")
+                                   or p == pattern.rstrip("*").strip() for p in parts):
+            return True
+    return False
+
+
 class RuleStore:
     """The saved rules of every project, in one small owner-only file."""
 
@@ -320,7 +337,7 @@ class Permissions:
         category, subject = call_key(tool, kind, detail)
         rules = self.rules()
         # a deny rule wins over everything, the auto mode included
-        if rules["deny"] and matches(category, subject, rules["deny"]):
+        if rules["deny"] and denied(category, subject, rules["deny"]):
             self.last_refusal = "a rule for this project denies it (see /permissions)"
             return False
         if self.mode == "auto":

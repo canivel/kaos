@@ -39,6 +39,8 @@ jobs:
           $dest = Join-Path $env:ProgramFiles "KaosTestPython"
           New-Item -ItemType Directory -Path $dest | Out-Null
           Copy-Item "$src/*.exe","$src/*.dll","$src/Lib","$src/DLLs" $dest -Recurse
+          Copy-Item (Get-Command node.exe).Source "$dest/node.exe"
+          $dest >> $env:GITHUB_PATH
           "KAOS_TEST_PYTHON=$dest/python.exe" >> $env:GITHUB_ENV
       - name: Validate native execution
         run: |
