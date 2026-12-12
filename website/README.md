@@ -31,4 +31,4 @@ From the linked `website/` folder, use `npx vercel` for a preview or
 
 ## Desktop recording
 
-The [two-app recording](../examples/two-apps/README.md) shows KAOS Desktop with GPT-6.1 Terra. Both cuts are 64 seconds. Keep the landscape and portrait MP4s, posters, two-apps.vtt, chapter times and transcript aligned. The editable example scans the recorded HTML as text. The same-origin JSON file contains the before and after invoice files in order. The browser does not execute the drafts. The earlier videos remain at assets/weekly.mp4, assets/digest.mp4 and assets/session.mp4.
+The [Arena recording](../examples/arena/README.md) follows two corrections with GPT and a fresh conversation with local Qwen. The landscape and portrait cuts run for 52 seconds. Keep the posters, MP4s, English captions, chapter times and recording notes aligned. The interactive replay reads the recorded test results. Regenerate them from the repository root with `node examples/arena/replay.js > website/assets/arena.json`. The [previous two-app example](../examples/two-apps/README.md) remains available.

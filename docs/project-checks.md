@@ -2,9 +2,17 @@
 
 # Turn corrections into repeatable checks
 
-[![KAOS reports the Google Fonts imports in the second app](images/two-apps.jpg)](https://www.kaosharness.com/#how)
+[![Two checks learned with GPT run after local Qwen edits Arena](images/arena.jpg)](https://www.kaosharness.com/#how)
 
-**[Run the two-app example →](../examples/two-apps/README.md)**　·　[Watch the desktop session](https://www.kaosharness.com/#how)　·　[Compare test coverage](../benchmarks/regression_checks/README.md)
+**[Run the scoreboard example →](../examples/arena/README.md)**　·　[Watch the desktop session](https://www.kaosharness.com/#how)　·　[Compare test coverage](../benchmarks/regression_checks/README.md)
+
+## How KAOS selects checks when you change models
+
+The project determines which checks are available. The current model can be remote or local. You can open a new conversation without naming the checks again.
+
+For example, a developer corrects duplicate scoring with GPT. In a later chat a local model imports a batch scorer that counts every play. After the edit, KAOS looks up active regression checks for that project, compares their saved test fingerprints and command, then runs the project suite. A changed test or command needs review. The model sees the failure if KAOS requests a repair.
+
+Written memory works separately. KAOS can choose relevant notes for a prompt. The checks below run against the edit itself and do not require a model to judge the result.
 
 | What you correct | How KAOS checks it | Where it applies |
 | --- | --- | --- |

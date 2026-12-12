@@ -1,0 +1,7 @@
+[
+  { "id": "initial-n", "team": "nova", "points": 96 },
+  { "id": "initial-p", "team": "pulse", "points": 99 },
+  { "id": 47, "team": "nova", "points": 2 },
+  { "id": 47, "team": "nova", "points": 2 },
+  { "id": 48, "team": "nova", "points": 2, "void": true }
+]

@@ -1,13 +1,13 @@
 [![KAOS documentation](images/guide.png)](../README.md)
 
-[**Get the app**](app.md#install)　·　[**Watch a session**](https://www.kaosharness.com/#how)　·　[**Run the example**](../examples/digest/README.md)　·　[**Command reference**](cli-reference.md)
+[**Get the app**](app.md#install)　·　[**Watch a session**](https://www.kaosharness.com/#how)　·　[**Run the example**](../examples/arena/README.md)　·　[**Command reference**](cli-reference.md)
 
 ## Start with a project
 
-| [01　Set up KAOS](app.md) | [02　Correct a mistake](project-checks.md) | [03　Verify the result](../examples/digest/README.md) |
+| [01　Set up KAOS](app.md) | [02　Correct a mistake](project-checks.md) | [03　Verify the result](../examples/arena/README.md) |
 | --- | --- | --- |
-| Choose your agent and open a folder. | See a generated test fail on the original code. | Reproduce a faulty subscription filter and check the repair. |
-| [Install and connect →](app.md#install) | [Inspect a check →](project-checks.md#inspect-a-check) | [Check the names →](../examples/digest/README.md#04-verify-independently) |
+| Choose your agent and open a folder. | See a generated test fail on the original code. | Compare five versions of the scoreboard across two models. |
+| [Install and connect →](app.md#install) | [Inspect a check →](project-checks.md#inspect-a-check) | [Replay the checks →](../examples/arena/README.md#replay-the-recording) |
 
 [![The KAOS Learning panel shows the original failure and the passing edit.](../website/assets/digest.png)](project-checks.md)
 
