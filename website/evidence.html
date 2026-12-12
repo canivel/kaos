@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#08080b">
   <meta property="og:url" content="https://www.kaosharness.com/evidence">
   <meta property="og:image" content="https://www.kaosharness.com/assets/social.jpg">
-  <meta property="og:image:alt" content="KAOS · A coding harness that learns">
+  <meta property="og:image:alt" content="KAOS · A coding harness that learns from your tests">
   <meta name="twitter:card" content="summary_large_image">
   <meta property="og:title" content="Evidence · KAOS">
   <meta property="og:description" content="Every comparison KAOS has run on its own harness: what was tested, the numbers, what was decided, and what lost. Registered before each run.">
@@ -151,14 +151,17 @@
     <li>The session-reuse switch over a full comparison.</li>
     <li>Any full benchmark.</li>
   </ul>
-  <h3 style="margin:34px 0 12px">Papers we built on</h3>
+  <h3 style="margin:34px 0 12px">Why we use project checks</h3>
+  <p>A test can catch the same mistake across models and sessions. Written advice can also help, but its value depends on the task and the model. That’s why KAOS can replay a task with and without a lesson and run the same checks on both changes.</p>
+  <p>These sources explain the design choices. They don’t measure KAOS.</p>
   <ul class="plain">
-    <li>Freehand, arXiv 2612.02442: a lean harness for strong models.</li>
-    <li>MemRSI, arXiv 2611.36706: memory as a bank changed by validated operations.</li>
-    <li>Self-Improvement Memory, arXiv 2611.18856: separate the tasks you learn on from the tasks you score on.</li>
-    <li>Anthropic, "Unhobbling agent harnesses": tell the model what done means and its real limits.</li>
+    <li><a href="https://www.youtube.com/watch?v=wxKtyHbCT1w&amp;t=1044s">Matthew Berman’s discussion of deterministic checks</a> includes an excerpt from <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g&amp;t=416s">Lauren Tan’s talk on enforcing project rules in code</a>.</li>
+    <li><a href="https://arxiv.org/abs/2612.02442">Freehand</a> examines how the same harness can help one model and constrain another.</li>
+    <li>In <a href="https://claude.dev/blog/unhobbling-agent-harnesses/">Unhobbling agent harnesses</a>, Lance Martin describes how to identify instructions a model no longer needs. <a href="https://www.youtube.com/watch?v=AnUH-wLTizU">Philipp Schmid tests how much of his harness Gemini needs</a>.</li>
+    <li><a href="https://arxiv.org/abs/2611.36706">MemRSI</a> evaluates memory revisions before adopting them. KAOS in automatic mode uses a lesson first and can test it later.</li>
+    <li><a href="https://arxiv.org/abs/2611.18856">Self-Improvement Memory</a> separates tasks used for learning from tasks used for evaluation.</li>
   </ul>
-  <p style="margin-top:22px">The reasoning in full: <a href="https://github.com/canivel/kaos/blob/main/docs/concepts.md">What KAOS is built on</a>.</p>
+  <p style="margin-top:22px"><a href="https://github.com/canivel/kaos/blob/main/docs/concepts.md">Read about the design of KAOS</a>.</p>
 </div></section>
 </main>
 

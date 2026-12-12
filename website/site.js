@@ -39,14 +39,6 @@ if (!motion.matches && 'IntersectionObserver' in window) {
   });
 }
 
-function selectOne(selector, onSelect) {
-  const buttons = document.querySelectorAll(selector);
-  buttons.forEach((button, index) => button.addEventListener('click', () => {
-    buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-    onSelect(index);
-  }));
-}
-
 const video = document.querySelector('.recording video');
 if (video) {
   const chapters = [...document.querySelectorAll('.chapters button')];
@@ -68,22 +60,28 @@ if (video) {
   });
 }
 
-// Default profile, 21 valid pairs, harnesses-2026-12-11.results.json.
-const metrics = [
-  ['Tokens per solved task', 79613, 326453, '79,613', '326,453'],
-  ['List cost per solved task', 0.42, 0.31, '$0.42', '$0.31'],
-  ['Trials passed', 19, 17, '19 of 21', '17 of 21'],
-  ['Median trial time', 102, 51, '102 s', '51 s'],
-];
-selectOne('.metrics button', index => {
-  const [title, a, b, first, second] = metrics[index];
-  document.querySelector('.plot h3').textContent = title;
-  const max = index === 2 ? 21 : Math.max(a, b);
-  document.querySelectorAll('.plot i').forEach((bar, i) => {
-    bar.style.width = 100 * (i ? b : a) / max + '%';
-    bar.parentNode.previousElementSibling.querySelector('b').textContent = i ? second : first;
-  });
-});
+const versions = document.querySelector('.shipping .versions');
+if (versions) {
+  const buttons = versions.querySelectorAll('button');
+  const rows = document.querySelectorAll('.shipping tbody tr');
+  function checkShipping(selected) {
+    const fixed = selected.dataset.rule === 'after';
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button === selected));
+    for (const row of rows) {
+      const total = Number(row.dataset.order);
+      const free = fixed ? total >= 50 : total > 50;
+      const passed = free === (row.dataset.free === 'true');
+      row.cells[2].textContent = free ? 'Free' : 'Paid';
+      row.cells[3].textContent = passed ? 'Pass' : 'Fail';
+      row.classList.toggle('failed', !passed);
+    }
+    document.querySelector('.shipping [role="status"]').textContent = fixed
+      ? 'The fix includes orders of exactly $50. All three tests pass, and the results for $49 and $51 stay the same.'
+      : 'The original rule gives free shipping only on orders above $50. An order of exactly $50 fails the test.';
+  }
+  for (const button of buttons) button.addEventListener('click', () => checkShipping(button));
+  versions.hidden = false;
+}
 
 document.querySelectorAll('.copy').forEach(button => {
   let timeout;
