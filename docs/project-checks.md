@@ -13,6 +13,14 @@
 | A deprecated endpoint appears in a file | [Exact text](#exact-text) | Matching extensions in the original directory and its subdirectories |
 | A Python call is missing a keyword | [Syntax check](#python-syntax) | Changed Python files in that directory and its subdirectories |
 
+[Watch KAOS learn three tests across multiple sessions](https://www.kaosharness.com/#how) or [run the recorded project](../examples/changelog/README.md).
+
+### Windows regression checks
+
+Open a project with automatic sandbox selection. Use a test runner installed where an AppContainer can read it, such as Program Files. A user-only install under your profile may be inaccessible. The Windows test job uses system-accessible Node and Python executables. KAOS sets Node’s preserve-symlinks options inside the copy because the runner cannot inspect the drive root. Check projects that depend on symlink resolution separately.
+
+Each invocation gets its own snapshot, temporary profile and process tree. A refused launch, missing runner or timeout cannot count as a successful validation. KAOS never retries that check outside the container. This applies to automatic test validation and replay. Ordinary shell commands and manual test runs still use your normal Windows account.
+
 ## What to say
 
 > Fix the weekly digest. It still sends to people who unsubscribed. Keep active subscribers in order.
@@ -29,7 +37,7 @@ Give the agent an observable result to check. In this example the test should in
 
 ![The generated test rejects a filter that includes unsubscribed contacts](images/digest-failed.png)
 
-**Requirements.** Automatic validation uses a working macOS or Linux sandbox with networking disabled. Dependencies and configuration must be available in the snapshot or on the command path. The copy excludes ignored files such as `node_modules` and `.venv`. Runs use a temporary home and a limited environment, with 30 seconds per invocation. The test file must be new, at most 128,000 bytes and part of a change of at most 100 files. KAOS validates one new test file and its first matching failure label per turn. Slow or network-dependent suites may need a focused local command.
+**Requirements.** Automatic validation requires offline execution in a clean copy. KAOS uses sandbox-exec on macOS, bubblewrap on Linux or a fresh Windows AppContainer with no network capabilities. Dependencies and configuration must be available in the snapshot or on the command path. The copy excludes ignored files such as `node_modules` and `.venv`. Runs use a temporary home and a limited environment, with 30 seconds per invocation. The test file must be new, at most 128,000 bytes and part of a change of at most 100 files. KAOS validates one new test file and its first matching failure label per turn. Slow or network-dependent suites may need a focused local command.
 
 **Cost and control.** Writing the test uses your model. In automatic learning and permission modes, KAOS can make one follow-up request for a missing test after a small correction to existing files. It skips this when an active regression test already exists, the budget is exhausted or the request restricts the work. Running a learned check uses local tools. An agent repair uses your model. The test covers the inputs it exercises, and future runs rely on your runner continuing to discover it.
 

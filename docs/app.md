@@ -23,7 +23,7 @@ They are attached to each
 [GitHub release](https://github.com/canivel/kaos/releases/latest). The
 installers are not code-signed yet: macOS asks you to open the app once with
 right-click, Open, and Windows SmartScreen warns. On Linux the app opens in
-your browser. Windows is experimental. The build runs on a Windows CI runner, but the full suite has known failures and commands run without a sandbox. [Windows details](harness.md#windows).
+your browser. Windows is experimental. Automatic regression validation uses a temporary AppContainer. Ordinary shell commands and manual test runs are unsandboxed. See [Windows regression checks](project-checks.md#windows-regression-checks). [Windows details](harness.md#windows).
 
 The PyPI package may be older than the desktop release. To run the latest checks from Python, use the [source installation steps](../README.md#get-the-desktop-app).
 

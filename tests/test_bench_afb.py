@@ -51,3 +51,8 @@ def test_runner_smoke_tiny(tmp_path):
     assert res["verdict"].split(":")[0] in {"ACCEPT", "REJECT", "VOID"}
     assert res["tests"]["cross_agent_isolation"]["leaks"] == 0
     assert res["tests"]["checkpoint_fidelity"]["value"] == 1.0
+
+
+def test_localizer_meets_registered_gate(tmp_path):
+    result = run_afb.run(run_afb.load_lock(), str(tmp_path / "locked.db"))
+    assert result["tests"]["fault_localization"]["median_entries_inspected"] <= 5

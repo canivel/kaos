@@ -189,3 +189,17 @@ def test_matches_resource_before_falling_back_to_revision(afs, error_target, exp
     result = localize(afs.conn, aid)
     assert result.tool_call_id == expected
     assert "sensitive" not in result.rationale
+
+
+def test_cached_localization_depends_on_which_target_failed(afs):
+    from kaos.dream.phases.localize import _trace_fingerprint
+    aid = afs.spawn("two files")
+    _tool(afs, aid, "one", "write_file")
+    _tool(afs, aid, "two", "write_file")
+    _tool(afs, aid, "fail", "fs_read", status="error")
+    trace = _load_trace(afs.conn, aid)
+    trace[0].target = trace[2].target = ("path", "first")
+    trace[1].target = ("path", "second")
+    previous = _trace_fingerprint(trace)
+    trace[2].target = trace[1].target
+    assert _trace_fingerprint(trace) != previous

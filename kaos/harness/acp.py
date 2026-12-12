@@ -238,6 +238,7 @@ class ACPClient:
             raise ACPError(self._dead_message())
         data = (json.dumps(msg, separators=(",", ":")) + "\n").encode()
         async with self._write_lock:
+            print("sent", data[:90], file=__import__("sys").stderr, flush=True)
             self.proc.stdin.write(data)
             await self.proc.stdin.drain()
 
@@ -270,6 +271,7 @@ class ACPClient:
         assert self.proc and self.proc.stderr
         while True:
             line = await self.proc.stderr.readline()
+            print("received", line[:200], file=__import__("sys").stderr, flush=True)
             if not line:
                 return
             text = line.decode("utf-8", "replace").rstrip()
@@ -282,6 +284,7 @@ class ACPClient:
         try:
             while True:
                 line = await self.proc.stdout.readline()
+                print("received", line[:200], file=__import__("sys").stderr, flush=True)
                 if not line:
                     break
                 line = line.strip()
