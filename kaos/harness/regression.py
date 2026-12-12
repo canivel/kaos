@@ -17,6 +17,7 @@ import subprocess
 import tempfile
 
 from kaos.harness import autopilot
+from kaos.harness.permissions import matches
 from kaos.harness.workspace import Workspace, WorkspaceError
 
 _MARK = re.compile(rb"\bKAOS_EXPECT:([a-z][a-z0-9_-]{2,62})\b")
@@ -68,14 +69,48 @@ def instruction(session, text, command):
             or getattr(session.permissions, "mode", "") not in ("ask", "auto")
             or not _CORRECTION.search(text) or _RESTRICTED.search(text.replace("’", "'"))):
         return ""
+    if hasattr(session.permissions, "rules") and matches("bash", command, session.permissions.rules()["deny"]):
+        return ""
     return (
         "\n\n[KAOS regression test] If this corrects observable behavior and the user's "
         "scope permits, also create one small NEW test file discovered by the existing "
-        "project test runner. Exercise the public behavior with synthetic data, including "
+        "project test runner. Include configuration and data corrections. Exercise the "
+        "public behavior with synthetic data, including "
         "an edge case. Assert the expected result, not source text. Include a unique "
         "KAOS_EXPECT:short_snake_case_description in the failing assertion message "
         "(printed on failure only). Keep the test independent of the fix. Do not change "
         "test configuration or existing tests. Skip if not applicable.")
+
+
+def missing_test(session, before, paths, text, command):
+    """One reminder for a correction to existing files with no accompanying test.
+
+    Do not broaden an edit-only request, ask twice after a refusal, or keep
+    prompting when the agent chose a different way to write the test.
+    """
+    if (not instruction(session, text, command) or session.check_mode != "auto"
+            or session.permissions.mode != "auto" or getattr(session.permissions, "last_refusal", "")
+            or len(paths) > 10 or session._budget_gate()
+            or not re.search(r"\b(?:fix|bug|regression|broken|incorrect|wrong)\b", text, re.I)
+            or re.search(r"\b(?:stop|wait|leave|skip|no|without|don't|do not|just)\b",
+                         text.replace("’", "'"), re.I)):
+        return False
+    for path in paths:
+        if (re.search(r"(?:^|[/_.-])(?:tests?|specs?)(?:[/_.-]|$)", path, re.I)
+                or not (session.workspace.root / path).is_file()
+                or session.workspace._shadow("cat-file", "-e", f"{before}:{path}",
+                                             check=False).returncode):
+            return False
+    return not active(session)
+
+
+FOLLOW_UP = (
+    "There is no new regression test for this correction. Add one small new test file "
+    "discovered by this project's existing test command. Exercise the behavior you just "
+    "fixed, including changed configuration values where applicable. Put "
+    "KAOS_EXPECT:short_snake_case_description in the assertion failure message. "
+    "Do not edit any existing files. If the user restricted the scope, or this is not "
+    "testable, stop without changes.")
 
 
 def _read(root, path):

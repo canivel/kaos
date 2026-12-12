@@ -1201,6 +1201,13 @@ class Session:
             self.afs.conn.execute("UPDATE harness_sessions SET outcome=NULL, outcome_source=NULL "
                                   "WHERE session_id=?", (self.agent_id,))
             self.afs.conn.commit()
+        if regression.missing_test(self, snapshot, changed, text, command):
+            self._check_event(note="The fix has no new test. KAOS asked the agent for one regression test.")
+            self._turn_text.append("\n\n")
+            stop = await self.backend.prompt(regression.FOLLOW_UP)
+            changed = self.workspace.changed_files(snapshot)
+            if stop not in ("end_turn", "stop", "completed"):
+                return stop, changed
         learned = checks.learn(self, snapshot, changed, text, self.check_mode)
         learned += await regression.learn(self, snapshot, changed, command)
         if learned:

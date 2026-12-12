@@ -140,10 +140,12 @@ async def test_review_deny_off_and_no_false_proof(project):
         await s.prompt("Fix this.")
         assert not s.checked_correction  # no difference
     project[1].write_text("report.json", BAD)
+    (project[1].root / "test_report.py").unlink()
     perms = Permissions("auto")
     perms.extra_deny = ["bash:*"]
     async with configured(project, FIX, permissions=perms) as s:
         await s.prompt("Fix this.")
+        assert s.backend.prompts == ["Fix this."]
         assert not s.checked_correction
     for mode in ["off", "review"]:
         project[1].write_text("report.json", BAD)
@@ -169,3 +171,59 @@ def test_memory_cannot_install_a_command(project):
                          content_hash="a"*64, command_hash="b"*64),
                     dict(kind="literal", target="", replacement="yes", directory=".", suffix="")]:
         assert not bank.add("x", "record", json.dumps(invalid), kind="check").accepted
+
+
+@pytest.mark.asyncio
+async def test_missing_test_gets_one_bounded_follow_up(project):
+    project[1].write_text("report.json", BAD)
+    async with configured(project, {"report.json": GOOD}, {"test_report.py": TEST}) as s:
+        await s.prompt("Fix the report settings.")
+        assert s.backend.prompts[1] == regression.FOLLOW_UP
+        assert s.checked_correction
+        assert regression.active(s)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("message", ["Fix only report.json", "Fix it without new files.",
+                                     "Fix the report and stop.", "Describe this project."])
+async def test_follow_up_respects_scope(project, message):
+    project[1].write_text("report.json", BAD)
+    async with configured(project, {"report.json": GOOD}) as s:
+        await s.prompt(message)
+        assert len(s.backend.prompts) == 1
+        assert not s.checked_correction
+
+
+@pytest.mark.asyncio
+async def test_unsupported_sandbox_never_runs_a_generated_test(project, monkeypatch):
+    monkeypatch.setattr(project[1], "sandbox", "none")
+    project[1].write_text("report.json", BAD)
+    monkeypatch.setattr(regression, "_run", lambda *_: pytest.fail("unsandboxed command"))
+    async with Session(*project, Editor(FIX), permissions=Permissions("auto"),
+                       config={"harness": {"verify": COMMAND}}) as s:
+        await s.prompt("Fix the weekly report.")
+        assert not s.checked_correction
+        assert s.backend.prompts == ["Fix the weekly report."]
+
+
+@pytest.mark.asyncio
+async def test_auto_refuses_a_follow_up_when_execution_denied(project):
+    project[1].write_text("report.json", BAD)
+    perms = Permissions("auto")
+    perms.extra_deny = ["bash:*"]
+    async with configured(project, {"report.json": GOOD}, permissions=perms) as s:
+        await s.prompt("Fix this.")
+        assert s.backend.prompts == ["Fix this."]
+
+
+@pytest.mark.asyncio
+async def test_flaky_assertion_is_not_learned(project, monkeypatch):
+    from kaos.harness.workspace import CommandResult
+    project[1].write_text("report.json", BAD)
+    sequence = iter([CommandResult(1, "KAOS_EXPECT:only_visible_rows"),
+                     CommandResult(0, ""), CommandResult(1, "unrelated failure")])
+    monkeypatch.setattr(regression, "_run", lambda *_: next(sequence))
+    async with configured(project, FIX) as s:
+        await s.prompt("Fix this.")
+        assert not regression.active(s)
+        assert not s.checked_correction

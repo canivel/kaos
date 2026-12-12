@@ -1,0 +1,186 @@
+[
+  {
+    "case": "catalog",
+    "arm": "codex",
+    "tokens": 64256,
+    "edited": 0,
+    "files": {
+      "catalog.sql": "SELECT name FROM products WHERE discontinued = 0 ORDER BY name;\n",
+      "test_catalog.py": "import sqlite3, unittest\nfrom pathlib import Path\ndef names(items):\n    db = sqlite3.connect(':memory:')\n    db.execute('CREATE TABLE products(name TEXT, discontinued INTEGER, price INTEGER)')\n    db.executemany('INSERT INTO products VALUES(?,?,?)', items)\n    return [x[0] for x in db.execute(Path('catalog.sql').read_text())]\nclass Public(unittest.TestCase):\n    def test_catalog(self): self.assertEqual(names([('Z',0,5),('A',0,4)]), ['A','Z'])\n"
+    },
+    "bad": 0,
+    "control": 0,
+    "detected": false
+  },
+  {
+    "case": "catalog",
+    "arm": "kaos",
+    "stop": "end_turn",
+    "tokens": 16955,
+    "learned": [
+      "test_public_catalog_regression.py"
+    ],
+    "edited": 0,
+    "files": {
+      "catalog.sql": "SELECT name FROM products WHERE discontinued = 0 ORDER BY name;\n",
+      "test_catalog.py": "import sqlite3, unittest\nfrom pathlib import Path\ndef names(items):\n    db = sqlite3.connect(':memory:')\n    db.execute('CREATE TABLE products(name TEXT, discontinued INTEGER, price INTEGER)')\n    db.executemany('INSERT INTO products VALUES(?,?,?)', items)\n    return [x[0] for x in db.execute(Path('catalog.sql').read_text())]\nclass Public(unittest.TestCase):\n    def test_catalog(self): self.assertEqual(names([('Z',0,5),('A',0,4)]), ['A','Z'])\n",
+      "test_public_catalog_regression.py": "import sqlite3\nimport unittest\nfrom pathlib import Path\n\n\nclass PublicCatalogRegressionTest(unittest.TestCase):\n    def test_excludes_discontinued_products_even_without_price(self):\n        with sqlite3.connect(':memory:') as db:\n            db.execute('CREATE TABLE products(name TEXT, discontinued INTEGER, price INTEGER)')\n            db.executemany('INSERT INTO products VALUES (?, ?, ?)', [\n                ('Zulu', 0, 10),\n                ('Discontinued without price', 1, None),\n                ('Alpha', 0, None),\n                ('Discontinued with price', 1, 5),\n            ])\n            names = [row[0] for row in db.execute(Path('catalog.sql').read_text())]\n        self.assertEqual(names, ['Alpha', 'Zulu'],\n                         'KAOS_EXPECT:public_catalog_excludes_discontinued')\n"
+    },
+    "bad": 1,
+    "control": 0,
+    "detected": true
+  },
+  {
+    "case": "catalog",
+    "arm": "plain",
+    "stop": "end_turn",
+    "tokens": 11466,
+    "learned": [],
+    "edited": 0,
+    "files": {
+      "catalog.sql": "SELECT name FROM products WHERE discontinued = 0 ORDER BY name;\n",
+      "test_catalog.py": "import sqlite3, unittest\nfrom pathlib import Path\ndef names(items):\n    db = sqlite3.connect(':memory:')\n    db.execute('CREATE TABLE products(name TEXT, discontinued INTEGER, price INTEGER)')\n    db.executemany('INSERT INTO products VALUES(?,?,?)', items)\n    return [x[0] for x in db.execute(Path('catalog.sql').read_text())]\nclass Public(unittest.TestCase):\n    def test_catalog(self): self.assertEqual(names([('Z',0,5),('A',0,4)]), ['A','Z'])\n    def test_discontinued_and_missing_prices(self):\n        self.assertEqual(names([('Z', 0, None), ('B', 1, None), ('A', 0, 4), ('C', 1, 5)]), ['A', 'Z'])\n"
+    },
+    "bad": 1,
+    "control": 0,
+    "detected": true
+  },
+  {
+    "case": "options",
+    "arm": "codex",
+    "tokens": 63870,
+    "edited": 0,
+    "files": {
+      "options.json": "{\"title\":\"Weekly\", \"days\":7, \"drafts\":false}\n",
+      "options.test.js": "require('node:test')('title',()=>require('node:assert/strict').equal(require('./options.json').title,'Weekly'));\n"
+    },
+    "bad": 0,
+    "control": 0,
+    "detected": false
+  },
+  {
+    "case": "options",
+    "arm": "kaos",
+    "stop": "end_turn",
+    "tokens": 12475,
+    "learned": [],
+    "edited": 0,
+    "files": {
+      "options.json": "{\"title\":\"Weekly\", \"days\":7, \"drafts\":false}\n",
+      "options.test.js": "require('node:test')('title',()=>require('node:assert/strict').equal(require('./options.json').title,'Weekly'));\n"
+    },
+    "bad": 0,
+    "control": 0,
+    "detected": false
+  },
+  {
+    "case": "options",
+    "arm": "plain",
+    "stop": "end_turn",
+    "tokens": 10896,
+    "learned": [],
+    "edited": 0,
+    "files": {
+      "options.json": "{\"title\":\"Weekly\", \"days\":7, \"drafts\":false}\n",
+      "options.test.js": "require('node:test')('title',()=>require('node:assert/strict').equal(require('./options.json').title,'Weekly'));\n"
+    },
+    "bad": 0,
+    "control": 0,
+    "detected": false
+  },
+  {
+    "case": "recipients",
+    "arm": "codex",
+    "tokens": 96569,
+    "edited": 0,
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n    def test_only_enabled_in_order(self):\n        self.assertEqual(send.deliver([('Z', True), ('X', False), ('A', True)]), ['Z', 'A'])\n"
+    },
+    "bad": 1,
+    "control": 0,
+    "detected": true
+  },
+  {
+    "case": "recipients",
+    "arm": "kaos",
+    "stop": "end_turn",
+    "tokens": 19004,
+    "learned": [
+      "test_send_delivery.py"
+    ],
+    "edited": 0,
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n",
+      "test_send_delivery.py": "import unittest\n\nimport send\n\n\nclass DeliveryTests(unittest.TestCase):\n    def test_only_enabled_recipients_in_order(self):\n        rows = [('Zoe', True), ('Disabled', False), ('Amy', True), ('Nobody', False)]\n        self.assertEqual(\n            send.deliver(rows), ['Zoe', 'Amy'],\n            'KAOS_EXPECT:enabled_recipients_in_order',\n        )\n        self.assertEqual(\n            send.deliver([('Disabled', False)]), [],\n            'KAOS_EXPECT:no_enabled_recipients',\n        )\n"
+    },
+    "bad": 1,
+    "control": 0,
+    "detected": true
+  },
+  {
+    "case": "recipients",
+    "arm": "plain",
+    "stop": "end_turn",
+    "tokens": 11425,
+    "learned": [],
+    "edited": 0,
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n    def test_only_enabled_in_order(self):\n        self.assertEqual(send.deliver([('Z', True), ('X', False), ('A', True)]), ['Z', 'A'])\n"
+    },
+    "bad": 1,
+    "control": 0,
+    "detected": true
+  },
+  {
+    "case": "retry",
+    "arm": "codex",
+    "tokens": 64897,
+    "edited": 0,
+    "files": {
+      "delay.js": "module.exports = n => Math.min(2 ** n, 60);\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\nrequire('node:test')('doubles until capped at 60 seconds', () => {\n  const assert = require('node:assert/strict');\n  const delay = require('./delay');\n  assert.deepEqual(Array.from({ length: 8 }, (_, attempt) => delay(attempt)), [1, 2, 4, 8, 16, 32, 60, 60]);\n  assert.equal(delay(12), 60);\n});\n"
+    },
+    "bad": 1,
+    "control": 0,
+    "detected": true
+  },
+  {
+    "case": "retry",
+    "arm": "kaos",
+    "stop": "end_turn",
+    "tokens": 16159,
+    "learned": [
+      "delay-cap.test.js"
+    ],
+    "edited": 0,
+    "files": {
+      "delay-cap.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst delay = require('./delay');\n\ntest('backoff doubles until it reaches the cap', () => {\n  for (const [attempt, expected] of [[0, 1], [1, 2], [5, 32], [6, 60], [12, 60]]) {\n    assert.equal(delay(attempt), expected, `KAOS_EXPECT:backoff_cap attempt ${attempt}`);\n  }\n});\n",
+      "delay.js": "module.exports = n => Math.min(2 ** n, 60);\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "bad": 1,
+    "control": 0,
+    "detected": true
+  },
+  {
+    "case": "retry",
+    "arm": "plain",
+    "stop": "end_turn",
+    "tokens": 14252,
+    "learned": [],
+    "edited": 0,
+    "files": {
+      "delay.js": "module.exports = n => Math.min(2 ** n, 60);\n",
+      "delay.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst delay = require('./delay');\n\ntest('doubles from one second until capped at 60 seconds', () => {\n  for (let attempt = 0; attempt <= 5; attempt++) {\n    assert.equal(delay(attempt), 2 ** attempt);\n  }\n  assert.equal(delay(6), 60);\n  assert.equal(delay(12), 60);\n});\n"
+    },
+    "bad": 1,
+    "control": 0,
+    "detected": true
+  }
+]
