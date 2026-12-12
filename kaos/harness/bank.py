@@ -127,13 +127,13 @@ class MemoryBank:
             if op.get("status", "active") not in ("pending", "active"):
                 return "a new entry must be pending or active"
             if op.get("kind") == "check":
-                from kaos.harness.checks import Rule
+                from kaos.harness.checks import decode
                 if op["layer"] != "record":
                     return "project checks belong in the record layer"
                 try:
-                    Rule(**json.loads(text))
-                except (TypeError, ValueError):
-                    return "invalid Python project check"
+                    decode(text)
+                except (AttributeError, TypeError, ValueError):
+                    return "invalid project check"
             if not trusted:
                 # duplicates add tokens, not knowledge; and what a person or the
                 # evidence turned down is not learned again under the same words

@@ -1,4 +1,4 @@
-"""Compile explicit Python corrections into local checks, without running user code.
+"""Compile explicit source and text corrections into local checks, without running user code.
 
 Only learn a restriction when the same predicate fails on the snapshot and
 passes on the edit. A stored rule is data, never Python, a shell command or
@@ -14,6 +14,7 @@ import re
 import subprocess
 
 from kaos.harness.bank import MemoryBank
+from kaos.harness.regression import Regression
 
 MAX_BYTES = 512_000
 _NAME = r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*"
@@ -122,18 +123,80 @@ def candidates(text):
         yield "keyword", name, keyword
 
 
+
+_TEXT = re.compile(
+    r"\b(?:use\s+`([^`\r\n]+)`\s+instead of\s+`([^`\r\n]+)`"
+    r"|replace\s+`([^`\r\n]+)`\s+with\s+`([^`\r\n]+)`"
+    r"|never\s+(?:include|write|use)\s+`([^`\r\n]+)`)", re.I)
+
+
+@dataclass(frozen=True)
+class Literal:
+    kind: str
+    directory: str
+    suffix: str
+    target: str
+    replacement: str
+
+    def __post_init__(self):
+        if (self.kind != "literal" or not self.directory
+                or not all(isinstance(v, str) for v in (self.directory, self.target, self.replacement))
+                or PurePosixPath(self.directory).is_absolute()
+                or ".." in PurePosixPath(self.directory).parts
+                or not isinstance(self.suffix, str) or "/" in self.suffix
+                or not self.target.strip() or self.target == self.replacement
+                or any(len(v) > 160 or not v.isprintable() for v in
+                       (self.target, self.replacement) if v)):
+            raise ValueError("invalid literal check")
+
+    @property
+    def title(self):
+        if self.replacement:
+            return f"Use {self.replacement} instead of {self.target}"
+        return f"Never include {self.target}"
+
+    def applies(self, path):
+        return (PurePosixPath(path).suffix == self.suffix
+                and PurePosixPath(self.directory) in PurePosixPath(path).parents)
+
+    def violations(self, text):
+        # Replacing "http" with "https" must not flag the preferred spelling.
+        if self.replacement and self.target in self.replacement:
+            text = text.replace(self.replacement, "\x00")
+        return [n for n, line in enumerate(text.splitlines(), 1) if self.target in line]
+
+
+def decode(text):
+    data = json.loads(text)
+    if not isinstance(data, dict):
+        raise ValueError("expected a check object")
+    cls = {"regression": Regression, "literal": Literal}.get(data.get("kind"), Rule)
+    return cls(**data)
+
+
+def _literal_candidates(text):
+    for m in _TEXT.finditer(re.sub(r"```.*?(?:```|$)", "", text, flags=re.S)):
+        yield m[2] or m[3] or m[5], m[1] or m[4] or ""
+
+
 def entries(bank, scope, status="active"):
     for item in bank.entries(scope, kind="check", status=status, limit=-1):
-        rule = Rule(**json.loads(item["text"]))
+        rule = decode(item["text"])
         yield rule, item
 
 
 def describe(rule, entry):
-    return dict(title=rule.title, directory=rule.directory, file=entry["subject"],
+    info = dict(title=rule.title, kind=rule.kind, file=entry["subject"],
                 status=entry["status"], entry_id=entry["entry_id"])
+    if isinstance(rule, Regression):
+        return dict(info, directory=".", scope="Project test suite", type="Behavior")
+    suffix = rule.suffix if isinstance(rule, Literal) else ".py"
+    pattern = (rule.directory + "/" if rule.directory != "." else "") + "**/*" + suffix
+    return dict(info, directory=rule.directory, scope=pattern if suffix else "Extensionless files in " + rule.directory,
+                type="Exact text" if isinstance(rule, Literal) else "Python")
 
 
-def _parse(workspace, path, snapshot=None):
+def _source(workspace, path, snapshot=None):
     if snapshot:
         ref = f"{snapshot}:{path}"
         size = workspace._shadow("cat-file", "-s", ref, check=False)
@@ -145,9 +208,16 @@ def _parse(workspace, path, snapshot=None):
         if not file.exists():
             return None
         if not file.is_file() or file.stat().st_size > MAX_BYTES or (workspace.root / path).is_symlink():
-            raise ValueError("not a regular Python source file under 512 KB")
+            raise ValueError("not a regular source file under 512 KB")
         source = file.read_text(encoding="utf-8-sig")
-    return ast.parse(source)
+    if "\x00" in source:
+        raise ValueError("binary file")
+    return source
+
+
+def _parse(workspace, path, snapshot=None):
+    source = _source(workspace, path, snapshot)
+    return ast.parse(source) if source is not None else None
 
 
 _PARSE_ERRORS = (OSError, ValueError, RuntimeError, SyntaxError, subprocess.SubprocessError)
@@ -157,12 +227,38 @@ def learn(session, snapshot, changed, text, mode):
     if mode == "off":
         return []
     patterns = list(dict.fromkeys(candidates(text)))
-    if not patterns:
+    literals = list(_literal_candidates(text))
+    if not patterns and not literals:
         return []
     saved = []
     known = {rule for rule, _ in entries(session.bank, session.scope, None)}
+
+    def save(rule, path, line):
+        proof = session._journal("check_proof", dict(
+            snapshot=snapshot, path=path, line=line, rule=asdict(rule)))
+        res = session.bank.add(session.scope, "record", json.dumps(asdict(rule), sort_keys=True),
+                               kind="check", subject=path, session_id=session.agent_id,
+                               source_events=[proof] if proof else [],
+                               status="pending" if mode == "review" else "active")
+        if res.accepted:
+            known.add(rule)
+            saved.append(describe(rule, session.bank.get(res.entry_id)))
+
     for path in changed:
-        if not path.endswith(".py"):
+        if literals:
+            try:
+                original = _source(session.workspace, path, snapshot)
+                edited = _source(session.workspace, path)
+                if original is not None and edited is not None:
+                    for target, replacement in literals:
+                        file = PurePosixPath(path)
+                        rule = Literal("literal", str(file.parent), file.suffix, target, replacement)
+                        if (rule not in known and rule.violations(original) and not rule.violations(edited)
+                                and (not replacement or edited.count(replacement) > original.count(replacement))):
+                            save(rule, path, rule.violations(original)[0])
+            except _PARSE_ERRORS:
+                pass
+        if not path.endswith(".py") or not patterns:
             continue
         try:
             old = _parse(session.workspace, path, snapshot)
@@ -185,40 +281,32 @@ def learn(session, snapshot, changed, text, mode):
             # A required keyword needs a passing example, not a deleted call.
             if rule.keyword and not list(Rule(rule.directory, "call", rule.target).violations(new)):
                 continue
-            proof = session._journal("check_proof", dict(
-                snapshot=snapshot, path=path, line=min(rule.violations(old)), rule=asdict(rule)))
-            res = session.bank.add(session.scope, "record", json.dumps(asdict(rule), sort_keys=True),
-                                   kind="check", subject=path, session_id=session.agent_id,
-                                   source_events=[proof] if proof else [],
-                                   status="pending" if mode == "review" else "active")
-            if res.accepted:
-                known.add(rule)
-                saved.append(describe(rule, session.bank.get(res.entry_id)))
+            save(rule, path, min(rule.violations(old)))
     return saved
 
 
 def scan(session, paths):
-    """Check touched Python files, including new files. A deletion has no imports."""
+    """Scan changed text and Python files. Project tests run separately."""
     rules = list(entries(session.bank, session.scope))
     hits = []
     checked = 0
     problems = []
     for path in sorted(set(paths)):
-        if not path.endswith(".py"):
-            continue
-        applicable = [(r, e) for r, e in rules if r.applies(path)]
+        applicable = [(r, e) for r, e in rules if not isinstance(r, Regression)
+                      and (isinstance(r, Literal) or path.endswith(".py")) and r.applies(path)]
         if not applicable:
             continue
         try:
-            tree = _parse(session.workspace, path)
+            source = _source(session.workspace, path)
+            if source is None:
+                continue
+            tree = ast.parse(source) if any(isinstance(r, Rule) for r, _ in applicable) else None
         except _PARSE_ERRORS:
             problems.append(f"{path} could not be checked. Check file size, encoding and syntax.")
             continue
-        if tree is None:
-            continue
         checked += len(applicable)
         for rule, entry in applicable:
-            lines = sorted(set(rule.violations(tree)))
+            lines = sorted(set(rule.violations(source if isinstance(rule, Literal) else tree)))
             if lines:
                 hits.append(dict(entry_id=entry["entry_id"], path=path, line=lines[0]))
                 problems.append(f"{path}:{lines[0]}  {rule.title}")

@@ -975,7 +975,9 @@ async def api_action(request: Request) -> JSONResponse:
             if conv.busy or not s.learning or s.check_mode == "off":
                 raise ValueError("Finish the turn and enable learning first.")
             changed = s.workspace.changed_files(s.start_snapshot)
+            from kaos.harness.regression import replay
             report = scan(s, changed)
+            await replay(s, changed or ["."], report)
             conv.emit("project_check", report)
             return JSONResponse(report)
         elif action == "verify":

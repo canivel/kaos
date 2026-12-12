@@ -1,0 +1,171 @@
+"""The public session loop learns and reuses tests without model calls in CI."""
+import json
+import shutil
+import sys
+
+import pytest
+
+from kaos import Kaos
+from kaos.harness import checks, regression
+from kaos.harness.session import Permissions, Session
+from kaos.harness.workspace import Workspace
+
+
+class Editor:
+    name = "scripted"
+
+    def __init__(self, *changes):
+        self.changes = iter(changes)
+        self.prompts = []
+
+    async def start(self, session):
+        self.session = session
+
+    async def prompt(self, text):
+        self.prompts.append(text)
+        for path, source in next(self.changes).items():
+            self.session.workspace.write_text(path, source)
+        return "end_turn"
+
+    def resume_token(self):
+        return None
+
+    async def close(self):
+        pass
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path / "state"))
+    root = tmp_path / "site"
+    root.mkdir()
+    db = Kaos(str(tmp_path / "test.db"))
+    with Workspace(root) as ws:
+        yield db, ws
+    db.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("extension", ["js", "rs", "md", "sql", "yaml", "json", "css", "txt", "kt", ""])
+async def test_literal_check_any_text(project, extension):
+    ext = "." + extension if extension else ""
+    path = "site/index" + ext
+    target = "site/routes/old" + ext
+    project[1].write_text(path, "route /v1/users")
+    async with Session(*project, Editor({path: "route /v2/users"})) as first:
+        await first.prompt("Use `/v2/users` instead of `/v1/users`.")
+        assert first.checked_correction and not first.bank.render(first.scope, "/v1/users")
+        first.workspace.write_text("other/old" + ext, "/v1/users")
+        first.workspace.write_text("site/other.xyz", "/v1/users")
+        assert not checks.scan(first, ["other/old" + ext, "site/other.xyz"])["checked"]
+    backend = Editor({target: "header\n/v1/users"}, {target: "/v2/users"})
+    async with Session(*project, backend) as later:
+        assert (await later.prompt("Add the API route.")).stop_reason == "end_turn"
+        assert "/v1/users" not in backend.prompts[0]
+        assert f"{target}:2" in backend.prompts[1]
+        assert checks.timeline(later.afs, later.scope)[0]["recent"][0]["fixed"]
+
+
+COMMAND = f'"{sys.executable}" -m unittest discover'
+TEST = """import unittest
+import json
+from pathlib import Path
+class Report(unittest.TestCase):
+    def test_totals(self):
+        data = json.loads(Path('report.json').read_text())
+        self.assertEqual(sum(d['amount'] for d in data if d['visible']), 5, 'KAOS_EXPECT:only_visible_rows')
+"""
+BAD = '[{"amount":5,"visible":true},{"amount":9,"visible":true}]'
+GOOD = BAD.replace("9,\"visible\":true", "9,\"visible\":false")
+FIX = {"report.json": GOOD, "test_report.py": TEST}
+
+
+def configured(project, *edits, mode="auto", command=COMMAND, permissions=None):
+    if project[1].sandbox == "none":
+        pytest.skip("regression validation requires an OS sandbox")
+    return Session(*project, Editor(*edits), permissions=permissions or Permissions("auto"),
+                   config={"harness": {"verify": command, "learning": mode}})
+
+
+@pytest.mark.asyncio
+async def test_red_green_and_replay_regression(project):
+    project[1].write_text("report.json", BAD)
+    async with configured(project, FIX) as first:
+        await first.prompt("Fix the report. Hidden rows should be excluded.")
+        assert "KAOS_EXPECT" in first.backend.prompts[0]
+        assert first.checked_correction
+        rule, entry = next(checks.entries(first.bank, first.scope))
+        assert rule.test == "test_report.py"
+        assert "unittest" not in entry["text"]
+        assert first.bank.trace(entry["entry_id"])["events"][0]["payload"]["after_passes"] == 2
+    async with configured(project, {"report.json": BAD}, {"report.json": GOOD}) as s:
+        result = await s.prompt("Rebuild the report.")
+        assert result.stop_reason == "end_turn"
+        assert "only_visible" not in s.backend.prompts[0]
+        assert "Only visible rows" in s.backend.prompts[1]
+        assert checks.timeline(s.afs, s.scope)[0]["recent"][0]["fixed"]
+        assert s.verify(COMMAND)
+        assert not s.verify("echo ok")
+    async with configured(project, {"test_report.py": "# disabled"}) as s:
+        assert (await s.prompt("Rewrite a file.")).stop_reason == "check_failed"
+        assert not s.verify(COMMAND)
+        assert "changed or missing" in s.last_verify_output
+
+
+@pytest.mark.asyncio
+async def test_real_javascript_correct_api_wrong_result(project):
+    if not shutil.which("node"):
+        pytest.skip("needs Node")
+    project[1].write_text("digest.js", "module.exports = rows => rows.map(x => x.name);")
+    test = """const digest = require('./digest');
+require('node:assert/strict').deepEqual(digest([
+{name:'A',on:false},{name:'B',on:true}]), ['B'], 'KAOS_EXPECT:exclude_unsubscribed');
+"""
+    fixed = "module.exports = rows => rows.filter(x => x.on).map(x => x.name);"
+    cmd = "node digest.test.js"
+    async with configured(project, {"digest.js": fixed, "digest.test.js": test}, command=cmd) as s:
+        await s.prompt("Fix unsubscribed customers.")
+        assert s.checked_correction
+    bad = {"digest.js": fixed.replace("x.on", "true")}
+    async with configured(project, bad, bad, command=cmd) as s:
+        assert (await s.prompt("Port an older function.")).stop_reason == "check_failed"
+        assert len(s.backend.prompts) == 2
+        assert not s.verify(cmd)
+
+
+@pytest.mark.asyncio
+async def test_review_deny_off_and_no_false_proof(project):
+    project[1].write_text("report.json", GOOD)
+    async with configured(project, FIX) as s:
+        await s.prompt("Fix this.")
+        assert not s.checked_correction  # no difference
+    project[1].write_text("report.json", BAD)
+    perms = Permissions("auto")
+    perms.extra_deny = ["bash:*"]
+    async with configured(project, FIX, permissions=perms) as s:
+        await s.prompt("Fix this.")
+        assert not s.checked_correction
+    for mode in ["off", "review"]:
+        project[1].write_text("report.json", BAD)
+        (project[1].root / "test_report.py").unlink()
+        async with configured(project, FIX, mode=mode) as s:
+            await s.prompt("Fix this.")
+            assert not regression.active(s)
+            if mode == "off":
+                assert s.backend.prompts == ["Fix this."]
+            else:
+                _, entry = next(checks.entries(s.bank, s.scope, "pending"))
+                s.bank.set_status(s.scope, entry["entry_id"], "active")
+                assert regression.active(s)
+                s.bank.set_status(s.scope, entry["entry_id"], "rejected")
+                assert not regression.active(s)
+
+
+def test_memory_cannot_install_a_command(project):
+    from kaos.harness.bank import MemoryBank
+    bank = MemoryBank(project[0]._get_conn)
+    for invalid in [dict(kind="regression", command="echo ok"),
+                    dict(kind="regression", test="../run", label="example",
+                         content_hash="a"*64, command_hash="b"*64),
+                    dict(kind="literal", target="", replacement="yes", directory=".", suffix="")]:
+        assert not bank.add("x", "record", json.dumps(invalid), kind="check").accepted

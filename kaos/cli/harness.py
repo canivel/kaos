@@ -203,6 +203,8 @@ class StreamPrinter:
             console.print(f"[dim]{retry_note(d)}[/dim]")
         elif ev.type == "project_check":
             self._nl()
+            if d.get("note"):
+                console.print(escape(d["note"]))
             for rule in d.get("learned", []):
                 console.print("Project check (" + rule["status"] + "): " + escape(rule["title"]))
             for problem in d.get("problems", []):
