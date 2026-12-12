@@ -1,14 +1,71 @@
 [Documentation](README.md)　/　[Desktop](app.md)　/　**Project checks**
 
-# How a correction becomes a Python check
+# Turn corrections into repeatable checks
 
-KAOS can learn a rule from a correction in one conversation and catch the same code pattern in another file. The rule stays in local project memory. KAOS evaluates it with Python’s syntax parser. A successful check costs no model call.
+[![The JavaScript digest test fails on the original implementation and passes after the edit](../website/assets/digest.png)](https://www.kaosharness.com/#how)
 
-[![A correction, a later regression and an independent check of the exported rows](images/workflow.png)](https://www.kaosharness.com/#how)
+**[Try the JavaScript digest →](../examples/digest/README.md)**　·　[Watch the desktop session](https://www.kaosharness.com/#how)　·　[Compare test coverage](../benchmarks/regression_checks/README.md)
 
-**[Open the sample project](../examples/customer_directory/README.md)**　·　[Watch the desktop session](https://www.kaosharness.com/#how)　·　[Inspect the implementation](../kaos/harness/checks.py)
+| What you correct | How KAOS checks it | Where it applies |
+| --- | --- | --- |
+| A function returns the wrong people | [Regression test](#behavior-tests) using your existing test command | The project suite, including code, data and configuration in any language the runner supports |
+| A required flag or number | [Settings](#settings) in JSON, TOML or YAML | The corrected field in that file |
+| A deprecated endpoint appears in a file | [Exact text](#exact-text) | Matching extensions in the original directory and its subdirectories |
+| A Python call is missing a keyword | [Syntax check](#python-syntax) | Changed Python files in that directory and its subdirectories |
 
 ## What to say
+
+> Fix the weekly digest. It still sends to people who unsubscribed. Keep active subscribers in order.
+
+Give the agent an observable result to check. In this example the test should include someone who opted out and two people who still want the email. Checking that the code calls a filter would miss a filter that keeps everybody.
+
+## Behavior tests
+
+1. **Set the runner.** KAOS needs the project’s test command before the edit. Check **Changes** or use `/verify` with the command. Examples include `npm test`, `make test` and `python3 -m unittest discover`. Your test tools must be installed.
+2. **Describe the bug.** For recognized English corrections such as “fix” or “should,” KAOS asks the agent to create a focused test in a new file if the task permits. The request includes a short assertion label such as `KAOS_EXPECT:active_subscribers_in_order`. The runner must print it on failure. Requests that restrict edits can prevent generation.
+3. **Check the evidence.** KAOS copies the new test into a fresh snapshot of the original project. The labeled assertion must fail there twice. In two separate copies of the corrected project the suite must pass without the failure label. An unrelated failure or timeout does not qualify.
+4. **Review the file.** The test is an ordinary project file. You can commit it and run it in CI. KAOS records the path, label, test and command fingerprints and proof in local memory. It never reads a runnable command from the learned rule.
+5. **Check later work.** When the agent edits files, KAOS can rerun the suite in a clean copy. A matching failure can trigger one repair and another run. A changed or missing test or a different command requires review. Disable the old check before intentionally replacing the test.
+
+![The generated test rejects a filter that includes unsubscribed contacts](images/digest-failed.png)
+
+**Requirements.** Automatic validation uses a working macOS or Linux sandbox with networking disabled. Dependencies and configuration must be available in the snapshot or on the command path. The copy excludes ignored files such as `node_modules` and `.venv`. Runs use a temporary home and a limited environment, with 30 seconds per invocation. The test file must be new, at most 128,000 bytes and part of a change of at most 100 files. KAOS validates one new test file and its first matching failure label per turn. Slow or network-dependent suites may need a focused local command.
+
+**Cost and control.** Writing the test uses your model. In automatic learning and permission modes, KAOS can make one follow-up request for a missing test after a small correction to existing files. It skips this when an active regression test already exists, the budget is exhausted or the request restricts the work. Running a learned check uses local tools. An agent repair uses your model. The test covers the inputs it exercises, and future runs rely on your runner continuing to discover it.
+
+**Review and disable.** Review mode delays automatic enforcement until you select **Enable**. Disabling a check stops KAOS from enforcing that entry. The generated file remains in your project, so the ordinary suite can still run it. Learning off prevents new check requests and automatic enforcement in new conversations.
+
+[Implementation](../kaos/harness/regression.py)　·　[JavaScript example](../examples/digest/README.md)　·　[SQL and JSON trials](../benchmarks/regression_checks/results.json)
+
+## Settings
+
+> Fix options.json. The weekly report must have seven days of history and exclude drafts. Keep its current title.
+
+Suppose the edit changes `days` from 30 to 7 and `drafts` from true to false. KAOS saves two typed assertions. The file can change formatting or key order. The check fails if a required field disappears, changes value or changes type. The number zero cannot stand in for a boolean false.
+
+KAOS looks for the key name in a sentence with “must,” “always,” “never” or “required.” It takes the expected value from the corrected file, so review the values in Learning. It does not translate “seven” into 7. The same feature works for numeric and boolean fields in YAML and TOML. It follows mapping keys up to eight levels deep, considers up to 4,096 keys and saves up to eight checks per file. It skips strings, arrays and newly added keys. Checks use the file path and the full field path. They run without a model, test command or sandbox.
+
+[See the JSON regression and the replay](../benchmarks/regression_checks/README.md#follow-up-on-the-json-miss)
+
+## Exact text
+
+Use backticks around each exact phrase. The following are separate messages.
+
+```text
+Use `/v2/users` instead of `/v1/users` in the API guide.
+Replace `FROM customers_v1` with `FROM customers_v2` in the report.
+Never include `debug: true` in deployment files.
+```
+
+KAOS learns only if the original file contained the prohibited text and the edit removed it. For a replacement the new text must also occur more often after the edit. On later edits it looks for the old spelling, including in comments and examples. Matching is case sensitive. Use public strings, since the phrases are kept in local project memory and a failed check can send them to the agent.
+
+The scope follows the corrected file’s directory and extension. Extensionless files match other extensionless files. Files must be UTF-8 text up to 512,000 bytes. A check scans the entire changed file. No command, sandbox or model is required for the scan.
+
+## Python syntax
+
+[![A Python correction and a later regression in a different file](images/workflow.png)](https://www.kaosharness.com/assets/session.mp4)
+
+**[Open the customer directory](../examples/customer_directory/README.md)**　·　[Watch the Python recording](https://www.kaosharness.com/assets/session.mp4)　·　[Inspect the implementation](../kaos/harness/checks.py)
 
 Name the API and the change you want. Use a file where the old behavior already exists. KAOS needs evidence from both versions.
 
@@ -33,11 +90,13 @@ Open **Learning → Project checks**. Each card shows where KAOS saw the correct
 | Review | After you choose **Enable** on a pending check |
 | Off | New conversations skip learning and enforcement |
 
-Choose **Disable** to stop using an active check. A rejected check stays disabled until you enable it again. **Check session changes** reruns the active checks on the files changed since this conversation started. It does not run a shell command, call the model or attempt a repair.
+Choose **Disable** to stop using an active check. A rejected check stays disabled until you enable it again. **Check session changes** scans edited files and can run the project’s test command for active regression tests. It does not call the model or attempt a repair.
 
-The rule covers Python files under the corrected file’s directory, including subdirectories. If you correct a file at the project root, the check covers that project tree. KAOS scans the entire touched file, so it can also find an older issue in a different part of that file.
+A Python syntax rule covers Python files under the corrected file’s directory, including subdirectories. If you correct a file at the project root, the check covers that project tree. KAOS scans the entire touched file, so it can also find an older issue in a different part of that file.
 
 ## The recorded session
+
+[Watch the Python and SQLite walkthrough](https://www.kaosharness.com/assets/session.mp4)
 
 ### 00:00　Correct the customer list
 
@@ -63,10 +122,10 @@ We add a separate comparison after the edit. Both exports run on the same three 
 
 We recorded selected conversations in a development build with GPT-6.1 Terra. An earlier port used the active list on its first try. The deliberate copy makes the failure reproducible. The video shortens waits and enlarges the relevant parts of the screen.
 
-## Limits and cost
+## Python syntax limits and cost
 
 - Checks use static Python syntax. Dynamic imports, runtime dispatch, shadowed names and aliases can produce misses or false positives. Files over 512,000 bytes and unreadable or invalid Python sources cannot be checked. KAOS reports an error for affected files under an active rule.
-- The check is local to KAOS. It does not add a test file to your repository, install a Git hook or enforce policy in CI. Keep your regression tests.
+- The syntax check is local to KAOS. It does not add a test file to your repository, install a Git hook or enforce policy in CI. Keep your regression tests.
 - The automatic repair can use your subscription. A passing check only confirms that the forbidden pattern is gone. In the [four-task development comparison](../benchmarks/project_checks/README.md), one repair changed the call but still returned the wrong people.
 - A conversation that learns a check or triggers a matching violation skips the usual end-of-session reflection. Other conversations can still add written lessons and facts. The project check itself stays out of the memory preface.
 

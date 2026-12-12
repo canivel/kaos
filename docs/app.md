@@ -4,7 +4,7 @@
 
 Open a project, choose an agent and describe the change you want. The Changes panel shows the diff and runs your tests. The Learning panel shows project checks and the files where they caught a mistake.
 
-[![KAOS Desktop showing a correction in the Learning panel](../website/assets/desk.png)](https://www.kaosharness.com/#how)
+[![KAOS Desktop showing a correction in the Learning panel](../website/assets/digest.png)](https://www.kaosharness.com/#how)
 
 **[Download a build](https://github.com/canivel/kaos/releases/latest)**　·　[Try the customer directory](../examples/customer_directory/README.md)　·　[Terminal commands](cli-reference.md)
 
@@ -62,11 +62,11 @@ Everything here can be changed later in Settings.
 
 ## Try a correction
 
-Open the [sample customer directory](../examples/customer_directory/README.md). Ask for the customer list to use the active account helper. When the agent edits the file, open **Learning**. In review mode, choose **Enable** on the new rule before starting another conversation.
+Open the [JavaScript weekly digest](../examples/digest/README.md). In **Changes**, confirm that the command is `npm test`. Ask the agent to fix delivery to people who unsubscribed. Inspect the new test file under **Changes** and its results in **Learning**. In review mode, choose **Enable** to use the check automatically.
 
-[![The project check flags a copied query after unit tests pass](images/recurrence.png)](project-checks.md#the-recorded-session)
+[![KAOS runs the test again after an agent repair](images/digest-repair.png)](project-checks.md#behavior-tests)
 
-Select **Check session changes** to scan edited files again. To test behavior, open **Changes** and run the project’s tests. [See which corrections are supported](project-checks.md#what-to-say).
+Choose **Check session changes** to run active checks again. Regression tests require a sandbox and a project test command. Exact text checks work on any supported text file. [See the examples and limits](project-checks.md).
 
 ## A conversation
 

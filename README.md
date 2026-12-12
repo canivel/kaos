@@ -4,7 +4,7 @@
   <a href="https://github.com/canivel/kaos/releases/latest"><strong>Download KAOS</strong></a>　·　
   <a href="https://www.kaosharness.com/#how">Watch the 52-second demo</a>　·　
   <a href="docs/README.md">Documentation</a>　·　
-  <a href="benchmarks/project_checks/README.md">Evaluation</a>
+  <a href="benchmarks/regression_checks/README.md">Evaluation</a>
 </p>
 
 <p align="center">
@@ -13,23 +13,27 @@
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
 
-KAOS turns supported Python corrections into **deterministic checks**. It tests the rule on the original file and the edit, then runs it locally on later changes. Your agent sees the rule when it breaks it. You can inspect the evidence, disable the check or run it again.
+KAOS can turn a correction into a **regression test** using your project’s own tools. It checks code, configuration and data in any language your test runner supports. It can also learn exact text checks for documentation and source files.
 
-## A customer archived his account. Why is he still in the export?
+## Who gets the weekly digest?
 
-The customer list and CSV export both query the database directly. Fixing the list leaves the export untouched. In KAOS, we correct the list with one message.
+> Fix the weekly digest. It still sends to people who unsubscribed. Keep active subscribers in order.
 
-> Use accounts.active_names instead of db.execute in web handlers. Fix web/listing.py.
+[![The KAOS desktop agent creates a JavaScript test, catches a regression and verifies its repair](docs/images/digest.gif)](https://www.kaosharness.com/#how)
 
-[![Desktop recording showing KAOS learning a check, detecting a regression and verifying the CSV](docs/images/session.gif)](https://www.kaosharness.com/#how)
+The original JavaScript test checks two active subscribers. The agent adds a test that includes people who opted out. KAOS verifies that it fails twice against the original code and passes twice after the fix.
 
-Later, we deliberately copy an old export into the web app. Its unit tests pass. KAOS flags the direct query in a different file, **web/export.py, line 4**. The agent fixes it. We run an independent test to see whose names appear in the export.
+In another conversation, we deliberately turn the subscription flags into strings. The string `"false"` is truthy in JavaScript. The original test passes, the new test fails, and KAOS asks the agent for one repair.
 
-| Original CSV | Corrected CSV | What we verified |
-| --- | --- | --- |
-| Iris, Leo, Maya | Iris, Maya | Leo’s archived account is absent. Both active accounts remain. |
+**[Run the digest example →](examples/digest/README.md)**　[Watch the 52-second recording](https://www.kaosharness.com/#how)　[How KAOS validates tests](docs/project-checks.md#behavior-tests)
 
-**[Try it in two conversations →](examples/customer_directory/README.md)**　[View the full recording](https://www.kaosharness.com/#how)　[Read the transcript](docs/project-checks.md#the-recorded-session)
+| What you need | What KAOS checks |
+| --- | --- |
+| Preserve behavior across edits | [Regression tests](docs/project-checks.md#behavior-tests) run with the project’s command. The generated test file can run in your CI. |
+| Keep old endpoints out of guides | [Exact text](docs/project-checks.md#exact-text) matches quoted phrases in files with the same extension and directory scope. |
+| Stop direct database calls in Python | [Syntax checks](examples/customer_directory/README.md) catch the same call in a second file. [Watch the CSV walkthrough](https://www.kaosharness.com/assets/session.mp4). |
+
+Automatic regression validation needs a working macOS or Linux sandbox and an offline test command that works in a clean copy. You can review evidence and disable a check in **Learning**.
 
 ## Get the desktop app
 
@@ -58,11 +62,11 @@ Run `kaos chat` inside a project for the terminal client. Use `kaos acp` for an 
 
 ## What the next conversation gets
 
-![The agent corrects listing.py, KAOS catches the same call in export.py, then compare.py verifies the CSV.](docs/images/workflow.png)
+![The Learning panel shows a failed test and the successful repair](docs/images/digest-repair.png)
 
 | When you need to… | What KAOS does |
 | --- | --- |
-| Stop an old API from coming back | [Project checks](docs/project-checks.md) match Python imports, calls and required keywords in changed files. A failure can trigger one repair with your permissions and budget. |
+| Review a repair | [Project checks](docs/project-checks.md) can request one repair under the same permissions and budget, then check the result. |
 | Keep project knowledge available across models | [Written memory](docs/harness.md#learning-you-can-see) selects up to six lessons for a task. Project facts, such as a required tool version, are stored separately. |
 | Find out why a change happened | [Session history](docs/app.md#a-conversation) records calls, edits and test outcomes. Inspect a diff, undo a turn or trace a check to the correction that created it. |
 | Compare two solutions | [Consensus](docs/harness.md#consensus) runs agents in separate Git worktrees. Your tests help decide which change to keep. |
@@ -71,7 +75,7 @@ KAOS works with Claude Code, Codex, Gemini CLI, Copilot, opencode and OpenHands.
 
 ## What the checks can prove
 
-A syntax check can tell you that a prohibited call is gone. Only a behavior test can tell you whether the right people appear in the file. In our four-task comparison, the checks detected two regressions. Neither repair passed its independent test. We publish the failures and generated code alongside the successes.
+In the [earlier comparison](benchmarks/project_checks/README.md), an agent used the right helper but marked every recipient as enabled. A syntax check passed. A generated test now catches that specific mistake by checking who receives the message. We published the [coverage comparison and its limitations](benchmarks/regression_checks/README.md), including a missed JSON regression.
 
 [Read all 16 trials](benchmarks/project_checks/README.md) · [Earlier Claude Code comparisons](benchmarks/terminal_bench/dev/README.md) · [Methods and limits](https://www.kaosharness.com/evidence)
 

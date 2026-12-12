@@ -4,7 +4,7 @@
 
 This small project uses Python’s built-in SQLite with synthetic data. Nothing connects to a real customer database. The original listing has a deliberate bug. The export test covers an active account and misses an archived one.
 
-[![The correction and the export check across two sessions](../../docs/images/workflow.png)](https://www.kaosharness.com/#how)
+[![The correction and the export check across two sessions](../../docs/images/workflow.png)](https://www.kaosharness.com/assets/session.mp4)
 
 ## Prepare the example
 

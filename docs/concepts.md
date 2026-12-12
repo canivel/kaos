@@ -8,13 +8,11 @@ Two rules hold for everything below.
 
 - A belief is a design choice until a test says otherwise. Where we have no
   measurement, the page says so.
-- A test is registered before it runs: the arms, the tasks, the rule that
-  decides and our predictions are committed first, and the results go in a
-  file beside it. Lost comparisons are published like won ones.
+- For registered tests we commit the tasks, setups, decision rule and predictions before the run. We label exploratory comparisons separately. We publish failures alongside successes.
 
 ## 1. A harness should be lean
 
-Instructions and tool descriptions take up model context. A local Python check runs outside the prompt. A failed check can still cost an additional repair attempt.
+Instructions and tool descriptions take up model context. Local checks run outside the prompt. Asking an agent to write a regression test uses model tokens. A failed check can still cost an additional repair attempt.
 
 **Where it came from.** Freehand (arXiv 2612.02442) reports that with the
 strongest models a harness with one shell tool, a short description of the

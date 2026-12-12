@@ -1,0 +1,41 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.950
+The weekly digest still goes to people
+who unsubscribed. We ask KAOS to fix it.
+
+00:00:07.000 --> 00:00:10.950
+The agent adds a JavaScript regression test
+and filters the list before sending.
+
+00:00:11.000 --> 00:00:17.950
+KAOS runs the same test on both versions.
+It fails twice before the fix and passes twice after.
+
+00:00:18.000 --> 00:00:24.950
+In a new conversation we deliberately convert
+subscription flags into strings.
+
+00:00:25.000 --> 00:00:26.950
+Even "false" is a nonempty string.
+The filter lets unsubscribed people through.
+
+00:00:27.000 --> 00:00:31.650
+The original test covers active contacts.
+The generated test catches the mistake.
+
+00:00:31.700 --> 00:00:36.950
+KAOS requests one repair.
+The agent checks for the exact string "true".
+
+00:00:37.000 --> 00:00:42.950
+KAOS runs the project tests again.
+The unsubscribe test passes.
+
+00:00:43.000 --> 00:00:47.950
+The Learning panel shows the test
+that caught the regression.
+
+00:00:48.000 --> 00:00:51.950
+Both tests pass. Unsubscribed contacts
+stay out of the weekly digest.

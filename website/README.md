@@ -31,4 +31,4 @@ From the linked `website/` folder, use `npx vercel` for a preview or
 
 ## Desktop recording
 
-The 52-second recording follows a correction and a deliberate migration in the 3.1 development client with GPT-6.1 Terra. Use the customer directory example and add compare.py only after the export is repaired. Keep the chapter offsets, WebVTT track, transcript and preview in sync. The browser directory is a separate illustration. The app runs the actual checks in the recording.
+The 52-second JavaScript recording uses the digest project and the 3.2 development client with GPT-6.1 Terra. The digest.mp4 recording, digest.vtt captions, preview.mp4 and chapter offsets belong together. The Python customer directory recording remains at assets/session.mp4. The interactive customer directory is a separate illustration.

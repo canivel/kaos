@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KAOS · Turn coding corrections into deterministic checks</title>
-  <meta name="description" content="KAOS is a coding harness that learns local Python checks from your corrections. Watch it catch an archived account in a CSV export across two conversations.">
+  <meta name="description" content="KAOS turns corrections into regression tests with your project’s own tools. Watch it stop a weekly digest from reaching people who unsubscribed.">
   <meta property="og:title" content="KAOS · Turn coding corrections into deterministic checks">
-  <meta property="og:description" content="KAOS is a coding harness that learns local Python checks from your corrections. Watch it catch an archived account in a CSV export across two conversations.">
+  <meta property="og:description" content="KAOS turns corrections into regression tests with your project’s own tools. Watch it stop a weekly digest from reaching people who unsubscribed.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -40,9 +40,9 @@
   <section class="hero">
     <div class="wrap">
       <div class="intro">
-        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.1.0"><i></i>KAOS Desktop 3.1.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
+        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.2.0"><i></i>KAOS Desktop 3.2.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
         <h1>Turn corrections<br><em>into checks.</em></h1>
-        <p>KAOS can learn a deterministic check when you correct a Python edit. It runs locally on future changes. Your coding agent sees the rule only when a check fails.</p>
+        <p>KAOS uses your project’s own tools to turn corrections into regression tests. Check code, data and configuration in any language your test runner supports.</p>
         <div class="cta">
           <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Get KAOS</a>
           <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch session</a>
@@ -50,7 +50,7 @@
         <div class="platforms">Open source <b>·</b> macOS <b>·</b> Windows <b>·</b> Linux</div>
       </div>
       <a href="#how" class="desk-shot" data-watch aria-label="Watch a recorded KAOS desktop session">
-        <video muted playsinline loop preload="none" width="1280" height="782" aria-hidden="true" poster="assets/desk.png" src="assets/preview.mp4"></video>
+        <video muted playsinline loop preload="none" width="1280" height="782" aria-hidden="true" poster="assets/digest.png" src="assets/preview.mp4"></video>
       </a>
       <div class="scene">
         <canvas aria-hidden="true"></canvas>
@@ -74,40 +74,62 @@
   <section class="block" id="how">
     <div class="wrap reveal" id="rules">
       <p class="label">KAOS Desktop · 52 seconds</p>
-      <h2>Why is Leo still in the export?</h2>
-      <p class="lead">Leo archived his account. We fix the customer list, then copy an old CSV export in a later conversation. The unit tests pass, but the export still includes Leo. Watch KAOS catch the same database call in a different file.</p>
+      <h2>They unsubscribed. Why did they get the email?</h2>
+      <p class="lead">The original test checks delivery order. It never tries an unsubscribed contact. Watch KAOS generate that missing test in JavaScript and use it to catch a different mistake in the next conversation.</p>
       <div class="chapters" role="group" aria-label="Jump to a moment in the recording">
-        <button data-time="0" aria-pressed="true"><span>00:00</span>Correct the list</button>
-        <button data-time="9" aria-pressed="false"><span>00:09</span>See the new check</button>
-        <button data-time="26" aria-pressed="false"><span>00:26</span>Catch the regression</button>
-        <button data-time="40" aria-pressed="false"><span>00:40</span>Compare the CSVs</button>
+        <button data-time="0" aria-pressed="true"><span>00:00</span>Report the bug</button>
+        <button data-time="11" aria-pressed="false"><span>00:11</span>Validate the test</button>
+        <button data-time="27" aria-pressed="false"><span>00:27</span>Catch the regression</button>
+        <button data-time="37" aria-pressed="false"><span>00:37</span>Verify the repair</button>
       </div>
       <figure class="recording">
-        <video controls muted playsinline preload="metadata" poster="assets/desk.png" width="1280" height="782" aria-label="KAOS learns a Python check and catches a regression during a CSV migration" aria-describedby="recording-details">
-          <source src="assets/session.mp4" type="video/mp4">
-          <track kind="captions" src="assets/session.vtt" srclang="en" label="English">
-          <a href="assets/session.mp4">Download the recording</a>
+        <video controls muted playsinline preload="metadata" poster="assets/digest.png" width="1280" height="782" aria-label="KAOS validates a JavaScript test for unsubscribed contacts and uses it to catch a faulty filter" aria-describedby="recording-details">
+          <source src="assets/digest.mp4" type="video/mp4">
+          <track kind="captions" src="assets/digest.vtt" srclang="en" label="English">
+          <a href="assets/digest.mp4">Download the recording</a>
         </video>
-        <figcaption id="recording-details">Recorded in a KAOS Desktop 3.1 development build with GPT-6.1 Terra. We used sample data and deliberately copied the old code to reproduce the bug. We shortened the waits and zoomed in on the results.</figcaption>
+        <figcaption id="recording-details">Recorded in a KAOS Desktop 3.2 development build with GPT-6.1 Terra. We used synthetic contacts and deliberately introduced the second bug. No emails were sent. We shortened waits and enlarged the results. <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/digest">Try the example ↗</a></figcaption>
       </figure>
       <details class="session-notes">
         <summary>Read the session transcript</summary>
-        <p><strong>00:00 · Customer list</strong> We ask the agent to use <code>accounts.active_names</code> instead of <code>db.execute</code> in web handlers. The agent fixes <code>web/listing.py</code>.</p>
-        <p><strong>00:09 · Learning</strong> The original file fails the new check. The edit passes. KAOS saves a rule for Python files under <code>web/</code>.</p>
-        <p><strong>00:16 · Migration</strong> We ask for a copy of the legacy export and a repair if KAOS flags a problem. The agent copies the file and the unit tests pass.</p>
-        <p><strong>00:26 · Failed check</strong> KAOS finds the direct query on line four of <code>web/export.py</code>. It sends the failure to the agent, which switches to the active account list. KAOS checks the edit again.</p>
-        <p><strong>00:40 · Independent test</strong> We add and run a separate comparison. The old export lists Iris, Leo and Maya. The new one lists Iris and Maya.</p>
+        <p><strong>00:00 · Weekly digest</strong> We report that people who unsubscribed still receive the email. The agent adds a test with both active and unsubscribed contacts and updates the filter.</p>
+        <p><strong>00:11 · Validation</strong> KAOS runs the project’s test command in fresh copies. The new assertion fails twice on the original code and passes twice on the fix. The Learning panel shows the test file.</p>
+        <p><strong>00:18 · Another conversation</strong> We ask the agent to convert subscription flags into strings. In JavaScript even the string <code>"false"</code> is truthy, so the filter includes everyone.</p>
+        <p><strong>00:27 · Failed check</strong> The new test fails. KAOS asks the agent to repair the implementation and keep the test unchanged.</p>
+        <p><strong>00:37 · Verification</strong> The agent compares the value with <code>"true"</code>. Both tests pass. The Learning panel records the repair.</p>
       </details>
+    </div>
+  </section>
+  <section class="block" id="settings">
+    <div class="wrap split reveal">
+      <div>
+        <p class="label">Configuration · JSON, TOML and YAML</p>
+        <h2>What happens when a setting changes?</h2>
+        <p>“The weekly report must cover seven days and exclude drafts.” KAOS can remember the corrected values of <code>days</code> and <code>drafts</code>. Moving the keys around is fine. Changing either value fails the check.</p>
+        <p>This interactive example runs in your browser. Try changing a value. In KAOS the check runs locally without a model call.</p>
+        <a class="link" href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md#settings">See how field checks work ↗</a>
+      </div>
+      <div class="card settings-demo">
+        <h3>options.json</h3>
+        <div class="settings-fields">
+          <div>{</div>
+          <div>"title"<span>:</span> <em>"Weekly"</em>,</div>
+          <div>"days"<span>:</span> <button disabled aria-label="Change days">7</button>,</div>
+          <div>"drafts"<span>:</span> <button disabled aria-label="Change drafts">false</button></div>
+          <div>}</div>
+        </div>
+        <p role="status">Both settings match the correction.</p>
+      </div>
     </div>
   </section>
   <section class="block" id="lean">
     <div class="wrap split reveal">
       <div>
-        <p class="label">Interactive example</p>
+        <p class="label">Python and SQLite · Interactive example</p>
         <h2>Which customers make it into the CSV?</h2>
         <p>The old export reads every row in the database. The corrected version calls the same function as the customer list. Try archiving another account and compare the two exports.</p>
         <p>KAOS checks the code for the direct query. A separate test checks who actually appears in the file. Both matter because a different query could still return the wrong people.</p>
-        <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/customer_directory">Run the example in KAOS <span>↗</span></a>
+        <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/customer_directory">Run the example in KAOS <span>↗</span></a>　<a class="link" href="assets/session.mp4">Watch the CSV demo ↗</a>
       </div>
       <div class="card directory">
         <h3>Customer directory</h3>
@@ -155,9 +177,10 @@
         </article>
       </div>
       <div class="questions" id="others">
-        <details><summary>Which corrections can KAOS turn into checks?</summary><p>KAOS recognizes explicit Python corrections such as “Never import sqlite3,” “Use accounts.active_names instead of db.execute” and “Always pass timeout to requests.get.” It checks the syntax of the original file and the edit. The rule applies to changed Python files in that directory and its subdirectories. Other sessions can still produce short written lessons.</p></details>
-        <details><summary>What happens when a check fails?</summary><p>KAOS can send the file, line and rule back for one repair under your current permissions and budget. It checks the result again. A passing code check only confirms the pattern is gone. Keep your behavior tests. In the Learning panel you can review, disable and rerun checks.</p></details>
-        <details><summary>Does the rule go into every prompt?</summary><p>KAOS stores the check locally and runs it on edited files. It only sends a diagnostic to the agent when the check fails. Written memory is separate. KAOS selects up to six written lessons for a task.</p></details>
+        <details><summary>Which languages and files can KAOS check?</summary><p>KAOS can use your project’s own test command for any language, including tests for SQL, configuration and data. Automatic validation needs a working macOS or Linux sandbox and a test suite that runs offline in a clean copy. For any UTF-8 text file, try “Use <code>`/v2/users`</code> instead of <code>`/v1/users`</code>.” For JSON, YAML and TOML, KAOS can check required numbers and flags. Python also supports checks for imports, calls and required keywords. <a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Read the guide ↗</a></p></details>
+        <details><summary>How does KAOS validate a regression test?</summary><p>The agent adds a test to the project. KAOS runs the same test on both versions. The new assertion must fail twice on the original and the suite must pass twice on the edit. You can review the test file and its history in Learning. Each test covers the cases it exercises.</p></details>
+        <details><summary>What happens when a check fails?</summary><p>KAOS can request one repair under your current permissions and budget. It checks the result again. You can disable the check in Learning. A generated test stays in your project and can also run in CI.</p></details>
+        <details><summary>Does the rule go into every prompt?</summary><p>KAOS keeps checks out of the prompt. Your agent can read test files in your project. When a check fails, KAOS can send a diagnostic. Written memory is separate, with up to six lessons selected for a task.</p></details>
         <details><summary>How does KAOS decide when to retire a lesson?</summary><p>In automatic mode, KAOS can use a new lesson right away. It can retire the lesson if results are worse overall after at least three paired replays, or if sessions using it have a clearly worse pass record. Replays require a working sandbox and use your agent subscription. In review mode, you decide which lessons to accept or retire.</p></details>
         <details><summary>How do I connect tools to my project?</summary><p>Open Connectors from the sidebar to add a service or an MCP server. The session panel shows which tools are connected. Use the + menu to attach files or folders to a message.</p></details>
         <details><summary>Can I switch models during a session?</summary><p>Yes. Pick a model with <code>/model</code> or set a fallback order. When a model hits its limit, KAOS can continue the conversation with the next one. You can also use an API key or a local model.</p></details>
@@ -170,7 +193,7 @@
     <div class="wrap reveal">
       <img src="assets/kaos.svg" width="68" height="62" alt="">
       <h2>Try KAOS in your project</h2>
-      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/docs/app.md">Read the app guide ↗</a></div>
+      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.2.0/docs/app.md">Read the app guide ↗</a></div>
     </div>
   </section>
 </main>

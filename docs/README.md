@@ -1,20 +1,23 @@
 [![KAOS documentation](images/guide.png)](../README.md)
 
-[**Get the app**](app.md#install)　·　[**Watch a session**](https://www.kaosharness.com/#how)　·　[**Run the example**](../examples/customer_directory/README.md)　·　[**Command reference**](cli-reference.md)
+[**Get the app**](app.md#install)　·　[**Watch a session**](https://www.kaosharness.com/#how)　·　[**Run the example**](../examples/digest/README.md)　·　[**Command reference**](cli-reference.md)
 
 ## Start with a project
 
-| [01　Set up KAOS](app.md) | [02　Correct a mistake](project-checks.md) | [03　Verify the result](../examples/customer_directory/README.md) |
+| [01　Set up KAOS](app.md) | [02　Correct a mistake](project-checks.md) | [03　Verify the result](../examples/digest/README.md) |
 | --- | --- | --- |
-| Choose your agent and open a folder. | Teach KAOS a Python rule and inspect what it saved. | Copy an old export and compare the actual rows. |
-| [Install and connect →](app.md#install) | [Inspect a check →](project-checks.md#inspect-a-check) | [Run the CSV test →](../examples/customer_directory/README.md#verify-the-rows) |
+| Choose your agent and open a folder. | See a generated test fail on the original code. | Reproduce a faulty subscription filter and check the repair. |
+| [Install and connect →](app.md#install) | [Inspect a check →](project-checks.md#inspect-a-check) | [Check the names →](../examples/digest/README.md#04-verify-independently) |
 
-[![The KAOS Learning panel shows the original failure and the passing edit.](../website/assets/desk.png)](project-checks.md)
+[![The KAOS Learning panel shows the original failure and the passing edit.](../website/assets/digest.png)](project-checks.md)
 
 ## Choose what to keep
 
 | Project knowledge | Where it lives | How to use it |
 | --- | --- | --- |
+| A bug that should stay fixed | Regression test in your project | [Use your existing test runner](project-checks.md#behavior-tests) to check observable results. |
+| A required number or flag | [Settings check](project-checks.md#settings) | Check a JSON, TOML or YAML field even if the keys move. |
+| A deprecated path or phrase | Exact text check | [Scan code, docs and configuration](project-checks.md#exact-text) with no test setup. |
 | A prohibited import or call | Local project check | [Check a later edit](project-checks.md) without adding a rule to every prompt. |
 | A repository convention | Written lesson | [Replay a task](harness.md#learning-you-can-see) with and without the advice. |
 | A required tool version | Project fact | [Review memory](app.md#a-conversation) and update it as the project changes. |

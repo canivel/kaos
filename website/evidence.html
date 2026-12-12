@@ -39,13 +39,30 @@
 <section class="opening"><div class="wrap">
   <p class="label">Evidence</p>
   <h1>Harness <em>comparisons</em></h1>
-  <p class="lead">We register the tasks, predictions and decision rules before each comparison. We publish every outcome, including the features we switched off. The coding harness comparisons cover 12 selected development tasks.</p>
-  <div class="jump"><a href="#claude-code">Claude Code ↓</a><a href="#transfer">Project checks ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Desktop 3.1.0 ↓</a><a href="#record">Limitations ↓</a></div>
+  <p class="lead">These experiments answer different questions. The latest one tests whether a correction leaves a useful regression test. The earlier comparisons measure completed tasks, time and token use.</p>
+  <div class="jump"><a href="#regressions">Generated tests ↓</a><a href="#claude-code">Claude Code ↓</a><a href="#transfer">Project checks ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Desktop 3.1.0 ↓</a><a href="#record">Limitations ↓</a></div>
+</div></section>
+
+<section id="regressions"><div class="wrap reveal">
+  <p class="label">Regression tests · December 12, 2026</p>
+  <h2>Did the next bug fail a test?</h2>
+  <p>We gave each setup the same four corrections with GPT-6.1 Terra. After each edit we ran the project tests on the agent’s solution, a faulty alternative and a valid alternative. To count, the suite had to reject the faulty version and pass both valid runs.</p>
+  <div class="tablewrap" role="region" aria-label="Detection of later regressions" tabindex="0"><table>
+    <thead><tr><th>Test suite after the correction</th><th>Detected</th><th>Missed</th></tr></thead>
+    <tbody>
+      <tr><td>KAOS with learning</td><td>3 of 4</td><td>JSON</td></tr>
+      <tr><td>KAOS without learning</td><td>3 of 4</td><td>JSON</td></tr>
+      <tr><td>Codex CLI</td><td>2 of 4</td><td>JSON and SQL</td></tr>
+    </tbody>
+  </table></div>
+  <p>All three caught a Python helper that marked disabled recipients as enabled. They also caught a JavaScript retry delay above its cap. Both KAOS setups caught a SQL query that included discontinued items with a missing price.</p>
+  <p>All three missed the JSON regression. We asked KAOS more explicitly for a test in a follow-up run. The agent still skipped it. We then added direct checks for required settings. A local replay caught all four known faults and accepted all four valid alternatives. The JSON check runs in KAOS and does not add a test to the project suite.</p>
+  <p>This exploratory comparison has one trial per setup and task. The plan was committed while the first trials were starting. The replay used the same examples we developed against. Neither result establishes a general ranking. <a href="https://github.com/canivel/kaos/tree/main/benchmarks/regression_checks">Read the plan, results, generated files and replay ↗</a></p>
 </div></section>
 
 <section><div class="wrap reveal">
   <p class="label">Method</p>
-  <h2>How we test KAOS</h2>
+  <h2>How we ran the Terminal-Bench comparison</h2>
   <div class="grid2">
     <div class="card"><h3>Registered first</h3><p>The arms, the tasks and how they were chosen, what is measured, the rule that decides and our own predictions go into one file. That file is committed before the first trial and never edited afterwards.</p></div>
     <div class="card"><h3>Paired and interleaved</h3><p>Each trial is compared with the trial of the same task in the other arm, in the same round, with the order of arms reversed between rounds.</p></div>
@@ -56,7 +73,7 @@
 </div></section>
 
 <section id="transfer"><div class="wrap reveal">
-  <p class="label">Project checks · December 12, 2026</p>
+  <p class="label">Python syntax checks · December 12, 2026</p>
   <h2>Did a correction transfer to another file?</h2>
   <p>We ran four Python tasks with GPT-6.1 Terra in each setup. The agent saw a corrected example, then ported a legacy helper to a different file. We tested the result on new inputs.</p>
   <div class="tablewrap" role="region" aria-label="Project check comparison" tabindex="0"><table>

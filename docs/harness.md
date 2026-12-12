@@ -643,11 +643,11 @@ What every session gets, whatever the agent:
 
 ## Learning you can see
 
-### Python project checks
+### Project checks
 
-[![The project check lifecycle](images/workflow.png)](project-checks.md)
+[![A JavaScript test catches a faulty subscription filter](images/digest.gif)](project-checks.md)
 
-A supported correction creates a local syntax check if the original file fails and the corrected one passes. KAOS runs the check on later edits and can request one repair. Checks stay out of the memory preface. They use the selected learning mode. A conversation that learns or triggers a check skips the written reflection below.
+A correction can generate a regression test for the project’s own runner, an exact text check or a Python syntax check. A regression test must fail twice on the original behavior and pass twice on the edit. KAOS runs the check on later edits and can request one repair. Checks stay out of the memory preface. They use the selected learning mode. A conversation that learns or triggers a check skips the written reflection below.
 
 [Supported phrases, scope, examples and limitations](project-checks.md) · [Implementation](../kaos/harness/checks.py)
 

@@ -122,3 +122,32 @@ document.querySelectorAll('.copy').forEach(button => {
     timeout = setTimeout(() => { button.textContent = 'Copy'; }, 2000);
   });
 });
+
+const settingsDemo = document.querySelector('.settings-demo');
+if (settingsDemo) {
+  const fields = [['days', '7', '30'], ['drafts', 'false', 'true']];
+  const buttons = [...settingsDemo.querySelectorAll('button')];
+  const status = settingsDemo.querySelector('[role=status]');
+  function updateSettings() {
+    const issues = [];
+    buttons.forEach((button, i) => {
+      const [key, expected] = fields[i];
+      const value = button.textContent;
+      const failed = value !== expected;
+      button.setAttribute('aria-label', value + ' · Change ' + key);
+      button.classList.toggle('failed', failed);
+      if (failed) issues.push(key + ' must equal ' + expected);
+    });
+    status.textContent = issues.length ? 'Failed · ' + issues.join(' · ') : 'Both settings match the correction.';
+    status.classList.toggle('failed', issues.length > 0);
+  }
+  buttons.forEach((button, i) => {
+    button.disabled = false;
+    button.addEventListener('click', () => {
+      const [, expected, other] = fields[i];
+      button.textContent = button.textContent === expected ? other : expected;
+      updateSettings();
+    });
+  });
+  updateSettings();
+}

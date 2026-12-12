@@ -354,3 +354,14 @@ body:has(.scene.paused) .limits span:after{animation-play-state:paused}
 }
 
 .inner .packages h2 small{display:inline-block;vertical-align:middle;font:500 11px/1.6 var(--sans);letter-spacing:0;padding:2px 7px;border-radius:6px;color:#ffc584;background:#34281b}
+
+.settings-demo{border-color:#393149;background:linear-gradient(145deg,#211835,transparent 70%),var(--paper)}
+.settings-demo h3{font:500 16px var(--mono);color:#d9ceff}
+.settings-fields{margin-top:22px;padding:18px 6%;background:#0b0a11;border:1px solid #383245;border-radius:14px;font:500 clamp(14px,1.5vw,19px)/2.35 var(--mono);color:#cac2e6}
+.settings-fields div:not(:first-child):not(:last-child){padding-left:1em}
+.settings-fields em{color:#cec8d9;font-style:normal}
+.settings-fields button{border:1px solid #8863cf;border-radius:8px;background:#392854;color:#f1eaff;line-height:1.8;padding:0 .6em;font:inherit;min-width:3.2em;transition:background .22s,border-color .22s}
+.settings-fields button:hover{background:#553b81}
+.settings-fields button.failed{background:#471f2c;border-color:#bf5c78}
+.settings-demo [role=status]{color:#92e2c6;font-size:16px;margin-top:18px;min-height:3em}
+.settings-demo [role=status].failed{color:#ffafba}
