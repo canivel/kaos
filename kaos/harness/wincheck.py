@@ -114,6 +114,9 @@ def run(repo, command, env, sid, timeout=30):
         proc = _Process()
         env = dict(env, TEMP=env["HOME"], TMP=env["HOME"], USERPROFILE=env["HOME"],
                    LOCALAPPDATA=env["HOME"], APPDATA=env["HOME"], POWERSHELL_TELEMETRY_OPTOUT="1")
+        # Node's default realpath walks parent directories up to the drive
+        # root. An AppContainer has no access there. Resolve modules lexically.
+        env["NODE_OPTIONS"] = "--preserve-symlinks --preserve-symlinks-main"
         for key in ("SystemRoot", "WINDIR", "ComSpec", "PATHEXT", "ProgramFiles", "SystemDrive"):
             if key in os.environ:
                 env[key] = os.environ[key]

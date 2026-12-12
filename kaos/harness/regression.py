@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 
 from kaos.harness import autopilot
-from kaos.harness.permissions import matches
+from kaos.harness.permissions import denied
 from kaos.harness.workspace import Workspace, WorkspaceError
 
 _MARK = re.compile(rb"\bKAOS_EXPECT:([a-z][a-z0-9_-]{2,62})\b")
@@ -70,7 +70,7 @@ def instruction(session, text, command):
             or getattr(session.permissions, "mode", "") not in ("ask", "auto")
             or not _CORRECTION.search(text) or _RESTRICTED.search(text.replace("’", "'"))):
         return ""
-    if hasattr(session.permissions, "rules") and matches("bash", command, session.permissions.rules()["deny"]):
+    if hasattr(session.permissions, "rules") and denied("bash", command, session.permissions.rules()["deny"]):
         return ""
     return (
         "\n\n[KAOS regression test] If this corrects observable behavior and the user's "
