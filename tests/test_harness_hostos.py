@@ -561,9 +561,11 @@ def test_git_helpers_get_no_console_on_windows(monkeypatch, tmp_path):
 
     def fake_run(argv, **kw):
         seen.append(kw)
-        return subprocess.CompletedProcess(argv, 0, "", "")
+        empty = "" if kw.get("text") else b""
+        return subprocess.CompletedProcess(argv, 0, empty, empty)
     monkeypatch.setattr(inflight.subprocess, "run", fake_run)
-    inflight._git(tmp_path, "status")
+    inflight._git(tmp_path, "mktree", stdin="100644 blob abc\tclaim.json\n")
+    assert seen[0]["input"] == b"100644 blob abc\tclaim.json\n"
     monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
     shared.org_fetch({"organisation": "https://example.invalid/org.git"})
     assert len(seen) == 2
