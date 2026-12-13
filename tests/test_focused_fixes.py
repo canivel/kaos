@@ -490,3 +490,61 @@ async def test_weak_reference_table_gets_a_fresh_counterexample_request(project)
         assert result.stop_reason == "end_turn" and regression.active(s)
         assert "counterexample" in router.seen[2][0]["content"]
         assert "[-3], 0" in s.workspace.read_text(ADDED)
+
+
+@pytest.mark.parametrize("alias", ["import clamp", "import unittest, clamp", "import clamp as subject"])
+def test_qualified_calls_need_a_matching_import_and_function(alias):
+    from kaos.harness.example_tests import entry
+    item = focused.Target("clamp.py", "test_clamp.py", ADDED)
+    module = "subject" if "as subject" in alias else "clamp"
+    call = f"{alias}\nassert {module}.clamp(5) == 5"
+    result = entry(item, SOURCE, call)
+    assert result and result.parameters == ("x",) and result.module == "clamp"
+    assert not entry(item, SOURCE, f"{alias}\nassert {module}.other(5) == 5")
+    assert not entry(item, SOURCE, f"{alias}\nassert other.clamp(5) == 5")
+    assert not entry(item, SOURCE, "from alternate.clamp import clamp\n" + call)
+
+
+def test_bare_arrow_is_distinct_from_a_reference_or_destructuring():
+    from kaos.harness.example_tests import entry
+    item = focused.Target("text.js", "text.test.js", "text_regression.test.js")
+    example = "require('node:test')('test',()=>require('./text')('foo'));"
+    result = entry(item, "module.exports = name => name.trim();", example)
+    assert result and result.parameters == ("name",)
+    for source in ("module.exports = trim;", "module.exports = ({name}) => name;"):
+        assert not entry(item, source, example)
+
+
+def test_filtering_blanks_is_distinct_from_skipping_validation(project):
+    ws = project[1]
+    assert focused.target(ws, "Fix clamp.py. Skip empty values.")
+    for restriction in ("Skip tests", "Skip empty files", "Skip any checks", "Skip verification"):
+        assert not focused.target(ws, f"Fix clamp.py. {restriction}.")
+
+
+def test_named_inputs_preserve_quoted_constants_and_reject_expressions():
+    from kaos.harness.example_tests import Entry
+    py = Entry("text", "value", 1, ("x",))
+    js = Entry("./text", "", 1, ("x",))
+    stream = '{"x": None}\n{"x": "True, None"}\n{"x": [False, True]}'
+    assert py.named_inputs(stream, "sample")[1] == [[None], ["True, None"], [[False, True]]]
+    with pytest.raises(ValueError):
+        js.named_inputs(stream, "sample")
+    with pytest.raises(ValueError):
+        py.named_inputs(stream + '{"x": call()}', "sample")
+
+
+@pytest.mark.asyncio
+async def test_reconsider_single_expression_without_copying_wrong_return(project):
+    offline(project)
+    wrong = "def clamp(x):\n    return abs(x)"
+    router = ScriptedRouter([code_reply(wrong), reference_reply(FIX, [[4], [5]]),
+                             reply('{"x": -2}\n{"x": 5}'), code_reply(FIX)])
+    async with session(project, router, limit=6) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "end_turn" and regression.active(s)
+        assert len(router.seen) == 4
+        retry = router.seen[3][-1]["content"]
+        assert "def clamp(x):" in retry and "return x" not in retry
+        assert "abs(x)" not in retry and "max(x, 0)" not in retry
+        assert REQUEST in retry and EXAMPLE in retry

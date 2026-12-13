@@ -74,6 +74,11 @@ class Entry:
         """Read a stream of literals. A pretty-printed row may span multiple lines."""
         if len(block) > 6000:
             raise ValueError("Oversized example table")
+        if self.name:
+            # Accept Python constants between tokens without touching quoted strings.
+            constants = {"None": "null", "False": "false", "True": "true"}
+            block = re.sub(r'"(?:[^"\\]|\\.)*"|\b(?:None|False|True)\b',
+                           lambda token: constants.get(token[0], token[0]), block)
         decoder = json.JSONDecoder(parse_constant=_invalid)
         rows = []
         block = block.strip()
@@ -160,24 +165,39 @@ def entry(item, source, example):
         try:
             functions = [node for node in ast.parse(source).body if isinstance(node, ast.FunctionDef)
                          and not node.name.startswith("_")]
-            imports = [node for node in ast.parse(example).body if isinstance(node, ast.ImportFrom)
-                       and not node.level and node.module and node.module.split(".")[-1] == path.stem]
+            tests = ast.parse(example)
         except (SyntaxError, RecursionError):
             return None
-        if len(functions) == len(imports) == 1:
-            fn, imp = functions[0], imports[0]
-            args = fn.args
-            if (not fn.decorator_list and not args.kwonlyargs and not args.defaults and not args.vararg
-                    and not args.kwarg and not any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in ast.walk(fn))
-                    and any(a.name == fn.name for a in imp.names)):
-                names = tuple(a.arg for a in args.posonlyargs + args.args)
-                return Entry(imp.module, fn.name, len(names), names)
+        if len(functions) != 1:
+            return None
+        fn = functions[0]
+        args = fn.args
+        if (fn.decorator_list or args.kwonlyargs or args.defaults or args.vararg or args.kwarg
+                or any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in ast.walk(fn))):
+            return None
+        # A qualified import can be one of many modules on the same line.
+        # Require a call to this exact function through the imported name.
+        calls = {node.func.value.id for node in ast.walk(tests) if isinstance(node, ast.Call)
+                 and isinstance(node.func, ast.Attribute) and node.func.attr == fn.name
+                 and isinstance(node.func.value, ast.Name)}
+        modules = set()
+        for node in tests.body:
+            if (isinstance(node, ast.ImportFrom) and not node.level and node.module
+                    and node.module.split(".")[-1] == path.stem and any(a.name == fn.name for a in node.names)):
+                modules.add(node.module)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == path.stem and (alias.asname or alias.name) in calls:
+                        modules.add(alias.name)
+        if len(modules) == 1:
+            names = tuple(a.arg for a in args.posonlyargs + args.args)
+            return Entry(modules.pop(), fn.name, len(names), names)
     if (path.suffix in (".js", ".cjs") and PurePosixPath(item.example).parent == path.parent
             and "node:test" in example and source.count("module.exports") == 1):
-        match = re.search(r"module\.exports\s*=\s*\(([\w, ]+)\)\s*=>", source)
+        match = re.search(r"module\.exports\s*=\s*(?:\(([\w, ]+)\)|(\w+))\s*=>", source)
         if not match:
             return None
-        names = tuple(name.strip() for name in match[1].split(","))
+        names = tuple(name.strip() for name in (match[1] or match[2]).split(","))
         if not all(n.isidentifier() for n in names):
             return None
         if re.search(r"""require\(['"]\./""" + re.escape(path.name) + r"""['"]\)""", example):

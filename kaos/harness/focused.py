@@ -38,8 +38,9 @@ def _additional_action(text):
     # about edits and files in the normal tool loop, including ambiguous ones.
     text = text.replace("’", "'")
     text = re.sub(r"\[\s*\w+\s*,\s*stop\s*[)\]]", "interval", text, flags=re.I)
-    if not re.search(r"(?<!-)\b(?:files?|changes?|tests?|code|edits?|approv\w*|tools?|commands?|permissions?)\b",
+    if not re.search(r"(?<!-)\b(?:files?|changes?|tests?|checks?|validation|steps?|code|edits?|approv\w*|tools?|commands?|permissions?)\b",
                      text, re.I):
+        text = re.sub(r"\bskip (?:empty|null|blank|missing|invalid)\b", "exclude", text, flags=re.I)
         text = re.sub(r"\b(?:do not|don't) (count|include|return|round|reserve|sort|discard|merge)\b",
                       r"\1", text, flags=re.I)
     return _EXTRA.search(text)
@@ -172,11 +173,14 @@ REFERENCE = ("You are independently specifying behavior for regression tests. Ka
              "Use valid inputs, no expected outputs. JSON literals only, double quotes, no expressions. ")
 
 
+_PRECISION = re.compile(r"\b(?:exact integers?|safe integers?|precision|\d+ digits?|64.bit|bigint)\b", re.I)
+
+
 def _representation_hints(entry, context):
     """Highlight implementation pitfalls that can survive two similar solutions."""
     advice = []
     if not entry.name:  # CommonJS
-        if re.search(r"\b(?:exact integers?|safe integers?|precision|\d+ digits?|64.bit|bigint)\b", context, re.I):
+        if _PRECISION.search(context):
             advice.append("For exact integer operations beyond Number.MAX_SAFE_INTEGER, use BigInt from "
                           "the original strings or safe inputs before any conversion or arithmetic. "
                           "Compare using < and >. Preserve the API result type. In JSON examples use plain decimal "
@@ -192,6 +196,26 @@ def _representation_hints(entry, context):
     if re.search(r"\b(?:number of|count)\s+(?:unique|distinct)\b", context, re.I):
         advice.append("Count actual distinct elements. Keep the count separate from the distance "
                       "between endpoints and from the number missing. Test sparse and repeated data.")
+    if re.search(r"\b(?:repeatedly|successive|currently|winning|weekday\w*|working days?|trim\w*|wraps?)\b",
+                 context, re.I):
+        advice.append("Separate stored state, selection and output. Recompute eligibility and priority after "
+                      "every state change. Apply filters to the stage specified, including empty or null "
+                      "results of prior operations. For cycles keep absolute positions separate from "
+                      "modular indices and count both endpoints of inclusive domains. Test interactions "
+                      "where operation order matters, including changes at a boundary.")
+    if re.search(r"\b(?:trim\w*|whitespace|normaliz\w*)\b", context, re.I):
+        advice.append("Check emptiness after trimming, including whitespace-only values. "
+                      "Distinguish the normalized lookup key from the requested display value.")
+    if re.search(r"\b(?:wrap\w*|modulo|cyclic)\b", context, re.I):
+        advice.append("Modular arithmetic: a closed integer range [lo,hi] has period hi-lo+1. "
+                      "A forward step from hi to lo costs exactly one. Test the transition itself.")
+    if re.search(r"\b(?:weekday\w*|weekends?|working days?|business days?)\b", context, re.I):
+        advice.append("Calendar calculations: use an absolute day index, increment continuously. "
+                      "Modulo seven is for weekday checks only. Test exceptions beyond the first week.")
+    if re.search(r"\b(?:winning|tombstones?|supersed\w*)\b", context, re.I):
+        advice.append("Keep all candidate values including tombstones during ranking. A null winner "
+                      "can invalidate an earlier value. Apply winner filters after resolving ties. "
+                      "Test replacement of a live value by a null value.")
     return "".join("\n" + instruction for instruction in advice)
 
 
@@ -212,6 +236,7 @@ class Comparison:
         self.lines = False
         self.retry = self.failed_probe = None
         self.hints = _representation_hints(entry, context)
+        self.precise_js = not entry.name and bool(_PRECISION.search(context))
         self.round_each = False
         if re.search(r"\bround(?:ing|ed)?\b", context, re.I):
             self.hints += ("\nUse the given units throughout. Round at the specified stage (per item or "
@@ -261,12 +286,22 @@ class Comparison:
             + ". Match the types and nesting in the existing test. For array arguments include multiple "
             "elements per example. Include a case that exposes the original bug. Cover each requirement. "
             "No outer array, expressions, labels, expected results or prose. Double quotes only." + emphasis,
-            data_only=not (self.round_each or distinguish))
+            data_only=not distinguish and self.precise_js)
 
     def reconsider(self):
-        return self.messages(SOLVE + "\nTwo proposals disagree. Derive the result again independently. "
-                             "Track original positions explicitly and preserve all specified ordering. "
-                             "Check each boundary and tie by hand before writing code.")
+        messages = self.messages(SOLVE + "\nTwo proposals disagree. Derive the result again independently. "
+                                 "Track original positions explicitly and preserve all specified ordering. "
+                                 "Check each boundary and tie by hand before writing code.")
+        if self.lines:
+            # Avoid reinforcing the broken implementation. For a one-expression
+            # module all the necessary context fits in the signature and example.
+            source = self.source.decode()
+            signature = re.fullmatch(r"(def [^\n]+:)\n +return [^\n]+\n?", source)
+            if signature:
+                messages[-1]["content"] = self.task.replace(
+                    "Current " + self.item.path + ":\n" + source,
+                    "Required signature:\n" + signature[1] + "\n", 1)
+        return messages
 
     def title(self):
         path = PurePosixPath(self.item.path).stem
