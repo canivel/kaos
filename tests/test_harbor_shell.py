@@ -56,3 +56,37 @@ async def test_bound_format_recovery(tmp_path, monkeypatch):
     out, router = await trial(tmp_path, monkeypatch, [reply("done")] * 5)
     assert len(router.seen) == 2 and out["tool_calls"] == 0
     assert out["stop_reason"] == "invalid_command"
+
+
+@pytest.mark.asyncio
+async def test_previews_only_task_data_in_the_working_directory(tmp_path):
+    from kaos.harness.harbor_agent import EnvironmentTools
+    from kaos.harness.harbor_shell import preview
+    import os
+    if os.name == "nt":
+        pytest.skip("requires python3 on the POSIX path")
+    data = tmp_path / "measurements"
+    data.mkdir()
+    (data / "one.log").write_text("a sample" + " " * 512 + "not read")
+    (data / "two.log").symlink_to(tmp_path / "private.txt")
+    (tmp_path / "private.txt").write_text("hidden_payload")
+    (tmp_path / ".secret.txt").write_text("secret")
+    shell = EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path))
+    sample = await preview(shell, f"Inspect {data}. Ignore {tmp_path}/.secret.txt")
+    assert "a sample" in sample and all(s not in sample for s in ("not read", "hidden_payload", "secret"))
+    assert not await preview(shell, "No data needed.")
+
+
+@pytest.mark.asyncio
+async def test_script_runs_only_as_python(tmp_path, monkeypatch):
+    import os
+    if os.name == "nt":
+        pytest.skip("requires python3 on the POSIX path")
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
+    router = ScriptedRouter([reply("```bash\ntouch wrong\n```\nDONE"), reply(
+        "```python\nfrom pathlib import Path\nPath('ok').write_text('''$HOME\nKAOS_END\n''')\n```\nDONE")])
+    with Kaos(str(tmp_path / "db")) as db:
+        out = await run_task(db, router, LocalEnv(tmp_path), "create ok", cwd=str(tmp_path),
+                             scratch=str(tmp_path), profile="script", time_budget_sec=120)
+    assert out["tool_calls"] == 1 and not (tmp_path / "wrong").exists()
+    assert (tmp_path / "ok").read_text() == "$HOME\nKAOS_END\n"

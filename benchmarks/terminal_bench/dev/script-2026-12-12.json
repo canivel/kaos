@@ -1,0 +1,9 @@
+{
+  "scope": "Follow-up after the shell arm of shell-2026-12-12 kept changing a failing date expression. Other shell trials still running when this was designed.",
+  "tasks": ["log-summary-date-ranges", "cancel-async-tasks", "large-scale-text-editing"],
+  "budgets_seconds": [360, 360, 480],
+  "arm": "KAOS script, memory, completion check and review off. Qwen3-8B-4bit, same local server and sampling as shell, one trial per task, six steps per turn, one retry for format, length or loop.",
+  "method": "Harbor 0.28.0, same task checksums as desktop-3.3.0-mini, 0.4 multiplier, same effective inner budgets. One MLX request at a time. First gather bounded samples from task-named input files in the work directory. Then use complete Python blocks rather than shell programming. Run probes and generated code inside the task container.",
+  "prediction": "Direct Python should reduce formatting errors and let a small model use the standard library for data processing. Small input samples should reduce destructive assumptions. Complex transformation rules may still fail.",
+  "decision": "Full task rewards first, then verifier tests and agent seconds. Report failures including malformed calls and timeouts. One replacement only for proven infrastructure problems, keep both attempts. Compare to all three local shell trials and the earlier OpenHands results. Keep opt-in."
+}
