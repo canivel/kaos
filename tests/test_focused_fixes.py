@@ -242,3 +242,72 @@ async def test_another_file_cannot_be_used_via_symlink(project, tmp_path):
         assert not result.changed_files
         assert router.tools_seen[0]
         assert other.read_text() == SOURCE
+
+
+def example_proposal(data, code):
+    import json
+    return reply(f"```json\n{json.dumps(data)}\n```\n```\n{code}\n```")
+
+
+@pytest.mark.asyncio
+async def test_literal_examples_use_the_original_public_function(project):
+    offline(project)
+    data = {"rule": "negative_values_become_zero",
+            "cases": [{"args": [-1], "expected": 0}, {"args": [2], "expected": 2}]}
+    router = ScriptedRouter([example_proposal(data, FIX)])
+    async with session(project, router) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "end_turn"
+        assert "exactly 1 arguments" in router.seen[0][-1]["content"]
+        assert "from clamp import clamp" in s.workspace.read_text(ADDED)
+        assert regression.active(s)[0][0].label == data["rule"]
+
+
+@pytest.mark.asyncio
+async def test_malformed_examples_get_one_retry_without_running(project):
+    offline(project)
+    bad = {"rule": "wrong_argument_count", "cases": [{"args": [], "expected": 0}] * 2}
+    router = ScriptedRouter([example_proposal(bad, FIX), reply(PROPOSAL)])
+    async with session(project, router) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "end_turn" and regression.active(s)
+        assert "Invalid examples" in router.seen[1][-1]["content"]
+        assert len(router.seen) == 2
+
+
+@pytest.mark.asyncio
+async def test_node_examples_validate_before_and_after_and_persist(project):
+    import shutil
+    offline(project)
+    if not shutil.which("node"):
+        pytest.skip("node unavailable")
+    _, ws = project
+    ws.write_text("ids.js", "module.exports = (rows) => rows;\n")
+    ws.write_text("ids.test.js", """const ids = require('./ids');
+require('node:test')('empty', () => require('node:assert/strict').deepEqual(ids([]), []));
+""")
+    data = {"rule": "get_record_ids", "cases": [
+        {"args": [[{"id": "';process.exit(1)//"}]], "expected": ["';process.exit(1)//"]},
+        {"args": [[{"id": 1}, {"id": 1}]], "expected": [1, 1]}]}
+    answer = example_proposal(data, "module.exports = (rows) => rows.map(r=>r.id);")
+    router = ScriptedRouter([answer])
+    async with Session(*project, NativeBackend(router), permissions=Permissions("auto"),
+                       config={"harness": {"verify": "node --test"}}) as s:
+        result = await s.prompt("Fix ids.js. Return each object's ID in order.")
+        assert result.stop_reason == "end_turn" and regression.active(s)
+        assert "require('./ids')" in ws.read_text("ids_regression.test.js")
+
+
+@pytest.mark.parametrize("value", ['"wrong"', 'null', '{}', '[]', 'NaN', '1e400'])
+def test_invalid_tables_are_rejected(value):
+    from kaos.harness.example_tests import Entry
+    with pytest.raises(ValueError):
+        Entry("clamp", "clamp", 1).render(value)
+
+
+def test_ambiguous_api_still_uses_model_written_tests():
+    from kaos.harness.example_tests import entry
+    item = focused.Target("clamp.py", "test_clamp.py", ADDED)
+    assert not entry(item, SOURCE + "\ndef second(): pass", EXAMPLE)
+    assert not entry(item, SOURCE, "from elsewhere import clamp")
+    assert not entry(item, "async " + SOURCE, EXAMPLE)

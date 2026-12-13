@@ -13,7 +13,7 @@ import os
 from pathlib import PurePosixPath
 import re
 
-from kaos.harness import regression
+from kaos.harness import example_tests, regression
 from kaos.harness.workspace import WorkspaceError
 
 _REQUEST = re.compile(
@@ -60,18 +60,25 @@ def target(workspace, text):
     return None
 
 
-def _prompt(item, source, example, command):
+def _prompt(item, source, example, command, entry):
+    if entry:
+        first = (f"1. JSON test data. Kaos will generate a test for {entry.name or entry.module}. "
+                 'Format {"rule":"specific_behavior_in_snake_case","cases":'
+                 '[{"args":[...],"expected":...}, ...]}. '
+                 f"Each args list must contain exactly {entry.arity} arguments. "
+                 "Use literal JSON values. No expressions. ")
+    else:
+        first = (f"1. Complete new test file {item.test}. Follow the existing runner and import "
+                 "the SAME entry point as the existing tests. Use ONE table-driven test with "
+                 "KAOS_EXPECT:short_descriptive_snake_case in the assertion message on failure. ")
     return (
         "Propose one focused correction. Kaos will run the project tests in isolated "
         "copies before writing anything. Reply with exactly two fenced code blocks. "
         "If the request requires other changes or actions, reply DEFER.\n"
-        f"1. Complete new test file {item.test}. Follow the existing runner and import "
-        "the SAME entry point as the existing tests. Use ONE table-driven test with "
-        "3 to 5 valid input/output examples and a loop. Include a counterexample to the "
-        "current code and nearby values on both sides of the true boundary after offsets. "
-        "Compute expected values by hand. Use only specified behavior and input types. "
-        "Put KAOS_EXPECT:short_descriptive_snake_case in the assertion message on failure. "
-        "Never change existing tests.\n"
+        + first +
+        "Give 3 to 5 valid input/output examples. Include a counterexample to the current "
+        "code and values on both sides of the boundary after offsets. Compute expected "
+        "values by hand. Use only specified behavior and valid inputs.\n"
         f"2. Complete corrected {item.path}. Preserve the public API and unrelated code. "
         "Use simple logic in the order specified. Avoid floating point rounding errors. "
         "Preserve input types. Avoid extra features. No prose or headings.\n"
@@ -79,13 +86,15 @@ def _prompt(item, source, example, command):
         json.dumps({item.path: source, item.example: example, "verifier": command}, ensure_ascii=False))
 
 
-def _parse(response, source):
+def _parse(response, source, entry):
     if response.tool_calls or response.stop_reason not in ("stop", "end_turn", "completed"):
         return None
     blocks = _BLOCK.findall(response.content or "")
     if len(blocks) != 2:
         return None
     test, code = (block.encode() for block in blocks)
+    if entry and blocks[0].lstrip().startswith("{"):
+        test = entry.render(blocks[0])
     if (not regression._MARK.search(test) or not code.strip() or code == source
             or max(len(test), len(code)) > 12000 or b"\x00" in test + code):
         return None
@@ -147,7 +156,8 @@ async def attempt(backend, text, context, before, command):
         source, example = (regression._read(s.workspace.root, path) for path in (item.path, item.example))
         if not source or not example or len(source) + len(example) > 6000 or b"\x00" in source + example:
             return None, 0
-        prompt = _prompt(item, source.decode(), example.decode(), command)
+        entry = example_tests.entry(item, source.decode(), example.decode())
+        prompt = _prompt(item, source.decode(), example.decode(), command, entry)
     except regression._ERRORS:
         return None, 0
 
@@ -165,7 +175,12 @@ async def attempt(backend, text, context, before, command):
         response = await backend._guard(backend.router.route(
             agent_id=s.agent_id, messages=messages, tools=[], config=backend._config()))
         s._add_usage(response)
-        proposal = _parse(response, source)
+        try:
+            proposal = _parse(response, source, entry)
+        except (ValueError, RecursionError) as error:
+            messages.extend([{"role": "assistant", "content": response.content},
+                             {"role": "user", "content": f"Invalid examples. {error}. Return both blocks."}])
+            continue
         if not proposal:
             return None, calls
         test, code = proposal
