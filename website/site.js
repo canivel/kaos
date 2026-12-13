@@ -39,42 +39,102 @@ if (!motion.matches && 'IntersectionObserver' in window) {
   });
 }
 
+const youtubeIds = {
+  arena: 'KfhjTX3Y_Ws',
+  team: 'sM1pOnIu4K8',
+  agents: 'jOm61-NxBro'
+};
+let stopRecording;
 const recordings = document.querySelectorAll('.recording video');
 for (const video of recordings) {
   const section = video.closest('section');
-  video.addEventListener('play', () => {
-    for (const other of recordings) {
-      if (other !== video) other.pause();
-    }
-  });
+  const figure = video.closest('figure');
+  const cover = figure.querySelector('.video-cover');
+  const source = figure.querySelector('.video-source');
+  const id = youtubeIds[figure.dataset.demo];
   const chapters = [...section.querySelectorAll('.chapters button')];
+  const bar = section.querySelector('.transport');
+  let useYouTube = Boolean(id);
+  let start = 0;
+  let frame;
+
+  function highlight(time) {
+    const current = chapters.filter(b => +b.dataset.time <= time).pop();
+    for (const b of chapters) b.setAttribute('aria-pressed', String(b === current));
+  }
+  function stop() {
+    video.pause();
+    if (frame) {
+      frame.remove();
+      frame = null;
+      cover.hidden = false;
+    }
+  }
+  function select() {
+    if (stopRecording !== stop) stopRecording?.();
+    stopRecording = stop;
+  }
+  function switchSource() {
+    video.hidden = useYouTube;
+    bar.hidden = useYouTube;
+    cover.hidden = !useYouTube;
+    source.hidden = !id;
+    source.textContent = useYouTube ? 'Use the local player' : 'Use YouTube';
+  }
+  function watch(time) {
+    select();
+    start = time;
+    highlight(start);
+    if (!useYouTube) {
+      video.currentTime = start;
+      video.play().catch(() => { /* Native controls remain available. */ });
+      return video;
+    }
+    // The embed stays isolated in its own frame. No third-party script runs on this page.
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.title = video.getAttribute('aria-label');
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      frame.allowFullscreen = true;
+      cover.hidden = true;
+      cover.after(frame);
+    }
+    const url = new URL('https://www.youtube-nocookie.com/embed/' + id);
+    url.search = new URLSearchParams({ autoplay: 1, playsinline: 1, start: Math.floor(start), rel: 0 });
+    frame.src = url;
+    return frame;
+  }
+  switchSource();
+  video.addEventListener('play', select);
+  video.addEventListener('timeupdate', () => {
+    if (!useYouTube) highlight(video.currentTime);
+  });
+  cover.addEventListener('click', () => watch(start).focus({ preventScroll: true }));
+  source.addEventListener('click', () => {
+    if (!useYouTube) start = video.currentTime;
+    stop();
+    useYouTube = !useYouTube;
+    switchSource();
+    watch(start).focus({ preventScroll: true });
+  });
   function selectFormat() {
-    if (!video.currentSrc) return;
-    const portrait = video.currentSrc.endsWith('-mobile.mp4');
-    video.poster = video.currentSrc.replace(/\.mp4$/, '.jpg');
+    const portrait = video.querySelector('source[media]') && matchMedia('(max-width: 640px)').matches;
+    const file = 'assets/' + figure.dataset.demo + (portrait ? '-mobile' : '');
+    video.poster = file + '.jpg';
     video.width = portrait ? 1080 : 1920;
     video.height = portrait ? 1350 : 1080;
-    section.querySelector('a[download]').href = video.currentSrc;
+    section.querySelector('a[download]').href = file + '.mp4';
   }
-  video.addEventListener('loadedmetadata', selectFormat);
   selectFormat();
-  function watch(time) {
-    video.currentTime = time;
-    video.play().catch(() => { /* Native controls remain available. */ });
-  }
   chapters.forEach(button => button.addEventListener('click', () => watch(+button.dataset.time)));
   document.querySelectorAll(`[data-watch][href="#${section.id}"]`).forEach(link => link.addEventListener('click', e => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    video.scrollIntoView({ block: 'center' });
-    video.focus({ preventScroll: true });
-    watch(0);
+    const player = watch(0);
+    player.scrollIntoView({ block: 'center' });
+    player.focus({ preventScroll: true });
   }));
-  video.addEventListener('timeupdate', () => {
-    const active = chapters.filter(b => +b.dataset.time <= video.currentTime).pop();
-    for (const b of chapters) b.setAttribute('aria-pressed', String(b === active));
-  });
-  const bar = section.querySelector('.transport');
   const speed = bar.querySelector('.speed');
   const cc = bar.querySelector('.subtitles');
   const captions = video.querySelector('track').track;
@@ -104,7 +164,6 @@ for (const video of recordings) {
   video.textTracks.addEventListener('change', () => {
     cc.setAttribute('aria-pressed', String([...video.textTracks].some(track => track.mode === 'showing')));
   });
-  bar.hidden = false;
 }
 
 const gateway = document.querySelector('.gateway');

@@ -9,6 +9,7 @@ wall-exceed / non-zero exit) is controlled via argv.
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 
 import pytest
@@ -116,3 +117,15 @@ class TestSearchLoopSurvival:
         assert issubclass(ProposerStalled, Exception)
         assert not issubclass(ProposerStalled, TimeoutError)
         assert not issubclass(TimeoutError, ProposerStalled)
+
+
+@pytest.mark.parametrize("rc", [0, 7])
+def test_stdout_eof_does_not_kill_a_cli_still_exiting(rc):
+    provider = _provider(timeout=10, idle_timeout=5)
+    cmd = [sys.executable, "-c", "import os, time; os.write(1, b'done'); "
+           f"os.close(1); time.sleep(0.15); os._exit({rc})"]
+    if rc:
+        with pytest.raises(RuntimeError, match="rc=7"):
+            _run(provider._run_streaming_once(cmd, b"", os.environ.copy()))
+    else:
+        assert _run(provider._run_streaming_once(cmd, b"", os.environ.copy())) == "done"

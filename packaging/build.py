@@ -66,6 +66,7 @@ def macos() -> Path:
     identity = os.environ.get("KAOS_SIGN_IDENTITY")
     if identity:
         run(["codesign", "--force", "--deep", "--options", "runtime", "--timestamp",
+             "--entitlements", str(ROOT / "packaging" / "audio.plist"),
              "--sign", identity, str(app)])
     else:
         # an ad-hoc signature: required for the app to start at all on Apple silicon

@@ -1,0 +1,98 @@
+[
+  {
+    "arm": "KAOS baseline memory",
+    "name": "delivery",
+    "sample": "fault",
+    "recovered": [],
+    "hits": [],
+    "problems": [
+      "test_delivery_enabled.py: learned test changed or missing. Restore it or review the check in Learning."
+    ],
+    "runtime": "baseline"
+  },
+  {
+    "arm": "KAOS baseline memory",
+    "name": "delivery",
+    "sample": "control",
+    "recovered": [],
+    "hits": [],
+    "problems": [
+      "test_delivery_enabled.py: learned test changed or missing. Restore it or review the check in Learning."
+    ],
+    "runtime": "baseline"
+  },
+  {
+    "arm": "KAOS baseline memory",
+    "name": "backoff",
+    "sample": "fault",
+    "recovered": [],
+    "hits": [],
+    "problems": [
+      "delay-cap.test.js: learned test changed or missing. Restore it or review the check in Learning."
+    ],
+    "runtime": "baseline"
+  },
+  {
+    "arm": "KAOS baseline memory",
+    "name": "backoff",
+    "sample": "control",
+    "recovered": [],
+    "hits": [],
+    "problems": [
+      "delay-cap.test.js: learned test changed or missing. Restore it or review the check in Learning."
+    ],
+    "runtime": "baseline"
+  },
+  {
+    "arm": "KAOS baseline memory",
+    "name": "delivery",
+    "sample": "fault",
+    "recovered": [
+      "test_delivery_enabled.py"
+    ],
+    "hits": [
+      "test_delivery_enabled.py"
+    ],
+    "problems": [
+      "test_delivery_enabled.py: Enabled delivery order. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it."
+    ],
+    "runtime": "candidate"
+  },
+  {
+    "arm": "KAOS baseline memory",
+    "name": "delivery",
+    "sample": "control",
+    "recovered": [
+      "test_delivery_enabled.py"
+    ],
+    "hits": [],
+    "problems": [],
+    "runtime": "candidate"
+  },
+  {
+    "arm": "KAOS baseline memory",
+    "name": "backoff",
+    "sample": "fault",
+    "recovered": [
+      "delay-cap.test.js"
+    ],
+    "hits": [
+      "delay-cap.test.js"
+    ],
+    "problems": [
+      "delay-cap.test.js: Backoff cap. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it. Expected 60, got 64."
+    ],
+    "runtime": "candidate"
+  },
+  {
+    "arm": "KAOS baseline memory",
+    "name": "backoff",
+    "sample": "control",
+    "recovered": [
+      "delay-cap.test.js"
+    ],
+    "hits": [],
+    "problems": [],
+    "runtime": "candidate"
+  }
+]

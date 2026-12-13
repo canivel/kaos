@@ -60,3 +60,7 @@ person opens it once with right-click → Open) and Windows SmartScreen warns.
   re-entry) and opens the desktop app from a bare environment.
 - Linux arm64: built in a container (see the changelog entry for the check).
 - Windows and macOS Intel: built only by the workflow, which has not run yet.
+
+## Offline dictation
+
+Before building, run `python packaging/prepare_voice.py` with Git, CMake and a C++ compiler available. The release workflow does this on each platform. The script builds a pinned revision of whisper.cpp and stages the CPU executable and MIT license in `build/voice`. PyInstaller collects them with the app. The local model is a separate, opt-in download on first use. A development build without that preparation can use a separately installed whisper-cli.

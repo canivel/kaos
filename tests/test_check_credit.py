@@ -186,3 +186,36 @@ async def test_skipped_comparison_does_not_spend_budget_or_change_rank(project, 
         assert (await s.prompt("Integrate a new camera.")).stop_reason == "end_turn"
         assert len(editor.prompts) == 2
         assert s.bank.get(eid)["credit_n"] == autopilot._credit_runs_today(db) == 0
+
+
+@pytest.mark.asyncio
+async def test_retire_obsolete_recovered_check_after_three_independent_losses(project):
+    """A new contract on an older branch must be able to overrule a stale snapshot."""
+    from tests.test_regression_checks import BAD, FIX, GOOD, TEST, configured
+    db, ws = project
+    ws.write_text("report.json", BAD)
+    async with configured(project, FIX) as first:
+        await first.prompt("Fix the report.")
+        _, entry = regression.active(first)[0]
+    (ws.root / "test_report.py").unlink()
+    ws.write_text("test_contract.py", TEST.replace("5, 'KAOS_EXPECT:only_visible_rows'", "14"))
+    for count in range(1, 4):
+        async with configured(project, {"report.json": BAD}, {"report.json": GOOD}) as s:
+            s.config["harness"]["auto"] = {"credit_per_day": 3}
+            assert (await s.prompt("Rebuild the report.")).stop_reason == "check_failed"
+            row = checks.timeline(db, ws.scope)[0]
+            assert row["worse"] == count
+            assert row["recent"][0]["impact"] == -1
+        if count < 3:
+            assert not autopilot.cycle(db, ws.scope)["retired"]
+    autopilot.cycle(db, ws.scope)
+    assert checks.timeline(db, ws.scope)[0]["retired"]
+    async with configured(project, {"report.json": BAD}) as s:
+        assert (await s.prompt("Rebuild the report.")).stop_reason == "end_turn"
+        assert len(s.backend.prompts) == 1 and not regression.active(s)
+        assert s.verify(COMMAND)
+        assert s.bank.set_status(ws.scope, entry["entry_id"], "active").accepted
+        report = checks.scan(s, ["report.json"])
+        await regression.replay(s, ["report.json"], report)
+        assert report["recovered"] == ["test_report.py"] and report["hits"]
+        assert not (ws.root / "test_report.py").exists()

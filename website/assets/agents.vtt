@@ -1,0 +1,73 @@
+WEBVTT
+
+00:00:00.360 --> 00:00:03.877
+An incident dashboard just exposed a customer email.
+
+00:00:03.877 --> 00:00:09.072
+We need to fix that, and finish two other features before the next shift.
+
+00:00:10.360 --> 00:00:14.486
+I'll ask KAOS to calculate latency, group open alerts,
+
+00:00:14.486 --> 00:00:18.061
+and remove email addresses from the screen.
+
+00:00:19.360 --> 00:00:21.153
+Under parallel agents,
+
+00:00:21.153 --> 00:00:25.790
+I'll choose two copies of GPT, and one Claude Sonnet.
+
+00:00:27.360 --> 00:00:31.185
+The first model reads the project and splits up the work.
+
+00:00:31.185 --> 00:00:34.502
+Each worker gets a separate copy of the code.
+
+00:00:36.360 --> 00:00:40.658
+Watch the two GPT workers. One calculates latency,
+
+00:00:40.658 --> 00:00:44.252
+while the other removes email addresses.
+
+00:00:45.360 --> 00:00:49.072
+At the same time, Claude groups the alerts by service.
+
+00:00:49.072 --> 00:00:52.189
+All three are working on different files.
+
+00:00:53.360 --> 00:00:58.250
+In Simple view, I can follow the work without reading every tool call.
+
+00:00:58.250 --> 00:01:01.217
+Advanced shows the commands behind it.
+
+00:01:02.360 --> 00:01:07.147
+Claude finishes first. Its copy still has two unfinished functions,
+
+00:01:07.147 --> 00:01:10.172
+so the full test can't pass there yet.
+
+00:01:11.360 --> 00:01:13.296
+When the other two finish,
+
+00:01:13.296 --> 00:01:18.162
+KAOS applies all three changes and runs the project test again.
+
+00:01:19.360 --> 00:01:20.778
+Now the test passes.
+
+00:01:20.778 --> 00:01:24.165
+Let's see what a customer would actually see.
+
+00:01:25.360 --> 00:01:28.685
+The email is gone, the open alerts are grouped,
+
+00:01:28.685 --> 00:01:32.638
+and the dashboard shows the ninety fifth percentile.
+
+00:01:34.360 --> 00:01:40.592
+Three workers used two models. The combined code also passed twelve additional checks,
+
+00:01:40.592 --> 00:01:45.384
+including invalid samples and email addresses with plus signs.

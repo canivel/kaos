@@ -5,13 +5,6 @@
   const canvas = scene.querySelector('canvas');
   const toggle = scene.querySelector('button');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const preview = document.querySelector('.desk-shot video');
-  // Keep the animation and the silent desktop preview on one pause control.
-  function syncPreview() {
-    const play = !paused && visible && !document.hidden;
-    if (play) preview.play().catch(() => {});
-    else preview.pause();
-  }
   let visible = false, paused = motion.matches;
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
   if (!gl) return;
@@ -150,7 +143,6 @@
   }
   function playback(stop) {
     paused = stop;
-    syncPreview();
     toggle.setAttribute('aria-label', paused ? 'Play animation' : 'Pause animation');
     scene.classList.toggle('paused', paused);
     resume();
@@ -174,10 +166,9 @@
   canvas.addEventListener('lostpointercapture', () => { pointer = null; });
   toggle.addEventListener('click', () => playback(!paused));
   motion.addEventListener('change', () => playback(motion.matches));
-  document.addEventListener('visibilitychange', () => { syncPreview(); resume(); });
+  document.addEventListener('visibilitychange', () => { resume(); });
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
-    syncPreview();
     resume();
   }).observe(canvas);
   new ResizeObserver(resize).observe(canvas);

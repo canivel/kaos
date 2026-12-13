@@ -381,7 +381,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
     <div id="composer" class="hidden"><div class="col"><div id="slashmenu" class="hidden"></div><div class="box"><button class="plus" id="plus" title="Add a file, a folder, connectors, your team…" aria-label="Add">+</button><textarea id="input" rows="1" placeholder="Message the agent…"></textarea><button class="send" id="sendbtn" title="Send" aria-label="Send">↑</button></div></div></div>
   </main>
   <aside id="panel">
-    <div class="tabs"><button data-tab="changes" class="on">Changes</button><button data-tab="learning">Learning</button><button data-tab="connectors">Connectors</button><button data-tab="team">Team</button><button id="hide-panel" aria-label="Close panel">×</button></div>
+    <div class="tabs"><button data-tab="agents">Agents</button><button data-tab="changes" class="on">Changes</button><button data-tab="learning">Learning</button><button data-tab="connectors">Connectors</button><button data-tab="team">Team</button><button id="hide-panel" aria-label="Close panel">×</button></div>
     <div class="pane" id="pane"></div>
   </aside>
   <footer id="bar"></footer>
@@ -690,6 +690,7 @@ function wizard(step, draft, isSettings) {
 
 // ── conversation view ────────────────────────────────────────────
 function show(view) {
+  voice.cancel(); routes.reset();
   for (const id of ['home', 'log', 'composer', 'head']) $(id).classList.toggle('hidden', (id === 'home') !== (view === 'home'));
   if (view === 'home') $('app').classList.add('nopanel');
 }
@@ -704,7 +705,7 @@ function setInfo(info) {
   $('h-sub').textContent = (info.cwd || '').replace(S.home, '~');
   $('h-mode').value = info.mode || 'ask';
   setBusy(!!info.busy);
-  $('input').placeholder = info.live ? 'Message the agent…  / for commands · @file to attach' : 'This conversation is finished. Send a message to continue it.';
+  $('input').placeholder = info.live ? (S.prefs.simple ? 'Message the agent…' : 'Message the agent…  / for commands · @file to attach') : 'This conversation is finished. Send a message to continue it.';
   renderBar();
 }
 function setBusy(b) {
@@ -737,7 +738,8 @@ function diffLine(line) {
 function handle(ev) {
   const d = ev.data || {};
   switch (ev.type) {
-    case 'user': closeChoice(); add(userMsg(d.text)); cur.text = null; break;
+    case 'agent_status': routes.receive(d); break;
+    case 'user': closeChoice(); add(userMsg(routes.message(d.text))); cur.text = null; break;
     case 'history':
       if (d.role === 'user') add(userMsg(d.text));
       else if (d.text) add(el('div', { class: 'msg' }, md(d.text)));
@@ -777,6 +779,7 @@ function handle(ev) {
       row.append(el('button', { class: 'btn primary', text: 'Allow', onclick: () => answer('allow') }),
         el('button', { class: 'btn', text: d.remember?.endsWith(':*') ? 'Always allow ' + (d.kind === 'edit' ? 'edits' : d.kind) + ' here' : d.remember ? 'Always allow ' + d.remember.split(':').slice(1).join(':') + ' here' : 'Always allow ' + d.kind, title: d.remember ? 'Saved for this project as the rule ' + d.remember + '. See /permissions.' : '', onclick: () => answer('always') }),
         el('button', { class: 'btn', text: 'Deny', onclick: () => answer('deny') }));
+      if (d.kind === 'parallel run') { row.children[1].remove(); setBusy(true); }
       cur.asks.set(d.id, add(el('div', { class: 'cardx ask' }, el('h4', { text: 'Permission · ' + (d.kind === 'execute' ? 'run a command' : d.kind) }), d.preview && toolSummary(d.title) !== d.title && /^(edit_file|write_file) /.test(d.title)
         ? el('details', { class: 'cmd' }, el('summary', { text: toolSummary(d.title) }), el('div', { text: d.title }))
         : el('div', { class: 'cmd', text: d.title }), d.preview ? el('div', { class: 'diff preview' }, d.preview.split('\n').map(diffLine)) : null, row)));
@@ -821,7 +824,8 @@ function handle(ev) {
         const bad = d.problems.length;
         add(el('div', { class: 'cardx check-result ' + (bad ? 'fail' : 'pass') },
           el('h4', { text: bad ? 'Project check failed' : d.checked ? (d.retried ? 'Fix passed the project checks' : 'Project checks passed') : 'No matching changes' }),
-          ...(d.regressions || []).map(test => el('div', { class: 'check-path', text: 'Regression test · ' + test })),
+          ...(d.regressions || []).map(test => el('div', { class: 'check-path', text:
+            (d.recovered || []).includes(test) ? 'Replayed from a verified local snapshot · ' + test : 'Regression test · ' + test })),
           ...d.problems.slice(0, 8).map(text => el('div', { class: 'check-path', text })),
           d.impact != null ? el('div', { class: 'check-path', text: d.impact > 0 ? 'Independent tests failed before repair and passed afterward.' :
             d.impact < 0 ? 'Independent tests regressed after repair.' : 'Independent tests passed on both edits.' }) : null,
@@ -856,9 +860,9 @@ function handle(ev) {
       break; }
     case 'choice': drawChoice(d); break;
     case 'info_note': add(el('div', { class: 'note', text: d.text || '' })); break;
-    case 'queued': add(el('div', { class: 'note', text: 'waiting for the agent to finish, then sent: ' + d.text })); break;
+    case 'queued': add(el('div', { class: 'note waiting', text: 'Queued · ' + routes.message(d.text) })); break;
     case 'error': add(el('div', { class: 'note err', text: d.message })); break;
-    case 'note': add(el('div', { class: 'note pre' + (d.style ? ' ' + (d.style === 'diff' ? '' : d.style) : ''), text: d.text })); break;
+    case 'note': add(el('div', { class: 'note pre' + (/^\d+ of \d+ unit\(s\) landed/.test(d.text) ? ' run-summary' : '') + (d.style ? ' ' + (d.style === 'diff' ? '' : d.style) : ''), text: d.text })); break;
     case 'idle': case 'closed':
       if (cur.replay) break;
       if (ev.type === 'closed') cur.es?.close();
@@ -869,6 +873,7 @@ function handle(ev) {
 
 async function openConv(id) {
   if (cur && cur.es) cur.es.close();
+  voice.cancel();
   const snap = await api('conversations/' + id);
   cur = { id, tools: new Map(), asks: new Map(), text: null, busy: false, info: snap.info };
   show('conv'); $('stream').replaceChildren();
@@ -889,8 +894,10 @@ async function startConv(text) {
   const cwd = $('cwd').value.trim();
   if (!cwd) { $('home-err').textContent = 'choose the project folder first'; return; }
   if (!text.trim()) { $('home-err').textContent = 'describe the task first'; return; }
+  if (voice.busy()) return;
+  text = routes.prepare(text);
   $('go').disabled = true;
-  try { const info = await api('conversations', { cwd, text }); $('first').value = ''; await openConv(info.id); }
+  try { const info = await api('conversations', { cwd, text }); $('first').value = ''; grow($('first')); await openConv(info.id); }
   catch (e) { $('home-err').textContent = e.message; }
   finally { $('go').disabled = false; }
 }
@@ -1027,7 +1034,9 @@ async function send() {
   // Sending never stops the agent: a quick command runs beside the turn and
   // anything else waits for it (the server decides). Stop is the button with
   // nothing typed, or Escape.
-  const text = $('input').value.trim(); if (!text) return;
+  if (voice.busy()) return;
+  const draft = $('input').value.trim(); if (!draft) return;
+  const text = routes.prepare(draft);
   closeChoice();
   $('input').value = ''; grow($('input'));
   try {
@@ -1038,7 +1047,8 @@ async function send() {
       catch (e) { wait.remove(); setBusy(false); throw e; }
     }
     else await api('conversations/' + cur.id + '/prompt', { text });
-  } catch (e) { add(el('div', { class: 'note err', text: e.message })); }
+    routes.reset();
+  } catch (e) { $('input').value = draft; add(el('div', { class: 'note err', text: e.message })); }
 }
 function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(220, t.scrollHeight) + 'px'; }
 
@@ -1426,6 +1436,7 @@ async function renderPane() {
   try { await drawPane(); } catch (e) { $('pane').replaceChildren(el('div', { class: 'note err', text: 'Could not show this panel: ' + e.message })); }
 }
 async function drawPane() {
+  if (tab === 'agents') return routes.draw();
   $('panel').classList.toggle('solo', !cur);
   if (!cur) {   // from the home screen: connectors only, for the folder typed there
     if (tab === 'connectors') await drawConnectors($('pane'), $('cwd').value.trim(), [], () => !cur && tab === 'connectors');
@@ -1582,6 +1593,7 @@ $('settings').onclick = () => wizard(0, null, true);
 $('connbtn').onclick = openConnectors;
 $('teambtn').onclick = openTeam;
 $('go').onclick = () => startConv($('first').value);
+$('first').addEventListener('input', () => grow($('first')));
 $('first').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); startConv($('first').value); } });
 $('plus').onclick = (e) => openPlus(e.currentTarget, false);
 $('plus-home').onclick = (e) => openPlus(e.currentTarget, true);
@@ -1614,12 +1626,17 @@ for (const b of document.querySelectorAll('.tabs button[data-tab]')) b.onclick =
 SUGGESTIONS.forEach(([title, desc, prompt], i) => $('suggs').append(el('button', { class: 'sugg', onclick: () => { $('first').value = prompt; $('first').focus(); } }, el('span', { class: 'n', text: '0' + (i + 1) }), el('b', { text: title }), el('small', { text: desc }))));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur && cur.busy) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); });
 
+</script>
+<script src="/static/routes.js"></script>
+<script src="/static/voice.js"></script>
+<script>
 (async () => {
   try { await refresh(); } catch (e) { document.body.replaceChildren(el('p', { style: 'padding:40px', text: 'KAOS could not start: ' + e.message })); return; }
+  routes.init(); voice.init();
   drawSetup();
   show('home');
   const link = new URLSearchParams(location.hash.slice(1));     // #c=<conversation>&tab=learning
-  if (['learning', 'connectors', 'team'].includes(link.get('tab'))) { tab = link.get('tab'); for (const x of document.querySelectorAll('.tabs button[data-tab]')) x.classList.toggle('on', x.dataset.tab === tab); }
+  if (!S.prefs.simple && ['agents', 'learning', 'connectors', 'team'].includes(link.get('tab'))) { tab = link.get('tab'); for (const x of document.querySelectorAll('.tabs button[data-tab]')) x.classList.toggle('on', x.dataset.tab === tab); }
   if (!S.prefs.onboarded) wizard(Number(link.get('step')) || 0);
   else if (link.get('c')) openConv(link.get('c')).catch(() => {});
   else if (link.get('tab') === 'team') openTeam();

@@ -68,6 +68,32 @@ Open the [JavaScript weekly digest](../examples/digest/README.md). In **Changes*
 
 Choose **Check session changes** to run active checks again. Regression tests require a sandbox and a project test command. Exact text checks work on any supported text file. [See the examples and limits](project-checks.md).
 
+## Run several models on one task
+
+[Watch the dashboard walkthrough with GPT and Claude](https://youtu.be/jOm61-NxBro) · [Try the sample project](../benchmarks/parallel_agents/README.md)
+
+Select **Parallel agents** below the message box. Choose two to six workers from the KAOS models available on this computer. You can choose a model more than once. The selection applies to the next message.
+
+For example, open a project with separate modules for latency, alerts and email redaction. Choose GPT, Claude and GPT again. Ask for the changes in the order you want to assign them.
+
+> Finish the incident dashboard. Calculate p95 latency, group open alerts by service and remove customer email addresses before display. Give each module to a different worker. Run the project tests.
+
+![Two GPT workers and one Claude worker editing separate modules in KAOS](assets/parallel-agents.png)
+
+The first model plans the work and takes the first assignment. If the plan is unusable, KAOS asks a different selected model to plan when available. A task that cannot be separated safely can run with one worker. Each worker consumes provider quota.
+
+**Ask** requests approval for the entire parallel run, including commands and automatic repairs. **Auto** starts immediately. **Read only** and **Plan** prevent a parallel edit. Workers have separate project copies. KAOS rejects a patch that touches files outside its assignment when the plan lists specific files.
+
+The **Agents** tab shows the model, file assignment and status for each worker. Expand a report to see what happened in that copy. A test can fail there while another worker is still implementing a dependency. Check the combined result after KAOS applies the changes. If a test command is configured and fails, the lead gets one repair attempt. Without a saved test command the run shows **Changes untested**. Open **Advanced → Changes**, enter a command and click **Run tests** to save and run it. Use <code>/undo</code> to roll back a completed run.
+
+**Simple** keeps chat, agents, approvals, warnings and Stop visible. **Advanced** restores tool activity, history, diffs, settings and the other panels. Switch at any point without restarting the task. KAOS remembers the view.
+
+## Dictate a message
+
+Click the microphone in either message box, or focus the box and press **Ctrl Shift M** (**⌘ Shift M** on macOS). In builds with local dictation, the first click offers to download the multilingual Whisper Tiny model from Hugging Face, about 78 MB. KAOS verifies the download and stores it under the KAOS home directory. Click again to record up to one minute. Click to stop or press Escape to discard the recording. Edit the transcript before sending.
+
+Local dictation processes audio on this computer and removes the temporary recording. Sending the resulting text shares it with your selected coding models. If you run from source, install <code>whisper-cli</code> on your PATH or set <code>KAOS_WHISPER_CLI</code>. You can set <code>KAOS_WHISPER_MODEL</code> to an existing compatible model file. Where local speech is unavailable, supported browsers can use their own speech service after confirmation. That option may send audio to the browser provider.
+
 ## A conversation
 
 - **Home** lets you choose a folder, adjust agent, permission and learning settings, and edit a quick task before sending it.

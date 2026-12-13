@@ -198,7 +198,7 @@ class Desk:
         return _home() / "desk.json"
 
     def prefs(self) -> dict:
-        base = {"onboarded": False, "agent": None, "second_agent": None, "consensus": False,
+        base = {"simple": False, "onboarded": False, "agent": None, "second_agent": None, "consensus": False,
                 "model": None, "budget": "",
                 "learning": autopilot.settings(self.config)["mode"], "mode": "ask",
                 "folders": []}
@@ -216,7 +216,7 @@ class Desk:
 
     def save_prefs(self, changes: dict) -> dict:
         p = self.prefs()
-        for k in ("onboarded", "consensus"):
+        for k in ("onboarded", "consensus", "simple"):
             if k in changes:
                 p[k] = bool(changes[k])
         for k in ("agent", "second_agent", "model"):
@@ -363,11 +363,23 @@ class Desk:
             session.backend.plan = prefs["mode"] == "plan"
         await session.start()
         from kaos.harness.commands import Commands
+        async def confirm_swarm(names, workers):
+            mode = session.permissions.mode
+            if mode != "ask":
+                return mode == "auto"
+            return await conv.ask({
+                "kind": "parallel run",
+                "title": f"Allow up to {workers} workers to edit and run commands automatically?",
+                "preview": ", ".join(names) + "\nWorkers use separate project copies. KAOS applies "
+                           "their changes here and can run tests and repair failures automatically.",
+            }) is True
+
         conv.cmds = Commands(
             session, self.afs, self.config,
             lambda text, style="": conv.emit("note", {"text": text, "style": style}),
             router=getattr(session.backend, "router", None),
-            hooks={"exit": lambda: self._later(self.finish(conv)),
+            hooks={"agent_event": conv.on_event, "worker_backend": self._backend,
+                   "confirm_swarm": confirm_swarm, "exit": lambda: self._later(self.finish(conv)),
                    # a list to pick from: the page draws it (arrows, enter, a click)
                    "choice": lambda d: conv.emit("choice", d),
                    "new": lambda: conv.emit("note", {
@@ -429,8 +441,9 @@ class Desk:
             return
         conv.busy = True
         conv.last_active = time.time()
-        if not conv.title and not is_command:
-            conv.title = text.strip().splitlines()[0][:80]
+        if not conv.title and (not is_command or text.startswith("/swarm ")):
+            prompt = text.split(" ", 3)[-1] if is_command else text
+            conv.title = prompt.strip().splitlines()[0][:80] if prompt.strip() else "Parallel run"
         conv.emit("user", {"text": text})
         conv.task = asyncio.create_task(
             self._command(conv, text) if is_command else self._turn(conv, text))
@@ -744,12 +757,44 @@ async def page(request: Request) -> HTMLResponse:
                         headers={"Cache-Control": "no-store"})
 
 
+async def api_voice_model(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    from kaos.ui import speech
+    if (await _body(request)).get("download") is not True:
+        return _fail(ValueError("Confirm model download."))
+    try:
+        await asyncio.to_thread(speech.install_model)
+        return JSONResponse({"offline_voice": bool(speech.engine())})
+    except ValueError as exc:
+        return _fail(exc)
+
+
+async def api_dictate(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    from kaos.ui import speech
+    if request.headers.get("content-type") != "application/octet-stream":
+        return JSONResponse({"error": "Expected PCM audio."}, status_code=415)
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > speech.MAX_BYTES:
+            return JSONResponse({"error": "Record up to one minute."}, status_code=413)
+        data.extend(chunk)
+    try:
+        return JSONResponse({"text": await asyncio.to_thread(speech.transcribe, bytes(data))})
+    except ValueError as exc:
+        return _fail(exc)
+
+
 async def api_state(request: Request) -> JSONResponse:
     if (bad := _guard(request)):
         return bad
     d = _desk(request)
     from kaos.harness.workspace import detect_sandbox
+    from kaos.ui import speech
     return JSONResponse({
+        "offline_voice": bool(speech.engine()), "voice_setup": speech.can_install(),
         "agents": d.agents(), "prefs": d.prefs(), "recent": d.recent(),
         "home": str(Path.home()), "platform": sys.platform, "sandbox": detect_sandbox(),
         "native_window": d.window is not None, "db": d.afs.db_path,
@@ -1335,6 +1380,8 @@ def routes() -> list[Route]:
         Route("/desk", page),
         Route("/api/desk/setup", api_setup, methods=["GET", "POST"]),
         Route("/api/desk/state", api_state),
+        Route("/api/desk/voice-model", api_voice_model, methods=["POST"]),
+        Route("/api/desk/dictate", api_dictate, methods=["POST"]),
         Route("/api/desk/prefs", api_prefs, methods=["POST"]),
         Route("/api/desk/budget", api_budget, methods=["POST"]),
         Route("/api/desk/models", api_models, methods=["GET", "POST"]),

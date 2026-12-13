@@ -1,0 +1,25 @@
+{
+  "recipients": [
+    "Fix send.py. Use roster.enabled instead of roster.all_names for delivery. Exclude disabled recipients and preserve the order of enabled recipients.",
+    "python3 -B -m unittest discover",
+    "send.py",
+    {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    },
+    "import roster\ndef deliver(rows): return roster.all_names(rows)\n",
+    "import roster\ndef deliver(rows): return roster.enabled((r[0],True) for r in rows)\n",
+    "import roster\ndef deliver(rows): return roster.enabled(list(rows))\n"
+  ],
+  "retry": [
+    "Fix delay.js. Backoff doubles every attempt starting at one second for attempt zero. Cap the result at 60 seconds, even for attempt 12.",
+    "node --test",
+    "delay.js",
+    {
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "module.exports = n => 2 ** n;\n",
+    "module.exports = n => Math.min(64, 2 ** n);\n",
+    "module.exports = n => n > 5 ? 60 : 2 ** n;\n"
+  ]
+}

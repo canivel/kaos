@@ -697,3 +697,98 @@ def test_team_check_shows_author_and_waits_for_desktop_approval(client, desk, re
         assert client.post("/api/desk/learning/entry",
                            json={"entry_id": eid, "status": status}).is_success
         assert client.get("/api/desk/team", params=q).json()["entries"][0]["status"] == status
+
+
+def test_simple_mode_and_offline_voice(client, desk, monkeypatch):
+    from kaos.ui import speech
+    assert client.post("/api/desk/prefs", json={"simple": True}).json()["simple"]
+    assert desk.prefs()["simple"]
+    path = "/api/desk/dictate"
+    headers = {"Content-Type": "application/octet-stream"}
+    assert client.post(path, headers={"X-Kaos-Token": "wrong"}).status_code == 403
+    assert client.post(path, json={}).status_code == 415
+    assert client.post(path, headers=headers, content=b"x"*(speech.MAX_BYTES+1)).status_code == 413
+    monkeypatch.setattr(speech, "engine", lambda: ("unused", Path("unused")))
+    assert client.post(path, headers=headers, content=b"x").status_code == 400
+    monkeypatch.setattr(speech, "transcribe", lambda pcm: "hello" if pcm == b"pcm" else "")
+    assert client.post(path, headers=headers, content=b"pcm").json() == {"text": "hello"}
+    assert not desk.conversations
+
+
+@pytest.mark.parametrize("mode", ["readonly", "plan", "ask"])
+def test_desk_swarm_never_bypasses_edit_consent(client, desk, repo, mode):
+    desk.save_prefs({"mode": mode, "learning": "off"})
+    cid = client.post("/api/desk/conversations",
+                      json={"cwd": str(repo), "agent": "fake",
+                            "text": "/swarm 2 native:a,native:b update files"}).json()["id"]
+    if mode == "ask":
+        snap = wait(client, cid, lambda s: any(e["type"] == "ask" for e in s["events"]))
+        ask = next(e["data"] for e in snap["events"] if e["type"] == "ask")
+        assert ask["kind"] == "parallel run"
+        client.post(f"/api/desk/conversations/{cid}/permission", json={"id":ask["id"], "decision":"deny"})
+    snap = wait(client, cid, lambda s: not s["info"]["busy"])
+    assert not any(e["type"] == "agent_status" for e in snap["events"])
+    assert any("declined" in e["data"].get("text", "") for e in snap["events"])
+    assert (repo / "a.txt").read_text() == "one\n"
+
+
+def test_voice_download_requires_consent_and_verified_contents(client, monkeypatch):
+    import hashlib
+    import httpx
+    from kaos.ui import speech
+    from contextlib import contextmanager
+
+    monkeypatch.delenv("KAOS_WHISPER_MODEL", raising=False)
+    monkeypatch.setattr(speech, "_cli", lambda: "whisper-cli")
+    payload = b"test model"
+
+    @contextmanager
+    def download(method, url, **kwargs):
+        assert method == "GET" and url == speech.MODEL_URL
+        yield httpx.Response(200, content=payload, request=httpx.Request(method, url))
+
+    monkeypatch.setattr(httpx, "stream", download)
+    url = "/api/desk/voice-model"
+    assert client.post(url, headers={"X-Kaos-Token": "wrong"}, json={"download": True}).status_code == 403
+    assert client.post(url, json={}).status_code == 400
+    assert client.post(url, json={"download": True}).status_code == 400
+    assert speech.can_install() and not speech.engine()
+    monkeypatch.setattr(speech, "MODEL_SHA256", hashlib.sha256(payload).hexdigest())
+    assert client.post(url, json={"download": True}).json() == {"offline_voice": True}
+    assert speech.engine()[1].read_bytes() == payload
+
+
+def test_three_workers_through_desktop_with_consent(client, desk, repo):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    names = ["native:a", "native:b", "native:a"]
+    units = [{"name": f"part {i}", "brief": "add a file", "files": [f"{i}.txt"]} for i in range(3)]
+    queue = [[], [reply(json.dumps({"units": units}))]]
+    for i in range(3):
+        queue.append([reply(calls=[("write_file", {"path": f"{i}.txt", "content": "ok"})]), reply("done")])
+    used = []
+
+    def backend(name):
+        used.append(name)
+        return NativeBackend(ScriptedRouter(queue.pop(0)))
+
+    desk.backend_factory = backend
+    desk.save_prefs({"mode": "ask", "learning": "off"})
+    cid = client.post("/api/desk/conversations", json={
+        "cwd": str(repo), "agent": "native:a",
+        "text": "/swarm 3 " + ",".join(names) + " Write three files"}).json()["id"]
+    snap = wait(client, cid, lambda s: any(e["type"] == "ask" for e in s["events"]))
+    ask = next(e["data"] for e in snap["events"] if e["type"] == "ask")
+    assert used == ["native:a"]
+    client.post(f"/api/desk/conversations/{cid}/permission", json={"id": ask["id"], "decision": "allow"})
+    snap = wait(client, cid, idle)
+    states = [e["data"] for e in snap["events"] if e["type"] == "agent_status"]
+    assert [s["agent"] for s in states if s.get("phase") == "running"] == names
+    assert used == ["native:a", "native:a", *names]
+    assert states[-1]["phase"] == "finished"
+    assert snap["info"]["turns"] == 1
+    assert desk.recent()[0]["title"] == "Write three files"
+    assert all((repo / f"{i}.txt").read_text() == "ok" for i in range(3))
+    assert desk.conversations[cid].session.undo()
+    assert not any((repo / f"{i}.txt").exists() for i in range(3))

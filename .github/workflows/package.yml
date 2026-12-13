@@ -43,6 +43,8 @@ jobs:
       - name: Inno Setup (Windows)
         if: runner.os == 'Windows'
         run: choco install innosetup --no-progress -y
+      - name: Prepare offline dictation
+        run: python packaging/prepare_voice.py
       - name: Build
         shell: bash
         env:
