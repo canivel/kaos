@@ -635,3 +635,30 @@ async def test_the_free_profile_waits_as_long_as_the_model_asks(tmp_path, monkey
     assert "still running after 1s; it was not stopped" in out and "job-0003.log" in out
     assert "Do other work" not in out and out.rstrip().endswith("used]")
     await free.bash("pkill -f 'sleep 5' || true")
+
+
+async def test_external_timeout_drains_the_turn_before_verification(tmp_path):
+    """Harbor can stop an agent before the task's own deadline."""
+    started = asyncio.Event()
+    stopped = asyncio.Event()
+
+    class Blocked(ScriptedRouter):
+        async def route(self, agent_id, messages, tools, config):
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                stopped.set()
+
+    afs = Kaos(str(tmp_path / "trial.db"))
+    try:
+        trial = asyncio.create_task(run_task(
+            afs, Blocked([]), LocalEnv(tmp_path), "inspect", cwd=str(tmp_path),
+            scratch=str(tmp_path), time_budget_sec=900))
+        await asyncio.wait_for(started.wait(), timeout=10)
+        trial.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await trial
+        assert stopped.is_set(), "a model request outlived the agent phase"
+    finally:
+        afs.close()

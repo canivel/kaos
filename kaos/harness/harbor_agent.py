@@ -845,10 +845,17 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
                 return await session.prompt(prompt)
             turn = asyncio.ensure_future(session.prompt(prompt))
             hard = t0 + budget * (1 - RESERVE / 3)
-            done, _ = await asyncio.wait({turn}, timeout=max(0.0, hard - time.time()))
-            if not done:
-                await session.cancel()
-            return await turn
+            try:
+                done, _ = await asyncio.wait({turn}, timeout=max(0.0, hard - time.time()))
+                if not done:
+                    await session.cancel()
+                return await turn
+            except asyncio.CancelledError:
+                # Harbor may expire before the timeout from task.toml. asyncio.wait
+                # leaves the turn running, so drain it before the verifier starts.
+                turn.cancel()
+                await asyncio.gather(turn, return_exceptions=True)
+                raise
 
         first = instruction
         if budget and free:
