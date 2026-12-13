@@ -1,0 +1,9 @@
+{
+  "scope": "Follow-up while shell trials were still running. The first Sonnet Vim trial ran a successful full-data check and repeated it to signal completion.",
+  "tasks": ["log-summary-date-ranges", "cancel-async-tasks", "large-scale-text-editing"],
+  "budgets_seconds": [360, 360, 480],
+  "method": "KAOS sampled profile, memory, review and completion check off. Two attempts per task on Sonnet 5.5 via efficient.kaos.yaml, reuse session on. Same Harbor 0.28.0, environments, checksums, timeout multiplier 0.4 and explicit inner budgets as shell-2026-12-12.json. Use the same fresh Claude Code trials. Trials may overlap.",
+  "change": "Provide a short sample of named input data before the first model call. For reusable programs ask for a small test fixture. Accept standalone DONE only after a successful tool result.",
+  "prediction": "Removing a redundant verification and the initial discovery turn should save time. Working from a sample risks missing a rare input.",
+  "decision": "Count passes first. Compare summed mean agent seconds only at equal task success. Include both rounds and both profiles. Retain and replace once only proven infrastructure failures. No defaults change."
+}

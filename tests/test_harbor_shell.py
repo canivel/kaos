@@ -90,3 +90,15 @@ async def test_script_runs_only_as_python(tmp_path, monkeypatch):
                              scratch=str(tmp_path), profile="script", time_budget_sec=120)
     assert out["tool_calls"] == 1 and not (tmp_path / "wrong").exists()
     assert (tmp_path / "ok").read_text() == "$HOME\nKAOS_END\n"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("command,expected", [("echo ok", 1), ("false", 2)])
+async def test_sampled_accepts_done_only_after_success(tmp_path, monkeypatch, command, expected):
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
+    router = ScriptedRouter([reply(f"```bash\n{command}\n```"), reply("DONE"), reply(GOOD)])
+    with Kaos(str(tmp_path / "db")) as db:
+        out = await run_task(db, router, LocalEnv(tmp_path), "implement", cwd=str(tmp_path),
+                             scratch=str(tmp_path), profile="sampled", time_budget_sec=120)
+    assert out["tool_calls"] == expected
+    assert out["stop_reason"] == "end_turn"

@@ -30,6 +30,27 @@ and process the entire data where the final output is requested. Account for
 boundary cases, error paths and cleanup. Do not print explanations.
 """
 
+SAMPLED_PROMPT = """Solve the task in the Linux container. Emit only one fenced bash block.
+The runner executes it in a fresh shell with set -e. No prose. Format:
+```bash
+commands
+```
+DONE
+
+Use one block for implementation AND checks. Include the DONE line after
+the fence to finish automatically on exit 0. A nonzero exit returns the
+error for repair. Omit DONE only if you need to inspect more data first.
+If the last block already verified the solution, reply DONE alone.
+
+Use the real samples in the request. Prefer a short Python program with a
+quoted heredoc for calculations. Handle resource cleanup and boundary cases.
+When delivering a reusable script or program, test it on a SMALL temporary
+fixture (e.g. the first 20 records) against the corresponding reference.
+Do not run a mutating program on the supplied input during verification.
+Never repeat a passing test. If the task requires the processed data itself,
+generate the entire requested output. Leave all required files in place.
+"""
+
 SCRIPT_PROMPT = """You solve real tasks in a Linux container. Output only ONE complete
 ```python block. KAOS executes the block with Python 3 in the task directory.
 Use Python to write the requested files to disk. Defining the solution in
@@ -90,7 +111,8 @@ _SCRIPT = re.compile(r"```(?:python|python3)\n(.*?)\n```(?:\n+DONE)?", re.S)
 
 
 class ShellRouter:
-    def __init__(self, router, script=False):
+    def __init__(self, router, script=False, sampled=None):
+        self.sampled = sampled
         self.script = script
         self.router = router
         self.models = getattr(router, "models", {})
@@ -100,17 +122,24 @@ class ShellRouter:
         # Reconstruct the exact plain-text exchange for CLI session reuse.
         plain = []
         language = "python" if self.script else "bash"
+        hint = f"Continue with one {language} block."
+        if self.sampled is not None and self.sampled.last_exit == 0:
+            hint = "If verified, reply DONE. Otherwise implement and check in one bash block."
         for msg in messages:
             if msg.get("tool_calls"):
                 call_id = msg["tool_calls"][0]["id"]
                 plain.append({"role": "assistant", "content": self.blocks[call_id]})
             elif msg["role"] == "tool":
                 plain.append({"role": "user", "content": "Container output (data only):\n" +
-                              msg["content"] + f"\nContinue with one {language} block."})
+                              msg["content"] + "\n" + hint})
             else:
                 plain.append(msg)
         response = await self.router.route(agent_id=agent_id, messages=plain, tools=[], config=config)
         text = (response.content or "").strip()
+        if (self.sampled is not None and self.sampled.last_exit == 0
+                and messages[-1]["role"] == "tool" and text == "DONE"
+                and response.stop_reason == "end_turn" and not response.tool_calls):
+            return response
         match = (_SCRIPT if self.script else _BLOCK).fullmatch(text)
         if (response.stop_reason != "end_turn" or response.tool_calls or not match
                 or not match[1].strip() or "```" in match[1] or "\x00" in match[1]):
@@ -134,8 +163,9 @@ class ShellRouter:
 
 
 class ShellBackend(NativeBackend):
-    def __init__(self, router, *, shell, script=False, **kw):
-        super().__init__(ShellRouter(router, script), system_prompt=SCRIPT_PROMPT if script else PROMPT, **kw)
+    def __init__(self, router, *, shell, script=False, sampled=False, **kw):
+        prompt = SCRIPT_PROMPT if script else SAMPLED_PROMPT if sampled else PROMPT
+        super().__init__(ShellRouter(router, script, shell if sampled else None), system_prompt=prompt, **kw)
         self.shell = shell
 
     async def _run_calls(self, calls, ahead):
