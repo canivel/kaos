@@ -347,6 +347,41 @@ def _worse_than_the_rest(conn: sqlite3.Connection, scope: str, entry_id: str) ->
             f"{rest:.0%} of {others}")
 
 
+def check_rank(entry: dict) -> float:
+    """A signed score shrunk toward zero for checks with little evidence."""
+    n = entry["credit_n"]
+    return (entry["credit"] or 0.0) * n / (n + 2)
+
+
+def check_verdicts(bank: MemoryBank, scope: str) -> dict[str, dict]:
+    """The latest distinct-session pairs since each check was enabled.
+
+    Rank checks independently from prompt memory. A check with no hits is
+    not a failing skill. Only a streak of measured reversals can retire it.
+    """
+    histories = {}
+    for target, operation, payload in bank.conn.execute(
+            "SELECT o.target_entry,o.operation,o.payload FROM memory_bank_ops o "
+            "JOIN memory_bank b ON b.entry_id=o.target_entry "
+            "WHERE o.scope=? AND b.kind='check' AND o.accepted=1 "
+            "AND o.operation IN ('EVALUATE','STATUS') ORDER BY o.op_seq", (scope,)):
+        data = json.loads(payload)
+        h = histories.setdefault(target, {"recent": [], "reason": "", "retired": False})
+        if operation == "STATUS":
+            if data["status"] == "active":
+                h.update(recent=[], reason="", retired=False)
+            elif data["status"] == "rejected":
+                h.update(reason=data.get("reason", ""), retired=bool(data.get("automatic_check")))
+            continue
+        delta = int(data["after_pass"]) - int(data["before_pass"])
+        h["recent"] = (h["recent"] + [delta])[-MIN_CREDIT_RUNS:]
+        h["reason"] = ""
+        if h["recent"] == [-1] * MIN_CREDIT_RUNS:
+            h["reason"] = (f"In {MIN_CREDIT_RUNS} consecutive measured sessions, independent tests "
+                           "passed before the repair and failed after it.")
+    return histories
+
+
 def dream_proposals(afs, scope: str, *, apply: bool = False, min_sessions: int = 2,
                     run_cycle: bool = True) -> dict:
     """Run a dream cycle and carry its findings into the bank for review.
@@ -421,4 +456,12 @@ def dream_proposals(afs, scope: str, *, apply: bool = False, min_sessions: int =
             review.append({"entry_id": e["entry_id"], "text": e["text"], "reason": why,
                            "uses": e["uses"], "wins": e["wins"]})
 
+    from kaos.harness.checks import decode
+    verdicts = check_verdicts(bank, scope)
+    for e in bank.entries(scope, kind="check", limit=-1):
+        reason = verdicts.get(e["entry_id"], {}).get("reason")
+        if reason:
+            review.append({"entry_id": e["entry_id"], "kind": "check",
+                           "text": decode(e["text"]).title, "reason": reason,
+                           "uses": e["uses"], "wins": e["wins"]})
     return {"proposed": proposed, "review": review, "synced": synced, "dream": summary}

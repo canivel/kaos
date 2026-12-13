@@ -31,7 +31,7 @@ from kaos._ids import new_ulid
 
 LAYERS = ("state", "history", "record")
 KINDS = ("fact", "lesson", "event", "observation", "procedure", "check")
-OPERATIONS = ("ADD", "UPDATE", "DELETE", "NOOP", "STATUS")
+OPERATIONS = ("ADD", "UPDATE", "DELETE", "NOOP", "STATUS", "EVALUATE")
 STATUSES = ("pending", "active", "rejected", "superseded", "deleted")
 MAX_TEXT = 2000
 
@@ -89,7 +89,7 @@ class MemoryBank:
         if operation == "NOOP":
             return None
         target = op.get("target")
-        if operation in ("UPDATE", "DELETE", "STATUS"):
+        if operation in ("UPDATE", "DELETE", "STATUS", "EVALUATE"):
             if not target:
                 return f"{operation} requires a target entry"
             row = self.conn.execute(
@@ -99,6 +99,12 @@ class MemoryBank:
                 return f"target entry {target} does not exist"
             if row[2] != scope:
                 return "target entry belongs to another scope"
+            if operation == "EVALUATE":
+                if row[3] != "check" or row[1] != "active":
+                    return "only active checks can be evaluated"
+                if not all(type(op.get(k)) is bool for k in ("before_pass", "after_pass")):
+                    return "a check needs both test results"
+                return None
             if operation == "DELETE" and row[0] == "record" \
                     and not op.get("allow_record_delete"):
                 # MemRSI: "Never destroy meaningful historical evidence."
@@ -173,6 +179,13 @@ class MemoryBank:
         operation = str(op.get("operation", "")).upper()
         op_id = _op_id or new_ulid()
         reason = self._validate(scope, op, _trusted)
+        if not reason and operation == "EVALUATE" and not _trusted:
+            if not session_id or not self.conn.execute(
+                    "SELECT 1 FROM harness_sessions WHERE session_id=? AND scope=?",
+                    (session_id, scope)).fetchone():
+                reason = "missing source conversation"
+            elif self.evaluated(op["target"], session_id):
+                reason = "check already measured in this conversation"
         entry_id: str | None = None
         if reason is None and operation != "NOOP":
             entry_id = self._execute(scope, operation, op, session_id, op_id, _entry_id)
@@ -228,7 +241,19 @@ class MemoryBank:
             c.execute(f"UPDATE memory_bank SET status = 'deleted', updated_at = {now} "
                       "WHERE entry_id = ?", (target,))
             return target
+        if operation == "EVALUATE":
+            delta = int(op["after_pass"]) - int(op["before_pass"])
+            c.execute("UPDATE memory_bank SET uses=uses+1, wins=wins+?, "
+                      "credit=(COALESCE(credit,0.0)*credit_n+?)/(credit_n+1.0), "
+                      "credit_n=credit_n+1 WHERE entry_id=? AND status='active'",
+                      (int(delta > 0), delta, target))
+            return target
         if operation == "STATUS":
+            if op["status"] == "active":
+                # An explicit Keep or Restore opens a fresh window. Prior pairs
+                # remain visible in the op log and deterministic bank replay.
+                c.execute("UPDATE memory_bank SET uses=0,wins=0,credit=NULL,credit_n=0 "
+                          "WHERE entry_id=? AND kind='check'", (target,))
             c.execute(f"UPDATE memory_bank SET status = ?, updated_at = {now} "
                       "WHERE entry_id = ?", (op["status"], target))
             if op["status"] == "active":
@@ -394,6 +419,11 @@ class MemoryBank:
         return out
 
     # ── outcome bookkeeping ──────────────────────────────────────────
+
+    def evaluated(self, entry_id: str, session_id: str) -> bool:
+        return bool(self.conn.execute(
+            "SELECT 1 FROM memory_bank_ops WHERE target_entry=? AND session_id=? "
+            "AND operation='EVALUATE' AND accepted=1 LIMIT 1", (entry_id, session_id)).fetchone())
 
     def record_use(self, entry_ids: list[str], won: bool | None) -> None:
         if not entry_ids:

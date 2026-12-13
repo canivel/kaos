@@ -652,6 +652,14 @@ A correction can generate a regression test for the project’s own runner, an e
 
 [Supported phrases, scope, examples and limitations](project-checks.md) · [Implementation](../kaos/harness/checks.py)
 
+### Neuroplasticity and MemRSI for checks
+
+KAOS evaluates a deterministic check on the repair it triggered. The control is the original edit. The treatment is the agent’s repair. The verifier runs independently of the agent on both snapshots. The bank records an `EVALUATE` operation with the session, snapshot IDs, command fingerprint, any excluded test file and both outcomes. The operations replay in order, including a later decision to restore the check.
+
+The rank is (improvements minus regressions) divided by (measured sessions + 2). This reduces the effect of a single result. Every matching active check still runs. At the end of a session the same cycle that reviews written lessons checks for three consecutive measured regressions. This lets KAOS retire a once-useful rule after requirements change. A quiet check keeps its rank.
+
+[Measurement, eligibility and user controls](project-checks.md#how-kaos-evaluates-checks) · [Evaluation code](../kaos/harness/check_credit.py)
+
 ### Written lessons and facts
 
 Learning runs by itself (`kaos/harness/autopilot.py`). When a session ends:
@@ -672,7 +680,7 @@ Learning runs by itself (`kaos/harness/autopilot.py`). When a session ends:
      conversations, of which there must be at least six. A lesson is handed to
      every conversation that matches it, so a run of failures about something
      else says nothing about the lesson.
-4. **In the background**, one lesson a day is replayed on its own task with
+4. **In the background**, when replay budget remains, a lesson can be replayed on its own task with
    and without it, inside the sandbox, and the difference recorded; a lesson
    is measured again until it has three runs. Both runs are handed the memory
    the task would really get, except everything else the replayed conversation
@@ -783,9 +791,11 @@ how many past tasks a day are replayed in the background to test a lesson.
 | `genius` | everything a newcomer would want to be told | 12 | 8 |
 
 **Deeper costs more of your subscription.** Every level adds one short review
-turn after each conversation. Each replay is two full agent runs (the task with
+turn after each conversation. Each written lesson replay is two full agent runs (the task with
 the lesson and without it), so `genius` can add sixteen agent runs a day.
-Replays only run in `auto` mode and inside a sandbox. The levels and their
+Written lesson replays run in `auto` mode inside a sandbox. Checks use the
+same replay allowance in both `auto` and `review` modes. A check comparison
+runs project tests up to four times and makes no additional model calls. The levels and their
 numbers are judgement calls, not measured optima.
 
 Set it in onboarding, in Settings, or with `kaos lessons depth high`.

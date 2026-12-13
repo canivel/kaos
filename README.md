@@ -1,7 +1,7 @@
 <a href="https://www.kaosharness.com/">
   <picture>
     <source media="(max-width: 680px)" srcset="docs/images/kaos-memory-mobile.png">
-    <img width="100%" alt="KAOS, a self-improving coding harness. It reuses deterministic checks across sessions and ranks or retires lessons based on test results." src="docs/images/kaos-memory.png">
+    <img width="100%" alt="KAOS, a self-improving coding harness. It uses project tests to evaluate deterministic checks and written lessons across sessions." src="docs/images/kaos-memory.png">
   </picture>
 </a>
 
@@ -14,14 +14,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.2.1" src="https://img.shields.io/badge/version-3.2.1-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.3.0" src="https://img.shields.io/badge/version-3.3.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
 
 **KAOS learns from the results of one session to guide the next.** It looks for recurring failures, verifies fixes against your tests and uses the results to decide what to keep. When a project fact changes, KAOS keeps the earlier version in its history. Your team can reuse project memory across frontier and local models.
 
-- **Deterministic checks** run automatically on matching edits. A verified regression test can catch the same bug months later, even if the next developer has never seen it.
+- **Deterministic checks** run automatically on matching edits. When a check triggers a repair, KAOS can run independent project tests before and after the change. It ranks checks by the results and can retire a check that repeatedly causes regressions.
 - KAOS ranks **written lessons** by relevance, recency and past results, then selects up to six for the next task. It can replay the same task with and without a lesson, then retire advice that consistently hurts results.
 
 [How KAOS selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](https://www.kaosharness.com/evidence)
@@ -46,7 +46,28 @@ In the replay, Leo’s prompt was “Use the history adapter to store board chan
 
 **[Replay automatic sync in two KAOS sessions](examples/team-board/README.md#replay-automatic-sync)** · [Set up team checks](docs/project-checks.md#sharing-a-regression-test-with-a-teammate) · [Watch the original team walkthrough](https://www.kaosharness.com/#team)
 
-The automatic replay uses recorded edits and real KAOS sessions. Automatic team check sync is available [from source](#get-the-desktop-app). In the Desktop 3.2.1 recording, Leo runs the shared test manually.
+The automatic replay uses recorded edits and real KAOS sessions. Desktop 3.3.0 includes automatic sync. In the original Desktop 3.2.1 recording, Leo runs the shared test manually.
+
+## What happens when the project changes?
+
+A viewer used to require AVIF images. A new camera needs JPEG. The old check still asks the agent to replace JPEG with AVIF. The repair satisfies that check and breaks the viewer.
+
+<table>
+<tr><td width="43%"><img src="docs/images/check-retirement.png" alt="Learning shows one improvement, three regressions and a Restore button for the retired format check."></td>
+<td>
+
+In [this replay](tests/test_check_credit.py), KAOS runs the viewer test twice on each version of the edit.
+
+- **First repair** · The test goes from failing to passing. KAOS keeps the check.
+- **After the camera change** · The test passes before each repair and fails afterward. Three consecutive measured sessions give the same result.
+- **Next session** · Automatic learning has retired the check locally. The JPEG setting stays in place.
+
+In review mode, you decide whether to keep or retire it. A check can stay unused indefinitely. You can restore it in **Learning**.
+
+[How KAOS evaluates checks](docs/project-checks.md#how-kaos-evaluates-checks)
+
+</td></tr>
+</table>
 
 ## How checks work across frontier and local models
 

@@ -756,3 +756,27 @@ def test_repository_team_respects_project_subfolders_and_check_types(team):
     assert not shared.sync(bob.bank, str(bob.root), bob.root)["imported"]
     assert bob.sync()["imported"] == 2
     assert {r.kind for r, _ in checks.entries(bob.bank, bob.scope)} == {"call", "setting"}
+
+
+def test_check_retirement_and_measurements_stay_local(team):
+    from kaos.harness import autopilot
+    alice, bob = team
+    eid, _ = share_check(alice)
+    alice.commit()
+    git(alice.root, "push", "-q")
+    git(bob.root, "pull", "-q")
+    assert bob.sync()["imported"] == 1
+    for _ in range(3):
+        sid = bob.afs.spawn("measurement")
+        bob.afs.conn.execute(
+            "INSERT INTO harness_sessions (session_id,scope,backend) VALUES (?,?,?)",
+            (sid, bob.scope, "scripted"))
+        bob.afs.conn.commit()
+        assert bob.bank.apply(bob.scope, dict(operation="EVALUATE", target=eid,
+                                              before_pass=True, after_pass=False), sid).accepted
+    assert shared.record_evidence(bob.bank, bob.scope, bob.root) is None
+    assert autopilot.cycle(bob.afs, bob.scope)["retired"][0]["entry_id"] == eid
+    bob.sync()
+    assert bob.bank.get(eid)["status"] == "rejected"
+    assert alice.bank.get(eid)["status"] == "active"
+    assert alice.bank.get(eid)["credit"] is None

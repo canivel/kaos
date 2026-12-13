@@ -153,7 +153,7 @@ async def _permit(session, command, purpose):
     return True
 
 
-def _run(workspace, snapshot, command, overlay=None):
+def _run(workspace, snapshot, command, overlay=None, *, holdout=None):
     """Only materialize the new test on the old tree. No repo mutation or live secrets."""
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
         root = Path(tmp).resolve()
@@ -165,6 +165,13 @@ def _run(workspace, snapshot, command, overlay=None):
         repo = root / "project"
         repo.mkdir()
         workspace._checkout_snapshot(snapshot, repo)
+        if holdout:
+            # Exclude the learned assertion from BOTH independent scorers.
+            # Only the disposable checkout changes, never the real suite.
+            data = _read(repo, holdout.test)
+            if not data or digest(data) != holdout.content_hash:
+                raise ValueError("cannot isolate regression test")
+            (repo / holdout.test).unlink()
         if overlay:
             path, data = overlay
             dest = repo / path

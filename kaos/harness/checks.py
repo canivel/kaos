@@ -182,7 +182,9 @@ def _literal_candidates(text):
 
 
 def entries(bank, scope, status="active"):
-    for item in bank.entries(scope, kind="check", status=status, limit=-1):
+    from kaos.harness.plasticity import check_rank
+    items = bank.entries(scope, kind="check", status=status, limit=-1)
+    for item in sorted(items, key=check_rank, reverse=True):
         rule = decode(item["text"])
         yield rule, item
 
@@ -329,6 +331,9 @@ def timeline(afs, scope):
     """Recent observed recurrences for the Learning panel, by rule id."""
     import collections
 
+    from kaos.harness.plasticity import check_verdicts
+    bank = MemoryBank(afs._get_conn)
+    verdicts = check_verdicts(bank, scope)
     found = collections.defaultdict(list)
     for payload, at in afs.conn.execute(
             "SELECT e.payload,e.timestamp FROM events e JOIN harness_sessions s "
@@ -337,12 +342,19 @@ def timeline(afs, scope):
         report = json.loads(payload)
         for hit in report.get("recurrences", []):
             found[hit["entry_id"]].append(dict(file=hit["path"], line=hit["line"],
-                                               fixed=hit["fixed"], at=at))
+                                               fixed=hit["fixed"], at=at, impact=report.get("impact")))
+
     def author(item):
         row = afs.conn.execute("SELECT payload FROM memory_bank_ops WHERE op_id = ?",
                                (item["created_op"],)).fetchone()
         return json.loads(row[0]).get("team", {}).get("author") if row else None
 
-    return [dict(describe(rule, item), author=author(item), recent=found[item["entry_id"]][:3])
-            for rule, item in entries(MemoryBank(afs._get_conn), scope,
-                                      ("active", "pending", "rejected"))]
+    result = []
+    for rule, item in entries(bank, scope, ("active", "pending", "rejected")):
+        verdict = verdicts.get(item["entry_id"], {})
+        result.append(dict(describe(rule, item), author=author(item),
+                           recent=found[item["entry_id"]][:3],
+                           pairs=item["credit_n"], improved=item["wins"],
+                           worse=item["wins"] - round((item["credit"] or 0) * item["credit_n"]),
+                           reason=verdict.get("reason"), retired=verdict.get("retired", False)))
+    return result

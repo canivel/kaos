@@ -653,8 +653,9 @@ def _print_entries(entries: list[dict]) -> None:
         credit = "—" if e["credit"] is None else f"{e['credit']:+.2f} (n={e['credit_n']})"
         subj = f"{e['subject']}: " if e["subject"] and e["kind"] == "fact" else ""
         color = {"pending": "yellow", "active": "green"}.get(e["status"], "dim")
+        from kaos.harness.shared import display_text
         t.add_row(e["entry_id"][-8:], f"{e['layer']}/{e['kind']}",
-                  f"[{color}]{e['status']}[/{color}]", escape(subj + e["text"]),
+                  f"[{color}]{e['status']}[/{color}]", escape(subj + display_text(e)),
                   str(e["uses"]), str(e["wins"]), credit)
     console.print(t)
 
@@ -860,13 +861,21 @@ def lessons_show(ctx, entry):
     if _as_json(ctx):
         click.echo(json.dumps(trace, indent=2, default=str))
         return
+    from kaos.harness.shared import display_text
     e = trace["entry"]
-    console.print(f"[bold]{escape(e['text'])}[/bold]\n"
+    console.print(f"[bold]{escape(display_text(e))}[/bold]\n"
                   f"{e['layer']}/{e['kind']} · {e['status']} · uses {e['uses']} · wins {e['wins']}"
                   f" · session {e['source_session']}")
     for op in trace["ops"]:
         console.print(f"  op {op['operation']} at {op['created_at']} "
                       f"{'' if op['accepted'] else '(rejected: ' + str(op['reject_reason']) + ')'}")
+        if op["accepted"] and op["operation"] == "EVALUATE":
+            payload = op["payload"]
+            before = "passed" if payload["before_pass"] else "failed"
+            after = "passed" if payload["after_pass"] else "failed"
+            console.print(f"    Independent tests {before} before repair and {after} after repair.")
+        if op["accepted"] and op["operation"] == "STATUS" and op["payload"].get("reason"):
+            console.print("    " + escape(op["payload"]["reason"]))
     for ev in trace["events"]:
         console.print(f"  evidence [event {ev['event_id']}] {ev['event_type']}: "
                       f"{escape(json.dumps(ev['payload'])[:200])}")
@@ -890,6 +899,8 @@ def lessons_credit(ctx, entry, task, verify_cmd, agent, trials, config_file):
     agent = pick_agent(config, agent)
     router = get_router(config, agent) if agent.startswith("native") else None
     eid = _resolve(bank, scope, entry)
+    if bank.get(eid)["kind"] == "check":
+        raise click.ClickException("Checks are measured on actual repairs. Use kaos lessons show <id>.")
     out = asyncio.run(measure_credit(
         afs, Workspace(ctx.obj["cwd"]), eid, task, verify_cmd,
         lambda: make_backend(agent, config=config, router=router), trials=trials,

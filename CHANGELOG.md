@@ -4,6 +4,11 @@ All notable changes to KAOS are documented here.
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-12
+
+- KAOS now evaluates deterministic checks against independent project tests. It compares the actual edit before and after a repair in isolated copies, without another model call.
+- Automatic learning retires a check locally after three consecutive measured sessions where the repair turns passing tests into failures. Review mode leaves the decision to you. Learning shows the results and lets you restore a check.
+
 - KAOS now shares learned project checks through linked team spaces and repository teams. Automatic mode imports reviewed definitions before the next conversation. Review mode waits for local approval.
 - Team and Learning show shared check titles, authors and local status. The [whiteboard replay](examples/team-board/README.md#replay-automatic-sync) exercises automatic selection and repair across two checkouts.
 
