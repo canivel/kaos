@@ -4,6 +4,13 @@ All notable changes to KAOS are documented here.
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-13
+
+- Choose different models for parallel tasks and follow each worker in Agents. Switch between Simple and Advanced views to show or hide tool details.
+- Dictate a prompt with local speech recognition. Review the transcript before sending it.
+- KAOS can run a missing regression test from a verified snapshot in the same workspace. It checks the saved proof, file and command fingerprints, then runs the test in an isolated copy. Commit the test to make it available to CI.
+- KAOS checks which labeled assertion actually failed twice when the file contains several assertions. A repair can include a short excerpt of the failed test.
+
 ## [3.3.0] - 2026-12-12
 
 - KAOS now evaluates deterministic checks against independent project tests. It compares the actual edit before and after a repair in isolated copies, without another model call.
