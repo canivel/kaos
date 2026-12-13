@@ -16,6 +16,7 @@ class Entry:
     module: str
     name: str
     arity: int
+    parameters: tuple[str, ...] = ()
 
     def render(self, text):
         data = json.loads(text, parse_constant=_invalid)
@@ -69,6 +70,25 @@ class Entry:
         return (f"const run = require('{self.module}');\n"
                 f"for (const args of {table}) console.log('KAOS_CASE=' + JSON.stringify(run(...args)));\n").encode()
 
+    def named_inputs(self, block, label):
+        """Read a stream of literals. A pretty-printed row may span multiple lines."""
+        if len(block) > 6000:
+            raise ValueError("Oversized example table")
+        decoder = json.JSONDecoder(parse_constant=_invalid)
+        rows = []
+        block = block.strip()
+        while block:
+            value, end = decoder.raw_decode(block)
+            if isinstance(value, dict):
+                if not self.parameters or set(value) != set(self.parameters):
+                    raise ValueError("Incorrect parameter names")
+                value = [value[name] for name in self.parameters]
+            if not isinstance(value, list) or len(value) != self.arity:
+                raise ValueError("Incorrect arguments")
+            rows.append(value)
+            block = block[end:].lstrip()
+        return self.inputs(json.dumps({"rule": label, "inputs": rows}))
+
     def inputs(self, block):
         if len(block) > 6000:
             raise ValueError("Oversized example table")
@@ -88,6 +108,10 @@ class Entry:
             raise ValueError("Invalid example table")
         if self.arity == 1 and any(not isinstance(args, list) or len(args) != 1 for args in cases):
             cases = [[value] for value in cases]
+        if (self.arity > 1 and len(cases) % self.arity == 0
+                and any(not isinstance(value, list) for value in cases)):
+            # Flattened positional arguments, e.g. [items, index, items, index].
+            cases = [cases[i:i + self.arity] for i in range(0, len(cases), self.arity)]
         unique = []
         for args in cases:
             if not isinstance(args, list) or len(args) != self.arity:
@@ -146,13 +170,19 @@ def entry(item, source, example):
             if (not fn.decorator_list and not args.kwonlyargs and not args.defaults and not args.vararg
                     and not args.kwarg and not any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in ast.walk(fn))
                     and any(a.name == fn.name for a in imp.names)):
-                return Entry(imp.module, fn.name, len(args.posonlyargs + args.args))
+                names = tuple(a.arg for a in args.posonlyargs + args.args)
+                return Entry(imp.module, fn.name, len(names), names)
     if (path.suffix in (".js", ".cjs") and PurePosixPath(item.example).parent == path.parent
             and "node:test" in example and source.count("module.exports") == 1):
         match = re.search(r"module\.exports\s*=\s*\(([\w, ]+)\)\s*=>", source)
-        if match and re.search(r"""require\(['"]\./""" + re.escape(path.name) + r"""['"]\)""", example):
-            return Entry("./" + path.name, "", len(match[1].split(",")))
-        if match and path.suffix == ".js" and re.search(
+        if not match:
+            return None
+        names = tuple(name.strip() for name in match[1].split(","))
+        if not all(n.isidentifier() for n in names):
+            return None
+        if re.search(r"""require\(['"]\./""" + re.escape(path.name) + r"""['"]\)""", example):
+            return Entry("./" + path.name, "", len(names), names)
+        if path.suffix == ".js" and re.search(
                 r"""require\(['"]\./""" + re.escape(path.stem) + r"""['"]\)""", example):
-            return Entry("./" + path.stem, "", len(match[1].split(",")))
+            return Entry("./" + path.stem, "", len(names), names)
     return None

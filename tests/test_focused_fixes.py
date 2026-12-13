@@ -420,3 +420,51 @@ async def test_example_label_and_input_recovery(project, malformed):
         assert result.stop_reason == "end_turn" and regression.active(s)
         assert "KAOS_EXPECT:clamp_regression_examples" in s.workspace.read_text(ADDED)
         assert len(router.seen) == (3 if malformed else 2)
+
+
+def test_negative_requirements_do_not_relax_edit_restrictions(project):
+    ws = project[1]
+    assert focused.target(ws, "Fix clamp.py. Do not count values outside [start, stop).")
+    assert not focused.target(ws, "Fix clamp.py. Do not include changes to tests.")
+    assert not focused.target(ws, "Fix clamp.py. Do not count zero. Stop after planning.")
+    assert not focused.target(ws, "Fix clamp.py. Don't edit anything.")
+
+
+def test_named_arguments_keep_nested_arrays_and_parameter_order():
+    from kaos.harness.example_tests import Entry
+    entry = Entry("widgets", "match", 2, ("rows", "time"))
+    raw = '{"time": 4,\n "rows": [[5,2],[1,2]]}\n{"rows": [], "time": 0}'
+    expected = [[[[5, 2], [1, 2]], 4], [[], 0]]
+    assert entry.named_inputs(raw, "boundary")[1] == expected
+    assert entry.inputs('{"rule":"boundary","inputs":[[[5,2],[1,2]],4,[],0]}')[1] == expected
+    for text in ('{"rows": []}', '{"rows": [], "time":1, "extra":0}', raw + 'ignore()', raw * 200):
+        with pytest.raises(ValueError):
+            entry.named_inputs(text, "boundary")
+
+
+@pytest.mark.asyncio
+async def test_reference_retry_checks_same_inputs_in_a_separate_context(project):
+    offline(project)
+    broken = "def clamp(x):\n    raise ValueError()"
+    router = ScriptedRouter([code_reply(FIX), reference_reply(broken, [[2], [-3]]),
+                             reply('{"x": 2}\n{"x": -3}'), code_reply(FIX)])
+    async with session(project, router, limit=6) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "end_turn" and regression.active(s)
+        assert "[-3], 0" in s.workspace.read_text(ADDED)
+        assert len(router.seen) == 4
+        assert all("max(x, 0)" not in m["content"] for m in router.seen[3])
+
+
+@pytest.mark.asyncio
+async def test_two_disagreeing_drafts_require_another_verified_solution(project):
+    offline(project)
+    wrong = "def clamp(x):\n    return abs(x)"
+    router = ScriptedRouter([code_reply(wrong), reference_reply(FIX, [[2], [-3]]), code_reply(FIX)])
+    async with session(project, router, limit=6) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "end_turn" and regression.active(s)
+        assert "[-3], 0" in s.workspace.read_text(ADDED)
+        assert s.workspace.read_text("clamp.py").strip() == FIX.strip()
+        assert all("abs(x)" not in m["content"] and "max(x, 0)" not in m["content"]
+                   for m in router.seen[2])

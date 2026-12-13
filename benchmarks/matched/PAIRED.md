@@ -28,3 +28,13 @@ ln -s "$SERVER_LOG" "$RUN/server.log"
 ```
 
 Use a new directory and replace `original` with `transfer` for the second cohort. Save both JSON files. Replay runs the submitted code and tests, so use a disposable environment. It verifies the grades and token sums. It cannot reproduce timing or rerun the original model calls.
+
+## Follow-up after the first paired run
+
+Kaos missed four of the 12 additional tasks. After studying those cases, we treat all 27 tasks as development data. Repeat every Kaos attempt and retain the complete set of measured OpenCode controls, including its failed attempts. Record the original commit and the new commit separately. A rerun with recorded controls cannot account for changes in machine load.
+
+The [third cohort](independent.py) adds ten new tasks. Five use Python and five use JavaScript. The cases cover rate limits, version selection, metered pricing, text clipping, settings, duplicate records, gaps in a time series, cumulative sums, capacity and batching. Freeze the revised code, then run both harnesses with fresh state using `paired.py independent`. Keep the same limits and grade all ten tasks. Show these results separately from the 27 development tasks. Do not change the grader after seeing answers.
+
+To check the effect of delays between model calls, also sum the inference times reported by the local server for each harness. These times exclude startup, tools and time between calls. Count only the measured part of an interrupted request. Use the full elapsed time for the primary comparison.
+
+Finally, with the model disconnected, open a new Kaos session on a copy of each earlier branch that lacks the additional test. Check whether Kaos recovers the verified test, flags the fault, accepts the reference and leaves the test absent on disk. This measures recall of a rule in a project. It does not measure how often an agent can autonomously repair a later regression.

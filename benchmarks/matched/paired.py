@@ -8,6 +8,7 @@ import sqlite3
 import subprocess
 
 from archive import check
+import independent
 from run import RUN, TASKS, run, serve, trial
 import transfer
 
@@ -75,13 +76,16 @@ def summarize(rows):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("cohort", choices=("original", "transfer"))
+    parser.add_argument("cohort", choices=("original", "transfer", "independent"))
     parser.add_argument("--replay", type=Path)
     args = parser.parse_args()
     tasks = TASKS
     if args.cohort == "transfer":
         transfer.install(trial)
         tasks = transfer.TASKS
+    if args.cohort == "independent":
+        independent.install(trial)
+        tasks = independent.TASKS
     if args.replay:
         rows = json.loads(args.replay.read_text())["runs"]
     else:

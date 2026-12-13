@@ -33,9 +33,21 @@ class Target:
     test: str
 
 
+def _additional_action(text):
+    # A negative requirement on data still permits a fix. Keep instructions
+    # about edits and files in the normal tool loop, including ambiguous ones.
+    text = text.replace("’", "'")
+    text = re.sub(r"\[\s*\w+\s*,\s*stop\s*[)\]]", "interval", text, flags=re.I)
+    if not re.search(r"(?<!-)\b(?:files?|changes?|tests?|code|edits?|approv\w*|tools?|commands?|permissions?)\b",
+                     text, re.I):
+        text = re.sub(r"\b(?:do not|don't) (count|include|return|round|reserve|sort|discard|merge)\b",
+                      r"\1", text, flags=re.I)
+    return _EXTRA.search(text)
+
+
 def target(workspace, text):
     request = _REQUEST.match(text.strip())
-    if not request or len(text) > 1600 or _EXTRA.search(text.replace("’", "'")):
+    if not request or len(text) > 1600 or _additional_action(text):
         return None
     name = request[1]
     path = PurePosixPath(name)
@@ -175,8 +187,27 @@ class Comparison:
                      + "\nExisting test " + item.example + ":\n" + example.decode())
         self.candidate = self.reference = None
         self.lines = False
+        self.retry = self.failed_probe = None
+        self.hints = ""
+        self.round_each = False
+        if re.search(r"\bround(?:ing|ed)?\b", context, re.I):
+            self.hints += ("\nUse the given units throughout. Round at the specified stage (per item or "
+                           "after aggregation). Preserve integer units. Use exact integer arithmetic, "
+                           "never rescale amounts already expressed in the smallest unit.")
+            if re.search(r"\b(?:each|per|every)\b", context, re.I):
+                self.round_each = True
+                self.hints += ("\nFor per-element rounding, loop over individual elements and compute the "
+                               "rounded integer contribution INSIDE the loop before summing. For nearest "
+                               "integer with half up, use floor((2*numerator + denominator)/(2*denominator)). "
+                               "Test multiple small values with fractional contributions together.")
+        if (re.search(r"\b(?:tie|ties|winners?|duplicates?)\b", context, re.I)
+                and re.search(r"\b(?:id|keys?|records?|rows?)\b", context, re.I)):
+            self.hints += ("\nUse collision-free keys. Keep the exact winning indices when selecting "
+                           "records. Test repeated keys, ties and out-of-range values when permitted. "
+                           "For Boolean fields test both ways round on two records sharing a key.")
 
     def messages(self, system):
+        system += self.hints
         if self.backend.proposal_context:
             system += "\n" + self.backend.proposal_context
         return [{"role": "system", "content": system}, {"role": "user", "content": self.task}]
@@ -186,12 +217,21 @@ class Comparison:
 
     def input_prompt(self):
         self.lines = True
+        emphasis = ""
+        if self.round_each:
+            emphasis = (" Include a case where rounding each element and rounding the total differ. "
+                        "Try repeated values exactly on a half-unit boundary.")
         return self.messages(
-            "Generate four boundary test inputs as JSON Lines inside one code fence. "
-            "Write one compact array of arguments per line, without an outer array. "
-            f"Each line must contain exactly {self.entry.arity} arguments. "
-            "Use a case that breaks the current code. Spell out all strings, arrays and object keys "
-            "as literal JSON. No expressions, functions, labels, expected results or prose.")
+            "Generate four inputs as JSON Lines in one code fence. Write one JSON object per line. "
+            "Each object maps argument names to values. Required keys: " + json.dumps(self.entry.parameters)
+            + ". Match the types and nesting in the existing test. For array arguments include multiple "
+            "elements per example. Include a case that exposes the original bug. Cover each requirement. "
+            "No outer array, expressions, labels, expected results or prose. Double quotes only." + emphasis)
+
+    def reconsider(self):
+        return self.messages(SOLVE + "\nTwo proposals disagree. Derive the result again independently. "
+                             "Track original positions explicitly and preserve all specified ordering. "
+                             "Check each boundary and tie by hand before writing code.")
 
     def title(self):
         path = PurePosixPath(self.item.path).stem
@@ -201,6 +241,11 @@ class Comparison:
         return (stem or "behavior") + "_regression_examples"
 
     async def examples(self, blocks):
+        if self.failed_probe:
+            if len(blocks) != 1 or not blocks[0].strip() or len(blocks[0]) > 12000:
+                raise ValueError("Missing replacement reference")
+            self.reference = blocks[0].encode()
+            return await self.capture(*self.failed_probe)
         if self.reference is None:
             if len(blocks) != 2:
                 raise ValueError("Expected reference and inputs")
@@ -209,13 +254,14 @@ class Comparison:
             raise ValueError("Missing reference")
         data = blocks[-1]
         if self.lines:
-            if len(data) > 6000:
-                raise ValueError("Oversized example table")
-            rows = [json.loads(row.strip().removesuffix(",")) for row in data.splitlines() if row.strip()]
-            data = json.dumps({"rule": self.title(), "inputs": rows})
-        label, inputs = self.entry.inputs(data)
+            label, inputs = self.entry.named_inputs(data, self.title())
+        else:
+            label, inputs = self.entry.inputs(data)
         if "snake_case" in label or label in (self.entry.name, self.entry.module, "rule"):
             label = self.title()
+        return await self.capture(label, inputs)
+
+    async def capture(self, label, inputs):
         probe = self.entry.probe(inputs)
         s = self.backend._session
         if not await s._decide("Compute example outputs in an isolated copy · " + self.command,
@@ -227,6 +273,8 @@ class Comparison:
         result = await self.backend._guard(asyncio.to_thread(
             regression._run, s.workspace, self.before, self.command, (self.item.test, probe),
             replacement=(self.item.path, self.source, self.reference)))
+        if self.lines and result.returncode and not self.failed_probe:
+            self.failed_probe = label, inputs
         return self.entry.capture(label, inputs, result), self.candidate
 
 
@@ -262,7 +310,9 @@ async def attempt(backend, text, context, before, command):
     if entry and backend.max_iterations >= 4:
         compare = Comparison(backend, item, entry, source, example, context, before, command)
         messages = compare.messages(SOLVE)
-    for calls in range(1, 4 if compare else 3):
+    # Always leave an iteration for the tool loop if a draft cannot be proven.
+    ceiling = min(4, backend.max_iterations - 1) if compare else 2
+    for calls in range(1, ceiling + 1):
         if s._budget_gate():
             return "budget", calls - 1
         if backend._cancelled:
@@ -275,6 +325,8 @@ async def attempt(backend, text, context, before, command):
         if response.tool_calls or response.stop_reason not in ("end_turn", "completed", "stop"):
             return None, calls
         blocks = _BLOCK.findall(response.content or "")
+        if compare and compare.lines and not compare.failed_probe and not blocks and response.content:
+            blocks = [response.content]
         if compare and calls == 1 and len(blocks) == 1:
             candidate = blocks[0].encode()
             if not candidate.strip() or candidate == source or len(candidate) > 12000:
@@ -282,12 +334,23 @@ async def attempt(backend, text, context, before, command):
             compare.candidate = candidate
             messages = compare.reference_prompt()
             continue
-        if compare and compare.candidate:
+        if compare and compare.retry:
+            if len(blocks) != 1 or len(blocks[0].encode()) > 12000 or not blocks[0].strip():
+                return None, calls
+            proposal = compare.retry, blocks[0].encode()
+        elif compare and compare.candidate:
             try:
                 proposal = await compare.examples(blocks)
             except PermissionError:
                 return _stop(backend, "Reference check declined. No changes made.", "cancelled"), calls
             except (ValueError, TypeError, RecursionError, SyntaxError):
+                if compare.failed_probe:
+                    messages = compare.messages(SOLVE + " Independently implement a reference calculation "
+                                                 "for a test suite. Start from the specification and check "
+                                                 "all operations in order, including the example.")
+                    continue
+                if compare.lines:
+                    return None, calls
                 messages = compare.input_prompt() if compare.reference else compare.reference_prompt()
                 continue
             except regression._ERRORS:
@@ -314,8 +377,12 @@ async def attempt(backend, text, context, before, command):
         if not problem:
             break
         if compare and compare.candidate:
-            if problem.startswith("New test"):
+            if problem.startswith("New test") and not compare.lines:
                 messages = compare.input_prompt()
+                continue
+            if not compare.retry and backend.max_iterations >= 5 and problem.startswith("Proposed correction"):
+                compare.retry = test
+                messages = compare.reconsider()
                 continue
             return None, calls
         if calls >= 2:
