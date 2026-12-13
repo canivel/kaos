@@ -1,0 +1,513 @@
+{
+  "metadata": {
+    "registration": "a6e8644",
+    "tested_commit": "e138864dbc25fd1d3a281c531b29aa90f925b167",
+    "model_repository": "mlx-community/Qwen3-8B-4bit",
+    "model_revision": "545dc4251c05440727734bcd94334791f6ab0192",
+    "model_server": "mlx-lm 0.32.2, chat template enable_thinking=false, default temperature 0, max tokens 4096, agent sampling defaults",
+    "model_aliases": {
+      "qwen": "default_model",
+      "openai/default_model": "default_model"
+    },
+    "memory": "off",
+    "host": "Apple silicon, macOS, Colima",
+    "runner": "harbor 0.28.0",
+    "timeout_multiplier": 0.4,
+    "cost_unit": "Estimated list USD from CLI telemetry, not billed dollars",
+    "timing": "Harbor agent_execution only, seconds",
+    "selection": "Each task once per agent. local-vim had a ModelCallError after the 180 s client timeout. Retained as void. local-vim-retry uses 480 s client timeout after an MLX restart, same 480 s agent limit. Only paired non-void jobs enter summaries. An agent timeout is a failure.",
+    "token_accounting": "Prompt tokens include cached input. Never add cache_tokens again. Partial journal counts are excluded from totals.",
+    "diagnostic": "KAOS repeated_sequence compares raw tool inputs before the deadline. three_cycle_signal looks for three copies of a block of 1 to 8 identical inputs and outputs after stripping KAOS repeat and time notes. Both are retrospective.",
+    "lifecycle": "20 passed in a separate controlled test run. No learned memory was given to benchmark agents."
+  },
+  "summary": {
+    "sonnet": {
+      "paired_tasks": [
+        "log",
+        "async",
+        "vim"
+      ],
+      "kaos": {
+        "passes": 3,
+        "trials": 3,
+        "timeouts": 0,
+        "seconds": 229.64,
+        "input_tokens": 104296,
+        "output_tokens": 10189,
+        "cache_tokens": 68858,
+        "list_usd": 0.2504398,
+        "total_tokens": 114485
+      },
+      "claude": {
+        "passes": 3,
+        "trials": 3,
+        "timeouts": 0,
+        "seconds": 75.29,
+        "input_tokens": 145480,
+        "output_tokens": 3751,
+        "cache_tokens": 127770,
+        "list_usd": 0.121095,
+        "total_tokens": 149231
+      }
+    },
+    "qwen": {
+      "paired_tasks": [
+        "log",
+        "async",
+        "vim"
+      ],
+      "local": {
+        "passes": 0,
+        "trials": 3,
+        "timeouts": 2,
+        "seconds": 865.2
+      },
+      "oh": {
+        "passes": 0,
+        "trials": 3,
+        "timeouts": 0,
+        "seconds": 625.89,
+        "input_tokens": 197112,
+        "output_tokens": 3477,
+        "cache_tokens": 172768,
+        "total_tokens": 200589
+      }
+    }
+  },
+  "trials": [
+    {
+      "job": "claude-async",
+      "task": "cancel-async-tasks",
+      "checksum": "accc19bf83c18b56ef638f2fba155cfefc1219e72cd3a59ab326748ae5c5c547",
+      "agent": "claude-code",
+      "version": "2.1.346",
+      "requested_model": "claude-sonnet-5-5",
+      "reported_models": [
+        "claude-sonnet-5-5"
+      ],
+      "status": "pass",
+      "reward": 1.0,
+      "exception": null,
+      "seconds": 16.18,
+      "input_tokens": 36037,
+      "cache_tokens": 30758,
+      "output_tokens": 1764,
+      "result_sha256": "1458327fe18ce4492e750786f7f86c3ca6914589b95fad40cdd3585d601bd106",
+      "trajectory_models": [
+        "claude-sonnet-5-5"
+      ],
+      "list_usd": 0.0418238,
+      "tests": {
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0,
+        "tests": 6
+      }
+    },
+    {
+      "job": "claude-log",
+      "task": "log-summary-date-ranges",
+      "checksum": "e265c2c1a3bbe8ab6a128e1046675ee3e5f980509e1b43cb37e0a94206b9edea",
+      "agent": "claude-code",
+      "version": "2.1.346",
+      "requested_model": "claude-sonnet-5-5",
+      "reported_models": [
+        "claude-sonnet-5-5"
+      ],
+      "status": "pass",
+      "reward": 1.0,
+      "exception": null,
+      "seconds": 12.83,
+      "input_tokens": 55372,
+      "cache_tokens": 48004,
+      "output_tokens": 1094,
+      "result_sha256": "b07716b480de3d3e26b27b3f62329bc4a73dbe82b8051d216edc76ff62f55b60",
+      "trajectory_models": [
+        "claude-sonnet-5-5"
+      ],
+      "list_usd": 0.0452004,
+      "tests": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "tests": 2
+      }
+    },
+    {
+      "job": "claude-vim",
+      "task": "large-scale-text-editing",
+      "checksum": "d3949e3781f5deed1294e42ed07a9b72baecf404eeb696f9bcc1f0db8f5245f7",
+      "agent": "claude-code",
+      "version": "2.1.346",
+      "requested_model": "claude-sonnet-5-5",
+      "reported_models": [
+        "claude-sonnet-5-5"
+      ],
+      "status": "pass",
+      "reward": 1.0,
+      "exception": null,
+      "seconds": 46.28,
+      "input_tokens": 54071,
+      "cache_tokens": 49008,
+      "output_tokens": 893,
+      "result_sha256": "560f88fb8e09fbbcddc146e74ae2c14bdf824dc4f91a9126eb490db49aebc052",
+      "trajectory_models": [
+        "claude-sonnet-5-5"
+      ],
+      "list_usd": 0.0340708,
+      "tests": {
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "tests": 5
+      }
+    },
+    {
+      "job": "kaos-async",
+      "task": "cancel-async-tasks",
+      "checksum": "accc19bf83c18b56ef638f2fba155cfefc1219e72cd3a59ab326748ae5c5c547",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "claude-sonnet-5-5",
+      "reported_models": [
+        "claude-sonnet-5-5"
+      ],
+      "status": "pass",
+      "reward": 1.0,
+      "exception": null,
+      "seconds": 88.9,
+      "input_tokens": 36419,
+      "cache_tokens": 25473,
+      "output_tokens": 5442,
+      "result_sha256": "358f2016c85796da5b15e10d359fa9ccdae7d973ebae40222995cb3ab3ed115b",
+      "calls_started_after_agent_phase": 0,
+      "kaos_calls": 3,
+      "kaos_tool_seconds": 48.71,
+      "max_identical_input_count": 1,
+      "longest_identical_tool_input_streak": 1,
+      "kaos_models": [
+        "claude-sonnet-5-5"
+      ],
+      "cli_versions": [
+        "2.1.337"
+      ],
+      "list_usd": 0.1007193,
+      "in_phase_model_events": 4,
+      "stop_reason": "end_turn",
+      "kaos_internal_seconds": 900.0,
+      "tests": {
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0,
+        "tests": 6
+      }
+    },
+    {
+      "job": "kaos-log",
+      "task": "log-summary-date-ranges",
+      "checksum": "e265c2c1a3bbe8ab6a128e1046675ee3e5f980509e1b43cb37e0a94206b9edea",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "claude-sonnet-5-5",
+      "reported_models": [
+        "claude-sonnet-5-5"
+      ],
+      "status": "pass",
+      "reward": 1.0,
+      "exception": null,
+      "seconds": 23.54,
+      "input_tokens": 35480,
+      "cache_tokens": 21018,
+      "output_tokens": 2439,
+      "result_sha256": "299a4a3dd08a3abdca566f10704710fe3c8f5f013599b8924c8c088523cfac49",
+      "calls_started_after_agent_phase": 0,
+      "kaos_calls": 3,
+      "kaos_tool_seconds": 2.14,
+      "max_identical_input_count": 1,
+      "longest_identical_tool_input_streak": 1,
+      "kaos_models": [
+        "claude-sonnet-5-5"
+      ],
+      "cli_versions": [
+        "2.1.337"
+      ],
+      "list_usd": 0.0843118,
+      "in_phase_model_events": 4,
+      "stop_reason": "end_turn",
+      "kaos_internal_seconds": 900.0,
+      "tests": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "tests": 2
+      }
+    },
+    {
+      "job": "kaos-vim",
+      "task": "large-scale-text-editing",
+      "checksum": "d3949e3781f5deed1294e42ed07a9b72baecf404eeb696f9bcc1f0db8f5245f7",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "claude-sonnet-5-5",
+      "reported_models": [
+        "claude-sonnet-5-5"
+      ],
+      "status": "pass",
+      "reward": 1.0,
+      "exception": null,
+      "seconds": 117.2,
+      "input_tokens": 32397,
+      "cache_tokens": 22367,
+      "output_tokens": 2308,
+      "result_sha256": "0ba855e47a79ca559d467a0ea0a02110b1ccd703cd1a644482567701092cfed1",
+      "calls_started_after_agent_phase": 0,
+      "kaos_calls": 3,
+      "kaos_tool_seconds": 93.01,
+      "max_identical_input_count": 1,
+      "longest_identical_tool_input_streak": 1,
+      "kaos_models": [
+        "claude-sonnet-5-5"
+      ],
+      "cli_versions": [
+        "2.1.337"
+      ],
+      "list_usd": 0.0654087,
+      "in_phase_model_events": 4,
+      "stop_reason": "end_turn",
+      "kaos_internal_seconds": 1200.0,
+      "tests": {
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "tests": 5
+      }
+    },
+    {
+      "job": "local-async",
+      "task": "cancel-async-tasks",
+      "checksum": "accc19bf83c18b56ef638f2fba155cfefc1219e72cd3a59ab326748ae5c5c547",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "qwen",
+      "reported_models": [],
+      "status": "timeout",
+      "reward": 0.0,
+      "exception": "AgentTimeoutError",
+      "seconds": 360.02,
+      "input_tokens": null,
+      "cache_tokens": null,
+      "output_tokens": null,
+      "result_sha256": "c09327765bb5b4a614649de27a3f0d146174c3baad08d2ebeb877673b50c6e6d",
+      "calls_started_after_agent_phase": 9,
+      "kaos_calls": 94,
+      "kaos_tool_seconds": 40.78,
+      "max_identical_input_count": 28,
+      "repeated_sequence": {
+        "period_calls": 3,
+        "length_calls": 82
+      },
+      "longest_identical_tool_input_streak": 1,
+      "kaos_models": [
+        "qwen"
+      ],
+      "three_cycle_signal": {
+        "period": 3,
+        "at_call": 21
+      },
+      "in_phase_model_events": 94,
+      "partial_journal_tokens": 442735,
+      "tests": {
+        "passed": 1,
+        "failed": 5,
+        "skipped": 0,
+        "tests": 6
+      }
+    },
+    {
+      "job": "local-log",
+      "task": "log-summary-date-ranges",
+      "checksum": "e265c2c1a3bbe8ab6a128e1046675ee3e5f980509e1b43cb37e0a94206b9edea",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "qwen",
+      "reported_models": [],
+      "status": "timeout",
+      "reward": 0.0,
+      "exception": "AgentTimeoutError",
+      "seconds": 360.02,
+      "input_tokens": null,
+      "cache_tokens": null,
+      "output_tokens": null,
+      "result_sha256": "338d6b1198a3332798d83c64404169c381492daeb72194ede882d0d1cd71e330",
+      "calls_started_after_agent_phase": 4,
+      "kaos_calls": 78,
+      "kaos_tool_seconds": 53.91,
+      "max_identical_input_count": 75,
+      "repeated_sequence": {
+        "period_calls": 1,
+        "length_calls": 75
+      },
+      "longest_identical_tool_input_streak": 75,
+      "kaos_models": [
+        "qwen"
+      ],
+      "three_cycle_signal": {
+        "period": 1,
+        "at_call": 6
+      },
+      "in_phase_model_events": 78,
+      "partial_journal_tokens": 648082,
+      "tests": {
+        "passed": 0,
+        "failed": 2,
+        "skipped": 0,
+        "tests": 2
+      }
+    },
+    {
+      "job": "local-vim",
+      "task": "large-scale-text-editing",
+      "checksum": "d3949e3781f5deed1294e42ed07a9b72baecf404eeb696f9bcc1f0db8f5245f7",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "qwen",
+      "reported_models": [],
+      "status": "void",
+      "reward": 0.0,
+      "exception": "ModelCallError",
+      "seconds": 184.22,
+      "input_tokens": null,
+      "cache_tokens": null,
+      "output_tokens": null,
+      "result_sha256": "fead2ddc68a97aab8f5cd6ee881ea64dd4929d5735c019894f7e709c1b5bd620",
+      "calls_started_after_agent_phase": 0,
+      "kaos_calls": 1,
+      "kaos_tool_seconds": 0.54,
+      "max_identical_input_count": 1,
+      "longest_identical_tool_input_streak": 1,
+      "kaos_models": [
+        "qwen"
+      ],
+      "in_phase_model_events": 1,
+      "partial_journal_tokens": 1780,
+      "tests": {
+        "passed": 2,
+        "failed": 3,
+        "skipped": 0,
+        "tests": 5
+      }
+    },
+    {
+      "job": "local-vim-retry",
+      "task": "large-scale-text-editing",
+      "checksum": "d3949e3781f5deed1294e42ed07a9b72baecf404eeb696f9bcc1f0db8f5245f7",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "qwen",
+      "reported_models": [],
+      "status": "fail",
+      "reward": 0.0,
+      "exception": null,
+      "seconds": 145.16,
+      "input_tokens": 3556,
+      "cache_tokens": null,
+      "output_tokens": 2074,
+      "result_sha256": "724542489bd633c9b374ae2e1be51285a94f7a9cc1143ea435a12bd1ff9e0439",
+      "calls_started_after_agent_phase": 0,
+      "kaos_calls": 1,
+      "kaos_tool_seconds": 0.35,
+      "max_identical_input_count": 1,
+      "longest_identical_tool_input_streak": 1,
+      "kaos_models": [
+        "qwen"
+      ],
+      "in_phase_model_events": 2,
+      "stop_reason": "tool_use",
+      "kaos_internal_seconds": 1200.0,
+      "tests": {
+        "passed": 2,
+        "failed": 3,
+        "skipped": 0,
+        "tests": 5
+      }
+    },
+    {
+      "job": "oh-async",
+      "task": "cancel-async-tasks",
+      "checksum": "accc19bf83c18b56ef638f2fba155cfefc1219e72cd3a59ab326748ae5c5c547",
+      "agent": "openhands-sdk",
+      "version": "1.66.0",
+      "requested_model": "default_model",
+      "reported_models": [],
+      "status": "fail",
+      "reward": 0.0,
+      "exception": null,
+      "seconds": 160.54,
+      "input_tokens": 62435,
+      "cache_tokens": 55916,
+      "output_tokens": 2578,
+      "result_sha256": "8c90d3f88639eaed597072bcd15a206ff7812352ce4bb3a727b10d88c582f917",
+      "trajectory_models": [
+        "openai/default_model"
+      ],
+      "tests": {
+        "passed": 3,
+        "failed": 3,
+        "skipped": 0,
+        "tests": 6
+      }
+    },
+    {
+      "job": "oh-log",
+      "task": "log-summary-date-ranges",
+      "checksum": "e265c2c1a3bbe8ab6a128e1046675ee3e5f980509e1b43cb37e0a94206b9edea",
+      "agent": "openhands-sdk",
+      "version": "1.66.0",
+      "requested_model": "default_model",
+      "reported_models": [],
+      "status": "fail",
+      "reward": 0.0,
+      "exception": null,
+      "seconds": 101.63,
+      "input_tokens": 114829,
+      "cache_tokens": 97283,
+      "output_tokens": 656,
+      "result_sha256": "b1f181ef7424fb069f35e35949d2989597f4d362c75cf16efd32fd6a5b7609c0",
+      "trajectory_models": [
+        "openai/default_model"
+      ],
+      "tests": {
+        "passed": 1,
+        "failed": 1,
+        "skipped": 0,
+        "tests": 2
+      }
+    },
+    {
+      "job": "oh-vim",
+      "task": "large-scale-text-editing",
+      "checksum": "d3949e3781f5deed1294e42ed07a9b72baecf404eeb696f9bcc1f0db8f5245f7",
+      "agent": "openhands-sdk",
+      "version": "1.66.0",
+      "requested_model": "default_model",
+      "reported_models": [],
+      "status": "fail",
+      "reward": 0.0,
+      "exception": null,
+      "seconds": 363.72,
+      "input_tokens": 19848,
+      "cache_tokens": 19569,
+      "output_tokens": 243,
+      "result_sha256": "4f75a668531015926a592322e47f162acab76dc3d515c8a9022c55e5cccecb80",
+      "trajectory_models": [
+        "openai/default_model"
+      ],
+      "tests": {
+        "passed": 4,
+        "failed": 1,
+        "skipped": 0,
+        "tests": 5
+      }
+    }
+  ]
+}
