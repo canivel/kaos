@@ -25,24 +25,9 @@ From the linked `website/` folder, use `npx vercel` for a preview or
   reduced motion, the static fallback (`assets/weave.jpg`) and mobile scrolling.
 - `site.js` handles navigation, the recording chapters, the interactive gateway replay and
   copying install commands.
-- The [leaderboard](https://www.kaosharness.com/#benchmarks) follows the hero.
-  It shows [fix retention](https://www.kaosharness.com/?area=retention#benchmarks),
-  [bug fixing](https://www.kaosharness.com/?area=fixes#benchmarks),
-  [speed](https://www.kaosharness.com/?area=time#benchmarks) and
-  [estimated cost](https://www.kaosharness.com/?area=cost#benchmarks).
-  Retention compares each harness with Kaos on the same model in each row.
-  First fixes, speed and cost use the [15-task comparison](../benchmarks/matched/README.md).
-  Include every attempt in the time and cost totals. Count a win only for a correct fix.
-  The evidence page lists each task and token counts. Keep older studies separate.
-- After updating the [archive](../benchmarks/branch_retention/README.md) or the timing data,
-  run `node scripts/leaderboard.cjs` from the repository root. Commit the resulting
-  static tables in `website/index.html` and `website/evidence.html`. Keep the JSON files under
-  `assets/retention-*` in sync with the archive. The twelve-project data comes from
-  `extended.json` and `extended.py` (export `CASES` to `retention-projects.json`).
-  Keep the original run IDs in `retention.js` so older links still work. Run `node --test website/tests/*.cjs`.
-- Keep the limits of each comparison alongside its results. Use registered
-  runs in `benchmarks/terminal_bench/dev/`. Include negative results and
-  distinguish unknowns from measured outcomes. No benchmark score is claimed.
+- Keep benchmark comparisons offline while validating the new harness. Vercel excludes
+  the archived pages and data. Regenerate the local comparison with
+  `node scripts/leaderboard.cjs` and verify it with `node --test website/tests/*.cjs`.
 - Check current GitHub release assets before linking to binaries. The install
   page uses the stable names on the latest release. Test all four downloads. Update the version and release notes link when a release ships.
 - The desktop guide links to the released tag. Update it alongside the release notes.

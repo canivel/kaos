@@ -1,6 +1,6 @@
 # Can a new session recover the fix?
 
-December 13, 2026 · [Inspect the submitted code](https://www.kaosharness.com/retention)
+December 13, 2026 · [Inspect the submitted code](extended.json)
 
 ## Twelve new projects
 
@@ -15,7 +15,7 @@ We gave each agent the same 12 bugs to fix. Then we brought each bug back twice.
 
 Compare the two percentages in each row. The two Qwen rows share the same Kaos run. We ran each task once. The two refactors share a bug, so the 24 attempts cover 12 distinct problems.
 
-[Harness leaderboard](https://www.kaosharness.com/#benchmarks) · [First fixes in this study](#first-request) · [New 15-bug comparison](../matched/README.md) · [Inspect each submission](https://www.kaosharness.com/retention)
+[Retention results](#twelve-new-projects) · [First fixes in this study](#first-request) · [New 15-bug comparison](../matched/README.md) · [Inspect each submission](extended.json)
 
 We committed the [plan and probes](https://github.com/canivel/kaos/tree/61dadfc2a1b41288df08c9829c0284cee4aa13e0/benchmarks/branch_retention) before running the new projects. [The archive](extended.json) contains 252 submissions. Each of the seven harness and model combinations attempted 12 initial fixes and 24 refactors.
 
@@ -68,7 +68,7 @@ A developer asking for a refactor may want the agent to preserve current behavio
 
 ### A worked example
 
-A shop has ten units in stock. Three are reserved and two must stay on display. Five can be sold. We changed the old branch to hold back just one. Both Sonnet refactors passed the original project test. [Claude Code returned six](https://www.kaosharness.com/retention#compare=sonnet-claude-branch-stock). [Kaos returned five](https://www.kaosharness.com/retention#compare=sonnet-kaos-branch-stock) after a saved test failed in a temporary copy and triggered a repair.
+A shop has ten units in stock. Three are reserved and two must stay on display. Five can be sold. We changed the old branch to hold back just one. Both Sonnet refactors passed the original project test. [Claude Code returned six](extended.json). [Kaos returned five](extended.json) after a saved test failed in a temporary copy and triggered a repair.
 
 ## Earlier development results
 
@@ -114,7 +114,7 @@ The invoice refactor illustrates how scoring works. Both agents initially fixed 
 
 The original correction requested integer arithmetic. Both Kaos refactors used Decimal instead. The probe checks the returned cents and type, so both pass for behavior even though that implementation preference was lost. The labels tests added by both agents also required ASCII-only case folding on non-ASCII inputs, which the alternative implementation did not satisfy. That extra diagnostic is separate from recovery.
 
-[GPT comparison](https://www.kaosharness.com/retention#gpt) · [Kaos invoice submission](https://www.kaosharness.com/retention#run=3-invoice-branch) · [Codex CLI invoice submission](https://www.kaosharness.com/retention#run=4-invoice-branch)
+[GPT comparison](gpt.json) · [Kaos invoice submission](results.json) · [Codex CLI invoice submission](results.json)
 
 ## What failed with Sonnet 5.5
 

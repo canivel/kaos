@@ -24,7 +24,7 @@
 - **Deterministic checks** run automatically on matching edits. When a check triggers a repair, Kaos can run independent project tests before and after the change. It ranks checks by the results and can retire a check that repeatedly causes regressions.
 - Kaos ranks **written lessons** by relevance, recency and past results, then selects up to six for the next task. It can replay the same task with and without a lesson, then retire advice that consistently hurts results.
 
-[How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](https://www.kaosharness.com/evidence)
+[How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](benchmarks/matched/README.md)
 
 ## Can a new session recover the fix?
 
@@ -39,7 +39,7 @@ We gave each agent the same 12 bugs to fix. Then we brought each bug back twice.
 
 Compare the two percentages in each row. Each pair used the same model on the same projects. Half the refactors included the tests from the first fix. The two Qwen rows share the same Kaos run.
 
-[Harness leaderboard](https://www.kaosharness.com/#benchmarks) · [First fixes](https://www.kaosharness.com/?area=fixes#benchmarks) · [Inspect each submission](https://www.kaosharness.com/retention) · [Replay the grades](benchmarks/branch_retention/README.md)
+[Inspect each submission](benchmarks/branch_retention/extended.json) · [Replay the grades](benchmarks/branch_retention/README.md)
 
 ### Speed, cost and first fixes
 
@@ -63,7 +63,7 @@ We used a development build of Kaos. In a follow-up with a 60-step limit for bot
 
 Time and estimated cost per fix include failed attempts. We divided each total by the number of correct fixes. The model ran locally. We applied the same reference rates to all input and output tokens. These small projects measure one model on one machine.
 
-[See timings and token counts](https://www.kaosharness.com/evidence#matched) · [Reproduce all 75 runs](benchmarks/matched/README.md)
+[See timings and token counts](benchmarks/matched/results.json) · [Reproduce all 75 runs](benchmarks/matched/README.md)
 
 ## How one developer’s correction helps the team
 
@@ -179,7 +179,7 @@ Two GPT workers calculate latency and remove email addresses while Claude groups
 
 In the [earlier comparison](benchmarks/project_checks/README.md), an agent used the right helper but marked every recipient as enabled. A syntax check passed. A generated test now catches that specific mistake by checking who receives the message. We published the [coverage comparison and its limitations](benchmarks/regression_checks/README.md), including a missed JSON regression.
 
-[Read all 16 trials](benchmarks/project_checks/README.md) · [Earlier Claude Code comparisons](benchmarks/terminal_bench/dev/README.md) · [Methods and limits](https://www.kaosharness.com/evidence)
+[Read all 16 trials](benchmarks/project_checks/README.md) · [Earlier Claude Code comparisons](benchmarks/terminal_bench/dev/README.md) · [Methods and limits](benchmarks/matched/README.md)
 
 ## Earlier terminal tasks
 

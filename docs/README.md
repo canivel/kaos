@@ -15,7 +15,7 @@ We gave each agent the same 12 bugs to fix. Then we brought each bug back twice.
 
 Compare the two percentages in each row. Each pair used the same model on the same projects. Half the refactors included the tests from the first fix. The two Qwen rows share the same Kaos run.
 
-[Harness leaderboard](https://www.kaosharness.com/#benchmarks) · [First fixes](https://www.kaosharness.com/?area=fixes#benchmarks) · [Inspect each submission](https://www.kaosharness.com/retention) · [Run the benchmark](../benchmarks/branch_retention/README.md) · [How Kaos checks older branches](project-checks.md#when-the-branch-predates-the-test)
+[Inspect each submission](../benchmarks/branch_retention/extended.json) · [Run the benchmark](../benchmarks/branch_retention/README.md) · [How Kaos checks older branches](project-checks.md#when-the-branch-predates-the-test)
 
 ### Speed, cost and first fixes
 
@@ -39,7 +39,7 @@ We used a development build of Kaos. In a follow-up with a 60-step limit for bot
 
 Time and estimated cost per fix include failed attempts. We divided each total by the number of correct fixes. The model ran locally. We applied the same reference rates to all input and output tokens. These small projects measure one model on one machine.
 
-[See timings and token counts](https://www.kaosharness.com/evidence#matched) · [Reproduce all 75 runs](../benchmarks/matched/README.md)
+[See timings and token counts](../benchmarks/matched/results.json) · [Reproduce all 75 runs](../benchmarks/matched/README.md)
 
 ## Start with a project
 
