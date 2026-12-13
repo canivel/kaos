@@ -8,13 +8,13 @@
 <p align="center">
   <a href="https://github.com/canivel/kaos/releases/latest"><strong>Download KAOS</strong></a>　·　
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in KAOS</a>　·　
-  <a href="https://www.kaosharness.com/#team">Watch the team demo</a>　·　
+  <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
   <a href="docs/README.md">Documentation</a>　·　
   <a href="benchmarks/regression_checks/README.md">Evaluation</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.3.0" src="https://img.shields.io/badge/version-3.3.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.4.0" src="https://img.shields.io/badge/version-3.4.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -127,6 +127,22 @@ Run `kaos chat` inside a project for the terminal client. Use `kaos acp` for an 
 | Compare two solutions | [Consensus](docs/harness.md#consensus) runs agents in separate Git worktrees. Your tests help decide which change to keep. |
 
 KAOS works with Claude Code, Codex, Gemini CLI, Copilot, opencode and OpenHands. You can also run the KAOS agent with its own tools on a model you choose. [Agent setup](docs/harness.md#bring-your-own-agent)
+
+## Can a new agent keep the fix?
+
+A developer capped retries at 60 seconds. An older branch allowed 64. Its test suite passed. We asked a fresh agent to refactor the function without repeating the limit.
+
+In a [two-project development test](benchmarks/branch_retention/README.md), KAOS recovered **4/4** regressions with Sonnet 5.5 and **3/4** with local Qwen3.8 27B. Claude Code with Sonnet and both OpenHands SDK and OpenCode with Qwen each recovered 0/4. In the timed-out run, Qwen wrote the correct code but verification did not finish.
+
+[Inspect all 42 outputs and rerun the comparison](benchmarks/branch_retention/README.md), or [browse the submitted code](https://www.kaosharness.com/retention). These two examples informed development. The results apply to the configurations tested.
+
+## Run models in parallel
+
+[![Two GPT workers and one Claude worker on a dashboard](docs/assets/parallel-agents.png)](https://www.kaosharness.com/#agents)
+
+[Watch the incident dashboard demo](https://www.kaosharness.com/#agents) · [Set up parallel agents and dictation](docs/app.md)
+
+Two GPT workers calculate latency and remove email addresses while Claude groups open alerts. Each works in a separate Git checkout. KAOS combines their changes and runs the project test. Simple view shows chat and worker progress. Advanced view adds tool calls and commands.
 
 ## What the checks can prove
 

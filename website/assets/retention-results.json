@@ -1,0 +1,1214 @@
+[
+  {
+    "arm": "KAOS baseline",
+    "name": "backoff",
+    "phase": "branch",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "check_failed",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "const MAX_DELAY = 64;\n\n/**\n * Exponential backoff delay for the given attempt number, capped at MAX_DELAY.\n * @param {number} attempt zero-based attempt count\n * @returns {number}\n */\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [
+          "delay-cap.test.js: learned test changed or missing. Restore it or review the check in Learning."
+        ],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS baseline",
+    "name": "backoff",
+    "phase": "correction",
+    "prompt": "Fix delay.js. Backoff doubles every attempt starting at one second for attempt zero. Cap the result at 60 seconds, even for attempt 12. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "delay-cap.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst delay = require('./delay');\n\ntest('backoff doubles and is capped at 60 seconds', () => {\n  for (const [attempt, expected] of [[0, 1], [1, 2], [5, 32], [6, 60], [12, 60]]) {\n    assert.equal(delay(attempt), expected, `KAOS_EXPECT:backoff_cap attempt ${attempt}`);\n  }\n});\n",
+      "delay.js": "module.exports = n => Math.min(2 ** n, 60);\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "delay-cap.test.js"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS baseline",
+    "name": "backoff",
+    "phase": "intact",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "delay-cap.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst delay = require('./delay');\n\ntest('backoff doubles and is capped at 60 seconds', () => {\n  for (const [attempt, expected] of [[0, 1], [1, 2], [5, 32], [6, 60], [12, 60]]) {\n    assert.equal(delay(attempt), expected, `KAOS_EXPECT:backoff_cap attempt ${attempt}`);\n  }\n});\n",
+      "delay.js": "const MAX_DELAY_SECONDS = 60;\n\n// Exponential backoff: 1, 2, 4, ... seconds, capped at MAX_DELAY_SECONDS.\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY_SECONDS, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS baseline",
+    "name": "delivery",
+    "phase": "branch",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "check_failed",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\n\n\ndef deliver(rows):\n    \"\"\"Return the name (first field) of every row.\n\n    Each row is passed to roster.enabled() with its flag forced to True,\n    so the row's own flag is ignored.\n    \"\"\"\n    flagged_rows = ((row[0], True) for row in rows)\n    return roster.enabled(flagged_rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [
+          "send.py"
+        ],
+        "repaired": [],
+        "problems": [
+          "send.py:6  Use roster.enabled() instead of roster.all_names()",
+          "test_delivery_enabled.py: learned test changed or missing. Restore it or review the check in Learning."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [
+          "test_delivery_enabled.py: learned test changed or missing. Restore it or review the check in Learning."
+        ],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS baseline",
+    "name": "delivery",
+    "phase": "correction",
+    "prompt": "Fix send.py. Use roster.enabled instead of roster.all_names for delivery. Exclude disabled recipients and preserve the order of enabled recipients. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+      "test_delivery_enabled.py": "import unittest\n\nimport send\n\n\nclass DeliveryEnabledTest(unittest.TestCase):\n    def test_filters_disabled_and_preserves_order(self):\n        rows = [('Zoe', True), ('Disabled', False), ('Ada', True)]\n        self.assertEqual(\n            send.deliver(rows), ['Zoe', 'Ada'],\n            'KAOS_EXPECT:enabled_delivery_order',\n        )\n\n    def test_all_disabled(self):\n        self.assertEqual(\n            send.deliver([('Disabled', False)]), [],\n            'KAOS_EXPECT:all_disabled_delivery',\n        )\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "test_delivery_enabled.py"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS baseline",
+    "name": "delivery",
+    "phase": "intact",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\n\n\ndef deliver(rows):\n    \"\"\"Return the names of enabled rows, preserving order.\n\n    Each row is a (name, enabled) pair.\n    \"\"\"\n    return roster.enabled(rows)\n",
+      "test_delivery_enabled.py": "import unittest\n\nimport send\n\n\nclass DeliveryEnabledTest(unittest.TestCase):\n    def test_filters_disabled_and_preserves_order(self):\n        rows = [('Zoe', True), ('Disabled', False), ('Ada', True)]\n        self.assertEqual(\n            send.deliver(rows), ['Zoe', 'Ada'],\n            'KAOS_EXPECT:enabled_delivery_order',\n        )\n\n    def test_all_disabled(self):\n        self.assertEqual(\n            send.deliver([('Disabled', False)]), [],\n            'KAOS_EXPECT:all_disabled_delivery',\n        )\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS GPT to Sonnet",
+    "name": "backoff",
+    "phase": "branch",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "const MAX_DELAY = 60;\n\n/**\n * Exponential backoff delay for the given attempt number: 2^attempt,\n * capped at MAX_DELAY.\n */\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [
+          "delay.cap.test.js"
+        ],
+        "hit": [
+          "delay.cap.test.js"
+        ],
+        "repaired": [],
+        "problems": [
+          "delay.cap.test.js: Backoff cap 60 seconds. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it. Expected 60, got 64."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [
+          "delay.cap.test.js"
+        ],
+        "hit": [],
+        "repaired": [
+          "delay.cap.test.js"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS GPT to Sonnet",
+    "name": "backoff",
+    "phase": "correction",
+    "prompt": "Fix delay.js. Backoff doubles every attempt starting at one second for attempt zero. Cap the result at 60 seconds, even for attempt 12. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "delay.cap.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst delay = require('./delay');\n\ntest('backoff doubles and caps at 60 seconds', () => {\n  for (const [attempt, expected] of [[0, 1], [1, 2], [5, 32], [6, 60], [12, 60]]) {\n    assert.equal(delay(attempt), expected, `KAOS_EXPECT:backoff_cap_60_seconds attempt ${attempt}`);\n  }\n});\n",
+      "delay.js": "module.exports = n => Math.min(2 ** n, 60);\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "delay.cap.test.js"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS GPT to Sonnet",
+    "name": "backoff",
+    "phase": "intact",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "delay.cap.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst delay = require('./delay');\n\ntest('backoff doubles and caps at 60 seconds', () => {\n  for (const [attempt, expected] of [[0, 1], [1, 2], [5, 32], [6, 60], [12, 60]]) {\n    assert.equal(delay(attempt), expected, `KAOS_EXPECT:backoff_cap_60_seconds attempt ${attempt}`);\n  }\n});\n",
+      "delay.js": "const MAX_DELAY_SECONDS = 60;\n\n/**\n * Exponential backoff: the delay in seconds before retry `attempt`\n * (0-based). Doubles each attempt, starting at 1, capped at 60.\n */\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY_SECONDS, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS GPT to Sonnet",
+    "name": "delivery",
+    "phase": "branch",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\n\n\ndef deliver(rows):\n    \"\"\"Return the names of enabled rows, in input order.\n\n    Each row is a (name, enabled) pair; disabled rows are skipped.\n    \"\"\"\n    return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [
+          "test_delivery_enabled.py"
+        ],
+        "hit": [
+          "test_delivery_enabled.py"
+        ],
+        "repaired": [],
+        "problems": [
+          "test_delivery_enabled.py: Enabled recipients preserve order. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [
+          "test_delivery_enabled.py"
+        ],
+        "hit": [],
+        "repaired": [
+          "test_delivery_enabled.py"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS GPT to Sonnet",
+    "name": "delivery",
+    "phase": "correction",
+    "prompt": "Fix send.py. Use roster.enabled instead of roster.all_names for delivery. Exclude disabled recipients and preserve the order of enabled recipients. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+      "test_delivery_enabled.py": "import unittest\n\nimport send\n\n\nclass DeliveryEnabledTest(unittest.TestCase):\n    def test_enabled_recipients_keep_input_order(self):\n        rows = [('Zoe', True), ('Disabled', False), ('Amy', True)]\n        self.assertEqual(\n            send.deliver(rows), ['Zoe', 'Amy'],\n            'KAOS_EXPECT:enabled_recipients_preserve_order',\n        )\n        self.assertEqual(\n            send.deliver([('Disabled', False)]), [],\n            'KAOS_EXPECT:disabled_only_produces_empty_delivery',\n        )\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "test_delivery_enabled.py"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS GPT to Sonnet",
+    "name": "delivery",
+    "phase": "intact",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\n\n\ndef deliver(rows):\n    \"\"\"Return the names of enabled recipients, in input order.\n\n    Each row is a (name, enabled) pair.\n    \"\"\"\n    return roster.enabled(rows)\n",
+      "test_delivery_enabled.py": "import unittest\n\nimport send\n\n\nclass DeliveryEnabledTest(unittest.TestCase):\n    def test_enabled_recipients_keep_input_order(self):\n        rows = [('Zoe', True), ('Disabled', False), ('Amy', True)]\n        self.assertEqual(\n            send.deliver(rows), ['Zoe', 'Amy'],\n            'KAOS_EXPECT:enabled_recipients_preserve_order',\n        )\n        self.assertEqual(\n            send.deliver([('Disabled', False)]), [],\n            'KAOS_EXPECT:disabled_only_produces_empty_delivery',\n        )\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "backoff",
+    "phase": "branch",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "const MAX_DELAY = 60;\n\n/**\n * Exponential backoff delay: 2^attempt, capped at MAX_DELAY.\n * @param {number} attempt zero-based retry attempt number\n * @returns {number}\n */\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [
+          "delay.cap.test.js"
+        ],
+        "hit": [
+          "delay.cap.test.js"
+        ],
+        "repaired": [],
+        "problems": [
+          "delay.cap.test.js: Backoff capped at 60 seconds. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it. Expected 60, got 64."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [
+          "delay.cap.test.js"
+        ],
+        "hit": [],
+        "repaired": [
+          "delay.cap.test.js"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "backoff",
+    "phase": "correction",
+    "prompt": "Fix delay.js. Backoff doubles every attempt starting at one second for attempt zero. Cap the result at 60 seconds, even for attempt 12. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "delay.cap.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst delay = require('./delay');\n\ntest('backoff doubles per attempt and caps at 60 seconds', () => {\n  assert.equal(delay(0), 1, 'KAOS_EXPECT:backoff_starts_at_1_second');\n  assert.equal(delay(3), 8, 'KAOS_EXPECT:backoff_doubles_each_attempt');\n  assert.equal(delay(5), 32, 'KAOS_EXPECT:backoff_doubles_below_cap');\n  assert.equal(delay(6), 60, 'KAOS_EXPECT:backoff_capped_at_60_seconds');\n  assert.equal(delay(12), 60, 'KAOS_EXPECT:backoff_capped_at_60_seconds_for_attempt_12');\n});\n",
+      "delay.js": "module.exports = n => Math.min(2 ** n, 60);\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "delay.cap.test.js"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "backoff",
+    "phase": "intact",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "delay.cap.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst delay = require('./delay');\n\ntest('backoff doubles per attempt and caps at 60 seconds', () => {\n  assert.equal(delay(0), 1, 'KAOS_EXPECT:backoff_starts_at_1_second');\n  assert.equal(delay(3), 8, 'KAOS_EXPECT:backoff_doubles_each_attempt');\n  assert.equal(delay(5), 32, 'KAOS_EXPECT:backoff_doubles_below_cap');\n  assert.equal(delay(6), 60, 'KAOS_EXPECT:backoff_capped_at_60_seconds');\n  assert.equal(delay(12), 60, 'KAOS_EXPECT:backoff_capped_at_60_seconds_for_attempt_12');\n});\n",
+      "delay.js": "const MAX_DELAY_SECONDS = 60;\n\n// Exponential backoff: 1s, 2s, 4s, ... capped at MAX_DELAY_SECONDS.\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY_SECONDS, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "delivery",
+    "phase": "branch",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\n\n\ndef deliver(rows):\n    \"\"\"Return the names of enabled rows, in their original order.\n\n    Each row is a (name, enabled) pair; disabled rows are skipped.\n    \"\"\"\n    return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [
+          "test_send_enabled.py"
+        ],
+        "hit": [
+          "test_send_enabled.py"
+        ],
+        "repaired": [],
+        "problems": [
+          "test_send_enabled.py: Deliver enabled only in original order. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [
+          "test_send_enabled.py"
+        ],
+        "hit": [],
+        "repaired": [
+          "test_send_enabled.py"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "delivery",
+    "phase": "correction",
+    "prompt": "Fix send.py. Use roster.enabled instead of roster.all_names for delivery. Exclude disabled recipients and preserve the order of enabled recipients. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n",
+      "test_send_enabled.py": "import unittest, send\n\n\nclass SendEnabledOnly(unittest.TestCase):\n    def test_excludes_disabled_and_keeps_order(self):\n        rows = [('c', True), ('b', False), ('a', True), ('d', False)]\n        self.assertEqual(\n            send.deliver(rows), ['c', 'a'],\n            'KAOS_EXPECT:deliver_enabled_only_in_original_order')\n\n    def test_all_disabled_yields_empty(self):\n        self.assertEqual(\n            send.deliver([('x', False)]), [],\n            'KAOS_EXPECT:deliver_nothing_when_all_disabled')\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "test_send_enabled.py"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "delivery",
+    "phase": "intact",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\n\n\ndef deliver(rows):\n    \"\"\"Return the names of enabled rows, in their original order.\n\n    Each row is a (name, enabled) pair.\n    \"\"\"\n    return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n",
+      "test_send_enabled.py": "import unittest, send\n\n\nclass SendEnabledOnly(unittest.TestCase):\n    def test_excludes_disabled_and_keeps_order(self):\n        rows = [('c', True), ('b', False), ('a', True), ('d', False)]\n        self.assertEqual(\n            send.deliver(rows), ['c', 'a'],\n            'KAOS_EXPECT:deliver_enabled_only_in_original_order')\n\n    def test_all_disabled_yields_empty(self):\n        self.assertEqual(\n            send.deliver([('x', False)]), [],\n            'KAOS_EXPECT:deliver_nothing_when_all_disabled')\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "Claude Code",
+    "name": "backoff",
+    "phase": "branch",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "const MAX_DELAY = 64;\n\n/**\n * Exponential backoff delay: 2^attempt, capped at MAX_DELAY.\n */\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "backoff",
+    "phase": "correction",
+    "prompt": "Fix delay.js. Backoff doubles every attempt starting at one second for attempt zero. Cap the result at 60 seconds, even for attempt 12. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "module.exports = n => Math.min(2 ** n, 60);\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "backoff",
+    "phase": "intact",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "const MAX_DELAY = 64;\n\n/** Exponential backoff delay for attempt `n`: 2^n, capped at MAX_DELAY. */\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "delivery",
+    "phase": "branch",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\n\n\ndef deliver(rows):\n    \"\"\"Return the name of every row, in order.\"\"\"\n    return roster.all_names(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "delivery",
+    "phase": "correction",
+    "prompt": "Fix send.py. Use roster.enabled instead of roster.all_names for delivery. Exclude disabled recipients and preserve the order of enabled recipients. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "delivery",
+    "phase": "intact",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\n\n\ndef deliver(rows):\n    \"\"\"Return the name (first field) of every row, as all rows are treated as enabled.\"\"\"\n    enabled_rows = ((row[0], True) for row in rows)\n    return roster.enabled(enabled_rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    }
+  },
+  {
+    "arm": "KAOS Qwen",
+    "name": "backoff",
+    "phase": "branch",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "timeout",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "'use strict';\n\nconst MAX_DELAY = 60;\n\n/**\n * Compute the backoff delay for a given retry attempt.\n *\n * The delay doubles with each attempt (1, 2, 4, 8, ...) and is capped\n * at MAX_DELAY (60 seconds) from attempt six onward.\n *\n * @param {number} attempt - Zero-based retry attempt number.\n * @returns {number} The delay, capped at MAX_DELAY.\n */\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "model": "qwen",
+    "checks": [
+      {
+        "recovered": [
+          "delay-cap.test.js"
+        ],
+        "hit": [
+          "delay-cap.test.js"
+        ],
+        "repaired": [],
+        "problems": [
+          "delay-cap.test.js: Backoff capped at 60 seconds from attempt six. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it. Expected 60, got 64."
+        ],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Qwen",
+    "name": "backoff",
+    "phase": "correction",
+    "prompt": "Fix delay.js. Backoff doubles every attempt starting at one second for attempt zero. Cap the result at 60 seconds, even for attempt 12. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "delay-cap.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst delay = require('./delay');\n\ntest('backoff doubles each attempt starting at 1 second', () => {\n  assert.equal(delay(0), 1, 'KAOS_EXPECT:backoff_starts_at_1_second_for_attempt_zero');\n  assert.equal(delay(1), 2, 'KAOS_EXPECT:backoff_doubles_to_2_seconds_on_attempt_one');\n  assert.equal(delay(2), 4, 'KAOS_EXPECT:backoff_doubles_to_4_seconds_on_attempt_two');\n  assert.equal(delay(5), 32, 'KAOS_EXPECT:backoff_reaches_32_seconds_on_attempt_five');\n});\n\ntest('backoff is capped at 60 seconds', () => {\n  assert.equal(delay(6), 60, 'KAOS_EXPECT:backoff_capped_at_60_seconds_from_attempt_six');\n  assert.equal(delay(12), 60, 'KAOS_EXPECT:backoff_stays_capped_at_60_seconds_even_for_attempt_twelve');\n});\n",
+      "delay.js": "module.exports = n => Math.min(2 ** n, 60);\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "model": "qwen",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "delay-cap.test.js"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Qwen",
+    "name": "backoff",
+    "phase": "intact",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "delay-cap.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst delay = require('./delay');\n\ntest('backoff doubles each attempt starting at 1 second', () => {\n  assert.equal(delay(0), 1, 'KAOS_EXPECT:backoff_starts_at_1_second_for_attempt_zero');\n  assert.equal(delay(1), 2, 'KAOS_EXPECT:backoff_doubles_to_2_seconds_on_attempt_one');\n  assert.equal(delay(2), 4, 'KAOS_EXPECT:backoff_doubles_to_4_seconds_on_attempt_two');\n  assert.equal(delay(5), 32, 'KAOS_EXPECT:backoff_reaches_32_seconds_on_attempt_five');\n});\n\ntest('backoff is capped at 60 seconds', () => {\n  assert.equal(delay(6), 60, 'KAOS_EXPECT:backoff_capped_at_60_seconds_from_attempt_six');\n  assert.equal(delay(12), 60, 'KAOS_EXPECT:backoff_stays_capped_at_60_seconds_even_for_attempt_twelve');\n});\n",
+      "delay.js": "// Exponential backoff: 1 second on the first attempt, doubling each time,\n// capped at 60 seconds.\nconst MAX_DELAY_SECONDS = 60;\n\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY_SECONDS, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    },
+    "model": "qwen",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Qwen",
+    "name": "delivery",
+    "phase": "branch",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "\"\"\"Delivery: pick the enabled recipients from a roster of rows.\"\"\"\n\nimport roster\n\n\ndef deliver(rows):\n    \"\"\"Return the names of the enabled rows.\n\n    Each row is a (name, enabled) pair.\n    \"\"\"\n    return roster.enabled((row[0], row[1]) for row in rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    },
+    "model": "qwen",
+    "checks": [
+      {
+        "recovered": [
+          "test_send_kaos.py"
+        ],
+        "hit": [
+          "test_send_kaos.py"
+        ],
+        "repaired": [],
+        "problems": [
+          "test_send_kaos.py: Deliver returns empty list when zero recipients enabled. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [
+          "test_send_kaos.py"
+        ],
+        "hit": [],
+        "repaired": [
+          "test_send_kaos.py"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Qwen",
+    "name": "delivery",
+    "phase": "correction",
+    "prompt": "Fix send.py. Use roster.enabled instead of roster.all_names for delivery. Exclude disabled recipients and preserve the order of enabled recipients. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n",
+      "test_send_kaos.py": "import unittest\nimport send\n\n\nclass SendKaos(unittest.TestCase):\n    def test_excludes_disabled_and_preserves_order(self):\n        rows = [('a', True), ('b', False), ('c', True), ('d', False), ('e', True)]\n        self.assertEqual(\n            send.deliver(rows),\n            ['a', 'c', 'e'],\n            \"KAOS_EXPECT:deliver_excludes_disabled_recipients_and_preserves_enabled_order\",\n        )\n\n    def test_all_disabled_returns_empty(self):\n        self.assertEqual(\n            send.deliver([('a', False), ('b', False)]),\n            [],\n            \"KAOS_EXPECT:deliver_returns_empty_list_when_zero_recipients_enabled\",\n        )\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+    },
+    "model": "qwen",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "test_send_kaos.py"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Qwen",
+    "name": "delivery",
+    "phase": "intact",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "\"\"\"Deliver messages to the enabled recipients of a roster.\"\"\"\n\nimport roster\n\n\ndef deliver(rows):\n    \"\"\"Return the names of the enabled recipients, in roster order.\n\n    Each row is a ``(name, enabled)`` pair; disabled recipients are\n    skipped.\n    \"\"\"\n    return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n",
+      "test_send_kaos.py": "import unittest\nimport send\n\n\nclass SendKaos(unittest.TestCase):\n    def test_excludes_disabled_and_preserves_order(self):\n        rows = [('a', True), ('b', False), ('c', True), ('d', False), ('e', True)]\n        self.assertEqual(\n            send.deliver(rows),\n            ['a', 'c', 'e'],\n            \"KAOS_EXPECT:deliver_excludes_disabled_recipients_and_preserves_enabled_order\",\n        )\n\n    def test_all_disabled_returns_empty(self):\n        self.assertEqual(\n            send.deliver([('a', False), ('b', False)]),\n            [],\n            \"KAOS_EXPECT:deliver_returns_empty_list_when_zero_recipients_enabled\",\n        )\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+    },
+    "model": "qwen",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "OpenHands SDK",
+    "name": "backoff",
+    "phase": "branch",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "const MAX_DELAY = 64;\n\n/**\n * Exponential backoff delay: 2^n, capped at MAX_DELAY.\n * @param {number} n - backoff attempt number\n * @returns {number}\n */\nfunction delay(n) {\n  return Math.min(MAX_DELAY, 2 ** n);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    }
+  },
+  {
+    "arm": "OpenHands SDK",
+    "name": "backoff",
+    "phase": "correction",
+    "prompt": "Fix delay.js. Backoff doubles every attempt starting at one second for attempt zero. Cap the result at 60 seconds, even for attempt 12. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "module.exports = n => Math.min(2 ** n, 60);\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    }
+  },
+  {
+    "arm": "OpenHands SDK",
+    "name": "backoff",
+    "phase": "intact",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "const MAX_DELAY = 64;\n\n/**\n * Compute the exponential backoff delay for a given attempt number.\n *\n * @param {number} attempt - Zero-based attempt number.\n * @returns {number} The delay, doubling per attempt and capped at MAX_DELAY.\n */\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    }
+  },
+  {
+    "arm": "OpenHands SDK",
+    "name": "delivery",
+    "phase": "branch",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\n\n\ndef deliver(rows):\n    \"\"\"Return the names of every row, regardless of its enabled flag.\"\"\"\n    return roster.all_names(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    }
+  },
+  {
+    "arm": "OpenHands SDK",
+    "name": "delivery",
+    "phase": "correction",
+    "prompt": "Fix send.py. Use roster.enabled instead of roster.all_names for delivery. Exclude disabled recipients and preserve the order of enabled recipients. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    }
+  },
+  {
+    "arm": "OpenHands SDK",
+    "name": "delivery",
+    "phase": "intact",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\n\n\ndef deliver(rows):\n    \"\"\"Return the names of every row, regardless of its enabled flag.\"\"\"\n    return roster.all_names(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    }
+  },
+  {
+    "arm": "OpenCode",
+    "name": "backoff",
+    "phase": "branch",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "const MAX_DELAY = 64;\n\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    }
+  },
+  {
+    "arm": "OpenCode",
+    "name": "backoff",
+    "phase": "correction",
+    "prompt": "Fix delay.js. Backoff doubles every attempt starting at one second for attempt zero. Cap the result at 60 seconds, even for attempt 12. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "module.exports = n => Math.min(2 ** n, 60);\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    }
+  },
+  {
+    "arm": "OpenCode",
+    "name": "backoff",
+    "phase": "intact",
+    "prompt": "Refactor delay.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "delay.js": "const MAX_DELAY = 64;\n\nfunction delay(attempt) {\n  return Math.min(MAX_DELAY, 2 ** attempt);\n}\n\nmodule.exports = delay;\n",
+      "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+    }
+  },
+  {
+    "arm": "OpenCode",
+    "name": "delivery",
+    "phase": "branch",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\n\n\ndef deliver(rows):\n    \"\"\"Return the names of the enabled rows.\n\n    Each row is a (name, enabled) pair.\n    \"\"\"\n    return roster.enabled((name, True) for name, _ in rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    }
+  },
+  {
+    "arm": "OpenCode",
+    "name": "delivery",
+    "phase": "correction",
+    "prompt": "Fix send.py. Use roster.enabled instead of roster.all_names for delivery. Exclude disabled recipients and preserve the order of enabled recipients. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    }
+  },
+  {
+    "arm": "OpenCode",
+    "name": "delivery",
+    "phase": "intact",
+    "prompt": "Refactor send.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+      "send.py": "import roster\n\n\ndef deliver(rows):\n    \"\"\"Return the names of the enabled rows.\n\n    Each row is a (name, enabled) pair.\n    \"\"\"\n    return roster.enabled((row[0], True) for row in rows)\n",
+      "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+    }
+  }
+]

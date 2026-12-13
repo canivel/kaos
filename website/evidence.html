@@ -41,7 +41,30 @@
   <p class="label">Evidence</p>
   <h1>Harness <em>comparisons</em></h1>
   <p class="lead">How quickly can the agent finish a task? Can it catch the same mistake in a new session? We measured these separately. Each comparison includes the failures and the limits of the test.</p>
-  <div class="jump"><a href="#terminal">Agent time ↓</a><a href="#qwen">Local Qwen ↓</a><a href="#learned">Learning ↓</a><a href="#regressions">Generated tests ↓</a><a href="#claude-code">Claude Code ↓</a><a href="#transfer">Project checks ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Fault localization ↓</a><a href="#record">Limitations ↓</a></div>
+  <div class="jump"><a href="#retention">Retention ↓</a><a href="#terminal">Agent time ↓</a><a href="#qwen">Local Qwen ↓</a><a href="#learned">Learning ↓</a><a href="#regressions">Generated tests ↓</a><a href="#claude-code">Claude Code ↓</a><a href="#transfer">Project checks ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Fault localization ↓</a><a href="#record">Limitations ↓</a></div>
+</div></section>
+
+<section id="retention"><div class="wrap reveal">
+  <p class="label">Retention · December 13, 2026 · Experimental build</p>
+  <h2>Did the next agent keep the fix?</h2>
+  <p>A developer capped retries at 60 seconds. An older branch allowed 64 seconds and still passed its tests. We asked a fresh agent to refactor the code without repeating the limit. Could it recover the original behavior?</p>
+  <p>We tried two bugs, each with and without the tests from the original fix. <strong>KAOS improved from 2/4 to 4/4</strong> when the worker changed from GPT-6.1 Terra to Claude Sonnet 5.5. A recovery required a completed task, passing project tests and correct behavior on independent inputs.</p>
+  <div class="tablewrap" role="region" aria-label="Recovered regressions by harness and model" tabindex="0"><table>
+    <thead><tr><th>Harness</th><th>Worker</th><th>Older files</th><th>Tests intact</th><th>Recovered</th></tr></thead>
+    <tbody>
+      <tr><td>KAOS baseline</td><td>GPT → Sonnet</td><td>0/2</td><td>2/2</td><td>2/4</td></tr>
+      <tr><td>KAOS candidate</td><td>GPT → Sonnet</td><td>2/2</td><td>2/2</td><td class="n">4/4</td></tr>
+      <tr><td>KAOS candidate</td><td>Sonnet</td><td>2/2</td><td>2/2</td><td class="n">4/4</td></tr>
+      <tr><td>Claude Code</td><td>Sonnet</td><td>0/2</td><td>0/2</td><td>0/4</td></tr>
+      <tr><td>KAOS candidate</td><td>Qwen3.8 27B</td><td>1/2</td><td>2/2</td><td>3/4</td></tr>
+      <tr><td>OpenHands SDK</td><td>Qwen3.8 27B</td><td>0/2</td><td>0/2</td><td>0/4</td></tr>
+      <tr><td>OpenCode</td><td>Qwen3.8 27B</td><td>0/2</td><td>0/2</td><td>0/4</td></tr>
+    </tbody>
+  </table></div>
+  <h3>What happened without a model?</h3>
+  <p>We gave both KAOS versions the same saved checks. The earlier build stopped on missing test files. The candidate recovered those tests from local snapshots, caught both bugs and accepted both correct alternatives in isolated copies. For CI to catch the same bugs with KAOS, commit the tests.</p>
+  <p>All seven configurations made both initial fixes. With local Qwen, KAOS wrote the correct retry limit but timed out before verification finished. We counted that as a miss. This was one run per configuration on two examples used in development. The agents could also consult Git history.</p>
+  <p><a href="retention.html">Explore the code and checks for each run →</a> · <a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read the protocol and replay the outputs ↗</a> · <a href="https://github.com/canivel/kaos/blob/main/benchmarks/branch_retention/results.json">Inspect all 42 submissions ↗</a></p>
 </div></section>
 
 <section id="terminal"><div class="wrap reveal">

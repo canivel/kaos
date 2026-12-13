@@ -70,6 +70,8 @@ Choose **Check session changes** to run active checks again. Regression tests re
 
 ## Run several models on one task
 
+[Watch the dashboard walkthrough with GPT and Claude](https://youtu.be/jOm61-NxBro) · [Try the sample project](../benchmarks/parallel_agents/README.md)
+
 Select **Parallel agents** below the message box. Choose two to six workers from the KAOS models available on this computer. You can choose a model more than once. The selection applies to the next message.
 
 For example, open a project with separate modules for latency, alerts and email redaction. Choose GPT, Claude and GPT again. Ask for the changes in the order you want to assign them.

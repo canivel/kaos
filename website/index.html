@@ -25,7 +25,7 @@
     <a class="brand" href="./"><img alt="KAOS" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
     <nav id="nav" aria-label="Main">
       <a href="./#how">How it works</a>
-      <a href="./#team">Team demo</a>
+      <a href="./#agents">Parallel agents</a>
       <a href="./#features">Features</a>
       <a href="evidence.html">Evidence</a>
       <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
@@ -41,17 +41,18 @@
   <section class="hero">
     <div class="wrap hero-main">
       <div class="intro">
-        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.3.0"><i></i>KAOS Desktop 3.3.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
+        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.4.0"><i></i>KAOS Desktop 3.4.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
         <h1>A <em>self-improving</em><br>coding harness.</h1>
         <p>KAOS learns deterministic checks and runs them across models and teams. It uses your project tests to rank checks and lessons and retire those that repeatedly cause failures.</p>
         <div class="cta">
           <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Get KAOS</a>
           <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch · 2:35</a>
         </div>
-        <div class="platforms">Open source <b>·</b> macOS <b>·</b> Windows <b>·</b> Linux</div>
+        <div class="platforms"><a href="#agents" data-watch>New · GPT and Claude in parallel ↗</a><br>Open source <b>·</b> macOS <b>·</b> Windows <b>·</b> Linux</div>
       </div>
       <a href="#how" class="desk-shot" data-watch aria-label="Watch GPT and local Qwen in KAOS Desktop with sound">
-        <video muted playsinline loop preload="none" width="1280" height="720" aria-hidden="true" poster="assets/arena.jpg" src="assets/arena-preview.mp4"></video>
+        <img width="1920" height="1080" alt="" src="assets/arena.jpg" fetchpriority="high">
+        <span class="watch-badge" aria-hidden="true">▶ &nbsp; Watch demo</span>
       </a>
       <div class="scene">
         <canvas aria-hidden="true"></canvas>
@@ -101,9 +102,13 @@
         <button data-time="91" aria-pressed="false"><span>01:31</span>Check and repair</button>
         <button data-time="137" aria-pressed="false"><span>02:17</span>Verify the score</button>
       </div>
-      <figure class="recording">
+      <figure class="recording" data-demo="arena">
         <div class="screen">
-          <video controls playsinline preload="metadata" poster="assets/arena.jpg" width="1920" height="1080" aria-label="How KAOS uses two tests learned with GPT to check a local Qwen edit" aria-describedby="recording-details">
+          <button type="button" class="video-cover" aria-label="Play How KAOS checks edits across models on YouTube" hidden>
+            <img loading="lazy" src="assets/arena.jpg" width="1920" height="1080" alt="">
+            <span class="watch-badge">▶ &nbsp; Play on YouTube · 2:35</span>
+          </button>
+          <video controls playsinline preload="none" poster="assets/arena.jpg" width="1920" height="1080" aria-label="How KAOS uses two tests learned with GPT to check a local Qwen edit" aria-describedby="recording-details">
             <source media="(max-width: 640px)" src="assets/arena-mobile.mp4" type="video/mp4">
             <source src="assets/arena.mp4" type="video/mp4">
             <track kind="captions" src="assets/arena.vtt" srclang="en" label="English">
@@ -117,7 +122,7 @@
           <button class="speed" aria-label="1× playback speed">1×</button>
           <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
         </div>
-        <figcaption id="recording-details">KAOS Desktop with GPT-6.1 Terra and local Qwen3.8 27B. The scoreboard uses the recorded code and sample plays. Narration uses a synthetic voice. <a class="link" href="assets/arena.mp4" download>Save video ↓</a></figcaption>
+        <figcaption id="recording-details">KAOS Desktop with GPT-6.1 Terra and local Qwen3.8 27B. The scoreboard uses the recorded code and sample plays. Narration uses a synthetic voice. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link youtube-link" href="https://youtu.be/KfhjTX3Y_Ws">Watch on YouTube ↗</a> <a class="link" href="assets/arena.mp4" download>Save video ↓</a></figcaption>
       </figure>
       <details class="session-notes">
         <summary>Read the prompts and see how KAOS selected the checks</summary>
@@ -151,6 +156,47 @@
       </section>
     </div>
   </section>
+  <section class="block" id="agents">
+    <div class="wrap reveal">
+      <p class="label">KAOS Desktop 3.4 · 1 min 47 sec · Parallel agents</p>
+      <h2>Watch GPT and Claude build one dashboard</h2>
+      <p class="lead">An incident dashboard exposes a customer email. One GPT worker removes the addresses, a second calculates latency, and Claude groups open alerts. Follow each worker in Agents and see what happens when KAOS combines their changes.</p>
+      <div class="chapters" role="group" aria-label="Parallel agents chapters">
+        <button data-time="0" aria-pressed="true"><span>00:00</span>The dashboard bug</button>
+        <button data-time="19" aria-pressed="false"><span>00:19</span>Assign the models</button>
+        <button data-time="36" aria-pressed="false"><span>00:36</span>Follow three agents</button>
+        <button data-time="53" aria-pressed="false"><span>00:53</span>Simple or Advanced</button>
+        <button data-time="71" aria-pressed="false"><span>01:11</span>Combine and test</button>
+      </div>
+      <figure class="recording" data-demo="agents">
+        <div class="screen">
+          <button type="button" class="video-cover" aria-label="Play GPT and Claude working in parallel on YouTube" hidden>
+            <img loading="lazy" src="assets/agents.jpg" width="1920" height="1080" alt="">
+            <span class="watch-badge">▶ &nbsp; Play on YouTube · 1:47</span>
+          </button>
+          <video controls playsinline preload="none" poster="assets/agents.jpg" width="1920" height="1080" aria-label="How two GPT workers and Claude build an incident dashboard" aria-describedby="agents-details">
+            <source src="assets/agents.mp4" type="video/mp4">
+            <track kind="captions" src="assets/agents.vtt" srclang="en" label="English">
+            <a href="assets/agents.mp4">Download the recording</a>
+          </video>
+        </div>
+        <div class="transport" hidden>
+          <button data-move="-5" aria-label="↶ 5s back">↶ 5s</button>
+          <button data-move="5" aria-label="5s ↷ forward">5s ↷</button>
+          <button class="moment" data-move="chapter">Replay chapter</button>
+          <button class="speed" aria-label="1× playback speed">1×</button>
+          <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
+        </div>
+        <figcaption id="agents-details">Replay of a KAOS run with shorter waits, sample incidents and synthetic narration. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link youtube-link" href="https://youtu.be/jOm61-NxBro">Watch on YouTube ↗</a> <a class="link" href="assets/agents.mp4" download>Save video ↓</a></figcaption>
+      </figure>
+      <details class="session-notes">
+        <summary>How do I try this on my own project?</summary>
+        <p>Open a Git project and save a test command in Advanced → Changes. Select Parallel agents below the message box and choose two to six workers. You can choose a model more than once. Each worker uses provider quota.</p>
+        <p>Type your request or click the microphone to dictate it locally. Review the transcript before sending. Choose Simple to follow chat and worker progress, or Advanced to inspect tools and diffs.</p>
+      </details>
+      <a class="link" href="https://github.com/canivel/kaos/tree/main/benchmarks/parallel_agents">Run the dashboard example ↗</a>
+    </div>
+  </section>
   <section class="block" id="team">
     <div class="wrap reveal">
       <p class="label">KAOS Desktop · 2 min 36 sec · Team walkthrough</p>
@@ -163,9 +209,13 @@
         <button data-time="88" aria-pressed="false"><span>01:28</span>Leo’s new adapter</button>
         <button data-time="124" aria-pressed="false"><span>02:04</span>Verify the repair</button>
       </div>
-      <figure class="recording">
+      <figure class="recording" data-demo="team">
         <div class="screen">
-          <video controls playsinline preload="metadata" poster="assets/team.jpg" width="1920" height="1080" aria-label="How Mia shares the Undo regression test with Leo through Git" aria-describedby="team-details">
+          <button type="button" class="video-cover" aria-label="Play How teams share a regression test on YouTube" hidden>
+            <img loading="lazy" src="assets/team.jpg" width="1920" height="1080" alt="">
+            <span class="watch-badge">▶ &nbsp; Play on YouTube · 2:36</span>
+          </button>
+          <video controls playsinline preload="none" poster="assets/team.jpg" width="1920" height="1080" aria-label="How Mia shares the Undo regression test with Leo through Git" aria-describedby="team-details">
             <source media="(max-width: 640px)" src="assets/team-mobile.mp4" type="video/mp4">
             <source src="assets/team.mp4" type="video/mp4">
             <track kind="captions" src="assets/team.vtt" srclang="en" label="English">
@@ -179,13 +229,13 @@
           <button class="speed" aria-label="1× playback speed">1×</button>
           <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
         </div>
-        <figcaption id="team-details">Two KAOS Desktop sessions with separate local databases and Git checkouts. The animated board uses the recorded code. Mia and Leo are example teammates. The voice is synthetic. <a class="link" href="assets/team.mp4" download>Save video ↓</a></figcaption>
+        <figcaption id="team-details">Two KAOS Desktop sessions with separate local databases and Git checkouts. The animated board uses the recorded code. Mia and Leo are example teammates. The voice is synthetic. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link youtube-link" href="https://youtu.be/sM1pOnIu4K8">Watch on YouTube ↗</a> <a class="link" href="assets/team.mp4" download>Save video ↓</a></figcaption>
       </figure>
       <details class="session-notes">
         <summary>What did Leo get when he pulled Mia’s change?</summary>
         <p><strong>The code and the test.</strong> Mia told GPT-6.1 Terra that Undo should only remove the current author’s last card. KAOS verified that the new test failed twice on the original code and passed twice on the fix. We merged both files in a local Git repository and pulled them into Leo’s checkout.</p>
         <p><strong>A separate conversation.</strong> We deliberately supplied an adapter that dropped the author check. Leo’s agent reported the failure. Leo clicked Run tests in Changes, asked the agent for a repair and reran the suite. The test file stayed identical.</p>
-        <p><strong>What changed since this recording.</strong> In Desktop 3.2.1 Leo ran the test manually. With Desktop 3.3.0 and automatic learning, KAOS imports Mia’s check, catches the regression and requests a repair automatically.</p>
+        <p><strong>What changed since this recording.</strong> In Desktop 3.2.1 Leo ran the test manually. Since Desktop 3.3.0, with automatic learning, KAOS imports Mia’s check, catches the regression and requests a repair automatically.</p>
       </details>
       <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/team-board">Replay automatic sync in two KAOS sessions ↗</a>
     </div>
@@ -268,7 +318,9 @@
         <h2>How fast was KAOS with Sonnet 5.5?</h2>
         <p class="lead">KAOS averaged <strong>32.91 seconds</strong> for all three tasks across two runs. Claude Code took <strong>99.55 seconds</strong> in one run. Both solved every task.</p>
         <p>Most of the difference came from how the agents tested a million-row edit. We developed this experimental KAOS profile on these tasks with memory off. With a separate local profile, Qwen3 8B solved 0/3 tasks and Qwen3.8 27B solved 2/3.</p>
-        <a class="link" href="evidence.html#terminal">See every run and the local model results <span aria-hidden="true">→</span></a>
+        <a class="link" href="evidence.html#terminal">See the timing runs and local results →</a>
+        <p><strong>Does a new session keep the fix?</strong> In two development projects, KAOS recovered 4/4 regressions with Sonnet and 3/4 with local Qwen. All agents made both initial fixes.</p>
+        <a class="link" href="retention.html">Inspect the 42 submissions and tests →</a>
       </div>
       <figure class="card bench-chart">
         <figcaption>Agent time · seconds · lower is faster</figcaption>
@@ -340,7 +392,7 @@
     <div class="wrap reveal">
       <img src="assets/kaos.svg" width="68" height="62" alt="">
       <h2>Try KAOS in your project</h2>
-      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.3.0/docs/app.md">Read the app guide ↗</a></div>
+      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.4.0/docs/app.md">Read the app guide ↗</a></div>
     </div>
   </section>
 </main>
@@ -349,6 +401,7 @@
     <a class="brand" href="./"><img alt="KAOS" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
     <a class="license" href="https://github.com/canivel/kaos/blob/main/LICENSE">MIT License</a>
     <a href="https://github.com/canivel/kaos">GitHub</a>
+    <a href="https://www.youtube.com/@kaosharness">YouTube</a>
     <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs</a>
     <a href="evidence.html">Evidence</a>
     <a href="download.html">Install</a>

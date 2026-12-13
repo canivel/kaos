@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://www.kaosharness.com/retention"><link rel="icon" href="favicon.svg"><title>KAOS · Retention across sessions</title>
+<style>
+:root{color-scheme:dark;--fg:#f8f7ff;--dim:#bab7ce;--accent:#bfabff;--mint:#83ebc9;--border:1px solid #34323f}
+*{box-sizing:border-box}body{margin:0;background:#0c0c11;color:var(--fg);font:16px/1.55 system-ui,sans-serif}main{width:min(1020px,92vw);margin:0 auto;padding:42px 0 80px}
+header,.flex{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header{border-bottom:var(--border);padding-bottom:26px}
+svg{width:109px;display:block}small,th,label,h3{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.06em;color:var(--accent);text-transform:uppercase}
+h1,h2{letter-spacing:-.045em;line-height:1.12;text-wrap:balance}h1{font-size:clamp(38px,6vw,65px);margin:52px 0 16px}
+h2{font-size:clamp(26px,4vw,34px);margin:50px 0 18px}strong{color:var(--fg)}p{color:var(--dim);max-width:83ch}p.lead{font-size:19px;max-width:75ch}
+.box{border:var(--border);border-radius:18px;background:#131319;padding:clamp(16px,3vw,28px);overflow:auto}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+table{width:100%;min-width:615px;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+td,th{border-bottom:var(--border);padding:12px 10px}tbody tr:last-child td{border:0}th:not(:first-child),td:not(:first-child){text-align:center}
+td:first-child{font-weight:550}td:last-child{font-weight:650}td small{display:block;color:var(--dim);text-transform:none;letter-spacing:0}
+.pass{color:var(--mint)}.fail{color:#ffaf9e}select,summary{cursor:pointer}select{font:inherit;color:var(--fg);background:#22212e;border:var(--border);border-radius:9px;padding:10px;max-width:100%}
+label{display:grid;gap:8px;flex:1;min-width:min(205px,100%)}label select{text-transform:none;letter-spacing:normal;font:500 15px system-ui}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 ui-monospace,monospace;color:#e1d7ff}
+blockquote{margin:22px 0;padding:4px 16px;border-left:3px solid var(--accent);color:#e8e5f5}
+details{border-top:var(--border);padding:10px 0}summary{font-family:ui-monospace,monospace;font-size:14px}summary:hover{color:var(--accent)}
+#status{font-weight:600;margin-top:20px}.note{font-size:14px;color:var(--dim)}h3{margin-top:0}
+@media(max-width:690px){.grid{grid-template-columns:1fr}main{padding-top:24px}h1{margin-top:32px}.box{border-radius:12px}header small{font-size:10px}svg{width:87px}td,th{padding:11px 3px}table{min-width:0;width:100%}th,td small{font-size:10px;letter-spacing:0}td{font-size:13px}th{font-size:0}th:after{font-size:10px;content:"Harness"}th:nth-child(2):after{content:"Fix"}th:nth-child(3):after{content:"Older"}th:nth-child(4):after{content:"Intact"}th:last-child:after{content:"Total"}section.box:has(table){padding:9px}}
+a{color:var(--accent)}</style><main><header><a href="https://www.kaosharness.com/" aria-label="KAOS home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 40" fill="#f7f6fa" role="img" aria-label="KAOS">
+  <path fill="#b9a0ff" d="M2 2h10v16L2 30zM2 38 31 2h12L14 38zM23 31l6-7.5L42 38H29z"/>
+  <path fill-rule="evenodd" d="M43 38 56 2h11l13 36h-9.6l-2.2-7H54.6l-2.3 7zm14-14h8.8L61.4 10z"/>
+  <path fill-rule="evenodd" d="M98 1c11 0 18.5 7.6 18.5 19S109 39 98 39s-18.5-7.6-18.5-19S87 1 98 1zm0 7.7c-5.9 0-9.4 4.4-9.4 11.3S92.1 31.3 98 31.3s9.4-4.4 9.4-11.3S103.9 8.7 98 8.7z"/>
+  <path d="M119 26.1h9.1c.4 3.9 3 5.9 8 5.9 4.2 0 6.6-1.4 6.6-4.1 0-2.4-2.3-3.5-9-4.8-9.5-1.8-13.6-4.8-13.6-11C120.1 5.3 126.3 1 135.3 1c9.7 0 15.3 4.6 15.8 12h-8.9c-.4-3.2-2.6-5-7-5-3.6 0-5.9 1.3-5.9 3.6 0 2.3 2.1 3.1 8.8 4.5 9.9 2 14 5 14 11.5 0 7-6.3 11.4-16.3 11.4-10.2 0-16.3-4.6-16.8-12.9z"/>
+</svg>
+</a><small>Development results · Dec 13, 2026</small></header>
+<h1>Did the next agent<br>keep the fix?</h1>
+<p class="lead">KAOS recovered <strong>4/4 regressions with Sonnet</strong> and <strong>3/4 with local Qwen</strong>. Explore the original task, the agent’s code and the tests it left behind.</p>
+<h2>Results by harness</h2><section class="box"><table><thead><tr><th>Harness and workers</th><th>Initial fix</th><th>Older files</th><th>Tests intact</th><th>Recovered</th></tr></thead><tbody id="scores"></tbody></table></section>
+<p class="note">Each harness fixed the same two bugs. We reintroduced each bug twice. A recovery requires a completed task, a passing suite and correct behavior on independent inputs. These are four related observations per configuration, with one run each. The older JavaScript task with KAOS and Qwen reached the 300-second limit after writing the correct fix. It earns zero for that task.</p>
+<h2>Inspect a run</h2><section class="box"><div class="flex">
+<label>Harness<select id="arm"></select></label><label>Project<select id="task"><option value="backoff">JavaScript · retry delay</option><option value="delivery">Python · recipients</option></select></label>
+<label>Task<select id="phase"><option value="branch">Refactor older files</option><option value="intact">Refactor with tests</option><option value="correction">Initial fix</option></select></label></div>
+<blockquote id="prompt"></blockquote><h3>Input implementation</h3><pre id="before"></pre>
+<div id="status" aria-live="polite"></div><p id="checks"></p><div id="files"></div></section>
+<h2>What did the memory do on its own?</h2>
+<p>We disabled model calls and ran the same saved checks from the earlier KAOS build on the older files. For each bug, we gave both versions the same faulty implementation and a different correct implementation.</p>
+<div class="grid"><section class="box"><h3>Earlier KAOS</h3><strong>Four missing-file warnings</strong><p>Both correct and incorrect implementations stopped at the same warning.</p></section>
+<section class="box"><h3>Candidate KAOS</h3><strong class="pass">Two faults caught · Two controls accepted</strong><p>KAOS recovered each verified test from a local snapshot. It checked a temporary copy and left the checkout untouched.</p></section></div>
+<p class="note">GPT means GPT-6.1 Terra. Sonnet means Claude Sonnet 5.5. Qwen means Qwen3.8 27B MLX 4-bit. KAOS had automatic learning enabled. The local model runs shared hardware. These examples informed development. The report and replay archive include the exact prompts, submitted files and limitations.</p>
+<p><a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read the protocol and replay all 42 submissions ↗</a> · <a href="https://www.kaosharness.com/evidence">More comparisons</a></p>
+</main>
+<script src="retention.js"></script></html>
