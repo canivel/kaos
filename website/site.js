@@ -40,8 +40,8 @@ if (!motion.matches && 'IntersectionObserver' in window) {
 }
 
 const youtubeIds = {
-  arena: '',
-  team: ''
+  arena: 'KfhjTX3Y_Ws',
+  team: 'sM1pOnIu4K8'
 };
 let stopRecording;
 const recordings = document.querySelectorAll('.recording video');

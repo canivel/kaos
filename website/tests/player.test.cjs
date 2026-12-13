@@ -21,3 +21,12 @@ test('each demo keeps two downloadable formats, captions and chapter navigation'
   }
   assert.equal(home.match(/<button data-time=/g).length,10);
 });
+test('both published demos use the same IDs for outbound links and on-demand embeds',()=>{
+  const player=read('site.js'), home=read('index.html');
+  for(const [demo,id] of [['arena','KfhjTX3Y_Ws'],['team','sM1pOnIu4K8']]){
+    assert.ok(player.includes(demo+": '"+id+"'"));
+    assert.ok(home.includes('href="https://youtu.be/'+id+'"'));
+  }
+  assert.ok(player.includes('https://www.youtube-nocookie.com/embed/'));
+  assert.ok(read('vercel.json').includes('frame-src https://www.youtube-nocookie.com;'));
+});

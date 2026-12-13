@@ -474,7 +474,7 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
 .watch-badge{position:absolute;inset:auto auto 6% 50%;transform:translateX(-50%);display:inline-flex;white-space:nowrap;align-items:center;padding:11px 20px;border:1px solid #b9a0ffab;border-radius:30px;background:#100d1aee;color:var(--text);font-size:15px;font-weight:520;transition:background .2s,color .2s}
 :is(.desk-shot,.video-cover):is(:hover,:focus-visible) .watch-badge{background:var(--accent);color:var(--bg)}
 .video-source[hidden]{display:none}
-.video-source{margin:0 12px 0 0}
+.recording figcaption .link{margin:6px 12px 0 0}
 @media(max-width:640px){.watch-badge{font-size:13px;padding:8px 14px}}
 
 /* Support */
