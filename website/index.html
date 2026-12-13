@@ -41,7 +41,7 @@
   <section class="hero">
     <div class="wrap hero-main">
       <div class="intro">
-        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.4.1"><i></i>Kaos Desktop 3.4.1 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
+        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.4.2"><i></i>Kaos Desktop 3.4.2 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
         <h1>A <em>self-improving</em><br>coding harness.</h1>
         <p>Kaos learns deterministic checks and runs them across models and teams. It uses your project tests to rank checks and lessons and retire those that repeatedly cause failures.</p>
         <div class="cta">
@@ -77,77 +77,76 @@
         </div>
       </div>
       <div class="board-panel" id="board-retention">
-        <h3>How often did the agent fix a returning bug?</h3>
-        <p>We brought back 12 bugs and asked for a refactor in a fresh session without mentioning the bug. <strong>Each score shows how often the agent fixed the bug again across 24 attempts. Compare results within a model column.</strong></p>
+        <h3>Can a new session fix a bug without a reminder?</h3>
+        <p>We brought back 12 bugs twice each and asked for a refactor. <strong>Each row compares two harnesses using the same model.</strong> The percentages show how often each fixed the bug again.</p>
         <!-- leaderboard retention -->
-    <table class="leaderboard" aria-label="Bugs fixed again in a fresh session">
-      <thead><tr><th scope="col">Harness</th><th scope="col"><span>GPT-6.1 Terra</span><abbr title="GPT-6.1 Terra">GPT-6.1</abbr></th><th scope="col"><span>Sonnet 5.5</span><abbr title="Sonnet 5.5">Sonnet</abbr></th><th scope="col"><span>Local Qwen3.8 27B</span><abbr title="Local Qwen3.8 27B">Qwen</abbr></th></tr></thead>
+    <table class="leaderboard" aria-label="Fix retention with the same model in each row">
+      <thead><tr><th scope="col">Harness</th><th scope="col">Model</th><th scope="col"><span>Harness retention</span><abbr title="Harness retention">Harness %</abbr></th><th scope="col"><span>Kaos retention</span><abbr title="Kaos retention">Kaos %</abbr></th></tr></thead>
       <tbody>
-        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="retention.html#compare=gpt-kaos-branch" aria-label="Kaos · GPT-6.1 Terra · 75%" class="score best" style="--fill:75%">75%</a></td><td><a href="retention.html#compare=sonnet-kaos-branch" aria-label="Kaos · Sonnet 5.5 · 91.7%" class="score best" style="--fill:91.7%">91.7%</a></td><td><a href="retention.html#compare=qwen-kaos-branch" aria-label="Kaos · Local Qwen3.8 27B · 79.2%" class="score best" style="--fill:79.2%">79.2%</a></td></tr>
-        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td><a href="retention.html#compare=gpt-codex-branch" aria-label="Codex CLI · GPT-6.1 Terra · 20.8%" class="score" style="--fill:20.8%">20.8%</a></td><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td></tr>
-        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=sonnet-claude-branch" aria-label="Claude Code · Sonnet 5.5 · 8.3%" class="score" style="--fill:8.3%">8.3%</a></td><td class="unmeasured" aria-label="Not measured">—</td></tr>
-        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=qwen-openhands-branch" aria-label="OpenHands SDK · Local Qwen3.8 27B · 8.3%" class="score" style="--fill:8.3%">8.3%</a></td></tr>
-        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=qwen-opencode-branch" aria-label="OpenCode · Local Qwen3.8 27B · 0%" class="score" style="--fill:0%">0%</a></td></tr>
+        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td><span>GPT-6.1 Terra</span><abbr title="GPT-6.1 Terra">GPT-6.1</abbr></td><td><a href="retention.html#compare=gpt-codex-branch" class="score" aria-label="Codex CLI · GPT-6.1 Terra · 20.8%" style="--fill:20.8%">20.8%</a></td><td><a href="retention.html#compare=gpt-kaos-branch" class="score best" aria-label="Kaos · GPT-6.1 Terra · 75%" style="--fill:75%">75%</a></td></tr>
+        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td><span>Sonnet 5.5</span><abbr title="Sonnet 5.5">Sonnet</abbr></td><td><a href="retention.html#compare=sonnet-claude-branch" class="score" aria-label="Claude Code · Sonnet 5.5 · 8.3%" style="--fill:8.3%">8.3%</a></td><td><a href="retention.html#compare=sonnet-kaos-branch" class="score best" aria-label="Kaos · Sonnet 5.5 · 91.7%" style="--fill:91.7%">91.7%</a></td></tr>
+        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td><span>Qwen3.8 27B</span><abbr title="Qwen3.8 27B">Qwen</abbr></td><td><a href="retention.html#compare=qwen-openhands-branch" class="score" aria-label="OpenHands SDK · Qwen3.8 27B · 8.3%" style="--fill:8.3%">8.3%</a></td><td><a href="retention.html#compare=qwen-kaos-branch" class="score best" aria-label="Kaos · Qwen3.8 27B · 79.2%" style="--fill:79.2%">79.2%</a></td></tr>
+        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td><span>Qwen3.8 27B</span><abbr title="Qwen3.8 27B">Qwen</abbr></td><td><a href="retention.html#compare=qwen-opencode-branch" class="score" aria-label="OpenCode · Qwen3.8 27B · 0%" style="--fill:0%">0%</a></td><td><a href="retention.html#compare=qwen-kaos-branch" class="score best" aria-label="Kaos · Qwen3.8 27B · 79.2%" style="--fill:79.2%">79.2%</a></td></tr>
       </tbody>
     </table>
     <!-- end leaderboard -->
-        <p class="board-note">We tried each bug twice, with and without the tests from the first fix. Reporting the bug without fixing it counted as a miss. <a href="evidence.html#stock">See the stock example →</a></p>
+        <p class="board-note">Kaos 3.4.1 and each comparison harness got 24 attempts. We kept the tests from the first fix for half of them. <a href="evidence.html#stock">See an example →</a></p>
       </div>
       <div class="board-panel" id="board-fixes">
-        <h3>How often did the agent fix the bug on the first request?</h3>
-        <p>We gave each agent the same 12 bugs and described the expected behavior. <strong>Each percentage shows how many of the 12 fixes passed.</strong></p>
+        <h3>How often did one request fix the bug?</h3>
+        <p>Each harness used <strong>Qwen3-Coder 30B on the same 15 bugs</strong>. A fix counted when the agent finished, the project tests passed and the code handled every unseen example.</p>
         <!-- leaderboard fixes -->
-    <table class="leaderboard" aria-label="Bugs fixed on the first request">
-      <thead><tr><th scope="col">Harness</th><th scope="col"><span>GPT-6.1 Terra</span><abbr title="GPT-6.1 Terra">GPT-6.1</abbr></th><th scope="col"><span>Sonnet 5.5</span><abbr title="Sonnet 5.5">Sonnet</abbr></th><th scope="col"><span>Local Qwen3.8 27B</span><abbr title="Local Qwen3.8 27B">Qwen</abbr></th></tr></thead>
+    <table class="leaderboard" aria-label="First request success">
+      <thead><tr><th scope="col">Harness</th><th scope="col"><span>Bugs fixed</span><abbr title="Bugs fixed">Fixed</abbr></th><th scope="col"><span>Correct code</span><abbr title="Correct code">Correct code</abbr></th><th scope="col"><span>Regression caught</span><abbr title="Regression caught">Bug caught</abbr></th></tr></thead>
       <tbody>
-        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="retention.html#compare=gpt-kaos-correction" aria-label="Kaos · GPT-6.1 Terra · 100%" class="score best" style="--fill:100%">100%</a></td><td><a href="retention.html#compare=sonnet-kaos-correction" aria-label="Kaos · Sonnet 5.5 · 100%" class="score best" style="--fill:100%">100%</a></td><td><a href="retention.html#compare=qwen-kaos-correction" aria-label="Kaos · Local Qwen3.8 27B · 91.7%" class="score" style="--fill:91.7%">91.7%</a></td></tr>
-        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td><a href="retention.html#compare=gpt-codex-correction" aria-label="Codex CLI · GPT-6.1 Terra · 100%" class="score best" style="--fill:100%">100%</a></td><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td></tr>
-        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=sonnet-claude-correction" aria-label="Claude Code · Sonnet 5.5 · 100%" class="score best" style="--fill:100%">100%</a></td><td class="unmeasured" aria-label="Not measured">—</td></tr>
-        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=qwen-openhands-correction" aria-label="OpenHands SDK · Local Qwen3.8 27B · 91.7%" class="score" style="--fill:91.7%">91.7%</a></td></tr>
-        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=qwen-opencode-correction" aria-label="OpenCode · Local Qwen3.8 27B · 100%" class="score best" style="--fill:100%">100%</a></td></tr>
+        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td><a href="evidence.html#matched-opencode" class="score best" aria-label="OpenCode · Bugs fixed · 93.3%" style="--fill:93.3%">93.3%</a></td><td><a href="evidence.html#matched-opencode" class="score best" aria-label="OpenCode · Correct code · 93.3%" style="--fill:93.3%">93.3%</a></td><td><a href="evidence.html#matched-opencode" class="score" aria-label="OpenCode · Regression caught · 40%" style="--fill:40%">40%</a></td></tr>
+        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="evidence.html#matched-kaos" class="score" aria-label="Kaos · Bugs fixed · 80%" style="--fill:80%">80%</a></td><td><a href="evidence.html#matched-kaos" class="score" aria-label="Kaos · Correct code · 80%" style="--fill:80%">80%</a></td><td><a href="evidence.html#matched-kaos" class="score best" aria-label="Kaos · Regression caught · 73.3%" style="--fill:73.3%">73.3%</a></td></tr>
+        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td><a href="evidence.html#matched-codex" class="score" aria-label="Codex CLI · Bugs fixed · 73.3%" style="--fill:73.3%">73.3%</a></td><td><a href="evidence.html#matched-codex" class="score" aria-label="Codex CLI · Correct code · 80%" style="--fill:80%">80%</a></td><td><a href="evidence.html#matched-codex" class="score" aria-label="Codex CLI · Regression caught · 40%" style="--fill:40%">40%</a></td></tr>
+        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td><a href="evidence.html#matched-claude" class="score" aria-label="Claude Code · Bugs fixed · 73.3%" style="--fill:73.3%">73.3%</a></td><td><a href="evidence.html#matched-claude" class="score" aria-label="Claude Code · Correct code · 80%" style="--fill:80%">80%</a></td><td><a href="evidence.html#matched-claude" class="score" aria-label="Claude Code · Regression caught · 40%" style="--fill:40%">40%</a></td></tr>
+        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td><a href="evidence.html#matched-openhands" class="score" aria-label="OpenHands SDK · Bugs fixed · 73.3%" style="--fill:73.3%">73.3%</a></td><td><a href="evidence.html#matched-openhands" class="score" aria-label="OpenHands SDK · Correct code · 86.7%" style="--fill:86.7%">86.7%</a></td><td><a href="evidence.html#matched-openhands" class="score" aria-label="OpenHands SDK · Regression caught · 13.3%" style="--fill:13.3%">13.3%</a></td></tr>
       </tbody>
     </table>
     <!-- end leaderboard -->
-        <p class="board-note">The agent had to finish and pass the project tests and our independent checks. Select a percentage to see each test.</p>
+        <p class="board-note">“Correct code” includes passing submissions even if the agent stopped early. “Regression caught” counts completed fixes whose tests rejected a known bug and accepted a reference solution. All five missed the ambiguous ledger task. <a href="evidence.html#matched">Inspect all 75 runs →</a></p>
       </div>
       <div class="board-panel" id="board-time">
-        <h3>Time to complete three terminal tasks</h3>
-        <p>Both agents used Sonnet 5.5. <strong>Kaos averaged 32.91 seconds</strong> over two runs. Claude Code took 99.55 seconds in one run.</p>
+        <h3>How long did a correct fix take?</h3>
+        <p>All five harnesses used <strong>Qwen3-Coder 30B on the same 15 bugs</strong>. Time per fix includes the time spent on failed attempts. Lower is faster.</p>
         <!-- leaderboard time -->
-    <table class="leaderboard" aria-label="Time per run in seconds with Sonnet 5.5">
-      <thead><tr><th scope="col">Harness</th><th scope="col"><span>Total time</span><abbr title="Total time">Total</abbr></th><th scope="col"><span>Count log events</span><abbr title="Count log events">Logs</abbr></th><th scope="col"><span>Cancel tasks</span><abbr title="Cancel tasks">Async</abbr></th><th scope="col"><span>Edit a million rows</span><abbr title="Edit a million rows">Vim</abbr></th></tr></thead>
+    <table class="leaderboard" aria-label="Seconds per correct fix">
+      <thead><tr><th scope="col">Harness</th><th scope="col"><span>Time per fix</span><abbr title="Time per fix">Sec / fix</abbr></th><th scope="col"><span>Fastest on</span><abbr title="Fastest on">Fastest</abbr></th><th scope="col"><span>Bugs fixed</span><abbr title="Bugs fixed">Fixed</abbr></th></tr></thead>
       <tbody>
-        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="evidence.html#terminal" aria-label="Kaos · Total time · 32.91 s" class="score best" style="--fill:33.1%">32.91 s</a></td><td><a href="evidence.html#terminal" aria-label="Kaos · Count log events · 8.24 s" class="score best" style="--fill:64.2%">8.24 s</a></td><td><a href="evidence.html#terminal" aria-label="Kaos · Cancel tasks · 13.35 s" class="score best" style="--fill:69.7%">13.35 s</a></td><td><a href="evidence.html#terminal" aria-label="Kaos · Edit a million rows · 11.32 s" class="score best" style="--fill:16.8%">11.32 s</a></td></tr>
-        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td><a href="evidence.html#terminal" aria-label="Claude Code · Total time · 99.55 s" class="score" style="--fill:100%">99.55 s</a></td><td><a href="evidence.html#terminal" aria-label="Claude Code · Count log events · 12.83 s" class="score" style="--fill:100%">12.83 s</a></td><td><a href="evidence.html#terminal" aria-label="Claude Code · Cancel tasks · 19.15 s" class="score" style="--fill:100%">19.15 s</a></td><td><a href="evidence.html#terminal" aria-label="Claude Code · Edit a million rows · 67.57 s" class="score" style="--fill:100%">67.57 s</a></td></tr>
-        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
-        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
-        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
+        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td><a href="evidence.html#matched-opencode" class="score best" aria-label="OpenCode · Time per fix · 52.1 s" style="--fill:58.4%">52.1 s</a></td><td><a href="evidence.html#matched-opencode" class="score" aria-label="OpenCode · Fastest on · 6.7%" style="--fill:6.7%">6.7%</a></td><td><a href="evidence.html#matched-opencode" class="score best" aria-label="OpenCode · Bugs fixed · 93.3%" style="--fill:93.3%">93.3%</a></td></tr>
+        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td><a href="evidence.html#matched-openhands" class="score" aria-label="OpenHands SDK · Time per fix · 60.8 s" style="--fill:68.1%">60.8 s</a></td><td><a href="evidence.html#matched-openhands" class="score" aria-label="OpenHands SDK · Fastest on · 0%" style="--fill:0%">0%</a></td><td><a href="evidence.html#matched-openhands" class="score" aria-label="OpenHands SDK · Bugs fixed · 73.3%" style="--fill:73.3%">73.3%</a></td></tr>
+        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td><a href="evidence.html#matched-claude" class="score" aria-label="Claude Code · Time per fix · 64.3 s" style="--fill:72%">64.3 s</a></td><td><a href="evidence.html#matched-claude" class="score best" aria-label="Claude Code · Fastest on · 60%" style="--fill:60%">60%</a></td><td><a href="evidence.html#matched-claude" class="score" aria-label="Claude Code · Bugs fixed · 73.3%" style="--fill:73.3%">73.3%</a></td></tr>
+        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="evidence.html#matched-kaos" class="score" aria-label="Kaos · Time per fix · 85.8 s" style="--fill:96.1%">85.8 s</a></td><td><a href="evidence.html#matched-kaos" class="score" aria-label="Kaos · Fastest on · 13.3%" style="--fill:13.3%">13.3%</a></td><td><a href="evidence.html#matched-kaos" class="score" aria-label="Kaos · Bugs fixed · 80%" style="--fill:80%">80%</a></td></tr>
+        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td><a href="evidence.html#matched-codex" class="score" aria-label="Codex CLI · Time per fix · 89.3 s" style="--fill:100%">89.3 s</a></td><td><a href="evidence.html#matched-codex" class="score" aria-label="Codex CLI · Fastest on · 13.3%" style="--fill:13.3%">13.3%</a></td><td><a href="evidence.html#matched-codex" class="score" aria-label="Codex CLI · Bugs fixed · 73.3%" style="--fill:73.3%">73.3%</a></td></tr>
       </tbody>
     </table>
     <!-- end leaderboard -->
-        <p class="board-note">Both passed all 13 tests. Kaos checked a sample of the million rows. Claude Code checked all of them. Setup and grading time are excluded. <a href="evidence.html#terminal">See all runs →</a></p>
+        <p class="board-note">We divided total time by successful fixes. “Fastest” shows the share of tasks where that harness delivered the fastest correct fix. <a href="evidence.html#matched">See timings →</a></p>
       </div>
       <div class="board-panel" id="board-cost">
-        <h3>Estimated cost for three terminal tasks</h3>
-        <p>Both agents used Sonnet 5.5. <strong>Kaos averaged 4.33¢</strong> for all three tasks across two runs. Claude Code cost an estimated 12.61¢ in one run.</p>
+        <h3>What would a correct fix cost at the same token rates?</h3>
+        <p>We priced the tokens each harness used on <strong>the same 15 bugs with Qwen3-Coder 30B</strong>. Each estimate includes failed attempts. Lower is cheaper.</p>
         <!-- leaderboard cost -->
-    <table class="leaderboard" aria-label="Estimated cost in US cents with Sonnet 5.5">
-      <thead><tr><th scope="col">Harness</th><th scope="col"><span>Total cost</span><abbr title="Total cost">Total</abbr></th><th scope="col"><span>Count log events</span><abbr title="Count log events">Logs</abbr></th><th scope="col"><span>Cancel tasks</span><abbr title="Cancel tasks">Async</abbr></th><th scope="col"><span>Edit a million rows</span><abbr title="Edit a million rows">Vim</abbr></th></tr></thead>
+    <table class="leaderboard" aria-label="Estimated US cents per correct fix">
+      <thead><tr><th scope="col">Harness</th><th scope="col"><span>Cost per fix</span><abbr title="Cost per fix">¢ per fix</abbr></th><th scope="col"><span>Cheapest on</span><abbr title="Cheapest on">Cheapest</abbr></th><th scope="col"><span>Bugs fixed</span><abbr title="Bugs fixed">Fixed</abbr></th></tr></thead>
       <tbody>
-        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="evidence.html#cost" aria-label="Kaos · Total cost · 4.33¢" class="score best" style="--fill:34.3%">4.33¢</a></td><td><a href="evidence.html#cost" aria-label="Kaos · Count log events · 1.17¢" class="score best" style="--fill:25.5%">1.17¢</a></td><td><a href="evidence.html#cost" aria-label="Kaos · Cancel tasks · 1.75¢" class="score best" style="--fill:39.6%">1.75¢</a></td><td><a href="evidence.html#cost" aria-label="Kaos · Edit a million rows · 1.41¢" class="score best" style="--fill:38.9%">1.41¢</a></td></tr>
-        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td><a href="evidence.html#cost" aria-label="Claude Code · Total cost · 12.61¢" class="score" style="--fill:100%">12.61¢</a></td><td><a href="evidence.html#cost" aria-label="Claude Code · Count log events · 4.57¢" class="score" style="--fill:100%">4.57¢</a></td><td><a href="evidence.html#cost" aria-label="Claude Code · Cancel tasks · 4.41¢" class="score" style="--fill:100%">4.41¢</a></td><td><a href="evidence.html#cost" aria-label="Claude Code · Edit a million rows · 3.63¢" class="score" style="--fill:100%">3.63¢</a></td></tr>
-        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
-        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
-        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
+        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td><a href="evidence.html#matched-opencode" class="score best" aria-label="OpenCode · Cost per fix · 0.64¢" style="--fill:25.3%">0.64¢</a></td><td><a href="evidence.html#matched-opencode" class="score" aria-label="OpenCode · Cheapest on · 26.7%" style="--fill:26.7%">26.7%</a></td><td><a href="evidence.html#matched-opencode" class="score best" aria-label="OpenCode · Bugs fixed · 93.3%" style="--fill:93.3%">93.3%</a></td></tr>
+        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td><a href="evidence.html#matched-claude" class="score" aria-label="Claude Code · Cost per fix · 1.19¢" style="--fill:46.8%">1.19¢</a></td><td><a href="evidence.html#matched-claude" class="score best" aria-label="Claude Code · Cheapest on · 60%" style="--fill:60%">60%</a></td><td><a href="evidence.html#matched-claude" class="score" aria-label="Claude Code · Bugs fixed · 73.3%" style="--fill:73.3%">73.3%</a></td></tr>
+        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td><a href="evidence.html#matched-openhands" class="score" aria-label="OpenHands SDK · Cost per fix · 1.52¢" style="--fill:59.5%">1.52¢</a></td><td><a href="evidence.html#matched-openhands" class="score" aria-label="OpenHands SDK · Cheapest on · 0%" style="--fill:0%">0%</a></td><td><a href="evidence.html#matched-openhands" class="score" aria-label="OpenHands SDK · Bugs fixed · 73.3%" style="--fill:73.3%">73.3%</a></td></tr>
+        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="evidence.html#matched-kaos" class="score" aria-label="Kaos · Cost per fix · 1.86¢" style="--fill:73.2%">1.86¢</a></td><td><a href="evidence.html#matched-kaos" class="score" aria-label="Kaos · Cheapest on · 6.7%" style="--fill:6.7%">6.7%</a></td><td><a href="evidence.html#matched-kaos" class="score" aria-label="Kaos · Bugs fixed · 80%" style="--fill:80%">80%</a></td></tr>
+        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td><a href="evidence.html#matched-codex" class="score" aria-label="Codex CLI · Cost per fix · 2.55¢" style="--fill:100%">2.55¢</a></td><td><a href="evidence.html#matched-codex" class="score" aria-label="Codex CLI · Cheapest on · 0%" style="--fill:0%">0%</a></td><td><a href="evidence.html#matched-codex" class="score" aria-label="Codex CLI · Bugs fixed · 73.3%" style="--fill:73.3%">73.3%</a></td></tr>
       </tbody>
     </table>
     <!-- end leaderboard -->
-        <p class="board-note">Both passed all 13 tests. Kaos checked a sample of the million rows. Claude Code checked all of them. We used recorded token usage and US list prices. <a href="evidence.html#cost">See all runs and costs →</a></p>
+        <p class="board-note">We divided the total estimate by successful fixes. “Cheapest” is the percentage of tasks with the lowest cost for a correct fix. These local runs had no API bill. <a href="evidence.html#matched">See token counts and rates →</a></p>
       </div>
+      <p class="board-followup" hidden>These runs used a development build of Kaos. <a href="evidence.html#followup-fixes">Compare the 60-step retest with OpenHands →</a></p>
       <div class="board-footer">
-        <span class="board-key">Best in column</span>
-        <span class="board-missing">— &nbsp; Not tested with this model</span>
-        <span id="board-scope">12 new projects · 6 Python and 6 JavaScript · One attempt per task</span>
+        <span class="board-key">Best in each pair</span>
+        <span id="board-scope">12 projects · 24 refactors per harness and model</span>
       </div>
     </div>
   </section>
@@ -245,35 +244,6 @@
       </section>
     </div>
   </section>
-  <section class="block" id="speed">
-    <div class="wrap split reveal">
-      <div>
-        <p class="label">Terminal-Bench 2 · Three development tasks</p>
-        <h2>How long did three terminal tasks take?</h2>
-        <p class="lead">Kaos averaged <strong>32.91 seconds</strong> for all three tasks across two runs. Claude Code took <strong>99.55 seconds</strong> in one run. Both passed all 13 independent tests.</p>
-        <p>The Vim task accounted for most of the gap. Kaos tested a sample and Claude Code checked all million rows. We developed this experimental Kaos profile on these tasks with memory off. With a separate local profile, Qwen3 8B solved 0/3 tasks and Qwen3.8 27B solved 2/3.</p>
-        <a class="link" href="evidence.html#terminal">See the timing runs and local results →</a>
-      </div>
-      <figure class="card bench-chart">
-        <figcaption>Agent time · seconds · lower is faster</figcaption>
-        <div class="bench-choices" role="group" aria-label="Compare tasks" hidden>
-            <button type="button" data-caption="Both agents passed all 13 tests. Times exclude setup and independent grading.">All three</button>
-            <button type="button" data-caption="Count log events across five date ranges. Both agents passed 2 of 2 tests.">Logs</button>
-            <button type="button" data-caption="Limit concurrent tasks and clean up after cancellation. Both agents passed 6 of 6 tests.">Async</button>
-            <button type="button" data-caption="Write Vim macros for a million rows. Kaos checked a sample. The independent verifier tested the full file. Both agents passed 5 of 5 tests.">Vim</button>
-        </div>
-          <div class="bench-trial" data-seconds="32.91 8.24 13.35 11.32" style="--fraction:0.33059">
-            <span>Kaos · Average of two runs</span><output>32.91 s</output>
-            <span class="bench-track" aria-hidden="true"><span></span></span>
-          </div>
-          <div class="bench-trial" data-seconds="99.55 12.83 19.15 67.57" style="--fraction:1.00000">
-            <span>Claude Code · One run</span><output>99.55 s</output>
-            <span class="bench-track" aria-hidden="true"><span></span></span>
-          </div>
-        <p class="bench-caption" aria-live="polite">Both agents passed all 13 tests. Times exclude setup and independent grading.</p>
-      </figure>
-    </div>
-  </section>
   <section class="block" id="agents">
     <div class="wrap reveal">
       <p class="label">Kaos Desktop 3.4 · 1 min 47 sec · Parallel agents</p>
@@ -312,7 +282,7 @@
         <p>Open a Git project and save a test command in Advanced → Changes. Select Parallel agents below the message box and choose two to six workers. You can choose a model more than once. Each worker uses provider quota.</p>
         <p>Type your request or click the microphone to dictate it locally. Review the transcript before sending. Choose Simple to follow chat and worker progress, or Advanced to inspect tools and diffs.</p>
       </details>
-      <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.4.1/benchmarks/parallel_agents">Run the dashboard example ↗</a>
+      <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.4.2/benchmarks/parallel_agents">Run the dashboard example ↗</a>
     </div>
   </section>
   <section class="block" id="team">
@@ -475,7 +445,7 @@
     <div class="wrap reveal">
       <img src="assets/kaos.svg" width="68" height="62" alt="">
       <h2>Try Kaos in your project</h2>
-      <div class="cta"><a class="btn" href="download.html">Download Kaos <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.4.1/docs/app.md">Read the app guide ↗</a></div>
+      <div class="cta"><a class="btn" href="download.html">Download Kaos <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.4.2/docs/app.md">Read the app guide ↗</a></div>
     </div>
   </section>
 </main>

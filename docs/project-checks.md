@@ -85,6 +85,16 @@ Give the agent an observable result to check. In this example the test should in
 4. **Review the file.** The test is an ordinary project file. You can commit it and run it in CI. Kaos records the path, label, test and command fingerprints and proof in local memory. It never reads a runnable command from the learned rule.
 5. **Check later work.** When the agent edits files, Kaos can rerun the suite in a clean copy. A matching failure can trigger one repair and another run. A changed test or command requires review. Disable the old check before intentionally replacing the test.
 
+### When an edit gets stuck
+
+For an eligible correction, Kaos asks the agent to write and run the test before implementing the fix. For a numeric limit, it asks for examples below, at and above the limit. For example, if a booking ends at minute 10, a second booking starting at minute 19 leaves a nine-minute gap. A start at minute 20 leaves a ten-minute gap.
+
+A failing import can mean that a new test targets the wrong function. Kaos asks the agent to use the import and call signature from the original tests. If the same labeled assertion fails twice, it asks the agent to check the arithmetic in its own example. It keeps the original tests out of scope unless you explicitly request a change. After these warnings, a successful run of the configured test command prompts the agent to finish if the request is complete. This reminder does not decide the outcome or the grade. Before accepting a completed edit after either warning, Kaos requests an isolated run of the configured verifier. If the verifier fails, the turn reports a failed check even when the agent says it finished.
+
+If the native agent repeats an identical sequence of tool calls and results four times, Kaos can run the project tests in an isolated copy. A failure allows one repair attempt. The model receives the original instructions and a short diagnostic without the repeated tool exchanges. The full history remains in the session. The repair can use at most ten remaining model calls and still has to respect the permissions and spending limit.
+
+Kaos verifies that the repair changed only previously edited implementation files and reruns the tests in a clean copy. If it cannot verify the repair, it reports the failure. A passing project test alone cannot establish that every input works.
+
 ### When the branch predates the test
 
 You fix a retry bug on main. A week later you refactor an older branch. Its tests check the first retry, so a 64-second delay passes even though the limit is 60 seconds.

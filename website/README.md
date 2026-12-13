@@ -30,21 +30,16 @@ From the linked `website/` folder, use `npx vercel` for a preview or
   [bug fixing](https://www.kaosharness.com/?area=fixes#benchmarks),
   [speed](https://www.kaosharness.com/?area=time#benchmarks) and
   [estimated cost](https://www.kaosharness.com/?area=cost#benchmarks).
-  Each harness has one row. The first two views group percentages by model.
-  A dash means the pairing was not tested. Select a percentage to inspect each task.
-  For speed and cost, average the two Kaos runs with sample checks and compare them
-  with the single Claude Code run. Show the two earlier Kaos shell runs separately
-  on the evidence page. Use full precision before rounding times and US cents.
+  Retention compares each harness with Kaos on the same model in each row.
+  First fixes, speed and cost use the [15-task comparison](../benchmarks/matched/README.md).
+  Include every attempt in the time and cost totals. Count a win only for a correct fix.
+  The evidence page lists each task and token counts. Keep older studies separate.
 - After updating the [archive](../benchmarks/branch_retention/README.md) or the timing data,
   run `node scripts/leaderboard.cjs` from the repository root. Commit the resulting
-  static tables in `website/index.html`. Keep the JSON files under
+  static tables in `website/index.html` and `website/evidence.html`. Keep the JSON files under
   `assets/retention-*` in sync with the archive. The twelve-project data comes from
   `extended.json` and `extended.py` (export `CASES` to `retention-projects.json`).
   Keep the original run IDs in `retention.js` so older links still work. Run `node --test website/tests/*.cjs`.
-- The timing chart in `index.html` uses the [verified trial data](../benchmarks/terminal_bench/dev/speed-2026-12-12.results.json).
-  Each `data-seconds` list gives total, logs, async and Vim times in that order. The Kaos row averages the two sample runs.
-  Keep the static totals, bar widths, captions, evidence tables and root README
-  consistent. Test every task button with reduced motion enabled.
 - Keep the limits of each comparison alongside its results. Use registered
   runs in `benchmarks/terminal_bench/dev/`. Include negative results and
   distinguish unknowns from measured outcomes. No benchmark score is claimed.

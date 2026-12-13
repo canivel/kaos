@@ -658,7 +658,7 @@ class NativeBackend(Backend):
         s._add_usage(response)
         return (response.content or "").strip()
 
-    async def prompt(self, text: str) -> str:
+    async def prompt(self, text: str, *, test_feedback=None) -> str:
         s = self._session
         self._cancelled = False
         hub = getattr(self, "_hub", None)
@@ -679,15 +679,33 @@ class NativeBackend(Backend):
         if self.plan:
             text = f"{PLAN_NOTE}\n\n{text}"
         self.conversation.append({"role": "user", "content": text})
+        self._task_message = self.conversation[-1]
         try:
-            return await self._loop()
+            return await self._loop(feedback=test_feedback)
         except asyncio.CancelledError:
             self._repair()
             if self._cancelled:
                 return "cancelled"
             raise
 
-    async def _loop(self) -> str:
+    def can_retry_loop(self) -> bool:
+        return (not self.plan and not self._cancelled and self._remaining > 0
+                and any(m is self._task_message for m in self.conversation))
+
+    async def retry_loop(self, diagnostic: str) -> str:
+        """Omit stuck exchanges from the next calls only. Persist the complete history."""
+        start = next(i for i, m in enumerate(self.conversation) if m is self._task_message)
+        skip = (start + 1, len(self.conversation))
+        self.conversation.append({"role": "user", "content": diagnostic})
+        try:
+            return await self._loop(skip=skip)
+        except asyncio.CancelledError:
+            self._repair()
+            if self._cancelled:
+                return "cancelled"
+            raise
+
+    async def _loop(self, *, skip=None, feedback=None) -> str:
         s = self._session
         config = self._config()
         retried_context = False
@@ -698,24 +716,31 @@ class NativeBackend(Backend):
             self._connect_noted = True
             s._emit(Event("info_note", {"text": "A connector is still starting; it joins "
                                                 "this conversation when it is ready."}))
-        for iteration in range(self.max_iterations):
+        limit = min(10, self._remaining) if skip else self.max_iterations
+        for iteration in range(limit):
+            self._remaining = limit - iteration - 1
             if self._cancelled:
                 self._repair()
                 return "cancelled"
             if s._budget_gate():              # a person's ceiling: stop before the call
                 self._persist()
                 return "budget"
-            if self.context_used()["share"] >= self.COMPACT_AT:
+            if not skip and self.context_used()["share"] >= self.COMPACT_AT:
                 await self.compact(auto=True)
             live: list[str] = []          # text of this call already shown
             more = {"on_delta": lambda text, _live=live: self._delta(text, _live)} \
                 if getattr(self, "_stream", False) else {}
             try:
+                messages = self.conversation
+                if skip:
+                    messages = messages[:skip[0]] + messages[skip[1]:]
                 response = await self._guard(self.router.route(
-                    agent_id=s.agent_id, messages=self.conversation,
+                    agent_id=s.agent_id, messages=messages,
                     tools=self.tools.list_tools(), config=config, **more))
             except Exception as e:  # noqa: BLE001
                 # Too long for the model: summarise once and try again.
+                if skip and getattr(e, "kind", "") == "context":
+                    return "tool_loop"
                 if getattr(e, "kind", "") == "context" and not retried_context \
                         and (await self.compact(auto=True))["compacted"]:
                     retried_context = True
@@ -728,7 +753,7 @@ class NativeBackend(Backend):
             # cutoffs. Harbor applies its own registered retry policy.
             if response.stop_reason == "max_tokens" and (response.tool_calls or not response.content):
                 self._delta(None, live)
-                retry = not retried_truncation and not s.metadata.get("bench") and iteration + 1 < self.max_iterations
+                retry = not retried_truncation and not s.metadata.get("bench") and iteration + 1 < limit
                 s._journal("truncated_action", {"retry": retry, "calls": len(response.tool_calls or [])})
                 if not retry:
                     self._persist()
@@ -782,8 +807,13 @@ class NativeBackend(Backend):
                     fut.cancel()
             if stopped:
                 return stopped
-            action = guard.observe(response.tool_calls, self.conversation[-len(response.tool_calls):],
-                                   bench=s.metadata.get("bench", False))
+            results = self.conversation[-len(response.tool_calls):]
+            action = guard.observe(response.tool_calls, results, bench=s.metadata.get("bench", False))
+            if feedback and not action:
+                hint = feedback.observe(response.tool_calls, results)
+                if hint:
+                    s._journal("test_feedback", {"hint": hint})
+                    results[-1]["content"] += "\n[Kaos] " + hint
             if action:
                 note = ("The same tools returned identical results three times. Change approach "
                         "or finish with what you know. Another identical cycle will stop this turn."
@@ -1334,10 +1364,14 @@ class Session:
             sent = f"{self.preface}\n\n{text}"
             self.preface = ""
         command = None
+        feedback = None
         if not internal and self.learning and self.check_mode != "off":
             from kaos.harness import regression
             command = regression.verifier(self)
-            sent += regression.instruction(self, text, command)
+            instruction = regression.instruction(self, text, command)
+            if instruction and isinstance(self.backend, NativeBackend) and not self.metadata.get("bench"):
+                feedback = regression.TestFeedback(command)
+            sent += instruction
         self._journal("user_prompt", {"text": text[:8000], "internal": internal})
         if self.team_link and not internal and not self.team_link.task:
             self.team_link.task = text
@@ -1347,10 +1381,18 @@ class Session:
         changed = None
         try:
             with _budget.within(self.ledger):     # agents started in this turn draw from it
-                stop = await self.backend.prompt(sent)
+                if feedback is not None:
+                    stop = await self.backend.prompt(sent, test_feedback=feedback)
+                else:
+                    stop = await self.backend.prompt(sent)
+                if (stop == "tool_loop" and feedback is not None
+                        and self.backend.can_retry_loop() and not self._budget_gate()):
+                    stop = await regression.retry_loop(self, snapshot, command)
                 if not internal and self.learning and self.check_mode != "off" and stop in (
                         "end_turn", "stop", "completed"):
                     stop, changed = await self._check_edits(snapshot, text, stop, command)
+                    if feedback is not None and changed:
+                        stop = await feedback.confirm(self, command, stop)
         except asyncio.CancelledError:
             # The client abandoned the turn. It still happened: record it, so
             # /undo and the transcript line up with what the person saw.

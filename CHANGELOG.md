@@ -4,6 +4,13 @@ All notable changes to KAOS are documented here.
 
 ## [Unreleased]
 
+## [3.4.2] - 2026-12-13
+
+- For an eligible bug fix, Kaos asks for a failing test first and checks numeric examples on both sides of a limit.
+- If the native agent repeats a tool sequence while the project tests fail, Kaos can try one repair with the original instructions and a short diagnostic. It uses the existing permissions and budget and verifies the result in an isolated copy.
+- Repeated assertion failures and missing imports can trigger feedback during a correction. A test label may start with a digit.
+- [Compare five harnesses](benchmarks/matched/README.md) on the same 15 bug fixes with Qwen3-Coder 30B. The results include failed attempts, elapsed time and estimated token cost.
+
 ## [3.4.1] - 2026-12-13
 
 - Desktop dictation recognizes the name Kaos in common requests such as “ask Kaos to run tests.” Typed text stays unchanged.

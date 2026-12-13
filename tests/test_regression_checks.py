@@ -498,3 +498,141 @@ async def test_alternate_label_requires_isolated_repeat(project, monkeypatch, ba
     monkeypatch.setattr(regression, "_run", lambda *_args, **_kwargs: next(runs))
     async with configured(project) as s:
         assert await regression._confirm_alternate(s, "snapshot", COMMAND, rules, saved, failure) == rules
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["repair", "tamper", "loop", "limit", "deny", "green"])
+async def test_stuck_native_edit(project, action, monkeypatch):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_harbor import ScriptedRouter, reply
+
+    db, ws = project
+    if ws.check_sandbox == "none":
+        pytest.skip("requires an offline sandbox")
+
+    def write(path, data):
+        return reply(calls=[("write_file", {"path": path, "content": data})])
+
+    ws.write_text("report.json", "[]")
+    repeat = [reply(calls=[("read_file", {"path": "report.json"})]) for _ in range(4)]
+    start = [write("test_report.py", TEST), write("report.json", GOOD if action == "green" else BAD)]
+    repair = {"tamper": [write("test_report.py", ""), reply("done")],
+              "loop": repeat}.get(action, [write("report.json", GOOD), reply("done")])
+    router = ScriptedRouter(start + repeat + repair)
+    backend = NativeBackend(router, max_iterations=6 if action == "limit" else 30)
+    if action == "deny":
+        async def refuse(*args):
+            return False
+        monkeypatch.setattr(regression, "_permit", refuse)
+    async with Session(db, ws, backend, permissions=Permissions("auto"),
+                       config={"harness": {"verify": COMMAND}}) as session:
+        result = await session.prompt("Fix the total for visible rows in report.json")
+        assert result.stop_reason == {"repair": "end_turn", "tamper": "check_failed"}.get(action, "tool_loop")
+        if action in ("green", "deny", "limit"):
+            assert len(router.seen) == 6
+        else:
+            assert len(router.seen) == 6 + len(repair)
+            assert "only_visible_rows" in router.seen[6][-1]["content"]
+            assert not any(m["role"] == "tool" for m in router.seen[6])
+            assert sum(m["role"] == "tool" for m in backend.conversation) == result.tool_calls
+            assert session.checked_correction == (action == "repair")
+
+
+@pytest.mark.asyncio
+async def test_stalled_edit_failing_existing_suite(project):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_harbor import ScriptedRouter, reply
+
+    db, ws = project
+    if ws.check_sandbox == "none":
+        pytest.skip("requires an offline sandbox")
+    ws.write_text("report.json", "[]")
+    ws.write_text("test_report.py", TEST.replace("KAOS_EXPECT:only_visible_rows", "existing"))
+    router = ScriptedRouter([
+        reply(calls=[("write_file", {"path": "report.json", "content": BAD})]),
+        *[reply(calls=[("read_file", {"path": "report.json"})]) for _ in range(4)],
+        reply(calls=[("write_file", {"path": "report.json", "content": GOOD})]),
+        reply("done")])
+    async with Session(db, ws, NativeBackend(router), permissions=Permissions("auto"),
+                       config={"harness": {"verify": COMMAND}}) as session:
+        result = await session.prompt("Fix visible totals in report.json")
+        assert result.stop_reason == "end_turn"
+        assert '"suite": "failed"' in router.seen[5][-1]["content"]
+        assert ws.read_text("report.json") == GOOD
+
+
+def test_recurring_assertion_ignores_command_and_timing_but_requires_failure():
+    from types import SimpleNamespace
+    guard = regression.TestFeedback()
+
+    def observe(kind, code, marker, elapsed):
+        return guard.observe([SimpleNamespace(name=kind)], [
+            {"content": f"KAOS_EXPECT:{marker}\nRan tests in {elapsed}s\n[exit code {code}]"}
+        ])
+
+    assert not observe("bash", 1, "36_hours", .03)
+    assert not observe("bash", 0, "36_hours", .05)
+    assert not observe("read_file", 1, "36_hours", .06)
+    assert not observe("bash", 1, "another", .07)
+    assert observe("bash", 1, "36_hours", .12)
+    assert not observe("bash", 1, "36_hours", .13)
+
+
+@pytest.mark.asyncio
+async def test_learn_new_test_with_numeric_label(project):
+    db, ws = project
+    ws.write_text("report.json", BAD)
+    fix = dict(FIX, **{"test_report.py": TEST.replace("only_visible_rows", "5_visible_total")})
+    async with configured(project, fix) as session:
+        await session.prompt("Fix the report")
+        assert regression.active(session)[0][0].label == "5_visible_total"
+
+
+def test_import_error_hint_is_bounded():
+    from types import SimpleNamespace
+    guard = regression.TestFeedback()
+    calls = [SimpleNamespace(name="bash")]
+    results = [{"content": "ImportError: cannot import name 'new'\n[exit code 1]"}]
+    assert "original entry point" in guard.observe(calls, results)
+    assert not guard.observe(calls, results)
+
+
+def test_success_hint_requires_a_prior_problem_and_the_project_command():
+    from types import SimpleNamespace
+    guard = regression.TestFeedback("node --test")
+
+    def observe(cmd, result):
+        return guard.observe([SimpleNamespace(name="bash", input={"command": cmd})],
+                             [{"content": result}])
+
+    assert not observe("node --test", "# fail 0")
+    assert observe("node --test", "ImportError: cannot import name 'foo'\n[exit code 1]")
+    assert not observe("echo OK", "OK")
+    assert not observe("node --test", "# fail 0\n[exit code 2]")
+    assert "finish" in observe("node --test", "# fail 0")
+    assert not observe("node --test", "# fail 0")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("correct", [True, False])
+async def test_native_agent_cannot_override_a_failing_suite_by_saying_done(project, correct):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_harbor import ScriptedRouter, reply
+
+    db, ws = project
+    if ws.check_sandbox == "none":
+        pytest.skip("requires an offline sandbox")
+    ws.write_text("test_report.py", TEST)
+    ws.write_text("report.json", "[]")
+    router = ScriptedRouter([
+        reply(calls=[("write_file", {"path": "report.json", "content": BAD})]),
+        reply(calls=[("bash", {"command": COMMAND})]),
+        reply(calls=[("bash", {"command": COMMAND})]),
+        reply(calls=[("write_file", {"path": "report.json", "content": GOOD if correct else BAD})]),
+        reply("done"), reply("done")])
+    async with Session(db, ws, NativeBackend(router), permissions=Permissions("auto"),
+                       config={"harness": {"verify": COMMAND}}) as session:
+        result = await session.prompt("Fix the report for visible totals")
+        assert result.stop_reason == ("end_turn" if correct else "check_failed")
+        if not correct:
+            assert session.outcome == "fail"
