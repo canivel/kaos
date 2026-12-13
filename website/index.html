@@ -29,6 +29,7 @@
       <a href="./#features">Features</a>
       <a href="evidence.html">Evidence</a>
       <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+      <a href="contact.html">Contact</a>
     </nav>
     <div class="actions">
       <a class="github" aria-label="KAOS on GitHub" href="https://github.com/canivel/kaos"><img src="assets/github.svg" width="22" height="22" alt=""></a>
@@ -51,7 +52,8 @@
         <div class="platforms">Open source <b>·</b> macOS <b>·</b> Windows <b>·</b> Linux</div>
       </div>
       <a href="#how" class="desk-shot" data-watch aria-label="Watch GPT and local Qwen in KAOS Desktop with sound">
-        <video muted playsinline loop preload="none" width="1280" height="720" aria-hidden="true" poster="assets/arena.jpg" src="assets/arena-preview.mp4"></video>
+        <img width="1920" height="1080" alt="" src="assets/arena.jpg" fetchpriority="high">
+        <span class="watch-badge" aria-hidden="true">▶ &nbsp; Watch demo</span>
       </a>
       <div class="scene">
         <canvas aria-hidden="true"></canvas>
@@ -101,9 +103,13 @@
         <button data-time="91" aria-pressed="false"><span>01:31</span>Check and repair</button>
         <button data-time="137" aria-pressed="false"><span>02:17</span>Verify the score</button>
       </div>
-      <figure class="recording">
+      <figure class="recording" data-demo="arena">
         <div class="screen">
-          <video controls playsinline preload="metadata" poster="assets/arena.jpg" width="1920" height="1080" aria-label="How KAOS uses two tests learned with GPT to check a local Qwen edit" aria-describedby="recording-details">
+          <button type="button" class="video-cover" aria-label="Play How KAOS checks edits across models on YouTube" hidden>
+            <img loading="lazy" src="assets/arena.jpg" width="1920" height="1080" alt="">
+            <span class="watch-badge">▶ &nbsp; Play on YouTube · 2:35</span>
+          </button>
+          <video controls playsinline preload="none" poster="assets/arena.jpg" width="1920" height="1080" aria-label="How KAOS uses two tests learned with GPT to check a local Qwen edit" aria-describedby="recording-details">
             <source media="(max-width: 640px)" src="assets/arena-mobile.mp4" type="video/mp4">
             <source src="assets/arena.mp4" type="video/mp4">
             <track kind="captions" src="assets/arena.vtt" srclang="en" label="English">
@@ -117,7 +123,7 @@
           <button class="speed" aria-label="1× playback speed">1×</button>
           <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
         </div>
-        <figcaption id="recording-details">KAOS Desktop with GPT-6.1 Terra and local Qwen3.8 27B. The scoreboard uses the recorded code and sample plays. Narration uses a synthetic voice. <a class="link" href="assets/arena.mp4" download>Save video ↓</a></figcaption>
+        <figcaption id="recording-details">KAOS Desktop with GPT-6.1 Terra and local Qwen3.8 27B. The scoreboard uses the recorded code and sample plays. Narration uses a synthetic voice. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link" href="assets/arena.mp4" download>Save video ↓</a></figcaption>
       </figure>
       <details class="session-notes">
         <summary>Read the prompts and see how KAOS selected the checks</summary>
@@ -163,9 +169,13 @@
         <button data-time="88" aria-pressed="false"><span>01:28</span>Leo’s new adapter</button>
         <button data-time="124" aria-pressed="false"><span>02:04</span>Verify the repair</button>
       </div>
-      <figure class="recording">
+      <figure class="recording" data-demo="team">
         <div class="screen">
-          <video controls playsinline preload="metadata" poster="assets/team.jpg" width="1920" height="1080" aria-label="How Mia shares the Undo regression test with Leo through Git" aria-describedby="team-details">
+          <button type="button" class="video-cover" aria-label="Play How teams share a regression test on YouTube" hidden>
+            <img loading="lazy" src="assets/team.jpg" width="1920" height="1080" alt="">
+            <span class="watch-badge">▶ &nbsp; Play on YouTube · 2:36</span>
+          </button>
+          <video controls playsinline preload="none" poster="assets/team.jpg" width="1920" height="1080" aria-label="How Mia shares the Undo regression test with Leo through Git" aria-describedby="team-details">
             <source media="(max-width: 640px)" src="assets/team-mobile.mp4" type="video/mp4">
             <source src="assets/team.mp4" type="video/mp4">
             <track kind="captions" src="assets/team.vtt" srclang="en" label="English">
@@ -179,7 +189,7 @@
           <button class="speed" aria-label="1× playback speed">1×</button>
           <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
         </div>
-        <figcaption id="team-details">Two KAOS Desktop sessions with separate local databases and Git checkouts. The animated board uses the recorded code. Mia and Leo are example teammates. The voice is synthetic. <a class="link" href="assets/team.mp4" download>Save video ↓</a></figcaption>
+        <figcaption id="team-details">Two KAOS Desktop sessions with separate local databases and Git checkouts. The animated board uses the recorded code. Mia and Leo are example teammates. The voice is synthetic. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link" href="assets/team.mp4" download>Save video ↓</a></figcaption>
       </figure>
       <details class="session-notes">
         <summary>What did Leo get when he pulled Mia’s change?</summary>
@@ -352,6 +362,7 @@
     <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs</a>
     <a href="evidence.html">Evidence</a>
     <a href="download.html">Install</a>
+    <a href="contact.html">Contact</a>
   </div>
 </footer>
 <script src="site.js" defer></script>

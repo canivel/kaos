@@ -38,3 +38,8 @@ kaos.yaml
 
 # written while a package is built (packaging/build.py)
 kaos/_build.json
+
+# Local website dependencies and service settings
+/website/node_modules/
+/website/.vercel/
+/website/.env*

@@ -1,0 +1,10 @@
+{
+  "name": "kaos-harness-website",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs"
+  },
+  "dependencies": {
+    "nodemailer": "10.6.6"
+  }
+}

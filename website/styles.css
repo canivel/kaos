@@ -346,7 +346,7 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
 .hero .intro p{max-width:22em}
 .desk-shot{position:absolute;right:-3%;width:57%;z-index:1;display:block;box-shadow:0 22px 65px #020206bc;border:1px solid #675c84;border-radius:14px;overflow:hidden;animation:arrive .92s .15s backwards;transition:transform .45s}
 .desk-shot:hover{transform:translateY(-5px)}
-.desk-shot video{display:block;width:100%;height:auto}
+.desk-shot img{display:block;width:100%;height:auto}
 .scene{width:66%;right:-8%;pointer-events:none}
 .scene canvas,.scene-controls button{pointer-events:auto}
 .scene-controls{right:10%}
@@ -356,7 +356,7 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
 .chapters button span{display:block;font:12px var(--mono);margin-bottom:6px;color:var(--muted)}
 .chapters button[aria-pressed=true],.chapters button:hover{border-color:var(--accent);color:var(--text)}
 .chapters button[aria-pressed=true] span{color:var(--accent)}
-.recording video{display:block;width:100%;height:auto;max-height:82vh;background:#07070a;border-radius:15px;border:1px solid #3a3548}
+.recording video:not([hidden]){display:block;width:100%;height:auto;max-height:82vh;background:#07070a;border-radius:15px;border:1px solid #3a3548}
 .recording figcaption{font-size:14px;color:var(--muted);margin:16px 0 26px}
 .session-notes p{padding-bottom:12px}
 .session-notes p:last-child{padding-bottom:30px}
@@ -377,7 +377,7 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
   .scene-controls{right:0;bottom:12px}
   .chapters{grid-template-columns:repeat(2,1fr);gap:12px;margin:26px 0 16px}
   .chapters button{padding-top:10px}
-  .recording video{border-radius:9px}
+  .recording video:not([hidden]){border-radius:9px}
 }
 .inner .packages .card{display:flex;align-items:start;padding:clamp(22px,2.2vw,32px)}
 .inner .packages .btn{margin-top:25px;color:#100d19;padding-inline:20px;min-height:48px}
@@ -466,3 +466,31 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
   .bench-trial,.bench-trial output{font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){.bench-track span{transition:none}}
+
+/* Recordings load after a play request. */
+.screen{position:relative}
+.video-cover:not([hidden]),.screen iframe{display:block;border:1px solid #3a3548;background:var(--bg);width:100%;aspect-ratio:16/9;min-height:200px;max-height:82vh;border-radius:15px;overflow:hidden;position:relative}
+.video-cover img{display:block;width:100%;height:100%;object-fit:contain}
+.watch-badge{position:absolute;inset:auto auto 6% 50%;transform:translateX(-50%);display:inline-flex;white-space:nowrap;align-items:center;padding:11px 20px;border:1px solid #b9a0ffab;border-radius:30px;background:#100d1aee;color:var(--text);font-size:15px;font-weight:520;transition:background .2s,color .2s}
+:is(.desk-shot,.video-cover):is(:hover,:focus-visible) .watch-badge{background:var(--accent);color:var(--bg)}
+.video-source[hidden]{display:none}
+.video-source{margin:0 12px 0 0}
+@media(max-width:640px){.watch-badge{font-size:13px;padding:8px 14px}}
+
+/* Support */
+@media(min-width:761px) and (max-width:1090px){nav{gap:1.65vw;margin:0;font-size:14px}.actions{gap:14px}}
+@media(min-width:761px) and (max-width:880px){.actions .github{display:none}}
+.contact{padding-block:clamp(54px,8vw,120px)}
+.contact .wrap{display:grid;grid-template-columns:4fr 5fr;gap:9%;align-items:start}
+.contact h1{font-size:clamp(54px,6.4vw,92px);line-height:1;margin:24px 0 28px}
+.contact h1+p{font-size:18px;max-width:35ch;margin-bottom:24px}
+.contact .link{overflow-wrap:anywhere}
+#contact-form{background:linear-gradient(135deg,#1c1829,#101015);border:1px solid #423953;border-radius:22px;padding:clamp(20px,3vw,42px)}
+#contact-form label{color:var(--text);font-weight:520}
+#contact-form :is(input,textarea){display:block;width:100%;margin:8px 0 20px;background:#0a0910;color:var(--text);font:inherit;border:1px solid #51485f;border-radius:10px;padding:12px 14px;resize:vertical}
+#contact-form textarea{margin-bottom:10px;min-height:130px}
+#contact-form #privacy,#contact-form [role=status]{font-size:14px;overflow-wrap:anywhere}
+#contact-form [role=status]:not(:empty){margin-top:15px;color:var(--text)}
+#contact-form button{margin-top:22px}
+#contact-form button:disabled{cursor:wait;opacity:.75}
+@media(max-width:760px){.contact .wrap{grid-template-columns:minmax(0,1fr);gap:32px}.contact h1 br{display:none}.contact h1 br+em{display:inline-block}#contact-form button{width:100%}}

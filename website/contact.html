@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact KAOS support</title>
+<meta name="description" content="Get help with KAOS, report a bug or ask a question about your project.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+  <link rel="canonical" href="https://www.kaosharness.com/contact">
+  <meta name="theme-color" content="#08080b">
+  <meta property="og:url" content="https://www.kaosharness.com/contact">
+  <meta property="og:image" content="https://www.kaosharness.com/assets/social.jpg">
+  <meta property="og:image:alt" content="KAOS · A self-improving coding harness">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:title" content="Contact KAOS support">
+  <meta property="og:description" content="Get help with KAOS, report a bug or ask a question about your project.">
+  <meta property="og:type" content="website">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap top">
+    <a class="brand" href="./"><img alt="KAOS" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
+    <nav id="nav" aria-label="Main">
+      <a href="./#how">How it works</a>
+      <a href="./#team">Team demo</a>
+      <a href="./#features">Features</a>
+      <a href="evidence.html">Evidence</a>
+      <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+      <a href="contact.html" aria-current="page">Contact</a>
+    </nav>
+    <div class="actions">
+      <a class="github" aria-label="KAOS on GitHub" href="https://github.com/canivel/kaos"><img src="assets/github.svg" width="22" height="22" alt=""></a>
+      <a class="btn small" href="download.html">Get started <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+<main class="inner" id="main">
+  <section class="contact">
+    <div class="wrap">
+      <div>
+        <p class="label">KAOS Support</p>
+        <h1>How can <br>we <em>help?</em></h1>
+        <p>For a bug report, include your operating system, KAOS version and what you expected to happen.</p>
+        <a class="link" href="mailto:support@kaosharness.com">support@kaosharness.com ↗</a>
+      </div>
+      <form id="contact-form" hidden method="post" action="/api/contact">
+        <label for="email">Your email</label>
+        <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com">
+        <label for="message">Message</label>
+        <textarea id="message" name="message" rows="6" required maxlength="4000" aria-describedby="privacy" placeholder="What happened?"></textarea>
+        <p id="privacy">Please leave out passwords, API keys and private code. Your message goes to the KAOS support inbox.</p>
+        <label hidden>Leave empty<input name="company" autocomplete="off" tabindex="-1"></label>
+        <button class="btn" type="submit">Send message <span aria-hidden="true">→</span></button>
+        <p role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <a class="brand" href="./"><img alt="KAOS" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
+    <a class="license" href="https://github.com/canivel/kaos/blob/main/LICENSE">MIT License</a>
+    <a href="https://github.com/canivel/kaos">GitHub</a>
+    <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs</a>
+    <a href="evidence.html">Evidence</a>
+    <a href="download.html">Install</a>
+    <a href="contact.html">Contact</a>
+  </div>
+</footer>
+<script src="site.js" defer></script>
+<script src="contact.js" defer></script>
+</body>
+</html>
