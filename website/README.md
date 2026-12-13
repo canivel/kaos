@@ -26,7 +26,7 @@ From the linked `website/` folder, use `npx vercel` for a preview or
 - `site.js` handles navigation, the recording chapters, the interactive gateway replay and
   copying install commands.
 - The retention chart under the hero links to each submitted refactor in
-  `retention.html`. Keep the four JSON files under `assets/retention-*` in
+  `retention.html`. Keep the five JSON files under `assets/retention-*` in
   sync with [the archive](../benchmarks/branch_retention/README.md). Run
   `node --test website/tests/*.cjs` from the project root to verify the chart.
 - The timing chart in `index.html` uses the [verified trial data](../benchmarks/terminal_bench/dev/speed-2026-12-12.results.json).
@@ -46,4 +46,4 @@ The [Arena recording](../examples/arena/README.md) follows two corrections with 
 
 The [team recording](../examples/team-board/README.md) runs for 2 minutes 36 seconds. It uses two checkouts and a committed test. Keep both cuts, posters, team.vtt and chapter times aligned. Each player has independent controls. Starting one pauses the other.
 
-[Parallel agents](https://youtu.be/jOm61-NxBro) uses one 107-second landscape recording at all breakpoints. The player loads YouTube on demand and includes a local MP4, captions, speed and chapter controls. Run `node --test website/tests/player.test.cjs` from the project root. When updating the retention experiment, copy the fixtures and results from `benchmarks/branch_retention/` to `website/assets/retention-{fixtures,results}.json`. The tests compare the copies to their source.
+[Parallel agents](https://youtu.be/jOm61-NxBro) uses one 107-second landscape recording at all breakpoints. The player loads YouTube on demand and includes a local MP4, captions, speed and chapter controls. Run `node --test website/tests/player.test.cjs` from the project root. When updating the retention experiment, copy the fixtures and results from `benchmarks/branch_retention/` to `website/assets/retention-{fixtures,results,fresh,followup,gpt}.json`. The tests compare the copies to their source.

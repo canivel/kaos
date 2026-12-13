@@ -48,6 +48,7 @@ def main():
     original = set(NAMES) - set(followup)
     use_followup()
     verify("followup.json", followup, ["KAOS 3.4.1", "KAOS Sonnet", "Claude Code"])
+    verify("gpt.json", followup, ["Kaos GPT", "Codex CLI"])
     verify("results.json", original, ["KAOS baseline", "KAOS GPT to Sonnet", "KAOS Sonnet",
                                       "Claude Code", "KAOS Qwen", "OpenHands SDK", "OpenCode"])
     print("Agent activity and offline traces are recorded observations.")

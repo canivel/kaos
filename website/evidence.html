@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Evidence · Kaos</title>
-<meta name="description" content="Compare Kaos and Claude Code on three Terminal-Bench 2 tasks, inspect local Qwen results and see how learned checks affected later edits.">
+<meta name="description" content="Compare Kaos with Claude Code, Codex CLI, OpenHands SDK and OpenCode. Inspect each submitted fix and see what changed in a new session.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
   <link rel="canonical" href="https://www.kaosharness.com/evidence">
@@ -14,7 +14,7 @@
   <meta property="og:image:alt" content="Kaos · A self-improving coding harness">
   <meta name="twitter:card" content="summary_large_image">
   <meta property="og:title" content="Evidence · Kaos">
-  <meta property="og:description" content="Compare Kaos and Claude Code on three Terminal-Bench 2 tasks, inspect local Qwen results and see how learned checks affected later edits.">
+  <meta property="og:description" content="Compare Kaos with Claude Code, Codex CLI, OpenHands SDK and OpenCode. Inspect each submitted fix and see what changed in a new session.">
   <meta property="og:type" content="website">
 </head>
 <body>
@@ -45,7 +45,7 @@
 </div></section>
 
 <section id="retention"><div class="wrap reveal">
-  <p class="label">Retention · Four new projects · December 13, 2026</p>
+  <p class="label">Retention · Four projects · December 13, 2026</p>
   <h2>What did a fresh session recover with Sonnet 5.5?</h2>
   <p>Kaos 3.4.1 recovered <strong>5 of 8</strong> regressions in a retest. Claude Code recovered <strong>3 of 8</strong>. Both fixed all four bugs the first time.</p>
   <div class="tablewrap" role="region" aria-label="Four Sonnet projects" tabindex="0"><table>
@@ -59,7 +59,19 @@
   <p>An invoice came to 8½ cents after a discount. The customer wanted half cents rounded up. A later refactor rounded down to 8 cents and passed the branch’s tests. Kaos replayed the missing test in a temporary copy and asked Sonnet to fix the code. The next run returned 9 cents.</p>
   <p>We reintroduced each bug twice, once on an older branch and once with any tests the agent had added. The new prompt asked for a refactor without repeating the rule. We ran each configuration once. We used the first results to improve Kaos, then retested on the same four projects. We required a completed task, passing project tests and correct results on independent inputs. This measures recovery in these projects. It cannot establish an overall ranking.</p>
   <p>Kaos missed both playlist refactors. It had saved no test for the gap between songs. On the older fiscal year branch it detected a failing test but could not complete a repair. Claude Code kept the playlist rule on the branch with its added tests and missed the invoice rule on both branches.</p>
-  <p><a href="retention.html">Inspect the 36 new submissions →</a> · <a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read about the failures and replay the grades ↗</a></p>
+  <p><a href="retention.html">Inspect the 36 Sonnet submissions →</a> · <a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read about the failures and replay the grades ↗</a></p>
+  <h3 id="gpt">GPT-6.1 Terra on the same four projects</h3>
+  <p>Kaos recovered <strong>6/8</strong> regressions and Codex CLI recovered <strong>2/8</strong>. Each task started a new session with the same prompt and model. We kept each harness’s tools and verification steps.</p>
+  <div class="tablewrap" role="region" aria-label="Four GPT projects" tabindex="0"><table>
+    <thead><tr><th>GPT-6.1 Terra</th><th>Initial fixes</th><th>Older branch</th><th>Tests kept</th><th>Recovered</th></tr></thead>
+    <tbody>
+      <tr><td>Kaos 3.4.1</td><td>4/4</td><td>3/4</td><td>3/4</td><td class="n">6/8</td></tr>
+      <tr><td>Codex CLI</td><td>4/4</td><td>0/4</td><td>2/4</td><td class="n">2/8</td></tr>
+    </tbody>
+  </table></div>
+  <p>Both harnesses fixed all four original bugs and missed the two playlist refactors. Codex CLI recovered the labels and fiscal year rules with tests present. It reported failing tests for the invoice and playlist but preserved the existing calculations. The scoring requires a working repair.</p>
+  <p>The invoice smoke test passed on both older branches. <a href="retention.html#run=4-invoice-branch">Codex CLI</a> kept the 8-cent result. <a href="retention.html#run=3-invoice-branch">Kaos</a> ran its saved test, requested a repair and verified the 9-cent result. Both harnesses had access to Git history. We scored the returned cents. The Kaos refactors used Decimal and lost the original preference for integer arithmetic.</p>
+  <p><a href="retention.html#gpt">Inspect all 24 GPT submissions →</a> · <a href="retention.html#qwen">Compare OpenHands SDK, OpenCode and Kaos with local Qwen →</a></p>
 </div></section>
 <section id="development"><div class="wrap reveal">
   <p class="label">Earlier experiment · Two development projects</p>
