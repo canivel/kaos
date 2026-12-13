@@ -1,0 +1,12 @@
+# Benchmark only. Each trial creates its own router and closes its CLI session.
+models:
+  claude-sonnet-5-5:
+    provider: claude_code
+    model_id: claude-sonnet-5-5
+    max_context: 200000
+    timeout: 900
+    idle_timeout: 240
+    reuse_session: true
+router:
+  fallback_model: claude-sonnet-5-5
+  max_retries: 2

@@ -32,6 +32,7 @@ from typing import Any, Awaitable, Callable
 from kaos.harness import budget as _budget
 from kaos.harness.acp import ACPClient, ACPError, AgentSpec, content_text
 from kaos.harness.bank import MemoryBank
+from kaos.harness.loop_guard import LoopGuard
 from kaos.harness.permissions import MUTATING_KINDS, Permissions  # noqa: F401 — re-exported
 from kaos.harness.remote import REMOTE_TOOLS as _REMOTE_TOOLS
 from kaos.harness.remote import fill as _remote_fill
@@ -690,6 +691,7 @@ class NativeBackend(Backend):
         s = self._session
         config = self._config()
         retried_context = False
+        guard = LoopGuard()
         if not await self._connectors_settled(self.CONNECT_WAIT_PROMPT) \
                 and not getattr(self, "_connect_noted", False):
             self._connect_noted = True
@@ -760,6 +762,20 @@ class NativeBackend(Backend):
                     fut.cancel()
             if stopped:
                 return stopped
+            action = guard.observe(response.tool_calls, self.conversation[-len(response.tool_calls):],
+                                   bench=s.metadata.get("bench", False))
+            if action:
+                note = ("The same tools returned identical results three times. Change approach "
+                        "or finish with what you know. Another identical cycle will stop this turn."
+                        if action == "warn" else
+                        "KAOS stopped this turn after four identical tool cycles. Review the last "
+                        "result before continuing.")
+                s._journal("tool_loop", {"action": action})
+                s._emit(Event("info_note", {"text": note}))
+                self.conversation[-1]["content"] += "\n[KAOS] " + note
+                if action == "stop":
+                    self._persist()
+                    return "tool_loop"
             self._compact()
             self._persist()
         return "max_turn_requests"

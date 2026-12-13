@@ -109,7 +109,18 @@ Nobody reads your messages while you work. When you reply without calling a
 tool, the run ends and the container is checked as you left it.
 """
 
-PROFILES = ("current", "free")
+EFFICIENT_SYSTEM_PROMPT = """\
+Solve the task in the Linux container. The grader checks the final files and
+behavior. Follow every constraint, including exact paths and formats.
+Inspect only what you need. Combine independent observations in one shell call.
+Each call starts a fresh shell. Write complete files in a single operation.
+Use small, bounded probes for debugging. Verify the actual result by execution.
+Run expensive checks once. Commands that exceed their wait continue in the
+background. Inspect their logs and exit status before launching more work.
+If a result repeats, use a different method. Leave required files and services
+ready for the grader. Finish with a short summary.
+"""
+PROFILES = ("current", "free", "efficient")
 
 CHECK_PROMPT = """\
 You stopped calling tools, but the run only ends when the task is really done.
@@ -803,9 +814,10 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
     for td in task_connectors.tools():
         tools.register(td)
     instruction = instruction + await skills_note(environment, skills_dir)
+    prompt = {"current": BENCH_SYSTEM_PROMPT, "free": FREE_SYSTEM_PROMPT,
+              "efficient": EFFICIENT_SYSTEM_PROMPT}[profile]
     backend = NativeBackend(router, model=model, max_iterations=max_iterations,
-                            tools=tools,
-                            system_prompt=FREE_SYSTEM_PROMPT if free else BENCH_SYSTEM_PROMPT)
+                            tools=tools, system_prompt=prompt)
     tmp = scratch or tempfile.mkdtemp(prefix="kaos-bench-")
     session = Session(afs, Workspace(tmp, sandbox="none"), backend,
                       name="terminal-bench", permissions=Permissions("auto"),
@@ -1069,6 +1081,9 @@ def _make_agent_class():
                     report=self._report, profile=self._profile)
             finally:
                 afs.close()
+                for client in router.clients.values():
+                    if hasattr(client, "close"):
+                        await client.close()
             (Path(self.logs_dir) / "kaos_run.json").write_text(json.dumps(out, indent=2))
             usage = out.get("usage") or {}
             context.n_input_tokens = usage.get("prompt_tokens")

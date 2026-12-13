@@ -1,0 +1,11 @@
+{
+  "baseline": "desktop-3.3.0-mini.results.json",
+  "purpose": "Repeat the three development tasks after addressing runaway tool calls, cache use, timing and verification overhead. Smoke test only.",
+  "tasks": ["log-summary-date-ranges", "cancel-async-tasks", "large-scale-text-editing"],
+  "budgets_seconds": [360, 360, 480],
+  "method": "Match the original Harbor 0.28.0 task checksums and 0.4 agent timeout multiplier. Pass the effective time to KAOS explicitly. Use profile efficient, memory off, one attempt per task per model. Reuse the completed Claude Code and OpenHands comparison rows. No new competing agent runs.",
+  "models": ["claude-sonnet-5-5 via Claude CLI with session reuse", "mlx-community/Qwen3-8B-4bit on the same revision via MLX LM 0.32.2, thinking off, 480 s client timeout, one local trial at a time"],
+  "scoring": "Task reward first. Agent timeout is failure. Keep errors and retry only infrastructure failures. Compare total agent time, cache reads, total tokens and estimated list price where available. Check tool cycles and calls after the deadline.",
+  "prediction": "Session reuse and the shorter prompt may improve cache use and time. Stopping four identical cycles should prevent timeouts on repeated tools. Stopping alone need not improve solve rate. No conclusion about general performance from three tasks.",
+  "memory_experiment": "Separate native sessions with Sonnet, one teaching correction per case. Compare new project edits with and without the learned checks using the same initial files, user prompt and model, a fresh CLI session per arm and an external grader. Three legacy template migrations plus one already-correct control. Hold all other project memory empty. No edits to the plan after observation."
+}

@@ -447,7 +447,8 @@ async def test_a_turn_that_runs_over_is_stopped_before_the_benchmark_kills_it(tm
 
     class Forever(ScriptedRouter):
         async def route(self, agent_id, messages, tools, config):
-            return reply("", [("bash", {"command": "sleep 0.3; echo again"})])
+            # Distinct output keeps this a deadline test, not a loop test.
+            return reply("", [("bash", {"command": f"sleep 0.3; echo {len(messages)}"})])
     afs = Kaos(str(tmp_path / "trial.db"))
     t0 = time.monotonic()
     out = await H.run_task(afs, Forever([]), LocalEnv(tmp_path), "do it", cwd=str(tmp_path),
