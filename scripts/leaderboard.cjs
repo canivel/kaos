@@ -147,7 +147,7 @@ ${rows.join('\n')}
   return insert(insert(html,'totals',totals),'details',details.join('\n'));
 }
 if (require.main===module) {
-  const index = path.join(__dirname,'../website/index.html');
+  const index = path.join(__dirname,'../website/tests/leaderboard.html');
   const report = path.join(__dirname,'../website/evidence.html');
   fs.writeFileSync(report,evidence(fs.readFileSync(report,'utf8')));
   fs.writeFileSync(index,render(fs.readFileSync(index,'utf8')));

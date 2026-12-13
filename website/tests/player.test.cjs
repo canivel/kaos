@@ -42,10 +42,18 @@ test('the parallel agents demo and benchmark copies match their sources',()=>{
   }
 });
 
-test('the static leaderboard follows the hero and includes only measured comparisons',()=>{
-  const home=read('index.html'),report=read('evidence.html');
+test('the live site excludes the benchmark and its archives',()=>{
+  for(const file of ['index.html','download.html','sitemap.xml']){
+    assert.doesNotMatch(read(file),/#benchmarks|id="benchmarks"|evidence\.html|retention\.html|\/(evidence|retention)<\/loc>/);
+  }
+  const excluded=read('.vercelignore').split('\n');
+  for(const entry of ['tests','retention.html','evidence.html','retention.js','assets/retention-*.json']){
+    assert.ok(excluded.includes(entry));
+  }
+});
+test('the archived leaderboard includes only measured comparisons',()=>{
+  const home=read('tests/leaderboard.html'),report=read('evidence.html');
   const {render,evidence}=require('../../scripts/leaderboard.cjs');
-  assert.match(home,/<section class="hero">(?:(?!<\/section>)[\s\S])*<\/section>\s*<section id="benchmarks"/);
   assert.equal(render(home),home);
   assert.equal(evidence(report),report);
   const panels=home.split('<div class="board-panel"').slice(1);
@@ -77,7 +85,7 @@ test('the static leaderboard follows the hero and includes only measured compari
   }
 });
 test('every retention percentage links to the corresponding same-model submissions',()=>{
-  const home=read('index.html');
+  const home=read('tests/leaderboard.html');
   const data=JSON.parse(read('assets/retention-extended.json'));
   for(const arm of new Set(data.map(r=>r.arm))){
     const rows=data.filter(r=>r.arm===arm&&r.phase!=='correction');
