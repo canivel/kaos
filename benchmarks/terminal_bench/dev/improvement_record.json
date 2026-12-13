@@ -392,6 +392,127 @@
      ]
     }
    ]
+  },
+  {
+   "id": "P12",
+   "name": "Repeated verification and malformed local commands",
+   "opened": "2026-12-12",
+   "evidence": "loops-2026-12-12.results.json and shell trial journals",
+   "attempts": [
+    {
+     "date": "2026-12-12",
+     "commit": "0958825",
+     "what": "Run complete shell blocks with a conditional completion marker.",
+     "model": "Sonnet 5.5 and local Qwen3-8B-4bit",
+     "predicted": "shell-2026-12-12.json",
+     "observed": [
+      {
+       "tasks": "TB2 logs, async, Vim",
+       "n": "1 per task",
+       "arm": "kaos",
+       "result": "3/3 tasks, 13/13 tests, 140.41 seconds"
+      },
+      {
+       "tasks": "TB2 logs, async, Vim",
+       "n": "1 per task",
+       "arm": "kaos-2",
+       "result": "3/3 tasks, 13/13 tests, 218.47 seconds"
+      },
+      {
+       "tasks": "TB2 logs, async, Vim",
+       "n": "1 per task",
+       "arm": "local",
+       "result": "0/3 tasks, 5/13 tests, 324.01 seconds"
+      }
+     ],
+     "status": "Experimental only. See speed-2026-12-12.md."
+    },
+    {
+     "date": "2026-12-12",
+     "commit": "596c0ca",
+     "what": "Supply a bounded sample before the first call and allow completion after a successful command.",
+     "model": "Sonnet 5.5",
+     "predicted": "sampled-2026-12-12.json",
+     "observed": [
+      {
+       "tasks": "TB2 logs, async, Vim",
+       "n": "1 per task",
+       "arm": "kaos-sample",
+       "result": "3/3 tasks, 13/13 tests, 32.65 seconds"
+      },
+      {
+       "tasks": "TB2 logs, async, Vim",
+       "n": "1 per task",
+       "arm": "kaos-sample-2",
+       "result": "3/3 tasks, 13/13 tests, 33.16 seconds"
+      }
+     ],
+     "status": "Experimental only. See speed-2026-12-12.md."
+    },
+    {
+     "date": "2026-12-12",
+     "commit": "57b080a",
+     "what": "Run Python instead of shell programs and supply samples.",
+     "model": "local Qwen3-8B-4bit",
+     "predicted": "script-2026-12-12.json",
+     "observed": [
+      {
+       "tasks": "TB2 logs, async, Vim",
+       "n": "1 per task",
+       "arm": "local-script",
+       "result": "0/3 tasks, 3/13 tests, 198.92 seconds"
+      }
+     ],
+     "status": "Experimental only. See speed-2026-12-12.md."
+    },
+    {
+     "date": "2026-12-12",
+     "commit": "95f04fa",
+     "what": "Use repetition_penalty 1.1 on the same Python profile.",
+     "model": "local Qwen3-8B-4bit",
+     "predicted": "penalty-2026-12-12.json",
+     "observed": [
+      {
+       "tasks": "TB2 logs, async, Vim",
+       "n": "1 per task",
+       "arm": "local-penalty",
+       "result": "0/3 tasks, 3/13 tests, 294.42 seconds"
+      }
+     ],
+     "status": "Experimental only. See speed-2026-12-12.md."
+    },
+    {
+     "date": "2026-12-12",
+     "commit": "3fed61d",
+     "what": "Save source directly when the task names a single new source file. Limit generation length and steps.",
+     "model": "local Qwen3-8B-4bit",
+     "predicted": "direct-2026-12-12.json",
+     "observed": [
+      {
+       "tasks": "TB2 logs, async, Vim",
+       "n": "1 per task",
+       "arm": "local-direct",
+       "result": "0/3 tasks, 5/13 tests, 51.12 seconds"
+      }
+     ],
+     "status": "Experimental only. See speed-2026-12-12.md."
+    },
+    {
+     "date": "2026-12-12",
+     "commit": "eca52b1",
+     "what": "Change the MLX model with the direct profile held fixed.",
+     "model": "lmstudio-community/Qwen3.8-27B-MLX-4bit",
+     "predicted": "local-control-2026-12-12.json",
+     "observed": [
+      {
+       "tasks": "TB2 logs, async, Vim",
+       "n": "1 per task",
+       "result": "2/3 tasks, 12/13 tests, 63.39 seconds"
+      }
+     ],
+     "status": "Separate local model control. See speed-2026-12-12.md."
+    }
+   ]
   }
  ]
 }

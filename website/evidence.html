@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Evidence · KAOS</title>
-<meta name="description" content="Every comparison KAOS has run on its own harness: what was tested, the numbers, what was decided, and what lost. Registered before each run.">
+<meta name="description" content="Compare KAOS and Claude Code on three Terminal-Bench 2 tasks, inspect local Qwen results and see how learned checks affected later edits.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
   <link rel="canonical" href="https://www.kaosharness.com/evidence">
@@ -14,7 +14,7 @@
   <meta property="og:image:alt" content="KAOS · A self-improving coding harness">
   <meta name="twitter:card" content="summary_large_image">
   <meta property="og:title" content="Evidence · KAOS">
-  <meta property="og:description" content="Every comparison KAOS has run on its own harness: what was tested, the numbers, what was decided, and what lost. Registered before each run.">
+  <meta property="og:description" content="Compare KAOS and Claude Code on three Terminal-Bench 2 tasks, inspect local Qwen results and see how learned checks affected later edits.">
   <meta property="og:type" content="website">
 </head>
 <body>
@@ -40,8 +40,67 @@
 <section class="opening"><div class="wrap">
   <p class="label">Evidence</p>
   <h1>Harness <em>comparisons</em></h1>
-  <p class="lead">These experiments answer different questions. The latest one tests whether a correction leaves a useful regression test. The earlier comparisons measure completed tasks, time and token use.</p>
-  <div class="jump"><a href="#regressions">Generated tests ↓</a><a href="#claude-code">Claude Code ↓</a><a href="#transfer">Project checks ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Fault localization ↓</a><a href="#record">Limitations ↓</a></div>
+  <p class="lead">How quickly can the agent finish a task? Can it catch the same mistake in a new session? We measured these separately. Each comparison includes the failures and the limits of the test.</p>
+  <div class="jump"><a href="#terminal">Agent time ↓</a><a href="#qwen">Local Qwen ↓</a><a href="#learned">Learning ↓</a><a href="#regressions">Generated tests ↓</a><a href="#claude-code">Claude Code ↓</a><a href="#transfer">Project checks ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Fault localization ↓</a><a href="#record">Limitations ↓</a></div>
+</div></section>
+
+<section id="terminal"><div class="wrap reveal">
+  <p class="label">Terminal-Bench 2 · December 12, 2026 · Sonnet 5.5</p>
+  <h2>Three tasks, two ways to verify the work</h2>
+  <p>KAOS took <strong>32.91 seconds on average</strong> with input samples. Claude Code took <strong>99.55 seconds</strong> in one run. Both agents passed all 13 independent tests in every run. These are three tasks we used to develop the profile. They cannot predict performance across the full benchmark.</p>
+  <div class="tablewrap" role="region" aria-label="Sonnet agent time in seconds by task" tabindex="0"><table>
+    <thead><tr><th>Agent and run</th><th>Logs</th><th>Async</th><th>Vim</th><th>Total</th></tr></thead>
+    <tbody>
+      <tr><td>KAOS sampled · 1</td><td>6.46 s</td><td>14.34 s</td><td>11.85 s</td><td class="n">32.65 s</td></tr>
+      <tr><td>KAOS sampled · 2</td><td>10.01 s</td><td>12.36 s</td><td>10.79 s</td><td class="n">33.16 s</td></tr>
+      <tr><td>Claude Code</td><td>12.83 s</td><td>19.15 s</td><td>67.57 s</td><td class="n">99.55 s</td></tr>
+      <tr><td>KAOS shell · 1</td><td>9.32 s</td><td>11.98 s</td><td>119.11 s</td><td class="n">140.41 s</td></tr>
+      <tr><td>KAOS shell · 2</td><td>18.96 s</td><td>14.19 s</td><td>185.32 s</td><td class="n">218.47 s</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Why Vim accounted for most of the difference</h3>
+  <p>The task was to write a script that transforms one million rows. Claude Code ran it against the entire file. Our first shell profile ran it twice. The sampled profile tested a small copy. In every case, Harbor then ran the script on the full file and compared the output byte for byte.</p>
+  <p>We timed agent execution only, excluding setup and independent grading. The model could see a short sample before its first call. It could write and check the solution in one command. The profiles were experimental, with project memory off. Some jobs ran concurrently, so machine load and model latency varied.</p>
+  <p><a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/speed-2026-12-12.md">Read the methods and results ↗</a> · <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/speed-2026-12-12.results.json">Inspect trial data ↗</a></p>
+</div></section>
+
+<section id="qwen"><div class="wrap reveal">
+  <p class="label">Local Qwen · 4-bit · Apple silicon</p>
+  <h2>What changed with a different local model?</h2>
+  <p>We kept the KAOS direct profile and changed the model running locally through MLX. Qwen3 8B solved <strong>0/3 tasks</strong>. Qwen3.8 27B solved <strong>2/3</strong>. Each model had one attempt per task with the same input, output limit and settings. A task counts only if every test passes.</p>
+  <div class="tablewrap" role="region" aria-label="Local models with the direct profile" tabindex="0"><table>
+    <thead><tr><th>Model</th><th>Logs</th><th>Async</th><th>Vim</th><th>Tasks solved</th></tr></thead>
+    <tbody>
+      <tr><td>Qwen3 8B</td><td>1/2</td><td>2/6</td><td>2/5</td><td>0/3</td></tr>
+      <tr><td>Qwen3.8 27B</td><td>2/2</td><td>6/6</td><td>4/5</td><td>2/3</td></tr>
+    </tbody>
+  </table></div>
+  <p>KAOS saved the source code directly when the task requested a single new source file. Both models supplied an async implementation. Only the 27B version passed all six tests. Its Vim script ran successfully, but the transformed file differed from the reference. That cost the entire task. This comparison changed both the model family and the weights. It cannot isolate the effect of model size. <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/local-control-2026-12-12.results.json">Inspect the 27B trials ↗</a></p>
+  <h3>Where Qwen3 8B struggled</h3>
+  <p>We tried four KAOS configurations on the same three tasks. The direct row repeats the 8B run above. The first three columns of results show individual tests passed.</p>
+  <div class="tablewrap" role="region" aria-label="Qwen verifier passes by task" tabindex="0"><table>
+    <thead><tr><th>Agent and profile</th><th>Logs</th><th>Async</th><th>Vim</th><th>Tasks solved</th></tr></thead>
+    <tbody>
+      <tr><td>KAOS shell</td><td>0/2</td><td>5/6</td><td>0/5</td><td>0/3</td></tr>
+      <tr><td>KAOS Python</td><td>1/2</td><td>1/6</td><td>1/5</td><td>0/3</td></tr>
+      <tr><td>KAOS Python + penalty</td><td>1/2</td><td>1/6</td><td>1/5</td><td>0/3</td></tr>
+      <tr><td>KAOS direct delivery</td><td>1/2</td><td>2/6</td><td>2/5</td><td>0/3</td></tr>
+      <tr><td>OpenHands SDK · earlier run</td><td>1/2</td><td>3/6</td><td>4/5</td><td>0/3</td></tr>
+    </tbody>
+  </table></div>
+  <p>Qwen repeated a failing date calculation, missed a cancellation case and used up its output budget repeating Vim keystrokes. The shell runner rejected both incomplete scripts. With Python, the model sometimes included the completion marker inside the program.</p>
+  <p>Each profile ran once per task. The OpenHands numbers come from the <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/desktop-3.3.0-mini.md">earlier comparison</a> on the same task versions and Qwen weights.</p>
+</div></section>
+
+<section id="learned"><div class="wrap reveal">
+  <p class="label">New sessions · Sonnet 5.5 · Four paired edits</p>
+  <h2>Could KAOS catch an old mistake in a new file?</h2>
+  <p>In a billing project, a developer changed the rounding policy from <code>half_up</code> to <code>half_even</code>. KAOS learned a literal check. A fresh session then had to create a deployment from an outdated template. The prompt said nothing about rounding.</p>
+  <div class="grid2">
+    <article class="card"><h3>Learning off · 1 of 4</h3><p>Sonnet copied all three obsolete settings. It passed the control where the template was already correct. These four edits took 39.01 seconds and 14 model calls.</p></article>
+    <article class="card"><h3>Learning on · 4 of 4</h3><p>KAOS detected all three violations and asked Sonnet to repair them. It left the correct control alone. The four edits took 55.48 seconds and 22 model calls.</p></article>
+  </div>
+  <p>We tested billing, analytics and notifications plus one control. An independent grader checked every field and verified the template was unchanged. These cases test reuse of explicit decisions within a project. The <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/loops-2026-12-12.md">report</a> includes the invalid first database copy and the corrected experiment.</p>
 </div></section>
 
 <section id="regressions"><div class="wrap reveal">
@@ -63,7 +122,7 @@
 
 <section><div class="wrap reveal">
   <p class="label">Method</p>
-  <h2>How we ran the Terminal-Bench comparison</h2>
+  <h2>How we ran the earlier 12-task comparisons</h2>
   <div class="grid2">
     <div class="card"><h3>Registered first</h3><p>The arms, the tasks and how they were chosen, what is measured, the rule that decides and our own predictions go into one file. That file is committed before the first trial and never edited afterwards.</p></div>
     <div class="card"><h3>Paired and interleaved</h3><p>Each trial is compared with the trial of the same task in the other arm, in the same round, with the order of arms reversed between rounds.</p></div>

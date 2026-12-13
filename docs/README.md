@@ -45,6 +45,8 @@ The base runtime runs on 4 dependencies. The router supports **7 providers**. Th
 
 ## Evidence and research
 
+[Terminal-Bench 2 development runs](../benchmarks/terminal_bench/dev/speed-2026-12-12.md) compare agent time on three tasks and document the local model failures. [The paired learning experiment](../benchmarks/terminal_bench/dev/loops-2026-12-12.md#does-a-learned-rule-help-on-the-next-edit) measures how a saved check changes later edits.
+
 [Project checks vs. written lessons](../benchmarks/project_checks/README.md) · [Previous development comparisons](../benchmarks/terminal_bench/dev/README.md) · [Evaluation protocol](falsifiable-eval.md)
 
 [Design decisions](concepts.md) · [Research criteria](philosophy.md) · [Credits and citations](credits.md)

@@ -261,6 +261,39 @@
       </div>
     </div>
   </section>
+  <section class="block" id="benchmarks">
+    <div class="wrap split reveal">
+      <div>
+        <p class="label">Terminal-Bench 2 · Three development tasks</p>
+        <h2>How fast was KAOS with Sonnet 5.5?</h2>
+        <p class="lead">KAOS averaged <strong>32.91 seconds</strong> for all three tasks across two runs. Claude Code took <strong>99.55 seconds</strong> in one run. Both solved every task.</p>
+        <p>Most of the difference came from how the agents tested a million-row edit. We developed this experimental KAOS profile on these tasks with memory off. With a separate local profile, Qwen3 8B solved 0/3 tasks and Qwen3.8 27B solved 2/3.</p>
+        <a class="link" href="evidence.html#terminal">See every run and the local model results <span aria-hidden="true">→</span></a>
+      </div>
+      <figure class="card bench-chart">
+        <figcaption>Agent time · seconds · lower is faster</figcaption>
+        <div class="bench-choices" role="group" aria-label="Compare tasks" hidden>
+            <button type="button" data-caption="Both agents passed all 13 tests. Times exclude setup and independent grading.">All three</button>
+            <button type="button" data-caption="Count log events across five date ranges. Both agents passed 2 of 2 tests.">Logs</button>
+            <button type="button" data-caption="Limit concurrent tasks and clean up after cancellation. Both agents passed 6 of 6 tests.">Async</button>
+            <button type="button" data-caption="Write Vim macros for a million rows. KAOS checked a sample. The independent verifier tested the full file. Both agents passed 5 of 5 tests.">Vim</button>
+        </div>
+          <div class="bench-trial" data-seconds="32.65 6.46 14.34 11.85" style="--fraction:0.32798">
+            <span>KAOS · Run 1</span><output>32.65 s</output>
+            <span class="bench-track" aria-hidden="true"><span></span></span>
+          </div>
+          <div class="bench-trial" data-seconds="33.16 10.01 12.36 10.79" style="--fraction:0.33310">
+            <span>KAOS · Run 2</span><output>33.16 s</output>
+            <span class="bench-track" aria-hidden="true"><span></span></span>
+          </div>
+          <div class="bench-trial" data-seconds="99.55 12.83 19.15 67.57" style="--fraction:1.00000">
+            <span>Claude Code</span><output>99.55 s</output>
+            <span class="bench-track" aria-hidden="true"><span></span></span>
+          </div>
+        <p class="bench-caption" aria-live="polite">Both agents passed all 13 tests. Times exclude setup and independent grading.</p>
+      </figure>
+    </div>
+  </section>
   <section class="block" id="features">
     <div class="wrap reveal" id="yours">
       <p class="label">Features</p>

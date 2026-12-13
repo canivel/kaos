@@ -1059,6 +1059,23 @@ in `session/new` are not used yet; add them with `kaos connectors`.
 [Harbor](https://www.tbench.ai/run) agent with its tools executing inside the
 task container.
 
+### Timing and local model experiments
+
+On [three Terminal-Bench 2 development tasks](../benchmarks/terminal_bench/dev/speed-2026-12-12.md), KAOS with Sonnet 5.5 took 32.65 and 33.16 seconds. Claude Code took 99.55 seconds. All three runs passed all 13 tests. The difference was largest on a million-row transformation. Claude Code ran the program on the full file. KAOS tested a sample. Independent grading used the full file and ran outside the timer.
+
+These experimental Harbor options require memory off and no MCP servers, review or completion check. They execute only in the task container. The default agent keeps its normal tool interface.
+
+| Harbor argument | Behavior |
+| --- | --- |
+| `--ak profile=shell` | Accept one complete fenced shell block. A final marker ends the turn only if the command exits successfully. |
+| `--ak profile=sampled` | Supply bounded samples of named data and allow completion after a previous successful command. This is the profile timed above. |
+| `--ak profile=script` | Use Python blocks to perform the task. The model still has to write the output and check it. |
+| `--ak profile=direct` | If a single new source path is identifiable, save the fenced source directly. Otherwise execute a Python generator. A file passing syntax checks can still fail the task. |
+
+The three profiles that sample data use an in-container Python 3 process. They consider up to eight named paths under the current working directory. For each directory they inspect at most two entries from a bounded listing. They skip symlinks and hidden files and send at most 320 bytes per supported data file and 4,096 characters overall to the configured model. Use them only on benchmark data you intend to send to that model.
+
+### Earlier development comparisons
+
 No Terminal-Bench score is claimed. The probe registered in
 [`benchmarks/terminal_bench/`](../benchmarks/terminal_bench/README.md) was
 **retired unrun on 2026-12-10**: running the code showed it would not have

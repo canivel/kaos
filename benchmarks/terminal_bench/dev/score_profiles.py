@@ -41,6 +41,9 @@ def score(path, checksums, budgets):
             or float((verifier / "reward.txt").read_text()) != reward):
         raise ValueError(f"Invalid reward for {job}")
     summary = read(verifier / "ctrf.json")["results"]["summary"]
+    if (summary["tests"] <= 0 or summary["passed"] + summary["failed"] != summary["tests"]
+            or (reward == 1) != (summary["passed"] == summary["tests"])):
+        raise ValueError(f"Inconsistent test summary and reward for {job}")
     row.update(tests=summary["tests"], passed=summary["passed"])
     if agent["name"] == "kaos":
         flags = result["config"]["agent"]["kwargs"]
@@ -48,7 +51,10 @@ def score(path, checksums, budgets):
         if row["model"] == "qwen":
             model_file = ("qwen-penalty.kaos.yaml" if job.endswith("-penalty") else
                           "qwen-direct.kaos.yaml" if job.endswith("-direct") else "qwen.kaos.yaml")
-        if Path(flags["kaos_config"]).name not in (model_file, "local.yaml" if model_file == "qwen.kaos.yaml" else model_file):
+        allowed_files = {model_file}
+        if model_file == "qwen.kaos.yaml":
+            allowed_files.add("local.yaml")
+        if Path(flags["kaos_config"]).name not in allowed_files:
             raise ValueError(f"Unexpected model config in {job}")
         row["model_config"] = model_file
         row["steps_per_turn"] = int(flags.get("max_iterations", 500))
@@ -79,7 +85,7 @@ def score(path, checksums, budgets):
     return row
 
 
-def compile_scores(jobs):
+def compile_scores(jobs, *, control=False):
     baseline = read(HERE / "desktop-3.3.0-mini.results.json")
     plan = read(HERE / "shell-2026-12-12.json")
     time_limits = dict(zip(plan["tasks"], plan["budgets_seconds"], strict=True))
@@ -90,12 +96,16 @@ def compile_scores(jobs):
             ("kaos", "-sample", "sampled"), ("kaos", "-sample-2", "sampled"),
             ("local", "", "shell"), ("local", "-script", "script"), ("local", "-penalty", "script"),
             ("local", "-direct", "direct")]
+    if control:
+        arms = [("local", "-direct", "direct")]
     for arm, suffix, profile in arms:
         ids = [f"{arm}-{tag}{suffix}" for tag in ("log", "async", "vim")]
         rows = [r for r in trials if r["job"] in ids]
+        expected = dict(zip(ids, time_limits, strict=True))
+        agent = "claude-code" if arm == "claude" else "kaos"
         if (sorted(r["job"] for r in rows) != sorted(ids)
-                or sorted(r["task"] for r in rows) != sorted(time_limits)
-                or any((r["model"] == "qwen") != (arm == "local") or
+                or any(r["task"] != expected[r["job"]] or r["agent"] != agent or
+                       (r["model"] == "qwen") != (arm == "local") or
                        (not r["error"] and r.get("profile") != profile) for r in rows)):
             raise ValueError(f"Missing, duplicate or unexpected trials for {ids}")
         expected_steps = {"direct": 3, "script": 6}.get(profile, 500)
@@ -106,6 +116,10 @@ def compile_scores(jobs):
                                     seconds=float(sum(Decimal(str(r["seconds"])) for r in rows)))
     if len(trials) != len(arms) * 3:
         raise ValueError("Unexpected jobs. Account for all attempts.")
+    if control:
+        control_plan = read(HERE / "local-control-2026-12-12.json")
+        return dict(registration="eca52b1", local_model=control_plan["model"],
+                    local_revision=control_plan["revision"], groups=groups, trials=trials)
     return dict(registrations={"shell": "0958825", "script": "57b080a", "sampled": "596c0ca", "penalty": "95f04fa", "direct": "3fed61d"},
                 baseline=plan["reference"], local_revision=baseline["metadata"]["model_revision"],
                 timing="Harbor agent execution, seconds. Setup and grading excluded.",
@@ -115,4 +129,6 @@ def compile_scores(jobs):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("jobs", type=Path)
-    print(json.dumps(compile_scores(parser.parse_args().jobs), indent=2))
+    parser.add_argument("--control", action="store_true", help="score the separate larger-model jobs")
+    args = parser.parse_args()
+    print(json.dumps(compile_scores(args.jobs, control=args.control), indent=2))
