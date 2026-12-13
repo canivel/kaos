@@ -1,8 +1,8 @@
 # KAOS website
 
 [www.kaosharness.com](https://www.kaosharness.com/) runs on the
-`kaos-harness` Vercel project. The root domain redirects to www. This is a
-static site with no build, tracking, third-party scripts or remote fonts.
+`kaos-harness` Vercel project. The root domain redirects to www. The site serves static pages and one Vercel function for support requests.
+Fonts and posters are local. No video player contacts YouTube on page load.
 
 Run locally from the repository root with
 `npx serve website -l 4173`. Open
@@ -12,6 +12,14 @@ Vercel serves the same pages with clean URLs and handles the short links
 
 From the linked `website/` folder, use `npx vercel` for a preview or
 `npx vercel --prod` to publish. Keep the framework preset on Other.
+
+## Contact form
+
+Run `npm ci` and `npm test` in `website/` with Node 22 or newer. The tests use a simulated mail transport. The static server above can show the form. Use Vercel to test the function.
+
+The form posts the reply address and message to `/api/contact`. The function sends plain text from `website@kaosharness.com` to `support@kaosharness.com` over [Purelymail SMTP](https://support.purelymail.com/a/solutions/articles/159000430778). Only the reply address comes from the visitor. Store the sender’s app password as the sensitive Vercel variable `KAOS_SMTP_PASSWORD`. Keep credentials out of the repository and browser. Redeploy after changing the variable.
+
+Without the variable, the function returns 503. A success response means SMTP accepted the message. Verify receipt in the support inbox before launch. The form checks the request origin and message size, includes a hidden spam field and limits each client to three requests per minute per warm instance. Separate instances have independent counters.
 
 ## Updating the site
 
@@ -37,6 +45,8 @@ From the linked `website/` folder, use `npx vercel` for a preview or
 - The desktop guide links to the released tag. Update it alongside the release notes.
 
 ## Desktop recordings
+
+Set the two video IDs in `youtubeIds` in `site.js`. An empty ID selects the local player. When an ID is present, a click on a poster, Watch link or chapter opens a [privacy-enhanced YouTube embed](https://support.google.com/youtube/answer/171780) for that recording. The local player keeps the portrait cut, English captions and extra controls available if YouTube is blocked. Both routes keep the original downloads. Verify both chapter lists and playback on mobile when a recording changes.
 
 The [Arena recording](../examples/arena/README.md) follows two corrections with GPT and a fresh conversation with local Qwen. The landscape and portrait cuts run for 2 minutes 35 seconds. Keep the posters, MP4s, English captions, chapter times and recording notes aligned. The gateway replay reads mock provider call counts from `assets/gateway.json`. Regenerate them with `node examples/gateway/replay.js > website/assets/gateway.json`. The scoreboard replay reads the recorded test results. Regenerate them from the repository root with `node examples/arena/replay.js > website/assets/arena.json`. The [previous two-app example](../examples/two-apps/README.md) remains available.
 
