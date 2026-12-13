@@ -1,0 +1,10 @@
+models:
+  qwen:
+    provider: openai
+    endpoint: http://127.0.0.1:19451/v1
+    model_id: default_model
+    max_context: 32768
+    timeout: 480
+router:
+  fallback_model: qwen
+  max_retries: 0
