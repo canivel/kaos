@@ -710,6 +710,11 @@ class NativeBackend(Backend):
         config = self._config()
         retried_context = False
         guard = LoopGuard()
+        feedback = None
+        if (not skip and s.learning and s.check_mode != "off" and not s.metadata.get("bench")
+                and "[KAOS regression test]" in self._task_message["content"]):
+            from kaos.harness.regression import TestFeedback
+            feedback = TestFeedback()
         retried_truncation = False
         if not await self._connectors_settled(self.CONNECT_WAIT_PROMPT) \
                 and not getattr(self, "_connect_noted", False):
@@ -807,8 +812,13 @@ class NativeBackend(Backend):
                     fut.cancel()
             if stopped:
                 return stopped
-            action = guard.observe(response.tool_calls, self.conversation[-len(response.tool_calls):],
-                                   bench=s.metadata.get("bench", False))
+            results = self.conversation[-len(response.tool_calls):]
+            action = guard.observe(response.tool_calls, results, bench=s.metadata.get("bench", False))
+            if feedback and not action:
+                hint = feedback.observe(response.tool_calls, results)
+                if hint:
+                    s._journal("test_feedback", {"hint": hint})
+                    results[-1]["content"] += "\n[Kaos] " + hint
             if action:
                 note = ("The same tools returned identical results three times. Change approach "
                         "or finish with what you know. Another identical cycle will stop this turn."

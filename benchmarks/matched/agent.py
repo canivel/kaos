@@ -15,7 +15,7 @@ def openhands(prompt):
                 api_key="local", native_tool_calling=True, max_input_tokens=32768,
                 max_output_tokens=4096, num_retries=1, temperature=0)
     agent = Agent(llm=model, tools=[Tool(name=TerminalTool.name), Tool(name=FileEditorTool.name)])
-    session = Conversation(agent=agent, workspace=os.getcwd(), max_iteration_per_run=18, visualizer=None)
+    session = Conversation(agent=agent, workspace=os.getcwd(), max_iteration_per_run=60, visualizer=None)
     try:
         session.send_message(prompt)
         session.run()

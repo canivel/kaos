@@ -21,7 +21,7 @@ from kaos.harness import autopilot
 from kaos.harness.permissions import denied
 from kaos.harness.workspace import Workspace, WorkspaceError
 
-_LABEL = r"[a-z][a-z0-9_-]{2,126}"
+_LABEL = r"[a-z0-9][a-z0-9_-]{2,126}"
 _MARK = re.compile(rb"\bKAOS_EXPECT:(" + _LABEL.encode() + rb")(?![A-Za-z0-9_-])")
 _CORRECTION = re.compile(
     r"\b(?:fix|correct|bug|regression|instead of|should(?:n't| not)?|never|wrong|"
@@ -78,10 +78,9 @@ def instruction(session, text, command):
         "scope permits, BEFORE changing the implementation create one small NEW test file "
         "discovered by the existing "
         "project test runner. Include configuration and data corrections. Exercise the "
-        "public behavior with synthetic data, including "
-        "an edge case. For numeric boundaries, first express the measured quantity in the "
-        "user's units. Calculate it by hand for inputs below, at and above the limit. "
-        "Check that each example actually has the value you intended before writing the test. "
+        "public behavior with a minimal counterexample. For numeric limits, calculate "
+        "the boundary from the user's rule including any offsets. Test just below, at "
+        "and just above that boundary. Show the arithmetic for each expected value. "
         "Assert the expected result, not source text. "
         "Include a unique "
         "KAOS_EXPECT:short_snake_case_description in the failing assertion message "
@@ -90,6 +89,40 @@ def instruction(session, text, command):
         "test configuration or existing tests. Skip if not applicable. "
         "Run the test first. Then implement the rule using explicit intermediate variables "
         "for the measured quantities. Run the suite again and confirm it passes.")
+
+
+class TestFeedback:
+    """Track failing labels even if the agent varies the command or the test timing."""
+
+    def __init__(self):
+        self.seen = set()
+        self.warned = False
+        self.import_warning = False
+
+    def observe(self, calls, results):
+        labels = set()
+        for call, result in zip(calls, results, strict=True):
+            if call.name != "bash":
+                continue
+            output = result["content"]
+            if not re.search(r"\[exit code [1-9]\d*\]\s*$", output):
+                continue
+            if not self.import_warning and any(msg in output for msg in (
+                    "ImportError: cannot import name", "does not provide an export named",
+                    "ModuleNotFoundError:", "has no exported member")):
+                self.import_warning = True
+                return ("A missing import does not demonstrate the requested bug. Check the "
+                        "original public API. Use the existing names in your new test. "
+                        "Keep the original tests and exports intact unless the user asked to change them.")
+            labels.update(m[1] for m in _MARK.finditer(output.encode()))
+        if not self.warned and labels & self.seen:
+            self.warned = True
+            return ("The same labeled assertion failed twice. Recalculate this example from "
+                    "the user's specification. If you made an arithmetic error in a NEW test "
+                    "you wrote this turn, correct the expectation and explain the calculation. "
+                    "Never weaken checks or change existing tests to get a pass. Rerun the suite.")
+        self.seen.update(labels)
+        return None
 
 
 def missing_test(session, before, paths, text, command):

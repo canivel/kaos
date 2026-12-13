@@ -559,3 +559,39 @@ async def test_stalled_edit_failing_existing_suite(project):
         assert result.stop_reason == "end_turn"
         assert '"suite": "failed"' in router.seen[5][-1]["content"]
         assert ws.read_text("report.json") == GOOD
+
+
+def test_recurring_assertion_ignores_command_and_timing_but_requires_failure():
+    from types import SimpleNamespace
+    guard = regression.TestFeedback()
+
+    def observe(kind, code, marker, elapsed):
+        return guard.observe([SimpleNamespace(name=kind)], [
+            {"content": f"KAOS_EXPECT:{marker}\nRan tests in {elapsed}s\n[exit code {code}]"}
+        ])
+
+    assert not observe("bash", 1, "36_hours", .03)
+    assert not observe("bash", 0, "36_hours", .05)
+    assert not observe("read_file", 1, "36_hours", .06)
+    assert not observe("bash", 1, "another", .07)
+    assert observe("bash", 1, "36_hours", .12)
+    assert not observe("bash", 1, "36_hours", .13)
+
+
+@pytest.mark.asyncio
+async def test_learn_new_test_with_numeric_label(project):
+    db, ws = project
+    ws.write_text("report.json", BAD)
+    fix = dict(FIX, **{"test_report.py": TEST.replace("only_visible_rows", "5_visible_total")})
+    async with configured(project, fix) as session:
+        await session.prompt("Fix the report")
+        assert regression.active(session)[0][0].label == "5_visible_total"
+
+
+def test_import_error_hint_is_bounded():
+    from types import SimpleNamespace
+    guard = regression.TestFeedback()
+    calls = [SimpleNamespace(name="bash")]
+    results = [{"content": "ImportError: cannot import name 'new'\n[exit code 1]"}]
+    assert "original public API" in guard.observe(calls, results)
+    assert not guard.observe(calls, results)

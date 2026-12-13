@@ -90,10 +90,22 @@ def meter(lines, calls):
     """Count full prompt lengths, even when llama.cpp reuses earlier KV entries."""
     inputs = re.findall(r"new prompt, [^\n]*task\.n_tokens = (\d+)", lines)
     outputs = re.findall(r"print_timing: [^\n]*\|\s+eval time =[^\n]*/\s+(\d+) tokens", lines)
+    # A timeout can disconnect a stream before the server emits final timings.
+    # Count only generated tokens already confirmed in the released KV slot.
+    interrupted = []
+    if len(outputs) + 1 == calls and len(inputs) == calls:
+        cancelled = re.findall(r"cancel task, id_task = (\d+)", lines)
+        if cancelled:
+            key = cancelled[-1]
+            prompt = re.findall(rf"task {key} \| new prompt, [^\n]*task\.n_tokens = (\d+)", lines)
+            released = re.findall(rf"task {key} \| stop processing: n_tokens = (\d+)", lines)
+            if prompt == inputs[-1:] and len(released) == 1 and int(released[0]) >= int(prompt[0]):
+                outputs.append(str(int(released[0]) - int(prompt[0])))
+                interrupted.append(calls)
     if not calls or len(inputs) != calls or len(outputs) != calls or "truncated = 1" in lines:
         raise ValueError(f"Incomplete token record: {calls} calls, {len(inputs)} prompts, {len(outputs)} generations")
     usage = [[int(a), int(b)] for a, b in zip(inputs, outputs, strict=True)]
-    return dict(input=sum(a for a, _ in usage), output=sum(b for _, b in usage), usage=usage)
+    return dict(interrupted=interrupted, input=sum(a for a, _ in usage), output=sum(b for _, b in usage), usage=usage)
 
 
 def run(gateway, arm, name, order):

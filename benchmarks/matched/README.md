@@ -31,3 +31,11 @@ kill "$server_pid"
 ```
 
 Collect a complete run with `.venv/bin/python benchmarks/matched/archive.py --collect`. To verify the published grades without a model server, run `.venv/bin/python benchmarks/matched/archive.py` on an isolated machine. It tests all starting and reference implementations, reconstructs the submitted projects, checks the recorded token sums and reruns the project tests and external checks. Replaying a submission cannot reproduce the timing of the original model calls.
+
+## Follow-up on the same 15 projects
+
+We identified two issues during the first run. The model could repeat an incorrect expectation in a test it wrote itself, or rename a public function to match an import it invented. We added feedback for a repeated failing assertion or a missing import. We also found that the initial OpenHands SDK configuration stopped at 18 iterations on a search task even though the submitted code passed both checks.
+
+For the follow-up, use all 15 tasks, one attempt per harness per task. Give both Kaos and OpenHands SDK up to 60 iterations within the same four-minute timeout. Alternate which goes first, starting with Kaos. Keep the server, hardware, cache policy, prices and grader unchanged. Report these runs separately, including failures. The follow-up reuses development tasks.
+
+The original five-harness run uses commit `f7603bd`. To reproduce the follow-up on this revision, use a fresh `RUN` folder with the same model and server setup, then run `.venv/bin/python benchmarks/matched/followup.py`. Add `--collect` to validate and collect the submissions after the run.
