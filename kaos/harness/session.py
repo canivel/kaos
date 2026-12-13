@@ -32,6 +32,7 @@ from typing import Any, Awaitable, Callable
 from kaos.harness import budget as _budget
 from kaos.harness.acp import ACPClient, ACPError, AgentSpec, content_text
 from kaos.harness.bank import MemoryBank
+from kaos.harness.loop_guard import LoopGuard
 from kaos.harness.permissions import MUTATING_KINDS, Permissions  # noqa: F401 — re-exported
 from kaos.harness.remote import REMOTE_TOOLS as _REMOTE_TOOLS
 from kaos.harness.remote import fill as _remote_fill
@@ -690,12 +691,14 @@ class NativeBackend(Backend):
         s = self._session
         config = self._config()
         retried_context = False
+        guard = LoopGuard()
+        retried_truncation = False
         if not await self._connectors_settled(self.CONNECT_WAIT_PROMPT) \
                 and not getattr(self, "_connect_noted", False):
             self._connect_noted = True
             s._emit(Event("info_note", {"text": "A connector is still starting; it joins "
                                                 "this conversation when it is ready."}))
-        for _ in range(self.max_iterations):
+        for iteration in range(self.max_iterations):
             if self._cancelled:
                 self._repair()
                 return "cancelled"
@@ -719,6 +722,25 @@ class NativeBackend(Backend):
                     continue
                 raise
             s._add_usage(response)
+            # A provider may return a syntactically valid first call alongside
+            # an unfinished second call, or drop the truncated batch entirely.
+            # Neither warrants executing a partial edit. Preserve ordinary text
+            # cutoffs. Harbor applies its own registered retry policy.
+            if response.stop_reason == "max_tokens" and (response.tool_calls or not response.content):
+                self._delta(None, live)
+                retry = not retried_truncation and not s.metadata.get("bench") and iteration + 1 < self.max_iterations
+                s._journal("truncated_action", {"retry": retry, "calls": len(response.tool_calls or [])})
+                if not retry:
+                    self._persist()
+                    return "max_tokens"
+                retried_truncation = True
+                note = ("The model reached its output limit. No tools from that response ran. "
+                        "Retrying with a smaller step.")
+                s._emit(Event("info_note", {"text": note}))
+                self.conversation.append({"role": "user", "content": (
+                    "KAOS discarded your last generation at the output limit. No calls from it ran. "
+                    "Retry with one short, complete step. Split large writes into smaller edits.")})
+                continue
             msg: dict = {"role": "assistant", "content": response.content or ""}
             if response.content:
                 shown = response.content + ("\n\n" if response.tool_calls else "")
@@ -760,6 +782,20 @@ class NativeBackend(Backend):
                     fut.cancel()
             if stopped:
                 return stopped
+            action = guard.observe(response.tool_calls, self.conversation[-len(response.tool_calls):],
+                                   bench=s.metadata.get("bench", False))
+            if action:
+                note = ("The same tools returned identical results three times. Change approach "
+                        "or finish with what you know. Another identical cycle will stop this turn."
+                        if action == "warn" else
+                        "KAOS stopped this turn after four identical tool cycles. Review the last "
+                        "result before continuing.")
+                s._journal("tool_loop", {"action": action})
+                s._emit(Event("info_note", {"text": note}))
+                self.conversation[-1]["content"] += "\n[KAOS] " + note
+                if action == "stop":
+                    self._persist()
+                    return "tool_loop"
             self._compact()
             self._persist()
         return "max_turn_requests"

@@ -258,3 +258,26 @@ async def test_native_backend_denied_tool_is_reported_to_the_model(afs, repo):
         await s.prompt("x")
     assert "not allowed: the conversation is read-only" in [
         m for m in router.seen[-1] if m["role"] == "tool"][0]["content"]
+
+
+async def test_native_never_executes_a_truncated_batch(afs, repo):
+    partial = reply(calls=[("write_file", {"path": "wrong", "content": "partial"})])
+    partial.stop_reason = "max_tokens"
+    router = ScriptedRouter([partial, reply(calls=[
+        ("write_file", {"path": "correct", "content": "complete"})]), reply("finished")])
+    async with Session(afs, ws(repo), NativeBackend(router), permissions=Permissions("auto")) as s:
+        result = await s.prompt("create correct")
+        assert result.stop_reason == "end_turn" and result.tool_calls == 1
+        assert not (repo / "wrong").exists() and (repo / "correct").read_text() == "complete"
+        assert "No calls" in router.seen[1][-1]["content"]
+        assert s.usage_total["calls"] == 3
+
+
+async def test_empty_length_retry_is_bounded_and_budgeted(afs, repo):
+    for budget, reason, count in [(None, "max_tokens", 2),
+                                  ({"conversation": {"calls": 1}}, "budget", 1)]:
+        router = ScriptedRouter([reply(stop="max_tokens"), reply(stop="max_tokens")])
+        async with Session(afs, ws(repo), NativeBackend(router), budget=budget) as s:
+            result = await s.prompt("work")
+            assert result.stop_reason == reason and len(router.seen) == count
+            assert result.tool_calls == 0

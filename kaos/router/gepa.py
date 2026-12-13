@@ -63,6 +63,16 @@ class ModelConfig:
     # claude_code only: keep one CLI conversation per conversation and continue
     # it, so the earlier part is read from the service's cache. Off by default.
     reuse_session: bool = False
+    # Optional OpenAI-compatible server extension (e.g. local MLX).
+    repetition_penalty: float | None = None
+
+    def __post_init__(self):
+        if self.repetition_penalty is not None:
+            import math
+            if (self.provider not in ("openai", "local") or isinstance(self.repetition_penalty, bool)
+                    or not isinstance(self.repetition_penalty, (float, int))
+                    or not math.isfinite(self.repetition_penalty) or self.repetition_penalty <= 0):
+                raise ValueError("repetition_penalty requires a positive finite number and local or openai provider")
 
 
 def _plugin_providers() -> dict:
@@ -147,6 +157,7 @@ class GEPARouter:
                     cfg.provider,
                     api_key_env=cfg.api_key_env,
                     endpoint=cfg.vllm_endpoint or None,
+                    repetition_penalty=cfg.repetition_penalty,
                     timeout=cfg.timeout,
                 )
             elif cfg.provider in ("claude_code", "agent_sdk", "codex_cli", "gemini_cli"):
@@ -172,8 +183,8 @@ class GEPARouter:
                 )
             else:
                 # Default: local vLLM/ollama endpoint
-                self.clients[name] = VLLMClient(base_url=cfg.vllm_endpoint,
-                                                timeout=cfg.timeout)
+                self.clients[name] = VLLMClient(base_url=cfg.vllm_endpoint, timeout=cfg.timeout,
+                                                repetition_penalty=cfg.repetition_penalty)
 
         # Initialize classifier: LLM if a classifier model is available, else heuristic
         if classifier_model and classifier_model in models:
@@ -224,6 +235,7 @@ class GEPARouter:
                 idle_timeout=float(mcfg.get("idle_timeout", 60.0)),
                 max_output_tokens=int(mcfg.get("max_output_tokens", 0) or 0),
                 reuse_session=bool(mcfg.get("reuse_session", False)),
+                repetition_penalty=mcfg.get("repetition_penalty"),
             )
 
         router_cfg = config.get("router", {})

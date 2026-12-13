@@ -38,7 +38,18 @@ class LocalEnv:
         p = await asyncio.create_subprocess_exec(
             *argv, cwd=cwd or self.root, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, env={**os.environ, **(env or {})})
-        out, err = await asyncio.wait_for(p.communicate(), timeout_sec)
+        try:
+            out, err = await asyncio.wait_for(p.communicate(), timeout_sec)
+        except (asyncio.CancelledError, asyncio.TimeoutError):
+            # The test environment owns this subprocess and its pipes. Reap it
+            # while the test's event loop is still available.
+            if p.returncode is None:
+                try:
+                    p.kill()
+                except ProcessLookupError:
+                    pass
+            await p.communicate()
+            raise
         return SimpleNamespace(stdout=out.decode(), stderr=err.decode(),
                                return_code=p.returncode)
 
@@ -123,7 +134,7 @@ async def test_frozen_arm_injects_a_readonly_snapshot_and_learns_nothing(tmp_pat
                                 "Check which package manager exists before installing",
                                 kind="lesson")
     k.close()
-    before = open(lib, "rb").read()
+    before = Path(lib).read_bytes()
     text, ids, sha = frozen_preface(lib, "terminal-bench")
     assert "package manager" in text and len(ids) == 1 and len(sha) == 64
 
@@ -138,7 +149,7 @@ async def test_frozen_arm_injects_a_readonly_snapshot_and_learns_nothing(tmp_pat
     assert "package manager" in sent and "do the task" in sent
     assert out["library_sha256"] == sha and out["applied"] == 1
     # a scored run never writes to the library and proposes nothing
-    assert open(lib, "rb").read() == before
+    assert Path(lib).read_bytes() == before
     assert afs.conn.execute("SELECT COUNT(*) FROM memory_bank").fetchone()[0] == 0
     afs.close()
     with pytest.raises(ValueError):
@@ -436,7 +447,8 @@ async def test_a_turn_that_runs_over_is_stopped_before_the_benchmark_kills_it(tm
 
     class Forever(ScriptedRouter):
         async def route(self, agent_id, messages, tools, config):
-            return reply("", [("bash", {"command": "sleep 0.3; echo again"})])
+            # Distinct output keeps this a deadline test, not a loop test.
+            return reply("", [("bash", {"command": f"sleep 0.3; echo {len(messages)}"})])
     afs = Kaos(str(tmp_path / "trial.db"))
     t0 = time.monotonic()
     out = await H.run_task(afs, Forever([]), LocalEnv(tmp_path), "do it", cwd=str(tmp_path),
@@ -635,3 +647,30 @@ async def test_the_free_profile_waits_as_long_as_the_model_asks(tmp_path, monkey
     assert "still running after 1s; it was not stopped" in out and "job-0003.log" in out
     assert "Do other work" not in out and out.rstrip().endswith("used]")
     await free.bash("pkill -f 'sleep 5' || true")
+
+
+async def test_external_timeout_drains_the_turn_before_verification(tmp_path):
+    """Harbor can stop an agent before the task's own deadline."""
+    started = asyncio.Event()
+    stopped = asyncio.Event()
+
+    class Blocked(ScriptedRouter):
+        async def route(self, agent_id, messages, tools, config):
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                stopped.set()
+
+    afs = Kaos(str(tmp_path / "trial.db"))
+    try:
+        trial = asyncio.create_task(run_task(
+            afs, Blocked([]), LocalEnv(tmp_path), "inspect", cwd=str(tmp_path),
+            scratch=str(tmp_path), time_budget_sec=900))
+        await asyncio.wait_for(started.wait(), timeout=10)
+        trial.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await trial
+        assert stopped.is_set(), "a model request outlived the agent phase"
+    finally:
+        afs.close()

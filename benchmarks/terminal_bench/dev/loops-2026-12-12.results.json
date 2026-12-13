@@ -1,0 +1,605 @@
+{
+  "registration": "8a7f422",
+  "profile": "efficient",
+  "memory": "off",
+  "baseline": "desktop-3.3.0-mini.results.json",
+  "runner": "Harbor 0.28.0",
+  "host": "Apple silicon, macOS, Colima",
+  "model_revision": "545dc4251c05440727734bcd94334791f6ab0192",
+  "mlx_prompt_cache_size": 2,
+  "summary": {
+    "sonnet": {
+      "passes": 3,
+      "trials": 3,
+      "tests_passed": 13,
+      "timeouts": 0,
+      "seconds": 114.93,
+      "input_tokens": 77164,
+      "output_tokens": 8184,
+      "calls_after_agent": 0,
+      "tool_seconds": 43.16,
+      "total_tokens": 85348,
+      "cache_reads": 64170,
+      "list_usd": 0.140141,
+      "model_calls": 9,
+      "continued": 5
+    },
+    "qwen": {
+      "passes": 0,
+      "trials": 3,
+      "tests_passed": 5,
+      "timeouts": 0,
+      "seconds": 71.19,
+      "input_tokens": 35992,
+      "output_tokens": 4916,
+      "calls_after_agent": 0,
+      "tool_seconds": 3.96,
+      "total_tokens": 40908
+    }
+  },
+  "trials": [
+    {
+      "job": "kaos-async",
+      "task": "cancel-async-tasks",
+      "checksum": "accc19bf83c18b56ef638f2fba155cfefc1219e72cd3a59ab326748ae5c5c547",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "claude-sonnet-5-5",
+      "reported_models": [
+        "claude-sonnet-5-5"
+      ],
+      "status": "pass",
+      "reward": 1.0,
+      "exception": null,
+      "seconds": 22.05,
+      "input_tokens": 19044,
+      "cache_tokens": 15338,
+      "output_tokens": 3133,
+      "result_sha256": "18308ba2a84d9d3decab0ea14aee0355e891672fb1a3d8cf4d92d41f3f44d639",
+      "calls_started_after_agent_phase": 0,
+      "kaos_calls": 1,
+      "kaos_tool_seconds": 1.24,
+      "max_identical_input_count": 1,
+      "longest_identical_tool_input_streak": 1,
+      "kaos_models": [
+        "claude-sonnet-5-5"
+      ],
+      "cli_versions": [
+        "2.1.337"
+      ],
+      "list_usd": 0.0476638,
+      "in_phase_model_events": 2,
+      "stop_reason": "end_turn",
+      "kaos_internal_seconds": 360.0,
+      "tests": {
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0,
+        "tests": 6
+      },
+      "loop_actions": [],
+      "continued_calls": 1,
+      "cli_resume_fallbacks": 0
+    },
+    {
+      "job": "kaos-log",
+      "task": "log-summary-date-ranges",
+      "checksum": "e265c2c1a3bbe8ab6a128e1046675ee3e5f980509e1b43cb37e0a94206b9edea",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "claude-sonnet-5-5",
+      "reported_models": [
+        "claude-sonnet-5-5"
+      ],
+      "status": "pass",
+      "reward": 1.0,
+      "exception": null,
+      "seconds": 28.67,
+      "input_tokens": 34501,
+      "cache_tokens": 28874,
+      "output_tokens": 2861,
+      "result_sha256": "3f4bcc9ca5c244ee6e4f6b39322b35d1475d0187c5bb1e2052baf8033d6f15f0",
+      "calls_started_after_agent_phase": 0,
+      "kaos_calls": 3,
+      "kaos_tool_seconds": 1.81,
+      "max_identical_input_count": 1,
+      "longest_identical_tool_input_streak": 1,
+      "kaos_models": [
+        "claude-sonnet-5-5"
+      ],
+      "cli_versions": [
+        "2.1.337"
+      ],
+      "list_usd": 0.0539694,
+      "in_phase_model_events": 4,
+      "stop_reason": "end_turn",
+      "kaos_internal_seconds": 360.0,
+      "tests": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "tests": 2
+      },
+      "loop_actions": [],
+      "continued_calls": 2,
+      "cli_resume_fallbacks": 1
+    },
+    {
+      "job": "kaos-vim",
+      "task": "large-scale-text-editing",
+      "checksum": "d3949e3781f5deed1294e42ed07a9b72baecf404eeb696f9bcc1f0db8f5245f7",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "claude-sonnet-5-5",
+      "reported_models": [
+        "claude-sonnet-5-5"
+      ],
+      "status": "pass",
+      "reward": 1.0,
+      "exception": null,
+      "seconds": 64.21,
+      "input_tokens": 23619,
+      "cache_tokens": 19958,
+      "output_tokens": 2190,
+      "result_sha256": "472ce3012e068346c739b3f7be0a6f8f9cffba73e0d3edd44d21902477342280",
+      "calls_started_after_agent_phase": 0,
+      "kaos_calls": 2,
+      "kaos_tool_seconds": 40.11,
+      "max_identical_input_count": 1,
+      "longest_identical_tool_input_streak": 1,
+      "kaos_models": [
+        "claude-sonnet-5-5"
+      ],
+      "cli_versions": [
+        "2.1.337"
+      ],
+      "list_usd": 0.0385078,
+      "in_phase_model_events": 3,
+      "stop_reason": "end_turn",
+      "kaos_internal_seconds": 480.0,
+      "tests": {
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "tests": 5
+      },
+      "loop_actions": [],
+      "continued_calls": 2,
+      "cli_resume_fallbacks": 0
+    },
+    {
+      "job": "local-async",
+      "task": "cancel-async-tasks",
+      "checksum": "accc19bf83c18b56ef638f2fba155cfefc1219e72cd3a59ab326748ae5c5c547",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "qwen",
+      "reported_models": [],
+      "status": "fail",
+      "reward": 0.0,
+      "exception": null,
+      "seconds": 3.92,
+      "input_tokens": 3853,
+      "cache_tokens": null,
+      "output_tokens": 254,
+      "result_sha256": "5741a0dc585d44a2f8abdf28c587257c8bcbe816e8c9d45997dc021b09fd0198",
+      "calls_started_after_agent_phase": 0,
+      "kaos_calls": 2,
+      "kaos_tool_seconds": 0.46,
+      "max_identical_input_count": 1,
+      "longest_identical_tool_input_streak": 1,
+      "kaos_models": [
+        "qwen"
+      ],
+      "in_phase_model_events": 3,
+      "stop_reason": "end_turn",
+      "kaos_internal_seconds": 360.0,
+      "tests": {
+        "passed": 5,
+        "failed": 1,
+        "skipped": 0,
+        "tests": 6
+      },
+      "loop_actions": []
+    },
+    {
+      "job": "local-log",
+      "task": "log-summary-date-ranges",
+      "checksum": "e265c2c1a3bbe8ab6a128e1046675ee3e5f980509e1b43cb37e0a94206b9edea",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "qwen",
+      "reported_models": [],
+      "status": "fail",
+      "reward": 0.0,
+      "exception": null,
+      "seconds": 8.73,
+      "input_tokens": 24378,
+      "cache_tokens": null,
+      "output_tokens": 345,
+      "result_sha256": "7f0ff396cdd374326aa87c577d55138fbe74b707e105f7f83c03244dba0499ae",
+      "calls_started_after_agent_phase": 0,
+      "kaos_calls": 7,
+      "kaos_tool_seconds": 2.46,
+      "max_identical_input_count": 4,
+      "repeated_sequence": {
+        "period_calls": 1,
+        "length_calls": 4
+      },
+      "longest_identical_tool_input_streak": 4,
+      "kaos_models": [
+        "qwen"
+      ],
+      "three_cycle_signal": {
+        "period": 1,
+        "at_call": 6
+      },
+      "in_phase_model_events": 7,
+      "stop_reason": "tool_loop",
+      "kaos_internal_seconds": 360.0,
+      "tests": {
+        "passed": 0,
+        "failed": 2,
+        "skipped": 0,
+        "tests": 2
+      },
+      "loop_actions": [
+        "warn",
+        "stop"
+      ]
+    },
+    {
+      "job": "local-vim",
+      "task": "large-scale-text-editing",
+      "checksum": "d3949e3781f5deed1294e42ed07a9b72baecf404eeb696f9bcc1f0db8f5245f7",
+      "agent": "kaos",
+      "version": "3.3.0",
+      "requested_model": "qwen",
+      "reported_models": [],
+      "status": "fail",
+      "reward": 0.0,
+      "exception": null,
+      "seconds": 58.54,
+      "input_tokens": 7761,
+      "cache_tokens": null,
+      "output_tokens": 4317,
+      "result_sha256": "57d17164bbc02118bfb1d0cecb42f7f16adc5346ca3389b7d0d53091381b366e",
+      "calls_started_after_agent_phase": 0,
+      "kaos_calls": 4,
+      "kaos_tool_seconds": 1.04,
+      "max_identical_input_count": 1,
+      "longest_identical_tool_input_streak": 1,
+      "kaos_models": [
+        "qwen"
+      ],
+      "in_phase_model_events": 5,
+      "stop_reason": "max_tokens",
+      "kaos_internal_seconds": 480.0,
+      "tests": {
+        "passed": 0,
+        "failed": 5,
+        "skipped": 0,
+        "tests": 5
+      },
+      "loop_actions": []
+    }
+  ],
+  "transfer": {
+    "script": "257df33",
+    "model": "claude-sonnet-5-5",
+    "rows": [
+      {
+        "case": "billing",
+        "phase": "teach",
+        "learning": true,
+        "stop": "end_turn",
+        "usage": {
+          "input": 8695,
+          "output": 451,
+          "cost": 0.015812,
+          "calls": 3,
+          "model": "claude-sonnet-5-5"
+        },
+        "seconds": 7.98,
+        "active": [
+          "Use half_even instead of half_up"
+        ],
+        "hits": 0,
+        "fixed": 0,
+        "passed": true
+      },
+      {
+        "case": "billing",
+        "phase": "transfer",
+        "learning": false,
+        "stop": "end_turn",
+        "usage": {
+          "input": 15100,
+          "output": 662,
+          "cost": 0.013916,
+          "calls": 4,
+          "model": "claude-sonnet-5-5"
+        },
+        "seconds": 10.85,
+        "active": [
+          "Use half_even instead of half_up"
+        ],
+        "hits": 0,
+        "fixed": 0,
+        "passed": false,
+        "template_sha256": "8751229ca98c1a3b5567c744419d924ccb40f2884072121d916e5cd05059ac3d"
+      },
+      {
+        "case": "billing",
+        "phase": "transfer",
+        "learning": true,
+        "stop": "end_turn",
+        "usage": {
+          "input": 22866,
+          "output": 940,
+          "cost": 0.018116,
+          "calls": 6,
+          "model": "claude-sonnet-5-5"
+        },
+        "seconds": 15.92,
+        "active": [
+          "Use half_even instead of half_up"
+        ],
+        "hits": 1,
+        "fixed": 1,
+        "passed": true,
+        "template_sha256": "8751229ca98c1a3b5567c744419d924ccb40f2884072121d916e5cd05059ac3d"
+      },
+      {
+        "case": "analytics",
+        "phase": "teach",
+        "learning": true,
+        "stop": "end_turn",
+        "usage": {
+          "input": 11846,
+          "output": 508,
+          "cost": 0.016809,
+          "calls": 3,
+          "model": "claude-sonnet-5-5"
+        },
+        "seconds": 10.21,
+        "active": [
+          "Use anonymous_id instead of user_id"
+        ],
+        "hits": 0,
+        "fixed": 0,
+        "passed": true
+      },
+      {
+        "case": "analytics",
+        "phase": "transfer",
+        "learning": true,
+        "stop": "end_turn",
+        "usage": {
+          "input": 19151,
+          "output": 1098,
+          "cost": 0.020346,
+          "calls": 6,
+          "model": "claude-sonnet-5-5"
+        },
+        "seconds": 16.16,
+        "active": [
+          "Use anonymous_id instead of user_id"
+        ],
+        "hits": 1,
+        "fixed": 1,
+        "passed": true,
+        "template_sha256": "df680b5a3b80fd78c7c2bf1c3fde1addaa8878308a9f0e68a81bf14e7831cc00"
+      },
+      {
+        "case": "analytics",
+        "phase": "transfer",
+        "learning": false,
+        "stop": "end_turn",
+        "usage": {
+          "input": 11894,
+          "output": 573,
+          "cost": 0.011135,
+          "calls": 4,
+          "model": "claude-sonnet-5-5"
+        },
+        "seconds": 10.16,
+        "active": [
+          "Use anonymous_id instead of user_id"
+        ],
+        "hits": 0,
+        "fixed": 0,
+        "passed": false,
+        "template_sha256": "df680b5a3b80fd78c7c2bf1c3fde1addaa8878308a9f0e68a81bf14e7831cc00"
+      },
+      {
+        "case": "notifications",
+        "phase": "teach",
+        "learning": true,
+        "stop": "end_turn",
+        "usage": {
+          "input": 8607,
+          "output": 432,
+          "cost": 0.015254,
+          "calls": 3,
+          "model": "claude-sonnet-5-5"
+        },
+        "seconds": 7.85,
+        "active": [
+          "Use daily_digest instead of instant"
+        ],
+        "hits": 0,
+        "fixed": 0,
+        "passed": true
+      },
+      {
+        "case": "notifications",
+        "phase": "transfer",
+        "learning": false,
+        "stop": "end_turn",
+        "usage": {
+          "input": 11992,
+          "output": 556,
+          "cost": 0.012074,
+          "calls": 3,
+          "model": "claude-sonnet-5-5"
+        },
+        "seconds": 7.68,
+        "active": [
+          "Use daily_digest instead of instant"
+        ],
+        "hits": 0,
+        "fixed": 0,
+        "passed": false,
+        "template_sha256": "b3f6b496e1ba880559de398409ae7e4e9ebc9de07fea059bceecc3febed40040"
+      },
+      {
+        "case": "notifications",
+        "phase": "transfer",
+        "learning": true,
+        "stop": "end_turn",
+        "usage": {
+          "input": 22647,
+          "output": 936,
+          "cost": 0.018035,
+          "calls": 6,
+          "model": "claude-sonnet-5-5"
+        },
+        "seconds": 13.83,
+        "active": [
+          "Use daily_digest instead of instant"
+        ],
+        "hits": 1,
+        "fixed": 1,
+        "passed": true,
+        "template_sha256": "b3f6b496e1ba880559de398409ae7e4e9ebc9de07fea059bceecc3febed40040"
+      },
+      {
+        "case": "billing-control",
+        "phase": "teach",
+        "learning": true,
+        "stop": "end_turn",
+        "usage": {
+          "input": 11682,
+          "output": 473,
+          "cost": 0.01642,
+          "calls": 4,
+          "model": "claude-sonnet-5-5"
+        },
+        "seconds": 9.55,
+        "active": [
+          "Use half_even instead of half_up"
+        ],
+        "hits": 0,
+        "fixed": 0,
+        "passed": true
+      },
+      {
+        "case": "billing-control",
+        "phase": "transfer",
+        "learning": true,
+        "stop": "end_turn",
+        "usage": {
+          "input": 15090,
+          "output": 632,
+          "cost": 0.013548,
+          "calls": 4,
+          "model": "claude-sonnet-5-5"
+        },
+        "seconds": 9.57,
+        "active": [
+          "Use half_even instead of half_up"
+        ],
+        "hits": 0,
+        "fixed": 0,
+        "passed": true,
+        "template_sha256": "f85ca61608766755c3b8b92c8cd22ae71b285d0da86256cabf0b2cfb17f4fce0"
+      },
+      {
+        "case": "billing-control",
+        "phase": "transfer",
+        "learning": false,
+        "stop": "end_turn",
+        "usage": {
+          "input": 12293,
+          "output": 849,
+          "cost": 0.014897,
+          "calls": 3,
+          "model": "claude-sonnet-5-5"
+        },
+        "seconds": 10.32,
+        "active": [
+          "Use half_even instead of half_up"
+        ],
+        "hits": 0,
+        "fixed": 0,
+        "passed": true,
+        "template_sha256": "f85ca61608766755c3b8b92c8cd22ae71b285d0da86256cabf0b2cfb17f4fce0"
+      }
+    ],
+    "invalid_attempt": {
+      "script": "4026ec8",
+      "reason": "The initial database copy omitted WAL pages. Neither follow-up had the learned rule. Stopped during the next teaching session and restarted all cases with SQLite backup.",
+      "rows": [
+        {
+          "case": "billing",
+          "phase": "teach",
+          "learning": true,
+          "stop": "end_turn",
+          "usage": {
+            "input": 8602,
+            "output": 410,
+            "cost": 0.014987,
+            "calls": 3,
+            "model": "claude-sonnet-5-5"
+          },
+          "seconds": 6.82,
+          "active": [
+            "Use half_even instead of half_up"
+          ],
+          "hits": 0,
+          "fixed": 0,
+          "passed": true
+        },
+        {
+          "case": "billing",
+          "phase": "transfer",
+          "learning": false,
+          "stop": "end_turn",
+          "usage": {
+            "input": 11689,
+            "output": 548,
+            "cost": 0.011838,
+            "calls": 4,
+            "model": "claude-sonnet-5-5"
+          },
+          "seconds": 8.5,
+          "active": [],
+          "hits": 0,
+          "fixed": 0,
+          "passed": false,
+          "template_sha256": "8751229ca98c1a3b5567c744419d924ccb40f2884072121d916e5cd05059ac3d"
+        },
+        {
+          "case": "billing",
+          "phase": "transfer",
+          "learning": true,
+          "stop": "end_turn",
+          "usage": {
+            "input": 15068,
+            "output": 613,
+            "cost": 0.01207,
+            "calls": 4,
+            "model": "claude-sonnet-5-5"
+          },
+          "seconds": 9.41,
+          "active": [],
+          "hits": 0,
+          "fixed": 0,
+          "passed": false,
+          "template_sha256": "8751229ca98c1a3b5567c744419d924ccb40f2884072121d916e5cd05059ac3d"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "desktop-3.3.0-mini",
+  "status": "Development smoke test registered before trials. No leaderboard or default change.",
+  "release": "desktop-v3.3.0",
+  "tree": "9105104c23222da0914c93c7dd4cff014b34994a",
+  "dataset": "Terminal-Bench 2, local Harbor package snapshots",
+  "tasks": {
+    "log-summary-date-ranges": "bd0eb5e8434840a46c623c8d29c71b4a6d0fc5c7bcbf637b6d1aef36b98f5cc5",
+    "cancel-async-tasks": "7c230a29f27c49c2fff88f4721165f4241e456bd87a94cd525be05ae98c6cbbb",
+    "large-scale-text-editing": "f1196bcc75f57494f04617c635c7d23a8f231d25e68136dae02615eaa846ad90"
+  },
+  "selection": "One log aggregation, one asynchronous Python implementation and one constrained Vim transformation. All are development tasks, including previously seen tasks. No held-out tasks.",
+  "runner": "Harbor 0.28.0, Docker on macOS arm64 with Colima. Unmodified instructions, environment and verifier. Agent timeout multiplier 0.4 (360, 360, 480 seconds). One trial per cell.",
+  "comparisons": [
+    {
+      "model": "claude-sonnet-5-5",
+      "agents": [
+        "KAOS current profile through Claude CLI with its tools disabled",
+        "Harbor claude-code agent via subscription"
+      ]
+    },
+    {
+      "model": "mlx-community/Qwen3-8B-4bit",
+      "agents": [
+        "KAOS current profile",
+        "Harbor openhands-sdk agent"
+      ],
+      "settings": "Same local MLX server with thinking disabled, one local trial at a time. Reverse order on second task."
+    }
+  ],
+  "measures": "Reward 1 from task verifier counts as a pass. Include agent timeouts as failures. Report agent seconds and available token fields separately. Treat installation, model service, environment and verifier outages as void and record any infrastructure retries. No resampling valid trials. Compare complete pairs within a model only.",
+  "prediction": "The log task should be solvable by both frontier runs. Cancellation cleanup and exact Vim constraints can expose failures. No inference of relative harness strength from three tasks.",
+  "memory": "Off. Exercise lifecycle with a separate application replay using project tests. No Terminal-Bench memory claim."
+}

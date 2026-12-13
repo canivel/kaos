@@ -1,0 +1,8 @@
+{
+  "scope": "One additional Qwen3-8B-4bit trial per development task. The shell Vim arm exhausted two output budgets on repeated text. Script runs had begun when this arm was added.",
+  "tasks": ["log-summary-date-ranges", "cancel-async-tasks", "large-scale-text-editing"],
+  "budgets_seconds": [360, 360, 480],
+  "method": "Same as script-2026-12-12.json except the OpenAI-compatible request includes repetition_penalty 1.1. Same Qwen revision, MLX server, prompt and step limits. No other sampling change.",
+  "prediction": "A mild token repetition penalty may prevent long repeated strings within a single response. It may interfere with legitimate code repetition.",
+  "decision": "Keep both arms. Full rewards first, then test counts, length cutoffs and time. One attempt each, retain all model failures. Only proven infrastructure errors may be replaced once. Opt-in regardless of outcome."
+}

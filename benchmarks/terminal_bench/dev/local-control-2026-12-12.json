@@ -1,0 +1,9 @@
+{
+  "scope": "Separate local model control on the three seen development tasks. Registered while the Qwen3-8B-4bit penalty trials were running, before either direct run.",
+  "reference": "direct-2026-12-12.json",
+  "model": "lmstudio-community/Qwen3.8-27B-MLX-4bit",
+  "revision": "6067b15cf581666a4aecf6af3afaba4bb5efc20c",
+  "method": "Run the same direct profile, 1536 output token limit, repetition_penalty 1.1, thinking disabled, max three steps with one format or length recovery. Same Harbor 0.28.0, task checksums and effective time limits. Change only the model snapshot on the MLX endpoint after the 8B jobs finish. Score separately. No OpenHands or Claude Code comparison across different model weights.",
+  "prediction": "A different model may better follow the requested interface and file format. Neither source delivery nor a token penalty guarantees a correct algorithm.",
+  "decision": "One attempt per task, retain every failure, replace once only on proven infrastructure failure. Compare per-task outcomes to the 8B direct arm. No claims about all local models, parameter count alone, or leaderboard performance."
+}

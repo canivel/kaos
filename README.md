@@ -134,6 +134,30 @@ In the [earlier comparison](benchmarks/project_checks/README.md), an agent used 
 
 [Read all 16 trials](benchmarks/project_checks/README.md) · [Earlier Claude Code comparisons](benchmarks/terminal_bench/dev/README.md) · [Methods and limits](https://www.kaosharness.com/evidence)
 
+## Three Terminal-Bench 2 tasks with Sonnet 5.5
+
+We timed the agent while it counted log events, implemented async cancellation and wrote Vim macros to transform one million rows. Each run passed all 13 independent tests.
+
+| Agent | Log counts | Async tasks | Vim macros | Total |
+| --- | ---: | ---: | ---: | ---: |
+| KAOS sampled · run 1 | 6.46 s | 14.34 s | 11.85 s | **32.65 s** |
+| KAOS sampled · run 2 | 10.01 s | 12.36 s | 10.79 s | **33.16 s** |
+| Claude Code | 12.83 s | 19.15 s | 67.57 s | **99.55 s** |
+
+The experimental KAOS profile reads a small input sample and lets the model implement and test in one command. Claude Code checked all million rows itself. KAOS tested a sample. The independent verifier processed the whole file for both. We excluded setup and grading from agent time.
+
+We developed this profile on these three tasks with memory off. The [full report](benchmarks/terminal_bench/dev/speed-2026-12-12.md) includes the two slower KAOS runs. This small sample cannot rank agents across Terminal-Bench.
+
+### How did local models do?
+
+With the same experimental direct profile, **Qwen3 8B solved 0/3 tasks** and **Qwen3.8 27B solved 2/3**. The 27B model got the log counts right and passed every async cancellation test. Both ran locally with four-bit weights. Each had one attempt per task. In an [earlier comparison](benchmarks/terminal_bench/dev/desktop-3.3.0-mini.md), OpenHands SDK with Qwen3 8B solved 0/3. [See the local results and failure analysis](benchmarks/terminal_bench/dev/speed-2026-12-12.md#local-qwen3-8b).
+
+### What changes when learning is on?
+
+In [a separate experiment](benchmarks/terminal_bench/dev/loops-2026-12-12.md#does-a-learned-rule-help-on-the-next-edit), a new session copied an obsolete billing rule from a deployment template. KAOS detected the wrong rounding mode and requested a repair without putting the old conversation in the prompt. With learning on, Sonnet fixed all three stale templates. With learning off, it copied all three mistakes. Both setups passed the already-correct control.
+
+[Compare each task on the website](https://www.kaosharness.com/#benchmarks) · [Inspect the trial data](benchmarks/terminal_bench/dev/speed-2026-12-12.results.json)
+
 ## Build with KAOS
 
 The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 68 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.

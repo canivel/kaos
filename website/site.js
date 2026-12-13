@@ -256,3 +256,23 @@ if (replay) {
     replay.hidden = false;
   }).catch(() => { replay.hidden = true; });
 }
+
+for (const chart of document.querySelectorAll('.bench-chart')) {
+  const choices = chart.querySelector('.bench-choices');
+  const buttons = [...choices.querySelectorAll('button')];
+  const trials = [...chart.querySelectorAll('.bench-trial')];
+  const values = trials.map(row => row.dataset.seconds.split(' ').map(Number));
+  function selectTrial(index) {
+    const times = values.map(row => row[index]);
+    const max = Math.max(...times);
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+    trials.forEach((trial, i) => {
+      trial.querySelector('output').textContent = times[i].toFixed(2) + ' s';
+      trial.style.setProperty('--fraction', times[i] / max);
+    });
+    chart.querySelector('.bench-caption').textContent = buttons[index].dataset.caption;
+  }
+  buttons.forEach((button, i) => button.addEventListener('click', () => selectTrial(i)));
+  choices.hidden = false;
+  selectTrial(0);
+}

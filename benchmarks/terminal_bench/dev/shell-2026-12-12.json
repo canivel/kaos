@@ -1,0 +1,15 @@
+{
+  "scope": "Three previously seen Terminal-Bench 2 development tasks. Single fresh attempt per agent and task, plus a second KAOS Sonnet round to check variability. No held-out or leaderboard claim.",
+  "tasks": ["log-summary-date-ranges", "cancel-async-tasks", "large-scale-text-editing"],
+  "budgets_seconds": [360, 360, 480],
+  "reference": "desktop-3.3.0-mini.results.json",
+  "previous": "loops-2026-12-12.results.json",
+  "runner": "Harbor 0.28.0, multiplier 0.4, same task checksums and verifier, Docker, no Harbor retries. Agent time only. Jobs may overlap. Local model served to one trial at a time.",
+  "arms": [
+    "KAOS shell, memory off, review off, completion check off, explicit effective budget, efficient.kaos.yaml Claude Sonnet 5.5 with CLI session reuse, two trials per task",
+    "Harbor claude-code on the same requested Sonnet 5.5 via subscription, one new run per task",
+    "KAOS shell on local Qwen3-8B-4bit at the same revision and MLX settings as loops-2026-12-12, one trial per task. Prior OpenHands SDK comparison as context only."
+  ],
+  "prediction": "One plain shell block with an exit-conditioned finish avoids structured output and a summary round trip. Sampling large transforms on scratch copies should reduce tool time. Qwen should produce more valid actions without JSON escaping. Risk: premature exit, formatting errors, or missed edge cases.",
+  "decision": "Compare full rewards first. Compare mean time per task summed over the same tasks only at equal solves. Report both Sonnet rounds, including failures. Slow, truncated, malformed and timed-out runs count. Exclude and retain only verifiable infrastructure failures with one replacement. No default change. Any follow-up changes require a separate plan."
+}

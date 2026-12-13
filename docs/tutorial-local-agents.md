@@ -213,6 +213,16 @@ ccr:
   max_parallel_agents: 4
 ```
 
+### When generation repeats or stops early
+
+If a local OpenAI-compatible server supports `repetition_penalty`, you can set it on that model in `kaos.yaml`. KAOS omits the parameter by default. The [tested MLX configuration](../benchmarks/terminal_bench/dev/qwen-penalty.kaos.yaml) uses `1.1`. Some servers reject the field. Increasing the penalty can also change legitimate repeated code. See the [local trials](../benchmarks/terminal_bench/dev/speed-2026-12-12.md) before choosing a setting.
+
+The native coding agent tracks identical batches of calls and results within one turn. After three matching cycles it asks the model to change course. A fourth matching cycle stops the turn. A changing result permits progress. A command that polls an unchanged job can trigger this limit.
+
+When a model reports that it reached the output limit with an unfinished tool batch or no message, the native agent discards that batch. It can ask for one shorter step within the remaining budget. This cannot correct a complete but logically wrong program.
+
+In the [direct profile comparison](../benchmarks/terminal_bench/dev/speed-2026-12-12.md#separate-local-model-control), Qwen3 8B solved 0/3 tasks and Qwen3.8 27B solved 2/3. The 27B model’s Vim script exited successfully and produced the wrong data. When testing your setup, compare the resulting files with a known correct example.
+
 ### Multi-model setup (Option B above)
 
 ```yaml

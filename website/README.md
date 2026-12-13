@@ -25,6 +25,10 @@ From the linked `website/` folder, use `npx vercel` for a preview or
   reduced motion, the static fallback (`assets/weave.jpg`) and mobile scrolling.
 - `site.js` handles navigation, the recording chapters, the interactive gateway replay and
   copying install commands.
+- The timing chart in `index.html` uses the [verified trial data](../benchmarks/terminal_bench/dev/speed-2026-12-12.results.json).
+  Each `data-seconds` list gives total, logs, async and Vim times in that order.
+  Keep the static totals, bar widths, captions, evidence tables and root README
+  consistent. Test every task button with reduced motion enabled.
 - Keep the limits of each comparison alongside its results. Use registered
   runs in `benchmarks/terminal_bench/dev/`. Include negative results and
   distinguish unknowns from measured outcomes. No benchmark score is claimed.

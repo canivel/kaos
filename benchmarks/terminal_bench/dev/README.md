@@ -1,5 +1,11 @@
 # Development runs for the benchmark agent
 
+[Sonnet speed and local Qwen experiments](speed-2026-12-12.md) · [Verified trial data](speed-2026-12-12.results.json) · [Scoring script](score_profiles.py)
+
+[Loop detection and learned checks](loops-2026-12-12.md) · [Plan](loops-2026-12-12.json) · [Results](loops-2026-12-12.results.json)
+
+[Desktop 3.3.0 smoke test](desktop-3.3.0-mini.md) · [Plan](desktop-3.3.0-mini.json) · [Results](desktop-3.3.0-mini.results.json)
+
 Nothing here is a benchmark claim. These are the runs used to find faults in
 `kaos/harness/harbor_agent.py` and to decide what stays in it, on the
 development set (Terminal-Bench 2) only.
