@@ -353,6 +353,43 @@
      ],
      "prediction_note": "written before any benchmark trial with the switch was read; a four-step conversation with Haiku outside the benchmark cost $0.00155 with it against $0.00537 without",
      "status": "switch, off by default; to be tested by a registered comparison"
+    },
+    {
+     "date": "2026-12-12",
+     "commit": "8a7f422",
+     "what": "Efficient prompt with Claude CLI session reuse, explicit shortened budgets and loop guard.",
+     "model": "claude-sonnet-5-5",
+     "predicted": "loops-2026-12-12.json",
+     "observed": [
+      {
+       "tasks": "TB2 logs, async, Vim",
+       "n": "1 per task",
+       "result": "3/3 in 114.93 s vs 3/3 in 229.64 s. Recorded cache share rose from 66.0% to 83.2%. One failed CLI resume may undercount usage. Tool time fell by 100.70 s. Changes bundled."
+      }
+     ],
+     "status": "Experimental. See loops-2026-12-12.md."
+    }
+   ]
+  },
+  {
+   "id": "P11",
+   "name": "Repeating unchanged tool cycles until timeout",
+   "opened": "2026-12-12",
+   "evidence": "desktop-3.3.0-mini.results.json, Qwen on logs and async",
+   "attempts": [
+    {
+     "date": "2026-12-12",
+     "commit": "8a7f422",
+     "what": "Warn after three identical cycles of tool inputs and outputs. Stop after a fourth.",
+     "model": "mlx-community/Qwen3-8B-4bit",
+     "predicted": "loops-2026-12-12.json",
+     "observed": [
+      {
+       "tasks": "TB2 logs, async, Vim",
+       "n": "1 per task",
+       "result": "Logs stopped after four matching cycles in 8.73 s. No other trigger. Zero timeouts, zero full passes, 5/13 individual tests. See loops-2026-12-12.md."
+      }
+     ]
     }
    ]
   }
