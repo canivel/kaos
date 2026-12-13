@@ -38,3 +38,13 @@ The [third cohort](independent.py) adds ten new tasks. Five use Python and five 
 To check the effect of delays between model calls, also sum the inference times reported by the local server for each harness. These times exclude startup, tools and time between calls. Count only the measured part of an interrupted request. Use the full elapsed time for the primary comparison.
 
 Finally, with the model disconnected, open a new Kaos session on a copy of each earlier branch that lacks the additional test. Check whether Kaos recovers the verified test, flags the fault, accepts the reference and leaves the test absent on disk. This measures recall of a rule in a project. It does not measure how often an agent can autonomously repair a later regression.
+
+## Final confirmation
+
+The ten additional tasks exposed more errors. The first passes on those tasks tied on completed fixes and protection. All 37 tasks are now development examples. The 100 additional inputs per task in [expand.py](expand.py) check frozen submissions against the original reference functions. These are extra inputs on familiar problems. They are not 3,700 independent bug fixes.
+
+Use `paired.py confirmation` for the [12 projects](confirmation.py) reserved for the final revision. The first six come from the original branch-retention study and have appeared in previous releases. The next six cover build dependencies, counters, document histories, percentiles, deadlines and text edits. Neither group was used to tune the revised implementation. Validate each starting implementation, reference and separate fault before scoring. Do not tune the frozen revision on these results.
+
+Keep this comparison separate from the development reruns. Report both arms even for a tie or loss. The same four metrics apply. Show the primary times, the time from the first request and local model inference time. The final application code is frozen at `d0f52ce`.
+
+For the additional inputs, put the three archived development runs in `original/paired.json`, `transfer/paired.json` and `independent/paired.json` under one directory. Run `.venv/bin/python benchmarks/matched/expand.py DIRECTORY` in a disposable environment. The script executes the saved solutions with Python and Node. It writes per-task mismatch indices to `additional.json`.
