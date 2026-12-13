@@ -129,7 +129,9 @@ class VLLMClient:
     Pure httpx — no openai SDK, no litellm, no dspy.
     """
 
-    def __init__(self, base_url: str, timeout: float = 120.0):
+    def __init__(self, base_url: str, timeout: float = 120.0,
+                 repetition_penalty: float | None = None):
+        self.repetition_penalty = repetition_penalty
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self._client: httpx.AsyncClient | None = None
@@ -158,6 +160,8 @@ class VLLMClient:
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if self.repetition_penalty is not None:
+            payload["repetition_penalty"] = self.repetition_penalty
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice or "auto"

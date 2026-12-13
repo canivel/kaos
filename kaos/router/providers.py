@@ -125,7 +125,9 @@ class OpenAIProvider(LLMProvider):
     Raw httpx — no openai SDK.
     """
 
-    def __init__(self, base_url: str = "https://api.openai.com/v1", api_key: str = "", timeout: float = 120.0):
+    def __init__(self, base_url: str = "https://api.openai.com/v1", api_key: str = "", timeout: float = 120.0,
+                 repetition_penalty: float | None = None):
+        self.repetition_penalty = repetition_penalty
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.timeout = timeout
@@ -148,6 +150,8 @@ class OpenAIProvider(LLMProvider):
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if self.repetition_penalty is not None:
+            payload["repetition_penalty"] = self.repetition_penalty
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice or "auto"
@@ -1413,7 +1417,8 @@ def create_provider(provider_type: str, **kwargs) -> LLMProvider:
                 "or add api_key_env to your model config."
             )
         base_url = kwargs.get("endpoint") or "https://api.openai.com/v1"
-        return OpenAIProvider(base_url=base_url, api_key=api_key, timeout=kwargs.get("timeout", 120.0))
+        return OpenAIProvider(base_url=base_url, api_key=api_key, timeout=kwargs.get("timeout", 120.0),
+                              repetition_penalty=kwargs.get("repetition_penalty"))
 
     elif provider_type == "local":
         endpoint = kwargs.get("endpoint") or "http://localhost:8000/v1"
