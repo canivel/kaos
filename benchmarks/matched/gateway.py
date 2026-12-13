@@ -3,6 +3,7 @@ from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import threading
+import time
 
 
 class Gateway(BaseHTTPRequestHandler):
@@ -18,6 +19,7 @@ class Gateway(BaseHTTPRequestHandler):
                 body.pop(field, None)
             body["max_output_tokens" if path == "/v1/responses" else "max_tokens"] = 4096
             if not self.server.calls:
+                self.server.first_request = time.monotonic()
                 print("Available tools", [t.get("name") or t.get("function", {}).get("name") or t.get("type")
                                           for t in body.get("tools", [])], flush=True)
             self.server.calls.append(path)

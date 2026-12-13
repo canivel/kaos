@@ -78,7 +78,7 @@ def measure(args, env, root, logfile, timeout):
                 os.killpg(proc.pid, signal.SIGKILL)
                 proc.wait()
             code = 124
-        return code, round(time.monotonic() - start, 3)
+        return code, round(time.monotonic() - start, 3), start
 
 
 def server(path, data=None):
@@ -121,7 +121,7 @@ def run(gateway, arm, name, order):
     server("slots/0?action=erase", b"")
     log = RUN / "server.log"
     offset = log.stat().st_size
-    code, elapsed = measure(args, env, root, folder / "agent.log", 240)
+    code, elapsed, start = measure(args, env, root, folder / "agent.log", 240)
     for _ in range(100):
         if not any(slot["is_processing"] for slot in json.loads(server("slots"))):
             break
@@ -140,6 +140,7 @@ def run(gateway, arm, name, order):
                grade=grade, passed=passed)
     print(row, flush=True)
     row.update(meter(lines, len(gateway.calls)))
+    row["startup"] = round(gateway.first_request - start, 3)
     print(row["input"], row["output"], flush=True)
     row.update(files=files, prompt=prompt)
     (folder / "record.json").write_text(json.dumps(row, indent=2) + "\n")
