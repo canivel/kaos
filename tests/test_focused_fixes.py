@@ -1,0 +1,244 @@
+"""Exercise a small correction through the same session used by the desktop."""
+import asyncio
+
+import pytest
+
+from kaos import Kaos
+from kaos.harness import focused, regression
+from kaos.harness.session import NativeBackend, Permissions, Session
+from kaos.harness.workspace import Workspace
+from tests.test_harness_harbor import ScriptedRouter, reply
+
+COMMAND = "python3 -B -m unittest discover"
+REQUEST = "Fix clamp.py. Negative numbers must become zero."
+SOURCE = "def clamp(x):\n    return x\n"
+FIX = "def clamp(x):\n    return max(x, 0)\n"
+EXAMPLE = "from clamp import clamp\nassert clamp(5) == 5\n"
+TEST = """import unittest
+from clamp import clamp
+
+class Bounds(unittest.TestCase):
+    def test_negative(self):
+        self.assertEqual(clamp(-3), 0, "KAOS_EXPECT:negative_values_become_zero")
+"""
+PROPOSAL = f"```python\n{TEST}```\n```python\n{FIX}```"
+ADDED = "test_clamp_regression.py"
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path / "state"))
+    root = tmp_path / "project"
+    root.mkdir()
+    db = Kaos(str(tmp_path / "db"))
+    with Workspace(root) as ws:
+        ws.write_text("clamp.py", SOURCE)
+        ws.write_text("test_clamp.py", EXAMPLE)
+        yield db, ws
+    db.close()
+
+
+def session(project, router, permissions=None, limit=4, **kwargs):
+    return Session(*project, NativeBackend(router, max_iterations=limit),
+                   permissions=permissions or Permissions("auto"),
+                   config={"harness": {"verify": COMMAND}}, **kwargs)
+
+
+def offline(project):
+    if project[1].check_sandbox == "none":
+        pytest.skip("offline sandbox required")
+
+
+@pytest.mark.asyncio
+async def test_one_call_proposal_is_verified_and_learned(project):
+    offline(project)
+    router = ScriptedRouter([reply(PROPOSAL)])
+    async with session(project, router, remote=True) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "end_turn"
+        assert sorted(result.changed_files) == ["clamp.py", ADDED]
+        assert router.tools_seen == [[]]
+        message = router.seen[0][-1]["content"]
+        assert "<kaos_project>" in message and "def clamp" in message
+        assert s.usage_total["calls"] == 1
+        assert s.workspace.read_text("clamp.py") == FIX
+        assert s.workspace.read_text(ADDED) == TEST
+        assert s.workspace.read_text("test_clamp.py") == EXAMPLE
+        assert regression.active(s)[0][0].test == ADDED
+        assert s.backend.conversation[-1]["content"] == result.text
+        assert s.checked_correction
+
+
+@pytest.mark.asyncio
+async def test_unsuccessful_proposals_leave_files_untouched_and_consume_steps(project):
+    offline(project)
+    router = ScriptedRouter([reply(PROPOSAL.replace("max(x, 0)", "x+1"))] * 2 +
+                            [reply(calls=[("read_file", {"path": "clamp.py"})]), reply("done")])
+    async with session(project, router, limit=3) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "max_turn_requests"
+        assert not result.changed_files
+        assert len(router.seen) == 3 and router.tools_seen[2]
+        assert "failed the suite" in router.seen[1][-1]["content"]
+        assert not regression.active(s)
+
+
+@pytest.mark.asyncio
+async def test_passing_test_on_broken_code_requires_another_proposal(project):
+    offline(project)
+    router = ScriptedRouter([reply(PROPOSAL.replace("clamp(-3)", "clamp(0)")), reply(PROPOSAL)])
+    async with session(project, router) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "end_turn" and regression.active(s)
+        assert "fail on the original" in router.seen[1][-1]["content"]
+        assert s.usage_total["calls"] == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("deny", ["clamp.py", ADDED, COMMAND])
+async def test_declined_permission_does_not_run_or_write(project, deny, monkeypatch):
+    offline(project)
+    requests = []
+
+    async def ask(request):
+        requests.append(request)
+        return request["detail"].get("path", request["detail"].get("command")) != deny
+
+    monkeypatch.setattr(regression, "_run", lambda *_a, **_k: pytest.fail("ran without permission"))
+    router = ScriptedRouter([reply(PROPOSAL)])
+    async with session(project, router, Permissions("ask", ask=ask)) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "cancelled" and not result.changed_files
+        assert deny in requests[-1]["detail"].values()
+        assert "new file" in requests[0]["preview"]
+        assert len(router.seen) == 1
+
+
+@pytest.mark.asyncio
+async def test_user_edit_while_drafting_is_preserved(project):
+    offline(project)
+
+    class EditingRouter(ScriptedRouter):
+        async def route(self, **kwargs):
+            project[1].write_text(ADDED, "user content")
+            return await super().route(**kwargs)
+
+    async with session(project, EditingRouter([reply(PROPOSAL)])) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "check_failed"
+        assert s.workspace.read_text(ADDED) == "user content"
+        assert s.workspace.read_text("clamp.py") == SOURCE
+
+
+@pytest.mark.asyncio
+async def test_cancel_before_verifying(project):
+    offline(project)
+    ready = asyncio.Event()
+
+    class SlowRouter(ScriptedRouter):
+        async def route(self, **kwargs):
+            ready.set()
+            await asyncio.sleep(30)
+            return reply(PROPOSAL)
+
+    async with session(project, SlowRouter([])) as s:
+        task = asyncio.create_task(s.prompt(REQUEST))
+        await asyncio.wait_for(ready.wait(), timeout=3)
+        await s.cancel()
+        result = await task
+        assert result.stop_reason == "cancelled" and not result.changed_files
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("message", [
+    "Fix only clamp.py.", "Fix clamp.py without adding files.", "Fix clamp.py and lib.py",
+    "Fix clamp.py and commit it.", "Fix ../clamp.py", "Explain the error in clamp.py",
+    "Fix clamp.py. Don't change tests.", "Fix clamp.py then wait for approval.",
+])
+async def test_restricted_or_multiple_requests_keep_the_tool_loop(project, message):
+    router = ScriptedRouter([reply("ok")])
+    async with session(project, router) as s:
+        await s.prompt(message)
+        assert router.tools_seen[0]
+
+
+def test_ambiguous_targets_and_existing_test_are_not_overwritten(project):
+    _, ws = project
+    assert focused.target(ws, REQUEST).test == ADDED
+    ws.write_text(ADDED, "existing")
+    assert not focused.target(ws, REQUEST)
+    with pytest.raises(FileExistsError):
+        ws.write_text(ADDED, "new", create=True)
+    assert ws.read_text(ADDED) == "existing"
+    ws.write_text("lib/format.test.js", "data")
+    ws.write_text("lib/format.js", "source")
+    assert focused.target(ws, "Fix lib/format.js").test == "lib/format_regression.test.js"
+    assert not focused.target(ws, "Fix .git/config.py")
+
+
+def test_restrictions_apply_to_scope_not_data():
+    assert not regression._restricted("Fix photo.py. Include only visible photos.")
+    assert regression._restricted("Fix only photo.py. Include only visible photos.")
+    assert regression._restricted("Process only these files.")
+
+
+@pytest.mark.asyncio
+async def test_project_instructions_and_preface_survive_drafting(project):
+    offline(project)
+    project[1].write_text("AGENTS.md", "Keep the public names.")
+    router = ScriptedRouter([reply(PROPOSAL)])
+    async with session(project, router) as s:
+        s.preface = "A previous session found an off-by-one."
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "end_turn"
+        system, user = router.seen[0]
+        assert "Keep the public names" in system["content"]
+        assert "You have tools" not in system["content"]
+        assert s.backend.conversation[0]["content"].startswith("You are a coding agent")
+        assert "off-by-one" in user["content"]
+
+
+@pytest.mark.asyncio
+async def test_invalid_or_truncated_drafts_are_never_written(project):
+    offline(project)
+    partial = reply(PROPOSAL)
+    partial.stop_reason = "max_tokens"
+    router = ScriptedRouter([partial, reply("Need more information")])
+    async with session(project, router) as s:
+        result = await s.prompt(REQUEST)
+        assert result.text == "Need more information"
+        assert not result.changed_files
+        assert not router.tools_seen[0] and router.tools_seen[1]
+
+
+@pytest.mark.asyncio
+async def test_drafting_preserves_hooks_and_planning(project):
+    offline(project)
+    from kaos.harness.hooks import Hooks
+    router = ScriptedRouter([reply("plan")])
+    async with session(project, router, hooks=Hooks({"pre_tool": [object()]})) as s:
+        await s.prompt(REQUEST)
+        assert router.tools_seen[0]
+    router = ScriptedRouter([reply("plan")])
+    async with session(project, router) as s:
+        s.backend.plan = True
+        await s.prompt(REQUEST)
+        assert router.tools_seen[0]
+
+
+@pytest.mark.asyncio
+async def test_another_file_cannot_be_used_via_symlink(project, tmp_path):
+    _, ws = project
+    other = tmp_path / "elsewhere.py"
+    other.write_text(SOURCE)
+    (ws.root / "clamp.py").unlink()
+    try:
+        (ws.root / "clamp.py").symlink_to(other)
+    except OSError:
+        pytest.skip("symlink creation unavailable")
+    router = ScriptedRouter([reply("skipped")])
+    async with session(project, router) as s:
+        result = await s.prompt(REQUEST)
+        assert not result.changed_files
+        assert router.tools_seen[0]
+        assert other.read_text() == SOURCE

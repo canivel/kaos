@@ -355,6 +355,7 @@ class NativeBackend(Backend):
         self.router = router
         self._tools_override = tools          # e.g. tools that act inside a container
         self._system_prompt = system_prompt
+        self.proposal_context = None
         self.name = f"native:{model}" if model else "native"
         self.model = model
         self.max_iterations = max_iterations
@@ -409,10 +410,12 @@ class NativeBackend(Backend):
                 # A benchmark arm (its own prompt, or no skills) gets no project files.
                 extra, self.instruction_files = project_instructions(session.workspace.root) \
                     if session.skills else ("", [])
+                remote = REMOTE_NOTE if session.remote and self.depth == 0 else ""
+                self.proposal_context = remote + memory + extra
                 content = NATIVE_SYSTEM_PROMPT.format(
                     root=session.workspace.root, sandbox=session.workspace.sandbox,
                     memory=memory,
-                    remote=REMOTE_NOTE if session.remote and self.depth == 0 else "") + extra
+                    remote=remote) + extra
             self.conversation = [{"role": "system", "content": content}]
             session.preface = ""      # already in the system prompt
 
@@ -658,7 +661,7 @@ class NativeBackend(Backend):
         s._add_usage(response)
         return (response.content or "").strip()
 
-    async def prompt(self, text: str, *, test_feedback=None) -> str:
+    async def prompt(self, text: str, *, test_feedback=None, proposal=None) -> str:
         s = self._session
         self._cancelled = False
         hub = getattr(self, "_hub", None)
@@ -681,7 +684,15 @@ class NativeBackend(Backend):
         self.conversation.append({"role": "user", "content": text})
         self._task_message = self.conversation[-1]
         try:
-            return await self._loop(feedback=test_feedback)
+            spent = 0
+            if proposal:
+                from kaos.harness import focused
+                stop, spent = await focused.attempt(self, *proposal)
+                if stop:
+                    return stop
+                if spent:
+                    s._check_event(note="Continuing with the usual tools. No proposal was applied.")
+            return await self._loop(feedback=test_feedback, spent=spent)
         except asyncio.CancelledError:
             self._repair()
             if self._cancelled:
@@ -705,7 +716,7 @@ class NativeBackend(Backend):
                 return "cancelled"
             raise
 
-    async def _loop(self, *, skip=None, feedback=None) -> str:
+    async def _loop(self, *, skip=None, feedback=None, spent=0) -> str:
         s = self._session
         config = self._config()
         retried_context = False
@@ -716,7 +727,7 @@ class NativeBackend(Backend):
             self._connect_noted = True
             s._emit(Event("info_note", {"text": "A connector is still starting; it joins "
                                                 "this conversation when it is ready."}))
-        limit = min(10, self._remaining) if skip else self.max_iterations
+        limit = min(10, self._remaining) if skip else self.max_iterations - spent
         for iteration in range(limit):
             self._remaining = limit - iteration - 1
             if self._cancelled:
@@ -1364,13 +1375,14 @@ class Session:
             sent = f"{self.preface}\n\n{text}"
             self.preface = ""
         command = None
-        feedback = None
+        feedback = proposal = None
         if not internal and self.learning and self.check_mode != "off":
             from kaos.harness import regression
             command = regression.verifier(self)
             instruction = regression.instruction(self, text, command)
             if instruction and isinstance(self.backend, NativeBackend) and not self.metadata.get("bench"):
                 feedback = regression.TestFeedback(command)
+                proposal = (text, sent, snapshot, command)
             sent += instruction
         self._journal("user_prompt", {"text": text[:8000], "internal": internal})
         if self.team_link and not internal and not self.team_link.task:
@@ -1382,7 +1394,7 @@ class Session:
         try:
             with _budget.within(self.ledger):     # agents started in this turn draw from it
                 if feedback is not None:
-                    stop = await self.backend.prompt(sent, test_feedback=feedback)
+                    stop = await self.backend.prompt(sent, test_feedback=feedback, proposal=proposal)
                 else:
                     stop = await self.backend.prompt(sent)
                 if (stop == "tool_loop" and feedback is not None

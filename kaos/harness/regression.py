@@ -66,10 +66,19 @@ def verifier(session):
     return autopilot.known_verify(session.afs, session.scope, session.config)
 
 
+def _restricted(text):
+    # "Only" can limit which data to process instead of limiting the edit.
+    # Keep the conservative behavior whenever files or code are mentioned.
+    text = text.replace("’", "'")
+    if not re.search(r"\b(?:files?|code|tests?|functions?|edits?|changes?|implementation|output)\b", text, re.I):
+        text = re.sub(r"\b(count|filter|include|process|accept|select|match) only\b", r"\1", text, flags=re.I)
+    return _RESTRICTED.search(text)
+
+
 def instruction(session, text, command):
     if (not command or session.workspace.check_sandbox == "none"
             or getattr(session.permissions, "mode", "") not in ("ask", "auto")
-            or not _CORRECTION.search(text) or _RESTRICTED.search(text.replace("’", "'"))):
+            or not _CORRECTION.search(text) or _restricted(text)):
         return ""
     if hasattr(session.permissions, "rules") and denied("bash", command, session.permissions.rules()["deny"]):
         return ""
@@ -230,8 +239,8 @@ async def _permit(session, command, purpose):
     return True
 
 
-def _run(workspace, snapshot, command, overlay=None, *, holdout=None, recovered=()):
-    """Only materialize the new test on the old tree. No repo mutation or live secrets."""
+def _run(workspace, snapshot, command, overlay=None, *, holdout=None, recovered=(), replacement=None):
+    """Materialize a disposable offline tree. Never run proposed code in the live repository."""
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
         root = Path(tmp).resolve()
         if workspace.check_sandbox == "appcontainer":
@@ -242,6 +251,13 @@ def _run(workspace, snapshot, command, overlay=None, *, holdout=None, recovered=
         repo = root / "project"
         repo.mkdir()
         workspace._checkout_snapshot(snapshot, repo)
+        if replacement is not None:
+            name, original, proposed = replacement
+            path = repo / name
+            if (not original or not path.is_relative_to(repo) or ".." in path.parts
+                    or _read(repo, name) != original):
+                raise WorkspaceError("Proposal does not match the original file")
+            path.write_bytes(proposed)
         if holdout and os.path.lexists(repo / holdout.test):
             # Exclude the learned assertion from BOTH independent scorers.
             # Only the disposable checkout changes, never the real suite.
