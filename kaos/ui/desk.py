@@ -50,7 +50,7 @@ AGENT_BLURB = {
     "opencode": ("opencode", "The open source opencode agent."),
     "openhands": ("OpenHands", "The OpenHands CLI agent."),
     "copilot": ("GitHub Copilot", "GitHub Copilot CLI."),
-    "native": ("KAOS agent", "KAOS's own agent: its tools, sandbox and permissions."),
+    "native": ("Kaos agent", "The built-in agent uses Kaos tools, sandbox and permissions."),
 }
 
 
@@ -270,7 +270,7 @@ class Desk:
         return out
 
     def model_order(self) -> tuple[list[str], bool]:
-        """The models the KAOS agent uses, in order, and whether a person chose them."""
+        """The models the Kaos agent uses, in order, and whether a person chose them."""
         try:
             from kaos.harness import models as m
             return m.order(self.config), bool(m.saved_order())
@@ -370,7 +370,7 @@ class Desk:
             return await conv.ask({
                 "kind": "parallel run",
                 "title": f"Allow up to {workers} workers to edit and run commands automatically?",
-                "preview": ", ".join(names) + "\nWorkers use separate project copies. KAOS applies "
+                "preview": ", ".join(names) + "\nWorkers use separate project copies. Kaos applies "
                            "their changes here and can run tests and repair failures automatically.",
             }) is True
 
@@ -830,7 +830,7 @@ async def api_prefs(request: Request) -> JSONResponse:
 
 
 async def api_models(request: Request) -> JSONResponse:
-    """The order of models the KAOS agent uses. A person sets it."""
+    """The order of models the Kaos agent uses. A person sets it."""
     if (bad := _guard(request)):
         return bad
     d = _desk(request)

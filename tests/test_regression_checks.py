@@ -424,3 +424,67 @@ async def test_recovered_test_with_sensitive_fixture_is_not_quoted(project):
         assert "Only visible rows" in s.backend.prompts[1]
         assert "assertion_context" not in s.backend.prompts[1]
         assert "synthetic_sample" not in s.backend.prompts[1]
+
+
+def test_marker_bounds_match_stored_rule():
+    for size in (3, 63, 66, 127):
+        label = "a" * size
+        marker = b"KAOS_EXPECT:" + label.encode()
+        rule = regression.Regression("regression", "suite.js", label, "1"*64, "2"*64, 1)
+        assert regression._MARK.search(marker + b".")[1].decode() == rule.label
+    for label in ("aa", "x" * 128, "x" * 127 + "-more"):
+        assert not regression._MARK.search(b"KAOS_EXPECT:" + label.encode())
+        with pytest.raises(ValueError):
+            regression.Regression("regression", "suite.js", label, "1"*64, "2"*64, 1)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["labels", "calendar"])
+async def test_recover_missing_assertion_from_followup_trial(project, name):
+    """Replay the archived edits. No model call or score change."""
+    from pathlib import Path
+    if not shutil.which("node"):
+        pytest.skip("needs Node")
+    archive = Path(__file__).parents[1] / "benchmarks" / "branch_retention"
+    prompt, command, path, tests, before, fault, control = json.loads(
+        (archive / "fresh.json").read_text())[name]
+    rows = json.loads((archive / "followup.json").read_text())
+    files = next(row["files"] for row in rows if row["arm"] == "KAOS Sonnet"
+                 and row["name"] == name and row["phase"] == "correction")
+    ws = project[1]
+    for file, data in {**tests, path: before}.items():
+        ws.write_text(file, data)
+    async with configured(project, files, command=command) as first:
+        await first.prompt(prompt)
+        rule, _ = next(checks.entries(first.bank, first.scope))
+        if name == "labels":
+            assert len(rule.label) == 66
+    missing = ws.root / rule.test
+    missing.unlink()
+    async with configured(project, {path: fault}, {path: control}, command=command) as later:
+        result = await later.prompt(f"Refactor {path} for readability.")
+        assert result.stop_reason == "end_turn"
+        assert rule.test in later.backend.prompts[1]
+        if name == "calendar":
+            assert "fiscal_year_starts_april_1_midnight_utc" in later.backend.prompts[1]
+            assert regression.active(later)[0][0] == rule
+        assert not missing.exists()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("baseline,repeat", [(1, "alternate"), (0, "different"), (0, "")])
+async def test_alternate_label_requires_isolated_repeat(project, monkeypatch, baseline, repeat):
+    from types import SimpleNamespace
+    rule = regression.Regression("regression", "test.py", "original", "a"*64, "b"*64, 1)
+    rules = [(rule, {})]
+    saved = [("test.py", b"KAOS_EXPECT:original\nKAOS_EXPECT:alternate")]
+    failure = SimpleNamespace(returncode=1, output="KAOS_EXPECT:alternate")
+    assert regression._alternate_failure(rules, saved, failure) == ("test.py", "alternate", 2)
+    assert regression._alternate_failure(rules, saved * 2, failure) is None
+    for output in ("KAOS_EXPECT:other", "KAOS_EXPECT:alternate KAOS_EXPECT:extra", "KAOS_EXPECT:original"):
+        assert regression._alternate_failure(rules, saved, SimpleNamespace(returncode=1, output=output)) is None
+    runs = iter([SimpleNamespace(returncode=baseline, output=""),
+                 SimpleNamespace(returncode=int(bool(repeat)), output="KAOS_EXPECT:" + repeat)])
+    monkeypatch.setattr(regression, "_run", lambda *_args, **_kwargs: next(runs))
+    async with configured(project) as s:
+        assert await regression._confirm_alternate(s, "snapshot", COMMAND, rules, saved, failure) == rules

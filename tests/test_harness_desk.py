@@ -110,7 +110,7 @@ def test_state_and_preferences(client):
     names = {a["name"] for a in s["agents"]}
     assert {"claude", "codex", "native"} <= names
     native = s["agents"][0]
-    assert native["name"] == "native" and native["label"] == "KAOS agent"
+    assert native["name"] == "native" and native["label"] == "Kaos agent"
     assert native["available"] is False and "ANTHROPIC_API_KEY" in native["missing"]
     assert s["prefs"]["onboarded"] is False and s["prefs"]["learning"] == "auto"
     p = client.post("/api/desk/prefs", json={"agent": "claude", "second_agent": "codex",

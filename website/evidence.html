@@ -3,34 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Evidence · KAOS</title>
-<meta name="description" content="Compare KAOS and Claude Code on three Terminal-Bench 2 tasks, inspect local Qwen results and see how learned checks affected later edits.">
+<title>Evidence · Kaos</title>
+<meta name="description" content="Compare Kaos and Claude Code on three Terminal-Bench 2 tasks, inspect local Qwen results and see how learned checks affected later edits.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
   <link rel="canonical" href="https://www.kaosharness.com/evidence">
   <meta name="theme-color" content="#08080b">
   <meta property="og:url" content="https://www.kaosharness.com/evidence">
   <meta property="og:image" content="https://www.kaosharness.com/assets/social.jpg">
-  <meta property="og:image:alt" content="KAOS · A self-improving coding harness">
+  <meta property="og:image:alt" content="Kaos · A self-improving coding harness">
   <meta name="twitter:card" content="summary_large_image">
-  <meta property="og:title" content="Evidence · KAOS">
-  <meta property="og:description" content="Compare KAOS and Claude Code on three Terminal-Bench 2 tasks, inspect local Qwen results and see how learned checks affected later edits.">
+  <meta property="og:title" content="Evidence · Kaos">
+  <meta property="og:description" content="Compare Kaos and Claude Code on three Terminal-Bench 2 tasks, inspect local Qwen results and see how learned checks affected later edits.">
   <meta property="og:type" content="website">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header>
   <div class="wrap top">
-    <a class="brand" href="./"><img alt="KAOS" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
+    <a class="brand" href="./"><img alt="Kaos" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
     <nav id="nav" aria-label="Main">
       <a href="./#how">How it works</a>
-      <a href="./#team">Team demo</a>
+      <a href="./#benchmarks">Benchmarks</a>
       <a href="./#features">Features</a>
       <a aria-current="page" href="evidence.html">Evidence</a>
       <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
     </nav>
     <div class="actions">
-      <a class="github" aria-label="KAOS on GitHub" href="https://github.com/canivel/kaos"><img src="assets/github.svg" width="22" height="22" alt=""></a>
+      <a class="github" aria-label="Kaos on GitHub" href="https://github.com/canivel/kaos"><img src="assets/github.svg" width="22" height="22" alt=""></a>
       <a class="btn small" href="download.html">Get started <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
       <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button>
     </div>
@@ -45,40 +45,57 @@
 </div></section>
 
 <section id="retention"><div class="wrap reveal">
-  <p class="label">Retention · December 13, 2026 · Experimental build</p>
+  <p class="label">Retention · Four new projects · December 13, 2026</p>
+  <h2>What did a fresh session recover with Sonnet 5.5?</h2>
+  <p>Kaos 3.4.1 recovered <strong>5 of 8</strong> regressions in a retest. Claude Code recovered <strong>3 of 8</strong>. Both fixed all four bugs the first time.</p>
+  <div class="tablewrap" role="region" aria-label="Four Sonnet projects" tabindex="0"><table>
+    <thead><tr><th>Sonnet 5.5</th><th>Initial fixes</th><th>Older branch</th><th>Tests kept</th><th>Recovered</th></tr></thead>
+    <tbody>
+      <tr><td>Kaos 3.4.1 · retest</td><td>4/4</td><td>2/4</td><td>3/4</td><td class="n">5/8</td></tr>
+      <tr><td>Kaos 3.4.0</td><td>4/4</td><td>1/4</td><td>3/4</td><td class="n">4/8</td></tr>
+      <tr><td>Claude Code</td><td>4/4</td><td>0/4</td><td>3/4</td><td class="n">3/8</td></tr>
+    </tbody>
+  </table></div>
+  <p>An invoice came to 8½ cents after a discount. The customer wanted half cents rounded up. A later refactor rounded down to 8 cents and passed the branch’s tests. Kaos replayed the missing test in a temporary copy and asked Sonnet to fix the code. The next run returned 9 cents.</p>
+  <p>We reintroduced each bug twice, once on an older branch and once with any tests the agent had added. The new prompt asked for a refactor without repeating the rule. We ran each configuration once. We used the first results to improve Kaos, then retested on the same four projects. We required a completed task, passing project tests and correct results on independent inputs. This measures recovery in these projects. It cannot establish an overall ranking.</p>
+  <p>Kaos missed both playlist refactors. It had saved no test for the gap between songs. On the older fiscal year branch it detected a failing test but could not complete a repair. Claude Code kept the playlist rule on the branch with its added tests and missed the invoice rule on both branches.</p>
+  <p><a href="retention.html">Inspect the 36 new submissions →</a> · <a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read about the failures and replay the grades ↗</a></p>
+</div></section>
+<section id="development"><div class="wrap reveal">
+  <p class="label">Earlier experiment · Two development projects</p>
   <h2>Did the next agent keep the fix?</h2>
   <p>A developer capped retries at 60 seconds. An older branch allowed 64 seconds and still passed its tests. We asked a fresh agent to refactor the code without repeating the limit. Could it recover the original behavior?</p>
-  <p>We tried two bugs, each with and without the tests from the original fix. <strong>KAOS improved from 2/4 to 4/4</strong> when the worker changed from GPT-6.1 Terra to Claude Sonnet 5.5. A recovery required a completed task, passing project tests and correct behavior on independent inputs.</p>
+  <p>We tried two bugs, each with and without the tests from the original fix. <strong>Kaos improved from 2/4 to 4/4</strong> between builds. Both used GPT-6.1 Terra for the original fix and Claude Sonnet 5.5 for the refactor. A recovery required a completed task, passing project tests and correct behavior on independent inputs.</p>
   <div class="tablewrap" role="region" aria-label="Recovered regressions by harness and model" tabindex="0"><table>
     <thead><tr><th>Harness</th><th>Worker</th><th>Older files</th><th>Tests intact</th><th>Recovered</th></tr></thead>
     <tbody>
-      <tr><td>KAOS baseline</td><td>GPT → Sonnet</td><td>0/2</td><td>2/2</td><td>2/4</td></tr>
-      <tr><td>KAOS candidate</td><td>GPT → Sonnet</td><td>2/2</td><td>2/2</td><td class="n">4/4</td></tr>
-      <tr><td>KAOS candidate</td><td>Sonnet</td><td>2/2</td><td>2/2</td><td class="n">4/4</td></tr>
+      <tr><td>Kaos baseline</td><td>GPT → Sonnet</td><td>0/2</td><td>2/2</td><td>2/4</td></tr>
+      <tr><td>Kaos candidate</td><td>GPT → Sonnet</td><td>2/2</td><td>2/2</td><td class="n">4/4</td></tr>
+      <tr><td>Kaos candidate</td><td>Sonnet</td><td>2/2</td><td>2/2</td><td class="n">4/4</td></tr>
       <tr><td>Claude Code</td><td>Sonnet</td><td>0/2</td><td>0/2</td><td>0/4</td></tr>
-      <tr><td>KAOS candidate</td><td>Qwen3.8 27B</td><td>1/2</td><td>2/2</td><td>3/4</td></tr>
+      <tr><td>Kaos candidate</td><td>Qwen3.8 27B</td><td>1/2</td><td>2/2</td><td>3/4</td></tr>
       <tr><td>OpenHands SDK</td><td>Qwen3.8 27B</td><td>0/2</td><td>0/2</td><td>0/4</td></tr>
       <tr><td>OpenCode</td><td>Qwen3.8 27B</td><td>0/2</td><td>0/2</td><td>0/4</td></tr>
     </tbody>
   </table></div>
   <h3>What happened without a model?</h3>
-  <p>We gave both KAOS versions the same saved checks. The earlier build stopped on missing test files. The candidate recovered those tests from local snapshots, caught both bugs and accepted both correct alternatives in isolated copies. For CI to catch the same bugs with KAOS, commit the tests.</p>
-  <p>All seven configurations made both initial fixes. With local Qwen, KAOS wrote the correct retry limit but timed out before verification finished. We counted that as a miss. This was one run per configuration on two examples used in development. The agents could also consult Git history.</p>
-  <p><a href="retention.html">Explore the code and checks for each run →</a> · <a href="https://github.com/canivel/kaos/tree/desktop-v3.4.0/benchmarks/branch_retention">Read the protocol and replay the outputs ↗</a> · <a href="https://github.com/canivel/kaos/blob/desktop-v3.4.0/benchmarks/branch_retention/results.json">Inspect all 42 submissions ↗</a></p>
+  <p>We gave both Kaos versions the same saved checks. The earlier build stopped on missing test files. The candidate recovered those tests from local snapshots, caught both bugs and accepted both correct alternatives in isolated copies. For CI to catch the same bugs with Kaos, commit the tests.</p>
+  <p>All seven configurations made both initial fixes. With local Qwen, Kaos wrote the correct retry limit but timed out before verification finished. We counted that as a miss. This was one run per configuration on two examples used in development. The agents could also consult Git history.</p>
+  <p><a href="retention.html#development">Explore the code and checks for each run →</a> · <a href="https://github.com/canivel/kaos/tree/desktop-v3.4.0/benchmarks/branch_retention">Read the protocol and replay the outputs ↗</a> · <a href="https://github.com/canivel/kaos/blob/desktop-v3.4.0/benchmarks/branch_retention/results.json">Inspect all 42 submissions ↗</a></p>
 </div></section>
 
 <section id="terminal"><div class="wrap reveal">
   <p class="label">Terminal-Bench 2 · December 12, 2026 · Sonnet 5.5</p>
   <h2>Three tasks, two ways to verify the work</h2>
-  <p>KAOS took <strong>32.91 seconds on average</strong> with input samples. Claude Code took <strong>99.55 seconds</strong> in one run. Both agents passed all 13 independent tests in every run. These are three tasks we used to develop the profile. They cannot predict performance across the full benchmark.</p>
+  <p>Kaos took <strong>32.91 seconds on average</strong> with input samples. Claude Code took <strong>99.55 seconds</strong> in one run. Both agents passed all 13 independent tests in every run. These are three tasks we used to develop the profile. They cannot predict performance across the full benchmark.</p>
   <div class="tablewrap" role="region" aria-label="Sonnet agent time in seconds by task" tabindex="0"><table>
     <thead><tr><th>Agent and run</th><th>Logs</th><th>Async</th><th>Vim</th><th>Total</th></tr></thead>
     <tbody>
-      <tr><td>KAOS sampled · 1</td><td>6.46 s</td><td>14.34 s</td><td>11.85 s</td><td class="n">32.65 s</td></tr>
-      <tr><td>KAOS sampled · 2</td><td>10.01 s</td><td>12.36 s</td><td>10.79 s</td><td class="n">33.16 s</td></tr>
+      <tr><td>Kaos sampled · 1</td><td>6.46 s</td><td>14.34 s</td><td>11.85 s</td><td class="n">32.65 s</td></tr>
+      <tr><td>Kaos sampled · 2</td><td>10.01 s</td><td>12.36 s</td><td>10.79 s</td><td class="n">33.16 s</td></tr>
       <tr><td>Claude Code</td><td>12.83 s</td><td>19.15 s</td><td>67.57 s</td><td class="n">99.55 s</td></tr>
-      <tr><td>KAOS shell · 1</td><td>9.32 s</td><td>11.98 s</td><td>119.11 s</td><td class="n">140.41 s</td></tr>
-      <tr><td>KAOS shell · 2</td><td>18.96 s</td><td>14.19 s</td><td>185.32 s</td><td class="n">218.47 s</td></tr>
+      <tr><td>Kaos shell · 1</td><td>9.32 s</td><td>11.98 s</td><td>119.11 s</td><td class="n">140.41 s</td></tr>
+      <tr><td>Kaos shell · 2</td><td>18.96 s</td><td>14.19 s</td><td>185.32 s</td><td class="n">218.47 s</td></tr>
     </tbody>
   </table></div>
   <h3>Why Vim accounted for most of the difference</h3>
@@ -90,7 +107,7 @@
 <section id="qwen"><div class="wrap reveal">
   <p class="label">Local Qwen · 4-bit · Apple silicon</p>
   <h2>What changed with a different local model?</h2>
-  <p>We kept the KAOS direct profile and changed the model running locally through MLX. Qwen3 8B solved <strong>0/3 tasks</strong>. Qwen3.8 27B solved <strong>2/3</strong>. Each model had one attempt per task with the same input, output limit and settings. A task counts only if every test passes.</p>
+  <p>We kept the Kaos direct profile and changed the model running locally through MLX. Qwen3 8B solved <strong>0/3 tasks</strong>. Qwen3.8 27B solved <strong>2/3</strong>. Each model had one attempt per task with the same input, output limit and settings. A task counts only if every test passes.</p>
   <div class="tablewrap" role="region" aria-label="Local models with the direct profile" tabindex="0"><table>
     <thead><tr><th>Model</th><th>Logs</th><th>Async</th><th>Vim</th><th>Tasks solved</th></tr></thead>
     <tbody>
@@ -98,16 +115,16 @@
       <tr><td>Qwen3.8 27B</td><td>2/2</td><td>6/6</td><td>4/5</td><td>2/3</td></tr>
     </tbody>
   </table></div>
-  <p>KAOS saved the source code directly when the task requested a single new source file. Both models supplied an async implementation. Only the 27B version passed all six tests. Its Vim script ran successfully, but the transformed file differed from the reference. That cost the entire task. This comparison changed both the model family and the weights. It cannot isolate the effect of model size. <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/local-control-2026-12-12.results.json">Inspect the 27B trials ↗</a></p>
+  <p>Kaos saved the source code directly when the task requested a single new source file. Both models supplied an async implementation. Only the 27B version passed all six tests. Its Vim script ran successfully, but the transformed file differed from the reference. That cost the entire task. This comparison changed both the model family and the weights. It cannot isolate the effect of model size. <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/local-control-2026-12-12.results.json">Inspect the 27B trials ↗</a></p>
   <h3>Where Qwen3 8B struggled</h3>
-  <p>We tried four KAOS configurations on the same three tasks. The direct row repeats the 8B run above. The first three columns of results show individual tests passed.</p>
+  <p>We tried four Kaos configurations on the same three tasks. The direct row repeats the 8B run above. The first three columns of results show individual tests passed.</p>
   <div class="tablewrap" role="region" aria-label="Qwen verifier passes by task" tabindex="0"><table>
     <thead><tr><th>Agent and profile</th><th>Logs</th><th>Async</th><th>Vim</th><th>Tasks solved</th></tr></thead>
     <tbody>
-      <tr><td>KAOS shell</td><td>0/2</td><td>5/6</td><td>0/5</td><td>0/3</td></tr>
-      <tr><td>KAOS Python</td><td>1/2</td><td>1/6</td><td>1/5</td><td>0/3</td></tr>
-      <tr><td>KAOS Python + penalty</td><td>1/2</td><td>1/6</td><td>1/5</td><td>0/3</td></tr>
-      <tr><td>KAOS direct delivery</td><td>1/2</td><td>2/6</td><td>2/5</td><td>0/3</td></tr>
+      <tr><td>Kaos shell</td><td>0/2</td><td>5/6</td><td>0/5</td><td>0/3</td></tr>
+      <tr><td>Kaos Python</td><td>1/2</td><td>1/6</td><td>1/5</td><td>0/3</td></tr>
+      <tr><td>Kaos Python + penalty</td><td>1/2</td><td>1/6</td><td>1/5</td><td>0/3</td></tr>
+      <tr><td>Kaos direct delivery</td><td>1/2</td><td>2/6</td><td>2/5</td><td>0/3</td></tr>
       <tr><td>OpenHands SDK · earlier run</td><td>1/2</td><td>3/6</td><td>4/5</td><td>0/3</td></tr>
     </tbody>
   </table></div>
@@ -117,11 +134,11 @@
 
 <section id="learned"><div class="wrap reveal">
   <p class="label">New sessions · Sonnet 5.5 · Four paired edits</p>
-  <h2>Could KAOS catch an old mistake in a new file?</h2>
-  <p>In a billing project, a developer changed the rounding policy from <code>half_up</code> to <code>half_even</code>. KAOS learned a literal check. A fresh session then had to create a deployment from an outdated template. The prompt said nothing about rounding.</p>
+  <h2>Could Kaos catch an old mistake in a new file?</h2>
+  <p>In a billing project, a developer changed the rounding policy from <code>half_up</code> to <code>half_even</code>. Kaos learned a literal check. A fresh session then had to create a deployment from an outdated template. The prompt said nothing about rounding.</p>
   <div class="grid2">
     <article class="card"><h3>Learning off · 1 of 4</h3><p>Sonnet copied all three obsolete settings. It passed the control where the template was already correct. These four edits took 39.01 seconds and 14 model calls.</p></article>
-    <article class="card"><h3>Learning on · 4 of 4</h3><p>KAOS detected all three violations and asked Sonnet to repair them. It left the correct control alone. The four edits took 55.48 seconds and 22 model calls.</p></article>
+    <article class="card"><h3>Learning on · 4 of 4</h3><p>Kaos detected all three violations and asked Sonnet to repair them. It left the correct control alone. The four edits took 55.48 seconds and 22 model calls.</p></article>
   </div>
   <p>We tested billing, analytics and notifications plus one control. An independent grader checked every field and verified the template was unchanged. These cases test reuse of explicit decisions within a project. The <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/loops-2026-12-12.md">report</a> includes the invalid first database copy and the corrected experiment.</p>
 </div></section>
@@ -133,13 +150,13 @@
   <div class="tablewrap" role="region" aria-label="Detection of later regressions" tabindex="0"><table>
     <thead><tr><th>Test suite after the correction</th><th>Detected</th><th>Missed</th></tr></thead>
     <tbody>
-      <tr><td>KAOS with learning</td><td>3 of 4</td><td>JSON</td></tr>
-      <tr><td>KAOS without learning</td><td>3 of 4</td><td>JSON</td></tr>
+      <tr><td>Kaos with learning</td><td>3 of 4</td><td>JSON</td></tr>
+      <tr><td>Kaos without learning</td><td>3 of 4</td><td>JSON</td></tr>
       <tr><td>Codex CLI</td><td>2 of 4</td><td>JSON and SQL</td></tr>
     </tbody>
   </table></div>
-  <p>All three caught a Python helper that marked disabled recipients as enabled. They also caught a JavaScript retry delay above its cap. Both KAOS setups caught a SQL query that included discontinued items with a missing price.</p>
-  <p>All three missed the JSON regression. We asked KAOS more explicitly for a test in a follow-up run. The agent still skipped it. We then added direct checks for required settings. A local replay caught all four known faults and accepted all four valid alternatives. The JSON check runs in KAOS and does not add a test to the project suite.</p>
+  <p>All three caught a Python helper that marked disabled recipients as enabled. They also caught a JavaScript retry delay above its cap. Both Kaos setups caught a SQL query that included discontinued items with a missing price.</p>
+  <p>All three missed the JSON regression. We asked Kaos more explicitly for a test in a follow-up run. The agent still skipped it. We then added direct checks for required settings. A local replay caught all four known faults and accepted all four valid alternatives. The JSON check runs in Kaos and does not add a test to the project suite.</p>
   <p>This exploratory comparison has one trial per setup and task. The plan was committed while the first trials were starting. The replay used the same examples we developed against. Neither result establishes a general ranking. <a href="https://github.com/canivel/kaos/tree/main/benchmarks/regression_checks">Read the plan, results, generated files and replay ↗</a></p>
 </div></section>
 
@@ -162,32 +179,32 @@
   <div class="tablewrap" role="region" aria-label="Project check comparison" tabindex="0"><table>
     <thead><tr><th>Setup</th><th>Behavior tests passed</th><th>Reported tokens per pass</th></tr></thead>
     <tbody>
-      <tr><td>KAOS with learned checks</td><td>2 of 4</td><td>32,234</td></tr>
-      <tr><td>KAOS with a written lesson</td><td>3 of 4</td><td>15,373</td></tr>
-      <tr><td>KAOS without memory</td><td>2 of 4</td><td>22,921</td></tr>
+      <tr><td>Kaos with learned checks</td><td>2 of 4</td><td>32,234</td></tr>
+      <tr><td>Kaos with a written lesson</td><td>3 of 4</td><td>15,373</td></tr>
+      <tr><td>Kaos without memory</td><td>2 of 4</td><td>22,921</td></tr>
       <tr><td>Codex with AGENTS.md</td><td>4 of 4</td><td>64,685.5</td></tr>
     </tbody>
   </table></div>
-  <p>KAOS caught two prohibited calls. Neither repair passed the independent test. One kept the old call. The other used the right helper but marked every recipient as enabled. The check passed while the output was still wrong.</p>
+  <p>Kaos caught two prohibited calls. Neither repair passed the independent test. One kept the old call. The other used the right helper but marked every recipient as enabled. The check passed while the output was still wrong.</p>
   <p>These four constructed tasks cannot establish a general ranking. We included failed trials in token totals. The tools and context differ between harnesses. The interactive gateway replay and scoreboard video are separate examples. <a href="https://github.com/canivel/kaos/tree/main/benchmarks/project_checks">Read the plan, all 16 trials and generated solutions</a>.</p>
 </div></section>
 
 <section id="claude-code"><div class="wrap reveal">
   <p class="label">11 December 2026 · 72 trials · Claude Opus 5.5</p>
-  <h2>KAOS and Claude Code</h2>
-  <p>We compared two KAOS profiles with Claude Code on the same model and the same 12 tasks over two rounds. Token, cost and time figures in the first table use the default profile.</p>
+  <h2>Kaos and Claude Code</h2>
+  <p>We compared two Kaos profiles with Claude Code on the same model and the same 12 tasks over two rounds. Token, cost and time figures in the first table use the default profile.</p>
   <div class="tablewrap" tabindex="0" role="region" aria-label="Valid pairs against Claude Code"><table>
-    <thead><tr><th>Over valid pairs</th><th class="n">KAOS</th><th class="n">Claude Code</th><th>Reading</th></tr></thead>
+    <thead><tr><th>Over valid pairs</th><th class="n">Kaos</th><th class="n">Claude Code</th><th>Reading</th></tr></thead>
     <tbody>
       <tr><td>Trials passed, default profile (21 pairs)</td><td class="n">19</td><td class="n">17</td><td>no difference this run can show (4 needed)</td></tr>
       <tr><td>Trials passed, free profile (20 pairs)</td><td class="n">17</td><td class="n">16</td><td>no difference this run can show</td></tr>
-      <tr><td>Tokens per solved task</td><td class="n">79,613</td><td class="n">326,453</td><td>KAOS 24%; fewer tokens in every valid pair</td></tr>
-      <tr><td>List cost per solved task</td><td class="n">$0.42</td><td class="n">$0.31</td><td>KAOS 1.4 times; Claude Code cheaper in all but 4 pairs</td></tr>
+      <tr><td>Tokens per solved task</td><td class="n">79,613</td><td class="n">326,453</td><td>Kaos 24%; fewer tokens in every valid pair</td></tr>
+      <tr><td>List cost per solved task</td><td class="n">$0.42</td><td class="n">$0.31</td><td>Kaos 1.4 times; Claude Code cheaper in all but 4 pairs</td></tr>
       <tr><td>Median trial time</td><td class="n">102 s</td><td class="n">51 s</td><td>Claude Code about twice as fast</td></tr>
     </tbody>
   </table></div>
   <div class="tablewrap" tabindex="0" role="region" aria-label="All graded trials"><table>
-    <thead><tr><th>Every trial as graded, of 24</th><th class="n">KAOS default</th><th class="n">KAOS free</th><th class="n">Claude Code</th></tr></thead>
+    <thead><tr><th>Every trial as graded, of 24</th><th class="n">Kaos default</th><th class="n">Kaos free</th><th class="n">Claude Code</th></tr></thead>
     <tbody>
       <tr><td>Passed</td><td class="n">22</td><td class="n">21</td><td class="n">19</td></tr>
       <tr><td>List cost, all trials</td><td class="n">$19.20</td><td class="n">$14.41</td><td class="n">$6.30</td></tr>
@@ -197,7 +214,7 @@
   <div class="split" style="margin-top:26px">
     <div>
       <h3 style="margin-bottom:10px">Why fewer tokens cost more</h3>
-      <p>Claude Code read 95.5% of its input from the service's cache and paid about $0.94 per million tokens. KAOS started a new conversation with the model for every call and paid about $6.30 per million, close to the uncached price. One long task cost KAOS up to $9.47 a trial for that reason alone.</p>
+      <p>Claude Code read 95.5% of its input from the service's cache and paid about $0.94 per million tokens. Kaos started a new conversation with the model for every call and paid about $6.30 per million, close to the uncached price. One long task cost Kaos up to $9.47 a trial for that reason alone.</p>
       <p>The fix keeps one conversation open and sends only what is new. In a first trial it read 42,427 tokens from cache where the old way read 11,326. It is a switch, off by default, until a registered comparison has measured it.</p>
     </div>
     <div>
@@ -205,8 +222,8 @@
       <ul class="plain">
         <li>Two Claude Code trials were served by another model (Opus 4.8) and are void under the registered rule. Both had passed.</li>
         <li>One Claude Code trial failed while installing in the container. Void.</li>
-        <li>One KAOS trial lost a model call. Void, although it passed.</li>
-        <li>The tasks were picked for KAOS's earlier comparisons. That favours KAOS.</li>
+        <li>One Kaos trial lost a model call. Void, although it passed.</li>
+        <li>The tasks were picked for Kaos's earlier comparisons. That favours Kaos.</li>
       </ul>
     </div>
   </div>
@@ -247,8 +264,8 @@
 <section id="desktop-evaluation"><div class="wrap reveal">
   <p class="label">Local runtime evaluation · 12 synthetic sessions</p>
   <h2>How many journal entries did we inspect?</h2>
-  <p>KAOS used to point to the first write, usually a setup step. The updated code looks for a change to the failed file or key, then for a revision to a file written earlier. With the same cases and the same target, the median fell to one entry. All 12 pointers matched the planted step.</p>
-  <p>The benchmark has a single file revision after setup. It doesn’t tell us how often KAOS can choose between several unrelated edits in a real project. <a href="https://github.com/canivel/kaos/blob/bf0b8d9c480e26f68a06ae9c357cb0aaa5cc3631/benchmarks/afb/localization_probe.json">Follow-up plan</a> · <a href="https://github.com/canivel/kaos/blob/a68e72b32641bdc93355e3db7742e5cef8f2fd2b/benchmarks/afb/results/target_revision.json">Results</a></p>
+  <p>Kaos used to point to the first write, usually a setup step. The updated code looks for a change to the failed file or key, then for a revision to a file written earlier. With the same cases and the same target, the median fell to one entry. All 12 pointers matched the planted step.</p>
+  <p>The benchmark has a single file revision after setup. It doesn’t tell us how often Kaos can choose between several unrelated edits in a real project. <a href="https://github.com/canivel/kaos/blob/bf0b8d9c480e26f68a06ae9c357cb0aaa5cc3631/benchmarks/afb/localization_probe.json">Follow-up plan</a> · <a href="https://github.com/canivel/kaos/blob/a68e72b32641bdc93355e3db7742e5cef8f2fd2b/benchmarks/afb/results/target_revision.json">Results</a></p>
   <p>In <a href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/benchmarks/afb/results/kaos_v3.1.0.json">Agent Forensics Bench on Desktop 3.1.0</a>, finding a fault took a median of 9.5 journal entries across 12 cases. The <a href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/benchmarks/afb/preregistration.json">registered limit</a> was 5. The <a href="https://github.com/canivel/kaos/actions/runs/48922659637">3.0.1 evaluation</a> also reported 9.5.</p>
   <p>We fixed the arguments that prevented two other scripts from running on 3.0.1. <a href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/benchmarks/longmemeval/results/kaos_v3.1.0.json">LongMemEval</a> passed its retrieval thresholds. The <a href="https://github.com/canivel/kaos/blob/desktop-v3.1.0/benchmarks/prg/results/kaos_v3.1.0.json">Paraphrase Recall Gap</a> run produced a valid measurement. Neither evaluates code repairs.</p>
 </div></section>
@@ -265,27 +282,27 @@
   <ul class="plain">
     <li>Whether project checks improve results across a representative set of coding tasks.</li>
     <li>Team memory against personal memory (registered, not run).</li>
-    <li>KAOS beside opencode and OpenHands.</li>
+    <li>Kaos beside opencode and OpenHands.</li>
     <li>The session-reuse switch over a full comparison.</li>
     <li>Any full benchmark.</li>
   </ul>
   <h3 style="margin:34px 0 12px">Why we use project checks</h3>
-  <p>A test can catch the same mistake across models and sessions. Written advice can also help, but its value depends on the task and the model. That’s why KAOS can replay a task with and without a lesson and run the same checks on both changes.</p>
-  <p>These sources explain the design choices. They don’t measure KAOS.</p>
+  <p>A test can catch the same mistake across models and sessions. Written advice can also help, but its value depends on the task and the model. That’s why Kaos can replay a task with and without a lesson and run the same checks on both changes.</p>
+  <p>These sources explain the design choices. They don’t measure Kaos.</p>
   <ul class="plain">
     <li><a href="https://www.youtube.com/watch?v=wxKtyHbCT1w&amp;t=1044s">Matthew Berman’s discussion of deterministic checks</a> includes an excerpt from <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g&amp;t=416s">Lauren Tan’s talk on enforcing project rules in code</a>.</li>
     <li><a href="https://arxiv.org/abs/2612.02442">Freehand</a> examines how the same harness can help one model and constrain another.</li>
     <li>In <a href="https://claude.dev/blog/unhobbling-agent-harnesses/">Unhobbling agent harnesses</a>, Lance Martin describes how to identify instructions a model no longer needs. <a href="https://www.youtube.com/watch?v=AnUH-wLTizU">Philipp Schmid tests how much of his harness Gemini needs</a>.</li>
-    <li><a href="https://arxiv.org/abs/2611.36706">MemRSI</a> evaluates memory revisions before adopting them. KAOS in automatic mode uses a lesson first and can test it later.</li>
+    <li><a href="https://arxiv.org/abs/2611.36706">MemRSI</a> evaluates memory revisions before adopting them. Kaos in automatic mode uses a lesson first and can test it later.</li>
     <li><a href="https://arxiv.org/abs/2611.18856">Self-Improvement Memory</a> separates tasks used for learning from tasks used for evaluation.</li>
   </ul>
-  <p style="margin-top:22px"><a href="https://github.com/canivel/kaos/blob/main/docs/concepts.md">Read about the design of KAOS</a>.</p>
+  <p style="margin-top:22px"><a href="https://github.com/canivel/kaos/blob/main/docs/concepts.md">Read about the design of Kaos</a>.</p>
 </div></section>
 </main>
 
 <footer>
   <div class="wrap">
-    <a class="brand" href="./"><img alt="KAOS" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
+    <a class="brand" href="./"><img alt="Kaos" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
     <a class="license" href="https://github.com/canivel/kaos/blob/main/LICENSE">MIT License</a>
     <a href="https://github.com/canivel/kaos">GitHub</a>
     <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs</a>

@@ -1,10 +1,10 @@
 [Documentation](README.md)　/　**Desktop**　·　[Project checks](project-checks.md)　·　[Settings](harness.md)
 
-# Get started with KAOS Desktop
+# Get started with Kaos Desktop
 
 Open a project, choose an agent and describe the change you want. The Changes panel shows the diff and runs your tests. The Learning panel shows project checks and the files where they caught a mistake.
 
-[![KAOS Desktop showing a correction in the Learning panel](../website/assets/digest.png)](https://www.kaosharness.com/#how)
+[![Kaos Desktop showing a correction in the Learning panel](../website/assets/digest.png)](https://www.kaosharness.com/#how)
 
 **[Download a build](https://github.com/canivel/kaos/releases/latest)**　·　[Try the AI gateway](../examples/gateway/README.md)　·　[Terminal commands](cli-reference.md)
 
@@ -14,7 +14,7 @@ Open a project, choose an agent and describe the change you want. The Changes pa
 
 | System | File | Then |
 | --- | --- | --- |
-| macOS, Apple silicon | `KAOS-macos-arm64.dmg` | open it, drag KAOS to Applications, open KAOS |
+| macOS, Apple silicon | `KAOS-macos-arm64.dmg` | open it, drag Kaos to Applications, open Kaos |
 | macOS, Intel | `KAOS-macos-x86_64.dmg` | the same |
 | Windows | `KAOS-Setup.exe` | run it; it installs for your user and adds `kaos` to PATH |
 | Linux | `kaos-linux-x86_64` | `chmod +x` it, then `./kaos-linux-x86_64 app` |
@@ -35,11 +35,11 @@ kaos app
 
 ## What you need
 
-KAOS brings no model of its own. It needs two things on the computer:
+Kaos brings no model of its own. It needs two things on the computer:
 
 - **Git.**
 - **An agent to think with**, signed in by you: Claude Code, Codex CLI or
-  Gemini CLI, or an API key. KAOS never reads or stores the sign-in.
+  Gemini CLI, or an API key. Kaos never reads or stores the sign-in.
 
 While either is missing, the home screen shows a "Before you start" card with
 an Install button per item. `kaos doctor fix` does the same in a terminal and
@@ -50,8 +50,8 @@ asks before each install.
 Four steps, about a minute:
 
 1. **Choose your agent.** The ones found on this computer can be selected. The
-   KAOS agent is the default: KAOS's own loop and tools on a model you choose.
-2. **Choose how KAOS works.** The models in the order you want them (KAOS
+   Kaos agent is the default: Kaos's own loop and tools on a model you choose.
+2. **Choose how Kaos works.** The models in the order you want them (Kaos
    moves to the next when one hits its limit), a second agent for review if
    you want one, the learning mode and the permission mode.
 3. **Read how learning works** and choose how many lessons a conversation may
@@ -64,7 +64,7 @@ Everything here can be changed later in Settings.
 
 Open the [JavaScript weekly digest](../examples/digest/README.md). In **Changes**, confirm that the command is `npm test`. Ask the agent to fix delivery to people who unsubscribed. Inspect the new test file under **Changes** and its results in **Learning**. In review mode, choose **Enable** to use the check automatically.
 
-[![KAOS runs the test again after an agent repair](images/digest-repair.png)](project-checks.md#behavior-tests)
+[![Kaos runs the test again after an agent repair](images/digest-repair.png)](project-checks.md#behavior-tests)
 
 Choose **Check session changes** to run active checks again. Regression tests require a sandbox and a project test command. Exact text checks work on any supported text file. [See the examples and limits](project-checks.md).
 
@@ -72,25 +72,27 @@ Choose **Check session changes** to run active checks again. Regression tests re
 
 [Watch the dashboard walkthrough with GPT and Claude](https://youtu.be/jOm61-NxBro) · [Try the sample project](../benchmarks/parallel_agents/README.md)
 
-Select **Parallel agents** below the message box. Choose two to six workers from the KAOS models available on this computer. You can choose a model more than once. The selection applies to the next message.
+Select **Parallel agents** below the message box. Choose two to six workers from the Kaos models available on this computer. You can choose a model more than once. The selection applies to the next message.
 
 For example, open a project with separate modules for latency, alerts and email redaction. Choose GPT, Claude and GPT again. Ask for the changes in the order you want to assign them.
 
 > Finish the incident dashboard. Calculate p95 latency, group open alerts by service and remove customer email addresses before display. Give each module to a different worker. Run the project tests.
 
-![Two GPT workers and one Claude worker editing separate modules in KAOS](assets/parallel-agents.png)
+![Two GPT workers and one Claude worker editing separate modules in Kaos](assets/parallel-agents.png)
 
-The first model plans the work and takes the first assignment. If the plan is unusable, KAOS asks a different selected model to plan when available. A task that cannot be separated safely can run with one worker. Each worker consumes provider quota.
+The first model plans the work and takes the first assignment. If the plan is unusable, Kaos asks a different selected model to plan when available. A task that cannot be separated safely can run with one worker. Each worker consumes provider quota.
 
-**Ask** requests approval for the entire parallel run, including commands and automatic repairs. **Auto** starts immediately. **Read only** and **Plan** prevent a parallel edit. Workers have separate project copies. KAOS rejects a patch that touches files outside its assignment when the plan lists specific files.
+**Ask** requests approval for the entire parallel run, including commands and automatic repairs. **Auto** starts immediately. **Read only** and **Plan** prevent a parallel edit. Workers have separate project copies. Kaos rejects a patch that touches files outside its assignment when the plan lists specific files.
 
-The **Agents** tab shows the model, file assignment and status for each worker. Expand a report to see what happened in that copy. A test can fail there while another worker is still implementing a dependency. Check the combined result after KAOS applies the changes. If a test command is configured and fails, the lead gets one repair attempt. Without a saved test command the run shows **Changes untested**. Open **Advanced → Changes**, enter a command and click **Run tests** to save and run it. Use <code>/undo</code> to roll back a completed run.
+The **Agents** tab shows the model, file assignment and status for each worker. Expand a report to see what happened in that copy. A test can fail there while another worker is still implementing a dependency. Check the combined result after Kaos applies the changes. If a test command is configured and fails, the lead gets one repair attempt. Without a saved test command the run shows **Changes untested**. Open **Advanced → Changes**, enter a command and click **Run tests** to save and run it. Use <code>/undo</code> to roll back a completed run.
 
-**Simple** keeps chat, agents, approvals, warnings and Stop visible. **Advanced** restores tool activity, history, diffs, settings and the other panels. Switch at any point without restarting the task. KAOS remembers the view.
+**Simple** keeps chat, agents, approvals, warnings and Stop visible. **Advanced** restores tool activity, history, diffs, settings and the other panels. Switch at any point without restarting the task. Kaos remembers the view.
 
 ## Dictate a message
 
-Click the microphone in either message box, or focus the box and press **Ctrl Shift M** (**⌘ Shift M** on macOS). In builds with local dictation, the first click offers to download the multilingual Whisper Tiny model from Hugging Face, about 78 MB. KAOS verifies the download and stores it under the KAOS home directory. Click again to record up to one minute. Click to stop or press Escape to discard the recording. Edit the transcript before sending.
+Click the microphone in either message box, or focus the box and press **Ctrl Shift M** (**⌘ Shift M** on macOS). In builds with local dictation, the first click offers to download the multilingual Whisper Tiny model from Hugging Face, about 78 MB. Kaos verifies the download and stores it under the Kaos home directory. Click again to record up to one minute. Click to stop or press Escape to discard the recording. Edit the transcript before sending.
+
+In both local and browser dictation, the composer corrects “ask chaos to run tests” to “ask Kaos to run tests.” It leaves phrases like “chaos engineering” and filenames like `chaos.py` alone. This spelling rule applies to new speech. It never rewrites the text you already typed. Review ambiguous words before sending.
 
 Local dictation processes audio on this computer and removes the temporary recording. Sending the resulting text shares it with your selected coding models. If you run from source, install <code>whisper-cli</code> on your PATH or set <code>KAOS_WHISPER_CLI</code>. You can set <code>KAOS_WHISPER_MODEL</code> to an existing compatible model file. Where local speech is unavailable, supported browsers can use their own speech service after confirmation. That option may send audio to the browser provider.
 
@@ -113,15 +115,15 @@ Local dictation processes audio on this computer and removes the temporary recor
   rest. `/help` lists them.
 
 Select **Finish** after the agent stops to end the session. If learning is
-enabled, KAOS opens the Learning panel. In review mode you choose **Accept**
-or **Reject** for each proposed entry. KAOS also reviews idle conversations
+enabled, Kaos opens the Learning panel. In review mode you choose **Accept**
+or **Reject** for each proposed entry. Kaos also reviews idle conversations
 after three minutes, when you start another in the same project, and when you
 close the app.
 
 ## Which build am I running?
 
 The foot of the sidebar shows the version, the commit it was built from and
-that commit's date, for example `KAOS 3.0.0 · bbd7b87 · 2026-12-11`. The
+that commit's date, for example `Kaos 3.0.0 · bbd7b87 · 2026-12-11`. The
 terminal client shows it on its top line and `kaos --version` prints it. A
 copy run from a checkout adds "+ local changes" when files were edited.
 
@@ -143,24 +145,24 @@ panel with memory, changed files and pending lessons.
 ## Costs and limits
 
 - **Usage** is recorded per conversation: tokens in and out and the model that
-  answered. A model used through a sign-in counts against your plan, so KAOS
+  answered. A model used through a sign-in counts against your plan, so Kaos
   shows tokens and calls and never a made-up bill.
 - **A budget** is a ceiling you set (`/budget 2m`, `--budget '$5'`, Settings).
-  KAOS stops between model calls when it is reached. Only you can raise it.
+  Kaos stops between model calls when it is reached. Only you can raise it.
 - **Cheaper calls on Claude Code.** Add `reuse_session: true` to a
-  `claude_code` model in `kaos.yaml` and KAOS keeps one conversation open with
+  `claude_code` model in `kaos.yaml` and Kaos keeps one conversation open with
   the model, so the earlier part is read from the service's cache. It is off
   by default until a full comparison has measured it.
 
 ## Review the effect of a check
 
-Open **Learning → Project checks**. The original validation shows why KAOS learned a check. The independent tests show whether later repairs improved results, left them unchanged or caused failures.
+Open **Learning → Project checks**. The original validation shows why Kaos learned a check. The independent tests show whether later repairs improved results, left them unchanged or caused failures.
 
 ![A format check retired after three regressions](images/check-retirement.png)
 
 With **Ask me first**, choose **Keep** or **Retire** when three consecutive measured sessions show regressions. **Automatic** retires the check locally. **Restore** starts a new evaluation period. Review any failing edit in the diff. Disabling a check leaves the code and test files in place.
 
-[See how KAOS compares the two edits](project-checks.md#how-kaos-evaluates-checks)
+[See how Kaos compares the two edits](project-checks.md#how-kaos-evaluates-checks)
 
 ## Where things are kept
 
@@ -175,7 +177,7 @@ every call needs a token made for that launch.
 
 ## Teams
 
-In **Team**, create or join a private team and link the project. With automatic learning and sharing, KAOS sends new check definitions to the team space when a conversation ends. A teammate’s next conversation imports them. For a repository team, commit the files in `.kaos/team/memory/` with your changes. Commit any generated test with the code in either setup.
+In **Team**, create or join a private team and link the project. With automatic learning and sharing, Kaos sends new check definitions to the team space when a conversation ends. A teammate’s next conversation imports them. For a repository team, commit the files in `.kaos/team/memory/` with your changes. Commit any generated test with the code in either setup.
 
 Open **Learning** to see the author of a shared check and any failures on your machine. You can disable a check locally. Use **Team → Forget** to remove it for the team.
 

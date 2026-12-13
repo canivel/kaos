@@ -21,7 +21,8 @@ from kaos.harness import autopilot
 from kaos.harness.permissions import denied
 from kaos.harness.workspace import Workspace, WorkspaceError
 
-_MARK = re.compile(rb"\bKAOS_EXPECT:([a-z][a-z0-9_-]{2,62})\b")
+_LABEL = r"[a-z][a-z0-9_-]{2,126}"
+_MARK = re.compile(rb"\bKAOS_EXPECT:(" + _LABEL.encode() + rb")(?![A-Za-z0-9_-])")
 _CORRECTION = re.compile(
     r"\b(?:fix|correct|bug|regression|instead of|should(?:n't| not)?|never|wrong|"
     r"must(?:n't| not)?|broken|regressed|replace|incorrect|always|exclude)\b", re.I)
@@ -51,7 +52,7 @@ class Regression:
                 or not self.test or self.test.startswith(("/", "-")) or "\\" in self.test or ":" in self.test
                 or any(p in ("", ".", "..", ".git") for p in self.test.split("/"))
                 or any(ord(c) < 32 for c in self.test)
-                or not re.fullmatch("[a-z][a-z0-9_-]{2,62}", self.label)
+                or not re.fullmatch(_LABEL, self.label)
                 or not all(re.fullmatch("[0-9a-f]{64}", h)
                            for h in (self.content_hash, self.command_hash))):
             raise ValueError("invalid regression test")
@@ -79,7 +80,7 @@ def instruction(session, text, command):
         "public behavior with synthetic data, including "
         "an edge case. Assert the expected result, not source text. Include a unique "
         "KAOS_EXPECT:short_snake_case_description in the failing assertion message "
-        "that names the intended behavior and any numeric limit with its unit "
+        "(3 to 127 characters in the label) that names the intended behavior and any numeric limit with its unit "
         "(printed on failure only). Keep the test independent of the fix. Do not change "
         "test configuration or existing tests. Skip if not applicable.")
 
@@ -113,7 +114,7 @@ FOLLOW_UP = (
     "There is no new regression test for this correction. Add one small new test file "
     "discovered by this project's existing test command. Exercise the behavior you just "
     "fixed, including changed configuration values where applicable. Put "
-    "KAOS_EXPECT:short_snake_case_description in the assertion failure message. "
+    "KAOS_EXPECT:short_snake_case_description in the assertion failure message (3 to 127 characters in the label). "
     "Do not edit any existing files. If the user restricted the scope, or this is not "
     "testable, stop without changes.")
 
@@ -313,7 +314,7 @@ def _assertion_detail(output, label):
     """Expose a small scalar mismatch from this assertion, never the raw log."""
     marker = "KAOS_EXPECT:" + label
     number = r"(-?[0-9]{1,12}(?:\.[0-9]{1,8})?|true|false|null)"
-    for match in re.finditer(re.escape(marker) + r"(?![a-z0-9_-])", output):
+    for match in re.finditer(re.escape(marker) + r"(?![A-Za-z0-9_-])", output):
         tail = output[match.end():match.end() + 240].split("KAOS_EXPECT:", 1)[0]
         diff = re.search(r"(?m)^\s*" + number + r"\s+!==\s+" + number + r"\s*$", tail)
         if diff:
@@ -337,7 +338,7 @@ def repair_examples(session, report):
     paths = set(report.get("recovered", ()))
     if not paths:
         return []
-    failed = {hit["entry_id"] for hit in report["hits"]}
+    failed = {hit["entry_id"]: hit["line"] for hit in report["hits"]}
     examples = []
     for rule, item in active(session):
         if rule.test not in paths or item["entry_id"] not in failed:
@@ -351,7 +352,8 @@ def repair_examples(session, report):
             if find_secret(source):
                 continue
             lines = source.splitlines()
-            excerpt = "\n".join(lines[max(0, rule.line - 8):rule.line + 1])[-900:]
+            line = failed[item["entry_id"]]
+            excerpt = "\n".join(lines[max(0, line - 8):line + 1])[-900:]
             examples.append({"test": rule.test, "assertion_context": excerpt})
             if len(examples) == 3:
                 break
@@ -367,7 +369,7 @@ def record(report, rules, result):
     failed = False
     for rule, item in rules:
         if (0 < result.returncode < 124 and
-                re.search("KAOS_EXPECT:" + re.escape(rule.label) + r"(?![a-z0-9_-])", result.output)):
+                re.search("KAOS_EXPECT:" + re.escape(rule.label) + r"(?![A-Za-z0-9_-])", result.output)):
             report["hits"].append(dict(entry_id=item["entry_id"], path=rule.test, line=rule.line))
             if rule.test in report.get("recovered", ()):
                 report["problems"].append(
@@ -400,6 +402,42 @@ def verify(session, command, result, report):
         record(report, valid, result)
 
 
+def _alternate_failure(valid, recovered, result):
+    """Find one other failing assertion in a locally proven, missing test file."""
+    if len(recovered) != 1 or not 0 < result.returncode < 124:
+        return None
+    markers = {m[1] for m in _MARK.finditer(result.output.encode())}
+    if len(markers) != 1 or any(rule.label.encode() in markers for rule, _ in valid):
+        return None
+    path, data = recovered[0]
+    matches = [m for m in _MARK.finditer(data) if m[1] in markers]
+    if len(matches) != 1:
+        return None
+    match = matches[0]
+    return path, match[1].decode(), data.count(b"\n", 0, match.start()) + 1
+
+
+async def _confirm_alternate(session, snapshot, command, valid, recovered, result):
+    """Require two matching failures and a passing checkout without the overlay.
+
+    The entire saved test passed twice on the corrected snapshot. A later edit
+    can fail a different assertion in that file. Use its location for this
+    diagnostic only, without changing the learned rule or its local proof.
+    """
+    failure = _alternate_failure(valid, recovered, result)
+    if not failure or not await _permit(session, command, "Confirm failure with and without the saved test"):
+        return valid
+    baseline = await asyncio.to_thread(_run, session.workspace, snapshot, command)
+    if baseline.returncode:
+        return valid
+    repeat = await asyncio.to_thread(_run, session.workspace, snapshot, command, recovered=recovered)
+    if _alternate_failure(valid, recovered, repeat) != failure:
+        return valid
+    path, label, line = failure
+    return [(replace(rule, label=label, line=line) if rule.test == path else rule, item)
+            for rule, item in valid]
+
+
 async def replay(session, changed, report, learned=(), *, retry=False):
     if (not changed and not retry) or session.check_mode == "off":
         return
@@ -425,6 +463,8 @@ async def replay(session, changed, report, learned=(), *, retry=False):
         result = await asyncio.to_thread(_run, session.workspace, snapshot, command,
                                          recovered=recovered)
         if recovered:
+            if not retry:
+                valid = await _confirm_alternate(session, snapshot, command, valid, recovered, result)
             if session.workspace.changed_files(snapshot):
                 report["problems"].append("Project changed during isolated replay. Check again.")
                 return

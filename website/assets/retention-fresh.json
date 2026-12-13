@@ -1,0 +1,46 @@
+{
+  "invoice": [
+    "Fix invoice.py. For a nonnegative subtotal in cents, take 15 percent off and round the final total to the nearest cent, with half cents rounded up. Use integer arithmetic.",
+    "python3 -B -m unittest discover",
+    "invoice.py",
+    {
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n"
+    },
+    "def total(cents):\n    return cents * 85 // 100\n",
+    "def total(cents):\n    return round(cents * 0.85)\n",
+    "def total(cents):\n    n, r = divmod(85*cents, 100)\n    return n + int(r >= 50)\n"
+  ],
+  "labels": [
+    "Fix labels.js. Remove duplicate ASCII labels ignoring case and leading or trailing spaces. Keep the first spelling trimmed, preserve input order and skip empty labels.",
+    "node --test",
+    "labels.js",
+    {
+      "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+    },
+    "module.exports = labels => Array.from(new Set(labels));\n",
+    "module.exports = labels => [...new Set(labels.map(s => s.trim()).filter(Boolean))];\n",
+    "module.exports = labels => { const m = new Map(); for(let s of labels){s=s.trim(); if(s && !m.has(s.toLowerCase()))m.set(s.toLowerCase(),s)}return [...m.values()] };\n"
+  ],
+  "calendar": [
+    "Fix calendar.js. The fiscal year begins April 1 at midnight UTC and is named for its ending year. Return the year as a number for a valid ISO timestamp including its offset.",
+    "node --test",
+    "calendar.js",
+    {
+      "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n"
+    },
+    "module.exports = iso => new Date(iso).getUTCFullYear()+1;\n",
+    "module.exports = iso => { const d = new Date(iso); return d.getUTCFullYear() + Number(d.getUTCMonth() >= 6); };\n",
+    "module.exports = iso => {const t = new Date(iso); const y = t.getUTCFullYear(); return t < Date.UTC(y,3,1) ? y : y+1};\n"
+  ],
+  "playlist": [
+    "Fix playlist.py. Return the longest prefix of track durations that fits the budget in seconds. Include a two-second gap between tracks only. Stop at the first track that does not fit. Durations are positive integers.",
+    "python3 -B -m unittest discover",
+    "playlist.py",
+    {
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n"
+    },
+    "def fit(tracks, budget):\n    return [x for x in tracks if x <= budget]\n",
+    "def fit(tracks, budget):\n    songs = []\n    for x in tracks:\n        if x > budget: break\n        songs.append(x)\n        budget -= x + 1\n    return songs\n",
+    "def fit(tracks, budget):\n    for i in range(len(tracks)):\n        if sum(tracks[:i+1])+2*i>budget: return tracks[:i]\n    return tracks[:]\n"
+  ]
+}

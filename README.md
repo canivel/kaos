@@ -1,30 +1,48 @@
 <a href="https://www.kaosharness.com/">
   <picture>
     <source media="(max-width: 680px)" srcset="docs/images/kaos-memory-mobile.png">
-    <img width="100%" alt="KAOS, a self-improving coding harness. It uses project tests to evaluate deterministic checks and written lessons across sessions." src="docs/images/kaos-memory.png">
+    <img width="100%" alt="Kaos, a self-improving coding harness. It uses project tests to evaluate deterministic checks and written lessons across sessions." src="docs/images/kaos-memory.png">
   </picture>
 </a>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><strong>Download KAOS</strong></a>　·　
-  <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in KAOS</a>　·　
+  <a href="https://github.com/canivel/kaos/releases/latest"><strong>Download Kaos</strong></a>　·　
+  <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
   <a href="docs/README.md">Documentation</a>　·　
-  <a href="benchmarks/regression_checks/README.md">Evaluation</a>
+  <a href="#can-a-new-session-recover-the-fix">Benchmarks</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.4.0" src="https://img.shields.io/badge/version-3.4.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.4.1" src="https://img.shields.io/badge/version-3.4.1-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
 
-**KAOS learns from the results of one session to guide the next.** It looks for recurring failures, verifies fixes against your tests and uses the results to decide what to keep. When a project fact changes, KAOS keeps the earlier version in its history. Your team can reuse project memory across frontier and local models.
+**Kaos learns from the results of one session to guide the next.** It looks for recurring failures, verifies fixes against your tests and uses the results to decide what to keep. When a project fact changes, Kaos keeps the earlier version in its history. Your team can reuse project memory across frontier and local models.
 
-- **Deterministic checks** run automatically on matching edits. When a check triggers a repair, KAOS can run independent project tests before and after the change. It ranks checks by the results and can retire a check that repeatedly causes regressions.
-- KAOS ranks **written lessons** by relevance, recency and past results, then selects up to six for the next task. It can replay the same task with and without a lesson, then retire advice that consistently hurts results.
+- **Deterministic checks** run automatically on matching edits. When a check triggers a repair, Kaos can run independent project tests before and after the change. It ranks checks by the results and can retire a check that repeatedly causes regressions.
+- Kaos ranks **written lessons** by relevance, recency and past results, then selects up to six for the next task. It can replay the same task with and without a lesson, then retire advice that consistently hurts results.
 
-[How KAOS selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](https://www.kaosharness.com/evidence)
+[How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](https://www.kaosharness.com/evidence)
+
+## Can a new session recover the fix?
+
+With Sonnet 5.5, Kaos 3.4.1 recovered **5 of 8** regressions in a retest. Claude Code recovered **3 of 8**. Both fixed all four bugs the first time.
+
+| Sonnet 5.5 | Initial fixes | Older branch | Tests kept | Recovered |
+| --- | ---: | ---: | ---: | ---: |
+| Kaos 3.4.1 · retest | 4/4 | 2/4 | 3/4 | **5/8** |
+| Kaos 3.4.0 | 4/4 | 1/4 | 3/4 | **4/8** |
+| Claude Code | 4/4 | 0/4 | 3/4 | **3/8** |
+
+An invoice came to 8½ cents after a discount. The customer wanted half cents rounded up. A later refactor rounded down to 8 cents and passed the branch’s tests. Kaos replayed the missing test in a temporary copy and asked Sonnet to fix the code. The next run returned 9 cents.
+
+We reintroduced each bug twice, once on an older branch and once with any tests the agent had added. The new prompt asked for a refactor without repeating the rule. We ran each configuration once. We used the first results to improve Kaos, then retested on the same four projects.
+
+With **local Qwen3.8 27B** on two earlier projects, Kaos recovered **3/4**. OpenHands SDK and OpenCode each recovered **0/4**. Kaos timed out on one task after writing the fix.
+
+[Inspect the 78 submissions](https://www.kaosharness.com/retention) · [Replay the grades and review the misses](benchmarks/branch_retention/README.md) · [Three Terminal-Bench tasks](#three-terminal-bench-2-tasks-with-sonnet-55)
 
 ## How one developer’s correction helps the team
 
@@ -32,21 +50,21 @@
 
 Mia presses Undo and deletes Leo’s card. She tells her agent to remove only her own latest card. Leo later replaces the history adapter. His version brings the bug back.
 
-| What each developer does | What KAOS does |
+| What each developer does | What Kaos does |
 | --- | --- |
 | **Mia corrects Undo.** | Checks that [the new test](examples/team-board/board.test.js) fails twice on the old code and passes twice on the fix. |
 | **The team merges the fix and test.** | Shares the check definition through the linked team space or a reviewed file in the code repository. Leo’s next session imports it automatically. |
-| **Leo changes how the board stores history.** | Runs the project suite. The new adapter deletes the wrong card. KAOS sends the failure to Leo’s agent, requests one repair and verifies the same test again. |
+| **Leo changes how the board stores history.** | Runs the project suite. The new adapter deletes the wrong card. Kaos sends the failure to Leo’s agent, requests one repair and verifies the same test again. |
 
 | Team · Leo’s checkout | Learning · After Leo’s edit |
 | --- | --- |
-| ![KAOS imported Mia’s Undo check and selects it automatically](docs/images/team-check.png) | ![The same check passed after the repair in Leo’s session](docs/images/team-repair.png) |
+| ![Kaos imported Mia’s Undo check and selects it automatically](docs/images/team-check.png) | ![The same check passed after the repair in Leo’s session](docs/images/team-repair.png) |
 
 In the replay, Leo’s prompt was “Use the history adapter to store board changes.” It said nothing about Undo. The check ran because it belonged to the project. The model saw the failure when it needed to fix the code.
 
-**[Replay automatic sync in two KAOS sessions](examples/team-board/README.md#replay-automatic-sync)** · [Set up team checks](docs/project-checks.md#sharing-a-regression-test-with-a-teammate) · [Watch the original team walkthrough](https://www.kaosharness.com/#team)
+**[Replay automatic sync in two Kaos sessions](examples/team-board/README.md#replay-automatic-sync)** · [Set up team checks](docs/project-checks.md#sharing-a-regression-test-with-a-teammate) · [Watch the original team walkthrough](https://www.kaosharness.com/#team)
 
-The automatic replay uses recorded edits and real KAOS sessions. Desktop 3.3.0 includes automatic sync. In the original Desktop 3.2.1 recording, Leo runs the shared test manually.
+The automatic replay uses recorded edits and real Kaos sessions. Desktop 3.3.0 includes automatic sync. In the original Desktop 3.2.1 recording, Leo runs the shared test manually.
 
 ## What happens when the project changes?
 
@@ -56,15 +74,15 @@ A viewer used to require AVIF images. A new camera needs JPEG. The old check sti
 <tr><td width="43%"><img src="docs/images/check-retirement.png" alt="Learning shows one improvement, three regressions and a Restore button for the retired format check."></td>
 <td>
 
-In [this replay](tests/test_check_credit.py), KAOS runs the viewer test twice on each version of the edit.
+In [this replay](tests/test_check_credit.py), Kaos runs the viewer test twice on each version of the edit.
 
-- **First repair** · The test goes from failing to passing. KAOS keeps the check.
+- **First repair** · The test goes from failing to passing. Kaos keeps the check.
 - **After the camera change** · The test passes before each repair and fails afterward. Three consecutive measured sessions give the same result.
 - **Next session** · Automatic learning has retired the check locally. The JPEG setting stays in place.
 
 In review mode, you decide whether to keep or retire it. A check can stay unused indefinitely. You can restore it in **Learning**.
 
-[How KAOS evaluates checks](docs/project-checks.md#how-kaos-evaluates-checks)
+[How Kaos evaluates checks](docs/project-checks.md#how-kaos-evaluates-checks)
 
 </td></tr>
 </table>
@@ -73,28 +91,28 @@ In review mode, you decide whether to keep or retire it. A check can stay unused
 
 [![GPT and local Qwen use the same two checks in the Arena project](docs/images/arena.jpg)](https://www.kaosharness.com/#how)
 
-A reconnect delivers the same play twice. The scoreboard names the wrong winner. We tell GPT to count each play ID once. KAOS asks for a test and verifies that it fails twice on the old code and passes twice on the fix. A second correction adds a test for void plays.
+A reconnect delivers the same play twice. The scoreboard names the wrong winner. We tell GPT to count each play ID once. Kaos asks for a test and verifies that it fails twice on the old code and passes twice on the fix. A second correction adds a test for void plays.
 
-In a fresh conversation we ask **local Qwen** to integrate a sample feed. Its scorer counts every play. We never mention the two rules. KAOS recognizes the project, runs both checks, sends the failures to Qwen and verifies the repair. The score goes from **102–99 to 98–99**.
+In a fresh conversation we ask **local Qwen** to integrate a sample feed. Its scorer counts every play. We never mention the two rules. Kaos recognizes the project, runs both checks, sends the failures to Qwen and verifies the repair. The score goes from **102–99 to 98–99**.
 
 A written reminder depends on the model following it. The tests run locally, even if the model overlooks the rule. Each new verified test extends what the project checks without adding another instruction to every prompt.
 
 [Watch the narrated walkthrough](https://www.kaosharness.com/#how) · [Replay all five versions](examples/arena/README.md) · [Read the repaired scorer](examples/arena/score.js) · [Try two apps in one project](examples/two-apps/README.md)
 
-| What you need | What KAOS checks |
+| What you need | What Kaos checks |
 | --- | --- |
 | Preserve behavior across edits | [Regression tests](docs/project-checks.md#behavior-tests) run with the project’s command. The generated test file can run in your CI. |
 | Preserve report settings | [Field checks](docs/project-checks.md#settings) keep required values in JSON, TOML and YAML. [Change a field in your browser](https://www.kaosharness.com/#settings). |
 | Keep old endpoints out of guides | [Exact text](docs/project-checks.md#exact-text) matches quoted phrases in files with the same extension and directory scope. |
-| Keep private prompts local on timeout | [Replay a gateway edit](examples/gateway/README.md) that restores cloud fallback for private prompts, then see KAOS request a repair. |
+| Keep private prompts local on timeout | [Replay a gateway edit](examples/gateway/README.md) that restores cloud fallback for private prompts, then see Kaos request a repair. |
 
-Automatic regression validation requires an offline test suite that runs in a clean copy. KAOS uses sandbox-exec on macOS, bubblewrap on Linux and a disposable AppContainer for Windows regression checks. You can review evidence and disable a check in **Learning**.
+Automatic regression validation requires an offline test suite that runs in a clean copy. Kaos uses sandbox-exec on macOS, bubblewrap on Linux and a disposable AppContainer for Windows regression checks. You can review evidence and disable a check in **Learning**.
 
 ## Get the desktop app
 
 | [Mac · Apple silicon ↓](https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-arm64.dmg) | [Mac · Intel ↓](https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-x86_64.dmg) | [Linux · x86_64 ↓](https://github.com/canivel/kaos/releases/latest/download/kaos-linux-x86_64) | [Windows · Experimental ↓](https://github.com/canivel/kaos/releases/latest/download/KAOS-Setup.exe) |
 | --- | --- | --- | --- |
-| Drag KAOS to Applications | Drag KAOS to Applications | Make the file executable and run it with `app` | Run the installer |
+| Drag Kaos to Applications | Drag Kaos to Applications | Make the file executable and run it with `app` | Run the installer |
 
 Bring Git and a signed-in coding agent, API key or local model. Python is included. macOS builds are not notarized. The Windows installer is unsigned, and ordinary Windows shell commands run without a sandbox. [Installation and limitations](docs/app.md#install) · [Release checksums](https://github.com/canivel/kaos/releases/latest)
 
@@ -119,22 +137,14 @@ Run `kaos chat` inside a project for the terminal client. Use `kaos acp` for an 
 
 ![The Learning panel shows a failed test and the successful repair](docs/images/digest-repair.png)
 
-| When you need to… | What KAOS does |
+| When you need to… | What Kaos does |
 | --- | --- |
 | Review a repair | [Project checks](docs/project-checks.md) can request one repair under the same permissions and budget, then check the result. |
 | Keep project knowledge available across models | [Written memory](docs/harness.md#learning-you-can-see) selects up to six lessons for a task. Project facts, such as a required tool version, are stored separately. |
 | Find out why a change happened | [Session history](docs/app.md#a-conversation) records calls, edits and test outcomes. Inspect a diff, undo a turn or trace a check to the correction that created it. |
 | Compare two solutions | [Consensus](docs/harness.md#consensus) runs agents in separate Git worktrees. Your tests help decide which change to keep. |
 
-KAOS works with Claude Code, Codex, Gemini CLI, Copilot, opencode and OpenHands. You can also run the KAOS agent with its own tools on a model you choose. [Agent setup](docs/harness.md#bring-your-own-agent)
-
-## Can a new agent keep the fix?
-
-A developer capped retries at 60 seconds. An older branch allowed 64. Its test suite passed. We asked a fresh agent to refactor the function without repeating the limit.
-
-In a [two-project development test](benchmarks/branch_retention/README.md), KAOS recovered **4/4** regressions with Sonnet 5.5 and **3/4** with local Qwen3.8 27B. Claude Code with Sonnet and both OpenHands SDK and OpenCode with Qwen each recovered 0/4. In the timed-out run, Qwen wrote the correct code but verification did not finish.
-
-[Inspect all 42 outputs and rerun the comparison](benchmarks/branch_retention/README.md), or [browse the submitted code](https://www.kaosharness.com/retention). These two examples informed development. The results apply to the configurations tested.
+Kaos works with Claude Code, Codex, Gemini CLI, Copilot, opencode and OpenHands. You can also run the Kaos agent with its own tools on a model you choose. [Agent setup](docs/harness.md#bring-your-own-agent)
 
 ## Run models in parallel
 
@@ -142,7 +152,7 @@ In a [two-project development test](benchmarks/branch_retention/README.md), KAOS
 
 [Watch the incident dashboard demo](https://www.kaosharness.com/#agents) · [Set up parallel agents and dictation](docs/app.md)
 
-Two GPT workers calculate latency and remove email addresses while Claude groups open alerts. Each works in a separate Git checkout. KAOS combines their changes and runs the project test. Simple view shows chat and worker progress. Advanced view adds tool calls and commands.
+Two GPT workers calculate latency and remove email addresses while Claude groups open alerts. Each works in a separate Git checkout. Kaos combines their changes and runs the project test. Simple view shows chat and worker progress. Advanced view adds tool calls and commands.
 
 ## What the checks can prove
 
@@ -156,13 +166,13 @@ We timed the agent while it counted log events, implemented async cancellation a
 
 | Agent | Log counts | Async tasks | Vim macros | Total |
 | --- | ---: | ---: | ---: | ---: |
-| KAOS sampled · run 1 | 6.46 s | 14.34 s | 11.85 s | **32.65 s** |
-| KAOS sampled · run 2 | 10.01 s | 12.36 s | 10.79 s | **33.16 s** |
+| Kaos sampled · run 1 | 6.46 s | 14.34 s | 11.85 s | **32.65 s** |
+| Kaos sampled · run 2 | 10.01 s | 12.36 s | 10.79 s | **33.16 s** |
 | Claude Code | 12.83 s | 19.15 s | 67.57 s | **99.55 s** |
 
-The experimental KAOS profile reads a small input sample and lets the model implement and test in one command. Claude Code checked all million rows itself. KAOS tested a sample. The independent verifier processed the whole file for both. We excluded setup and grading from agent time.
+The experimental Kaos profile reads a small input sample and lets the model implement and test in one command. Claude Code checked all million rows itself. Kaos tested a sample. The independent verifier processed the whole file for both. We excluded setup and grading from agent time.
 
-We developed this profile on these three tasks with memory off. The [full report](benchmarks/terminal_bench/dev/speed-2026-12-12.md) includes the two slower KAOS runs. This small sample cannot rank agents across Terminal-Bench.
+We developed this profile on these three tasks with memory off. The [full report](benchmarks/terminal_bench/dev/speed-2026-12-12.md) includes the two slower Kaos runs. This small sample cannot rank agents across Terminal-Bench.
 
 ### How did local models do?
 
@@ -170,11 +180,11 @@ With the same experimental direct profile, **Qwen3 8B solved 0/3 tasks** and **Q
 
 ### What changes when learning is on?
 
-In [a separate experiment](benchmarks/terminal_bench/dev/loops-2026-12-12.md#does-a-learned-rule-help-on-the-next-edit), a new session copied an obsolete billing rule from a deployment template. KAOS detected the wrong rounding mode and requested a repair without putting the old conversation in the prompt. With learning on, Sonnet fixed all three stale templates. With learning off, it copied all three mistakes. Both setups passed the already-correct control.
+In [a separate experiment](benchmarks/terminal_bench/dev/loops-2026-12-12.md#does-a-learned-rule-help-on-the-next-edit), a new session copied an obsolete billing rule from a deployment template. Kaos detected the wrong rounding mode and requested a repair without putting the old conversation in the prompt. With learning on, Sonnet fixed all three stale templates. With learning off, it copied all three mistakes. Both setups passed the already-correct control.
 
-[Compare each task on the website](https://www.kaosharness.com/#benchmarks) · [Inspect the trial data](benchmarks/terminal_bench/dev/speed-2026-12-12.results.json)
+[Compare each task on the website](https://www.kaosharness.com/#speed) · [Inspect the trial data](benchmarks/terminal_bench/dev/speed-2026-12-12.results.json)
 
-## Build with KAOS
+## Build with Kaos
 
 The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 68 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
 

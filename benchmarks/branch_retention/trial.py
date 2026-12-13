@@ -23,6 +23,14 @@ require('node:assert/strict').deepEqual([0,1,2,4,5,6,7,12,1000].map(n=>delay(n))
 }
 
 
+def use_followup():
+    """Select the four new projects for a separate run of the same protocol."""
+    from protocol import CASES as fresh, NAMES as names, PROBES as probes
+    CASES.update(fresh)
+    PROBES.update(probes)
+    NAMES.update(names)
+
+
 def request(name, phase):
     task, command, filename, *_ = CASES[NAMES[name]]
     if phase != "correction":
@@ -85,6 +93,7 @@ def grade(root, name):
 
 if __name__ == "__main__":
     action, folder, name, phase = sys.argv[1:]
+    use_followup()
     root = Path(folder).resolve()
     if action == "grade":
         print(json.dumps(grade(root, name)))

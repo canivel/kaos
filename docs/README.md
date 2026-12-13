@@ -1,15 +1,29 @@
-[![KAOS documentation](images/guide.png)](../README.md)
+[![Kaos documentation](images/guide.png)](../README.md)
 
 [**Get the app**](app.md#install)　·　[**Watch a session**](https://www.kaosharness.com/#how)　·　[**Run the example**](../examples/arena/README.md)　·　[**Command reference**](cli-reference.md)
 
+## Benchmark results
+
+With Sonnet 5.5, Kaos 3.4.1 recovered **5 of 8** regressions in a retest. Claude Code recovered **3 of 8**. Both fixed all four bugs the first time.
+
+| Sonnet 5.5 | Initial fixes | Older branch | Tests kept | Recovered |
+| --- | ---: | ---: | ---: | ---: |
+| Kaos 3.4.1 · retest | 4/4 | 2/4 | 3/4 | **5/8** |
+| Kaos 3.4.0 | 4/4 | 1/4 | 3/4 | **4/8** |
+| Claude Code | 4/4 | 0/4 | 3/4 | **3/8** |
+
+We reintroduced each bug twice, once on an older branch and once with any tests the agent had added. The new prompt asked for a refactor without repeating the rule. We ran each configuration once. We used the first results to improve Kaos, then retested on the same four projects.
+
+[Inspect the invoice example](https://www.kaosharness.com/retention#run=0-invoice-branch) · [Run the benchmark locally](../benchmarks/branch_retention/README.md) · [Compare local Qwen runs](https://www.kaosharness.com/retention#development) · [How Kaos checks an older branch](project-checks.md#when-the-branch-predates-the-test)
+
 ## Start with a project
 
-| [01　Set up KAOS](app.md) | [02　Correct a mistake](project-checks.md) | [03　Verify the result](../examples/arena/README.md) |
+| [01　Set up Kaos](app.md) | [02　Correct a mistake](project-checks.md) | [03　Verify the result](../examples/arena/README.md) |
 | --- | --- | --- |
 | Choose your agent and open a folder. | See a generated test fail on the original code. | Compare five versions of the scoreboard across two models. |
 | [Install and connect →](app.md#install) | [Inspect a check →](project-checks.md#inspect-a-check) | [Replay the checks →](../examples/arena/README.md#replay-the-recording) |
 
-[![The KAOS Learning panel shows the original failure and the passing edit.](../website/assets/digest.png)](project-checks.md)
+[![The Kaos Learning panel shows the original failure and the passing edit.](../website/assets/digest.png)](project-checks.md)
 
 ## Choose what to keep
 

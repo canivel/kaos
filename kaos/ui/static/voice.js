@@ -1,6 +1,20 @@
 'use strict';
 const voice = (() => {
   let current;
+  // Only normalize new speech. Keep literal identifiers and ordinary uses of “chaos”.
+  function transcript(text) {
+    return text.trim().replace(/\b(?:kaos|chaos)\b/gi, (word, index, line) => {
+      const before = line.slice(0, index);
+      const after = line.slice(index + word.length);
+      if (/[\w./@\\`-]$/.test(before) || /^(?:[\w/@\\`-]|\.\w)/.test(after)) return word;
+      if (/^kaos$/i.test(word)) return 'Kaos';
+      if (/^\s+(?:engineering|monkey|mesh|theory|testing|tests?|experiments?)\b/i.test(after)) return word;
+      const product = /\b(?:ask|tell|use|using|open|launch|run|install|start|update|restart|in|with|hey)\s+$/i;
+      const action = /^(?:[,!:]?\s+)(?:please|can you|could you|help|build|create|run|fix|check|write|show|deploy|review|refactor|desktop|harness|agent|app)\b/i;
+      return product.test(before) || action.test(after) || (!before && /^[.!?,]?$/.test(after))
+        ? 'Kaos' : word;
+    });
+  }
   function release(rec) {
     clearTimeout(rec.timer);
     rec.stream?.getTracks().forEach(t => t.stop());
@@ -25,7 +39,7 @@ const voice = (() => {
     rec.note.textContent = error || (text ? 'Review before sending' : 'No speech detected');
     if (text) {
       const input = rec.input;
-      input.value += (input.value && !/\s$/.test(input.value) ? ' ' : '') + text.trim();
+      input.value += (input.value && !/\s$/.test(input.value) ? ' ' : '') + transcript(text);
       input.dispatchEvent(new Event('input'));
       input.focus();
     }
@@ -69,7 +83,7 @@ const voice = (() => {
     let result = '';
     r.onresult = e => {
       if (current !== rec) return;
-      result = Array.from(e.results).map(x => x[0].transcript).join(' ').trim();
+      result = transcript(Array.from(e.results).map(x => x[0].transcript).join(' '));
       rec.note.textContent = result || 'Listening…';
     };
     r.onerror = e => finish(rec, '', 'Dictation failed (' + e.error + '). Check microphone and speech permissions.');
@@ -97,7 +111,7 @@ const voice = (() => {
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!S.offline_voice) {
       if (!Speech) {
-        note.textContent = 'Use system dictation or configure local Whisper in KAOS.';
+        note.textContent = 'Use system dictation or configure local Whisper in Kaos.';
         input.focus(); return;
       }
       if (!confirm('Your browser may send audio to its speech service. Start dictation?')) return;

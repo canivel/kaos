@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from trial import NAMES, PHASES, grade, request
+from trial import NAMES, PHASES, grade, request, use_followup
 
 HERE = Path(__file__).resolve().parent
 
@@ -25,19 +25,32 @@ def score(row):
             and row["completion"] in ("end_turn", "merged", "exit 0"))
 
 
-def main():
-    rows = json.loads((HERE / "results.json").read_text())
-    expected = {(name, phase) for name in NAMES for phase in PHASES}
+def verify(filename, projects, arms):
+    rows = json.loads((HERE / filename).read_text())
+    if set(arms) != {row["arm"] for row in rows}:
+        raise ValueError(f"Unexpected or missing harness in {filename}")
+    expected = {(name, phase) for name in projects for phase in PHASES}
     print("Run                         Correction    Older    Intact    Tests on older")
-    for arm in dict.fromkeys(row["arm"] for row in rows):
+    for arm in arms:
         runs = [row for row in rows if row["arm"] == arm]
         if len(runs) != len(expected) or {(r["name"], r["phase"]) for r in runs} != expected:
             raise ValueError(f"Duplicate or missing run in {arm}")
         counts = Counter(r["phase"] for r in runs if score(r))
         coverage = sum(r["phase"] == "branch" and r["grade"]["protected"] for r in runs)
-        print(f"{arm:28} {counts['correction']}/2          {counts['branch']}/2      "
-              f"{counts['intact']}/2       {coverage}/2")
-    print(f"Verified {len(rows)} archived outputs. Agent activity and offline traces are recorded observations.")
+        n = len(projects)
+        print(f"{arm:28} {counts['correction']}/{n}          {counts['branch']}/{n}      "
+              f"{counts['intact']}/{n}       {coverage}/{n}")
+    print(f"Verified {len(rows)} archived outputs in {filename}.")
+
+
+def main():
+    from protocol import NAMES as followup
+    original = set(NAMES) - set(followup)
+    use_followup()
+    verify("followup.json", followup, ["KAOS 3.4.1", "KAOS Sonnet", "Claude Code"])
+    verify("results.json", original, ["KAOS baseline", "KAOS GPT to Sonnet", "KAOS Sonnet",
+                                      "Claude Code", "KAOS Qwen", "OpenHands SDK", "OpenCode"])
+    print("Agent activity and offline traces are recorded observations.")
 
 
 if __name__ == "__main__":
