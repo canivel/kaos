@@ -38,7 +38,18 @@ class LocalEnv:
         p = await asyncio.create_subprocess_exec(
             *argv, cwd=cwd or self.root, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, env={**os.environ, **(env or {})})
-        out, err = await asyncio.wait_for(p.communicate(), timeout_sec)
+        try:
+            out, err = await asyncio.wait_for(p.communicate(), timeout_sec)
+        except (asyncio.CancelledError, asyncio.TimeoutError):
+            # The test environment owns this subprocess and its pipes. Reap it
+            # while the test's event loop is still available.
+            if p.returncode is None:
+                try:
+                    p.kill()
+                except ProcessLookupError:
+                    pass
+            await p.communicate()
+            raise
         return SimpleNamespace(stdout=out.decode(), stderr=err.decode(),
                                return_code=p.returncode)
 
@@ -123,7 +134,7 @@ async def test_frozen_arm_injects_a_readonly_snapshot_and_learns_nothing(tmp_pat
                                 "Check which package manager exists before installing",
                                 kind="lesson")
     k.close()
-    before = open(lib, "rb").read()
+    before = Path(lib).read_bytes()
     text, ids, sha = frozen_preface(lib, "terminal-bench")
     assert "package manager" in text and len(ids) == 1 and len(sha) == 64
 
@@ -138,7 +149,7 @@ async def test_frozen_arm_injects_a_readonly_snapshot_and_learns_nothing(tmp_pat
     assert "package manager" in sent and "do the task" in sent
     assert out["library_sha256"] == sha and out["applied"] == 1
     # a scored run never writes to the library and proposes nothing
-    assert open(lib, "rb").read() == before
+    assert Path(lib).read_bytes() == before
     assert afs.conn.execute("SELECT COUNT(*) FROM memory_bank").fetchone()[0] == 0
     afs.close()
     with pytest.raises(ValueError):
