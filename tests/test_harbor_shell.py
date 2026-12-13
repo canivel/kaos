@@ -102,3 +102,23 @@ async def test_sampled_accepts_done_only_after_success(tmp_path, monkeypatch, co
                              scratch=str(tmp_path), profile="sampled", time_budget_sec=120)
     assert out["tool_calls"] == expected
     assert out["stop_reason"] == "end_turn"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", [True, False])
+async def test_direct_output_contract(tmp_path, monkeypatch, source):
+    import os
+    if os.name == "nt":
+        pytest.skip("requires python3 on the POSIX path")
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
+    data = tmp_path / "data.txt"
+    data.write_text("input")
+    target = tmp_path / ("new.py" if source else "new.txt")
+    body = "raise RuntimeError('never executed')" if source else "open('new.txt','w').write('ok')"
+    router = ScriptedRouter([reply("```python\n" + body + "\n```")])
+    with Kaos(str(tmp_path / "db")) as db:
+        out = await run_task(db, router, LocalEnv(tmp_path), f"From {data} make {target}.", cwd=str(tmp_path),
+                             scratch=str(tmp_path), profile="direct", time_budget_sec=120)
+    assert out["tool_calls"] == 1 and out["stop_reason"] == "end_turn"
+    assert target.read_text().strip() == (body if source else "ok")
+    assert data.read_text() == "input"

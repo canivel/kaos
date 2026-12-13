@@ -1,0 +1,9 @@
+{
+  "scope": "Final small-model follow-up. Earlier Qwen script generation put a completion marker inside Python and retried a failing program. The other trials were still running at design time.",
+  "tasks": ["log-summary-date-ranges", "cancel-async-tasks", "large-scale-text-editing"],
+  "budgets_seconds": [360, 360, 480],
+  "method": "One KAOS direct run per task with the same Qwen3-8B-4bit revision and local server, repetition_penalty 1.1, max_output_tokens 1536, 3 steps per turn and one format or length recovery. Same 0.4 multiplier, task checksums, memory off, no completion check, no review. No task-specific answers, prompt branches or verifier access.",
+  "change": "When the task names just one new source file in the current directory, KAOS saves the model's fenced source directly and syntax checks Python before writing. Otherwise it executes one Python generator inside the container with source lines in tracebacks. No completion marker required.",
+  "prediction": "Fewer formatting responsibilities may improve completion. Less output space may truncate complex solutions. File creation and syntax alone do not establish correctness.",
+  "decision": "Score full task passes first, then tests and time. Keep all previous attempts. A timeout or generation error is a failure. Replace only infrastructure errors once. Do not make this a desktop default."
+}
