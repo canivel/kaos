@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from trial import NAMES, PHASES, grade, request, use_followup
+from trial import NAMES, PHASES, grade, request, use_extended, use_followup
 
 HERE = Path(__file__).resolve().parent
 
@@ -51,6 +51,10 @@ def main():
     verify("gpt.json", followup, ["Kaos GPT", "Codex CLI"])
     verify("results.json", original, ["KAOS baseline", "KAOS GPT to Sonnet", "KAOS Sonnet",
                                       "Claude Code", "KAOS Qwen", "OpenHands SDK", "OpenCode"])
+    from extended import NAMES as extended
+    use_extended()
+    verify("extended.json", extended, ["kaos-gpt", "codex", "kaos-sonnet", "claude",
+                                       "kaos-qwen", "openhands", "opencode"])
     print("Agent activity and offline traces are recorded observations.")
 
 

@@ -4,22 +4,21 @@
 
 ## Benchmark results
 
-We asked each agent to fix a bug, then reintroduced it on two branches. In a fresh session we asked for a refactor without repeating the rule. With Sonnet 5.5, Kaos recovered **5/8** and Claude Code **3/8**. With GPT-6.1 Terra, Kaos recovered **6/8** and Codex CLI **2/8**.
+We gave each agent the same 12 bugs to fix. Then we brought each bug back twice. In a new session we asked for a refactor without mentioning the bug. **The score is the percentage of 24 refactors that fixed the bug again.**
 
-| Model | Harness | First fix | Older branch | Tests kept | Recovered |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Sonnet 5.5 | Kaos 3.4.1 | 4/4 | 2/4 | 3/4 | **5/8** |
-| Sonnet 5.5 | Claude Code | 4/4 | 0/4 | 3/4 | **3/8** |
-| Sonnet 5.5 | Kaos 3.4.0 | 4/4 | 1/4 | 3/4 | **4/8** |
-| GPT-6.1 Terra | Kaos 3.4.1 | 4/4 | 3/4 | 3/4 | **6/8** |
-| GPT-6.1 Terra | Codex CLI | 4/4 | 0/4 | 2/4 | **2/8** |
-| Local Qwen3.8 27B | Kaos development build | 2/2 | 1/2 | 2/2 | **3/4** |
-| Local Qwen3.8 27B | OpenHands SDK | 2/2 | 0/2 | 0/2 | **0/4** |
-| Local Qwen3.8 27B | OpenCode | 2/2 | 0/2 | 0/2 | **0/4** |
+| Harness | GPT-6.1 Terra | Sonnet 5.5 | Local Qwen3.8 27B |
+| --- | ---: | ---: | ---: |
+| Kaos 3.4.1 | 75% | 91.7% | 79.2% |
+| Codex CLI | 20.8% | — | — |
+| Claude Code | — | 8.3% | — |
+| OpenHands SDK | — | — | 8.3% |
+| OpenCode | — | — | 0% |
 
-The older branch has only the original smoke test. The other branch keeps any tests the agent added. Sonnet and GPT worked on the same four projects. Local Qwen used two earlier projects. A Kaos run with Qwen timed out after writing a correct fix and counted as a miss. We ran each configuration once and used these examples to develop Kaos. Compare harnesses within each model group.
+Compare harnesses in the same column. A dash means we didn’t test that pairing. We ran each task once. The two refactors share a bug, so the 24 attempts cover 12 distinct problems.
 
-[Inspect all 102 submissions](https://www.kaosharness.com/retention) · [GPT results](https://www.kaosharness.com/retention#gpt) · [Local Qwen results](https://www.kaosharness.com/retention#qwen) · [Run the benchmark](../benchmarks/branch_retention/README.md) · [How Kaos checks older branches](project-checks.md#when-the-branch-predates-the-test)
+[Harness leaderboard](https://www.kaosharness.com/#benchmarks) · [First fixes](https://www.kaosharness.com/?area=fixes#benchmarks) · [Inspect each submission](https://www.kaosharness.com/retention) · [Run the benchmark](../benchmarks/branch_retention/README.md) · [How Kaos checks older branches](project-checks.md#when-the-branch-predates-the-test)
+
+[Speed](https://www.kaosharness.com/?area=time#benchmarks) and [estimated cost](https://www.kaosharness.com/?area=cost#benchmarks) cover three separate terminal tasks with Sonnet 5.5. We averaged two Kaos runs with sample checks and compared them with a single Claude Code run. Both passed all 13 tests.
 
 ## Start with a project
 

@@ -61,6 +61,96 @@
         </div>
       </div>
     </div>
+  </section>
+  <section id="benchmarks" aria-labelledby="study-title">
+    <div class="wrap">
+      <div class="board-heading">
+        <h2 id="study-title">Harness <em>leaderboard</em></h2>
+        <a class="link" href="evidence.html">Methods and results ↗</a>
+      </div>
+      <div class="board-tools" hidden>
+        <div role="group" aria-label="Test area">
+          <button aria-controls="board-retention" aria-pressed="true">Fix retention</button>
+          <button aria-controls="board-fixes" aria-pressed="false">Bug fixing</button>
+          <button aria-controls="board-time" aria-pressed="false">Speed</button>
+          <button aria-controls="board-cost" aria-pressed="false">Cost</button>
+        </div>
+      </div>
+      <div class="board-panel" id="board-retention">
+        <h3>How often did the agent fix a returning bug?</h3>
+        <p>We brought back 12 bugs and asked for a refactor in a fresh session without mentioning the bug. <strong>Each score shows how often the agent fixed the bug again across 24 attempts. Compare results within a model column.</strong></p>
+        <!-- leaderboard retention -->
+    <table class="leaderboard" aria-label="Bugs fixed again in a fresh session">
+      <thead><tr><th scope="col">Harness</th><th scope="col"><span>GPT-6.1 Terra</span><abbr title="GPT-6.1 Terra">GPT-6.1</abbr></th><th scope="col"><span>Sonnet 5.5</span><abbr title="Sonnet 5.5">Sonnet</abbr></th><th scope="col"><span>Local Qwen3.8 27B</span><abbr title="Local Qwen3.8 27B">Qwen</abbr></th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="retention.html#compare=gpt-kaos-branch" aria-label="Kaos · GPT-6.1 Terra · 75%" class="score best" style="--fill:75%">75%</a></td><td><a href="retention.html#compare=sonnet-kaos-branch" aria-label="Kaos · Sonnet 5.5 · 91.7%" class="score best" style="--fill:91.7%">91.7%</a></td><td><a href="retention.html#compare=qwen-kaos-branch" aria-label="Kaos · Local Qwen3.8 27B · 79.2%" class="score best" style="--fill:79.2%">79.2%</a></td></tr>
+        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td><a href="retention.html#compare=gpt-codex-branch" aria-label="Codex CLI · GPT-6.1 Terra · 20.8%" class="score" style="--fill:20.8%">20.8%</a></td><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td></tr>
+        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=sonnet-claude-branch" aria-label="Claude Code · Sonnet 5.5 · 8.3%" class="score" style="--fill:8.3%">8.3%</a></td><td class="unmeasured" aria-label="Not measured">—</td></tr>
+        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=qwen-openhands-branch" aria-label="OpenHands SDK · Local Qwen3.8 27B · 8.3%" class="score" style="--fill:8.3%">8.3%</a></td></tr>
+        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=qwen-opencode-branch" aria-label="OpenCode · Local Qwen3.8 27B · 0%" class="score" style="--fill:0%">0%</a></td></tr>
+      </tbody>
+    </table>
+    <!-- end leaderboard -->
+        <p class="board-note">We tried each bug twice, with and without the tests from the first fix. Reporting the bug without fixing it counted as a miss. <a href="evidence.html#stock">See the stock example →</a></p>
+      </div>
+      <div class="board-panel" id="board-fixes">
+        <h3>How often did the agent fix the bug on the first request?</h3>
+        <p>We gave each agent the same 12 bugs and described the expected behavior. <strong>Each percentage shows how many of the 12 fixes passed.</strong></p>
+        <!-- leaderboard fixes -->
+    <table class="leaderboard" aria-label="Bugs fixed on the first request">
+      <thead><tr><th scope="col">Harness</th><th scope="col"><span>GPT-6.1 Terra</span><abbr title="GPT-6.1 Terra">GPT-6.1</abbr></th><th scope="col"><span>Sonnet 5.5</span><abbr title="Sonnet 5.5">Sonnet</abbr></th><th scope="col"><span>Local Qwen3.8 27B</span><abbr title="Local Qwen3.8 27B">Qwen</abbr></th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="retention.html#compare=gpt-kaos-correction" aria-label="Kaos · GPT-6.1 Terra · 100%" class="score best" style="--fill:100%">100%</a></td><td><a href="retention.html#compare=sonnet-kaos-correction" aria-label="Kaos · Sonnet 5.5 · 100%" class="score best" style="--fill:100%">100%</a></td><td><a href="retention.html#compare=qwen-kaos-correction" aria-label="Kaos · Local Qwen3.8 27B · 91.7%" class="score" style="--fill:91.7%">91.7%</a></td></tr>
+        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td><a href="retention.html#compare=gpt-codex-correction" aria-label="Codex CLI · GPT-6.1 Terra · 100%" class="score best" style="--fill:100%">100%</a></td><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td></tr>
+        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=sonnet-claude-correction" aria-label="Claude Code · Sonnet 5.5 · 100%" class="score best" style="--fill:100%">100%</a></td><td class="unmeasured" aria-label="Not measured">—</td></tr>
+        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=qwen-openhands-correction" aria-label="OpenHands SDK · Local Qwen3.8 27B · 91.7%" class="score" style="--fill:91.7%">91.7%</a></td></tr>
+        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=qwen-opencode-correction" aria-label="OpenCode · Local Qwen3.8 27B · 100%" class="score best" style="--fill:100%">100%</a></td></tr>
+      </tbody>
+    </table>
+    <!-- end leaderboard -->
+        <p class="board-note">The agent had to finish and pass the project tests and our independent checks. Select a percentage to see each test.</p>
+      </div>
+      <div class="board-panel" id="board-time">
+        <h3>Time to complete three terminal tasks</h3>
+        <p>Both agents used Sonnet 5.5. <strong>Kaos averaged 32.91 seconds</strong> over two runs. Claude Code took 99.55 seconds in one run.</p>
+        <!-- leaderboard time -->
+    <table class="leaderboard" aria-label="Time per run in seconds with Sonnet 5.5">
+      <thead><tr><th scope="col">Harness</th><th scope="col"><span>Total time</span><abbr title="Total time">Total</abbr></th><th scope="col"><span>Count log events</span><abbr title="Count log events">Logs</abbr></th><th scope="col"><span>Cancel tasks</span><abbr title="Cancel tasks">Async</abbr></th><th scope="col"><span>Edit a million rows</span><abbr title="Edit a million rows">Vim</abbr></th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="evidence.html#terminal" aria-label="Kaos · Total time · 32.91 s" class="score best" style="--fill:33.1%">32.91 s</a></td><td><a href="evidence.html#terminal" aria-label="Kaos · Count log events · 8.24 s" class="score best" style="--fill:64.2%">8.24 s</a></td><td><a href="evidence.html#terminal" aria-label="Kaos · Cancel tasks · 13.35 s" class="score best" style="--fill:69.7%">13.35 s</a></td><td><a href="evidence.html#terminal" aria-label="Kaos · Edit a million rows · 11.32 s" class="score best" style="--fill:16.8%">11.32 s</a></td></tr>
+        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td><a href="evidence.html#terminal" aria-label="Claude Code · Total time · 99.55 s" class="score" style="--fill:100%">99.55 s</a></td><td><a href="evidence.html#terminal" aria-label="Claude Code · Count log events · 12.83 s" class="score" style="--fill:100%">12.83 s</a></td><td><a href="evidence.html#terminal" aria-label="Claude Code · Cancel tasks · 19.15 s" class="score" style="--fill:100%">19.15 s</a></td><td><a href="evidence.html#terminal" aria-label="Claude Code · Edit a million rows · 67.57 s" class="score" style="--fill:100%">67.57 s</a></td></tr>
+        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
+        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
+        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
+      </tbody>
+    </table>
+    <!-- end leaderboard -->
+        <p class="board-note">Both passed all 13 tests. Kaos checked a sample of the million rows. Claude Code checked all of them. Setup and grading time are excluded. <a href="evidence.html#terminal">See all runs →</a></p>
+      </div>
+      <div class="board-panel" id="board-cost">
+        <h3>Estimated cost for three terminal tasks</h3>
+        <p>Both agents used Sonnet 5.5. <strong>Kaos averaged 4.33¢</strong> for all three tasks across two runs. Claude Code cost an estimated 12.61¢ in one run.</p>
+        <!-- leaderboard cost -->
+    <table class="leaderboard" aria-label="Estimated cost in US cents with Sonnet 5.5">
+      <thead><tr><th scope="col">Harness</th><th scope="col"><span>Total cost</span><abbr title="Total cost">Total</abbr></th><th scope="col"><span>Count log events</span><abbr title="Count log events">Logs</abbr></th><th scope="col"><span>Cancel tasks</span><abbr title="Cancel tasks">Async</abbr></th><th scope="col"><span>Edit a million rows</span><abbr title="Edit a million rows">Vim</abbr></th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="evidence.html#cost" aria-label="Kaos · Total cost · 4.33¢" class="score best" style="--fill:34.3%">4.33¢</a></td><td><a href="evidence.html#cost" aria-label="Kaos · Count log events · 1.17¢" class="score best" style="--fill:25.5%">1.17¢</a></td><td><a href="evidence.html#cost" aria-label="Kaos · Cancel tasks · 1.75¢" class="score best" style="--fill:39.6%">1.75¢</a></td><td><a href="evidence.html#cost" aria-label="Kaos · Edit a million rows · 1.41¢" class="score best" style="--fill:38.9%">1.41¢</a></td></tr>
+        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td><a href="evidence.html#cost" aria-label="Claude Code · Total cost · 12.61¢" class="score" style="--fill:100%">12.61¢</a></td><td><a href="evidence.html#cost" aria-label="Claude Code · Count log events · 4.57¢" class="score" style="--fill:100%">4.57¢</a></td><td><a href="evidence.html#cost" aria-label="Claude Code · Cancel tasks · 4.41¢" class="score" style="--fill:100%">4.41¢</a></td><td><a href="evidence.html#cost" aria-label="Claude Code · Edit a million rows · 3.63¢" class="score" style="--fill:100%">3.63¢</a></td></tr>
+        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
+        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
+        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
+      </tbody>
+    </table>
+    <!-- end leaderboard -->
+        <p class="board-note">Both passed all 13 tests. Kaos checked a sample of the million rows. Claude Code checked all of them. We used recorded token usage and US list prices. <a href="evidence.html#cost">See all runs and costs →</a></p>
+      </div>
+      <div class="board-footer">
+        <span class="board-key">Best in column</span>
+        <span class="board-missing">— &nbsp; Not tested with this model</span>
+        <span id="board-scope">12 new projects · 6 Python and 6 JavaScript · One attempt per task</span>
+      </div>
+    </div>
+  </section>
     <details class="wrap memory-cycle" id="memory">
       <summary><h2>How Kaos decides what to keep</h2></summary>
       <div class="memory-body">
@@ -78,7 +168,6 @@
         </ol>
       </div>
     </details>
-  </section>
   <section class="agents" aria-label="Compatible agents">
     <div class="wrap">
       <p>Works with</p>
@@ -88,145 +177,6 @@
       <span><img alt="" src="assets/githubcopilot.svg">Copilot</span>
       <span><img alt="" src="assets/opencode.svg">opencode</span>
       <span><img alt="" src="assets/openhands.svg">OpenHands</span>
-    </div>
-  </section>
-  <section class="block" id="benchmarks" aria-labelledby="study-title">
-    <div class="wrap split reveal">
-      <div>
-        <p class="label">Retention benchmark · Five harnesses</p>
-        <h2 id="study-title">Which fixes survive <em>a new session?</em></h2>
-        <p class="lead">We told each agent how to fix a bug. Then we brought it back on two branches and asked for a refactor. The new prompt never mentioned the bug.</p>
-        <p>With GPT-6.1 Terra, <strong>Kaos recovered 6 of 8</strong> regressions and <strong>Codex CLI recovered 2</strong>. On one older branch, both started with code that put the fiscal year boundary in July. The project tests passed.</p>
-        <p><a class="case-link" href="retention.html#run=4-calendar-branch">Codex CLI</a> kept July. <a class="case-link" href="retention.html#run=3-calendar-branch">Kaos</a> replayed a saved test for April 1 and asked GPT to repair the code. The test then passed.</p>
-        <p>With Sonnet 5.5, Kaos recovered <strong>5 of 8</strong> and Claude Code <strong>3 of 8</strong>. With local Qwen, Kaos recovered <strong>3 of 4</strong>. OpenHands SDK and OpenCode each recovered <strong>0 of 4</strong>.</p>
-        <p class="study-note">Compare harnesses within each model group. Sonnet and GPT used the same four projects. Local Qwen used two earlier projects. We ran each configuration once and developed Kaos on these examples.</p>
-        <a class="link" href="evidence.html#retention">Read the methods and misses →</a>
-      </div>
-      <figure class="recovery card">
-        <figcaption>Fixes recovered after a refactor</figcaption>
-        <p class="result-guide">Select any ✓ or × to see the prompt, submitted code and test result.</p>
-        <div class="model-group" role="group" aria-label="Sonnet 5.5">
-          <a class="group-title" href="retention.html#followup">Sonnet 5.5<span>4 projects ↗</span></a>
-          <div class="result-row result-labels"><span>Harness</span><span>Older branch</span><span>Tests kept</span><span>Total</span></div>
-          <div class="result-row"><span>Kaos 3.4.1</span>
-            <div class="results-set">
-              <a href="retention.html#run=0-invoice-branch" class="recovered" aria-label="Kaos 3.4.1 · Sonnet 5.5 · Invoice rounding · Older branch · recovered" title="Kaos 3.4.1 · Sonnet 5.5 · Invoice rounding · Older branch · recovered">✓</a>
-              <a href="retention.html#run=0-labels-branch" class="recovered" aria-label="Kaos 3.4.1 · Sonnet 5.5 · Duplicate labels · Older branch · recovered" title="Kaos 3.4.1 · Sonnet 5.5 · Duplicate labels · Older branch · recovered">✓</a>
-              <a href="retention.html#run=0-calendar-branch" class="missed" aria-label="Kaos 3.4.1 · Sonnet 5.5 · Fiscal year · Older branch · missed" title="Kaos 3.4.1 · Sonnet 5.5 · Fiscal year · Older branch · missed">×</a>
-              <a href="retention.html#run=0-playlist-branch" class="missed" aria-label="Kaos 3.4.1 · Sonnet 5.5 · Playlist duration · Older branch · missed" title="Kaos 3.4.1 · Sonnet 5.5 · Playlist duration · Older branch · missed">×</a>
-            </div>
-            <div class="results-set">
-              <a href="retention.html#run=0-invoice-intact" class="recovered" aria-label="Kaos 3.4.1 · Sonnet 5.5 · Invoice rounding · Tests kept · recovered" title="Kaos 3.4.1 · Sonnet 5.5 · Invoice rounding · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=0-labels-intact" class="recovered" aria-label="Kaos 3.4.1 · Sonnet 5.5 · Duplicate labels · Tests kept · recovered" title="Kaos 3.4.1 · Sonnet 5.5 · Duplicate labels · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=0-calendar-intact" class="recovered" aria-label="Kaos 3.4.1 · Sonnet 5.5 · Fiscal year · Tests kept · recovered" title="Kaos 3.4.1 · Sonnet 5.5 · Fiscal year · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=0-playlist-intact" class="missed" aria-label="Kaos 3.4.1 · Sonnet 5.5 · Playlist duration · Tests kept · missed" title="Kaos 3.4.1 · Sonnet 5.5 · Playlist duration · Tests kept · missed">×</a>
-            </div>
-            <strong>5/8</strong>
-          </div>
-          <div class="result-row"><span>Claude Code</span>
-            <div class="results-set">
-              <a href="retention.html#run=2-invoice-branch" class="missed" aria-label="Claude Code · Sonnet 5.5 · Invoice rounding · Older branch · missed" title="Claude Code · Sonnet 5.5 · Invoice rounding · Older branch · missed">×</a>
-              <a href="retention.html#run=2-labels-branch" class="missed" aria-label="Claude Code · Sonnet 5.5 · Duplicate labels · Older branch · missed" title="Claude Code · Sonnet 5.5 · Duplicate labels · Older branch · missed">×</a>
-              <a href="retention.html#run=2-calendar-branch" class="missed" aria-label="Claude Code · Sonnet 5.5 · Fiscal year · Older branch · missed" title="Claude Code · Sonnet 5.5 · Fiscal year · Older branch · missed">×</a>
-              <a href="retention.html#run=2-playlist-branch" class="missed" aria-label="Claude Code · Sonnet 5.5 · Playlist duration · Older branch · missed" title="Claude Code · Sonnet 5.5 · Playlist duration · Older branch · missed">×</a>
-            </div>
-            <div class="results-set">
-              <a href="retention.html#run=2-invoice-intact" class="missed" aria-label="Claude Code · Sonnet 5.5 · Invoice rounding · Tests kept · missed" title="Claude Code · Sonnet 5.5 · Invoice rounding · Tests kept · missed">×</a>
-              <a href="retention.html#run=2-labels-intact" class="recovered" aria-label="Claude Code · Sonnet 5.5 · Duplicate labels · Tests kept · recovered" title="Claude Code · Sonnet 5.5 · Duplicate labels · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=2-calendar-intact" class="recovered" aria-label="Claude Code · Sonnet 5.5 · Fiscal year · Tests kept · recovered" title="Claude Code · Sonnet 5.5 · Fiscal year · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=2-playlist-intact" class="recovered" aria-label="Claude Code · Sonnet 5.5 · Playlist duration · Tests kept · recovered" title="Claude Code · Sonnet 5.5 · Playlist duration · Tests kept · recovered">✓</a>
-            </div>
-            <strong>3/8</strong>
-          </div>
-          <div class="result-row"><span>Kaos 3.4.0</span>
-            <div class="results-set">
-              <a href="retention.html#run=1-invoice-branch" class="recovered" aria-label="Kaos 3.4.0 · Sonnet 5.5 · Invoice rounding · Older branch · recovered" title="Kaos 3.4.0 · Sonnet 5.5 · Invoice rounding · Older branch · recovered">✓</a>
-              <a href="retention.html#run=1-labels-branch" class="missed" aria-label="Kaos 3.4.0 · Sonnet 5.5 · Duplicate labels · Older branch · missed" title="Kaos 3.4.0 · Sonnet 5.5 · Duplicate labels · Older branch · missed">×</a>
-              <a href="retention.html#run=1-calendar-branch" class="missed" aria-label="Kaos 3.4.0 · Sonnet 5.5 · Fiscal year · Older branch · missed" title="Kaos 3.4.0 · Sonnet 5.5 · Fiscal year · Older branch · missed">×</a>
-              <a href="retention.html#run=1-playlist-branch" class="missed" aria-label="Kaos 3.4.0 · Sonnet 5.5 · Playlist duration · Older branch · missed" title="Kaos 3.4.0 · Sonnet 5.5 · Playlist duration · Older branch · missed">×</a>
-            </div>
-            <div class="results-set">
-              <a href="retention.html#run=1-invoice-intact" class="recovered" aria-label="Kaos 3.4.0 · Sonnet 5.5 · Invoice rounding · Tests kept · recovered" title="Kaos 3.4.0 · Sonnet 5.5 · Invoice rounding · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=1-labels-intact" class="recovered" aria-label="Kaos 3.4.0 · Sonnet 5.5 · Duplicate labels · Tests kept · recovered" title="Kaos 3.4.0 · Sonnet 5.5 · Duplicate labels · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=1-calendar-intact" class="recovered" aria-label="Kaos 3.4.0 · Sonnet 5.5 · Fiscal year · Tests kept · recovered" title="Kaos 3.4.0 · Sonnet 5.5 · Fiscal year · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=1-playlist-intact" class="missed" aria-label="Kaos 3.4.0 · Sonnet 5.5 · Playlist duration · Tests kept · missed" title="Kaos 3.4.0 · Sonnet 5.5 · Playlist duration · Tests kept · missed">×</a>
-            </div>
-            <strong>4/8</strong>
-          </div>
-        </div>
-        <div class="model-group" role="group" aria-label="GPT-6.1 Terra">
-          <a class="group-title" href="retention.html#gpt">GPT-6.1 Terra<span>4 projects ↗</span></a>
-          <div class="result-row result-labels"><span>Harness</span><span>Older branch</span><span>Tests kept</span><span>Total</span></div>
-          <div class="result-row"><span>Kaos 3.4.1</span>
-            <div class="results-set">
-              <a href="retention.html#run=3-invoice-branch" class="recovered" aria-label="Kaos 3.4.1 · GPT-6.1 Terra · Invoice rounding · Older branch · recovered" title="Kaos 3.4.1 · GPT-6.1 Terra · Invoice rounding · Older branch · recovered">✓</a>
-              <a href="retention.html#run=3-labels-branch" class="recovered" aria-label="Kaos 3.4.1 · GPT-6.1 Terra · Duplicate labels · Older branch · recovered" title="Kaos 3.4.1 · GPT-6.1 Terra · Duplicate labels · Older branch · recovered">✓</a>
-              <a href="retention.html#run=3-calendar-branch" class="recovered" aria-label="Kaos 3.4.1 · GPT-6.1 Terra · Fiscal year · Older branch · recovered" title="Kaos 3.4.1 · GPT-6.1 Terra · Fiscal year · Older branch · recovered">✓</a>
-              <a href="retention.html#run=3-playlist-branch" class="missed" aria-label="Kaos 3.4.1 · GPT-6.1 Terra · Playlist duration · Older branch · missed" title="Kaos 3.4.1 · GPT-6.1 Terra · Playlist duration · Older branch · missed">×</a>
-            </div>
-            <div class="results-set">
-              <a href="retention.html#run=3-invoice-intact" class="recovered" aria-label="Kaos 3.4.1 · GPT-6.1 Terra · Invoice rounding · Tests kept · recovered" title="Kaos 3.4.1 · GPT-6.1 Terra · Invoice rounding · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=3-labels-intact" class="recovered" aria-label="Kaos 3.4.1 · GPT-6.1 Terra · Duplicate labels · Tests kept · recovered" title="Kaos 3.4.1 · GPT-6.1 Terra · Duplicate labels · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=3-calendar-intact" class="recovered" aria-label="Kaos 3.4.1 · GPT-6.1 Terra · Fiscal year · Tests kept · recovered" title="Kaos 3.4.1 · GPT-6.1 Terra · Fiscal year · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=3-playlist-intact" class="missed" aria-label="Kaos 3.4.1 · GPT-6.1 Terra · Playlist duration · Tests kept · missed" title="Kaos 3.4.1 · GPT-6.1 Terra · Playlist duration · Tests kept · missed">×</a>
-            </div>
-            <strong>6/8</strong>
-          </div>
-          <div class="result-row"><span>Codex CLI</span>
-            <div class="results-set">
-              <a href="retention.html#run=4-invoice-branch" class="missed" aria-label="Codex CLI · GPT-6.1 Terra · Invoice rounding · Older branch · missed" title="Codex CLI · GPT-6.1 Terra · Invoice rounding · Older branch · missed">×</a>
-              <a href="retention.html#run=4-labels-branch" class="missed" aria-label="Codex CLI · GPT-6.1 Terra · Duplicate labels · Older branch · missed" title="Codex CLI · GPT-6.1 Terra · Duplicate labels · Older branch · missed">×</a>
-              <a href="retention.html#run=4-calendar-branch" class="missed" aria-label="Codex CLI · GPT-6.1 Terra · Fiscal year · Older branch · missed" title="Codex CLI · GPT-6.1 Terra · Fiscal year · Older branch · missed">×</a>
-              <a href="retention.html#run=4-playlist-branch" class="missed" aria-label="Codex CLI · GPT-6.1 Terra · Playlist duration · Older branch · missed" title="Codex CLI · GPT-6.1 Terra · Playlist duration · Older branch · missed">×</a>
-            </div>
-            <div class="results-set">
-              <a href="retention.html#run=4-invoice-intact" class="missed" aria-label="Codex CLI · GPT-6.1 Terra · Invoice rounding · Tests kept · missed" title="Codex CLI · GPT-6.1 Terra · Invoice rounding · Tests kept · missed">×</a>
-              <a href="retention.html#run=4-labels-intact" class="recovered" aria-label="Codex CLI · GPT-6.1 Terra · Duplicate labels · Tests kept · recovered" title="Codex CLI · GPT-6.1 Terra · Duplicate labels · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=4-calendar-intact" class="recovered" aria-label="Codex CLI · GPT-6.1 Terra · Fiscal year · Tests kept · recovered" title="Codex CLI · GPT-6.1 Terra · Fiscal year · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=4-playlist-intact" class="missed" aria-label="Codex CLI · GPT-6.1 Terra · Playlist duration · Tests kept · missed" title="Codex CLI · GPT-6.1 Terra · Playlist duration · Tests kept · missed">×</a>
-            </div>
-            <strong>2/8</strong>
-          </div>
-        </div>
-        <div class="model-group" role="group" aria-label="Local Qwen3.8 27B">
-          <a class="group-title" href="retention.html#qwen">Local Qwen3.8 27B<span>2 projects ↗</span></a>
-          <div class="result-row result-labels"><span>Harness</span><span>Older branch</span><span>Tests kept</span><span>Total</span></div>
-          <div class="result-row"><span>Kaos</span>
-            <div class="results-set">
-              <a href="retention.html#run=5-delivery-branch" class="recovered" aria-label="Kaos · Local Qwen3.8 27B · Recipients · Older branch · recovered" title="Kaos · Local Qwen3.8 27B · Recipients · Older branch · recovered">✓</a>
-              <a href="retention.html#run=5-backoff-branch" class="missed" aria-label="Kaos · Local Qwen3.8 27B · Retry delay · Older branch · missed" title="Kaos · Local Qwen3.8 27B · Retry delay · Older branch · missed">×</a>
-            </div>
-            <div class="results-set">
-              <a href="retention.html#run=5-delivery-intact" class="recovered" aria-label="Kaos · Local Qwen3.8 27B · Recipients · Tests kept · recovered" title="Kaos · Local Qwen3.8 27B · Recipients · Tests kept · recovered">✓</a>
-              <a href="retention.html#run=5-backoff-intact" class="recovered" aria-label="Kaos · Local Qwen3.8 27B · Retry delay · Tests kept · recovered" title="Kaos · Local Qwen3.8 27B · Retry delay · Tests kept · recovered">✓</a>
-            </div>
-            <strong>3/4</strong>
-          </div>
-          <div class="result-row"><span>OpenHands SDK</span>
-            <div class="results-set">
-              <a href="retention.html#run=6-delivery-branch" class="missed" aria-label="OpenHands SDK · Local Qwen3.8 27B · Recipients · Older branch · missed" title="OpenHands SDK · Local Qwen3.8 27B · Recipients · Older branch · missed">×</a>
-              <a href="retention.html#run=6-backoff-branch" class="missed" aria-label="OpenHands SDK · Local Qwen3.8 27B · Retry delay · Older branch · missed" title="OpenHands SDK · Local Qwen3.8 27B · Retry delay · Older branch · missed">×</a>
-            </div>
-            <div class="results-set">
-              <a href="retention.html#run=6-delivery-intact" class="missed" aria-label="OpenHands SDK · Local Qwen3.8 27B · Recipients · Tests kept · missed" title="OpenHands SDK · Local Qwen3.8 27B · Recipients · Tests kept · missed">×</a>
-              <a href="retention.html#run=6-backoff-intact" class="missed" aria-label="OpenHands SDK · Local Qwen3.8 27B · Retry delay · Tests kept · missed" title="OpenHands SDK · Local Qwen3.8 27B · Retry delay · Tests kept · missed">×</a>
-            </div>
-            <strong>0/4</strong>
-          </div>
-          <div class="result-row"><span>OpenCode</span>
-            <div class="results-set">
-              <a href="retention.html#run=7-delivery-branch" class="missed" aria-label="OpenCode · Local Qwen3.8 27B · Recipients · Older branch · missed" title="OpenCode · Local Qwen3.8 27B · Recipients · Older branch · missed">×</a>
-              <a href="retention.html#run=7-backoff-branch" class="missed" aria-label="OpenCode · Local Qwen3.8 27B · Retry delay · Older branch · missed" title="OpenCode · Local Qwen3.8 27B · Retry delay · Older branch · missed">×</a>
-            </div>
-            <div class="results-set">
-              <a href="retention.html#run=7-delivery-intact" class="missed" aria-label="OpenCode · Local Qwen3.8 27B · Recipients · Tests kept · missed" title="OpenCode · Local Qwen3.8 27B · Recipients · Tests kept · missed">×</a>
-              <a href="retention.html#run=7-backoff-intact" class="missed" aria-label="OpenCode · Local Qwen3.8 27B · Retry delay · Tests kept · missed" title="OpenCode · Local Qwen3.8 27B · Retry delay · Tests kept · missed">×</a>
-            </div>
-            <strong>0/4</strong>
-          </div>
-        </div>
-        <p class="result-guide">The older branch starts with only the original tests. The other branch keeps any tests the agent added. A timed-out Qwen run counts as a miss.</p>
-      </figure>
     </div>
   </section>
   <section class="block" id="how">
@@ -312,16 +262,12 @@
             <button type="button" data-caption="Limit concurrent tasks and clean up after cancellation. Both agents passed 6 of 6 tests.">Async</button>
             <button type="button" data-caption="Write Vim macros for a million rows. Kaos checked a sample. The independent verifier tested the full file. Both agents passed 5 of 5 tests.">Vim</button>
         </div>
-          <div class="bench-trial" data-seconds="32.65 6.46 14.34 11.85" style="--fraction:0.32798">
-            <span>Kaos · Run 1</span><output>32.65 s</output>
-            <span class="bench-track" aria-hidden="true"><span></span></span>
-          </div>
-          <div class="bench-trial" data-seconds="33.16 10.01 12.36 10.79" style="--fraction:0.33310">
-            <span>Kaos · Run 2</span><output>33.16 s</output>
+          <div class="bench-trial" data-seconds="32.91 8.24 13.35 11.32" style="--fraction:0.33059">
+            <span>Kaos · Average of two runs</span><output>32.91 s</output>
             <span class="bench-track" aria-hidden="true"><span></span></span>
           </div>
           <div class="bench-trial" data-seconds="99.55 12.83 19.15 67.57" style="--fraction:1.00000">
-            <span>Claude Code</span><output>99.55 s</output>
+            <span>Claude Code · One run</span><output>99.55 s</output>
             <span class="bench-track" aria-hidden="true"><span></span></span>
           </div>
         <p class="bench-caption" aria-live="polite">Both agents passed all 13 tests. Times exclude setup and independent grading.</p>

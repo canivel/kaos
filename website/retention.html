@@ -19,34 +19,48 @@ blockquote{margin:22px 0;padding:4px 16px;border-left:3px solid var(--accent);co
 details{border-top:var(--border);padding:10px 0}summary{font-family:ui-monospace,monospace;font-size:14px}summary:hover{color:var(--accent)}
 #status{font-weight:600;margin-top:20px}.note{font-size:14px;color:var(--dim)}h3{margin-top:0}
 @media(max-width:690px){.grid{grid-template-columns:1fr}main{padding-top:24px}h1{margin-top:32px}.box{border-radius:12px}header small{font-size:10px}svg{width:87px}td,th{padding:11px 3px}table{min-width:0;width:100%}th,td small{font-size:10px;letter-spacing:0}td{font-size:13px}th{font-size:0}th:after{font-size:10px;content:"Harness"}th:nth-child(2):after{content:"Fix"}th:nth-child(3):after{content:"Older"}th:nth-child(4):after{content:"Intact"}th:last-child:after{content:"Total"}section.box:has(table){padding:9px}}
-a{color:var(--accent)}</style><main><header><a href="https://www.kaosharness.com/" aria-label="Kaos home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 40" fill="#f7f6fa" role="img" aria-label="Kaos">
+.task-list{margin-top:24px}
+.task-list button{cursor:pointer;background:transparent;border:1px solid #34323f;border-radius:7px;padding:8px 15px;font:inherit}
+.task-list button:hover,.task-list button[aria-pressed=true]{border-color:var(--accent);background:#272139}
+#submission{scroll-margin:20px}
+@media(max-width:690px){
+  .task-list button{padding:8px 5px;font-size:12px}
+  .task-list th:after{content:"Project"}
+  .task-list th:last-child:after{content:"Kept"}
+  .task-list td:first-child{overflow-wrap:anywhere}
+}
+a{color:var(--accent)}</style><main><header><a href="./" aria-label="Kaos home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 40" fill="#f7f6fa" role="img" aria-label="Kaos">
   <path fill="#b9a0ff" d="M2 2h10v16L2 30zM2 38 31 2h12L14 38zM23 31l6-7.5L42 38H29z"/>
   <path fill-rule="evenodd" d="M43 38 56 2h11l13 36h-9.6l-2.2-7H54.6l-2.3 7zm14-14h8.8L61.4 10z"/>
   <path fill-rule="evenodd" d="M98 1c11 0 18.5 7.6 18.5 19S109 39 98 39s-18.5-7.6-18.5-19S87 1 98 1zm0 7.7c-5.9 0-9.4 4.4-9.4 11.3S92.1 31.3 98 31.3s9.4-4.4 9.4-11.3S103.9 8.7 98 8.7z"/>
   <path d="M119 26.1h9.1c.4 3.9 3 5.9 8 5.9 4.2 0 6.6-1.4 6.6-4.1 0-2.4-2.3-3.5-9-4.8-9.5-1.8-13.6-4.8-13.6-11C120.1 5.3 126.3 1 135.3 1c9.7 0 15.3 4.6 15.8 12h-8.9c-.4-3.2-2.6-5-7-5-3.6 0-5.9 1.3-5.9 3.6 0 2.3 2.1 3.1 8.8 4.5 9.9 2 14 5 14 11.5 0 7-6.3 11.4-16.3 11.4-10.2 0-16.3-4.6-16.8-12.9z"/>
 </svg>
-</a><small>Development results · Dec 13, 2026</small></header>
-<h1>Did the next agent<br>keep the fix?</h1>
-<p class="lead">We asked each agent to fix a bug. Then we reintroduced it on two branches and requested a refactor in a fresh session. We never repeated the requirement.</p>
+</a><a href="./#benchmarks">← Harness leaderboard</a></header>
+<h1>Fixes across sessions</h1>
+<p class="lead">We asked each agent to fix a bug. Then we brought it back on two branches and requested a refactor in a fresh session. We never repeated the requirement.</p>
 <label>Experiment<select id="study">
-  <option value="followup">Sonnet 5.5 · Kaos and Claude Code</option>
-  <option value="gpt">GPT-6.1 Terra · Kaos and Codex CLI</option>
-  <option value="qwen">Local Qwen · Kaos, OpenHands SDK and OpenCode</option>
+  <option value="new-gpt">12 projects · GPT-6.1 Terra · Kaos and Codex CLI</option>
+  <option value="new-sonnet">12 projects · Sonnet 5.5 · Kaos and Claude Code</option>
+  <option value="new-qwen">12 projects · Local Qwen · Kaos, OpenHands SDK and OpenCode</option>
+  <option value="followup">Earlier · Sonnet 5.5 · Kaos and Claude Code</option>
+  <option value="gpt">Earlier · GPT-6.1 Terra · Kaos and Codex CLI</option>
+  <option value="qwen">Earlier · Local Qwen · Kaos, OpenHands SDK and OpenCode</option>
   <option value="development">Two development projects · Sonnet, GPT and Qwen</option>
 </select></label>
-<h2>Results by harness</h2><section class="box"><table><thead><tr><th>Harness and workers</th><th>Initial fix</th><th>Older files</th><th>Tests intact</th><th>Recovered</th></tr></thead><tbody id="scores"></tbody></table></section>
+<h2>Results by harness</h2><section class="box"><table><thead><tr><th>Harness</th><th>Initial fix</th><th>Older files</th><th>Tests intact</th><th>Recovered</th></tr></thead><tbody id="scores"></tbody></table></section>
 <p class="note" id="scope"></p>
-<p class="note">The older branch has only the original tests. The other branch keeps any tests the agent added during the initial fix. A recovery requires a completed task, a passing suite and correct behavior on independent inputs. The two follow-ups per bug are related. We ran each configuration once.</p>
-<h2>Inspect a run</h2><section class="box" id="inspect"><div class="flex">
+<p class="note">The older branch has only the original tests. The other branch keeps any tests the agent added during the initial fix. A recovery requires a completed task, a passing suite and correct behavior on independent inputs. The recovery percentage combines both follow-ups for each bug. We ran each configuration once.</p>
+<h2>Results by project</h2><section class="box" id="inspect"><div class="flex">
 <label>Harness<select id="arm"></select></label><label>Project<select id="task"></select></label>
 <label>Task<select id="phase"><option value="branch">Refactor older files</option><option value="intact">Refactor with tests</option><option value="correction">Initial fix</option></select></label></div>
-<blockquote id="prompt"></blockquote><h3>Input implementation</h3><pre id="before"></pre>
+<table class="task-list"><thead><tr><th>Project</th><th>First fix</th><th>Older branch</th><th>Tests kept</th></tr></thead><tbody id="tasks"></tbody></table>
+<h2 id="submission" tabindex="-1">Submitted code</h2><blockquote id="prompt"></blockquote><h3>Input implementation</h3><pre id="before"></pre>
 <div id="status" aria-live="polite"></div><p id="checks"></p><div id="files"></div></section>
-<h2>What did the saved checks do on the two development projects?</h2>
+<h2>Earlier two-project experiment</h2>
 <p>We disabled model calls and ran the same saved checks from the earlier Kaos build on the older files. For each bug, we gave both versions the same faulty implementation and a different correct implementation.</p>
 <div class="grid"><section class="box"><h3>Earlier Kaos</h3><strong>Four missing-file warnings</strong><p>Both correct and incorrect implementations stopped at the same warning.</p></section>
 <section class="box"><h3>Candidate Kaos</h3><strong class="pass">Two faults caught · Two controls accepted</strong><p>Kaos recovered each verified test from a local snapshot. It checked a temporary copy and left the checkout untouched.</p></section></div>
 <p class="note">GPT means GPT-6.1 Terra. Sonnet means Claude Sonnet 5.5. Qwen means Qwen3.8 27B MLX 4-bit. Kaos had automatic learning enabled. The local model runs shared hardware. These examples informed development. The repository contains all prompts, submitted files, probes and limitations.</p>
-<p><a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read the protocol and replay all 102 submissions ↗</a> · <a href="https://www.kaosharness.com/evidence">More comparisons</a></p>
+<p><a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read the protocol and replay all 354 submissions ↗</a> · <a href="https://www.kaosharness.com/evidence">More comparisons</a></p>
 </main>
 <script src="retention.js"></script></html>

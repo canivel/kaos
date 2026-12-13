@@ -335,3 +335,34 @@ for (const chart of document.querySelectorAll('.bench-chart')) {
   choices.hidden = false;
   selectTrial(0);
 }
+
+// Keep every harness visible. The URL selects a metric, never a competitor.
+const board = document.querySelector('#benchmarks');
+if (board) {
+  const toolbar = board.querySelector('.board-tools');
+  const buttons = [...toolbar.querySelectorAll('button')];
+  const scope = board.querySelector('#board-scope');
+  const baseScope = scope.textContent;
+  function selectArea(button, share = true) {
+    const area = document.getElementById(button.getAttribute('aria-controls'));
+    const terminal = ['board-time', 'board-cost'].includes(area.id);
+    buttons.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+    board.querySelectorAll('.board-panel').forEach(p => { p.hidden = p !== area; });
+    board.querySelector('.board-missing').hidden = terminal;
+    scope.textContent = terminal
+      ? 'Three Terminal-Bench 2 tasks. Kaos 3.3.0 used sample checks with memory off.'
+      : baseScope;
+    if (share) {
+      const url = new URL(location.href);
+      url.searchParams.set('area', area.id.slice('board-'.length));
+      url.searchParams.delete('model');
+      url.hash = 'benchmarks';
+      history.replaceState(history.state, '', url);
+    }
+  }
+  buttons.forEach(button => button.addEventListener('click', () => selectArea(button)));
+  const query = new URLSearchParams(location.search);
+  const requested = buttons.find(b => b.getAttribute('aria-controls') === 'board-' + query.get('area'));
+  selectArea(requested || buttons[0], false);
+  toolbar.hidden = false;
+}

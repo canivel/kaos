@@ -1,4 +1,4 @@
-# KAOS website
+# Kaos website
 
 [www.kaosharness.com](https://www.kaosharness.com/) runs on the
 `kaos-harness` Vercel project. The root domain redirects to www. This is a
@@ -25,12 +25,24 @@ From the linked `website/` folder, use `npx vercel` for a preview or
   reduced motion, the static fallback (`assets/weave.jpg`) and mobile scrolling.
 - `site.js` handles navigation, the recording chapters, the interactive gateway replay and
   copying install commands.
-- The retention chart under the hero links to each submitted refactor in
-  `retention.html`. Keep the five JSON files under `assets/retention-*` in
-  sync with [the archive](../benchmarks/branch_retention/README.md). Run
-  `node --test website/tests/*.cjs` from the project root to verify the chart.
+- The [leaderboard](https://www.kaosharness.com/#benchmarks) follows the hero.
+  It shows [fix retention](https://www.kaosharness.com/?area=retention#benchmarks),
+  [bug fixing](https://www.kaosharness.com/?area=fixes#benchmarks),
+  [speed](https://www.kaosharness.com/?area=time#benchmarks) and
+  [estimated cost](https://www.kaosharness.com/?area=cost#benchmarks).
+  Each harness has one row. The first two views group percentages by model.
+  A dash means the pairing was not tested. Select a percentage to inspect each task.
+  For speed and cost, average the two Kaos runs with sample checks and compare them
+  with the single Claude Code run. Show the two earlier Kaos shell runs separately
+  on the evidence page. Use full precision before rounding times and US cents.
+- After updating the [archive](../benchmarks/branch_retention/README.md) or the timing data,
+  run `node scripts/leaderboard.cjs` from the repository root. Commit the resulting
+  static tables in `website/index.html`. Keep the JSON files under
+  `assets/retention-*` in sync with the archive. The twelve-project data comes from
+  `extended.json` and `extended.py` (export `CASES` to `retention-projects.json`).
+  Keep the original run IDs in `retention.js` so older links still work. Run `node --test website/tests/*.cjs`.
 - The timing chart in `index.html` uses the [verified trial data](../benchmarks/terminal_bench/dev/speed-2026-12-12.results.json).
-  Each `data-seconds` list gives total, logs, async and Vim times in that order.
+  Each `data-seconds` list gives total, logs, async and Vim times in that order. The Kaos row averages the two sample runs.
   Keep the static totals, bar widths, captions, evidence tables and root README
   consistent. Test every task button with reduced motion enabled.
 - Keep the limits of each comparison alongside its results. Use registered
@@ -46,4 +58,4 @@ The [Arena recording](../examples/arena/README.md) follows two corrections with 
 
 The [team recording](../examples/team-board/README.md) runs for 2 minutes 36 seconds. It uses two checkouts and a committed test. Keep both cuts, posters, team.vtt and chapter times aligned. Each player has independent controls. Starting one pauses the other.
 
-[Parallel agents](https://youtu.be/jOm61-NxBro) uses one 107-second landscape recording at all breakpoints. The player loads YouTube on demand and includes a local MP4, captions, speed and chapter controls. Run `node --test website/tests/player.test.cjs` from the project root. When updating the retention experiment, copy the fixtures and results from `benchmarks/branch_retention/` to `website/assets/retention-{fixtures,results,fresh,followup,gpt}.json`. The tests compare the copies to their source.
+[Parallel agents](https://youtu.be/jOm61-NxBro) uses one 107-second landscape recording at all breakpoints. The player loads YouTube on demand and includes a local MP4, captions, speed and chapter controls. Run `node --test website/tests/player.test.cjs` from the project root. When updating the retention experiment, copy the fixtures and results from `benchmarks/branch_retention/` to `website/assets/retention-{fixtures,results,fresh,followup,gpt,extended}.json`. The tests compare the copies to their source.

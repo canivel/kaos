@@ -36,41 +36,62 @@ test('the parallel agents demo and benchmark copies match their sources',()=>{
     assert.ok(read('index.html').includes('assets/agents'+ext));
     assert.ok(fs.statSync(path.join(__dirname,'../assets/agents'+ext)).size>0);
   }
-  for(const name of ['fixtures','results','fresh','followup','gpt']){
+  for(const name of ['fixtures','results','fresh','followup','gpt','extended']){
     assert.deepEqual(JSON.parse(read('assets/retention-'+name+'.json')),
                      JSON.parse(read('../benchmarks/branch_retention/'+name+'.json')));
   }
 });
 
-test('the home comparison links every follow-up and counts verified submissions',()=>{
+test('the static leaderboard follows the hero and matches both benchmark archives',()=>{
   const home=read('index.html');
-  assert.ok(home.indexOf('id="benchmarks"') < home.indexOf('id="how"'));
-  const groups=[
-    ['followup',['KAOS 3.4.1','KAOS Sonnet','Claude Code'],['invoice','labels','calendar','playlist']],
-    ['gpt',['Kaos GPT','Codex CLI'],['invoice','labels','calendar','playlist']],
-    ['results',['KAOS Qwen','OpenHands SDK','OpenCode'],['delivery','backoff']]
-  ];
-  const chart=home.slice(home.indexOf('<figure class="recovery card"'),home.indexOf('id="how"'));
-  let index=0, links=0;
-  for(const [file,arms,tasks] of groups){
-    const source=JSON.parse(read('assets/retention-'+file+'.json'));
-    for(const arm of arms){
-      let total=0;
-      const row=chart.split('<div class="result-row">').find(r=>r.includes('#run='+index+'-'));
-      assert.ok(row,arm);
-      for(const phase of ['branch','intact'])for(const task of tasks){
-        const matches=source.filter(r=>r.arm===arm&&r.name===task&&r.phase===phase);
-        assert.equal(matches.length,1);
-        const r=matches[0];
-        const ok=['exit 0','end_turn','merged'].includes(r.completion)&&r.grade.behavior&&r.grade.suite;
-        if(ok)total++;
-        const link='retention.html#run='+index+'-'+task+'-'+phase;
-        assert.ok(row.includes('href="'+link+'" class="'+(ok?'recovered':'missed')+'"'),link);
-        links++;
-      }
-      assert.ok(row.includes('<strong>'+total+'/'+(tasks.length*2)+'</strong>'),arm);
-      index++;
+  assert.match(home,/<section class="hero">(?:(?!<\/section>)[\s\S])*<\/section>\s*<section id="benchmarks"/);
+  assert.equal(require('../../scripts/leaderboard.cjs').render(home),home);
+  const panels=home.split('<div class="board-panel"').slice(1);
+  assert.equal(panels.length,4);
+  for(const [i,area] of ['retention','fixes','time','cost'].entries()){
+    assert.ok(home.includes('aria-controls="board-'+area+'"'));
+    assert.ok(panels[i].startsWith(' id="board-'+area+'">'));
+    const table=panels[i].split('<tbody>')[1].split('</tbody>')[0];
+    assert.equal(table.match(/<tr>/g).length,5);
+    for(const name of ['alt="Kaos"','Claude Code','Codex CLI','OpenHands SDK','OpenCode']){
+      assert.equal(table.split('</th>').filter((_,j)=>j<5).filter(row=>row.split('<th scope="row">').pop().includes(name)).length,1);
+    }
+    if(i<2) assert.doesNotMatch(table,/\d+\/\d+/);
+    else assert.equal(table.match(/Not measured on these tasks/g).length,3);
+  }
+  assert.ok(panels[2].includes('32.91 s'));
+  assert.ok(panels[3].includes('4.33¢'));
+  assert.ok(panels[3].includes('12.61¢'));
+  const runs=require('../../benchmarks/terminal_bench/dev/speed-2026-12-12.results.json');
+  const records=read('evidence.html').split('id="cost"')[1].split('</table>')[0];
+  for(const id of ['kaos-sample','kaos-sample-2','claude','kaos','kaos-2']){
+    const jobs=runs.trials.filter(r=>runs.groups[id].jobs.includes(r.job));
+    const tokens=jobs.reduce((sum,r)=>sum+r.input_tokens+r.output_tokens,0);
+    const cents=jobs.reduce((sum,r)=>sum+r.list_usd,0)*100;
+    assert.ok(records.includes(tokens.toLocaleString('en-US')+'</td><td class="n">'+cents.toFixed(2)+'¢'));
+  }
+});
+test('the leaderboard percentages match completed runs for each harness and model',()=>{
+  const home=read('index.html');
+  const data=JSON.parse(read('assets/retention-extended.json'));
+  const cases=JSON.parse(read('assets/retention-projects.json'));
+  assert.equal(Object.keys(cases).length,12);
+  assert.equal(data.length,252);
+  const arms=['kaos-gpt','codex','kaos-sonnet','claude','kaos-qwen','openhands','opencode'];
+  for(const arm of arms){
+    const rows=data.filter(r=>r.arm===arm);
+    const model=rows[0].model;
+    assert.equal(rows.length,36);
+    for(const phase of ['correction','branch','intact']){
+      assert.deepEqual(rows.filter(r=>r.phase===phase).map(r=>r.name).sort(),Object.keys(cases).sort());
+    }
+    for(const phase of ['correction','branch']){
+      const tasks=rows.filter(r=>phase==='correction'?r.phase===phase:r.phase!=='correction');
+      const n=tasks.filter(r=>['end_turn','exit 0'].includes(r.completion)&&r.grade.behavior&&r.grade.suite).length;
+      const key=[model,arm.split('-')[0],phase].join('-');
+      const parts=home.split('href="retention.html#compare='+key+'"');
+      assert.equal(parts.length,2,key);
+      assert.equal(parts[1].split('>')[1].split('<')[0],Number((n/tasks.length*100).toFixed(1))+'%',key);
     }
   }
-  assert.equal(chart.match(/href="retention.html#run=/g).length,links);
 });
