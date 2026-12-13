@@ -1230,7 +1230,13 @@ class Session:
                       and not self._budget_gate())
         self._check_event(**report, repair=repair)
         if repair:
+            from kaos.harness import check_credit
             original = report["hits"]
+            trial = None
+            try:
+                trial = check_credit.candidate(self, report, command)
+            except regression._ERRORS:
+                pass  # optional evaluation must never prevent a repair
             # One bounded continuation, in the same turn, permission mode and
             # ledger. File names are untrusted data. Never run a learned command.
             issues = json.dumps(report["problems"][:8], ensure_ascii=True).replace("@", r"\u0040")
@@ -1246,6 +1252,17 @@ class Session:
             recurrences = [
                 dict(hit, fixed=not report["problems"] and hit["path"] in reviewed
                      and (self.workspace.root / hit["path"]).is_file()) for hit in original]
+            if trial and stop in ("end_turn", "stop", "completed"):
+                try:
+                    impact = await check_credit.measure(self, trial, recurrences, command, report)
+                except regression._ERRORS:
+                    impact = None
+                if impact is not None:
+                    report["impact"] = impact
+                    if impact < 0:
+                        report["problems"].append(
+                            "An independent test passed before the repair and failed twice afterward. "
+                            "Review the edit and the check in Learning.")
             self._check_event(**report, retried=True, recurrences=recurrences)
         if report["problems"]:
             self.set_outcome("fail", "project_check")

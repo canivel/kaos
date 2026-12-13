@@ -352,7 +352,8 @@ def cycle(afs, scope: str, mode: str = "auto") -> dict:
             out["learned"].append(card)
     for card in found["review"]:
         res = bank.apply(scope, {"operation": "STATUS", "target": card["entry_id"],
-                                 "status": "rejected", "reason": card["reason"]}, AUTOPILOT)
+                                 "status": "rejected", "reason": card["reason"],
+                                 "automatic_check": card.get("kind") == "check"}, AUTOPILOT)
         if res.accepted:
             out["retired"].append(card)
     sync_lessons(afs.conn, scope)          # new procedures become skills; retired ones stop
@@ -652,7 +653,10 @@ def _credit_runs_today(afs) -> int:
         "WHERE json_extract(metadata, '$.credit_for') IS NOT NULL "
         "AND json_extract(metadata, '$.arm') = 'with' "
         "AND started_at >= strftime('%Y-%m-%dT%H:%M:%f','now','-1 day')").fetchone()
-    return int(row[0] or 0)
+    checks = afs.conn.execute(
+        "SELECT COUNT(*) FROM events WHERE event_type='check_credit_start' "
+        "AND timestamp >= strftime('%Y-%m-%dT%H:%M:%f','now','-1 day')").fetchone()
+    return int(row[0] or 0) + int(checks[0] or 0)
 
 
 def credit_candidate(afs, scope: str, workspace: "Workspace | None" = None) -> dict | None:

@@ -922,7 +922,9 @@ def record_evidence(bank: MemoryBank, scope: str, root: Path | str,
     stats = {}
     for eid in live(ops(root)):
         e = bank.get(eid)
-        if e and e["scope"] == scope and (e["uses"] or e["credit"] is not None):
+        # Check wins measure changes in test results, not successful sessions.
+        # Keep these decisions local, outside the team's lesson statistics.
+        if e and e["kind"] != "check" and e["scope"] == scope and (e["uses"] or e["credit"] is not None):
             stats[eid] = {"uses": e["uses"], "wins": e["wins"], "credit": e["credit"]}
     if not stats:
         return None

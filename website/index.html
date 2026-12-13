@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KAOS · A self-improving coding harness</title>
-  <meta name="description" content="KAOS learns deterministic checks and reuses them across sessions and models. It ranks project lessons by test results and retires advice that leads to more failures.">
+  <meta name="description" content="KAOS learns deterministic checks across models and teams. It uses project tests to rank checks and lessons and retire those that repeatedly cause failures.">
   <meta property="og:title" content="KAOS · A self-improving coding harness">
-  <meta property="og:description" content="KAOS learns deterministic checks and reuses them across sessions and models. It ranks project lessons by test results and retires advice that leads to more failures.">
+  <meta property="og:description" content="KAOS learns deterministic checks across models and teams. It uses project tests to rank checks and lessons and retire those that repeatedly cause failures.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -41,9 +41,9 @@
   <section class="hero">
     <div class="wrap hero-main">
       <div class="intro">
-        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.2.1"><i></i>KAOS Desktop 3.2.1 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
+        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.3.0"><i></i>KAOS Desktop 3.3.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
         <h1>A <em>self-improving</em><br>coding harness.</h1>
-        <p>KAOS learns deterministic checks and runs them automatically on later edits, even when you switch models. It uses test results to rank lessons and retire those that lead to more failures.</p>
+        <p>KAOS learns deterministic checks and runs them across models and teams. It uses your project tests to rank checks and lessons and retire those that repeatedly cause failures.</p>
         <div class="cta">
           <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Get KAOS</a>
           <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch · 2:35</a>
@@ -72,8 +72,8 @@
         <ol>
           <li><h3>Find repeated failures</h3><p>When the same failure appears in two sessions, KAOS can record the pattern and the fix that worked.</p></li>
           <li><h3>Verify the fix</h3><p>For a new regression check, the test must fail twice on the original code and pass twice on the fix. KAOS runs the check again on later edits.</p></li>
-          <li><h3>Rank lessons for the next task</h3><p>KAOS ranks written lessons by relevance, recency and past results. It selects up to six per task. Deterministic checks run separately.</p></li>
-          <li><h3>Update project memory</h3><p>KAOS keeps a history of changes to project facts. It can replay a task with and without a lesson and retire that lesson if repeated runs score worse. You can review the decision in Learning.</p></li>
+          <li><h3>Measure each repair</h3><p>When one check triggers a repair, KAOS can run independent project tests twice before and twice after the change. It records whether the repair helped.</p></li>
+          <li><h3>Keep or retire the check</h3><p>If passing tests fail after a repair in three consecutive measured sessions, automatic learning retires the check locally. You can restore it in Learning.</p></li>
         </ol>
       </div>
     </details>
@@ -185,7 +185,7 @@
         <summary>What did Leo get when he pulled Mia’s change?</summary>
         <p><strong>The code and the test.</strong> Mia told GPT-6.1 Terra that Undo should only remove the current author’s last card. KAOS verified that the new test failed twice on the original code and passed twice on the fix. We merged both files in a local Git repository and pulled them into Leo’s checkout.</p>
         <p><strong>A separate conversation.</strong> We deliberately supplied an adapter that dropped the author check. Leo’s agent reported the failure. Leo clicked Run tests in Changes, asked the agent for a repair and reran the suite. The test file stayed identical.</p>
-        <p><strong>What changed since this recording.</strong> In Desktop 3.2.1 Leo ran the test manually. In the new source replay, KAOS imports Mia’s check, catches the regression and requests a repair automatically.</p>
+        <p><strong>What changed since this recording.</strong> In Desktop 3.2.1 Leo ran the test manually. With Desktop 3.3.0 and automatic learning, KAOS imports Mia’s check, catches the regression and requests a repair automatically.</p>
       </details>
       <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/team-board">Replay automatic sync in two KAOS sessions ↗</a>
     </div>
@@ -265,7 +265,7 @@
     <div class="wrap reveal" id="yours">
       <p class="label">Features</p>
       <h2>What KAOS remembers and what you control</h2>
-      <p class="lead">Open Learning to see which checks are active and how KAOS verified them. Review new checks before activation or let KAOS activate them automatically. You can disable any check.</p>
+      <p class="lead">Open Learning to see why KAOS kept or retired a check. Compare how often repairs fixed failing tests, changed nothing or broke working code. You can review each decision yourself.</p>
       <div class="grid3">
         <article class="card">
           <div class="diagram limits" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -294,10 +294,11 @@
         <details><summary>How does KAOS validate a regression test?</summary><p>The agent adds a test to the project. KAOS runs the same test on both versions. The new assertion must fail twice on the original and the suite must pass twice on the edit. You can review the test file and its history in Learning. Each test covers the cases it exercises.</p></details>
         <details><summary>What happens when a check fails?</summary><p>KAOS can request one repair under your current permissions and budget. It checks the result again. You can disable the check in Learning. A generated test stays in your project and can also run in CI.</p></details>
         <details><summary>Does the rule go into every prompt?</summary><p>KAOS keeps checks out of the prompt. Your agent can read test files in your project. When a check fails, KAOS can send a diagnostic. Written memory is separate, with up to six lessons selected for a task.</p></details>
+        <details><summary>What if a check becomes outdated?</summary><p>Suppose your viewer used to require AVIF. A new camera needs JPEG. The old check keeps asking for AVIF, and now the viewer tests fail after each repair. After three consecutive measured regressions, KAOS retires that check locally or asks you to decide. A quiet check stays active. Evaluation needs a known test command, a sandbox and replay budget. <a class="link" href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md#how-kaos-evaluates-checks">See the test results and controls ↗</a></p></details>
         <details><summary>How does KAOS decide when to retire a lesson?</summary><p>In automatic mode, KAOS can use a new lesson right away. It can retire the lesson if results are worse overall after at least three paired replays, or if sessions using it have a clearly worse pass record. Replays require a working sandbox and use your agent subscription. In review mode, you decide which lessons to accept or retire.</p></details>
         <details><summary>How do I connect tools to my project?</summary><p>Open Connectors from the sidebar to add a service or an MCP server. The session panel shows which tools are connected. Use the + menu to attach files or folders to a message.</p></details>
         <details><summary>Can I switch models during a session?</summary><p>Yes. Pick a model with <code>/model</code> or set a fallback order. When a model hits its limit, KAOS can continue the conversation with the next one. You can also use an API key or a local model.</p></details>
-        <details><summary>How does my team share checks?</summary><p>In the source version, KAOS shares new checks in a private team space or through reviewed files in your repository. Commit generated tests with your code. With automatic learning on, teammates import the checks when they start a conversation. Regression tests use each developer’s local runner and permissions.</p></details>
+        <details><summary>How does my team share checks?</summary><p>KAOS shares new checks in a private team space or through reviewed files in your repository. Commit generated tests with your code. With automatic learning on, teammates import the checks when they start a conversation. Regression tests use each developer’s local runner and permissions.</p></details>
         <details><summary>Can an agent change how its work is scored?</summary><p>You can set the test command yourself or let KAOS detect it from your project’s last commit. The learning process can’t change the evaluator, the way memory is selected or your budget.</p></details>
       </div>
     </div>
@@ -306,7 +307,7 @@
     <div class="wrap reveal">
       <img src="assets/kaos.svg" width="68" height="62" alt="">
       <h2>Try KAOS in your project</h2>
-      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.2.1/docs/app.md">Read the app guide ↗</a></div>
+      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.3.0/docs/app.md">Read the app guide ↗</a></div>
     </div>
   </section>
 </main>

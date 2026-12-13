@@ -29,6 +29,25 @@ Open a project with automatic sandbox selection. Use a test runner installed whe
 
 Each invocation gets its own snapshot, temporary profile and process tree. A refused launch, missing runner or timeout cannot count as a successful validation. KAOS never retries that check outside the container. This applies to automatic test validation and replay. Ordinary shell commands and manual test runs still use your normal Windows account.
 
+## How KAOS evaluates checks
+
+When a single check triggers a repair, KAOS can compare the actual edit immediately before the repair with the result. It uses the same approved project test command on both versions. Each version runs twice in fresh, offline copies. For a learned regression test, KAOS excludes the entire file containing that test from the four copies so the check cannot validate itself. The original file stays in the repository.
+
+| Before repair | After repair | Decision |
+| --- | --- | --- |
+| Assertion fails | Pass | Count one improvement. |
+| Pass | Pass | Record a neutral result and end any streak of regressions. |
+| Pass | Assertion fails | Flag the turn for review and count one regression. Inspect or undo the edit. KAOS leaves it in the workspace. |
+| Fail | Fail | Skip the comparison. |
+
+KAOS records at most one result per check per conversation. It skips ambiguous triggers, recognized test or runner changes, missing permissions, unavailable isolation, timeouts, inconsistent runs and unrecognized failures. A skipped comparison has no effect on the decision. The comparison measures the repair, so a poor repair can count against a useful rule.
+
+The comparison needs a known project test command and uses one slot in the rolling 24-hour replay budget shared with lesson evaluations. It makes no additional model calls. Set `harness.auto.credit_per_day` to `0` to turn off automatic comparisons while keeping checks active.
+
+**Automatic** learning retires the local check after three consecutive measured regressions in separate conversations. **Ask me first** shows **Keep** and **Retire** in Learning. **Off** skips checks and evaluation. **Keep** or **Restore** starts a fresh evaluation period. Earlier results stay in the operation history. Run `kaos lessons show <id>` to inspect them.
+
+Retirement stops KAOS from selecting this check locally. It leaves teammates’ decisions alone. Test runners can still discover a retired check’s test file. Change the test through normal code review if the expected behavior has changed.
+
 ## Sharing a regression test with a teammate
 
 In the [whiteboard example](../examples/team-board/README.md#replay-automatic-sync), Mia corrects Undo. Leo asks for a different history adapter. KAOS imports Mia’s check and detects the regression without adding her conversation to Leo’s prompt.

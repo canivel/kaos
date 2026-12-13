@@ -474,8 +474,11 @@ async def measure_credit(
     from kaos.harness.session import Permissions, Session
     bank = MemoryBank(afs._get_conn)
     scope = workspace.scope
-    if bank.get(entry_id) is None:
+    entry = bank.get(entry_id)
+    if entry is None or entry["scope"] != scope:
         raise ValueError(f"no such entry: {entry_id}")
+    if entry["kind"] == "check":
+        raise ValueError("Checks are measured on actual repairs. Use kaos lessons show to see the pairs.")
     taught_there = frozenset(
         e["entry_id"] for e in bank.entries(scope, status=None, limit=5000)
         if e["source_session"] == source_session and e["entry_id"] != entry_id

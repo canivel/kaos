@@ -126,6 +126,16 @@ panel with memory, changed files and pending lessons.
   the model, so the earlier part is read from the service's cache. It is off
   by default until a full comparison has measured it.
 
+## Review the effect of a check
+
+Open **Learning → Project checks**. The original validation shows why KAOS learned a check. The independent tests show whether later repairs improved results, left them unchanged or caused failures.
+
+![A format check retired after three regressions](images/check-retirement.png)
+
+With **Ask me first**, choose **Keep** or **Retire** when three consecutive measured sessions show regressions. **Automatic** retires the check locally. **Restore** starts a new evaluation period. Review any failing edit in the diff. Disabling a check leaves the code and test files in place.
+
+[See how KAOS compares the two edits](project-checks.md#how-kaos-evaluates-checks)
+
 ## Where things are kept
 
 | What | Where |
