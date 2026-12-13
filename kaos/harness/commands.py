@@ -414,11 +414,14 @@ class Commands:
         from kaos.harness.team import Team
 
         def on_event(label: str, ev) -> None:
+            if ev.type == "agent_status":
+                self._hook("agent_event", ev)
             if ev.type == "info" and ev.data.get("note"):
                 self.say(f"{label}: {ev.data['note']}", "dim")
             elif ev.type == "tool_call" and not ev.data.get("retitle"):
                 self.say(f"{label} · {str(ev.data.get('title') or '')[:110]}", "dim")
         return Team(self.afs, self.session.workspace, config=self.config, router=self.router,
+                    backend_factory=self.hooks.get("worker_backend"),
                     sandbox_agent=self.sandbox_agent, on_event=on_event if progress else None)
 
     def _available(self) -> list[str]:
@@ -1121,16 +1124,27 @@ class Commands:
                      "to every module in src/", "dim")
             return
         names = names or [self._me()]
+        if "confirm_swarm" in self.hooks and not await self.hooks["confirm_swarm"](names, workers):
+            self.say("Parallel run declined. Editing requires Ask or Auto mode.", "warn")
+            return
         self.say(f"Swarm: up to {workers} workers ({', '.join(names)}), each in its own copy "
                  "of the project.", "title")
         res = await self._team_runner().swarm(task, names, workers=workers,
                                        verify_cmd=self.verify_cmd)
+        if res.pre_snapshot:
+            report = [res.reason]
+            for unit in res.units:
+                files = ", ".join(unit["files"]) or unit["name"]
+                report.append(f"{unit['agent']} · {files} · " +
+                              ("applied" if unit["landed"] else "not applied"))
+            self.session.record_parallel(task, "\n".join(report), res.pre_snapshot)
         for u in res.units:
             state = {True: "landed", False: "NOT landed", None: "no changes"}[u["landed"]]
             self.say(f"  {u['name']:<22} {u['agent']:<10} {state}"
                      + (f" · {u['note']}" if u["note"] and u["landed"] is not True else ""),
                      "" if u["landed"] is not False else "warn")
-        self.say(res.reason, "ok" if res.passed is not False else "error")
+        self.say(res.reason, "error" if res.passed is False else
+                 "warn" if not all(u["landed"] for u in res.units) or res.passed is None else "ok")
         if not self.verify_cmd:
             self.say("No test command is known, so the result was not checked. "
                      "/verify <command> sets one.", "dim")

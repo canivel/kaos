@@ -47,10 +47,18 @@ for pkg in ("uvicorn", "mcp", "textual", "anyio", "starlette", "httpx", "yaml", 
 if sys.platform in ("darwin", "win32"):
     hidden += _subs("webview")
 
+voice = ROOT / "build" / "voice"
+cli = voice / ("whisper-cli.exe" if sys.platform == "win32" else "whisper-cli")
+binaries = []
+if cli.exists():
+    binaries.append((str(cli), "voice"))
+    datas.append((str(voice / "whisper-LICENSE.txt"), "voice"))
+
 a = Analysis(
     [str(ROOT / "packaging" / "entry.py")],
     pathex=[str(ROOT)],
     datas=datas,
+    binaries=binaries,
     hiddenimports=hidden,
     # banned or unused: never ship these even if something drags them in
     excludes=["litellm", "openai", "tkinter", "pytest", "numpy", "matplotlib", "IPython"],
@@ -78,6 +86,8 @@ else:
             info_plist={
                 "CFBundleExecutable": "kaos-app", "CFBundleName": "KAOS",
                 "CFBundleDisplayName": "KAOS", "CFBundleShortVersionString": VERSION,
+                "NSMicrophoneUsageDescription": "Dictate a message for review before sending.",
+                "NSSpeechRecognitionUsageDescription": "Turn your speech into editable chat text.",
                 "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "12.0",
                 "NSRequiresAquaSystemAppearance": False,
             })

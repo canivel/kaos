@@ -242,6 +242,13 @@ class ConsensusBuilder:
             cand.summary = r.text
             self._measure(cand, session, wt, verify_cmd)
             return session
+        except asyncio.CancelledError:
+            wt.interrupt()
+            try:
+                await session.cancel()
+            finally:
+                await session.close()
+            raise
         except Exception as e:  # noqa: BLE001 — one broken agent must not sink the run
             cand.error = f"{type(e).__name__}: {e}"[:500]
             cand.session_id = session.agent_id

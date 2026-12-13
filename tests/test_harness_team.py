@@ -121,3 +121,55 @@ async def test_teamwork_builds_milestones_in_order_and_stops_on_a_failed_check(a
     async with s2:
         r2 = await t2.teamwork(s2, "x", "critic", verify_cmd="false")
     assert len(r2.units) == 1 and r2.passed is False and "FAILED at fix" in r2.reason
+
+
+async def test_swarm_attributes_duplicate_models_and_rejects_out_of_scope_patch(afs, repo):
+    events = []
+    split = json.dumps({"units": [
+        {"name": "lead", "brief": "fix", "files": ["calc.py"]},
+        {"name": "lead", "brief": "docs", "files": ["docs.md"]}]})
+    t = team(afs, repo, [[reply(split)], [write("calc.py", GOOD), reply("done")],
+                         [write("other.md", "wrong file"), reply("done")]], events)
+    result = await t.swarm("do both", ["a", "a"])
+    assert [u["landed"] for u in result.units] == [True, False]
+    assert "Outside assignment" in result.units[1]["note"]
+    assert not (repo / "other.md").exists()
+    states = [ev.data for _, ev in events if ev.type == "agent_status"]
+    assert {s["run"] for s in states} == {result.run_id}
+    assert [s["slot"] for s in states if s.get("phase") == "running"] == ["worker-1", "worker-2"]
+    assert states[-2]["phase"] == "skipped"
+    assert states[-1]["phase"] == "incomplete"
+
+
+async def test_swarm_stop_finishes_lifecycle(afs, repo, monkeypatch):
+    import asyncio
+    import pytest
+    events = []
+    t = team(afs, repo, [[reply("no split")]], events)
+    started = asyncio.Event()
+
+    async def block(*args):
+        started.set()
+        await asyncio.Future()
+
+    monkeypatch.setattr(t, "_implement", block)
+    task = asyncio.create_task(t.swarm("do work", ["a"]))
+    await asyncio.wait_for(started.wait(), timeout=10)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert events[-1][1].data["phase"] == "stopped"
+
+
+async def test_unusable_plan_tries_another_selected_model_before_work(afs, repo):
+    events = []
+    valid = json.dumps({"units": [
+        {"name": "fix", "brief": "fix", "files": ["calc.py"]},
+        {"name": "docs", "brief": "docs", "files": ["docs.md"]}]})
+    t = team(afs, repo, [[reply('{"units":[]}')], [reply(valid)],
+                         [write("calc.py", GOOD), reply("done")],
+                         [write("docs.md", "docs"), reply("done")]], events)
+    r = await t.swarm("fix and document", ["a", "b"], verify_cmd=VERIFY)
+    assert r.passed is True
+    assert [ev.data["agent"] for _, ev in events if ev.data.get("phase") == "planning"] == ["a", "b"]
+    assert [u["agent"] for u in r.units] == ["a", "b"]

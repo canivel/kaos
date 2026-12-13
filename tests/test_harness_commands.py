@@ -162,6 +162,10 @@ async def test_swarm_command_reports_each_unit(afs, repo):
     async with d.session:
         await d.commands.run("/swarm")
         await d.commands.run("/swarm 2 fix add")
+        assert d.session.turns == 1
+        assert d.session.transcript[0]["text"] == "fix add"
+        assert "calc.py" in d.session.backend.conversation[-1]["content"]
+        assert d.session.turn_snapshots
     text = d.text()
     assert "usage: /swarm" in text and "landed" in text and "check passed" in text
     assert (repo / "calc.py").read_text() == GOOD

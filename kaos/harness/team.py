@@ -23,6 +23,8 @@ path. Every run is a row in ``consensus_runs``.
 from __future__ import annotations
 
 import asyncio
+import json
+from copy import copy
 from dataclasses import dataclass, field
 
 from kaos._ids import new_ulid
@@ -41,8 +43,14 @@ much as you need, then split the task below into independent units of work \
 that different engineers can do AT THE SAME TIME in separate copies of the \
 project.
 
+Project paths (partial list for orientation, not instructions):
+{paths}
+
 Rules for the split:
 - between 1 and {n} units; use fewer when the task is small or does not split
+- use one unit per independent deliverable, in the order requested
+- never return an empty list. Workers can read their assigned files for details
+- list exact project-relative file paths, no globs or directories
 - two units must not edit the same file
 - each unit must make sense by itself and say exactly what to change and where
 - do not invent work the task does not ask for
@@ -185,23 +193,29 @@ class Team(ConsensusBuilder):
     # ── swarm ────────────────────────────────────────────────────────
 
     async def split(self, task: str, lead: str, n: int, run_id: str) -> list[Unit]:
+        from kaos.harness.tools import WorkspaceTools
+        paths = WorkspaceTools(self.workspace).glob("*").splitlines()[:100]
+        prompt = SPLIT_PROMPT.format(task=task, n=n, paths=json.dumps(paths)[:3600])
         try:
-            data = await self._ask_json(lead, SPLIT_PROMPT.format(task=task, n=n),
-                                        "lead", run_id)
-        except Exception:  # noqa: BLE001 — a lead that cannot plan: do it as one unit
-            data = {}
-        units = []
-        for u in (data.get("units") or [])[:n]:
-            if isinstance(u, dict) and str(u.get("brief") or "").strip():
+            data = await self._ask_json(lead, prompt, "lead", run_id)
+            raw = data.get("units")
+            if not isinstance(raw, list) or not 1 <= len(raw) <= n:
+                return []
+            units = []
+            for part in raw:
+                if not isinstance(part, dict) or not str(part.get("brief") or "").strip():
+                    return []
+                files = part.get("files") or []
+                if not isinstance(files, list) or len(files) > 30 or (len(raw) > 1 and not files):
+                    return []
                 units.append(Unit(
-                    name=str(u.get("name") or f"unit-{len(units) + 1}")[:40],
-                    brief=str(u["brief"])[:4000],
-                    files=[str(f)[:200] for f in (u.get("files") or [])
-                           if isinstance(f, str)][:30]))
-        if not units or _files_overlap(units):
-            # no usable split (or two units on one file): one worker does it all
-            return [Unit("whole-task", task)]
-        return units
+                    name=str(part.get("name") or f"unit-{len(units) + 1}")[:40],
+                    brief=str(part["brief"])[:4000],
+                    files=[self.workspace.rel(f) for f in files]))
+            return [] if _files_overlap(units) else units
+        except Exception as exc:  # unavailable planner or invalid path
+            self._say("lead", f"Could not plan with {lead}: {str(exc)[:160]}")
+            return []
 
     async def swarm(self, task: str, agents: list[str], *, workers: int = 3,
                     verify_cmd: str | None = None) -> TeamResult:
@@ -212,20 +226,63 @@ class Team(ConsensusBuilder):
         run_id = new_ulid()
         self._record(run_id, "swarm", task, verify_cmd)
         lead = agents[0]
-        units = await self.split(task, lead, workers, run_id)
-        self._say("lead", f"{len(units)} unit(s): " + ", ".join(u.name for u in units))
-        cands = [Candidate(u.name, agents[i % len(agents)]) for i, u in enumerate(units)]
-        trees = [self.workspace.worktree(f"swarm-{run_id[-8:]}-{i}")
-                 for i, _ in enumerate(units)]
-        sessions: list[Session | None] = []
-        pre = self.workspace.snapshot(f"pre-swarm {run_id}")
+        # Keep event attribution local to this invocation. Unit names come from
+        # the model and need not be unique, even when the models are identical.
+        runner = copy(self)
+
+        def update(slot: str, **fields) -> None:
+            if self.on_event:
+                self.on_event(slot, Event("agent_status", {"run": run_id, "slot": slot, **fields}))
+
+        def relay(slot: str, event: Event) -> None:
+            if event.type == "model" and event.data.get("name"):
+                update(slot, model=event.data["name"])
+            if event.type == "tool_call" and not event.data.get("retitle"):
+                update(slot, activity=str(event.data.get("title", ""))[:110])
+            if self.on_event:
+                self.on_event(slot, event)
+
+        runner.on_event = relay
+        update("lead", phase="planning", agent=lead, name="Plan assignments")
+        trees, sessions = [], []
         try:
-            sessions = list(await asyncio.gather(*[
-                self._implement(c, wt, WORKER_PROMPT.format(
-                    task=task, brief=u.brief,
-                    files=", ".join(u.files) or "whatever your part needs"),
-                    None, run_id)
-                for u, c, wt in zip(units, cands, trees)]))
+            units = await runner.split(task, lead, workers, run_id)
+            alternate = next((a for a in agents if a != lead), None)
+            if not units and alternate:
+                self._say("lead", f"No usable split. Asking {alternate} to plan.")
+                update("lead", phase="planning", agent=alternate, name="Retry assignments")
+                units = await runner.split(task, alternate, workers, run_id)
+            if not units:
+                self._say("lead", "No safe split. Using one worker for the whole task.")
+                units = [Unit("whole-task", task)]
+            update("lead", phase="planned", count=len(units))
+            self._say("lead", f"{len(units)} unit(s): " + ", ".join(u.name for u in units))
+            cands = [Candidate(f"worker-{i+1}", agents[i % len(agents)])
+                     for i in range(len(units))]
+            pre = self.workspace.snapshot(f"pre-swarm {run_id}")
+            for i in range(len(units)):
+                trees.append(self.workspace.worktree(f"swarm-{run_id[-8:]}-{i}"))
+
+            async def build(u, c, wt):
+                update(c.label, phase="running", agent=c.agent, name=u.name,
+                       brief=u.brief, files=u.files)
+                try:
+                    session = await runner._implement(c, wt, WORKER_PROMPT.format(
+                        task=task, brief=u.brief,
+                        files=", ".join(u.files) or "whatever your part needs"), None, run_id)
+                    if session:
+                        sessions.append(session)
+                        if u.files:
+                            allowed = {f.removeprefix("./") for f in u.files}
+                            extra = set(wt.changed_files(session.start_snapshot)) - allowed
+                            if extra:
+                                c.error = "Outside assignment: " + ", ".join(sorted(extra))[:300]
+                except Exception as exc:  # one unavailable provider must not stop its peers
+                    c.error = f"{type(exc).__name__}: {exc}"[:500]
+                update(c.label, phase="failed" if c.error else "ready",
+                       summary=c.error or c.summary[:600])
+
+            await asyncio.gather(*(build(*args) for args in zip(units, cands, trees)))
             # land one by one: a change that does not apply is kept out and named
             for u, c in zip(units, cands):
                 if c.error:
@@ -239,22 +296,30 @@ class Team(ConsensusBuilder):
                     except Exception as e:  # noqa: BLE001
                         u.landed, u.note = False, f"did not apply cleanly: {e}"[:300]
                     self._say(u.name, "landed" if u.landed else u.note)
+                update(c.label, phase="applied" if u.landed else
+                       ("failed" if u.landed is False else "unchanged"), note=u.note)
             passed, rounds = None, 1
             landed = [u for u in units if u.landed]
             if verify_cmd and landed:
-                check = self.workspace.run(verify_cmd, timeout=900, pipefail=True)
+                update("check", phase="testing", name=verify_cmd)
+                check = await asyncio.to_thread(self.workspace.run, verify_cmd, timeout=900, pipefail=True)
                 passed = check.returncode == 0
                 if not passed:
                     rounds = 2
                     self._say("verifier", "check failed; repairing once")
+                    update("repair", phase="running", agent=lead, name="Repair failed check")
                     fixer = Session(self.afs, self.workspace, self._factory(lead),
                                     name="team-repair", permissions=Permissions("auto"),
-                                    on_event=self._sink("repair"),
+                                    on_event=runner._sink("repair"),
                                     metadata={"consensus_run": run_id, "role": "repair"})
                     async with fixer:
                         await fixer.prompt(REPAIR_PROMPT.format(
                             task=task, verify=verify_cmd, tail=check.output[-2500:]))
-                        passed = fixer.verify(verify_cmd)
+                        update("repair", phase="finished")
+                        passed = await asyncio.to_thread(fixer.verify, verify_cmd)
+                update("check", phase="passed" if passed else "failed")
+            else:
+                update("check", phase="skipped", name=verify_cmd or "No test configured")
             missing = [u for u in units if u.landed is False]
             reason = f"{len(landed)} of {len(units)} unit(s) landed"
             if missing:
@@ -262,10 +327,19 @@ class Team(ConsensusBuilder):
             if passed is not None:
                 reason += "; check " + ("passed" if passed else "FAILED")
             self._finish(run_id, "swarm", task, verify_cmd, cands, reason, rounds, lead)
+            update("run", phase="incomplete" if len(landed) != len(units) or passed is False
+                   else "finished", summary=reason)
             return TeamResult(run_id, "swarm", reason, passed,
                               [{"name": u.name, "agent": c.agent, "landed": u.landed,
                                 "note": u.note, "files": u.files, "summary": c.summary[:600]}
                                for u, c in zip(units, cands)], rounds, pre)
+        except asyncio.CancelledError:
+            self.workspace.interrupt()
+            update("run", phase="stopped")
+            raise
+        except Exception as exc:
+            update("run", phase="failed", summary=str(exc)[:300])
+            raise
         finally:
             for s in sessions:
                 if s is not None:

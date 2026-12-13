@@ -1370,13 +1370,7 @@ class Session:
         result = TurnResult(reply, stop, snapshot, changed, self._turn_tools,
                             self._turn_errors, int((time.time() - t0) * 1000))
         if not internal:
-            self.turns += 1
-            self.turn_snapshots.append(snapshot)
-            self.transcript.append({"role": "user", "text": text})
-            self.transcript.append({"role": "assistant", "text": reply,
-                                    "changed_files": changed})
-            self.afs.set_state(self.agent_id, "transcript", self.transcript)
-            self.afs.set_state(self.agent_id, "turn_snapshots", self.turn_snapshots)
+            self._save_turn(text, reply, snapshot, changed)
         self._sync_row()
         self.afs.heartbeat(self.agent_id)
         if self.team_link:
@@ -1481,6 +1475,28 @@ class Session:
         self._emit(Event("skills", {"skills": cards}))
 
     # ── workspace helpers ────────────────────────────────────────────
+
+    def _save_turn(self, text: str, reply: str, snapshot: str, changed: list[str]) -> None:
+        self.turns += 1
+        self.turn_snapshots.append(snapshot)
+        self.transcript.append({"role": "user", "text": text})
+        self.transcript.append({"role": "assistant", "text": reply,
+                                "changed_files": changed})
+        self.afs.set_state(self.agent_id, "transcript", self.transcript)
+        self.afs.set_state(self.agent_id, "turn_snapshots", self.turn_snapshots)
+
+    def record_parallel(self, task: str, summary: str, snapshot: str) -> None:
+        """Keep the combined changes as one turn for follow-ups, history and undo."""
+        self.workspace.bind(self.afs, self.agent_id)
+        changed = self.workspace.changed_files(snapshot)
+        self._save_turn(task, summary, snapshot, changed)
+        if isinstance(self.backend, NativeBackend):
+            self.backend.conversation.extend([
+                {"role": "user", "content": task}, {"role": "assistant", "content": summary}])
+            self.backend._persist()
+        else:
+            self.preface += f"\nPrevious parallel task: {task}\nResult: {summary}\n"
+        self._sync_row()
 
     def undo(self) -> bool:
         """Roll the workspace back to before the last turn."""
