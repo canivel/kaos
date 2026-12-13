@@ -120,7 +120,7 @@ background. Inspect their logs and exit status before launching more work.
 If a result repeats, use a different method. Leave required files and services
 ready for the grader. Finish with a short summary.
 """
-PROFILES = ("current", "free", "efficient")
+PROFILES = ("current", "free", "efficient", "shell")
 
 CHECK_PROMPT = """\
 You stopped calling tools, but the run only ends when the task is really done.
@@ -334,6 +334,7 @@ class EnvironmentTools:
         # ends in a meter line that states figures and gives no advice.
         self.deadline = deadline
         self.budget = budget
+        self.last_exit: int | None = None
         self.free = free
         self.meter = None         # () -> {"context": tokens, "tokens": total so far}
         self._jobs = 0
@@ -420,6 +421,7 @@ class EnvironmentTools:
         """Run a command and wait for it up to ``timeout`` seconds. A command
         that takes longer is NOT stopped: it keeps running in the container
         with its output in a log file, and the model gets control back."""
+        self.last_exit = None
         if self.free:
             # the model decides how long this command deserves; only the task's
             # own limit bounds it
@@ -461,6 +463,8 @@ class EnvironmentTools:
                       f"To stop it: kill -- -$(cat {job}.pid) 2>/dev/null || "
                       f"kill $(cat {job}.pid)]" + self._time_note())
         rc = int(state) if state.lstrip("-").isdigit() else rc
+        if state.lstrip("-").isdigit():
+            self.last_exit = rc
         saved = f"{job}.log" if big else ""
         shown = _clip(out, saved)
         if rc != 0:
@@ -781,6 +785,8 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
         raise ValueError("memory must be 'off', 'frozen' or 'learn'")
     if profile not in PROFILES:
         raise ValueError(f"profile must be one of {', '.join(PROFILES)}")
+    if profile == "shell" and (memory != "off" or completion_check or review or mcp_servers):
+        raise ValueError("shell requires memory off and no extra tools, review or completion check")
     free = profile == "free"
     preface, applied, library_sha = "", [], None
     if memory in ("frozen", "learn"):
@@ -802,7 +808,7 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
     # surroundings (kaos.harness.reports). Read back into kaos_run.json. The
     # free profile has the shell and nothing else.
     holder: dict = {}
-    if report and not free:
+    if report and not free and profile != "shell":
         from kaos.harness import reports
         tools.register(reports.tool_definition(
             lambda kind, payload: holder["session"]._journal(kind, payload),
@@ -814,10 +820,14 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
     for td in task_connectors.tools():
         tools.register(td)
     instruction = instruction + await skills_note(environment, skills_dir)
-    prompt = {"current": BENCH_SYSTEM_PROMPT, "free": FREE_SYSTEM_PROMPT,
-              "efficient": EFFICIENT_SYSTEM_PROMPT}[profile]
-    backend = NativeBackend(router, model=model, max_iterations=max_iterations,
-                            tools=tools, system_prompt=prompt)
+    if profile == "shell":
+        from kaos.harness.harbor_shell import ShellBackend
+        backend = ShellBackend(router, shell=env_tools, model=model, max_iterations=max_iterations, tools=tools)
+    else:
+        prompt = {"current": BENCH_SYSTEM_PROMPT, "free": FREE_SYSTEM_PROMPT,
+                  "efficient": EFFICIENT_SYSTEM_PROMPT}[profile]
+        backend = NativeBackend(router, model=model, max_iterations=max_iterations,
+                                tools=tools, system_prompt=prompt)
     tmp = scratch or tempfile.mkdtemp(prefix="kaos-bench-")
     session = Session(afs, Workspace(tmp, sandbox="none"), backend,
                       name="terminal-bench", permissions=Permissions("auto"),
@@ -876,6 +886,15 @@ async def run_task(afs, router, environment, instruction: str, *, memory: str = 
             first += (f"\n\n[You have about {_minutes(budget * (1 - RESERVE))} of wall-clock "
                       f"time for this task. Plan for it: use the time to get it fully right.]")
         result = await ask(first)
+        # One fresh attempt on a rejected generation or an unchanged cycle.
+        # Never concatenate or execute a truncated command.
+        if (profile == "shell" and not out_of_time()
+                and result.stop_reason in ("max_tokens", "invalid_command", "tool_loop")):
+            continues += 1
+            result = await ask(
+                "The last response was incomplete, incorrectly formatted or looping. "
+                "Send one new short fenced bash block. Use a different approach. "
+                "Include implementation and checks, then DONE after the closing fence.")
         stop, text = result.stop_reason, result.text
         # By default the run ends when the model ends its turn. Two independent
         # switches, both off by default, can send it back to work (four arms):
