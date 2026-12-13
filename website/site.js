@@ -351,18 +351,30 @@ if (board) {
     board.querySelectorAll('.board-panel').forEach(p => { p.hidden = p !== area; });
     filter.parentElement.hidden = terminal;
     area.querySelectorAll('tbody').forEach(body => {
-      body.hidden = !terminal && filter.value !== 'all' && body.dataset.model !== filter.value;
+      body.hidden = !terminal && body.dataset.model !== filter.value;
     });
+    if (!terminal) {
+      area.querySelector('.board-note a').href = 'retention.html#' + filter.value;
+      if (area.id === 'board-retention') {
+        const rows = area.querySelectorAll('tbody:not([hidden]) tr[data-values]');
+        const scores = [...rows].map(row => {
+          const [hits, total] = row.querySelector('.metric small').textContent.split('/');
+          const name = row.querySelector('img').alt || row.querySelector('th').textContent.trim();
+          return name + ' fixed ' + hits + ' of ' + total + '.';
+        });
+        area.querySelector('#recovery-summary').textContent = scores.join(' ');
+      }
+    }
     if (share) {
       const url = new URL(location.href);
       url.searchParams.set('area', area.id.slice('board-'.length));
-      if (terminal || filter.value === 'all') url.searchParams.delete('model');
+      if (terminal) url.searchParams.delete('model');
       else url.searchParams.set('model', filter.value);
       url.hash = 'benchmarks';
       history.replaceState(history.state, '', url);
     }
     scope.textContent = terminal
-      ? 'Three development tasks with memory off. Two runs per Kaos profile and one for Claude Code.'
+      ? 'Three Terminal-Bench 2 tasks. Kaos 3.3.0 used sample checks with memory off.'
       : baseScope;
   }
   for (const panel of board.querySelectorAll('.board-panel')) {

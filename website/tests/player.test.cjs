@@ -51,11 +51,20 @@ test('the static leaderboard follows the hero and matches both benchmark archive
   for(const [i,area] of ['retention','fixes','time','cost'].entries()){
     assert.ok(home.includes('aria-controls="board-'+area+'"'));
     assert.ok(panels[i].startsWith(' id="board-'+area+'">'));
-    assert.equal(panels[i].match(/<tr data-values=/g).length,i<2?8:5);
+    assert.equal(panels[i].match(/<tr data-values=/g).length,i<2?7:2);
   }
   assert.ok(panels[0].includes('data-values="75 3 3"'));
-  assert.ok(panels[2].includes('32.65 s'));
-  assert.ok(panels[3].includes('$0.1261'));
+  assert.ok(panels[2].includes('32.91 s'));
+  assert.ok(panels[3].includes('4.33¢'));
+  assert.ok(panels[3].includes('12.61¢'));
+  const runs=require('../../benchmarks/terminal_bench/dev/speed-2026-12-12.results.json');
+  const records=read('evidence.html').split('id="cost"')[1].split('</table>')[0];
+  for(const id of ['kaos-sample','kaos-sample-2','claude','kaos','kaos-2']){
+    const jobs=runs.trials.filter(r=>runs.groups[id].jobs.includes(r.job));
+    const tokens=jobs.reduce((sum,r)=>sum+r.input_tokens+r.output_tokens,0);
+    const cents=jobs.reduce((sum,r)=>sum+r.list_usd,0)*100;
+    assert.ok(records.includes(tokens.toLocaleString('en-US')+'</td><td class="n">'+cents.toFixed(2)+'¢'));
+  }
 });
 test('each result links to its original run and matches the verified outcome',()=>{
   const home=read('index.html');
@@ -68,6 +77,8 @@ test('each result links to its original run and matches the verified outcome',()
   for(const [file,arms] of groups){
     const source=JSON.parse(read('assets/retention-'+file+'.json'));
     for(const arm of arms){
+      // The earlier Kaos release stays in the archive, with its original link ID.
+      if(index===1){index++;continue;}
       for(const r of source.filter(r=>r.arm===arm)){
         const ok=['exit 0','end_turn','merged'].includes(r.completion)&&r.grade.behavior&&r.grade.suite;
         const id='retention.html#run='+index+'-'+r.name+'-'+r.phase;
@@ -79,6 +90,6 @@ test('each result links to its original run and matches the verified outcome',()
       index++;
     }
   }
-  assert.equal(links,78);
+  assert.equal(links,66);
   assert.equal(home.match(/href="retention.html#run=/g).length,links);
 });

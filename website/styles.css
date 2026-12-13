@@ -506,9 +506,9 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
 .board-tools select{font-family:inherit;cursor:pointer;border:1px solid #3a3646;padding-inline:12px 24px;background:#14131c}
 .board-tools select:hover{border-color:var(--accent)}
 @media(scripting:enabled){
-  .board-tools[hidden]~.board-panel:not(#board-retention),.board-panel h3{display:none}
+  .board-tools[hidden]~.board-panel:not(#board-retention){display:none}
 }
-.board-panel h3{margin:25px 0 8px}
+.board-panel h3{margin:28px 0 8px;font-size:clamp(20px,2vw,26px)}
 .board-panel p{margin:0;letter-spacing:-.01em}
 .board-panel strong{font-weight:540}
 .board-panel .board-note{margin:14px 0 0;font-size:14px}
@@ -577,7 +577,8 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
   .metric small{font-size:11px}
   .board-footer{align-items:flex-start;flex-direction:column;gap:9px}
 }
-@media(max-width:940px){
+@media(max-width:1050px){
+  .board-tools{flex-wrap:wrap}
   .board-tools button{padding:0 12px}
   .leaderboard [data-label] span{min-width:0;padding-inline:7px}
   .leaderboard .metric div{flex-wrap:wrap}
@@ -591,7 +592,8 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
   .board-tools{margin:20px 0 14px}
   .board-tools [role=group]{width:100%;gap:2px}
   .board-tools button{font-size:clamp(12px,3vw,15px);flex:1 0 auto;padding:0 4px}
-  .board-tools select{font-size:14px}
+  .board-tools label:not([hidden]){flex-wrap:wrap;gap:6px 12px;justify-content:flex-start}
+  .board-tools select{font-size:14px;max-width:100%}
   .board-panel p{font-size:15px}
   .leaderboard,.leaderboard tbody:not([hidden]),.leaderboard .run-list:not([hidden]),.leaderboard .run-list td{display:block}
   .leaderboard tr[data-values]{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:10px 14px 13px;gap:8px 16px;border-top:1px solid #302d3b}

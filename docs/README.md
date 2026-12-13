@@ -19,7 +19,7 @@ We asked each agent to fix a bug, then reintroduced it on two branches. In a fre
 
 The older branch has only the original smoke test. The other branch keeps any tests the agent added. Sonnet and GPT worked on the same four projects. Local Qwen used two earlier projects. A Kaos run with Qwen timed out after writing a correct fix and counted as a miss. We ran each configuration once and used these examples to develop Kaos. Compare harnesses within each model group.
 
-The [leaderboard](https://www.kaosharness.com/#benchmarks) separates [first fixes](https://www.kaosharness.com/?area=fixes#benchmarks) from recovery in a fresh session. Filter by model and expand a harness to see each test. [Speed](https://www.kaosharness.com/?area=time#benchmarks) and [estimated cost](https://www.kaosharness.com/?area=cost#benchmarks) cover three separate terminal tasks.
+The [leaderboard](https://www.kaosharness.com/#benchmarks) separates [first fixes](https://www.kaosharness.com/?area=fixes#benchmarks) from recovery in a fresh session. Choose a harness to compare with Kaos on the same model. Expand its row to see each test. [Speed](https://www.kaosharness.com/?area=time#benchmarks) and [estimated cost](https://www.kaosharness.com/?area=cost#benchmarks) cover three separate terminal tasks.
 
 [Inspect all 102 submissions](https://www.kaosharness.com/retention) · [GPT results](https://www.kaosharness.com/retention#gpt) · [Local Qwen results](https://www.kaosharness.com/retention#qwen) · [Run the benchmark](../benchmarks/branch_retention/README.md) · [How Kaos checks older branches](project-checks.md#when-the-branch-predates-the-test)
 

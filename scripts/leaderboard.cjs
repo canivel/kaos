@@ -10,7 +10,7 @@ const studies = [
   ['gpt', 'GPT-6.1 Terra', 'gpt', [
     [3, 'Kaos GPT', 'Kaos', '3.4.1', 'kaos'], [4, 'Codex CLI', 'Codex CLI', '', 'openai']]],
   ['followup', 'Sonnet 5.5', 'followup', [
-    [0, 'KAOS 3.4.1', 'Kaos', '3.4.1', 'kaos'], [1, 'KAOS Sonnet', 'Kaos', '3.4.0', 'kaos'],
+    [0, 'KAOS 3.4.1', 'Kaos', '3.4.1', 'kaos'],
     [2, 'Claude Code', 'Claude Code', '', 'claude']]],
   ['qwen', 'Local Qwen3.8 27B', 'results', [
     [5, 'KAOS Qwen', 'Kaos', 'dev', 'kaos'], [6, 'OpenHands SDK', 'OpenHands SDK', '', 'openhands'],
@@ -24,8 +24,8 @@ const tasks = {
 const phaseNames = {correction:'First fix', branch:'Without new tests', intact:'With new tests'};
 const passed = r => r.grade.behavior && r.grade.suite && ['exit 0','merged','end_turn'].includes(r.completion);
 const ratio = rows => [rows.filter(passed).length, rows.length];
-const usd = n => '$' + n.toFixed(4);
-const seconds = n => n.toFixed(2) + ' s';
+const cents = n => (100 * n).toFixed(2) + '¢';
+const seconds = n => (Math.round(n * 100) / 100).toFixed(2) + ' s';
 
 function fixes(initial) {
   return studies.map(([id, model, file, arms]) => {
@@ -55,23 +55,26 @@ function fixes(initial) {
   });
 }
 
+// Each observation is one complete three-task run. Never average across profiles.
 function terminal(cost) {
-  const rows = ['kaos-sample','kaos-sample-2','claude','kaos','kaos-2'].map(id => {
+  const format = cost ? cents : seconds;
+  function observation(id) {
     const group = timing.groups[id];
     const runs = group.jobs.map(job => timing.trials.find(r => r.job === job));
     assert.deepEqual(runs.map(r => r.task), timing.groups.claude.jobs.map(job => timing.trials.find(r => r.job === job).task));
     assert.ok(runs.every(r => r.solved && r.model === 'claude-sonnet-5-5' && r.list_usd > 0));
     assert.equal(group.passed, 13);
     const parts = runs.map(r => cost ? r.list_usd : r.seconds);
-    const total = parts.reduce((a,b) => a + b, 0);
-    if (!cost) assert.equal(seconds(total), seconds(group.seconds));
-    const values = [total, ...parts];
-    const labels = values.map(cost ? usd : seconds);
-    const claude = id === 'claude';
-    const version = claude ? '' : (id.includes('sample') ? 'sample' : 'shell') + (id.endsWith('-2') ? ' 2' : ' 1');
-    const tokens = runs.reduce((sum,r) => sum + r.input_tokens + r.output_tokens, 0);
-    return {name: claude ? 'Claude Code' : 'Kaos', logo: claude ? 'claude' : 'kaos', version, labels, values,
-      count: cost ? tokens.toLocaleString('en-US') + ' tokens' : '', link: 'evidence.html#terminal'};
+    return [cost ? parts.reduce((a,b) => a + b, 0) : group.seconds, ...parts];
+  }
+  const profiles = [
+    ['Kaos','kaos',['kaos-sample','kaos-sample-2']],
+    ['Claude Code','claude',['claude']]
+  ];
+  const rows = profiles.map(([name, logo, ids]) => {
+    const runs = ids.map(observation);
+    const values = runs[0].map((_,i) => runs.reduce((sum,r) => sum + r[i], 0) / runs.length);
+    return {name, logo, values, labels: values.map(format), count: '', link:'evidence.html#terminal'};
   });
   return [{id:'followup', model:'Sonnet 5.5', rows}];
 }
@@ -114,8 +117,8 @@ function render(html) {
   const boards = {
     retention: table('retention', 'Fixes recovered in a new session', ['Recovered', 'Without new tests', 'With new tests'], fixes(false)),
     fixes: table('fixes', 'Bugs fixed on the first request', ['Fixed', 'Python', 'JavaScript'], fixes(true)),
-    time: table('time', 'Agent time in seconds', ['Total time', 'Log counts', 'Async tasks', 'Vim macros'], terminal(false), true),
-    cost: table('cost', 'Estimated list price in USD', ['Total cost', 'Log counts', 'Async tasks', 'Vim macros'], terminal(true), true)
+    time: table('time', 'Agent time in seconds', ['Total time', 'Count logs', 'Cancel tasks', 'Edit 1M rows'], terminal(false), true),
+    cost: table('cost', 'Estimated list price in US cents', ['Total cost', 'Count logs', 'Cancel tasks', 'Edit 1M rows'], terminal(true), true)
   };
   for (const [name, markup] of Object.entries(boards)) {
     const start = '<!-- leaderboard ' + name + ' -->';

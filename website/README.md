@@ -30,8 +30,10 @@ From the linked `website/` folder, use `npx vercel` for a preview or
   [bug fixing](https://www.kaosharness.com/?area=fixes#benchmarks),
   [speed](https://www.kaosharness.com/?area=time#benchmarks) and
   [estimated cost](https://www.kaosharness.com/?area=cost#benchmarks).
-  The first two views group scores by model. Expand a harness to inspect each test.
-  The other views use only the five complete Sonnet runs on the three terminal tasks.
+  The first two views compare harnesses using the same model. Expand a harness to inspect each test.
+  For speed and cost, average the two Kaos runs with sample checks and compare them
+  with the single Claude Code run. Show the two earlier Kaos shell runs separately
+  on the evidence page. Use full precision before rounding times and US cents.
 - After updating the [archive](../benchmarks/branch_retention/README.md) or the timing data,
   run `node scripts/leaderboard.cjs` from the repository root. Commit the resulting
   static tables in `website/index.html`. Keep the five JSON files under
