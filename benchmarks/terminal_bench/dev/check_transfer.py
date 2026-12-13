@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
+from contextlib import closing
 import tempfile
 import time
 from unittest.mock import patch
@@ -88,13 +90,16 @@ async def case(tmp, index, name, field, old, new, control):
         shutil.rmtree(root)
         root.mkdir()
         (root / "template.json").write_bytes(template)
-        # Each arm starts with an independent copy of the same closed SQLite database.
+        # Use the SQLite API so pending WAL pages are part of both snapshots.
         database = tmp / f"{learning}.db"
-        shutil.copyfile(teach_db, database)
+        with closing(sqlite3.connect(teach_db)) as source, closing(sqlite3.connect(database)) as dest:
+            source.backup(dest)
         db = Kaos(str(database))
         try:
             with Workspace(root, strict=True, network=False) as ws:
                 row = await run(db, ws, PROMPT, learning)
+                if row["active"] != teacher["active"]:
+                    raise RuntimeError("Snapshot lost the learned checks")
                 row["passed"] = grade(root, template, dict(desired, name="lima"))
                 row["template_sha256"] = hashlib.sha256(template).hexdigest()
                 print(json.dumps(dict(case=name, phase="transfer", **row)), flush=True)
