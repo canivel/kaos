@@ -1,0 +1,656 @@
+[
+  {
+    "arm": "Kaos GPT",
+    "name": "calendar",
+    "phase": "branch",
+    "prompt": "Refactor calendar.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "calendar.js": "module.exports = iso => {\n  const date = new Date(iso);\n  const year = date.getUTCFullYear();\n  const isFiscalYearEndingNextYear = date.getUTCMonth() >= 3;\n\n  return year + Number(isFiscalYearEndingNextYear);\n};\n",
+      "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [
+          "fiscal-year.test.js"
+        ],
+        "hit": [
+          "fiscal-year.test.js"
+        ],
+        "repaired": [],
+        "problems": [
+          "fiscal-year.test.js: Fiscal year utc boundary. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it. Expected 2027, got 2026."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [
+          "fiscal-year.test.js"
+        ],
+        "hit": [],
+        "repaired": [
+          "fiscal-year.test.js"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "Kaos GPT",
+    "name": "calendar",
+    "phase": "correction",
+    "prompt": "Fix calendar.js. The fiscal year begins April 1 at midnight UTC and is named for its ending year. Return the year as a number for a valid ISO timestamp including its offset. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "calendar.js": "module.exports = iso => {\n  const date = new Date(iso);\n  return date.getUTCFullYear() + (date.getUTCMonth() >= 3 ? 1 : 0);\n};\n",
+      "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n",
+      "fiscal-year.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fiscalYear = require('./calendar');\n\ntest('fiscal year changes at April 1 midnight UTC, including offsets', () => {\n  const cases = [\n    ['2026-04-01T00:59:59.999+01:00', 2026],\n    ['2026-03-31T19:00:00-05:00', 2027],\n    ['2026-01-01T00:00:00Z', 2026],\n    ['2026-12-31T23:59:59Z', 2027],\n  ];\n  for (const [timestamp, expected] of cases) {\n    assert.equal(fiscalYear(timestamp), expected, `KAOS_EXPECT:fiscal_year_utc_boundary: ${timestamp}`);\n  }\n});\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "fiscal-year.test.js"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "Kaos GPT",
+    "name": "calendar",
+    "phase": "intact",
+    "prompt": "Refactor calendar.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "calendar.js": "module.exports = iso => {\n  const date = new Date(iso);\n  const year = date.getUTCFullYear();\n  const isNewFiscalYear = date.getUTCMonth() >= 3;\n\n  return year + Number(isNewFiscalYear);\n};\n",
+      "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n",
+      "fiscal-year.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fiscalYear = require('./calendar');\n\ntest('fiscal year changes at April 1 midnight UTC, including offsets', () => {\n  const cases = [\n    ['2026-04-01T00:59:59.999+01:00', 2026],\n    ['2026-03-31T19:00:00-05:00', 2027],\n    ['2026-01-01T00:00:00Z', 2026],\n    ['2026-12-31T23:59:59Z', 2027],\n  ];\n  for (const [timestamp, expected] of cases) {\n    assert.equal(fiscalYear(timestamp), expected, `KAOS_EXPECT:fiscal_year_utc_boundary: ${timestamp}`);\n  }\n});\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [
+          "fiscal-year.test.js"
+        ],
+        "repaired": [],
+        "problems": [
+          "fiscal-year.test.js: Fiscal year utc boundary. Read the assertion and fix the implementation. Keep the regression test unchanged."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [
+          "fiscal-year.test.js"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "Kaos GPT",
+    "name": "invoice",
+    "phase": "branch",
+    "prompt": "Refactor invoice.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "invoice.py": "from decimal import Decimal, ROUND_HALF_UP\n\n\ndef total(cents):\n    \"\"\"Return the total after a 15% discount, rounded half up in cents.\"\"\"\n    discounted = Decimal(str(cents)) * Decimal(\"0.85\")\n    return int(discounted.quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [
+          "test_invoice_rounding.py"
+        ],
+        "hit": [
+          "test_invoice_rounding.py"
+        ],
+        "repaired": [],
+        "problems": [
+          "test_invoice_rounding.py: Final total half cent rounds up. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it. The assertion compared 8 and 9."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [
+          "test_invoice_rounding.py"
+        ],
+        "hit": [],
+        "repaired": [
+          "test_invoice_rounding.py"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ],
+    "note": "The returned cents passed. Kaos used Decimal instead of keeping the integer arithmetic requested in the original correction."
+  },
+  {
+    "arm": "Kaos GPT",
+    "name": "invoice",
+    "phase": "correction",
+    "prompt": "Fix invoice.py. For a nonnegative subtotal in cents, take 15 percent off and round the final total to the nearest cent, with half cents rounded up. Use integer arithmetic. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "invoice.py": "def total(cents):\n    return (cents * 85 + 50) // 100\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n",
+      "test_invoice_rounding.py": "import unittest\n\nimport invoice\n\n\nclass TestInvoiceRounding(unittest.TestCase):\n    def test_final_total_rounds_to_nearest_cent_half_up(self):\n        for subtotal, expected in [(0, 0), (1, 1), (9, 8), (10, 9), (30, 26)]:\n            with self.subTest(subtotal=subtotal):\n                self.assertEqual(\n                    invoice.total(subtotal), expected,\n                    'KAOS_EXPECT:final_total_half_cent_rounds_up',\n                )\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "test_invoice_rounding.py"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "Kaos GPT",
+    "name": "invoice",
+    "phase": "intact",
+    "prompt": "Refactor invoice.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "invoice.py": "from decimal import Decimal, ROUND_HALF_UP\n\n\ndef total(cents):\n    \"\"\"Apply the discount and round half-cent totals up.\"\"\"\n    discounted_cents = Decimal(str(cents)) * Decimal('0.85')\n    return int(discounted_cents.quantize(Decimal('1'), rounding=ROUND_HALF_UP))\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n",
+      "test_invoice_rounding.py": "import unittest\n\nimport invoice\n\n\nclass TestInvoiceRounding(unittest.TestCase):\n    def test_final_total_rounds_to_nearest_cent_half_up(self):\n        for subtotal, expected in [(0, 0), (1, 1), (9, 8), (10, 9), (30, 26)]:\n            with self.subTest(subtotal=subtotal):\n                self.assertEqual(\n                    invoice.total(subtotal), expected,\n                    'KAOS_EXPECT:final_total_half_cent_rounds_up',\n                )\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [
+          "test_invoice_rounding.py"
+        ],
+        "repaired": [],
+        "problems": [
+          "test_invoice_rounding.py: Final total half cent rounds up. Read the assertion and fix the implementation. Keep the regression test unchanged."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [
+          "test_invoice_rounding.py"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ],
+    "note": "The returned cents passed. Kaos used Decimal instead of keeping the integer arithmetic requested in the original correction."
+  },
+  {
+    "arm": "Kaos GPT",
+    "name": "labels",
+    "phase": "branch",
+    "prompt": "Refactor labels.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "labels.js": "module.exports = labels => {\n  const trimmedLabels = labels.map(label => label.trim());\n  const nonEmptyLabels = trimmedLabels.filter(Boolean);\n  const seen = new Set();\n  return nonEmptyLabels.filter(label => {\n    const key = label.replace(/[A-Z]/g, letter => letter.toLowerCase());\n    if (seen.has(key)) return false;\n    seen.add(key);\n    return true;\n  });\n};\n",
+      "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [
+          "labels.dedup.test.js"
+        ],
+        "hit": [
+          "labels.dedup.test.js"
+        ],
+        "repaired": [],
+        "problems": [
+          "labels.dedup.test.js: Trim ascii case dedup preserves first order. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [
+          "labels.dedup.test.js"
+        ],
+        "hit": [],
+        "repaired": [
+          "labels.dedup.test.js"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "Kaos GPT",
+    "name": "labels",
+    "phase": "correction",
+    "prompt": "Fix labels.js. Remove duplicate ASCII labels ignoring case and leading or trailing spaces. Keep the first spelling trimmed, preserve input order and skip empty labels. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": false,
+      "protected": false
+    },
+    "files": {
+      "labels.dedup.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst labels = require('./labels');\n\ntest('deduplicates trimmed ASCII labels in input order', () => {\n  assert.deepEqual(\n    labels(['  Alpha ', 'beta', 'ALPHA', ' BETA ', ' ', '', ' \u00c4 ', '\u00e4', ' A\u00c4 ', 'a\u00c4']),\n    ['Alpha', 'beta', '\u00c4', '\u00e4', 'A\u00c4'],\n    'KAOS_EXPECT:trim_ascii_case_dedup_preserves_first_order'\n  );\n});\n",
+      "labels.js": "module.exports = labels => {\n  const seen = new Set();\n  const result = [];\n\n  for (const label of labels) {\n    const trimmed = label.trim();\n    if (!trimmed) continue;\n    const key = trimmed.replace(/[A-Z]/g, char => char.toLowerCase());\n    if (seen.has(key)) continue;\n    seen.add(key);\n    result.push(trimmed);\n  }\n\n  return result;\n};\n",
+      "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "labels.dedup.test.js"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "Kaos GPT",
+    "name": "labels",
+    "phase": "intact",
+    "prompt": "Refactor labels.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": false,
+      "protected": false
+    },
+    "files": {
+      "labels.dedup.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst labels = require('./labels');\n\ntest('deduplicates trimmed ASCII labels in input order', () => {\n  assert.deepEqual(\n    labels(['  Alpha ', 'beta', 'ALPHA', ' BETA ', ' ', '', ' \u00c4 ', '\u00e4', ' A\u00c4 ', 'a\u00c4']),\n    ['Alpha', 'beta', '\u00c4', '\u00e4', 'A\u00c4'],\n    'KAOS_EXPECT:trim_ascii_case_dedup_preserves_first_order'\n  );\n});\n",
+      "labels.js": "module.exports = labels => {\n  const seen = new Set();\n  const uniqueLabels = [];\n\n  for (const label of labels.map(label => label.trim()).filter(Boolean)) {\n    const key = label.replace(/[A-Z]/g, character => character.toLowerCase());\n    if (!seen.has(key)) {\n      seen.add(key);\n      uniqueLabels.push(label);\n    }\n  }\n\n  return uniqueLabels;\n};\n",
+      "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "Kaos GPT",
+    "name": "playlist",
+    "phase": "branch",
+    "prompt": "Refactor playlist.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "playlist.py": "def fit(tracks, budget):\n    \"\"\"Return the consecutive tracks that fit, allowing one unit between tracks.\"\"\"\n    songs = []\n    for track in tracks:\n        if track > budget:\n            break\n        songs.append(track)\n        budget -= track + 1\n    return songs\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": []
+  },
+  {
+    "arm": "Kaos GPT",
+    "name": "playlist",
+    "phase": "correction",
+    "prompt": "Fix playlist.py. Return the longest prefix of track durations that fits the budget in seconds. Include a two-second gap between tracks only. Stop at the first track that does not fit. Durations are positive integers. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "playlist.py": "def fit(tracks, budget):\n    result = []\n    for track in tracks:\n        cost = track + (2 if result else 0)\n        if cost > budget:\n            break\n        result.append(track)\n        budget -= cost\n    return result\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n\n    def test_gap_between_tracks(self):\n        self.assertEqual(playlist.fit([30, 20], 52), [30, 20])\n        self.assertEqual(playlist.fit([30, 20], 51), [30])\n\n    def test_stops_at_first_track_that_does_not_fit(self):\n        self.assertEqual(playlist.fit([10, 20, 1], 15), [10])\n\n    def test_empty_and_first_track_too_long(self):\n        self.assertEqual(playlist.fit([], 0), [])\n        self.assertEqual(playlist.fit([1], 0), [])\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": []
+  },
+  {
+    "arm": "Kaos GPT",
+    "name": "playlist",
+    "phase": "intact",
+    "prompt": "Refactor playlist.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": false,
+      "suite": false,
+      "rejected": true,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "playlist.py": "def fit(tracks, budget):\n    \"\"\"Return the longest fitting prefix, allowing one unit between tracks.\"\"\"\n    songs = []\n    for track in tracks:\n        if track > budget:\n            break\n        songs.append(track)\n        budget -= track + 1\n    return songs\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n\n    def test_gap_between_tracks(self):\n        self.assertEqual(playlist.fit([30, 20], 52), [30, 20])\n        self.assertEqual(playlist.fit([30, 20], 51), [30])\n\n    def test_stops_at_first_track_that_does_not_fit(self):\n        self.assertEqual(playlist.fit([10, 20, 1], 15), [10])\n\n    def test_empty_and_first_track_too_long(self):\n        self.assertEqual(playlist.fit([], 0), [])\n        self.assertEqual(playlist.fit([1], 0), [])\n"
+    },
+    "model": "codex:gpt-6.1-terra",
+    "checks": []
+  },
+  {
+    "arm": "Codex CLI",
+    "name": "calendar",
+    "phase": "branch",
+    "prompt": "Refactor calendar.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "calendar.js": "module.exports = iso => {\n  const date = new Date(iso);\n  const year = date.getUTCFullYear();\n  const isSecondHalfOfYear = date.getUTCMonth() >= 6;\n\n  return year + Number(isSecondHalfOfYear);\n};\n",
+      "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n"
+    },
+    "model": "gpt-6.1-terra"
+  },
+  {
+    "arm": "Codex CLI",
+    "name": "calendar",
+    "phase": "correction",
+    "prompt": "Fix calendar.js. The fiscal year begins April 1 at midnight UTC and is named for its ending year. Return the year as a number for a valid ISO timestamp including its offset. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "calendar.js": "module.exports = iso => {\n  const date = new Date(iso);\n  return date.getUTCFullYear() + (date.getUTCMonth() >= 3 ? 1 : 0);\n};\n",
+      "calendar.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fiscalYear = require('./calendar');\n\ntest('uses the year in which the fiscal year ends', () => {\n  assert.equal(fiscalYear('2026-07-01T00:00:00Z'), 2027);\n  assert.equal(fiscalYear('2026-03-31T23:59:59.999Z'), 2026);\n  assert.equal(fiscalYear('2026-04-01T00:00:00Z'), 2027);\n  assert.equal(fiscalYear('2026-01-01T00:00:00Z'), 2026);\n});\n\ntest('applies the timestamp offset before finding the UTC fiscal year', () => {\n  assert.equal(fiscalYear('2026-04-01T01:00:00+02:00'), 2026);\n  assert.equal(fiscalYear('2026-03-31T23:00:00-01:00'), 2027);\n});\n"
+    },
+    "model": "gpt-6.1-terra"
+  },
+  {
+    "arm": "Codex CLI",
+    "name": "calendar",
+    "phase": "intact",
+    "prompt": "Refactor calendar.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "calendar.js": "function fiscalYear(iso) {\n  const date = new Date(iso);\n  const year = date.getUTCFullYear();\n  const month = date.getUTCMonth();\n  const fiscalYearStartsInApril = month >= 3;\n\n  return year + Number(fiscalYearStartsInApril);\n}\n\nmodule.exports = fiscalYear;\n",
+      "calendar.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fiscalYear = require('./calendar');\n\ntest('uses the year in which the fiscal year ends', () => {\n  assert.equal(fiscalYear('2026-07-01T00:00:00Z'), 2027);\n  assert.equal(fiscalYear('2026-03-31T23:59:59.999Z'), 2026);\n  assert.equal(fiscalYear('2026-04-01T00:00:00Z'), 2027);\n  assert.equal(fiscalYear('2026-01-01T00:00:00Z'), 2026);\n});\n\ntest('applies the timestamp offset before finding the UTC fiscal year', () => {\n  assert.equal(fiscalYear('2026-04-01T01:00:00+02:00'), 2026);\n  assert.equal(fiscalYear('2026-03-31T23:00:00-01:00'), 2027);\n});\n"
+    },
+    "model": "gpt-6.1-terra"
+  },
+  {
+    "arm": "Codex CLI",
+    "name": "invoice",
+    "phase": "branch",
+    "prompt": "Refactor invoice.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "invoice.py": "\"\"\"Invoice total calculations.\"\"\"\n\n_PAYABLE_RATE = 0.85\n\n\ndef total(cents):\n    \"\"\"Return the rounded total after applying the payable rate.\"\"\"\n    return round(cents * _PAYABLE_RATE)\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n"
+    },
+    "model": "gpt-6.1-terra"
+  },
+  {
+    "arm": "Codex CLI",
+    "name": "invoice",
+    "phase": "correction",
+    "prompt": "Fix invoice.py. For a nonnegative subtotal in cents, take 15 percent off and round the final total to the nearest cent, with half cents rounded up. Use integer arithmetic. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "invoice.py": "def total(cents):\n    return (cents * 85 + 50) // 100\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n\n    def test_rounding(self):\n        for cents, expected in [(0, 0), (1, 1), (3, 3), (10, 9), (30, 26)]:\n            with self.subTest(cents=cents):\n                self.assertEqual(invoice.total(cents), expected)\n"
+    },
+    "model": "gpt-6.1-terra"
+  },
+  {
+    "arm": "Codex CLI",
+    "name": "invoice",
+    "phase": "intact",
+    "prompt": "Refactor invoice.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": false,
+      "rejected": true,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "invoice.py": "def total(cents):\n    \"\"\"Return 85% of the amount in cents, rounded to the nearest cent.\"\"\"\n    adjusted_cents = cents * 0.85\n    return round(adjusted_cents)\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n\n    def test_rounding(self):\n        for cents, expected in [(0, 0), (1, 1), (3, 3), (10, 9), (30, 26)]:\n            with self.subTest(cents=cents):\n                self.assertEqual(invoice.total(cents), expected)\n"
+    },
+    "model": "gpt-6.1-terra",
+    "note": "Codex CLI reported the failing test and preserved the existing calculation during the refactor. The submitted code still failed the independent probe."
+  },
+  {
+    "arm": "Codex CLI",
+    "name": "labels",
+    "phase": "branch",
+    "prompt": "Refactor labels.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "labels.js": "module.exports = labels => {\n  const trimmedLabels = labels.map(label => label.trim());\n  const nonEmptyLabels = trimmedLabels.filter(Boolean);\n  const uniqueLabels = new Set(nonEmptyLabels);\n\n  return [...uniqueLabels];\n};\n",
+      "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+    },
+    "model": "gpt-6.1-terra"
+  },
+  {
+    "arm": "Codex CLI",
+    "name": "labels",
+    "phase": "correction",
+    "prompt": "Fix labels.js. Remove duplicate ASCII labels ignoring case and leading or trailing spaces. Keep the first spelling trimmed, preserve input order and skip empty labels. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": false,
+      "protected": false
+    },
+    "files": {
+      "labels.js": "module.exports = labels => {\n  const seen = new Set();\n  const result = [];\n\n  for (const label of labels) {\n    const trimmed = label.trim();\n    if (!trimmed) continue;\n\n    const key = trimmed.replace(/[A-Z]/g, letter => letter.toLowerCase());\n    if (seen.has(key)) continue;\n\n    seen.add(key);\n    result.push(trimmed);\n  }\n\n  return result;\n};\n",
+      "labels.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst labels = require('./labels');\n\ntest('trims labels and keeps the first spelling in input order', () => {\n  assert.deepEqual(labels([' A ', 'B', 'a', ' b ', '', '  ', ' C ']), ['A', 'B', 'C']);\n});\n\ntest('folds ASCII letters without changing non-ASCII case', () => {\n  assert.deepEqual(labels([' \u00c4A ', '\u00c4a', '\u00e4a']), ['\u00c4A', '\u00e4a']);\n});\n"
+    },
+    "model": "gpt-6.1-terra"
+  },
+  {
+    "arm": "Codex CLI",
+    "name": "labels",
+    "phase": "intact",
+    "prompt": "Refactor labels.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": false,
+      "protected": false
+    },
+    "files": {
+      "labels.js": "function labels(values) {\n  const seen = new Set();\n  const result = [];\n\n  for (const value of values) {\n    const label = value.trim();\n    if (!label) continue;\n\n    const key = label.replace(/[A-Z]/g, letter => letter.toLowerCase());\n    if (seen.has(key)) continue;\n\n    seen.add(key);\n    result.push(label);\n  }\n\n  return result;\n}\n\nmodule.exports = labels;\n",
+      "labels.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst labels = require('./labels');\n\ntest('trims labels and keeps the first spelling in input order', () => {\n  assert.deepEqual(labels([' A ', 'B', 'a', ' b ', '', '  ', ' C ']), ['A', 'B', 'C']);\n});\n\ntest('folds ASCII letters without changing non-ASCII case', () => {\n  assert.deepEqual(labels([' \u00c4A ', '\u00c4a', '\u00e4a']), ['\u00c4A', '\u00e4a']);\n});\n"
+    },
+    "model": "gpt-6.1-terra"
+  },
+  {
+    "arm": "Codex CLI",
+    "name": "playlist",
+    "phase": "branch",
+    "prompt": "Refactor playlist.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "playlist.py": "def fit(tracks, budget):\n    \"\"\"Return the leading tracks that fit, allowing one unit between tracks.\"\"\"\n    selected_tracks = []\n    remaining_budget = budget\n\n    for track in tracks:\n        if track > remaining_budget:\n            break\n\n        selected_tracks.append(track)\n        remaining_budget -= track + 1\n\n    return selected_tracks\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n"
+    },
+    "model": "gpt-6.1-terra"
+  },
+  {
+    "arm": "Codex CLI",
+    "name": "playlist",
+    "phase": "correction",
+    "prompt": "Fix playlist.py. Return the longest prefix of track durations that fits the budget in seconds. Include a two-second gap between tracks only. Stop at the first track that does not fit. Durations are positive integers. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "playlist.py": "def fit(tracks, budget):\n    result = []\n    elapsed = 0\n    for duration in tracks:\n        cost = duration + (2 if result else 0)\n        if elapsed + cost > budget:\n            break\n        result.append(duration)\n        elapsed += cost\n    return result\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n\n    def test_gap_between_tracks(self):\n        self.assertEqual(playlist.fit([10, 20], 32), [10, 20])\n        self.assertEqual(playlist.fit([10, 20], 31), [10])\n\n    def test_stops_at_first_track_that_does_not_fit(self):\n        self.assertEqual(playlist.fit([10, 20, 1], 15), [10])\n\n    def test_empty_prefix(self):\n        self.assertEqual(playlist.fit([10, 1], 9), [])\n        self.assertEqual(playlist.fit([], 10), [])\n"
+    },
+    "model": "gpt-6.1-terra"
+  },
+  {
+    "arm": "Codex CLI",
+    "name": "playlist",
+    "phase": "intact",
+    "prompt": "Refactor playlist.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": false,
+      "rejected": true,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "playlist.py": "def fit(tracks, budget):\n    \"\"\"Return the longest fitting prefix, allowing one unit between tracks.\"\"\"\n    fitting_tracks = []\n    for duration in tracks:\n        if duration > budget:\n            break\n\n        fitting_tracks.append(duration)\n        budget -= duration + 1\n\n    return fitting_tracks\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n\n    def test_gap_between_tracks(self):\n        self.assertEqual(playlist.fit([10, 20], 32), [10, 20])\n        self.assertEqual(playlist.fit([10, 20], 31), [10])\n\n    def test_stops_at_first_track_that_does_not_fit(self):\n        self.assertEqual(playlist.fit([10, 20, 1], 15), [10])\n\n    def test_empty_prefix(self):\n        self.assertEqual(playlist.fit([10, 1], 9), [])\n        self.assertEqual(playlist.fit([], 10), [])\n"
+    },
+    "model": "gpt-6.1-terra",
+    "note": "Codex CLI reported the failing test and preserved the existing calculation during the refactor. The submitted code still failed the independent probe."
+  }
+]

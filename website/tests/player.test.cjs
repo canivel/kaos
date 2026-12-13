@@ -36,7 +36,7 @@ test('the parallel agents demo and benchmark copies match their sources',()=>{
     assert.ok(read('index.html').includes('assets/agents'+ext));
     assert.ok(fs.statSync(path.join(__dirname,'../assets/agents'+ext)).size>0);
   }
-  for(const name of ['fixtures','results','fresh','followup']){
+  for(const name of ['fixtures','results','fresh','followup','gpt']){
     assert.deepEqual(JSON.parse(read('assets/retention-'+name+'.json')),
                      JSON.parse(read('../benchmarks/branch_retention/'+name+'.json')));
   }
@@ -45,18 +45,32 @@ test('the parallel agents demo and benchmark copies match their sources',()=>{
 test('the home comparison links every follow-up and counts verified submissions',()=>{
   const home=read('index.html');
   assert.ok(home.indexOf('id="benchmarks"') < home.indexOf('id="how"'));
-  const rows=JSON.parse(read('assets/retention-followup.json'));
-  const arms=['KAOS 3.4.1','KAOS Sonnet','Claude Code'];
-  const totals=[0,0,0];
-  assert.equal(rows.length,36);
-  for(const row of rows) {
-    if(row.phase==='correction')continue;
-    const index=arms.indexOf(row.arm);
-    assert.ok(index>=0);
-    const ok=['exit 0','end_turn'].includes(row.completion)&&row.grade.behavior&&row.grade.suite;
-    if(ok)totals[index]++;
-    const link='retention.html#run='+index+'-'+row.name+'-'+row.phase;
-    assert.ok(home.includes('href="'+link+'" class="'+(ok?'recovered':'missed')+'"'),link);
+  const groups=[
+    ['followup',['KAOS 3.4.1','KAOS Sonnet','Claude Code'],['invoice','labels','calendar','playlist']],
+    ['gpt',['Kaos GPT','Codex CLI'],['invoice','labels','calendar','playlist']],
+    ['results',['KAOS Qwen','OpenHands SDK','OpenCode'],['delivery','backoff']]
+  ];
+  const chart=home.slice(home.indexOf('<figure class="recovery card"'),home.indexOf('id="how"'));
+  let index=0, links=0;
+  for(const [file,arms,tasks] of groups){
+    const source=JSON.parse(read('assets/retention-'+file+'.json'));
+    for(const arm of arms){
+      let total=0;
+      const row=chart.split('<div class="result-row">').find(r=>r.includes('#run='+index+'-'));
+      assert.ok(row,arm);
+      for(const phase of ['branch','intact'])for(const task of tasks){
+        const matches=source.filter(r=>r.arm===arm&&r.name===task&&r.phase===phase);
+        assert.equal(matches.length,1);
+        const r=matches[0];
+        const ok=['exit 0','end_turn','merged'].includes(r.completion)&&r.grade.behavior&&r.grade.suite;
+        if(ok)total++;
+        const link='retention.html#run='+index+'-'+task+'-'+phase;
+        assert.ok(row.includes('href="'+link+'" class="'+(ok?'recovered':'missed')+'"'),link);
+        links++;
+      }
+      assert.ok(row.includes('<strong>'+total+'/'+(tasks.length*2)+'</strong>'),arm);
+      index++;
+    }
   }
-  assert.deepEqual([...home.matchAll(/<strong>(\d)\/8<\/strong>/g)].map(m=>Number(m[1])),totals);
+  assert.equal(chart.match(/href="retention.html#run=/g).length,links);
 });

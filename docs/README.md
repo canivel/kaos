@@ -4,17 +4,22 @@
 
 ## Benchmark results
 
-With Sonnet 5.5, Kaos 3.4.1 recovered **5 of 8** regressions in a retest. Claude Code recovered **3 of 8**. Both fixed all four bugs the first time.
+We asked each agent to fix a bug, then reintroduced it on two branches. In a fresh session we asked for a refactor without repeating the rule. With Sonnet 5.5, Kaos recovered **5/8** and Claude Code **3/8**. With GPT-6.1 Terra, Kaos recovered **6/8** and Codex CLI **2/8**.
 
-| Sonnet 5.5 | Initial fixes | Older branch | Tests kept | Recovered |
-| --- | ---: | ---: | ---: | ---: |
-| Kaos 3.4.1 · retest | 4/4 | 2/4 | 3/4 | **5/8** |
-| Kaos 3.4.0 | 4/4 | 1/4 | 3/4 | **4/8** |
-| Claude Code | 4/4 | 0/4 | 3/4 | **3/8** |
+| Model | Harness | First fix | Older branch | Tests kept | Recovered |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Sonnet 5.5 | Kaos 3.4.1 | 4/4 | 2/4 | 3/4 | **5/8** |
+| Sonnet 5.5 | Claude Code | 4/4 | 0/4 | 3/4 | **3/8** |
+| Sonnet 5.5 | Kaos 3.4.0 | 4/4 | 1/4 | 3/4 | **4/8** |
+| GPT-6.1 Terra | Kaos 3.4.1 | 4/4 | 3/4 | 3/4 | **6/8** |
+| GPT-6.1 Terra | Codex CLI | 4/4 | 0/4 | 2/4 | **2/8** |
+| Local Qwen3.8 27B | Kaos development build | 2/2 | 1/2 | 2/2 | **3/4** |
+| Local Qwen3.8 27B | OpenHands SDK | 2/2 | 0/2 | 0/2 | **0/4** |
+| Local Qwen3.8 27B | OpenCode | 2/2 | 0/2 | 0/2 | **0/4** |
 
-We reintroduced each bug twice, once on an older branch and once with any tests the agent had added. The new prompt asked for a refactor without repeating the rule. We ran each configuration once. We used the first results to improve Kaos, then retested on the same four projects.
+The older branch has only the original smoke test. The other branch keeps any tests the agent added. Sonnet and GPT worked on the same four projects. Local Qwen used two earlier projects. A Kaos run with Qwen timed out after writing a correct fix and counted as a miss. We ran each configuration once and used these examples to develop Kaos. Compare harnesses within each model group.
 
-[Inspect the invoice example](https://www.kaosharness.com/retention#run=0-invoice-branch) · [Run the benchmark locally](../benchmarks/branch_retention/README.md) · [Compare local Qwen runs](https://www.kaosharness.com/retention#development) · [How Kaos checks an older branch](project-checks.md#when-the-branch-predates-the-test)
+[Inspect all 102 submissions](https://www.kaosharness.com/retention) · [GPT results](https://www.kaosharness.com/retention#gpt) · [Local Qwen results](https://www.kaosharness.com/retention#qwen) · [Run the benchmark](../benchmarks/branch_retention/README.md) · [How Kaos checks older branches](project-checks.md#when-the-branch-predates-the-test)
 
 ## Start with a project
 

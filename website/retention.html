@@ -29,12 +29,14 @@ a{color:var(--accent)}</style><main><header><a href="https://www.kaosharness.com
 <h1>Did the next agent<br>keep the fix?</h1>
 <p class="lead">We asked each agent to fix a bug. Then we reintroduced it on two branches and requested a refactor in a fresh session. We never repeated the requirement.</p>
 <label>Experiment<select id="study">
-  <option value="followup">Four new projects · Sonnet 5.5</option>
+  <option value="followup">Sonnet 5.5 · Kaos and Claude Code</option>
+  <option value="gpt">GPT-6.1 Terra · Kaos and Codex CLI</option>
+  <option value="qwen">Local Qwen · Kaos, OpenHands SDK and OpenCode</option>
   <option value="development">Two development projects · Sonnet, GPT and Qwen</option>
 </select></label>
 <h2>Results by harness</h2><section class="box"><table><thead><tr><th>Harness and workers</th><th>Initial fix</th><th>Older files</th><th>Tests intact</th><th>Recovered</th></tr></thead><tbody id="scores"></tbody></table></section>
 <p class="note" id="scope"></p>
-<p class="note">Older files have only the starting tests. Tests intact includes any tests the agent added during the initial fix. A recovery requires a completed task, a passing suite and correct behavior on independent inputs. The two follow-ups per bug are related. We ran each configuration once.</p>
+<p class="note">The older branch has only the original tests. The other branch keeps any tests the agent added during the initial fix. A recovery requires a completed task, a passing suite and correct behavior on independent inputs. The two follow-ups per bug are related. We ran each configuration once.</p>
 <h2>Inspect a run</h2><section class="box" id="inspect"><div class="flex">
 <label>Harness<select id="arm"></select></label><label>Project<select id="task"></select></label>
 <label>Task<select id="phase"><option value="branch">Refactor older files</option><option value="intact">Refactor with tests</option><option value="correction">Initial fix</option></select></label></div>
@@ -44,7 +46,7 @@ a{color:var(--accent)}</style><main><header><a href="https://www.kaosharness.com
 <p>We disabled model calls and ran the same saved checks from the earlier Kaos build on the older files. For each bug, we gave both versions the same faulty implementation and a different correct implementation.</p>
 <div class="grid"><section class="box"><h3>Earlier Kaos</h3><strong>Four missing-file warnings</strong><p>Both correct and incorrect implementations stopped at the same warning.</p></section>
 <section class="box"><h3>Candidate Kaos</h3><strong class="pass">Two faults caught · Two controls accepted</strong><p>Kaos recovered each verified test from a local snapshot. It checked a temporary copy and left the checkout untouched.</p></section></div>
-<p class="note">GPT means GPT-6.1 Terra. Sonnet means Claude Sonnet 5.5. Qwen means Qwen3.8 27B MLX 4-bit. Kaos had automatic learning enabled. The local model runs shared hardware. These examples informed development. The report and replay archive include the exact prompts, submitted files and limitations.</p>
-<p><a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read the protocol and replay all 78 submissions ↗</a> · <a href="https://www.kaosharness.com/evidence">More comparisons</a></p>
+<p class="note">GPT means GPT-6.1 Terra. Sonnet means Claude Sonnet 5.5. Qwen means Qwen3.8 27B MLX 4-bit. Kaos had automatic learning enabled. The local model runs shared hardware. These examples informed development. The repository contains all prompts, submitted files, probes and limitations.</p>
+<p><a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read the protocol and replay all 102 submissions ↗</a> · <a href="https://www.kaosharness.com/evidence">More comparisons</a></p>
 </main>
 <script src="retention.js"></script></html>
