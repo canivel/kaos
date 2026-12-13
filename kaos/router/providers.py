@@ -1296,7 +1296,13 @@ class ClaudeCodeProvider(LLMProvider):
                         f"claude produced no output for {self.idle_timeout}s "
                         f"(received {sum(len(c) for c in stdout_chunks)} bytes total)"
                     )
-                if not chunk:        # EOF — process finished writing
+                if not chunk:
+                    # A CLI can close stdout before its exit status is available.
+                    # Killing it in that interval can race asyncio's child watcher.
+                    try:
+                        await asyncio.wait_for(proc.wait(), max(0.0, wall_deadline - loop.time()))
+                    except asyncio.TimeoutError:
+                        raise TimeoutError(f"claude wall timeout after {self.timeout}s during exit") from None
                     break
                 stdout_chunks.append(chunk)
                 if on_chunk is not None:

@@ -741,8 +741,14 @@ class Workspace:
         env = {**os.environ, **_SNAPSHOT_ENV,
                "GIT_DIR": str(self._shadow_dir), "GIT_WORK_TREE": str(self.root)}
         env.pop("GIT_INDEX_FILE", None)
+        # Git patches contain both protocol newlines and file bytes. Text
+        # mode would normalize the file content before another worker applies it.
+        patch = "--binary" in args
         r = subprocess.run(["git", *args], cwd=str(self.root), env=env,
-                           capture_output=True, text=True, timeout=120)
+                           capture_output=True, text=not patch, timeout=120)
+        if patch:
+            r.stdout = r.stdout.decode("utf-8")
+            r.stderr = r.stderr.decode("utf-8", errors="replace")
         if check and r.returncode != 0:
             raise WorkspaceError(f"snapshot git {' '.join(args)} failed: {r.stderr.strip()}")
         return r
@@ -874,12 +880,15 @@ class Workspace:
         """Apply a unified diff produced by ``diff`` to this workspace."""
         if not patch.strip():
             return
-        r = subprocess.run(["git", "apply", "--whitespace=nowarn", "-"],
-                           cwd=str(self.root), input=patch, text=True,
-                           capture_output=True, timeout=120)
+        # Text stdin inserts CRs on Windows, including on Git's final
+        # no-newline marker. Send the original UTF-8 patch bytes unchanged.
+        data = patch.encode("utf-8")
+        r = subprocess.run(["git", "-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", "-"],
+                           cwd=str(self.root), input=data, capture_output=True, timeout=120)
         if r.returncode != 0:
-            raise WorkspaceError(f"patch did not apply: {r.stderr.strip()}")
-        self._journal("patch_applied", {"bytes": len(patch)})
+            detail = r.stderr.decode("utf-8", errors="replace").strip()
+            raise WorkspaceError(f"patch did not apply: {detail}")
+        self._journal("patch_applied", {"bytes": len(data)})
 
     # ── worktrees ────────────────────────────────────────────────────
 

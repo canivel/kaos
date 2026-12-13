@@ -149,3 +149,19 @@ def test_writes_are_mirrored_to_the_journal(repo, tmp_path):
     types = [e["event_type"] for e in afs.events.get_events(aid, limit=50)]
     assert "command" in types
     afs.close()
+
+
+def test_worker_patch_preserves_exact_line_endings(repo):
+    ws = Workspace(repo, sandbox="none")
+    wt = ws.worktree("endings")
+    data = {"short.txt": "ok", "windows.txt": "a\r\nb\r\n", "unix.txt": "one\ntwo\n"}
+    try:
+        snap = wt.snapshot("before edits")
+        for name, text in data.items():
+            wt.write_text(name, text)
+        patch = wt.diff(snap, binary=True)
+    finally:
+        ws.remove_worktree(wt)
+    ws.apply_patch(patch)
+    for name, text in data.items():
+        assert (repo / name).read_bytes() == text.encode()
