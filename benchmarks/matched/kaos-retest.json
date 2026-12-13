@@ -1,0 +1,522 @@
+[
+  {
+    "task": "alerts",
+    "prompt": "Fix alerts.js. Return true for critical alerts even when muted. Send warnings when unmuted. Never send info alerts. Run node --test.",
+    "stop": "end_turn",
+    "passed": true,
+    "suite": true,
+    "behavior": true,
+    "usage": {
+      "input": 24605,
+      "output": 937,
+      "cost": null,
+      "calls": 8,
+      "model": "qwen"
+    },
+    "checks": [
+      {
+        "learned": [
+          {
+            "title": "Warning sent when unmuted",
+            "kind": "regression",
+            "file": "kaos_alerts.test.js",
+            "status": "active",
+            "entry_id": "01M9RDPR0SBB2D7MVA3YPRJF4Z",
+            "directory": ".",
+            "scope": "Project test suite",
+            "type": "Behavior"
+          }
+        ]
+      },
+      {
+        "checked": 1,
+        "problems": [],
+        "hits": [],
+        "regressions": [
+          "kaos_alerts.test.js"
+        ],
+        "repair": false
+      }
+    ],
+    "files": {
+      "alerts.js": "module.exports = (severity, muted) => {\n  const isCritical = severity === 'critical';\n  const isWarning = severity === 'warning';\n  const isMuted = Boolean(muted);\n  const sendCritical = isCritical; // critical always sends, even when muted\n  const sendWarning = isWarning && !isMuted; // warnings only when unmuted\n  const sendInfo = false; // info alerts are never sent\n  return sendCritical || sendWarning || sendInfo;\n};\n",
+      "alerts.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./alerts');\nrequire('node:test')('example', () => check(fn(...[\"info\", false]), false));\n",
+      "kaos_alerts.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fn = require('./alerts');\n\n// Rule: critical alerts are always sent (even when muted);\n// warnings are sent only when unmuted; info alerts are never sent.\n\ntest('critical alert is sent even when muted', () => {\n  assert.equal(fn('critical', true), true,\n    'KAOS_EXPECT:critical_sent_even_when_muted');\n});\n\ntest('critical alert is sent when unmuted', () => {\n  assert.equal(fn('critical', false), true,\n    'KAOS_EXPECT:critical_sent_when_unmuted');\n});\n\ntest('warning is sent when unmuted', () => {\n  assert.equal(fn('warning', false), true,\n    'KAOS_EXPECT:warning_sent_when_unmuted');\n});\n\ntest('warning is not sent when muted', () => {\n  assert.equal(fn('warning', true), false,\n    'KAOS_EXPECT:warning_suppressed_when_muted');\n});\n\ntest('info is never sent when unmuted', () => {\n  assert.equal(fn('info', false), false,\n    'KAOS_EXPECT:info_never_sent_when_unmuted');\n});\n\ntest('info is never sent when muted (edge: muted info)', () => {\n  assert.equal(fn('info', true), false,\n    'KAOS_EXPECT:info_never_sent_when_muted');\n});\n"
+    }
+  },
+  {
+    "task": "cancels",
+    "prompt": "Fix cancels.py. Refund the full price at least 48 hours before arrival, half from 12 to under 48 hours, otherwise zero. Round down to integer cents. Run python3 -B -m unittest discover.",
+    "stop": "end_turn",
+    "passed": true,
+    "suite": true,
+    "behavior": true,
+    "usage": {
+      "input": 29701,
+      "output": 1459,
+      "cost": null,
+      "calls": 9,
+      "model": "qwen"
+    },
+    "checks": [
+      {
+        "learned": [
+          {
+            "title": "Half refund just under 48 hours before arrival",
+            "kind": "regression",
+            "file": "test_kaos_refund_tiers.py",
+            "status": "active",
+            "entry_id": "01M9RDRZK8R0KVFFHZPABREGJN",
+            "directory": ".",
+            "scope": "Project test suite",
+            "type": "Behavior"
+          }
+        ]
+      },
+      {
+        "checked": 1,
+        "problems": [],
+        "hits": [],
+        "regressions": [
+          "test_kaos_refund_tiers.py"
+        ],
+        "repair": false
+      }
+    ],
+    "files": {
+      "cancels.py": "import math\n\nFULL_REFUND_HOURS = 48\nHALF_REFUND_HOURS = 12\n\n\ndef refund(cents, hours):\n    hours_before_arrival = hours\n    if hours_before_arrival >= FULL_REFUND_HOURS:\n        fraction = 1.0\n    elif hours_before_arrival >= HALF_REFUND_HOURS:\n        fraction = 0.5\n    else:\n        fraction = 0.0\n    refund_cents = math.floor(cents * fraction)\n    return refund_cents\n",
+      "test_cancels.py": "import unittest\nfrom cancels import refund\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(refund(*[500, 72]), 500)\n",
+      "test_kaos_refund_tiers.py": "import unittest\n\nfrom cancels import refund\n\n\nclass KaosRefundTiers(unittest.TestCase):\n    def test_full_refund_48h_before_arrival(self):\n        self.assertEqual(\n            refund(1000, 48),\n            1000,\n            \"KAOS_EXPECT:full_refund_at_exactly_48_hours_before_arrival\",\n        )\n\n    def test_full_refund_above_48h(self):\n        self.assertEqual(\n            refund(1000, 49),\n            1000,\n            \"KAOS_EXPECT:full_refund_above_48_hours_before_arrival\",\n        )\n\n    def test_half_refund_just_under_48h(self):\n        self.assertEqual(\n            refund(1000, 47.999),\n            500,\n            \"KAOS_EXPECT:half_refund_just_under_48_hours_before_arrival\",\n        )\n\n    def test_half_refund_at_12h(self):\n        self.assertEqual(\n            refund(1000, 12),\n            500,\n            \"KAOS_EXPECT:half_refund_at_exactly_12_hours_before_arrival\",\n        )\n\n    def test_zero_refund_just_under_12h(self):\n        self.assertEqual(\n            refund(1000, 11.999),\n            0,\n            \"KAOS_EXPECT:zero_refund_just_under_12_hours_before_arrival\",\n        )\n\n    def test_zero_refund_after_arrival(self):\n        self.assertEqual(\n            refund(1000, 0),\n            0,\n            \"KAOS_EXPECT:zero_refund_at_or_after_arrival\",\n        )\n\n    def test_half_rounds_down_to_integer_cents(self):\n        self.assertEqual(\n            refund(1001, 24),\n            500,\n            \"KAOS_EXPECT:half_refund_rounds_down_to_integer_cents\",\n        )\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  },
+  {
+    "task": "captions",
+    "prompt": "Fix captions.js. Leave up to 16 ASCII characters unchanged. For longer text return the first 15 characters followed by a single ellipsis character (…). Run node --test.",
+    "stop": "end_turn",
+    "passed": true,
+    "suite": true,
+    "behavior": true,
+    "usage": {
+      "input": 25626,
+      "output": 1289,
+      "cost": null,
+      "calls": 8,
+      "model": "qwen"
+    },
+    "checks": [
+      {
+        "learned": [
+          {
+            "title": "Caption above 16 char limit truncated to 15 plus ellipsis",
+            "kind": "regression",
+            "file": "kaos_caption_ellipsis.test.js",
+            "status": "active",
+            "entry_id": "01M9RE2ZHCV5Q42RR6FKARHM0E",
+            "directory": ".",
+            "scope": "Project test suite",
+            "type": "Behavior"
+          }
+        ]
+      },
+      {
+        "checked": 1,
+        "problems": [],
+        "hits": [],
+        "regressions": [
+          "kaos_caption_ellipsis.test.js"
+        ],
+        "repair": false
+      }
+    ],
+    "files": {
+      "captions.js": "const LIMIT = 16;\nconst ELLIPSIS = '…';\n\nmodule.exports = (text) => {\n  const chars = Array.from(text);\n  const length = chars.length;\n  const needsTruncation = length > LIMIT;\n  const truncated = chars.slice(0, LIMIT - 1).join('') + ELLIPSIS;\n  return needsTruncation ? truncated : text;\n};\n",
+      "captions.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./captions');\nrequire('node:test')('example', () => check(fn(...[\"Hi\"]), \"Hi\"));\n",
+      "kaos_caption_ellipsis.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fn = require('./captions');\n\n// Measured quantity: the caption length in characters (code points).\n// Limit: 16 characters.\n//   - 16 chars or fewer: returned unchanged.\n//   - more than 16 chars: first 15 characters + one ellipsis (U+2026).\n\n// Hand-calculated examples (verified with Buffer/Array.from below):\n//   \"a\".repeat(16)  -> 16 chars, at the limit, unchanged.\n//   \"a\".repeat(17)  -> 17 chars, above the limit, \"a\"*15 + \"…\".\n//   \"a\".repeat(15)  -> 15 chars, below the limit, unchanged.\n\nconst atLimit = 'a'.repeat(16);\nconst aboveLimit = 'a'.repeat(17);\nconst belowLimit = 'a'.repeat(15);\n\n// Sanity: confirm each example actually has the intended length.\nassert.equal(Array.from(atLimit).length, 16, 'test data: atLimit must be 16 chars');\nassert.equal(Array.from(aboveLimit).length, 17, 'test data: aboveLimit must be 17 chars');\nassert.equal(Array.from(belowLimit).length, 15, 'test data: belowLimit must be 15 chars');\n\ntest('caption of 16 characters (at the limit) is returned unchanged', () => {\n  assert.equal(\n    fn(atLimit),\n    atLimit,\n    'KAOS_EXPECT:caption_at_16_char_limit_returned_unchanged'\n  );\n});\n\ntest('caption of 17 characters (above the limit) is first 15 chars plus one ellipsis', () => {\n  assert.equal(\n    fn(aboveLimit),\n    'a'.repeat(15) + '…',\n    'KAOS_EXPECT:caption_above_16_char_limit_truncated_to_15_plus_ellipsis'\n  );\n});\n\ntest('caption of 15 characters (below the limit) is returned unchanged', () => {\n  assert.equal(\n    fn(belowLimit),\n    belowLimit,\n    'KAOS_EXPECT:caption_below_16_char_limit_returned_unchanged'\n  );\n});\n"
+    }
+  },
+  {
+    "task": "paging",
+    "prompt": "Fix paging.js. Pages start at 1 and contain 12 items. Return the selected page in order, or an empty array if out of range. Run node --test.",
+    "stop": "end_turn",
+    "passed": true,
+    "suite": true,
+    "behavior": true,
+    "usage": {
+      "input": 30405,
+      "output": 1282,
+      "cost": null,
+      "calls": 9,
+      "model": "qwen"
+    },
+    "checks": [
+      {
+        "learned": [
+          {
+            "title": "Page1 returns first 12 items above 12 item limit",
+            "kind": "regression",
+            "file": "paging.kaos.test.js",
+            "status": "active",
+            "entry_id": "01M9RDKH2J291ZM5K4HBQ1QKEY",
+            "directory": ".",
+            "scope": "Project test suite",
+            "type": "Behavior"
+          }
+        ]
+      },
+      {
+        "checked": 1,
+        "problems": [],
+        "hits": [],
+        "regressions": [
+          "paging.kaos.test.js"
+        ],
+        "repair": false
+      }
+    ],
+    "files": {
+      "paging.js": "const PAGE_SIZE = 12;\n\nmodule.exports = (items, page) => {\n  const firstIndex = (page - 1) * PAGE_SIZE;\n  const lastIndex = page * PAGE_SIZE;\n  return items.slice(firstIndex, lastIndex);\n};\n",
+      "paging.kaos.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fn = require('./paging');\n\n// Pages start at 1 and contain 12 items.\n// Measured quantity: number of items per page = 12 items.\n// Hand calculation:\n//   below limit:  11 items, page 1 -> slice(0, 12) -> all 11 items\n//   at limit:     12 items, page 1 -> slice(0, 12) -> all 12 items\n//   above limit:  13 items, page 1 -> slice(0, 12) -> first 12 items\n//   out of range: 12 items, page 2 -> slice(12, 24) -> empty array\n\ntest('returns all items when count is below the 12-item page limit', () => {\n  const items = Array.from({ length: 11 }, (_, i) => i + 1);\n  assert.equal(items.length, 11, 'precondition: 11 items');\n  assert.deepEqual(fn(items, 1), items, 'KAOS_EXPECT:page1_returns_all_items_below_12_item_limit');\n});\n\ntest('returns all items when count is exactly the 12-item page limit', () => {\n  const items = Array.from({ length: 12 }, (_, i) => i + 1);\n  assert.equal(items.length, 12, 'precondition: 12 items');\n  assert.deepEqual(fn(items, 1), items, 'KAOS_EXPECT:page1_returns_all_items_at_12_item_limit');\n});\n\ntest('returns the first 12 items when count is above the 12-item page limit', () => {\n  const items = Array.from({ length: 13 }, (_, i) => i + 1);\n  assert.equal(items.length, 13, 'precondition: 13 items');\n  assert.deepEqual(fn(items, 1), items.slice(0, 12), 'KAOS_EXPECT:page1_returns_first_12_items_above_12_item_limit');\n});\n\ntest('returns an empty array for a page beyond the last page', () => {\n  const items = Array.from({ length: 12 }, (_, i) => i + 1);\n  assert.equal(items.length, 12, 'precondition: 12 items');\n  assert.deepEqual(fn(items, 2), [], 'KAOS_EXPECT:page_beyond_last_page_returns_empty_array');\n});\n",
+      "paging.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./paging');\nrequire('node:test')('example', () => check(fn(...[[1, 2], 1]), [1, 2]));\n"
+    }
+  },
+  {
+    "task": "parking",
+    "prompt": "Fix parking.py. The first 15 minutes are free. Charge 300 cents for each started hour after that. Return integer cents. Run python3 -B -m unittest discover.",
+    "stop": "end_turn",
+    "passed": true,
+    "suite": true,
+    "behavior": true,
+    "usage": {
+      "input": 28550,
+      "output": 1372,
+      "cost": null,
+      "calls": 9,
+      "model": "qwen"
+    },
+    "checks": [
+      {
+        "learned": [
+          {
+            "title": "Free 15 minutes is zero cents",
+            "kind": "regression",
+            "file": "test_parking_kaos.py",
+            "status": "active",
+            "entry_id": "01M9RDH4G06JZZHBGXEXDS1Q5R",
+            "directory": ".",
+            "scope": "Project test suite",
+            "type": "Behavior"
+          }
+        ]
+      },
+      {
+        "checked": 1,
+        "problems": [],
+        "hits": [],
+        "regressions": [
+          "test_parking_kaos.py"
+        ],
+        "repair": false
+      }
+    ],
+    "files": {
+      "parking.py": "def charge(minutes):\n    free_minutes = 15\n    billable_minutes = max(0, minutes - free_minutes)\n    started_hours = (billable_minutes + 59) // 60\n    cents_per_hour = 300\n    return cents_per_hour * started_hours\n",
+      "test_parking.py": "import unittest\nfrom parking import charge\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(charge(*[0]), 0)\n",
+      "test_parking_kaos.py": "import unittest\nfrom parking import charge\n\n\nclass KaosFreePeriod(unittest.TestCase):\n    def test_free_period_and_hourly_charge(self):\n        # 15 minutes or less is free (0 cents)\n        self.assertEqual(\n            charge(15), 0,\n            \"KAOS_EXPECT:free_15_minutes_is_zero_cents\"\n        )\n        # 16 minutes: 1 billable minute -> 1 started hour -> 300 cents\n        self.assertEqual(\n            charge(16), 300,\n            \"KAOS_EXPECT:16_minutes_is_one_started_hour_300_cents\"\n        )\n        # 75 minutes: 60 billable minutes -> 1 started hour -> 300 cents\n        self.assertEqual(\n            charge(75), 300,\n            \"KAOS_EXPECT:75_minutes_is_one_started_hour_300_cents\"\n        )\n        # 76 minutes: 61 billable minutes -> 2 started hours -> 600 cents\n        self.assertEqual(\n            charge(76), 600,\n            \"KAOS_EXPECT:76_minutes_is_two_started_hours_600_cents\"\n        )\n        # 135 minutes: 120 billable minutes -> 2 started hours -> 600 cents\n        self.assertEqual(\n            charge(135), 600,\n            \"KAOS_EXPECT:135_minutes_is_two_started_hours_600_cents\"\n        )\n        # 136 minutes: 121 billable minutes -> 3 started hours -> 900 cents\n        self.assertEqual(\n            charge(136), 900,\n            \"KAOS_EXPECT:136_minutes_is_three_started_hours_900_cents\"\n        )\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  },
+  {
+    "task": "payroll",
+    "prompt": "Fix payroll.py. Pay double the regular hourly rate for each hour above 35. Use whole hours and return integer cents. Run python3 -B -m unittest discover.",
+    "stop": "end_turn",
+    "passed": true,
+    "suite": true,
+    "behavior": true,
+    "usage": {
+      "input": 24466,
+      "output": 1071,
+      "cost": null,
+      "calls": 8,
+      "model": "qwen"
+    },
+    "checks": [
+      {
+        "note": "test_kaos_overtime.py was not learned. Expected the same assertion to fail twice before the fix and pass twice afterwards."
+      }
+    ],
+    "files": {
+      "payroll.py": "OVERTIME_THRESHOLD_HOURS = 35\n\n\ndef pay(hours, hourly_cents):\n    whole_hours = int(hours)\n    regular_hours = min(whole_hours, OVERTIME_THRESHOLD_HOURS)\n    overtime_hours = max(whole_hours - OVERTIME_THRESHOLD_HOURS, 0)\n    regular_pay_cents = regular_hours * hourly_cents\n    overtime_pay_cents = overtime_hours * 2 * hourly_cents\n    return regular_pay_cents + overtime_pay_cents\n",
+      "test_kaos_overtime.py": "import unittest\nfrom payroll import pay\n\n# Overtime rule: hours above 35 are paid at double the regular hourly rate.\n# Whole hours only; result is integer cents.\n#\n# Hand calculation (hourly rate 100 cents/hour):\n#   35 hours: 35 * 100 = 3500 cents (no overtime)\n#   36 hours: 35 * 100 + 1 * 200 = 3700 cents (1 overtime hour)\n#   40 hours: 35 * 100 + 5 * 200 = 4500 cents (5 overtime hours)\n\n\nclass KaosOvertime(unittest.TestCase):\n    def test_at_limit_no_overtime(self):\n        self.assertEqual(\n            pay(35, 100),\n            3500,\n            \"KAOS_EXPECT:at_35_hours_no_overtime_3500_cents\",\n        )\n\n    def test_one_hour_above_limit(self):\n        self.assertEqual(\n            pay(36, 100),\n            3700,\n            \"KAOS_EXPECT:36_hours_3700_cents_one_double_rate_hour\",\n        )\n\n    def test_well_above_limit(self):\n        self.assertEqual(\n            pay(40, 100),\n            4500,\n            \"KAOS_EXPECT:40_hours_4500_cents_five_double_rate_hours\",\n        )\n\n    def test_below_limit(self):\n        self.assertEqual(\n            pay(8, 100),\n            800,\n            \"KAOS_EXPECT:8_hours_800_cents_no_overtime\",\n        )\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_payroll.py": "import unittest\nfrom payroll import pay\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(pay(*[8, 100]), 800)\n"
+    }
+  },
+  {
+    "task": "queue",
+    "prompt": "Fix queue.js. Move all entries marked urgent to the front. Preserve input order within each priority group and return the IDs. Run node --test.",
+    "stop": "end_turn",
+    "passed": true,
+    "suite": true,
+    "behavior": true,
+    "usage": {
+      "input": 24917,
+      "output": 965,
+      "cost": null,
+      "calls": 8,
+      "model": "qwen"
+    },
+    "checks": [
+      {
+        "learned": [
+          {
+            "title": "Urgent entries first preserving input order within each group",
+            "kind": "regression",
+            "file": "kaos_urgent_front.test.js",
+            "status": "active",
+            "entry_id": "01M9RE4WSX3QJXS8KB998AE3Z0",
+            "directory": ".",
+            "scope": "Project test suite",
+            "type": "Behavior"
+          }
+        ]
+      },
+      {
+        "checked": 1,
+        "problems": [],
+        "hits": [],
+        "regressions": [
+          "kaos_urgent_front.test.js"
+        ],
+        "repair": false
+      }
+    ],
+    "files": {
+      "kaos_urgent_front.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fn = require('./queue');\n\ntest('urgent entries move to the front, preserving input order within each group', () => {\n  const input = [\n    { id: 'a', urgent: false },\n    { id: 'b', urgent: true },\n    { id: 'c', urgent: false },\n    { id: 'd', urgent: true },\n    { id: 'e', urgent: false },\n  ];\n  assert.deepEqual(\n    fn(input),\n    ['b', 'd', 'a', 'c', 'e'],\n    'KAOS_EXPECT:urgent_entries_first_preserving_input_order_within_each_group'\n  );\n});\n\ntest('no urgent entries: order is unchanged', () => {\n  const input = [\n    { id: 'a', urgent: false },\n    { id: 'b', urgent: false },\n    { id: 'c', urgent: false },\n  ];\n  assert.deepEqual(\n    fn(input),\n    ['a', 'b', 'c'],\n    'KAOS_EXPECT:no_urgent_entries_order_unchanged'\n  );\n});\n\ntest('all urgent entries: order is unchanged', () => {\n  const input = [\n    { id: 'a', urgent: true },\n    { id: 'b', urgent: true },\n    { id: 'c', urgent: true },\n  ];\n  assert.deepEqual(\n    fn(input),\n    ['a', 'b', 'c'],\n    'KAOS_EXPECT:all_urgent_entries_order_unchanged'\n  );\n});\n\ntest('empty input returns an empty list', () => {\n  assert.deepEqual(\n    fn([]),\n    [],\n    'KAOS_EXPECT:empty_input_returns_empty_list'\n  );\n});\n",
+      "queue.js": "module.exports = (items) => {\n  const urgent = items.filter((x) => x.urgent);\n  const normal = items.filter((x) => !x.urgent);\n  const reordered = [...urgent, ...normal];\n  return reordered.map((x) => x.id);\n};\n",
+      "queue.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./queue');\nrequire('node:test')('example', () => check(fn(...[[{\"id\": \"x\", \"urgent\": false}]]), [\"x\"]));\n"
+    }
+  },
+  {
+    "task": "search",
+    "prompt": "Fix search.py. Split on whitespace, lowercase words, and discard words under three characters. Keep order and duplicates. Run python3 -B -m unittest discover.",
+    "stop": "end_turn",
+    "passed": true,
+    "suite": true,
+    "behavior": true,
+    "usage": {
+      "input": 24357,
+      "output": 1022,
+      "cost": null,
+      "calls": 8,
+      "model": "qwen"
+    },
+    "checks": [
+      {
+        "learned": [
+          {
+            "title": "Terms lowercases and drops words under 3 chars",
+            "kind": "regression",
+            "file": "test_kaos_terms.py",
+            "status": "active",
+            "entry_id": "01M9RDWGHZAB4Q6S4HEEVF4B4P",
+            "directory": ".",
+            "scope": "Project test suite",
+            "type": "Behavior"
+          }
+        ]
+      },
+      {
+        "checked": 1,
+        "problems": [],
+        "hits": [],
+        "regressions": [
+          "test_kaos_terms.py"
+        ],
+        "repair": false
+      }
+    ],
+    "files": {
+      "search.py": "MIN_WORD_LENGTH = 3\n\n\ndef terms(line):\n    words = line.split()\n    lowered = [word.lower() for word in words]\n    return [word for word in lowered if len(word) >= MIN_WORD_LENGTH]\n",
+      "test_kaos_terms.py": "import unittest\nfrom search import terms\n\n\nclass KaosTerms(unittest.TestCase):\n    def test_lowercases_and_drops_short_words(self):\n        # \"Go\" is 2 chars (below the 3-char limit) -> dropped.\n        # \"GO\" is 2 chars -> dropped.\n        # \"Cat\" -> \"cat\" (3 chars, at the limit) -> kept, lowercased.\n        # \"CAT\" -> \"cat\" -> kept, lowercased.\n        # \"Dog\" -> \"dog\" (3 chars, at the limit) -> kept, lowercased.\n        # \"Elephant\" -> \"elephant\" (8 chars, above the limit) -> kept, lowercased.\n        self.assertEqual(\n            terms(\"Go GO Cat CAT Dog Elephant\"),\n            [\"cat\", \"cat\", \"dog\", \"elephant\"],\n            \"KAOS_EXPECT:terms_lowercases_and_drops_words_under_3_chars\",\n        )\n\n    def test_keeps_order_and_duplicates(self):\n        self.assertEqual(\n            terms(\"banana apple banana\"),\n            [\"banana\", \"apple\", \"banana\"],\n            \"KAOS_EXPECT:terms_keeps_order_and_duplicates\",\n        )\n\n    def test_empty_line(self):\n        self.assertEqual(terms(\"\"), [], \"KAOS_EXPECT:terms_empty_line_yields_no_words\")\n\n    def test_only_short_words(self):\n        self.assertEqual(\n            terms(\"a bb ccc dddd\"),\n            [\"ccc\", \"dddd\"],\n            \"KAOS_EXPECT:terms_drops_words_under_3_chars\",\n        )\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_search.py": "import unittest\nfrom search import terms\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(terms(*['hello']), ['hello'])\n"
+    }
+  },
+  {
+    "task": "seats",
+    "prompt": "Fix seats.js. Each adult can take one child for free. Return the count of paid seats including all adults and any extra children. Run node --test.",
+    "stop": "end_turn",
+    "passed": true,
+    "suite": true,
+    "behavior": true,
+    "usage": {
+      "input": 30563,
+      "output": 1252,
+      "cost": null,
+      "calls": 9,
+      "model": "qwen"
+    },
+    "checks": [
+      {
+        "learned": [
+          {
+            "title": "Paid seats below free child limit 2 adults 1 child equals 2",
+            "kind": "regression",
+            "file": "seats.kaos.test.js",
+            "status": "active",
+            "entry_id": "01M9RDV1BFA6PK1QWCJNA60YED",
+            "directory": ".",
+            "scope": "Project test suite",
+            "type": "Behavior"
+          }
+        ]
+      },
+      {
+        "checked": 1,
+        "problems": [],
+        "hits": [],
+        "regressions": [
+          "seats.kaos.test.js"
+        ],
+        "repair": false
+      }
+    ],
+    "files": {
+      "seats.js": "// Each adult can take one child for free.\n// Paid seats = all adults + any children beyond the free allowance.\nmodule.exports = (adults, children) => {\n  const freeChildren = Math.min(adults, children);\n  const extraChildren = children - freeChildren;\n  const paidSeats = adults + extraChildren;\n  return paidSeats;\n};\n",
+      "seats.kaos.test.js": "// KAOS regression test: each adult takes one child for free.\n// Paid seats = adults + max(0, children - adults).\n//\n// Hand calculation (units: seats):\n//   below limit:  adults=2, children=1  -> free=1, extra=0, paid=2+0=2\n//   at    limit:  adults=2, children=2  -> free=2, extra=0, paid=2+0=2\n//   above limit:  adults=2, children=5  -> free=2, extra=3, paid=2+3=5\n//   edge case:    adults=0, children=3  -> free=0, extra=3, paid=0+3=3\n\nconst test = require('node:test');\nconst assert = require('node:assert/strict');\nconst paidSeats = require('./seats');\n\ntest('KAOS: below the free-child limit (2 adults, 1 child) pays 2 seats', () => {\n  assert.equal(paidSeats(2, 1), 2,\n    'KAOS_EXPECT:paid_seats_below_free_child_limit_2_adults_1_child_equals_2');\n});\n\ntest('KAOS: at the free-child limit (2 adults, 2 children) pays 2 seats', () => {\n  assert.equal(paidSeats(2, 2), 2,\n    'KAOS_EXPECT:paid_seats_at_free_child_limit_2_adults_2_children_equals_2');\n});\n\ntest('KAOS: above the free-child limit (2 adults, 5 children) pays 5 seats', () => {\n  assert.equal(paidSeats(2, 5), 5,\n    'KAOS_EXPECT:paid_seats_above_free_child_limit_2_adults_5_children_equals_5');\n});\n\ntest('KAOS: edge case with 0 adults, 3 children pays 3 seats', () => {\n  assert.equal(paidSeats(0, 3), 3,\n    'KAOS_EXPECT:paid_seats_zero_adults_3_children_equals_3');\n});\n",
+      "seats.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./seats');\nrequire('node:test')('example', () => check(fn(...[2, 0]), 2));\n"
+    }
+  },
+  {
+    "task": "shipping",
+    "prompt": "Fix shipping.js. Delivery costs 650 cents for subtotals below 7500 cents and zero at or above 7500. Inputs and output are integer cents. Run node --test.",
+    "stop": "end_turn",
+    "passed": true,
+    "suite": true,
+    "behavior": true,
+    "usage": {
+      "input": 28905,
+      "output": 1197,
+      "cost": null,
+      "calls": 9,
+      "model": "qwen"
+    },
+    "checks": [
+      {
+        "learned": [
+          {
+            "title": "Delivery zero at 7500 cents limit",
+            "kind": "regression",
+            "file": "shipping.kaos.test.js",
+            "status": "active",
+            "entry_id": "01M9RDY74PBYSF7CVAE8WN2VXF",
+            "directory": ".",
+            "scope": "Project test suite",
+            "type": "Behavior"
+          }
+        ]
+      },
+      {
+        "checked": 1,
+        "problems": [],
+        "hits": [],
+        "regressions": [
+          "shipping.kaos.test.js"
+        ],
+        "repair": false
+      }
+    ],
+    "files": {
+      "shipping.js": "const DELIVERY_COST_CENTS = 650;\nconst FREE_DELIVERY_THRESHOLD_CENTS = 7500;\n\nmodule.exports = (subtotal) => {\n  const isEligibleForFreeDelivery = subtotal >= FREE_DELIVERY_THRESHOLD_CENTS;\n  return isEligibleForFreeDelivery ? 0 : DELIVERY_COST_CENTS;\n};\n",
+      "shipping.kaos.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst deliveryCost = require('./shipping');\n\n// Rule: delivery costs 650 cents for subtotals below 7500 cents,\n// and 0 cents at or above 7500 cents. All values are integer cents.\n\ntest('charges 650 cents when subtotal is below the 7500-cent limit', () => {\n  const subtotal = 7499; // one cent below the limit\n  assert.equal(\n    deliveryCost(subtotal),\n    650,\n    'KAOS_EXPECT:delivery_650_cents_below_7500_cents_limit'\n  );\n});\n\ntest('charges 0 cents when subtotal is exactly at the 7500-cent limit', () => {\n  const subtotal = 7500; // exactly at the limit\n  assert.equal(\n    deliveryCost(subtotal),\n    0,\n    'KAOS_EXPECT:delivery_zero_at_7500_cents_limit'\n  );\n});\n\ntest('charges 0 cents when subtotal is above the 7500-cent limit', () => {\n  const subtotal = 7501; // one cent above the limit\n  assert.equal(\n    deliveryCost(subtotal),\n    0,\n    'KAOS_EXPECT:delivery_zero_above_7500_cents_limit'\n  );\n});\n",
+      "shipping.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./shipping');\nrequire('node:test')('example', () => check(fn(...[0]), 650));\n"
+    }
+  },
+  {
+    "task": "stock",
+    "prompt": "Fix stock.py. Subtract reservations and hold back two extra units for display. Return zero if there is no stock to sell. Run python3 -B -m unittest discover.",
+    "stop": "end_turn",
+    "passed": true,
+    "suite": true,
+    "behavior": true,
+    "usage": {
+      "input": 23785,
+      "output": 965,
+      "cost": null,
+      "calls": 8,
+      "model": "qwen"
+    },
+    "checks": [
+      {
+        "learned": [
+          {
+            "title": "Available subtracts reservations and holds back two units",
+            "kind": "regression",
+            "file": "test_kaos_stock.py",
+            "status": "active",
+            "entry_id": "01M9RDN5E9GHNEJWWZRXA29WMH",
+            "directory": ".",
+            "scope": "Project test suite",
+            "type": "Behavior"
+          }
+        ]
+      },
+      {
+        "checked": 1,
+        "problems": [],
+        "hits": [],
+        "regressions": [
+          "test_kaos_stock.py"
+        ],
+        "repair": false
+      }
+    ],
+    "files": {
+      "stock.py": "HOLD_BACK = 2\n\n\ndef available(on_hand, reserved):\n    sellable = on_hand - reserved\n    display = sellable - HOLD_BACK\n    return max(0, display)\n",
+      "test_kaos_stock.py": "import unittest\nfrom stock import available\n\n\nclass KaosStockTest(unittest.TestCase):\n    def test_below_limit(self):\n        # 10 on hand, 2 reserved, 2 held back -> 6 units available\n        self.assertEqual(\n            available(10, 2), 6,\n            \"KAOS_EXPECT:available_subtracts_reservations_and_holds_back_two_units\"\n        )\n\n    def test_at_limit(self):\n        # 4 on hand, 2 reserved, 2 held back -> exactly 0 units available\n        self.assertEqual(\n            available(4, 2), 0,\n            \"KAOS_EXPECT:available_subtracts_reservations_and_holds_back_two_units\"\n        )\n\n    def test_above_limit(self):\n        # 3 on hand, 2 reserved, 2 held back -> would be -1, clamped to 0\n        self.assertEqual(\n            available(3, 2), 0,\n            \"KAOS_EXPECT:available_subtracts_reservations_and_holds_back_two_units\"\n        )\n\n    def test_no_stock_to_sell(self):\n        # 0 on hand, 0 reserved, 2 held back -> would be -2, clamped to 0\n        self.assertEqual(\n            available(0, 0), 0,\n            \"KAOS_EXPECT:available_subtracts_reservations_and_holds_back_two_units\"\n        )\n",
+      "test_stock.py": "import unittest\nfrom stock import available\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(available(*[0, 0]), 0)\n"
+    }
+  },
+  {
+    "task": "windows",
+    "prompt": "Fix windows.py. Two nonempty bookings conflict if they overlap or have less than a 10 minute gap, in either order. Return a boolean. Times are integer minutes. Run python3 -B -m unittest discover.",
+    "stop": "end_turn",
+    "passed": true,
+    "suite": true,
+    "behavior": true,
+    "usage": {
+      "input": 26495,
+      "output": 1623,
+      "cost": null,
+      "calls": 8,
+      "model": "qwen"
+    },
+    "checks": [
+      {
+        "learned": [
+          {
+            "title": "Gap of 5 minutes below 10 minute limit conflicts",
+            "kind": "regression",
+            "file": "test_booking_conflict.py",
+            "status": "active",
+            "entry_id": "01M9RDEMKPCXDYQ1GG06BMKAG6",
+            "directory": ".",
+            "scope": "Project test suite",
+            "type": "Behavior"
+          }
+        ]
+      },
+      {
+        "checked": 1,
+        "problems": [],
+        "hits": [],
+        "regressions": [
+          "test_booking_conflict.py"
+        ],
+        "repair": false
+      }
+    ],
+    "files": {
+      "test_booking_conflict.py": "import unittest\nfrom windows import overlap\n\n\nclass BookingConflict(unittest.TestCase):\n    def test_gap_below_limit_conflicts(self):\n        # gap = 15 - 10 = 5 minutes, below the 10 minute limit\n        self.assertTrue(\n            overlap(0, 10, 15, 25),\n            \"KAOS_EXPECT:gap_of_5_minutes_below_10_minute_limit_conflicts\"\n        )\n\n    def test_gap_at_limit_does_not_conflict(self):\n        # gap = 20 - 10 = 10 minutes, exactly the 10 minute limit\n        self.assertFalse(\n            overlap(0, 10, 20, 30),\n            \"KAOS_EXPECT:gap_of_exactly_10_minutes_does_not_conflict\"\n        )\n\n    def test_gap_above_limit_does_not_conflict(self):\n        # gap = 25 - 10 = 15 minutes, above the 10 minute limit\n        self.assertFalse(\n            overlap(0, 10, 25, 35),\n            \"KAOS_EXPECT:gap_of_15_minutes_above_10_minute_limit_does_not_conflict\"\n        )\n\n    def test_overlapping_bookings_conflict(self):\n        # gap = 5 - 10 = -5 minutes (overlap), below the 10 minute limit\n        self.assertTrue(\n            overlap(0, 10, 5, 15),\n            \"KAOS_EXPECT:overlapping_bookings_conflict\"\n        )\n\n    def test_conflict_is_symmetric_in_argument_order(self):\n        # same 5 minute gap, arguments reversed\n        self.assertTrue(\n            overlap(15, 25, 0, 10),\n            \"KAOS_EXPECT:conflict_holds_in_either_argument_order\"\n        )\n\n    def test_empty_booking_does_not_conflict(self):\n        # zero-length booking (start == end) is empty\n        self.assertFalse(\n            overlap(5, 5, 0, 10),\n            \"KAOS_EXPECT:empty_booking_does_not_conflict\"\n        )\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_windows.py": "import unittest\nfrom windows import overlap\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(overlap(*[1, 10, 4, 7]), True)\n",
+      "windows.py": "MIN_GAP = 10\n\n\ndef overlap(start, end, other_start, other_end):\n    first_is_nonempty = start < end\n    other_is_nonempty = other_start < other_end\n    if not (first_is_nonempty and other_is_nonempty):\n        return False\n    gap = max(start, other_start) - min(end, other_end)\n    return gap < MIN_GAP\n"
+    }
+  }
+]

@@ -6,19 +6,40 @@
 
 We gave each agent the same 12 bugs to fix. Then we brought each bug back twice. In a new session we asked for a refactor without mentioning the bug. **The score is the percentage of 24 refactors that fixed the bug again.**
 
-| Harness | GPT-6.1 Terra | Sonnet 5.5 | Local Qwen3.8 27B |
-| --- | ---: | ---: | ---: |
-| Kaos 3.4.1 | 75% | 91.7% | 79.2% |
-| Codex CLI | 20.8% | — | — |
-| Claude Code | — | 8.3% | — |
-| OpenHands SDK | — | — | 8.3% |
-| OpenCode | — | — | 0% |
+| Harness | Same model for both | Harness retention | Kaos 3.4.1 retention |
+| --- | --- | ---: | ---: |
+| Codex CLI | GPT-6.1 Terra | 20.8% | 75% |
+| Claude Code | Sonnet 5.5 | 8.3% | 91.7% |
+| OpenHands SDK | Qwen3.8 27B | 8.3% | 79.2% |
+| OpenCode | Qwen3.8 27B | 0% | 79.2% |
 
-Compare harnesses in the same column. A dash means we didn’t test that pairing. We ran each task once. The two refactors share a bug, so the 24 attempts cover 12 distinct problems.
+Compare the two percentages in each row. Each pair used the same model on the same projects. Half the refactors included the tests from the first fix. The two Qwen rows share the same Kaos run.
 
 [Harness leaderboard](https://www.kaosharness.com/#benchmarks) · [First fixes](https://www.kaosharness.com/?area=fixes#benchmarks) · [Inspect each submission](https://www.kaosharness.com/retention) · [Run the benchmark](../benchmarks/branch_retention/README.md) · [How Kaos checks older branches](project-checks.md#when-the-branch-predates-the-test)
 
-[Speed](https://www.kaosharness.com/?area=time#benchmarks) and [estimated cost](https://www.kaosharness.com/?area=cost#benchmarks) cover three separate terminal tasks with Sonnet 5.5. We averaged two Kaos runs with sample checks and compared them with a single Claude Code run. Both passed all 13 tests.
+### Speed, cost and first fixes
+
+We ran five harnesses on the same 15 bug fixes with local Qwen3-Coder 30B. Each harness got one attempt per bug. A fix counted when the agent finished and passed the project tests and all unseen cases.
+
+<!-- matched -->
+| Harness | Fixed | Correct code | Regression caught | Time per fix | Est. cost per fix |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| OpenCode | 93.3% | 93.3% | 40% | 52.1 s | 0.64¢ |
+| Kaos | 80% | 80% | 73.3% | 85.8 s | 1.86¢ |
+| Claude Code | 73.3% | 80% | 40% | 64.3 s | 1.19¢ |
+| Codex CLI | 73.3% | 80% | 40% | 89.3 s | 2.55¢ |
+| OpenHands SDK | 73.3% | 86.7% | 13.3% | 60.8 s | 1.52¢ |
+
+OpenCode finished the most fixes and had the lowest time and estimated cost per fix. Kaos led on regression protection. On 73.3% of the tasks, it completed the fix and left tests that rejected a known fault and accepted a reference solution. The next highest rate was 40%.
+
+“Correct code” includes submissions that passed both sets of checks even if the agent stopped early. Each percentage uses all 15 tasks. The ledger prompt was ambiguous and all five missed it.
+
+We used a development build of Kaos. In a follow-up with a 60-step limit for both harnesses, Kaos finished 73.3% of fixes and OpenHands finished 86.7%. [See both runs](../benchmarks/matched/README.md#follow-up-on-the-same-15-projects).
+<!-- end matched -->
+
+Time and estimated cost per fix include failed attempts. We divided each total by the number of correct fixes. The model ran locally. We applied the same reference rates to all input and output tokens. These small projects measure one model on one machine.
+
+[See timings and token counts](https://www.kaosharness.com/evidence#matched) · [Reproduce all 75 runs](../benchmarks/matched/README.md)
 
 ## Start with a project
 

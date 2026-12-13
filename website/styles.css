@@ -443,29 +443,12 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
 
 }
 
-/* Timed development trials */
-.bench-chart{background:radial-gradient(ellipse at 5% 0,#281f43aa,transparent 70%),var(--paper);border-color:#3a324e}
-.bench-chart figcaption{font:500 12px var(--mono);letter-spacing:.055em;text-transform:uppercase;color:var(--accent)}
-.bench-choices{display:flex;gap:6px;margin:20px 0 26px;flex-wrap:wrap}
-.bench-choices[hidden]{display:none}
-.bench-choices button{padding:8px 13px;color:var(--body);border:1px solid #40394e;border-radius:8px;font-size:14px}
-.bench-choices button:hover{color:white;border-color:var(--accent)}
-.bench-choices [aria-pressed=true]{background:var(--accent);color:#110d1c;border-color:transparent;font-weight:600}
-.bench-trial{margin-top:22px;color:var(--text);display:grid;grid-template-columns:1fr auto;align-items:center;gap:9px;font-weight:540;font-size:15px}
-.bench-trial output{font:500 15px var(--mono);font-variant-numeric:tabular-nums}
-.bench-track{display:block;grid-column:1/-1;height:10px;border-radius:4px;background:#292634;overflow:hidden}
-.bench-track span{display:block;height:100%;background:linear-gradient(90deg,#9271ef,#d7caff);transform-origin:left;border-radius:4px;transform:scaleX(var(--fraction));transition:transform .55s cubic-bezier(.18,.75,.25,1)}
-.bench-trial:last-of-type .bench-track span{background:#a6b4cc}
-.waiting .bench-track span{transform:scaleX(0)}
-.bench-caption{margin-top:26px;font-size:14px;line-height:1.55}
-.bench-chart .bench-trial output{margin:0}
-@media(max-width:580px){
-  .bench-chart{padding:20px}
-  .bench-choices{gap:4px}
-  .bench-choices button{padding:9px 10px;font-size:13px}
-  .bench-trial,.bench-trial output{font-size:14px}
-}
-@media(prefers-reduced-motion:reduce){.bench-track span{transition:none}}
+#matched details{border-top:1px solid #363141;padding:14px 0}
+#matched summary{cursor:pointer;color:var(--accent);font-size:16px;font-weight:550}
+#matched tr:target{background:#36284f}
+#matched tr{scroll-margin-top:130px}
+#matched td{white-space:nowrap;font-variant-numeric:tabular-nums}
+#matched details .tablewrap{margin-bottom:0}
 
 /* Recordings load after a play request. */
 .screen{position:relative}
@@ -511,12 +494,18 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
 .board-panel .board-note{margin:14px 0 0;font-size:14px}
 .board-note a{color:var(--accent);white-space:nowrap}
 .board-note a:hover{color:white}
+.board-followup{font-size:14px;margin-top:10px}
+.board-followup a{color:var(--accent)}
+.board-followup a:hover{color:white}
 .leaderboard{margin-top:20px;border-collapse:separate;border-spacing:0;min-width:0;overflow:hidden;background:#100f16;border:1px solid #363141;border-radius:16px;table-layout:fixed}
 .leaderboard :is(th,td){padding:9px clamp(10px,1.6vw,24px);border:0;text-align:center}
 .leaderboard th{background:none}
 .leaderboard thead{background:#1c1926}
 .leaderboard thead th{font-size:14px;color:#ddd9e9;height:48px}
 .leaderboard abbr{display:none}
+#board-retention .leaderboard td:nth-child(2){font-size:clamp(11px,1.5vw,15px);color:#cbc6dd}
+.leaderboard .score:focus-visible{outline:2px solid white;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.leaderboard .score:after{animation:none}}
 .leaderboard tbody tr>*{border-top:1px solid #292631}
 .leaderboard tr>:first-child{text-align:left;width:24%}
 .leaderboard tbody th{font-size:16px;font-weight:550;letter-spacing:-.025em;height:60px}
@@ -528,7 +517,6 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
 .leaderboard .score.best,.board-key:before{color:#e6daff;background:#35284e;box-shadow:inset 0 0 0 1px #58437f}
 .leaderboard .score.best:after{background:var(--accent)}
 .leaderboard .score:hover{background:#423557;transform:translateY(-2px)}
-.leaderboard .unmeasured{color:#a29fb1;font-size:14px}
 .board-footer{margin-top:15px;font-size:13px;color:#b1aebd;border-top:1px solid #282432;padding-top:15px;flex-wrap:wrap}
 .board-key{display:flex;align-items:center;gap:8px;flex:none}
 .board-key:before{content:"";width:13px;height:13px;border-radius:4px}
@@ -545,12 +533,11 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
   .board-tools [role=group]{width:100%;gap:2px}
   .board-tools button{font-size:clamp(12px,3vw,15px);flex:1 0 auto;padding:0 4px}
   .board-panel p{font-size:15px}
-  .leaderboard thead span{display:none}
+  .leaderboard :is(thead,td) span{display:none}
   .leaderboard abbr{display:inline;text-decoration:none}
   .leaderboard tr>:first-child{width:31%;padding-left:10px}
   .leaderboard tbody th{font-size:14px;line-height:1.2}
   .leaderboard :is(th,td){padding-inline:5px}
-  .leaderboard .unmeasured{font-size:13px}
   .board-footer{justify-content:flex-start;gap:9px 18px}
 }
 @media(max-width:560px){
@@ -563,7 +550,6 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
   .leaderboard tbody th{height:52px}
   :is(#board-time,#board-cost) .leaderboard tr>:first-child{width:25%}
   :is(#board-time,#board-cost) .score{font-size:11px;letter-spacing:-.03em}
-  .leaderboard .unmeasured{font-size:12px}
 }
 @media(max-width:365px){
   .leaderboard img[alt="Kaos"]{width:52px;height:auto}

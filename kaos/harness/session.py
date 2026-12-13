@@ -658,7 +658,7 @@ class NativeBackend(Backend):
         s._add_usage(response)
         return (response.content or "").strip()
 
-    async def prompt(self, text: str) -> str:
+    async def prompt(self, text: str, *, test_feedback=None) -> str:
         s = self._session
         self._cancelled = False
         hub = getattr(self, "_hub", None)
@@ -681,7 +681,7 @@ class NativeBackend(Backend):
         self.conversation.append({"role": "user", "content": text})
         self._task_message = self.conversation[-1]
         try:
-            return await self._loop()
+            return await self._loop(feedback=test_feedback)
         except asyncio.CancelledError:
             self._repair()
             if self._cancelled:
@@ -705,16 +705,11 @@ class NativeBackend(Backend):
                 return "cancelled"
             raise
 
-    async def _loop(self, *, skip=None) -> str:
+    async def _loop(self, *, skip=None, feedback=None) -> str:
         s = self._session
         config = self._config()
         retried_context = False
         guard = LoopGuard()
-        feedback = None
-        if (not skip and s.learning and s.check_mode != "off" and not s.metadata.get("bench")
-                and "[KAOS regression test]" in self._task_message["content"]):
-            from kaos.harness.regression import TestFeedback
-            feedback = TestFeedback()
         retried_truncation = False
         if not await self._connectors_settled(self.CONNECT_WAIT_PROMPT) \
                 and not getattr(self, "_connect_noted", False):
@@ -1369,10 +1364,14 @@ class Session:
             sent = f"{self.preface}\n\n{text}"
             self.preface = ""
         command = None
+        feedback = None
         if not internal and self.learning and self.check_mode != "off":
             from kaos.harness import regression
             command = regression.verifier(self)
-            sent += regression.instruction(self, text, command)
+            instruction = regression.instruction(self, text, command)
+            if instruction and isinstance(self.backend, NativeBackend) and not self.metadata.get("bench"):
+                feedback = regression.TestFeedback(command)
+            sent += instruction
         self._journal("user_prompt", {"text": text[:8000], "internal": internal})
         if self.team_link and not internal and not self.team_link.task:
             self.team_link.task = text
@@ -1382,11 +1381,12 @@ class Session:
         changed = None
         try:
             with _budget.within(self.ledger):     # agents started in this turn draw from it
-                stop = await self.backend.prompt(sent)
-                if (stop == "tool_loop" and command and isinstance(self.backend, NativeBackend)
-                        and not self.metadata.get("bench") and self.backend.can_retry_loop()
-                        and not self._budget_gate()
-                        and regression.instruction(self, text, command)):
+                if feedback is not None:
+                    stop = await self.backend.prompt(sent, test_feedback=feedback)
+                else:
+                    stop = await self.backend.prompt(sent)
+                if (stop == "tool_loop" and feedback is not None
+                        and self.backend.can_retry_loop() and not self._budget_gate()):
                     stop = await regression.retry_loop(self, snapshot, command)
                 if not internal and self.learning and self.check_mode != "off" and stop in (
                         "end_turn", "stop", "completed"):

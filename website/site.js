@@ -316,26 +316,6 @@ if (replay) {
   }).catch(() => { replay.hidden = true; });
 }
 
-for (const chart of document.querySelectorAll('.bench-chart')) {
-  const choices = chart.querySelector('.bench-choices');
-  const buttons = [...choices.querySelectorAll('button')];
-  const trials = [...chart.querySelectorAll('.bench-trial')];
-  const values = trials.map(row => row.dataset.seconds.split(' ').map(Number));
-  function selectTrial(index) {
-    const times = values.map(row => row[index]);
-    const max = Math.max(...times);
-    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
-    trials.forEach((trial, i) => {
-      trial.querySelector('output').textContent = times[i].toFixed(2) + ' s';
-      trial.style.setProperty('--fraction', times[i] / max);
-    });
-    chart.querySelector('.bench-caption').textContent = buttons[index].dataset.caption;
-  }
-  buttons.forEach((button, i) => button.addEventListener('click', () => selectTrial(i)));
-  choices.hidden = false;
-  selectTrial(0);
-}
-
 // Keep every harness visible. The URL selects a metric, never a competitor.
 const board = document.querySelector('#benchmarks');
 if (board) {
@@ -345,13 +325,12 @@ if (board) {
   const baseScope = scope.textContent;
   function selectArea(button, share = true) {
     const area = document.getElementById(button.getAttribute('aria-controls'));
-    const terminal = ['board-time', 'board-cost'].includes(area.id);
+    const retention = area.id === 'board-retention';
     buttons.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
     board.querySelectorAll('.board-panel').forEach(p => { p.hidden = p !== area; });
-    board.querySelector('.board-missing').hidden = terminal;
-    scope.textContent = terminal
-      ? 'Three Terminal-Bench 2 tasks. Kaos 3.3.0 used sample checks with memory off.'
-      : baseScope;
+    board.querySelector('.board-followup').hidden = retention;
+    board.querySelector('.board-key').textContent = retention ? 'Best in each pair' : 'Best in column';
+    scope.textContent = retention ? baseScope : '15 bugs · 8 Python and 7 JavaScript · One attempt per harness per bug';
     if (share) {
       const url = new URL(location.href);
       url.searchParams.set('area', area.id.slice('board-'.length));
@@ -362,7 +341,9 @@ if (board) {
   }
   buttons.forEach(button => button.addEventListener('click', () => selectArea(button)));
   const query = new URLSearchParams(location.search);
-  const requested = buttons.find(b => b.getAttribute('aria-controls') === 'board-' + query.get('area'));
+  const metric = location.hash === '#speed' ? 'time' : query.get('area');
+  const requested = buttons.find(b => b.getAttribute('aria-controls') === 'board-' + metric);
+  if (location.hash === '#speed') board.scrollIntoView();
   selectArea(requested || buttons[0], false);
   toolbar.hidden = false;
 }

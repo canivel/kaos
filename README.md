@@ -30,17 +30,40 @@
 
 We gave each agent the same 12 bugs to fix. Then we brought each bug back twice. In a new session we asked for a refactor without mentioning the bug. **The score is the percentage of 24 refactors that fixed the bug again.**
 
-| Harness | GPT-6.1 Terra | Sonnet 5.5 | Local Qwen3.8 27B |
-| --- | ---: | ---: | ---: |
-| Kaos 3.4.1 | 75% | 91.7% | 79.2% |
-| Codex CLI | 20.8% | — | — |
-| Claude Code | — | 8.3% | — |
-| OpenHands SDK | — | — | 8.3% |
-| OpenCode | — | — | 0% |
+| Harness | Same model for both | Harness retention | Kaos 3.4.1 retention |
+| --- | --- | ---: | ---: |
+| Codex CLI | GPT-6.1 Terra | 20.8% | 75% |
+| Claude Code | Sonnet 5.5 | 8.3% | 91.7% |
+| OpenHands SDK | Qwen3.8 27B | 8.3% | 79.2% |
+| OpenCode | Qwen3.8 27B | 0% | 79.2% |
 
-Compare harnesses in the same column. A dash means we didn’t test that pairing. We ran each task once. The two refactors share a bug, so the 24 attempts cover 12 distinct problems.
+Compare the two percentages in each row. Each pair used the same model on the same projects. Half the refactors included the tests from the first fix. The two Qwen rows share the same Kaos run.
 
-[Harness leaderboard](https://www.kaosharness.com/#benchmarks) · [First fixes](https://www.kaosharness.com/?area=fixes#benchmarks) · [Inspect each submission](https://www.kaosharness.com/retention) · [Replay the grades](benchmarks/branch_retention/README.md) · [Terminal-Bench tasks](#three-terminal-bench-2-tasks-with-sonnet-55)
+[Harness leaderboard](https://www.kaosharness.com/#benchmarks) · [First fixes](https://www.kaosharness.com/?area=fixes#benchmarks) · [Inspect each submission](https://www.kaosharness.com/retention) · [Replay the grades](benchmarks/branch_retention/README.md)
+
+### Speed, cost and first fixes
+
+We ran five harnesses on the same 15 bug fixes with local Qwen3-Coder 30B. Each harness got one attempt per bug. A fix counted when the agent finished and passed the project tests and all unseen cases.
+
+<!-- matched -->
+| Harness | Fixed | Correct code | Regression caught | Time per fix | Est. cost per fix |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| OpenCode | 93.3% | 93.3% | 40% | 52.1 s | 0.64¢ |
+| Kaos | 80% | 80% | 73.3% | 85.8 s | 1.86¢ |
+| Claude Code | 73.3% | 80% | 40% | 64.3 s | 1.19¢ |
+| Codex CLI | 73.3% | 80% | 40% | 89.3 s | 2.55¢ |
+| OpenHands SDK | 73.3% | 86.7% | 13.3% | 60.8 s | 1.52¢ |
+
+OpenCode finished the most fixes and had the lowest time and estimated cost per fix. Kaos led on regression protection. On 73.3% of the tasks, it completed the fix and left tests that rejected a known fault and accepted a reference solution. The next highest rate was 40%.
+
+“Correct code” includes submissions that passed both sets of checks even if the agent stopped early. Each percentage uses all 15 tasks. The ledger prompt was ambiguous and all five missed it.
+
+We used a development build of Kaos. In a follow-up with a 60-step limit for both harnesses, Kaos finished 73.3% of fixes and OpenHands finished 86.7%. [See both runs](benchmarks/matched/README.md#follow-up-on-the-same-15-projects).
+<!-- end matched -->
+
+Time and estimated cost per fix include failed attempts. We divided each total by the number of correct fixes. The model ran locally. We applied the same reference rates to all input and output tokens. These small projects measure one model on one machine.
+
+[See timings and token counts](https://www.kaosharness.com/evidence#matched) · [Reproduce all 75 runs](benchmarks/matched/README.md)
 
 ## How one developer’s correction helps the team
 
@@ -158,29 +181,9 @@ In the [earlier comparison](benchmarks/project_checks/README.md), an agent used 
 
 [Read all 16 trials](benchmarks/project_checks/README.md) · [Earlier Claude Code comparisons](benchmarks/terminal_bench/dev/README.md) · [Methods and limits](https://www.kaosharness.com/evidence)
 
-## Three Terminal-Bench 2 tasks with Sonnet 5.5
+## Earlier terminal tasks
 
-We timed the agent while it counted log events, implemented async cancellation and wrote Vim macros to transform one million rows. Each run passed all 13 independent tests.
-
-| Agent | Log counts | Async tasks | Vim macros | Total |
-| --- | ---: | ---: | ---: | ---: |
-| Kaos sampled · run 1 | 6.46 s | 14.34 s | 11.85 s | **32.65 s** |
-| Kaos sampled · run 2 | 10.01 s | 12.36 s | 10.79 s | **33.16 s** |
-| Claude Code | 12.83 s | 19.15 s | 67.57 s | **99.55 s** |
-
-The experimental Kaos profile reads a small input sample and lets the model implement and test in one command. Claude Code checked all million rows itself. Kaos tested a sample. The independent verifier processed the whole file for both. We excluded setup and grading from agent time.
-
-We developed this profile on these three tasks with memory off. The [full report](benchmarks/terminal_bench/dev/speed-2026-12-12.md) includes the two slower Kaos runs. This small sample cannot rank agents across Terminal-Bench.
-
-### How did local models do?
-
-With the same experimental direct profile, **Qwen3 8B solved 0/3 tasks** and **Qwen3.8 27B solved 2/3**. The 27B model got the log counts right and passed every async cancellation test. Both ran locally with four-bit weights. Each had one attempt per task. In an [earlier comparison](benchmarks/terminal_bench/dev/desktop-3.3.0-mini.md), OpenHands SDK with Qwen3 8B solved 0/3. [See the local results and failure analysis](benchmarks/terminal_bench/dev/speed-2026-12-12.md#local-qwen3-8b).
-
-### What changes when learning is on?
-
-In [a separate experiment](benchmarks/terminal_bench/dev/loops-2026-12-12.md#does-a-learned-rule-help-on-the-next-edit), a new session copied an obsolete billing rule from a deployment template. Kaos detected the wrong rounding mode and requested a repair without putting the old conversation in the prompt. With learning on, Sonnet fixed all three stale templates. With learning off, it copied all three mistakes. Both setups passed the already-correct control.
-
-[Compare each task on the website](https://www.kaosharness.com/#speed) · [Inspect the trial data](benchmarks/terminal_bench/dev/speed-2026-12-12.results.json)
+The [three-task Sonnet study](benchmarks/terminal_bench/dev/speed-2026-12-12.md) used experimental profiles on Terminal-Bench 2 development tasks. It used different verification settings from the 15-bug comparison. The [local runs](benchmarks/terminal_bench/dev/loops-2026-12-12.md) include failures and a separate test of learning across sessions.
 
 ## Build with Kaos
 

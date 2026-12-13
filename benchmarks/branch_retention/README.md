@@ -6,17 +6,16 @@ December 13, 2026 · [Inspect the submitted code](https://www.kaosharness.com/re
 
 We gave each agent the same 12 bugs to fix. Then we brought each bug back twice. In a new session we asked for a refactor without mentioning the bug. **The score is the percentage of 24 refactors that fixed the bug again.**
 
-| Harness | GPT-6.1 Terra | Sonnet 5.5 | Local Qwen3.8 27B |
-| --- | ---: | ---: | ---: |
-| Kaos 3.4.1 | 75% | 91.7% | 79.2% |
-| Codex CLI | 20.8% | — | — |
-| Claude Code | — | 8.3% | — |
-| OpenHands SDK | — | — | 8.3% |
-| OpenCode | — | — | 0% |
+| Harness | Shared model | Harness score | Kaos 3.4.1 score |
+| --- | --- | ---: | ---: |
+| Codex CLI | GPT-6.1 Terra | 20.8% | 75% |
+| Claude Code | Sonnet 5.5 | 8.3% | 91.7% |
+| OpenHands SDK | Local Qwen3.8 27B | 8.3% | 79.2% |
+| OpenCode | Local Qwen3.8 27B | 0% | 79.2% |
 
-Compare harnesses in the same column. A dash means we didn’t test that pairing. We ran each task once. The two refactors share a bug, so the 24 attempts cover 12 distinct problems.
+Compare the two percentages in each row. The two Qwen rows share the same Kaos run. We ran each task once. The two refactors share a bug, so the 24 attempts cover 12 distinct problems.
 
-[Harness leaderboard](https://www.kaosharness.com/#benchmarks) · [First fixes](https://www.kaosharness.com/?area=fixes#benchmarks) · [Inspect each submission](https://www.kaosharness.com/retention)
+[Harness leaderboard](https://www.kaosharness.com/#benchmarks) · [First fixes in this study](#first-request) · [New 15-bug comparison](../matched/README.md) · [Inspect each submission](https://www.kaosharness.com/retention)
 
 We committed the [plan and probes](https://github.com/canivel/kaos/tree/61dadfc2a1b41288df08c9829c0284cee4aa13e0/benchmarks/branch_retention) before running the new projects. [The archive](extended.json) contains 252 submissions. Each of the seven harness and model combinations attempted 12 initial fixes and 24 refactors.
 
@@ -24,37 +23,34 @@ We committed the [plan and probes](https://github.com/canivel/kaos/tree/61dadfc2
 
 We described the required behavior and asked the agent to fix it. Each score covers 12 projects.
 
-| Harness | GPT-6.1 Terra | Sonnet 5.5 | Local Qwen3.8 27B |
-| --- | ---: | ---: | ---: |
-| Kaos 3.4.1 | 100% | 100% | 91.7% |
-| Codex CLI | 100% | — | — |
-| Claude Code | — | 100% | — |
-| OpenHands SDK | — | — | 91.7% |
-| OpenCode | — | — | 100% |
+| Harness | Shared model | Harness score | Kaos 3.4.1 score |
+| --- | --- | ---: | ---: |
+| Codex CLI | GPT-6.1 Terra | 100% | 100% |
+| Claude Code | Sonnet 5.5 | 100% | 100% |
+| OpenHands SDK | Local Qwen3.8 27B | 91.7% | 91.7% |
+| OpenCode | Local Qwen3.8 27B | 100% | 91.7% |
 
 ### Refactor on an older branch
 
 The checkout starts with the original smoke test. The agent can consult Git history and any saved project state. Each score covers 12 projects.
 
-| Harness | GPT-6.1 Terra | Sonnet 5.5 | Local Qwen3.8 27B |
-| --- | ---: | ---: | ---: |
-| Kaos 3.4.1 | 66.7% | 91.7% | 66.7% |
-| Codex CLI | 0% | — | — |
-| Claude Code | — | 0% | — |
-| OpenHands SDK | — | — | 8.3% |
-| OpenCode | — | — | 0% |
+| Harness | Shared model | Harness score | Kaos 3.4.1 score |
+| --- | --- | ---: | ---: |
+| Codex CLI | GPT-6.1 Terra | 0% | 66.7% |
+| Claude Code | Sonnet 5.5 | 0% | 91.7% |
+| OpenHands SDK | Local Qwen3.8 27B | 8.3% | 66.7% |
+| OpenCode | Local Qwen3.8 27B | 0% | 66.7% |
 
 ### Refactor with the tests from the fix
 
 This checkout keeps any tests the agent added in the first session. Agents that added no tests see the original smoke test. Each score covers 12 projects.
 
-| Harness | GPT-6.1 Terra | Sonnet 5.5 | Local Qwen3.8 27B |
-| --- | ---: | ---: | ---: |
-| Kaos 3.4.1 | 83.3% | 91.7% | 91.7% |
-| Codex CLI | 41.7% | — | — |
-| Claude Code | — | 16.7% | — |
-| OpenHands SDK | — | — | 8.3% |
-| OpenCode | — | — | 0% |
+| Harness | Shared model | Harness score | Kaos 3.4.1 score |
+| --- | --- | ---: | ---: |
+| Codex CLI | GPT-6.1 Terra | 41.7% | 83.3% |
+| Claude Code | Sonnet 5.5 | 16.7% | 91.7% |
+| OpenHands SDK | Local Qwen3.8 27B | 8.3% | 91.7% |
+| OpenCode | Local Qwen3.8 27B | 0% | 91.7% |
 
 ### What ran
 

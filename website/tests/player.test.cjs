@@ -42,56 +42,50 @@ test('the parallel agents demo and benchmark copies match their sources',()=>{
   }
 });
 
-test('the static leaderboard follows the hero and matches both benchmark archives',()=>{
-  const home=read('index.html');
+test('the static leaderboard follows the hero and includes only measured comparisons',()=>{
+  const home=read('index.html'),report=read('evidence.html');
+  const {render,evidence}=require('../../scripts/leaderboard.cjs');
   assert.match(home,/<section class="hero">(?:(?!<\/section>)[\s\S])*<\/section>\s*<section id="benchmarks"/);
-  assert.equal(require('../../scripts/leaderboard.cjs').render(home),home);
+  assert.equal(render(home),home);
+  assert.equal(evidence(report),report);
   const panels=home.split('<div class="board-panel"').slice(1);
   assert.equal(panels.length,4);
   for(const [i,area] of ['retention','fixes','time','cost'].entries()){
     assert.ok(home.includes('aria-controls="board-'+area+'"'));
     assert.ok(panels[i].startsWith(' id="board-'+area+'">'));
     const table=panels[i].split('<tbody>')[1].split('</tbody>')[0];
-    assert.equal(table.match(/<tr>/g).length,5);
-    for(const name of ['alt="Kaos"','Claude Code','Codex CLI','OpenHands SDK','OpenCode']){
-      assert.equal(table.split('</th>').filter((_,j)=>j<5).filter(row=>row.split('<th scope="row">').pop().includes(name)).length,1);
+    assert.equal(table.match(/<tr>/g).length,i===0?4:5);
+    for(const name of ['Claude Code','Codex CLI','OpenHands SDK','OpenCode',...(i?['alt="Kaos"']:[])]){
+      assert.equal(table.split('</th>').slice(0,-1).filter(row=>row.split('<th scope="row">').pop().includes(name)).length,1);
     }
-    if(i<2) assert.doesNotMatch(table,/\d+\/\d+/);
-    else assert.equal(table.match(/Not measured on these tasks/g).length,3);
+    assert.doesNotMatch(table,/\d+\/\d+|unmeasured|—|Not measured|NaN|Infinity/);
+    assert.equal(table.match(/%<\/a>/g).length,[8,15,10,10][i]);
   }
-  assert.ok(panels[2].includes('32.91 s'));
-  assert.ok(panels[3].includes('4.33¢'));
-  assert.ok(panels[3].includes('12.61¢'));
-  const runs=require('../../benchmarks/terminal_bench/dev/speed-2026-12-12.results.json');
-  const records=read('evidence.html').split('id="cost"')[1].split('</table>')[0];
-  for(const id of ['kaos-sample','kaos-sample-2','claude','kaos','kaos-2']){
-    const jobs=runs.trials.filter(r=>runs.groups[id].jobs.includes(r.job));
-    const tokens=jobs.reduce((sum,r)=>sum+r.input_tokens+r.output_tokens,0);
-    const cents=jobs.reduce((sum,r)=>sum+r.list_usd,0)*100;
-    assert.ok(records.includes(tokens.toLocaleString('en-US')+'</td><td class="n">'+cents.toFixed(2)+'¢'));
+  const runs=require('../../benchmarks/matched/results.json');
+  assert.equal(runs.length,75);
+  assert.equal(report.split('id="matched"')[1].split('</section>')[0].match(/<details>/g).length,15);
+  for (const arm of ['kaos','opencode','openhands','codex','claude']) {
+    const group=runs.filter(r=>r.harness===arm);
+    const passed=group.filter(r=>r.passed).length;
+    const row=report.split('id="matched-'+arm+'">')[1].split('</tr>')[0];
+    for (let i=1;i<=5;i++) assert.equal(group.filter(r=>r.order===i).length,3);
+    const sum=k=>group.reduce((s,r)=>s+r[k],0);
+    const cost=(sum('input')*7+sum('output')*28)/1e6/passed;
+    assert.ok(row.includes((sum('seconds')/passed).toFixed(1)+' s</td>'));
+    assert.ok(row.includes(cost.toFixed(2)+'¢</td>'));
+    assert.ok(row.includes(Number((100*passed/15).toFixed(1))+'%</td>'));
   }
 });
-test('the leaderboard percentages match completed runs for each harness and model',()=>{
+test('every retention percentage links to the corresponding same-model submissions',()=>{
   const home=read('index.html');
   const data=JSON.parse(read('assets/retention-extended.json'));
-  const cases=JSON.parse(read('assets/retention-projects.json'));
-  assert.equal(Object.keys(cases).length,12);
-  assert.equal(data.length,252);
-  const arms=['kaos-gpt','codex','kaos-sonnet','claude','kaos-qwen','openhands','opencode'];
-  for(const arm of arms){
-    const rows=data.filter(r=>r.arm===arm);
-    const model=rows[0].model;
-    assert.equal(rows.length,36);
-    for(const phase of ['correction','branch','intact']){
-      assert.deepEqual(rows.filter(r=>r.phase===phase).map(r=>r.name).sort(),Object.keys(cases).sort());
-    }
-    for(const phase of ['correction','branch']){
-      const tasks=rows.filter(r=>phase==='correction'?r.phase===phase:r.phase!=='correction');
-      const n=tasks.filter(r=>['end_turn','exit 0'].includes(r.completion)&&r.grade.behavior&&r.grade.suite).length;
-      const key=[model,arm.split('-')[0],phase].join('-');
-      const parts=home.split('href="retention.html#compare='+key+'"');
-      assert.equal(parts.length,2,key);
-      assert.equal(parts[1].split('>')[1].split('<')[0],Number((n/tasks.length*100).toFixed(1))+'%',key);
-    }
+  for(const arm of new Set(data.map(r=>r.arm))){
+    const rows=data.filter(r=>r.arm===arm&&r.phase!=='correction');
+    assert.equal(rows.length,24);
+    const n=rows.filter(r=>['end_turn','exit 0'].includes(r.completion)&&r.grade.behavior&&r.grade.suite).length;
+    const key=[rows[0].model,arm.split('-')[0],'branch'].join('-');
+    const parts=home.split('href="retention.html#compare='+key+'"');
+    assert.equal(parts.length,arm==='kaos-qwen'?3:2,key);
+    for (const part of parts.slice(1)) assert.equal(part.split('>')[1].split('<')[0],Number((n/24*100).toFixed(1))+'%',key);
   }
 });

@@ -593,5 +593,21 @@ def test_import_error_hint_is_bounded():
     guard = regression.TestFeedback()
     calls = [SimpleNamespace(name="bash")]
     results = [{"content": "ImportError: cannot import name 'new'\n[exit code 1]"}]
-    assert "original public API" in guard.observe(calls, results)
+    assert "original entry point" in guard.observe(calls, results)
     assert not guard.observe(calls, results)
+
+
+def test_success_hint_requires_a_prior_problem_and_the_project_command():
+    from types import SimpleNamespace
+    guard = regression.TestFeedback("node --test")
+
+    def observe(cmd, result):
+        return guard.observe([SimpleNamespace(name="bash", input={"command": cmd})],
+                             [{"content": result}])
+
+    assert not observe("node --test", "# fail 0")
+    assert observe("node --test", "ImportError: cannot import name 'foo'\n[exit code 1]")
+    assert not observe("echo OK", "OK")
+    assert not observe("node --test", "# fail 0\n[exit code 2]")
+    assert "finish" in observe("node --test", "# fail 0")
+    assert not observe("node --test", "# fail 0")

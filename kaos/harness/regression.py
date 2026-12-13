@@ -94,7 +94,8 @@ def instruction(session, text, command):
 class TestFeedback:
     """Track failing labels even if the agent varies the command or the test timing."""
 
-    def __init__(self):
+    def __init__(self, command=None):
+        self.command = command
         self.seen = set()
         self.warned = False
         self.import_warning = False
@@ -105,22 +106,34 @@ class TestFeedback:
             if call.name != "bash":
                 continue
             output = result["content"]
+            if ((self.warned or self.import_warning) and self.command
+                    and call.input.get("command") == self.command
+                    and re.search(r"(?m)^(?:OK|# fail 0)\s*$", output)
+                    and "[exit code" not in output):
+                self.command = None
+                return ("The project runner reports success after the earlier failure. "
+                        "If the requested behavior is covered, finish with a brief summary. "
+                        "Do not commit or repeat the same checks unless requested.")
             if not re.search(r"\[exit code [1-9]\d*\]\s*$", output):
                 continue
             if not self.import_warning and any(msg in output for msg in (
                     "ImportError: cannot import name", "does not provide an export named",
                     "ModuleNotFoundError:", "has no exported member")):
                 self.import_warning = True
-                return ("A missing import does not demonstrate the requested bug. Check the "
-                        "original public API. Use the existing names in your new test. "
-                        "Keep the original tests and exports intact unless the user asked to change them.")
+                return ("The test cannot load the code. Read the pre-existing tests and "
+                        "copy their import and call signature into your new test. Unless the "
+                        "user explicitly requested a new API, fix the original entry point in "
+                        "place. Do not add a parallel entry point, rename an export or change "
+                        "existing tests to match an invented import. Keep the new regression test.")
             labels.update(m[1] for m in _MARK.finditer(output.encode()))
         if not self.warned and labels & self.seen:
             self.warned = True
-            return ("The same labeled assertion failed twice. Recalculate this example from "
-                    "the user's specification. If you made an arithmetic error in a NEW test "
-                    "you wrote this turn, correct the expectation and explain the calculation. "
-                    "Never weaken checks or change existing tests to get a pass. Rerun the suite.")
+            return ("The same labeled assertion failed twice. Separate the raw input from "
+                    "the quantity the rule uses. Calculate that quantity after any offsets, "
+                    "then the expected output. If you made an arithmetic error in a NEW test "
+                    "you wrote this turn, correct the example and explain the calculation. "
+                    "Keep existing tests intact. Never weaken checks. Run the suite once and "
+                    "finish if it passes. Do not commit unless asked.")
         self.seen.update(labels)
         return None
 

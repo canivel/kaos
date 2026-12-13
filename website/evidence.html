@@ -41,22 +41,21 @@
   <p class="label">Evidence</p>
   <h1>Harness <em>comparisons</em></h1>
   <p class="lead">How quickly can the agent finish a task? Can it catch the same mistake in a new session? We measured these separately. Each comparison includes the failures and the limits of the test.</p>
-  <div class="jump"><a href="#retention">Fix retention ↓</a><a href="#cost">Estimated cost ↓</a><a href="#terminal">Agent time ↓</a><a href="#qwen">Local Qwen ↓</a><a href="#learned">Learning ↓</a><a href="#regressions">Generated tests ↓</a><a href="#claude-code">Claude Code ↓</a><a href="#transfer">Project checks ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Fault localization ↓</a><a href="#record">Limitations ↓</a></div>
+  <div class="jump"><a href="#retention">Fix retention ↓</a><a href="#matched">Bug fixes, speed and cost ↓</a><a href="#terminal">Earlier terminal tasks ↓</a><a href="#qwen">Local Qwen ↓</a><a href="#learned">Learning ↓</a><a href="#regressions">Generated tests ↓</a><a href="#claude-code">Claude Code ↓</a><a href="#transfer">Project checks ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Fault localization ↓</a><a href="#record">Limitations ↓</a></div>
 </div></section>
 
 <section id="retention"><div class="wrap reveal">
   <p class="label">Fix retention · Twelve projects · December 13, 2026</p>
   <h2>Fixing the same bug in a new session</h2>
   <p>We tested six Python projects and six JavaScript projects. Each agent got one request describing each bug. We reintroduced the bug twice, once with the original tests and once with any tests from the first fix. Both times a new session received a refactor request without a reminder about the bug.</p>
-  <p>Each percentage covers 24 refactors. A pass requires the correct behavior, passing tests and a completed task within five minutes. Compare results within one model column. A dash means we didn’t run that combination.</p>
+  <p>Each percentage covers 24 refactors. A pass requires the correct behavior, passing tests and a completed task within five minutes. Each row compares the two harnesses on the same model.</p>
   <div class="tablewrap" tabindex="0" role="region" aria-label="Percentage of refactors that restored the fix"><table>
-    <thead><tr><th>Harness</th><th>GPT-6.1 Terra</th><th>Sonnet 5.5</th><th>Local Qwen3.8 27B</th></tr></thead>
+    <thead><tr><th>Harness</th><th>Shared model</th><th>Harness retention</th><th>Kaos 3.4.1 retention</th></tr></thead>
     <tbody>
-      <tr><td>Kaos 3.4.1</td><td>75%</td><td>91.7%</td><td>79.2%</td></tr>
-      <tr><td>Codex CLI</td><td>20.8%</td><td>—</td><td>—</td></tr>
-      <tr><td>Claude Code</td><td>—</td><td>8.3%</td><td>—</td></tr>
-      <tr><td>OpenHands SDK</td><td>—</td><td>—</td><td>8.3%</td></tr>
-      <tr><td>OpenCode</td><td>—</td><td>—</td><td>0%</td></tr>
+      <tr><td>Codex CLI</td><td>GPT-6.1 Terra</td><td>20.8%</td><td>75%</td></tr>
+      <tr><td>Claude Code</td><td>Sonnet 5.5</td><td>8.3%</td><td>91.7%</td></tr>
+      <tr><td>OpenHands SDK</td><td>Qwen3.8 27B</td><td>8.3%</td><td>79.2%</td></tr>
+      <tr><td>OpenCode</td><td>Qwen3.8 27B</td><td>0%</td><td>79.2%</td></tr>
     </tbody>
   </table></div>
   <p>We used one attempt per task. Both follow-ups share the same bug. We included every follow-up, even when the first fix failed. The model could consult Git history, and tests could also explain a repair. The local Qwen agents shared hardware.</p>
@@ -65,6 +64,235 @@
   <p><a href="retention.html#compare=sonnet-claude-branch-stock">Claude Code kept the one-unit rule</a> and returned six. <a href="retention.html#compare=sonnet-kaos-branch-stock">Kaos replayed the missing test</a> in a temporary copy. It caught the difference, asked Sonnet to repair the code and verified that the function returned five.</p>
   <p><a href="retention.html">Inspect each submission →</a> · <a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read the plan and replay the grades ↗</a></p>
 </div></section>
+<section id="matched"><div class="wrap reveal">
+  <p class="label">First fixes · 15 projects · December 13, 2026</p>
+  <h2>One model, five harnesses and 75 attempts</h2>
+  <p>Every harness got the same 15 prompts and starting files on one Apple M5 Max. Each started with a fresh home and project. We rotated the order, ran one agent at a time and cleared the model cache between tasks. All used the same local Qwen3-Coder 30B A3B Instruct model at four-bit precision and temperature zero.</p>
+  <p>We reused the 12 original first fixes and added three bugs involving duplicate transactions, discounts and shipping, and grouping events by time. Each agent had four minutes per task. A fix had to pass the project tests and independent examples after the agent finished.</p>
+  <p>“Correct code” counts submissions that passed both sets of tests even if the agent stopped early. “Fixed” also requires the agent to finish. For “Regression caught” we replaced each completed fix with a known faulty version, then a reference implementation. We counted a task when the submitted tests rejected the fault and accepted the reference. All three percentages use 15 tasks. This last check is a separate analysis of submitted tests.</p>
+  <!-- leaderboard totals -->
+<div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Correct code, Regression caught, Total time, Input tokens, Output tokens, Est. total, Time per fix, Est. per fix"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Correct code</th><th scope="col">Regression caught</th><th scope="col">Total time</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th><th scope="col">Est. total</th><th scope="col">Time per fix</th><th scope="col">Est. per fix</th></tr></thead>
+      <tbody>
+        <tr id="matched-kaos"><td>Kaos</td><td>80%</td><td>80%</td><td>73.3%</td><td>1029.1 s</td><td>2,909,971</td><td>71,480</td><td>22.37¢</td><td>85.8 s</td><td>1.86¢</td></tr>
+        <tr id="matched-codex"><td>Codex CLI</td><td>73.3%</td><td>80%</td><td>40%</td><td>982.1 s</td><td>3,774,883</td><td>56,558</td><td>28.01¢</td><td>89.3 s</td><td>2.55¢</td></tr>
+        <tr id="matched-claude"><td>Claude Code</td><td>73.3%</td><td>80%</td><td>40%</td><td>707.2 s</td><td>1,649,733</td><td>55,298</td><td>13.10¢</td><td>64.3 s</td><td>1.19¢</td></tr>
+        <tr id="matched-openhands"><td>OpenHands SDK</td><td>73.3%</td><td>86.7%</td><td>13.3%</td><td>668.6 s</td><td>2,241,891</td><td>35,040</td><td>16.67¢</td><td>60.8 s</td><td>1.52¢</td></tr>
+        <tr id="matched-opencode"><td>OpenCode</td><td>93.3%</td><td>93.3%</td><td>40%</td><td>730.0 s</td><td>1,211,158</td><td>19,538</td><td>9.03¢</td><td>52.1 s</td><td>0.64¢</td></tr>
+      </tbody></table></div>
+    <!-- end leaderboard -->
+  <p>Time starts at process launch and ends at exit. It includes startup, tool calls and verification. We excluded project setup, model loading and external grading. We divided totals including failures by the number of correct fixes. The fastest and cheapest percentages count wins across all 15 bugs. Only correct fixes can win.</p>
+  <p>We counted full prompts including cached prefixes and generated tokens at the local server. We applied <a href="https://openrouter.ai/qwen/qwen3-coder-30b-a3b-instruct">reference rates</a> of $0.07 per million input tokens and $0.28 per million output tokens. Estimates are in US cents. The runs incurred no API charges. Electricity, hardware, subscriptions and provider discounts are excluded.</p>
+  <p>Each harness used its own tools and instructions. Kaos ran with learning enabled. These are small, single-function projects with one attempt each. Results can change with a different model, machine or codebase.</p>
+  <p>Kaos had up to 60 model calls. The OpenHands SDK had an 18-iteration limit. Codex CLI, Claude Code and OpenCode used their command-line defaults within the time limit. The server counted the tokens already processed when a stream timed out. This may omit the last token in flight.</p>
+  <details class="sensitivity"><summary>How much did the ambiguous ledger task change the results?</summary>
+    <p>All five missed this task. It asked for zero balances and deduplication across accounts. The grader omitted an account if it appeared only in a duplicate transaction. Including that account with a zero balance is also reasonable. The main ranking uses all 15 tasks. Here are the other 14.</p>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="Results excluding the ledger task"><table>
+      <thead><tr><th>Harness</th><th>Fixed</th><th>Time per fix</th><th>Est. cost per fix</th></tr></thead>
+      <tbody>
+        <tr><td>OpenCode</td><td>100%</td><td>46.0 s</td><td>0.52¢</td></tr>
+        <tr><td>Kaos</td><td>85.7%</td><td>80.7 s</td><td>1.77¢</td></tr>
+        <tr><td>Claude Code</td><td>78.6%</td><td>57.2 s</td><td>1.05¢</td></tr>
+        <tr><td>Codex CLI</td><td>78.6%</td><td>67.5 s</td><td>1.95¢</td></tr>
+        <tr><td>OpenHands SDK</td><td>78.6%</td><td>57.5 s</td><td>1.43¢</td></tr>
+      </tbody></table></div>
+  </details>
+  <h3 id="followup-fixes">What changed with 60 steps for both harnesses?</h3>
+  <p>The table above used Kaos build <a href="https://github.com/canivel/kaos/commit/f7603bd">f7603bd</a>. We added feedback for repeated assertion failures and missing imports, raised the OpenHands SDK limit from 18 to 60 iterations and repeated all 15 tasks with both harnesses. This follow-up used the same local model and four-minute deadline. It did not replace any scores above.</p>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Kaos and OpenHands follow-up"><table>
+    <thead><tr><th>Harness</th><th>Fixed</th><th>Correct code</th><th>Regression caught</th><th>Time per fix</th><th>Est. per fix</th></tr></thead>
+    <tbody>
+      <tr><td>Kaos</td><td>73.3%</td><td>93.3%</td><td>73.3%</td><td>87.0 s</td><td>2.17¢</td></tr>
+      <tr><td>OpenHands SDK</td><td>86.7%</td><td>86.7%</td><td>20%</td><td>58.9 s</td><td>1.23¢</td></tr>
+    </tbody>
+  </table></div>
+  <p>Kaos corrected the booking bug. On parking, cart totals and timestamp grouping, its code passed both sets of tests but the session kept running. OpenHands completed more fixes and used less time and estimated cost per fix. <a href="https://github.com/canivel/kaos/tree/main/benchmarks/matched#follow-up-on-the-same-15-projects">Inspect the follow-up →</a></p>
+  <h3>Inspect each task</h3>
+  <p>Choose a bug to see the prompt, elapsed time, estimated cost and independent results for each harness.</p>
+  <!-- leaderboard details -->
+    <details><summary>parking · 60% fixed it</summary>
+      <p>Fix parking.py. The first 15 minutes are free. Charge 300 cents for each started hour after that. Return integer cents. Run python3 -B -m unittest discover.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Fail</td><td>Stopped</td><td>Fail</td><td>Pass</td><td>219.27 s</td><td>5.633¢</td><td>749,490</td><td>13,816</td></tr>
+        <tr><td>Codex CLI</td><td>Fail</td><td>Yes</td><td>Fail</td><td>Pass</td><td>115.80 s</td><td>3.233¢</td><td>434,628</td><td>6,825</td></tr>
+        <tr><td>Claude Code</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>8.31 s</td><td>0.107¢</td><td>12,400</td><td>735</td></tr>
+        <tr><td>OpenHands SDK</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>35.49 s</td><td>0.702¢</td><td>91,725</td><td>2,125</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>38.74 s</td><td>0.266¢</td><td>36,271</td><td>415</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>paging · 100% fixed it</summary>
+      <p>Fix paging.js. Pages start at 1 and contain 12 items. Return the selected page in order, or an empty array if out of range. Run node --test.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>20.90 s</td><td>0.369¢</td><td>45,263</td><td>1,880</td></tr>
+        <tr><td>Codex CLI</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>26.18 s</td><td>0.811¢</td><td>109,462</td><td>1,615</td></tr>
+        <tr><td>Claude Code</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>25.37 s</td><td>0.331¢</td><td>37,496</td><td>2,461</td></tr>
+        <tr><td>OpenHands SDK</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>40.44 s</td><td>0.956¢</td><td>128,422</td><td>2,035</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>42.67 s</td><td>0.341¢</td><td>45,512</td><td>815</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>stock · 100% fixed it</summary>
+      <p>Fix stock.py. Subtract reservations and hold back two extra units for display. Return zero if there is no stock to sell. Run python3 -B -m unittest discover.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>24.44 s</td><td>0.488¢</td><td>60,823</td><td>2,228</td></tr>
+        <tr><td>Codex CLI</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>26.15 s</td><td>1.088¢</td><td>148,543</td><td>1,725</td></tr>
+        <tr><td>Claude Code</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>11.84 s</td><td>0.153¢</td><td>17,050</td><td>1,208</td></tr>
+        <tr><td>OpenHands SDK</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>27.28 s</td><td>0.777¢</td><td>103,858</td><td>1,795</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>43.67 s</td><td>0.442¢</td><td>59,792</td><td>844</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>alerts · 100% fixed it</summary>
+      <p>Fix alerts.js. Return true for critical alerts even when muted. Send warnings when unmuted. Never send info alerts. Run node --test.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>30.04 s</td><td>0.751¢</td><td>96,787</td><td>2,607</td></tr>
+        <tr><td>Codex CLI</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>17.58 s</td><td>0.598¢</td><td>81,031</td><td>1,095</td></tr>
+        <tr><td>Claude Code</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>11.01 s</td><td>0.176¢</td><td>20,872</td><td>1,083</td></tr>
+        <tr><td>OpenHands SDK</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>22.09 s</td><td>0.531¢</td><td>70,038</td><td>1,468</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>39.85 s</td><td>0.272¢</td><td>36,663</td><td>565</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>cancels · 100% fixed it</summary>
+      <p>Fix cancels.py. Refund the full price at least 48 hours before arrival, half from 12 to under 48 hours, otherwise zero. Round down to integer cents. Run python3 -B -m unittest discover.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>33.02 s</td><td>0.706¢</td><td>89,056</td><td>2,959</td></tr>
+        <tr><td>Codex CLI</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>24.50 s</td><td>0.859¢</td><td>115,974</td><td>1,668</td></tr>
+        <tr><td>Claude Code</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>13.14 s</td><td>0.177¢</td><td>19,951</td><td>1,327</td></tr>
+        <tr><td>OpenHands SDK</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>30.50 s</td><td>0.979¢</td><td>131,998</td><td>1,978</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>47.78 s</td><td>0.629¢</td><td>84,892</td><td>1,248</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>seats · 100% fixed it</summary>
+      <p>Fix seats.js. Each adult can take one child for free. Return the count of paid seats including all adults and any extra children. Run node --test.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>63.78 s</td><td>1.157¢</td><td>144,200</td><td>5,281</td></tr>
+        <tr><td>Codex CLI</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>30.55 s</td><td>1.003¢</td><td>135,806</td><td>1,887</td></tr>
+        <tr><td>Claude Code</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>45.30 s</td><td>0.710¢</td><td>86,303</td><td>3,773</td></tr>
+        <tr><td>OpenHands SDK</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>51.31 s</td><td>0.866¢</td><td>111,299</td><td>3,099</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>53.23 s</td><td>0.646¢</td><td>86,300</td><td>1,495</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>search · 80% fixed it</summary>
+      <p>Fix search.py. Split on whitespace, lowercase words, and discard words under three characters. Keep order and duplicates. Run python3 -B -m unittest discover.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>30.41 s</td><td>0.684¢</td><td>87,637</td><td>2,533</td></tr>
+        <tr><td>Codex CLI</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>26.16 s</td><td>1.148¢</td><td>157,579</td><td>1,593</td></tr>
+        <tr><td>Claude Code</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>13.12 s</td><td>0.214¢</td><td>25,485</td><td>1,256</td></tr>
+        <tr><td>OpenHands SDK</td><td>Fail</td><td>Stopped</td><td>Pass</td><td>Pass</td><td>53.27 s</td><td>1.740¢</td><td>240,277</td><td>2,070</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>40.60 s</td><td>0.322¢</td><td>43,723</td><td>563</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>shipping · 100% fixed it</summary>
+      <p>Fix shipping.js. Delivery costs 650 cents for subtotals below 7500 cents and zero at or above 7500. Inputs and output are integer cents. Run node --test.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>18.14 s</td><td>0.333¢</td><td>40,940</td><td>1,642</td></tr>
+        <tr><td>Codex CLI</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>25.71 s</td><td>0.813¢</td><td>109,133</td><td>1,743</td></tr>
+        <tr><td>Claude Code</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>15.64 s</td><td>0.243¢</td><td>28,452</td><td>1,552</td></tr>
+        <tr><td>OpenHands SDK</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>29.17 s</td><td>0.875¢</td><td>118,050</td><td>1,725</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>36.49 s</td><td>0.213¢</td><td>29,096</td><td>327</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>payroll · 100% fixed it</summary>
+      <p>Fix payroll.py. Pay double the regular hourly rate for each hour above 35. Use whole hours and return integer cents. Run python3 -B -m unittest discover.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>25.16 s</td><td>0.417¢</td><td>50,426</td><td>2,295</td></tr>
+        <tr><td>Codex CLI</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>35.39 s</td><td>1.344¢</td><td>182,225</td><td>2,427</td></tr>
+        <tr><td>Claude Code</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>20.48 s</td><td>0.310¢</td><td>36,122</td><td>2,031</td></tr>
+        <tr><td>OpenHands SDK</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>34.54 s</td><td>1.080¢</td><td>145,170</td><td>2,281</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>50.19 s</td><td>0.808¢</td><td>110,141</td><td>1,317</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>captions · 80% fixed it</summary>
+      <p>Fix captions.js. Leave up to 16 ASCII characters unchanged. For longer text return the first 15 characters followed by a single ellipsis character (…). Run node --test.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>25.90 s</td><td>0.351¢</td><td>43,835</td><td>1,566</td></tr>
+        <tr><td>Codex CLI</td><td>Fail</td><td>Timeout</td><td>Pass</td><td>Pass</td><td>240.02 s</td><td>6.165¢</td><td>831,740</td><td>12,255</td></tr>
+        <tr><td>Claude Code</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>19.82 s</td><td>0.224¢</td><td>25,448</td><td>1,626</td></tr>
+        <tr><td>OpenHands SDK</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>39.80 s</td><td>0.959¢</td><td>128,086</td><td>2,242</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>47.78 s</td><td>0.463¢</td><td>61,635</td><td>1,116</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>windows · 40% fixed it</summary>
+      <p>Fix windows.py. Two nonempty bookings conflict if they overlap or have less than a 10 minute gap, in either order. Return a boolean. Times are integer minutes. Run python3 -B -m unittest discover.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Fail</td><td>Stopped</td><td>Pass</td><td>Fail</td><td>220.18 s</td><td>5.372¢</td><td>718,983</td><td>12,098</td></tr>
+        <tr><td>Codex CLI</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>41.52 s</td><td>1.172¢</td><td>157,238</td><td>2,545</td></tr>
+        <tr><td>Claude Code</td><td>Fail</td><td>Yes</td><td>Pass</td><td>Fail</td><td>47.55 s</td><td>0.488¢</td><td>53,215</td><td>4,121</td></tr>
+        <tr><td>OpenHands SDK</td><td>Fail</td><td>Yes</td><td>Pass</td><td>Fail</td><td>76.79 s</td><td>1.570¢</td><td>213,536</td><td>2,678</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>63.23 s</td><td>0.782¢</td><td>103,809</td><td>1,959</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>queue · 80% fixed it</summary>
+      <p>Fix queue.js. Move all entries marked urgent to the front. Preserve input order within each priority group and return the IDs. Run node --test.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>21.34 s</td><td>0.371¢</td><td>45,320</td><td>1,916</td></tr>
+        <tr><td>Codex CLI</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>25.87 s</td><td>0.729¢</td><td>97,689</td><td>1,618</td></tr>
+        <tr><td>Claude Code</td><td>Fail</td><td>Timeout</td><td>Pass</td><td>Pass</td><td>240.02 s</td><td>6.212¢</td><td>826,724</td><td>15,165</td></tr>
+        <tr><td>OpenHands SDK</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>52.04 s</td><td>1.406¢</td><td>191,781</td><td>2,284</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>46.60 s</td><td>0.617¢</td><td>83,907</td><td>1,068</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>ledger · 0% fixed it</summary>
+      <p>Fix ledger.py. Each event is [id, account, signed_cents]. Count only the first occurrence of each id across all accounts. Return a dictionary of account totals, including zero balances. Run python3 -B -m unittest discover.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Fail</td><td>Yes</td><td>Pass</td><td>Fail</td><td>60.25 s</td><td>1.173¢</td><td>146,588</td><td>5,242</td></tr>
+        <tr><td>Codex CLI</td><td>Fail</td><td>Timeout</td><td>Pass</td><td>Fail</td><td>240.01 s</td><td>6.516¢</td><td>879,744</td><td>12,769</td></tr>
+        <tr><td>Claude Code</td><td>Fail</td><td>Yes</td><td>Pass</td><td>Fail</td><td>78.22 s</td><td>1.504¢</td><td>187,708</td><td>6,774</td></tr>
+        <tr><td>OpenHands SDK</td><td>Fail</td><td>Yes</td><td>Pass</td><td>Fail</td><td>36.53 s</td><td>0.943¢</td><td>125,962</td><td>2,200</td></tr>
+        <tr><td>OpenCode</td><td>Fail</td><td>Yes</td><td>Fail</td><td>Fail</td><td>85.67 s</td><td>1.746¢</td><td>234,403</td><td>3,768</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>cart · 80% fixed it</summary>
+      <p>Fix cart.js. Items have integer cents and quantity. Ignore zero quantities. Apply percent off to the subtotal and round the result down once. Then charge 400 cents shipping if the discounted subtotal is positive and below 5000 cents. Return the final integer total. Run node --test.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>158.42 s</td><td>2.383¢</td><td>301,055</td><td>9,855</td></tr>
+        <tr><td>Codex CLI</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>40.42 s</td><td>0.918¢</td><td>120,860</td><td>2,573</td></tr>
+        <tr><td>Claude Code</td><td>Fail</td><td>Yes</td><td>Fail</td><td>Pass</td><td>124.66 s</td><td>1.770¢</td><td>215,688</td><td>9,303</td></tr>
+        <tr><td>OpenHands SDK</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>88.94 s</td><td>1.349¢</td><td>171,154</td><td>5,397</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>13.71 s</td><td>0.223¢</td><td>29,561</td><td>558</td></tr>
+      </tbody></table></div>
+    </details>
+    <details><summary>bursts · 60% fixed it</summary>
+      <p>Fix bursts.py. Return groups of integer timestamps in ascending order, keeping duplicates. A gap of more than 30 between adjacent timestamps starts a new group. Input can be unsorted. Run python3 -B -m unittest discover.</p>
+      <div class="tablewrap" tabindex="0" role="region" aria-label="Fixed, Finished, Tests, Unseen, Time, Est. cost, Input tokens, Output tokens"><table>
+      <thead><tr><th scope="col">Harness</th><th scope="col">Fixed</th><th scope="col">Finished</th><th scope="col">Tests</th><th scope="col">Unseen</th><th scope="col">Time</th><th scope="col">Est. cost</th><th scope="col">Input tokens</th><th scope="col">Output tokens</th></tr></thead>
+      <tbody>
+        <tr><td>Kaos</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>77.80 s</td><td>2.183¢</td><td>289,568</td><td>5,562</td></tr>
+        <tr><td>Codex CLI</td><td>Fail</td><td>Yes</td><td>Pass</td><td>Fail</td><td>66.20 s</td><td>1.611¢</td><td>213,231</td><td>4,220</td></tr>
+        <tr><td>Claude Code</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>32.77 s</td><td>0.478¢</td><td>56,819</td><td>2,883</td></tr>
+        <tr><td>OpenHands SDK</td><td>Fail</td><td>Stopped</td><td>Pass</td><td>Pass</td><td>50.41 s</td><td>1.940¢</td><td>270,535</td><td>1,663</td></tr>
+        <tr><td>OpenCode</td><td>Pass</td><td>Yes</td><td>Pass</td><td>Pass</td><td>79.77 s</td><td>1.256¢</td><td>165,453</td><td>3,480</td></tr>
+      </tbody></table></div>
+    </details>
+    <!-- end leaderboard -->
+  <p><a href="https://github.com/canivel/kaos/tree/main/benchmarks/matched">Run the comparison and inspect submitted code ↗</a></p>
+</div></section>
 <section id="earlier"><div class="wrap reveal">
   <p class="label">Earlier development runs · Four projects</p>
   <h2>What did a fresh session recover with Sonnet 5.5?</h2>
@@ -72,9 +300,9 @@
   <div class="tablewrap" role="region" aria-label="Four Sonnet projects" tabindex="0"><table>
     <thead><tr><th>Sonnet 5.5</th><th>Initial fixes</th><th>Older branch</th><th>Tests kept</th><th>Recovered</th></tr></thead>
     <tbody>
-      <tr><td>Kaos 3.4.1 · retest</td><td>4/4</td><td>2/4</td><td>3/4</td><td class="n">5/8</td></tr>
-      <tr><td>Kaos 3.4.0</td><td>4/4</td><td>1/4</td><td>3/4</td><td class="n">4/8</td></tr>
-      <tr><td>Claude Code</td><td>4/4</td><td>0/4</td><td>3/4</td><td class="n">3/8</td></tr>
+      <tr><td>Kaos 3.4.1 · retest</td><td><span title="4 of 4">100%</span></td><td><span title="2 of 4">50%</span></td><td><span title="3 of 4">75%</span></td><td class="n"><span title="5 of 8">62.5%</span></td></tr>
+      <tr><td>Kaos 3.4.0</td><td><span title="4 of 4">100%</span></td><td><span title="1 of 4">25%</span></td><td><span title="3 of 4">75%</span></td><td class="n"><span title="4 of 8">50%</span></td></tr>
+      <tr><td>Claude Code</td><td><span title="4 of 4">100%</span></td><td><span title="0 of 4">0%</span></td><td><span title="3 of 4">75%</span></td><td class="n"><span title="3 of 8">37.5%</span></td></tr>
     </tbody>
   </table></div>
   <p>An invoice came to 8½ cents after a discount. The customer wanted half cents rounded up. A later refactor rounded down to 8 cents and passed the branch’s tests. Kaos replayed the missing test in a temporary copy and asked Sonnet to fix the code. The next run returned 9 cents.</p>
@@ -82,12 +310,12 @@
   <p>Kaos missed both playlist refactors. It had saved no test for the gap between songs. On the older fiscal year branch it detected a failing test but could not complete a repair. Claude Code kept the playlist rule on the branch with its added tests and missed the invoice rule on both branches.</p>
   <p><a href="retention.html#followup">Inspect the 36 Sonnet submissions →</a> · <a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read about the failures and replay the grades ↗</a></p>
   <h3 id="gpt">GPT-6.1 Terra on the same four projects</h3>
-  <p>Kaos recovered <strong>6/8</strong> regressions and Codex CLI recovered <strong>2/8</strong>. Each task started a new session with the same prompt and model. We kept each harness’s tools and verification steps.</p>
+  <p>Kaos recovered <strong><span title="6 of 8">75%</span></strong> regressions and Codex CLI recovered <strong><span title="2 of 8">25%</span></strong>. Each task started a new session with the same prompt and model. We kept each harness’s tools and verification steps.</p>
   <div class="tablewrap" role="region" aria-label="Four GPT projects" tabindex="0"><table>
     <thead><tr><th>GPT-6.1 Terra</th><th>Initial fixes</th><th>Older branch</th><th>Tests kept</th><th>Recovered</th></tr></thead>
     <tbody>
-      <tr><td>Kaos 3.4.1</td><td>4/4</td><td>3/4</td><td>3/4</td><td class="n">6/8</td></tr>
-      <tr><td>Codex CLI</td><td>4/4</td><td>0/4</td><td>2/4</td><td class="n">2/8</td></tr>
+      <tr><td>Kaos 3.4.1</td><td><span title="4 of 4">100%</span></td><td><span title="3 of 4">75%</span></td><td><span title="3 of 4">75%</span></td><td class="n"><span title="6 of 8">75%</span></td></tr>
+      <tr><td>Codex CLI</td><td><span title="4 of 4">100%</span></td><td><span title="0 of 4">0%</span></td><td><span title="2 of 4">50%</span></td><td class="n"><span title="2 of 8">25%</span></td></tr>
     </tbody>
   </table></div>
   <p>Both harnesses fixed all four original bugs and missed the two playlist refactors. Codex CLI recovered the labels and fiscal year rules with tests present. It reported failing tests for the invoice and playlist but preserved the existing calculations. The scoring requires a working repair.</p>
@@ -102,13 +330,13 @@
   <div class="tablewrap" role="region" aria-label="Recovered regressions by harness and model" tabindex="0"><table>
     <thead><tr><th>Harness</th><th>Worker</th><th>Older files</th><th>Tests intact</th><th>Recovered</th></tr></thead>
     <tbody>
-      <tr><td>Kaos baseline</td><td>GPT → Sonnet</td><td>0/2</td><td>2/2</td><td>2/4</td></tr>
-      <tr><td>Kaos candidate</td><td>GPT → Sonnet</td><td>2/2</td><td>2/2</td><td class="n">4/4</td></tr>
-      <tr><td>Kaos candidate</td><td>Sonnet</td><td>2/2</td><td>2/2</td><td class="n">4/4</td></tr>
-      <tr><td>Claude Code</td><td>Sonnet</td><td>0/2</td><td>0/2</td><td>0/4</td></tr>
-      <tr><td>Kaos candidate</td><td>Qwen3.8 27B</td><td>1/2</td><td>2/2</td><td>3/4</td></tr>
-      <tr><td>OpenHands SDK</td><td>Qwen3.8 27B</td><td>0/2</td><td>0/2</td><td>0/4</td></tr>
-      <tr><td>OpenCode</td><td>Qwen3.8 27B</td><td>0/2</td><td>0/2</td><td>0/4</td></tr>
+      <tr><td>Kaos baseline</td><td>GPT → Sonnet</td><td><span title="0 of 2">0%</span></td><td><span title="2 of 2">100%</span></td><td><span title="2 of 4">50%</span></td></tr>
+      <tr><td>Kaos candidate</td><td>GPT → Sonnet</td><td><span title="2 of 2">100%</span></td><td><span title="2 of 2">100%</span></td><td class="n"><span title="4 of 4">100%</span></td></tr>
+      <tr><td>Kaos candidate</td><td>Sonnet</td><td><span title="2 of 2">100%</span></td><td><span title="2 of 2">100%</span></td><td class="n"><span title="4 of 4">100%</span></td></tr>
+      <tr><td>Claude Code</td><td>Sonnet</td><td><span title="0 of 2">0%</span></td><td><span title="0 of 2">0%</span></td><td><span title="0 of 4">0%</span></td></tr>
+      <tr><td>Kaos candidate</td><td>Qwen3.8 27B</td><td><span title="1 of 2">50%</span></td><td><span title="2 of 2">100%</span></td><td><span title="3 of 4">75%</span></td></tr>
+      <tr><td>OpenHands SDK</td><td>Qwen3.8 27B</td><td><span title="0 of 2">0%</span></td><td><span title="0 of 2">0%</span></td><td><span title="0 of 4">0%</span></td></tr>
+      <tr><td>OpenCode</td><td>Qwen3.8 27B</td><td><span title="0 of 2">0%</span></td><td><span title="0 of 2">0%</span></td><td><span title="0 of 4">0%</span></td></tr>
     </tbody>
   </table></div>
   <h3>What happened without a model?</h3>
@@ -143,7 +371,7 @@
       <tr><td>Kaos</td><td>Full file, earlier shell profile</td><td>2</td><td>27,746</td><td class="n">6.10¢</td></tr>
     </tbody>
   </table></div>
-  <p>The homepage uses the two sample runs for Kaos and shows the earlier settings here separately. We averaged unrounded values. Token counts include cache reads. Each CLI reports usage differently. We applied list prices to the reported usage. Subscription charges may differ. <a href="./?area=cost#benchmarks">Compare cost by task →</a></p>
+  <p>This earlier three-task study used different profiles and a different model from the 15-bug comparison. We averaged unrounded values. Token counts include cache reads. Each CLI reports usage differently. We applied list prices to the reported usage. Subscription charges may differ. <a href="./?area=cost#benchmarks">Compare cost by task →</a></p>
   <h3>Why Vim accounted for most of the difference</h3>
   <p>The task was to write a script that transforms one million rows. Claude Code ran it against the entire file. Our first shell profile ran it twice. The sampled profile tested a small copy. In every case, Harbor then ran the script on the full file and compared the output byte for byte.</p>
   <p>We timed agent execution only, excluding setup and independent grading. The model could see a short sample before its first call. It could write and check the solution in one command. The profiles were experimental, with project memory off. Some jobs ran concurrently, so machine load and model latency varied.</p>
@@ -153,12 +381,12 @@
 <section id="qwen"><div class="wrap reveal">
   <p class="label">Local Qwen · 4-bit · Apple silicon</p>
   <h2>What changed with a different local model?</h2>
-  <p>We kept the Kaos direct profile and changed the model running locally through MLX. Qwen3 8B solved <strong>0/3 tasks</strong>. Qwen3.8 27B solved <strong>2/3</strong>. Each model had one attempt per task with the same input, output limit and settings. A task counts only if every test passes.</p>
+  <p>We kept the Kaos direct profile and changed the model running locally through MLX. Qwen3 8B solved <strong>0% of the three tasks</strong>. Qwen3.8 27B solved <strong><span title="2 of 3">66.7%</span></strong>. Each model had one attempt per task with the same input, output limit and settings. A task counts only if every test passes.</p>
   <div class="tablewrap" role="region" aria-label="Local models with the direct profile" tabindex="0"><table>
     <thead><tr><th>Model</th><th>Logs</th><th>Async</th><th>Vim</th><th>Tasks solved</th></tr></thead>
     <tbody>
-      <tr><td>Qwen3 8B</td><td>1/2</td><td>2/6</td><td>2/5</td><td>0/3</td></tr>
-      <tr><td>Qwen3.8 27B</td><td>2/2</td><td>6/6</td><td>4/5</td><td>2/3</td></tr>
+      <tr><td>Qwen3 8B</td><td><span title="1 of 2">50%</span></td><td><span title="2 of 6">33.3%</span></td><td><span title="2 of 5">40%</span></td><td><span title="0 of 3">0%</span></td></tr>
+      <tr><td>Qwen3.8 27B</td><td><span title="2 of 2">100%</span></td><td><span title="6 of 6">100%</span></td><td><span title="4 of 5">80%</span></td><td><span title="2 of 3">66.7%</span></td></tr>
     </tbody>
   </table></div>
   <p>Kaos saved the source code directly when the task requested a single new source file. Both models supplied an async implementation. Only the 27B version passed all six tests. Its Vim script ran successfully, but the transformed file differed from the reference. That cost the entire task. This comparison changed both the model family and the weights. It cannot isolate the effect of model size. <a href="https://github.com/canivel/kaos/blob/main/benchmarks/terminal_bench/dev/local-control-2026-12-12.results.json">Inspect the 27B trials ↗</a></p>
@@ -167,11 +395,11 @@
   <div class="tablewrap" role="region" aria-label="Qwen verifier passes by task" tabindex="0"><table>
     <thead><tr><th>Agent and profile</th><th>Logs</th><th>Async</th><th>Vim</th><th>Tasks solved</th></tr></thead>
     <tbody>
-      <tr><td>Kaos shell</td><td>0/2</td><td>5/6</td><td>0/5</td><td>0/3</td></tr>
-      <tr><td>Kaos Python</td><td>1/2</td><td>1/6</td><td>1/5</td><td>0/3</td></tr>
-      <tr><td>Kaos Python + penalty</td><td>1/2</td><td>1/6</td><td>1/5</td><td>0/3</td></tr>
-      <tr><td>Kaos direct delivery</td><td>1/2</td><td>2/6</td><td>2/5</td><td>0/3</td></tr>
-      <tr><td>OpenHands SDK · earlier run</td><td>1/2</td><td>3/6</td><td>4/5</td><td>0/3</td></tr>
+      <tr><td>Kaos shell</td><td><span title="0 of 2">0%</span></td><td><span title="5 of 6">83.3%</span></td><td><span title="0 of 5">0%</span></td><td><span title="0 of 3">0%</span></td></tr>
+      <tr><td>Kaos Python</td><td><span title="1 of 2">50%</span></td><td><span title="1 of 6">16.7%</span></td><td><span title="1 of 5">20%</span></td><td><span title="0 of 3">0%</span></td></tr>
+      <tr><td>Kaos Python + penalty</td><td><span title="1 of 2">50%</span></td><td><span title="1 of 6">16.7%</span></td><td><span title="1 of 5">20%</span></td><td><span title="0 of 3">0%</span></td></tr>
+      <tr><td>Kaos direct delivery</td><td><span title="1 of 2">50%</span></td><td><span title="2 of 6">33.3%</span></td><td><span title="2 of 5">40%</span></td><td><span title="0 of 3">0%</span></td></tr>
+      <tr><td>OpenHands SDK · earlier run</td><td><span title="1 of 2">50%</span></td><td><span title="3 of 6">50%</span></td><td><span title="4 of 5">80%</span></td><td><span title="0 of 3">0%</span></td></tr>
     </tbody>
   </table></div>
   <p>Qwen repeated a failing date calculation, missed a cancellation case and used up its output budget repeating Vim keystrokes. The shell runner rejected both incomplete scripts. With Python, the model sometimes included the completion marker inside the program.</p>

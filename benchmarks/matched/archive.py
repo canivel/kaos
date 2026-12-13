@@ -62,3 +62,11 @@ if __name__ == "__main__":
         print(name, "verified", flush=True)
     if collect:
         ARCHIVE.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
+    else:
+        followup = json.loads((HERE / "followup.json").read_text())
+        assert len(followup) == 30
+        assert {(r["harness"], r["task"]) for r in followup} == {
+            (arm, task) for arm in ("kaos", "openhands") for task in TASKS}
+        for row in followup:
+            check(row)
+        print("Verified 30 follow-up submissions.")
