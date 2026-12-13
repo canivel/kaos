@@ -1275,7 +1275,8 @@ class Session:
                 pass  # optional evaluation must never prevent a repair
             # One bounded continuation, in the same turn, permission mode and
             # ledger. File names are untrusted data. Never run a learned command.
-            issues = json.dumps(report["problems"][:8], ensure_ascii=True).replace("@", r"\u0040")
+            diagnostics = report["problems"][:8] + regression.repair_examples(self, report)
+            issues = json.dumps(diagnostics, ensure_ascii=True).replace("@", r"\u0040")
             self._turn_text.append("\n\n")
             stop = await self.backend.prompt(
                 "KAOS project checks failed. Fix the violations in your edits while preserving "
@@ -1283,11 +1284,12 @@ class Session:
                 "Do not change tests or checks. " + issues)
             changed = self.workspace.changed_files(snapshot)
             report = checks.scan(self, changed)
-            await regression.replay(self, changed or [hit["path"] for hit in original], report)
+            await regression.replay(self, changed, report, retry=True)
             reviewed = set(changed) | set(report.get("regressions", ()))
             recurrences = [
                 dict(hit, fixed=not report["problems"] and hit["path"] in reviewed
-                     and (self.workspace.root / hit["path"]).is_file()) for hit in original]
+                     and ((self.workspace.root / hit["path"]).is_file()
+                          or hit["path"] in report.get("recovered", ()))) for hit in original]
             if trial and stop in ("end_turn", "stop", "completed"):
                 try:
                     impact = await check_credit.measure(self, trial, recurrences, command, report)

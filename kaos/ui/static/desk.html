@@ -824,7 +824,8 @@ function handle(ev) {
         const bad = d.problems.length;
         add(el('div', { class: 'cardx check-result ' + (bad ? 'fail' : 'pass') },
           el('h4', { text: bad ? 'Project check failed' : d.checked ? (d.retried ? 'Fix passed the project checks' : 'Project checks passed') : 'No matching changes' }),
-          ...(d.regressions || []).map(test => el('div', { class: 'check-path', text: 'Regression test · ' + test })),
+          ...(d.regressions || []).map(test => el('div', { class: 'check-path', text:
+            (d.recovered || []).includes(test) ? 'Replayed from a verified local snapshot · ' + test : 'Regression test · ' + test })),
           ...d.problems.slice(0, 8).map(text => el('div', { class: 'check-path', text })),
           d.impact != null ? el('div', { class: 'check-path', text: d.impact > 0 ? 'Independent tests failed before repair and passed afterward.' :
             d.impact < 0 ? 'Independent tests regressed after repair.' : 'Independent tests passed on both edits.' }) : null,

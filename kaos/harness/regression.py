@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import ExitStack
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import hashlib
 import json
 import os
@@ -79,6 +79,7 @@ def instruction(session, text, command):
         "public behavior with synthetic data, including "
         "an edge case. Assert the expected result, not source text. Include a unique "
         "KAOS_EXPECT:short_snake_case_description in the failing assertion message "
+        "that names the intended behavior and any numeric limit with its unit "
         "(printed on failure only). Keep the test independent of the fix. Do not change "
         "test configuration or existing tests. Skip if not applicable.")
 
@@ -153,7 +154,7 @@ async def _permit(session, command, purpose):
     return True
 
 
-def _run(workspace, snapshot, command, overlay=None, *, holdout=None):
+def _run(workspace, snapshot, command, overlay=None, *, holdout=None, recovered=()):
     """Only materialize the new test on the old tree. No repo mutation or live secrets."""
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
         root = Path(tmp).resolve()
@@ -165,15 +166,14 @@ def _run(workspace, snapshot, command, overlay=None, *, holdout=None):
         repo = root / "project"
         repo.mkdir()
         workspace._checkout_snapshot(snapshot, repo)
-        if holdout:
+        if holdout and os.path.lexists(repo / holdout.test):
             # Exclude the learned assertion from BOTH independent scorers.
             # Only the disposable checkout changes, never the real suite.
             data = _read(repo, holdout.test)
             if not data or digest(data) != holdout.content_hash:
                 raise ValueError("cannot isolate regression test")
             (repo / holdout.test).unlink()
-        if overlay:
-            path, data = overlay
+        for path, data in ([overlay] if overlay else recovered):
             dest = repo / path
             if dest.resolve() != dest or dest.is_symlink():
                 raise ValueError("test path is not a regular file")
@@ -190,17 +190,28 @@ def _run(workspace, snapshot, command, overlay=None, *, holdout=None):
 
 
 def _validate(workspace, before, after, command, rule, data):
-    marker = "KAOS_EXPECT:" + rule.label
-    # Require the same assertion in two fresh runs. Timeouts, missing
-    # executables and unrelated suite failures cannot establish the proof.
+    # Some tests start with passing examples. Select the first label that
+    # actually identifies a failure on both old trees and neither new tree.
+    labels = {}
+    for match in _MARK.finditer(data):
+        labels.setdefault(match[1].decode(), match.start())
     for _ in range(2):
         old = _run(workspace, before, command, (rule.test, data))
-        if not (0 < old.returncode < 124 and re.search(re.escape(marker) + r"(?![a-z0-9_-])", old.output)):
-            return False
+        if not 0 < old.returncode < 124:
+            return None
+        failed = {m[1].decode() for m in _MARK.finditer(old.output.encode())}
+        labels = {label: pos for label, pos in labels.items() if label in failed}
+        if not labels:
+            return None
         new = _run(workspace, after, command)
-        if new.returncode or marker in new.output:
-            return False
-    return True
+        if new.returncode:
+            return None
+        labels = {label: pos for label, pos in labels.items()
+                  if "KAOS_EXPECT:" + label not in new.output}
+        if not labels:
+            return None
+    label, pos = next(iter(labels.items()))
+    return replace(rule, label=label, line=data.count(b"\n", 0, pos) + 1)
 
 
 async def learn(session, before, changed, command):
@@ -213,15 +224,16 @@ async def learn(session, before, changed, command):
             return []
         path, label, data, line = found
         rule = Regression("regression", path, label, digest(data), digest(command.encode()), line)
-        if any(previous == rule for previous, _ in checks.entries(session.bank, session.scope, None)):
-            return []
         if not await _permit(session, command, "Test the original and corrected versions twice each"):
             session._check_event(note="Regression test saved to the project. Validation was not approved.")
             return []
         after = session.workspace.snapshot("regression test")
-        if not await asyncio.to_thread(_validate, session.workspace, before, after, command, rule, data):
+        rule = await asyncio.to_thread(_validate, session.workspace, before, after, command, rule, data)
+        if rule is None:
             session._check_event(note=f"{path} was not learned. Expected the same assertion to fail "
                                       "twice before the fix and pass twice afterwards.")
+            return []
+        if any(previous == rule for previous, _ in checks.entries(session.bank, session.scope, None)):
             return []
         if session.workspace.diff(after, stat=True).strip():
             session._check_event(note="The project changed during validation. No regression test was learned.")
@@ -245,12 +257,47 @@ def active(session):
             if isinstance(rule, Regression)]
 
 
-def _guard(session, rules, command, report):
+def _proven_copy(session, rule, item):
+    """Only local red/green evidence can supply a missing file. Never trust a
+    path or a blob supplied by a teammate, a model, or a new test command."""
+    workspace = session.workspace
+    path = workspace.root / rule.test
+    if path.resolve() != path or os.path.lexists(path):
+        return None
+    for event in session.bank.trace(item["entry_id"]).get("events", []):
+        proof = event["payload"]
+        if (event["event_type"] != "check_proof" or event["agent_id"] != item["source_session"]
+                or proof.get("rule") != asdict(rule) or proof.get("path") != rule.test
+                or proof.get("before_failures") != 2 or proof.get("after_passes") != 2):
+            continue
+        commit = proof.get("corrected")
+        if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40,64}", commit):
+            continue
+        if not workspace.has_snapshot(commit):
+            continue
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            workspace._checkout_snapshot(commit, root, [rule.test])
+            data = _read(root, rule.test)
+            if data and digest(data) == rule.content_hash:
+                return data
+    return None
+
+
+def _guard(session, rules, command, report, *, recover=None, changed=(), verified=()):
     valid = []
     for rule, item in rules:
         try:
             same = digest(_read(session.workspace.root, rule.test)) == rule.content_hash
-        except OSError:
+            if not same and rule.test not in changed:
+                if rule in verified and not os.path.lexists(session.workspace.root / rule.test):
+                    same = True
+                elif recover is not None and command and rule.command_hash == digest(command.encode()):
+                    data = _proven_copy(session, rule, item)
+                    if data:
+                        recover.append((rule.test, data))
+                        same = True
+        except _ERRORS + (RuntimeError,):
             same = False
         if not same:
             report["problems"].append(f"{rule.test}: learned test changed or missing. "
@@ -260,6 +307,55 @@ def _guard(session, rules, command, report):
         else:
             valid.append((rule, item))
     return valid
+
+
+def _assertion_detail(output, label):
+    """Expose a small scalar mismatch from this assertion, never the raw log."""
+    marker = "KAOS_EXPECT:" + label
+    number = r"(-?[0-9]{1,12}(?:\.[0-9]{1,8})?|true|false|null)"
+    for match in re.finditer(re.escape(marker) + r"(?![a-z0-9_-])", output):
+        tail = output[match.end():match.end() + 240].split("KAOS_EXPECT:", 1)[0]
+        diff = re.search(r"(?m)^\s*" + number + r"\s+!==\s+" + number + r"\s*$", tail)
+        if diff:
+            return f" Expected {diff[2]}, got {diff[1]}."
+        # unittest accepts either argument order, so avoid guessing the expected side.
+        line = output[max(0, match.start() - 120):match.start()].split("\n")[-1]
+        diff = re.search(r"AssertionError: " + number + r" != " + number + r" : $", line)
+        if diff:
+            return f" The assertion compared {diff[1]} and {diff[2]}."
+    return ""
+
+
+def repair_examples(session, report):
+    """Return only bounded excerpts for proven, failing, absent assertions.
+
+    Keep test code out of the project-check event and the initial request.
+    The repair prompt treats this source as untrusted diagnostic data.
+    """
+    from kaos.harness.shared import find_secret
+
+    paths = set(report.get("recovered", ()))
+    if not paths:
+        return []
+    failed = {hit["entry_id"] for hit in report["hits"]}
+    examples = []
+    for rule, item in active(session):
+        if rule.test not in paths or item["entry_id"] not in failed:
+            continue
+        try:
+            data = _proven_copy(session, rule, item)
+        except _ERRORS + (RuntimeError,):
+            continue
+        if data:
+            source = data.decode("utf-8", errors="replace")
+            if find_secret(source):
+                continue
+            lines = source.splitlines()
+            excerpt = "\n".join(lines[max(0, rule.line - 8):rule.line + 1])[-900:]
+            examples.append({"test": rule.test, "assertion_context": excerpt})
+            if len(examples) == 3:
+                break
+    return examples
 
 
 def record(report, rules, result):
@@ -273,6 +369,13 @@ def record(report, rules, result):
         if (0 < result.returncode < 124 and
                 re.search("KAOS_EXPECT:" + re.escape(rule.label) + r"(?![a-z0-9_-])", result.output)):
             report["hits"].append(dict(entry_id=item["entry_id"], path=rule.test, line=rule.line))
+            if rule.test in report.get("recovered", ()):
+                report["problems"].append(
+                    f"{rule.test}: {rule.title}. A previously verified test failed in an isolated copy. "
+                    "Fix the implementation. The test is absent on this branch. Do not recreate it."
+                    + _assertion_detail(result.output, rule.label))
+                failed = True
+                continue
             report["problems"].append(f"{rule.test}: {rule.title}. Read the assertion and fix the "
                                       "implementation. Keep the regression test unchanged.")
             failed = True
@@ -282,22 +385,34 @@ def record(report, rules, result):
 
 def verify(session, command, result, report):
     """Reuse the explicitly requested test run. Never execute a second command here."""
-    valid = _guard(session, active(session), command, report)
+    verified = ()
+    receipt = getattr(session, "_replay_receipt", None)
+    if receipt and command == receipt[0] and not result.returncode:
+        try:
+            if not session.workspace.changed_files(receipt[1]):
+                verified = receipt[2]
+        except _ERRORS:
+            pass
+    valid = _guard(session, active(session), command, report, verified=verified)
+    if verified:
+        report["recovered"] = [rule.test for rule, _ in valid if rule in verified]
     if valid:
         record(report, valid, result)
 
 
-async def replay(session, changed, report, learned=()):
-    if not changed or session.check_mode == "off":
+async def replay(session, changed, report, learned=(), *, retry=False):
+    if (not changed and not retry) or session.check_mode == "off":
         return
     rules = active(session)
     if not rules:
         return
     command = verifier(session)
-    valid = _guard(session, rules, command, report)
+    session._replay_receipt = None
+    recovered = []
+    valid = _guard(session, rules, command, report, recover=recovered, changed=changed)
     if not valid:
         return
-    if any(item.get("kind") == "regression" and item["status"] == "active" for item in learned):
+    if not recovered and any(item.get("kind") == "regression" and item["status"] == "active" for item in learned):
         # Validation already ran this command on the current tree.
         report["checked"] += len(valid)
         report["regressions"] = [rule.test for rule, _ in valid]
@@ -307,7 +422,16 @@ async def replay(session, changed, report, learned=()):
         return
     try:
         snapshot = session.workspace.snapshot("replay regression tests")
-        result = await asyncio.to_thread(_run, session.workspace, snapshot, command)
+        result = await asyncio.to_thread(_run, session.workspace, snapshot, command,
+                                         recovered=recovered)
+        if recovered:
+            if session.workspace.changed_files(snapshot):
+                report["problems"].append("Project changed during isolated replay. Check again.")
+                return
+            report["recovered"] = [path for path, _ in recovered]
+            if not result.returncode:
+                session._replay_receipt = (command, snapshot, tuple(
+                    rule for rule, _ in valid if rule.test in report["recovered"]))
         record(report, valid, result)
     except _ERRORS:
         report["problems"].append("KAOS could not run the regression tests in a clean copy.")

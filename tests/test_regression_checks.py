@@ -323,3 +323,104 @@ def test_nested_snapshot_store_does_not_copy_itself(tmp_path, monkeypatch):
     ws.restore(before)
     assert (tmp_path / "hello.txt").read_text() == "first"
     assert ws.has_snapshot(before)
+
+
+@pytest.mark.asyncio
+async def test_older_branch_replays_local_proof_without_restoring_file(project):
+    db, ws = project
+    ws.write_text("report.json", BAD)
+    ws.write_text("test_smoke.py", "import unittest\nclass Smoke(unittest.TestCase):\n    def test_ok(self): pass\n")
+    async with configured(project, FIX) as s:
+        await s.prompt("Fix the report.")
+        assert regression.active(s)
+    (ws.root / "test_report.py").unlink()
+    async with configured(project, {"report.json": BAD}, {"report.json": GOOD}) as s:
+        result = await s.prompt("Refactor the report.")
+        assert result.stop_reason == "end_turn"
+        assert "Only visible rows" not in s.backend.prompts[0]
+        assert "Only visible rows" in s.backend.prompts[1]
+        assert not (ws.root / "test_report.py").exists()
+        assert checks.timeline(s.afs, s.scope)[0]["recent"][0]["fixed"]
+        assert s.verify(COMMAND)
+        ws.write_text("report.json", BAD)
+        assert not s.verify(COMMAND)
+
+
+@pytest.mark.asyncio
+async def test_branch_replay_cannot_hide_deletion_or_modified_test(project):
+    db, ws = project
+    ws.write_text("report.json", BAD)
+    async with configured(project, FIX) as s:
+        await s.prompt("Fix the report.")
+        (ws.root / "test_report.py").unlink()
+        report = checks.scan(s, [])
+        await regression.replay(s, ["test_report.py"], report)
+        assert report["problems"] and "recovered" not in report
+        ws.write_text("test_report.py", "# edited")
+        report = checks.scan(s, [])
+        await regression.replay(s, ["report.json"], report)
+        assert report["problems"] and "recovered" not in report
+
+
+@pytest.mark.asyncio
+async def test_branch_replay_requires_matching_command_and_local_proof(project, monkeypatch):
+    db, ws = project
+    ws.write_text("report.json", BAD)
+    async with configured(project, FIX) as s:
+        await s.prompt("Fix the report.")
+    (ws.root / "test_report.py").unlink()
+    async with configured(project, command="echo changed") as s:
+        report = checks.scan(s, [])
+        await regression.replay(s, ["report.json"], report)
+        assert report["problems"] and not report["checked"]
+    async with configured(project) as s:
+        monkeypatch.setattr(s.bank, "trace", lambda _: {})
+        report = checks.scan(s, [])
+        await regression.replay(s, ["report.json"], report)
+        assert report["problems"] and not report["checked"]
+
+
+def test_missing_test_diagnostics_are_bounded_and_marker_specific():
+    detail = regression._assertion_detail
+    assert detail("KAOS_EXPECT:limit\n  64 !== 60\n  private", "limit") == " Expected 60, got 64."
+    assert detail("AssertionError: 1 != 7 : KAOS_EXPECT:limit", "limit") == (
+        " The assertion compared 1 and 7.")
+    assert not detail("KAOS_EXPECT:limit_other\n64 !== 60", "limit")
+    assert not detail("KAOS_EXPECT:limit\nKAOS_EXPECT:other\n64 !== 60", "limit")
+    assert not detail("KAOS_EXPECT:limit\nsecret !== data", "limit")
+
+
+@pytest.mark.asyncio
+async def test_proof_selects_actual_failure_after_passing_assertion(project):
+    ws = project[1]
+    ws.write_text("report.json", BAD)
+    test = TEST.replace("        data =", "        self.assertTrue(True, 'KAOS_EXPECT:passing_case')\n        data =")
+    async with configured(project, {**FIX, "test_report.py": test}) as first:
+        await first.prompt("Fix the report.")
+        rule, _ = regression.active(first)[0]
+        assert rule.label == "only_visible_rows"
+        assert "only_visible_rows" in test.splitlines()[rule.line - 1]
+    (ws.root / "test_report.py").unlink()
+    async with configured(project, {"report.json": BAD}, {"report.json": GOOD}) as second:
+        result = await second.prompt("Refactor this.")
+        assert result.stop_reason == "end_turn"
+        assert "assertion_context" not in second.backend.prompts[0]
+        assert "assertion_context" in second.backend.prompts[1]
+        assert "self.assertEqual" in second.backend.prompts[1]
+        assert not (ws.root / "test_report.py").exists()
+
+
+@pytest.mark.asyncio
+async def test_recovered_test_with_sensitive_fixture_is_not_quoted(project):
+    ws = project[1]
+    ws.write_text("report.json", BAD)
+    test = "# password = synthetic_sample_12345\n" + TEST
+    async with configured(project, {**FIX, "test_report.py": test}) as s:
+        await s.prompt("Fix the report.")
+        assert regression.active(s)
+    (ws.root / "test_report.py").unlink()
+    async with configured(project, {"report.json": BAD}, {"report.json": GOOD}) as s:
+        assert (await s.prompt("Refactor this.")).stop_reason == "end_turn"
+        assert "Only visible rows" in s.backend.prompts[1]
+        assert "assertion_context" not in s.backend.prompts[1]
+        assert "synthetic_sample" not in s.backend.prompts[1]
