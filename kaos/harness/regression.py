@@ -76,19 +76,19 @@ def instruction(session, text, command):
     return (
         "\n\n[KAOS regression test] If this corrects observable behavior and the user's "
         "scope permits, BEFORE changing the implementation create one small NEW test file "
-        "discovered by the existing "
-        "project test runner. Include configuration and data corrections. Exercise the "
-        "public behavior with a minimal counterexample. For numeric limits, calculate "
-        "the boundary from the user's rule including any offsets. Test just below, at "
-        "and just above that boundary. Show the arithmetic for each expected value. "
-        "Assert the expected result, not source text. "
-        "Include a unique "
+        "discovered by the project test runner. Use the public entry point the existing "
+        "tests call. Preserve its name and signature unless the user requests a change. "
+        "Include configuration and data corrections. For numeric limits, compute the "
+        "quantity in the user's units after any offsets. Check zero when valid and the "
+        "values immediately below, at and above the boundary. Show the arithmetic. "
+        "Keep the test small. Assert the expected behavior. Include a unique "
         "KAOS_EXPECT:short_snake_case_description in the failing assertion message "
         "(3 to 127 characters in the label) that names the intended behavior and any numeric limit with its unit "
         "(printed on failure only). Keep the test independent of the fix. Do not change "
         "test configuration or existing tests. Skip if not applicable. "
         "Run the test first. Then implement the rule using explicit intermediate variables "
-        "for the measured quantities. Run the suite again and confirm it passes.")
+        "for the measured quantities. Run the suite again and finish once it passes. "
+        "Keep the new test. Do not commit unless requested.")
 
 
 class TestFeedback:
@@ -136,6 +136,28 @@ class TestFeedback:
                     "finish if it passes. Do not commit unless asked.")
         self.seen.update(labels)
         return None
+
+    async def confirm(self, session, command, stop):
+        """A model can finish without rerunning a failing suite. Check the actual tree."""
+        if (not (self.warned or self.import_warning) or stop not in ("end_turn", "stop", "completed")
+                or getattr(session.permissions, "last_refusal", "")):
+            return stop
+        try:
+            if not await _permit(session, command, "Recheck the previously failing project tests"):
+                return stop
+            snapshot = session.workspace.snapshot("verify after test feedback")
+            result = await asyncio.to_thread(_run, session.workspace, snapshot, command)
+        except _ERRORS:
+            session._check_event(note="Kaos could not recheck the previously failing tests.")
+            return stop
+        if result.returncode == 0:
+            return stop
+        note = ("The project tests still fail after the edit." if 0 < result.returncode < 124
+                else "The final project test run did not complete.")
+        session._check_event(note=note)
+        session._turn_text.append("\n\n" + note)
+        session.set_outcome("fail", "project_check")
+        return "check_failed"
 
 
 def missing_test(session, before, paths, text, command):

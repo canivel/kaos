@@ -611,3 +611,28 @@ def test_success_hint_requires_a_prior_problem_and_the_project_command():
     assert not observe("node --test", "# fail 0\n[exit code 2]")
     assert "finish" in observe("node --test", "# fail 0")
     assert not observe("node --test", "# fail 0")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("correct", [True, False])
+async def test_native_agent_cannot_override_a_failing_suite_by_saying_done(project, correct):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_harbor import ScriptedRouter, reply
+
+    db, ws = project
+    if ws.check_sandbox == "none":
+        pytest.skip("requires an offline sandbox")
+    ws.write_text("test_report.py", TEST)
+    ws.write_text("report.json", "[]")
+    router = ScriptedRouter([
+        reply(calls=[("write_file", {"path": "report.json", "content": BAD})]),
+        reply(calls=[("bash", {"command": COMMAND})]),
+        reply(calls=[("bash", {"command": COMMAND})]),
+        reply(calls=[("write_file", {"path": "report.json", "content": GOOD if correct else BAD})]),
+        reply("done"), reply("done")])
+    async with Session(db, ws, NativeBackend(router), permissions=Permissions("auto"),
+                       config={"harness": {"verify": COMMAND}}) as session:
+        result = await session.prompt("Fix the report for visible totals")
+        assert result.stop_reason == ("end_turn" if correct else "check_failed")
+        if not correct:
+            assert session.outcome == "fail"

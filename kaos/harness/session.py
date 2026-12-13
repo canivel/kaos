@@ -1391,6 +1391,8 @@ class Session:
                 if not internal and self.learning and self.check_mode != "off" and stop in (
                         "end_turn", "stop", "completed"):
                     stop, changed = await self._check_edits(snapshot, text, stop, command)
+                    if feedback is not None and changed:
+                        stop = await feedback.confirm(self, command, stop)
         except asyncio.CancelledError:
             # The client abandoned the turn. It still happened: record it, so
             # /undo and the transcript line up with what the person saw.
