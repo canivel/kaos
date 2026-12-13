@@ -36,7 +36,7 @@ test('the parallel agents demo and benchmark copies match their sources',()=>{
     assert.ok(read('index.html').includes('assets/agents'+ext));
     assert.ok(fs.statSync(path.join(__dirname,'../assets/agents'+ext)).size>0);
   }
-  for(const name of ['fixtures','results','fresh','followup','gpt']){
+  for(const name of ['fixtures','results','fresh','followup','gpt','extended']){
     assert.deepEqual(JSON.parse(read('assets/retention-'+name+'.json')),
                      JSON.parse(read('../benchmarks/branch_retention/'+name+'.json')));
   }
@@ -51,9 +51,14 @@ test('the static leaderboard follows the hero and matches both benchmark archive
   for(const [i,area] of ['retention','fixes','time','cost'].entries()){
     assert.ok(home.includes('aria-controls="board-'+area+'"'));
     assert.ok(panels[i].startsWith(' id="board-'+area+'">'));
-    assert.equal(panels[i].match(/<tr data-values=/g).length,i<2?7:2);
+    const table=panels[i].split('<tbody>')[1].split('</tbody>')[0];
+    assert.equal(table.match(/<tr>/g).length,5);
+    for(const name of ['alt="Kaos"','Claude Code','Codex CLI','OpenHands SDK','OpenCode']){
+      assert.equal(table.split('</th>').filter((_,j)=>j<5).filter(row=>row.split('<th scope="row">').pop().includes(name)).length,1);
+    }
+    if(i<2) assert.doesNotMatch(table,/\d+\/\d+/);
+    else assert.equal(table.match(/Not measured on these tasks/g).length,3);
   }
-  assert.ok(panels[0].includes('data-values="75 3 3"'));
   assert.ok(panels[2].includes('32.91 s'));
   assert.ok(panels[3].includes('4.33¢'));
   assert.ok(panels[3].includes('12.61¢'));
@@ -66,30 +71,27 @@ test('the static leaderboard follows the hero and matches both benchmark archive
     assert.ok(records.includes(tokens.toLocaleString('en-US')+'</td><td class="n">'+cents.toFixed(2)+'¢'));
   }
 });
-test('each result links to its original run and matches the verified outcome',()=>{
+test('the leaderboard percentages match completed runs for each harness and model',()=>{
   const home=read('index.html');
-  const groups=[
-    ['followup',['KAOS 3.4.1','KAOS Sonnet','Claude Code']],
-    ['gpt',['Kaos GPT','Codex CLI']],
-    ['results',['KAOS Qwen','OpenHands SDK','OpenCode']]
-  ];
-  let index=0, links=0;
-  for(const [file,arms] of groups){
-    const source=JSON.parse(read('assets/retention-'+file+'.json'));
-    for(const arm of arms){
-      // The earlier Kaos release stays in the archive, with its original link ID.
-      if(index===1){index++;continue;}
-      for(const r of source.filter(r=>r.arm===arm)){
-        const ok=['exit 0','end_turn','merged'].includes(r.completion)&&r.grade.behavior&&r.grade.suite;
-        const id='retention.html#run='+index+'-'+r.name+'-'+r.phase;
-        const anchor=home.split('href="'+id+'"');
-        assert.equal(anchor.length,2,id);
-        assert.ok(anchor[1].split('>')[0].includes('class="'+(ok?'pass':'miss')+'"'),id);
-        links++;
-      }
-      index++;
+  const data=JSON.parse(read('assets/retention-extended.json'));
+  const cases=JSON.parse(read('assets/retention-projects.json'));
+  assert.equal(Object.keys(cases).length,12);
+  assert.equal(data.length,252);
+  const arms=['kaos-gpt','codex','kaos-sonnet','claude','kaos-qwen','openhands','opencode'];
+  for(const arm of arms){
+    const rows=data.filter(r=>r.arm===arm);
+    const model=rows[0].model;
+    assert.equal(rows.length,36);
+    for(const phase of ['correction','branch','intact']){
+      assert.deepEqual(rows.filter(r=>r.phase===phase).map(r=>r.name).sort(),Object.keys(cases).sort());
+    }
+    for(const phase of ['correction','branch']){
+      const tasks=rows.filter(r=>phase==='correction'?r.phase===phase:r.phase!=='correction');
+      const n=tasks.filter(r=>['end_turn','exit 0'].includes(r.completion)&&r.grade.behavior&&r.grade.suite).length;
+      const key=[model,arm.split('-')[0],phase].join('-');
+      const parts=home.split('href="retention.html#compare='+key+'"');
+      assert.equal(parts.length,2,key);
+      assert.equal(parts[1].split('>')[1].split('<')[0],Number((n/tasks.length*100).toFixed(1))+'%',key);
     }
   }
-  assert.equal(links,66);
-  assert.equal(home.match(/href="retention.html#run=/g).length,links);
 });

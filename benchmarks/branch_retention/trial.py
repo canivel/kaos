@@ -31,6 +31,14 @@ def use_followup():
     NAMES.update(names)
 
 
+def use_extended():
+    """Load the twelve-project comparison without changing the earlier fixtures."""
+    from extended import CASES as cases, NAMES as names, PROBES as probes
+    CASES.update(cases)
+    NAMES.update(names)
+    PROBES.update(probes)
+
+
 def request(name, phase):
     task, command, filename, *_ = CASES[NAMES[name]]
     if phase != "correction":
@@ -94,6 +102,7 @@ def grade(root, name):
 if __name__ == "__main__":
     action, folder, name, phase = sys.argv[1:]
     use_followup()
+    use_extended()
     root = Path(folder).resolve()
     if action == "grade":
         print(json.dumps(grade(root, name)))

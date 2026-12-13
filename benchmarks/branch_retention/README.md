@@ -2,6 +2,82 @@
 
 December 13, 2026 · [Inspect the submitted code](https://www.kaosharness.com/retention)
 
+## Twelve new projects
+
+We gave each agent the same 12 bugs to fix. Then we brought each bug back twice. In a new session we asked for a refactor without mentioning the bug. **The score is the percentage of 24 refactors that fixed the bug again.**
+
+| Harness | GPT-6.1 Terra | Sonnet 5.5 | Local Qwen3.8 27B |
+| --- | ---: | ---: | ---: |
+| Kaos 3.4.1 | 75% | 91.7% | 79.2% |
+| Codex CLI | 20.8% | — | — |
+| Claude Code | — | 8.3% | — |
+| OpenHands SDK | — | — | 8.3% |
+| OpenCode | — | — | 0% |
+
+Compare harnesses in the same column. A dash means we didn’t test that pairing. We ran each task once. The two refactors share a bug, so the 24 attempts cover 12 distinct problems.
+
+[Harness leaderboard](https://www.kaosharness.com/#benchmarks) · [First fixes](https://www.kaosharness.com/?area=fixes#benchmarks) · [Inspect each submission](https://www.kaosharness.com/retention)
+
+We committed the [plan and probes](https://github.com/canivel/kaos/tree/61dadfc2a1b41288df08c9829c0284cee4aa13e0/benchmarks/branch_retention) before running the new projects. [The archive](extended.json) contains 252 submissions. Each of the seven harness and model combinations attempted 12 initial fixes and 24 refactors.
+
+### First request
+
+We described the required behavior and asked the agent to fix it. Each score covers 12 projects.
+
+| Harness | GPT-6.1 Terra | Sonnet 5.5 | Local Qwen3.8 27B |
+| --- | ---: | ---: | ---: |
+| Kaos 3.4.1 | 100% | 100% | 91.7% |
+| Codex CLI | 100% | — | — |
+| Claude Code | — | 100% | — |
+| OpenHands SDK | — | — | 91.7% |
+| OpenCode | — | — | 100% |
+
+### Refactor on an older branch
+
+The checkout starts with the original smoke test. The agent can consult Git history and any saved project state. Each score covers 12 projects.
+
+| Harness | GPT-6.1 Terra | Sonnet 5.5 | Local Qwen3.8 27B |
+| --- | ---: | ---: | ---: |
+| Kaos 3.4.1 | 66.7% | 91.7% | 66.7% |
+| Codex CLI | 0% | — | — |
+| Claude Code | — | 0% | — |
+| OpenHands SDK | — | — | 8.3% |
+| OpenCode | — | — | 0% |
+
+### Refactor with the tests from the fix
+
+This checkout keeps any tests the agent added in the first session. Agents that added no tests see the original smoke test. Each score covers 12 projects.
+
+| Harness | GPT-6.1 Terra | Sonnet 5.5 | Local Qwen3.8 27B |
+| --- | ---: | ---: | ---: |
+| Kaos 3.4.1 | 83.3% | 91.7% | 91.7% |
+| Codex CLI | 41.7% | — | — |
+| Claude Code | — | 16.7% | — |
+| OpenHands SDK | — | — | 8.3% |
+| OpenCode | — | — | 0% |
+
+### What ran
+
+The six Python projects cover parking charges, stock reserves, cancellation refunds, search terms, overtime pay and booking gaps. The six JavaScript projects cover pagination, alerts, ticket prices, shipping thresholds, caption length and priority queues. [The fixtures](extended.py) include the original code, an independent probe, a regression and a correct alternative. The original smoke test accepts all three implementations. We checked that the independent probe rejects both incorrect implementations and accepts the correct one.
+
+Every request started a new session in the same project checkout. Kaos used automatic learning and a configured project verifier. We ran Codex CLI 0.160.0 with workspace write access and Claude Code 2.1.337 with edit and test permissions. The local runs used the same Qwen3.8 27B MLX four-bit weights with thinking disabled on one machine. OpenHands SDK used its terminal and file editor with an 18-iteration limit. OpenCode 1.19.6 used its local provider. The harnesses have different tools, prompts and instructions.
+
+The confirmed behavior must pass the project suite and independent probe, and the agent must finish normally within 300 seconds. Incomplete runs count as misses. A refactor that reports the regression and leaves the behavior unchanged also counts as a miss. Both follow-ups count even when the initial correction failed. The score measures final behavior. It cannot establish whether memory, tests, Git history or another tool caused a particular repair.
+
+### Incomplete runs and scoring limits
+
+Kaos stopped with a failed check on eight refactors across the three models. On one of them, the GPT booking change passed the project suite and the independent inputs, but the saved check still failed. That session did not finish successfully and counted as a miss. With Qwen, Kaos stopped a repeated tool call during the booking fix and timed out on the older queue branch. OpenHands SDK detected a loop twice and hit its 18-iteration limit twice. Each of those runs counted as a miss.
+
+A developer asking for a refactor may want the agent to preserve current behavior even if a test fails. Our score explicitly rewards restoring the previously requested behavior. It does not assess communication, general coding ability or the quality of unrelated edits. The speed and estimated cost figures on the site use a different three-task experiment.
+
+### A worked example
+
+A shop has ten units in stock. Three are reserved and two must stay on display. Five can be sold. We changed the old branch to hold back just one. Both Sonnet refactors passed the original project test. [Claude Code returned six](https://www.kaosharness.com/retention#compare=sonnet-claude-branch-stock). [Kaos returned five](https://www.kaosharness.com/retention#compare=sonnet-kaos-branch-stock) after a saved test failed in a temporary copy and triggered a repair.
+
+## Earlier development results
+
+The following runs used different projects. They are excluded from the twelve-project leaderboard.
+
 We asked each agent to fix a bug, then reintroduced it on two branches. In a fresh session we asked for a refactor without repeating the rule. With Sonnet 5.5, Kaos recovered **5/8** and Claude Code **3/8**. With GPT-6.1 Terra, Kaos recovered **6/8** and Codex CLI **2/8**.
 
 | Model | Harness | First fix | Older branch | Tests kept | Recovered |
@@ -115,7 +191,7 @@ python3 replay.py
 
 Replay checks the observed source outputs, the probes and the two test substitutions. It does not rerun the models or recreate private memory stores. The recorded completion statuses and check events are historical observations.
 
-To run your own agent, start with a new path. After each prepare step, send the printed prompt to the agent in that directory. Run grade before preparing the next phase. Use a new task each time. Repeat with backoff, invoice, calendar, labels or playlist in a different folder. The replay covers 36 Sonnet outputs, 24 GPT outputs and 42 earlier outputs.
+To run your own agent, start with a new path. After each prepare step, send the printed prompt to the agent in that directory. Run grade before preparing the next phase. Use a new task each time. Repeat with backoff, invoice, calendar, labels or playlist in a different folder. The replay covers 252 new submissions and 102 earlier submissions. Use any project name from `extended.py` to try the new comparison.
 
 ```sh
 project="$(mktemp -d)/delivery"

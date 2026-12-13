@@ -336,11 +336,10 @@ for (const chart of document.querySelectorAll('.bench-chart')) {
   selectTrial(0);
 }
 
-// The tables and evidence links also work without JavaScript.
+// Keep every harness visible. The URL selects a metric, never a competitor.
 const board = document.querySelector('#benchmarks');
 if (board) {
   const toolbar = board.querySelector('.board-tools');
-  const filter = toolbar.querySelector('select');
   const buttons = [...toolbar.querySelectorAll('button')];
   const scope = board.querySelector('#board-scope');
   const baseScope = scope.textContent;
@@ -349,81 +348,21 @@ if (board) {
     const terminal = ['board-time', 'board-cost'].includes(area.id);
     buttons.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
     board.querySelectorAll('.board-panel').forEach(p => { p.hidden = p !== area; });
-    filter.parentElement.hidden = terminal;
-    area.querySelectorAll('tbody').forEach(body => {
-      body.hidden = !terminal && body.dataset.model !== filter.value;
-    });
-    if (!terminal) {
-      area.querySelector('.board-note a').href = 'retention.html#' + filter.value;
-      if (area.id === 'board-retention') {
-        const rows = area.querySelectorAll('tbody:not([hidden]) tr[data-values]');
-        const scores = [...rows].map(row => {
-          const [hits, total] = row.querySelector('.metric small').textContent.split('/');
-          const name = row.querySelector('img').alt || row.querySelector('th').textContent.trim();
-          return name + ' fixed ' + hits + ' of ' + total + '.';
-        });
-        area.querySelector('#recovery-summary').textContent = scores.join(' ');
-      }
-    }
-    if (share) {
-      const url = new URL(location.href);
-      url.searchParams.set('area', area.id.slice('board-'.length));
-      if (terminal) url.searchParams.delete('model');
-      else url.searchParams.set('model', filter.value);
-      url.hash = 'benchmarks';
-      history.replaceState(history.state, '', url);
-    }
+    board.querySelector('.board-missing').hidden = terminal;
     scope.textContent = terminal
       ? 'Three Terminal-Bench 2 tasks. Kaos 3.3.0 used sample checks with memory off.'
       : baseScope;
-  }
-  for (const panel of board.querySelectorAll('.board-panel')) {
-    const table = panel.querySelector('table');
-    const headers = [...table.querySelectorAll('thead th')].slice(2);
-    const preferred = headers[0].getAttribute('aria-sort');
-    headers.forEach((header, index) => {
-      const sort = document.createElement('button');
-      sort.textContent = header.textContent;
-      sort.title = 'Sort within each model';
-      header.replaceChildren(sort);
-      sort.addEventListener('click', () => {
-        const direction = header.getAttribute('aria-sort') === preferred
-          ? (preferred === 'ascending' ? 'descending' : 'ascending') : preferred;
-        headers.forEach(h => h.removeAttribute('aria-sort'));
-        header.setAttribute('aria-sort', direction);
-        for (const body of table.tBodies) {
-          const rows = [...body.querySelectorAll('[data-values]')];
-          const score = row => Number(row.dataset.values.split(' ')[index]);
-          rows.sort((a,b) => (score(a) - score(b)) * (direction === 'ascending' ? 1 : -1));
-          for (const row of rows) {
-            const toggle = row.querySelector('[aria-controls]');
-            body.append(row);
-            if (toggle) body.append(document.getElementById(toggle.getAttribute('aria-controls')));
-          }
-        }
-      });
-    });
-    for (const link of table.querySelectorAll('[data-runs]')) {
-      const detail = document.getElementById(link.dataset.runs);
-      const row = link.closest('tr');
-      const toggle = document.createElement('button');
-      toggle.append(...link.childNodes);
-      toggle.setAttribute('aria-controls', detail.id);
-      toggle.setAttribute('aria-expanded', 'false');
-      const name = toggle.querySelector('img').alt + toggle.textContent;
-      toggle.setAttribute('aria-label', name + ' · ' + row.cells[1].textContent + ' · Test results');
-      link.replaceWith(toggle);
-      toggle.addEventListener('click', () => {
-        detail.hidden = !detail.hidden;
-        toggle.setAttribute('aria-expanded', String(!detail.hidden));
-      });
+    if (share) {
+      const url = new URL(location.href);
+      url.searchParams.set('area', area.id.slice('board-'.length));
+      url.searchParams.delete('model');
+      url.hash = 'benchmarks';
+      history.replaceState(history.state, '', url);
     }
   }
   buttons.forEach(button => button.addEventListener('click', () => selectArea(button)));
-  filter.addEventListener('change', () => selectArea(toolbar.querySelector('[aria-pressed=true]')));
-  const params = new URLSearchParams(location.search);
-  if ([...filter.options].some(o => o.value === params.get('model'))) filter.value = params.get('model');
-  const requested = buttons.find(b => b.getAttribute('aria-controls') === 'board-' + params.get('area'));
+  const query = new URLSearchParams(location.search);
+  const requested = buttons.find(b => b.getAttribute('aria-controls') === 'board-' + query.get('area'));
   selectArea(requested || buttons[0], false);
   toolbar.hidden = false;
 }

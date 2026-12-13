@@ -1,60 +1,38 @@
-// Render the static homepage tables from the same submissions as the run viewer.
-// Run "node scripts/leaderboard.cjs" when the benchmark archive changes.
+// Run node scripts/leaderboard.cjs after updating the benchmark archive.
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const archive = '../benchmarks/branch_retention/';
 const timing = require('../benchmarks/terminal_bench/dev/speed-2026-12-12.results.json');
 const index = path.join(__dirname, '../website/index.html');
-const studies = [
-  ['gpt', 'GPT-6.1 Terra', 'gpt', [
-    [3, 'Kaos GPT', 'Kaos', '3.4.1', 'kaos'], [4, 'Codex CLI', 'Codex CLI', '', 'openai']]],
-  ['followup', 'Sonnet 5.5', 'followup', [
-    [0, 'KAOS 3.4.1', 'Kaos', '3.4.1', 'kaos'],
-    [2, 'Claude Code', 'Claude Code', '', 'claude']]],
-  ['qwen', 'Local Qwen3.8 27B', 'results', [
-    [5, 'KAOS Qwen', 'Kaos', 'dev', 'kaos'], [6, 'OpenHands SDK', 'OpenHands SDK', '', 'openhands'],
-    [7, 'OpenCode', 'OpenCode', '', 'opencode']]]
+const harnesses = [
+  ['kaos','Kaos','kaos-wordmark'],
+  ['codex','Codex CLI','openai'],
+  ['claude','Claude Code','claude'],
+  ['openhands','OpenHands SDK','openhands'],
+  ['opencode','OpenCode','opencode']
 ];
-const tasks = {
-  invoice: ['Invoice rounding', 'Python'], labels: ['Duplicate labels', 'JavaScript'],
-  calendar: ['Fiscal year', 'JavaScript'], playlist: ['Playlist timing', 'Python'],
-  delivery: ['Enabled recipients', 'Python'], backoff: ['Retry delay', 'JavaScript']
-};
-const phaseNames = {correction:'First fix', branch:'Without new tests', intact:'With new tests'};
-const passed = r => r.grade.behavior && r.grade.suite && ['exit 0','merged','end_turn'].includes(r.completion);
-const ratio = rows => [rows.filter(passed).length, rows.length];
+const models = [
+  ['gpt','GPT-6.1 Terra','GPT-6.1'],
+  ['sonnet','Sonnet 5.5','Sonnet'],
+  ['qwen','Local Qwen3.8 27B','Qwen']
+];
+const passed = r => r.grade.behavior && r.grade.suite && ['exit 0','end_turn'].includes(r.completion);
+const percent = n => Number((n * 100).toFixed(1)) + '%';
 const cents = n => (100 * n).toFixed(2) + '¢';
 const seconds = n => (Math.round(n * 100) / 100).toFixed(2) + ' s';
 
-function fixes(initial) {
-  return studies.map(([id, model, file, arms]) => {
-    const results = require(archive + file + '.json');
-    const phases = initial ? ['correction'] : ['branch','intact'];
-    const rows = arms.map(([key, arm, name, version, logo]) => {
-      const runs = results.filter(r => r.arm === arm && phases.includes(r.phase));
-      const projects = Object.keys(tasks).filter(t => runs.some(r => r.name === t));
-      assert.equal(runs.length, (id === 'qwen' ? 2 : 4) * phases.length);
-      const categories = initial ? ['Python', 'JavaScript'] : phases;
-      const scores = categories.map(c => ratio(runs.filter(r => initial ? tasks[r.name][1] === c : r.phase === c)));
-      const [total, count] = ratio(runs);
-      const values = [100 * total / count, ...scores.map(([hits]) => hits)];
-      const labels = [values[0] + '%', ...scores.map(pair => pair.join('/'))];
-      const details = projects.map(task => {
-        const links = phases.map(phase => {
-          const matches = runs.filter(r => r.name === task && r.phase === phase);
-          assert.equal(matches.length, 1);
-          const ok = passed(matches[0]);
-          return `<a href="retention.html#run=${key}-${task}-${phase}" aria-label="${tasks[task][0]} · ${phaseNames[phase]} · ${ok ? 'Passed' : 'Missed'}" class="${ok ? 'pass' : 'miss'}">${ok ? 'Passed' : 'Missed'} ↗</a>`;
-        });
-        return `<div><span>${tasks[task][0]} <small>${tasks[task][1]}</small></span>${links.join('')}</div>`;
-      });
-      return {name, version, logo, labels, values, count: total + '/' + count, details, key, link: 'retention.html#' + id};
-    });
-    return {id, model, rows};
-  });
+function comparisons(archive, phases) {
+  assert.equal(archive.length,252);
+  return harnesses.map(([id]) => models.map(([model]) => {
+    const arm = id === 'kaos' ? 'kaos-' + model : id;
+    const rows = archive.filter(r => r.arm === arm && r.model === model && phases.includes(r.phase));
+    if (!rows.length) return null;
+    assert.equal(rows.length,12 * phases.length);
+    assert.equal(new Set(rows.map(r => r.name + '-' + r.phase)).size, rows.length);
+    const value = rows.filter(passed).length / rows.length;
+    return {value, label:percent(value), link:'retention.html#compare=' + [model,id,phases[0]].join('-')};
+  }));
 }
-
 // Each observation is one complete three-task run. Never average across profiles.
 function terminal(cost) {
   const format = cost ? cents : seconds;
@@ -67,58 +45,57 @@ function terminal(cost) {
     const parts = runs.map(r => cost ? r.list_usd : r.seconds);
     return [cost ? parts.reduce((a,b) => a + b, 0) : group.seconds, ...parts];
   }
-  const profiles = [
-    ['Kaos','kaos',['kaos-sample','kaos-sample-2']],
-    ['Claude Code','claude',['claude']]
-  ];
-  const rows = profiles.map(([name, logo, ids]) => {
-    const runs = ids.map(observation);
-    const values = runs[0].map((_,i) => runs.reduce((sum,r) => sum + r[i], 0) / runs.length);
-    return {name, logo, values, labels: values.map(format), count: '', link:'evidence.html#terminal'};
+  const profiles = {kaos:['kaos-sample','kaos-sample-2'], claude:['claude']};
+  return harnesses.map(([id]) => {
+    if (!profiles[id]) return Array(4).fill(null);
+    const runs = profiles[id].map(observation);
+    return runs[0].map((_,i) => {
+      const value = runs.reduce((sum,r) => sum + r[i], 0) / runs.length;
+      return {value, label:format(value), link:'evidence.html#' + (cost ? 'cost' : 'terminal')};
+    });
   });
-  return [{id:'followup', model:'Sonnet 5.5', rows}];
 }
 
-function table(area, caption, columns, groups, lower = false) {
-  const header = columns.map((label, i) => `<th scope="col"${i === 0 ? ' aria-sort="' + (lower ? 'ascending' : 'descending') + '"' : ''}>${label}</th>`).join('');
-  const bodies = groups.map(({id, model, rows}) => {
-    const best = rows[0].values.map((_, i) => (lower ? Math.min : Math.max)(...rows.map(r => r.values[i])));
-    const max = lower ? Math.max(...rows.map(r => r.values[0])) : 100;
-    const content = rows.sort((a,b) => (lower ? 1 : -1) * (a.values[0] - b.values[0])).map(row => {
-      const cells = row.labels.map((label,i) => {
-        const className = row.values[i] === best[i] ? 'best' : '';
-        if (i) return `<td data-label="${columns[i]}" class="${className}"><span>${label}</span></td>`;
-        return `<td class="metric ${className}"><div><b>${label}</b><small>${row.count}</small></div><i style="--fill:${(100 * row.values[0] / max).toFixed(2)}%"></i></td>`;
-      });
-      const brand = row.logo === 'kaos' ? '<img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16">'
-        : `<img src="assets/${row.logo}.svg" alt="" width="21" height="21">${row.name}`;
-      const title = `${brand}${row.version ? ' <small>' + row.version + '</small>' : ''}`;
-      const target = area + '-' + row.key;
-      const detail = row.details ? `
-        <tr id="${target}" class="run-list" hidden><td colspan="${columns.length + 2}"><div class="cases">
-          <div><b>Test</b>${(area === 'fixes' ? ['First fix'] : columns.slice(1)).map(s => '<b>' + s + '</b>').join('')}</div>
-          ${row.details.join('\n          ')}
-        </div></td></tr>` : '';
-      return `        <tr data-values="${row.values.join(' ')}">
-          <th scope="row"><a href="${row.link}"${detail ? ' data-runs="' + target + '"' : ''}>${title}</a></th>
-          <td class="board-model">${model}</td>
-          ${cells.join('')}
-        </tr>${detail}`;
+function table(caption, columns, matrix, lower = false) {
+  const th = columns.map(([full,short]) =>
+    `<th scope="col"><span>${full}</span><abbr title="${full}">${short}</abbr></th>`).join('');
+  const ranges = columns.map((_,i) => {
+    const values = matrix.map(r => r[i]?.value).filter(n => n !== undefined);
+    assert.ok(values.length >= 2);
+    return {best:lower ? Math.min(...values) : Math.max(...values),max:lower ? Math.max(...values) : 1};
+  });
+  // Keep recorded comparisons together above harnesses without timing data.
+  const order = harnesses.map((_,i) => i).sort((a,b) =>
+    Number(matrix[b].some(Boolean)) - Number(matrix[a].some(Boolean)));
+  const body = order.map(row => {
+    const [id,name,logo] = harnesses[row];
+    const brand = id === 'kaos' ? '<img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16">'
+      : `<img src="assets/${logo}.svg" alt="" width="21" height="21">${name}`;
+    const cells = matrix[row].map((cell,i) => {
+      if (!cell) return '<td class="unmeasured" aria-label="Not measured">—</td>';
+      const fill = percent(cell.value / ranges[i].max);
+      const label = name + ' · ' + columns[i][0] + ' · ' + cell.label;
+      return `<td><a href="${cell.link}" aria-label="${label}" class="score${cell.value === ranges[i].best ? ' best' : ''}" style="--fill:${fill}">${cell.label}</a></td>`;
     });
-    return `      <tbody data-model="${id}">\n${content.join('\n')}\n      </tbody>`;
+    const missing = matrix[row].every(c => !c);
+    return `        <tr><th scope="row">${brand}</th>${missing ? '<td class="unmeasured" colspan="4">Not measured on these tasks</td>' : cells.join('')}</tr>`;
   });
   return `    <table class="leaderboard" aria-label="${caption}">
-      <thead><tr><th scope="col">Harness</th><th scope="col">Model</th>${header}</tr></thead>
-${bodies.join('\n')}
+      <thead><tr><th scope="col">Harness</th>${th}</tr></thead>
+      <tbody>
+${body.join('\n')}
+      </tbody>
     </table>`;
 }
 
-function render(html) {
+function render(html, archive = require('../benchmarks/branch_retention/extended.json')) {
+  const columns = models.map(([,full,short]) => [full,short]);
+  const tasks = [['Count log events','Logs'],['Cancel tasks','Async'],['Edit a million rows','Vim']];
   const boards = {
-    retention: table('retention', 'Fixes recovered in a new session', ['Recovered', 'Without new tests', 'With new tests'], fixes(false)),
-    fixes: table('fixes', 'Bugs fixed on the first request', ['Fixed', 'Python', 'JavaScript'], fixes(true)),
-    time: table('time', 'Agent time in seconds', ['Total time', 'Count logs', 'Cancel tasks', 'Edit 1M rows'], terminal(false), true),
-    cost: table('cost', 'Estimated list price in US cents', ['Total cost', 'Count logs', 'Cancel tasks', 'Edit 1M rows'], terminal(true), true)
+    retention: table('Bugs fixed again in a fresh session',columns,comparisons(archive,['branch','intact'])),
+    fixes: table('Bugs fixed on the first request',columns,comparisons(archive,['correction'])),
+    time: table('Time per run in seconds with Sonnet 5.5',[['Total time','Total'], ...tasks],terminal(false),true),
+    cost: table('Estimated cost in US cents with Sonnet 5.5',[['Total cost','Total'], ...tasks],terminal(true),true)
   };
   for (const [name, markup] of Object.entries(boards)) {
     const start = '<!-- leaderboard ' + name + ' -->';

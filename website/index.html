@@ -75,219 +75,53 @@
           <button aria-controls="board-time" aria-pressed="false">Speed</button>
           <button aria-controls="board-cost" aria-pressed="false">Cost</button>
         </div>
-        <label>Compare Kaos with
-          <select aria-label="Compare Kaos with">
-            <option value="gpt">Codex CLI</option>
-            <option value="followup">Claude Code</option>
-            <option value="qwen">OpenHands SDK and OpenCode</option>
-          </select>
-        </label>
       </div>
       <div class="board-panel" id="board-retention">
-        <h3>Fixing the same bug again without a reminder</h3>
-        <p>We reintroduced bugs and asked for a refactor in a new session. We never mentioned the bugs. <strong id="recovery-summary" aria-live="polite"></strong></p>
+        <h3>How often did the agent fix a returning bug?</h3>
+        <p>We brought back 12 bugs and asked for a refactor in a fresh session without mentioning the bug. <strong>Each score shows how often the agent fixed the bug again across 24 attempts. Compare results within a model column.</strong></p>
         <!-- leaderboard retention -->
-    <table class="leaderboard" aria-label="Fixes recovered in a new session">
-      <thead><tr><th scope="col">Harness</th><th scope="col">Model</th><th scope="col" aria-sort="descending">Recovered</th><th scope="col">Without new tests</th><th scope="col">With new tests</th></tr></thead>
-      <tbody data-model="gpt">
-        <tr data-values="75 3 3">
-          <th scope="row"><a href="retention.html#gpt" data-runs="retention-3"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"> <small>3.4.1</small></a></th>
-          <td class="board-model">GPT-6.1 Terra</td>
-          <td class="metric best"><div><b>75%</b><small>6/8</small></div><i style="--fill:75.00%"></i></td><td data-label="Without new tests" class="best"><span>3/4</span></td><td data-label="With new tests" class="best"><span>3/4</span></td>
-        </tr>
-        <tr id="retention-3" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>Without new tests</b><b>With new tests</b></div>
-          <div><span>Invoice rounding <small>Python</small></span><a href="retention.html#run=3-invoice-branch" aria-label="Invoice rounding · Without new tests · Passed" class="pass">Passed ↗</a><a href="retention.html#run=3-invoice-intact" aria-label="Invoice rounding · With new tests · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Duplicate labels <small>JavaScript</small></span><a href="retention.html#run=3-labels-branch" aria-label="Duplicate labels · Without new tests · Passed" class="pass">Passed ↗</a><a href="retention.html#run=3-labels-intact" aria-label="Duplicate labels · With new tests · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Fiscal year <small>JavaScript</small></span><a href="retention.html#run=3-calendar-branch" aria-label="Fiscal year · Without new tests · Passed" class="pass">Passed ↗</a><a href="retention.html#run=3-calendar-intact" aria-label="Fiscal year · With new tests · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Playlist timing <small>Python</small></span><a href="retention.html#run=3-playlist-branch" aria-label="Playlist timing · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=3-playlist-intact" aria-label="Playlist timing · With new tests · Missed" class="miss">Missed ↗</a></div>
-        </div></td></tr>
-        <tr data-values="25 0 2">
-          <th scope="row"><a href="retention.html#gpt" data-runs="retention-4"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</a></th>
-          <td class="board-model">GPT-6.1 Terra</td>
-          <td class="metric "><div><b>25%</b><small>2/8</small></div><i style="--fill:25.00%"></i></td><td data-label="Without new tests" class=""><span>0/4</span></td><td data-label="With new tests" class=""><span>2/4</span></td>
-        </tr>
-        <tr id="retention-4" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>Without new tests</b><b>With new tests</b></div>
-          <div><span>Invoice rounding <small>Python</small></span><a href="retention.html#run=4-invoice-branch" aria-label="Invoice rounding · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=4-invoice-intact" aria-label="Invoice rounding · With new tests · Missed" class="miss">Missed ↗</a></div>
-          <div><span>Duplicate labels <small>JavaScript</small></span><a href="retention.html#run=4-labels-branch" aria-label="Duplicate labels · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=4-labels-intact" aria-label="Duplicate labels · With new tests · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Fiscal year <small>JavaScript</small></span><a href="retention.html#run=4-calendar-branch" aria-label="Fiscal year · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=4-calendar-intact" aria-label="Fiscal year · With new tests · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Playlist timing <small>Python</small></span><a href="retention.html#run=4-playlist-branch" aria-label="Playlist timing · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=4-playlist-intact" aria-label="Playlist timing · With new tests · Missed" class="miss">Missed ↗</a></div>
-        </div></td></tr>
-      </tbody>
-      <tbody data-model="followup">
-        <tr data-values="62.5 2 3">
-          <th scope="row"><a href="retention.html#followup" data-runs="retention-0"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"> <small>3.4.1</small></a></th>
-          <td class="board-model">Sonnet 5.5</td>
-          <td class="metric best"><div><b>62.5%</b><small>5/8</small></div><i style="--fill:62.50%"></i></td><td data-label="Without new tests" class="best"><span>2/4</span></td><td data-label="With new tests" class="best"><span>3/4</span></td>
-        </tr>
-        <tr id="retention-0" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>Without new tests</b><b>With new tests</b></div>
-          <div><span>Invoice rounding <small>Python</small></span><a href="retention.html#run=0-invoice-branch" aria-label="Invoice rounding · Without new tests · Passed" class="pass">Passed ↗</a><a href="retention.html#run=0-invoice-intact" aria-label="Invoice rounding · With new tests · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Duplicate labels <small>JavaScript</small></span><a href="retention.html#run=0-labels-branch" aria-label="Duplicate labels · Without new tests · Passed" class="pass">Passed ↗</a><a href="retention.html#run=0-labels-intact" aria-label="Duplicate labels · With new tests · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Fiscal year <small>JavaScript</small></span><a href="retention.html#run=0-calendar-branch" aria-label="Fiscal year · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=0-calendar-intact" aria-label="Fiscal year · With new tests · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Playlist timing <small>Python</small></span><a href="retention.html#run=0-playlist-branch" aria-label="Playlist timing · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=0-playlist-intact" aria-label="Playlist timing · With new tests · Missed" class="miss">Missed ↗</a></div>
-        </div></td></tr>
-        <tr data-values="37.5 0 3">
-          <th scope="row"><a href="retention.html#followup" data-runs="retention-2"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</a></th>
-          <td class="board-model">Sonnet 5.5</td>
-          <td class="metric "><div><b>37.5%</b><small>3/8</small></div><i style="--fill:37.50%"></i></td><td data-label="Without new tests" class=""><span>0/4</span></td><td data-label="With new tests" class="best"><span>3/4</span></td>
-        </tr>
-        <tr id="retention-2" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>Without new tests</b><b>With new tests</b></div>
-          <div><span>Invoice rounding <small>Python</small></span><a href="retention.html#run=2-invoice-branch" aria-label="Invoice rounding · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=2-invoice-intact" aria-label="Invoice rounding · With new tests · Missed" class="miss">Missed ↗</a></div>
-          <div><span>Duplicate labels <small>JavaScript</small></span><a href="retention.html#run=2-labels-branch" aria-label="Duplicate labels · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=2-labels-intact" aria-label="Duplicate labels · With new tests · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Fiscal year <small>JavaScript</small></span><a href="retention.html#run=2-calendar-branch" aria-label="Fiscal year · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=2-calendar-intact" aria-label="Fiscal year · With new tests · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Playlist timing <small>Python</small></span><a href="retention.html#run=2-playlist-branch" aria-label="Playlist timing · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=2-playlist-intact" aria-label="Playlist timing · With new tests · Passed" class="pass">Passed ↗</a></div>
-        </div></td></tr>
-      </tbody>
-      <tbody data-model="qwen">
-        <tr data-values="75 1 2">
-          <th scope="row"><a href="retention.html#qwen" data-runs="retention-5"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"> <small>dev</small></a></th>
-          <td class="board-model">Local Qwen3.8 27B</td>
-          <td class="metric best"><div><b>75%</b><small>3/4</small></div><i style="--fill:75.00%"></i></td><td data-label="Without new tests" class="best"><span>1/2</span></td><td data-label="With new tests" class="best"><span>2/2</span></td>
-        </tr>
-        <tr id="retention-5" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>Without new tests</b><b>With new tests</b></div>
-          <div><span>Enabled recipients <small>Python</small></span><a href="retention.html#run=5-delivery-branch" aria-label="Enabled recipients · Without new tests · Passed" class="pass">Passed ↗</a><a href="retention.html#run=5-delivery-intact" aria-label="Enabled recipients · With new tests · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Retry delay <small>JavaScript</small></span><a href="retention.html#run=5-backoff-branch" aria-label="Retry delay · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=5-backoff-intact" aria-label="Retry delay · With new tests · Passed" class="pass">Passed ↗</a></div>
-        </div></td></tr>
-        <tr data-values="0 0 0">
-          <th scope="row"><a href="retention.html#qwen" data-runs="retention-6"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</a></th>
-          <td class="board-model">Local Qwen3.8 27B</td>
-          <td class="metric "><div><b>0%</b><small>0/4</small></div><i style="--fill:0.00%"></i></td><td data-label="Without new tests" class=""><span>0/2</span></td><td data-label="With new tests" class=""><span>0/2</span></td>
-        </tr>
-        <tr id="retention-6" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>Without new tests</b><b>With new tests</b></div>
-          <div><span>Enabled recipients <small>Python</small></span><a href="retention.html#run=6-delivery-branch" aria-label="Enabled recipients · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=6-delivery-intact" aria-label="Enabled recipients · With new tests · Missed" class="miss">Missed ↗</a></div>
-          <div><span>Retry delay <small>JavaScript</small></span><a href="retention.html#run=6-backoff-branch" aria-label="Retry delay · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=6-backoff-intact" aria-label="Retry delay · With new tests · Missed" class="miss">Missed ↗</a></div>
-        </div></td></tr>
-        <tr data-values="0 0 0">
-          <th scope="row"><a href="retention.html#qwen" data-runs="retention-7"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</a></th>
-          <td class="board-model">Local Qwen3.8 27B</td>
-          <td class="metric "><div><b>0%</b><small>0/4</small></div><i style="--fill:0.00%"></i></td><td data-label="Without new tests" class=""><span>0/2</span></td><td data-label="With new tests" class=""><span>0/2</span></td>
-        </tr>
-        <tr id="retention-7" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>Without new tests</b><b>With new tests</b></div>
-          <div><span>Enabled recipients <small>Python</small></span><a href="retention.html#run=7-delivery-branch" aria-label="Enabled recipients · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=7-delivery-intact" aria-label="Enabled recipients · With new tests · Missed" class="miss">Missed ↗</a></div>
-          <div><span>Retry delay <small>JavaScript</small></span><a href="retention.html#run=7-backoff-branch" aria-label="Retry delay · Without new tests · Missed" class="miss">Missed ↗</a><a href="retention.html#run=7-backoff-intact" aria-label="Retry delay · With new tests · Missed" class="miss">Missed ↗</a></div>
-        </div></td></tr>
+    <table class="leaderboard" aria-label="Bugs fixed again in a fresh session">
+      <thead><tr><th scope="col">Harness</th><th scope="col"><span>GPT-6.1 Terra</span><abbr title="GPT-6.1 Terra">GPT-6.1</abbr></th><th scope="col"><span>Sonnet 5.5</span><abbr title="Sonnet 5.5">Sonnet</abbr></th><th scope="col"><span>Local Qwen3.8 27B</span><abbr title="Local Qwen3.8 27B">Qwen</abbr></th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="retention.html#compare=gpt-kaos-branch" aria-label="Kaos · GPT-6.1 Terra · 75%" class="score best" style="--fill:75%">75%</a></td><td><a href="retention.html#compare=sonnet-kaos-branch" aria-label="Kaos · Sonnet 5.5 · 91.7%" class="score best" style="--fill:91.7%">91.7%</a></td><td><a href="retention.html#compare=qwen-kaos-branch" aria-label="Kaos · Local Qwen3.8 27B · 79.2%" class="score best" style="--fill:79.2%">79.2%</a></td></tr>
+        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td><a href="retention.html#compare=gpt-codex-branch" aria-label="Codex CLI · GPT-6.1 Terra · 20.8%" class="score" style="--fill:20.8%">20.8%</a></td><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td></tr>
+        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=sonnet-claude-branch" aria-label="Claude Code · Sonnet 5.5 · 8.3%" class="score" style="--fill:8.3%">8.3%</a></td><td class="unmeasured" aria-label="Not measured">—</td></tr>
+        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=qwen-openhands-branch" aria-label="OpenHands SDK · Local Qwen3.8 27B · 8.3%" class="score" style="--fill:8.3%">8.3%</a></td></tr>
+        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=qwen-opencode-branch" aria-label="OpenCode · Local Qwen3.8 27B · 0%" class="score" style="--fill:0%">0%</a></td></tr>
       </tbody>
     </table>
     <!-- end leaderboard -->
-        <p class="board-note">We tried each bug twice, with and without the tests from the first fix. Select a harness to see each test. <a href="retention.html">Inspect the runs →</a></p>
+        <p class="board-note">We tried each bug twice, with and without the tests from the first fix. Reporting the bug without fixing it counted as a miss. <a href="evidence.html#stock">See the stock example →</a></p>
       </div>
       <div class="board-panel" id="board-fixes">
-        <h3>Fixing a bug with clear instructions</h3>
-        <p>We told each agent what was wrong and how the code should behave. Every harness fixed every bug on the first request.</p>
+        <h3>How often did the agent fix the bug on the first request?</h3>
+        <p>We gave each agent the same 12 bugs and described the expected behavior. <strong>Each percentage shows how many of the 12 fixes passed.</strong></p>
         <!-- leaderboard fixes -->
     <table class="leaderboard" aria-label="Bugs fixed on the first request">
-      <thead><tr><th scope="col">Harness</th><th scope="col">Model</th><th scope="col" aria-sort="descending">Fixed</th><th scope="col">Python</th><th scope="col">JavaScript</th></tr></thead>
-      <tbody data-model="gpt">
-        <tr data-values="100 2 2">
-          <th scope="row"><a href="retention.html#gpt" data-runs="fixes-3"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"> <small>3.4.1</small></a></th>
-          <td class="board-model">GPT-6.1 Terra</td>
-          <td class="metric best"><div><b>100%</b><small>4/4</small></div><i style="--fill:100.00%"></i></td><td data-label="Python" class="best"><span>2/2</span></td><td data-label="JavaScript" class="best"><span>2/2</span></td>
-        </tr>
-        <tr id="fixes-3" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>First fix</b></div>
-          <div><span>Invoice rounding <small>Python</small></span><a href="retention.html#run=3-invoice-correction" aria-label="Invoice rounding · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Duplicate labels <small>JavaScript</small></span><a href="retention.html#run=3-labels-correction" aria-label="Duplicate labels · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Fiscal year <small>JavaScript</small></span><a href="retention.html#run=3-calendar-correction" aria-label="Fiscal year · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Playlist timing <small>Python</small></span><a href="retention.html#run=3-playlist-correction" aria-label="Playlist timing · First fix · Passed" class="pass">Passed ↗</a></div>
-        </div></td></tr>
-        <tr data-values="100 2 2">
-          <th scope="row"><a href="retention.html#gpt" data-runs="fixes-4"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</a></th>
-          <td class="board-model">GPT-6.1 Terra</td>
-          <td class="metric best"><div><b>100%</b><small>4/4</small></div><i style="--fill:100.00%"></i></td><td data-label="Python" class="best"><span>2/2</span></td><td data-label="JavaScript" class="best"><span>2/2</span></td>
-        </tr>
-        <tr id="fixes-4" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>First fix</b></div>
-          <div><span>Invoice rounding <small>Python</small></span><a href="retention.html#run=4-invoice-correction" aria-label="Invoice rounding · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Duplicate labels <small>JavaScript</small></span><a href="retention.html#run=4-labels-correction" aria-label="Duplicate labels · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Fiscal year <small>JavaScript</small></span><a href="retention.html#run=4-calendar-correction" aria-label="Fiscal year · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Playlist timing <small>Python</small></span><a href="retention.html#run=4-playlist-correction" aria-label="Playlist timing · First fix · Passed" class="pass">Passed ↗</a></div>
-        </div></td></tr>
-      </tbody>
-      <tbody data-model="followup">
-        <tr data-values="100 2 2">
-          <th scope="row"><a href="retention.html#followup" data-runs="fixes-0"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"> <small>3.4.1</small></a></th>
-          <td class="board-model">Sonnet 5.5</td>
-          <td class="metric best"><div><b>100%</b><small>4/4</small></div><i style="--fill:100.00%"></i></td><td data-label="Python" class="best"><span>2/2</span></td><td data-label="JavaScript" class="best"><span>2/2</span></td>
-        </tr>
-        <tr id="fixes-0" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>First fix</b></div>
-          <div><span>Invoice rounding <small>Python</small></span><a href="retention.html#run=0-invoice-correction" aria-label="Invoice rounding · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Duplicate labels <small>JavaScript</small></span><a href="retention.html#run=0-labels-correction" aria-label="Duplicate labels · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Fiscal year <small>JavaScript</small></span><a href="retention.html#run=0-calendar-correction" aria-label="Fiscal year · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Playlist timing <small>Python</small></span><a href="retention.html#run=0-playlist-correction" aria-label="Playlist timing · First fix · Passed" class="pass">Passed ↗</a></div>
-        </div></td></tr>
-        <tr data-values="100 2 2">
-          <th scope="row"><a href="retention.html#followup" data-runs="fixes-2"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</a></th>
-          <td class="board-model">Sonnet 5.5</td>
-          <td class="metric best"><div><b>100%</b><small>4/4</small></div><i style="--fill:100.00%"></i></td><td data-label="Python" class="best"><span>2/2</span></td><td data-label="JavaScript" class="best"><span>2/2</span></td>
-        </tr>
-        <tr id="fixes-2" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>First fix</b></div>
-          <div><span>Invoice rounding <small>Python</small></span><a href="retention.html#run=2-invoice-correction" aria-label="Invoice rounding · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Duplicate labels <small>JavaScript</small></span><a href="retention.html#run=2-labels-correction" aria-label="Duplicate labels · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Fiscal year <small>JavaScript</small></span><a href="retention.html#run=2-calendar-correction" aria-label="Fiscal year · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Playlist timing <small>Python</small></span><a href="retention.html#run=2-playlist-correction" aria-label="Playlist timing · First fix · Passed" class="pass">Passed ↗</a></div>
-        </div></td></tr>
-      </tbody>
-      <tbody data-model="qwen">
-        <tr data-values="100 1 1">
-          <th scope="row"><a href="retention.html#qwen" data-runs="fixes-5"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"> <small>dev</small></a></th>
-          <td class="board-model">Local Qwen3.8 27B</td>
-          <td class="metric best"><div><b>100%</b><small>2/2</small></div><i style="--fill:100.00%"></i></td><td data-label="Python" class="best"><span>1/1</span></td><td data-label="JavaScript" class="best"><span>1/1</span></td>
-        </tr>
-        <tr id="fixes-5" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>First fix</b></div>
-          <div><span>Enabled recipients <small>Python</small></span><a href="retention.html#run=5-delivery-correction" aria-label="Enabled recipients · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Retry delay <small>JavaScript</small></span><a href="retention.html#run=5-backoff-correction" aria-label="Retry delay · First fix · Passed" class="pass">Passed ↗</a></div>
-        </div></td></tr>
-        <tr data-values="100 1 1">
-          <th scope="row"><a href="retention.html#qwen" data-runs="fixes-6"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</a></th>
-          <td class="board-model">Local Qwen3.8 27B</td>
-          <td class="metric best"><div><b>100%</b><small>2/2</small></div><i style="--fill:100.00%"></i></td><td data-label="Python" class="best"><span>1/1</span></td><td data-label="JavaScript" class="best"><span>1/1</span></td>
-        </tr>
-        <tr id="fixes-6" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>First fix</b></div>
-          <div><span>Enabled recipients <small>Python</small></span><a href="retention.html#run=6-delivery-correction" aria-label="Enabled recipients · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Retry delay <small>JavaScript</small></span><a href="retention.html#run=6-backoff-correction" aria-label="Retry delay · First fix · Passed" class="pass">Passed ↗</a></div>
-        </div></td></tr>
-        <tr data-values="100 1 1">
-          <th scope="row"><a href="retention.html#qwen" data-runs="fixes-7"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</a></th>
-          <td class="board-model">Local Qwen3.8 27B</td>
-          <td class="metric best"><div><b>100%</b><small>2/2</small></div><i style="--fill:100.00%"></i></td><td data-label="Python" class="best"><span>1/1</span></td><td data-label="JavaScript" class="best"><span>1/1</span></td>
-        </tr>
-        <tr id="fixes-7" class="run-list" hidden><td colspan="5"><div class="cases">
-          <div><b>Test</b><b>First fix</b></div>
-          <div><span>Enabled recipients <small>Python</small></span><a href="retention.html#run=7-delivery-correction" aria-label="Enabled recipients · First fix · Passed" class="pass">Passed ↗</a></div>
-          <div><span>Retry delay <small>JavaScript</small></span><a href="retention.html#run=7-backoff-correction" aria-label="Retry delay · First fix · Passed" class="pass">Passed ↗</a></div>
-        </div></td></tr>
+      <thead><tr><th scope="col">Harness</th><th scope="col"><span>GPT-6.1 Terra</span><abbr title="GPT-6.1 Terra">GPT-6.1</abbr></th><th scope="col"><span>Sonnet 5.5</span><abbr title="Sonnet 5.5">Sonnet</abbr></th><th scope="col"><span>Local Qwen3.8 27B</span><abbr title="Local Qwen3.8 27B">Qwen</abbr></th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="retention.html#compare=gpt-kaos-correction" aria-label="Kaos · GPT-6.1 Terra · 100%" class="score best" style="--fill:100%">100%</a></td><td><a href="retention.html#compare=sonnet-kaos-correction" aria-label="Kaos · Sonnet 5.5 · 100%" class="score best" style="--fill:100%">100%</a></td><td><a href="retention.html#compare=qwen-kaos-correction" aria-label="Kaos · Local Qwen3.8 27B · 91.7%" class="score" style="--fill:91.7%">91.7%</a></td></tr>
+        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td><a href="retention.html#compare=gpt-codex-correction" aria-label="Codex CLI · GPT-6.1 Terra · 100%" class="score best" style="--fill:100%">100%</a></td><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td></tr>
+        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=sonnet-claude-correction" aria-label="Claude Code · Sonnet 5.5 · 100%" class="score best" style="--fill:100%">100%</a></td><td class="unmeasured" aria-label="Not measured">—</td></tr>
+        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=qwen-openhands-correction" aria-label="OpenHands SDK · Local Qwen3.8 27B · 91.7%" class="score" style="--fill:91.7%">91.7%</a></td></tr>
+        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td class="unmeasured" aria-label="Not measured">—</td><td class="unmeasured" aria-label="Not measured">—</td><td><a href="retention.html#compare=qwen-opencode-correction" aria-label="OpenCode · Local Qwen3.8 27B · 100%" class="score best" style="--fill:100%">100%</a></td></tr>
       </tbody>
     </table>
     <!-- end leaderboard -->
-        <p class="board-note">A fix counts when the task finishes and the code passes both the project tests and independent checks. <a href="evidence.html#retention">See the tests →</a></p>
+        <p class="board-note">The agent had to finish and pass the project tests and our independent checks. Select a percentage to see each test.</p>
       </div>
       <div class="board-panel" id="board-time">
         <h3>Time to complete three terminal tasks</h3>
         <p>Both agents used Sonnet 5.5. <strong>Kaos averaged 32.91 seconds</strong> over two runs. Claude Code took 99.55 seconds in one run.</p>
         <!-- leaderboard time -->
-    <table class="leaderboard" aria-label="Agent time in seconds">
-      <thead><tr><th scope="col">Harness</th><th scope="col">Model</th><th scope="col" aria-sort="ascending">Total time</th><th scope="col">Count logs</th><th scope="col">Cancel tasks</th><th scope="col">Edit 1M rows</th></tr></thead>
-      <tbody data-model="followup">
-        <tr data-values="32.905 8.235 13.35 11.32">
-          <th scope="row"><a href="evidence.html#terminal"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></a></th>
-          <td class="board-model">Sonnet 5.5</td>
-          <td class="metric best"><div><b>32.91 s</b><small></small></div><i style="--fill:33.05%"></i></td><td data-label="Count logs" class="best"><span>8.24 s</span></td><td data-label="Cancel tasks" class="best"><span>13.35 s</span></td><td data-label="Edit 1M rows" class="best"><span>11.32 s</span></td>
-        </tr>
-        <tr data-values="99.55 12.83 19.15 67.57">
-          <th scope="row"><a href="evidence.html#terminal"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</a></th>
-          <td class="board-model">Sonnet 5.5</td>
-          <td class="metric "><div><b>99.55 s</b><small></small></div><i style="--fill:100.00%"></i></td><td data-label="Count logs" class=""><span>12.83 s</span></td><td data-label="Cancel tasks" class=""><span>19.15 s</span></td><td data-label="Edit 1M rows" class=""><span>67.57 s</span></td>
-        </tr>
+    <table class="leaderboard" aria-label="Time per run in seconds with Sonnet 5.5">
+      <thead><tr><th scope="col">Harness</th><th scope="col"><span>Total time</span><abbr title="Total time">Total</abbr></th><th scope="col"><span>Count log events</span><abbr title="Count log events">Logs</abbr></th><th scope="col"><span>Cancel tasks</span><abbr title="Cancel tasks">Async</abbr></th><th scope="col"><span>Edit a million rows</span><abbr title="Edit a million rows">Vim</abbr></th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="evidence.html#terminal" aria-label="Kaos · Total time · 32.91 s" class="score best" style="--fill:33.1%">32.91 s</a></td><td><a href="evidence.html#terminal" aria-label="Kaos · Count log events · 8.24 s" class="score best" style="--fill:64.2%">8.24 s</a></td><td><a href="evidence.html#terminal" aria-label="Kaos · Cancel tasks · 13.35 s" class="score best" style="--fill:69.7%">13.35 s</a></td><td><a href="evidence.html#terminal" aria-label="Kaos · Edit a million rows · 11.32 s" class="score best" style="--fill:16.8%">11.32 s</a></td></tr>
+        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td><a href="evidence.html#terminal" aria-label="Claude Code · Total time · 99.55 s" class="score" style="--fill:100%">99.55 s</a></td><td><a href="evidence.html#terminal" aria-label="Claude Code · Count log events · 12.83 s" class="score" style="--fill:100%">12.83 s</a></td><td><a href="evidence.html#terminal" aria-label="Claude Code · Cancel tasks · 19.15 s" class="score" style="--fill:100%">19.15 s</a></td><td><a href="evidence.html#terminal" aria-label="Claude Code · Edit a million rows · 67.57 s" class="score" style="--fill:100%">67.57 s</a></td></tr>
+        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
+        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
+        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
       </tbody>
     </table>
     <!-- end leaderboard -->
@@ -297,27 +131,23 @@
         <h3>Estimated cost for three terminal tasks</h3>
         <p>Both agents used Sonnet 5.5. <strong>Kaos averaged 4.33¢</strong> for all three tasks across two runs. Claude Code cost an estimated 12.61¢ in one run.</p>
         <!-- leaderboard cost -->
-    <table class="leaderboard" aria-label="Estimated list price in US cents">
-      <thead><tr><th scope="col">Harness</th><th scope="col">Model</th><th scope="col" aria-sort="ascending">Total cost</th><th scope="col">Count logs</th><th scope="col">Cancel tasks</th><th scope="col">Edit 1M rows</th></tr></thead>
-      <tbody data-model="followup">
-        <tr data-values="0.04325715 0.0116715 0.01745805 0.0141276">
-          <th scope="row"><a href="evidence.html#terminal"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></a></th>
-          <td class="board-model">Sonnet 5.5</td>
-          <td class="metric best"><div><b>4.33¢</b><small></small></div><i style="--fill:34.31%"></i></td><td data-label="Count logs" class="best"><span>1.17¢</span></td><td data-label="Cancel tasks" class="best"><span>1.75¢</span></td><td data-label="Edit 1M rows" class="best"><span>1.41¢</span></td>
-        </tr>
-        <tr data-values="0.1260746 0.0457286 0.0440627 0.0362833">
-          <th scope="row"><a href="evidence.html#terminal"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</a></th>
-          <td class="board-model">Sonnet 5.5</td>
-          <td class="metric "><div><b>12.61¢</b><small></small></div><i style="--fill:100.00%"></i></td><td data-label="Count logs" class=""><span>4.57¢</span></td><td data-label="Cancel tasks" class=""><span>4.41¢</span></td><td data-label="Edit 1M rows" class=""><span>3.63¢</span></td>
-        </tr>
+    <table class="leaderboard" aria-label="Estimated cost in US cents with Sonnet 5.5">
+      <thead><tr><th scope="col">Harness</th><th scope="col"><span>Total cost</span><abbr title="Total cost">Total</abbr></th><th scope="col"><span>Count log events</span><abbr title="Count log events">Logs</abbr></th><th scope="col"><span>Cancel tasks</span><abbr title="Cancel tasks">Async</abbr></th><th scope="col"><span>Edit a million rows</span><abbr title="Edit a million rows">Vim</abbr></th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><img src="assets/kaos-wordmark.svg" alt="Kaos" width="62" height="16"></th><td><a href="evidence.html#cost" aria-label="Kaos · Total cost · 4.33¢" class="score best" style="--fill:34.3%">4.33¢</a></td><td><a href="evidence.html#cost" aria-label="Kaos · Count log events · 1.17¢" class="score best" style="--fill:25.5%">1.17¢</a></td><td><a href="evidence.html#cost" aria-label="Kaos · Cancel tasks · 1.75¢" class="score best" style="--fill:39.6%">1.75¢</a></td><td><a href="evidence.html#cost" aria-label="Kaos · Edit a million rows · 1.41¢" class="score best" style="--fill:38.9%">1.41¢</a></td></tr>
+        <tr><th scope="row"><img src="assets/claude.svg" alt="" width="21" height="21">Claude Code</th><td><a href="evidence.html#cost" aria-label="Claude Code · Total cost · 12.61¢" class="score" style="--fill:100%">12.61¢</a></td><td><a href="evidence.html#cost" aria-label="Claude Code · Count log events · 4.57¢" class="score" style="--fill:100%">4.57¢</a></td><td><a href="evidence.html#cost" aria-label="Claude Code · Cancel tasks · 4.41¢" class="score" style="--fill:100%">4.41¢</a></td><td><a href="evidence.html#cost" aria-label="Claude Code · Edit a million rows · 3.63¢" class="score" style="--fill:100%">3.63¢</a></td></tr>
+        <tr><th scope="row"><img src="assets/openai.svg" alt="" width="21" height="21">Codex CLI</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
+        <tr><th scope="row"><img src="assets/openhands.svg" alt="" width="21" height="21">OpenHands SDK</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
+        <tr><th scope="row"><img src="assets/opencode.svg" alt="" width="21" height="21">OpenCode</th><td class="unmeasured" colspan="4">Not measured on these tasks</td></tr>
       </tbody>
     </table>
     <!-- end leaderboard -->
         <p class="board-note">Both passed all 13 tests. Kaos checked a sample of the million rows. Claude Code checked all of them. We used recorded token usage and US list prices. <a href="evidence.html#cost">See all runs and costs →</a></p>
       </div>
       <div class="board-footer">
-        <span class="board-key">Best result in each column</span>
-        <span id="board-scope">One attempt per task. These projects helped us develop Kaos.</span>
+        <span class="board-key">Best in column</span>
+        <span class="board-missing">— &nbsp; Not tested with this model</span>
+        <span id="board-scope">12 new projects · 6 Python and 6 JavaScript · One attempt per task</span>
       </div>
     </div>
   </section>

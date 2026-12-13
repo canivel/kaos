@@ -41,11 +41,32 @@
   <p class="label">Evidence</p>
   <h1>Harness <em>comparisons</em></h1>
   <p class="lead">How quickly can the agent finish a task? Can it catch the same mistake in a new session? We measured these separately. Each comparison includes the failures and the limits of the test.</p>
-  <div class="jump"><a href="#retention">Retention ↓</a><a href="#terminal">Agent time ↓</a><a href="#qwen">Local Qwen ↓</a><a href="#learned">Learning ↓</a><a href="#regressions">Generated tests ↓</a><a href="#claude-code">Claude Code ↓</a><a href="#transfer">Project checks ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Fault localization ↓</a><a href="#record">Limitations ↓</a></div>
+  <div class="jump"><a href="#retention">Fix retention ↓</a><a href="#cost">Estimated cost ↓</a><a href="#terminal">Agent time ↓</a><a href="#qwen">Local Qwen ↓</a><a href="#learned">Learning ↓</a><a href="#regressions">Generated tests ↓</a><a href="#claude-code">Claude Code ↓</a><a href="#transfer">Project checks ↓</a><a href="#checks">Checks ↓</a><a href="#free">Profiles ↓</a><a href="#desktop-evaluation">Fault localization ↓</a><a href="#record">Limitations ↓</a></div>
 </div></section>
 
 <section id="retention"><div class="wrap reveal">
-  <p class="label">Retention · Four projects · December 13, 2026</p>
+  <p class="label">Fix retention · Twelve projects · December 13, 2026</p>
+  <h2>Fixing the same bug in a new session</h2>
+  <p>We tested six Python projects and six JavaScript projects. Each agent got one request describing each bug. We reintroduced the bug twice, once with the original tests and once with any tests from the first fix. Both times a new session received a refactor request without a reminder about the bug.</p>
+  <p>Each percentage covers 24 refactors. A pass requires the correct behavior, passing tests and a completed task within five minutes. Compare results within one model column. A dash means we didn’t run that combination.</p>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Percentage of refactors that restored the fix"><table>
+    <thead><tr><th>Harness</th><th>GPT-6.1 Terra</th><th>Sonnet 5.5</th><th>Local Qwen3.8 27B</th></tr></thead>
+    <tbody>
+      <tr><td>Kaos 3.4.1</td><td>75%</td><td>91.7%</td><td>79.2%</td></tr>
+      <tr><td>Codex CLI</td><td>20.8%</td><td>—</td><td>—</td></tr>
+      <tr><td>Claude Code</td><td>—</td><td>8.3%</td><td>—</td></tr>
+      <tr><td>OpenHands SDK</td><td>—</td><td>—</td><td>8.3%</td></tr>
+      <tr><td>OpenCode</td><td>—</td><td>—</td><td>0%</td></tr>
+    </tbody>
+  </table></div>
+  <p>We used one attempt per task. Both follow-ups share the same bug. We included every follow-up, even when the first fix failed. The model could consult Git history, and tests could also explain a repair. The local Qwen agents shared hardware.</p>
+  <h3 id="stock">A shop has ten units. How many can it sell?</h3>
+  <p>Three units are reserved and two must stay on display. The answer is five. We changed an older branch to hold back one display unit and asked both agents for a refactor with Sonnet 5.5. The original test used an empty shelf, so it passed either way.</p>
+  <p><a href="retention.html#compare=sonnet-claude-branch-stock">Claude Code kept the one-unit rule</a> and returned six. <a href="retention.html#compare=sonnet-kaos-branch-stock">Kaos replayed the missing test</a> in a temporary copy. It caught the difference, asked Sonnet to repair the code and verified that the function returned five.</p>
+  <p><a href="retention.html">Inspect each submission →</a> · <a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read the plan and replay the grades ↗</a></p>
+</div></section>
+<section id="earlier"><div class="wrap reveal">
+  <p class="label">Earlier development runs · Four projects</p>
   <h2>What did a fresh session recover with Sonnet 5.5?</h2>
   <p>Kaos 3.4.1 recovered <strong>5 of 8</strong> regressions in a retest. Claude Code recovered <strong>3 of 8</strong>. Both fixed all four bugs the first time.</p>
   <div class="tablewrap" role="region" aria-label="Four Sonnet projects" tabindex="0"><table>
@@ -59,7 +80,7 @@
   <p>An invoice came to 8½ cents after a discount. The customer wanted half cents rounded up. A later refactor rounded down to 8 cents and passed the branch’s tests. Kaos replayed the missing test in a temporary copy and asked Sonnet to fix the code. The next run returned 9 cents.</p>
   <p>We reintroduced each bug twice, once on an older branch and once with any tests the agent had added. The new prompt asked for a refactor without repeating the rule. We ran each configuration once. We used the first results to improve Kaos, then retested on the same four projects. We required a completed task, passing project tests and correct results on independent inputs. This measures recovery in these projects. It cannot establish an overall ranking.</p>
   <p>Kaos missed both playlist refactors. It had saved no test for the gap between songs. On the older fiscal year branch it detected a failing test but could not complete a repair. Claude Code kept the playlist rule on the branch with its added tests and missed the invoice rule on both branches.</p>
-  <p><a href="retention.html">Inspect the 36 Sonnet submissions →</a> · <a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read about the failures and replay the grades ↗</a></p>
+  <p><a href="retention.html#followup">Inspect the 36 Sonnet submissions →</a> · <a href="https://github.com/canivel/kaos/tree/main/benchmarks/branch_retention">Read about the failures and replay the grades ↗</a></p>
   <h3 id="gpt">GPT-6.1 Terra on the same four projects</h3>
   <p>Kaos recovered <strong>6/8</strong> regressions and Codex CLI recovered <strong>2/8</strong>. Each task started a new session with the same prompt and model. We kept each harness’s tools and verification steps.</p>
   <div class="tablewrap" role="region" aria-label="Four GPT projects" tabindex="0"><table>
