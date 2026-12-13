@@ -174,6 +174,7 @@ class Comparison:
         self.task = (context + "\nCurrent " + item.path + ":\n" + source.decode()
                      + "\nExisting test " + item.example + ":\n" + example.decode())
         self.candidate = self.reference = None
+        self.lines = False
 
     def messages(self, system):
         if self.backend.proposal_context:
@@ -184,13 +185,20 @@ class Comparison:
         return self.messages(REFERENCE + f"Exactly {self.entry.arity} arguments per list.")
 
     def input_prompt(self):
+        self.lines = True
         return self.messages(
-            "Supply test inputs only, not code. Reply with one fenced JSON block. "
-            'Format {"rule":"specific_rule_in_snake_case","inputs":[[arg1,...], ...]}. '
-            f"Use exactly {self.entry.arity} positional arguments per list. "
-            "Use four distinct cases, include a failing example for the old implementation. "
-            "Write out every value literally. Use double quotes. No expressions. "
-            "Check that all brackets are balanced.")
+            "Generate four boundary test inputs as JSON Lines inside one code fence. "
+            "Write one compact array of arguments per line, without an outer array. "
+            f"Each line must contain exactly {self.entry.arity} arguments. "
+            "Use a case that breaks the current code. Spell out all strings, arrays and object keys "
+            "as literal JSON. No expressions, functions, labels, expected results or prose.")
+
+    def title(self):
+        path = PurePosixPath(self.item.path).stem
+        name = self.entry.name
+        title = path if not name or name == path else path + "_" + name
+        stem = re.sub("[^a-z0-9]+", "_", title.lower()).strip("_")[:90]
+        return (stem or "behavior") + "_regression_examples"
 
     async def examples(self, blocks):
         if self.reference is None:
@@ -199,7 +207,15 @@ class Comparison:
             self.reference = blocks[0].encode()
         if not blocks or len(self.reference) > 12000 or not self.reference.strip():
             raise ValueError("Missing reference")
-        label, inputs = self.entry.inputs(blocks[-1])
+        data = blocks[-1]
+        if self.lines:
+            if len(data) > 6000:
+                raise ValueError("Oversized example table")
+            rows = [json.loads(row.strip().removesuffix(",")) for row in data.splitlines() if row.strip()]
+            data = json.dumps({"rule": self.title(), "inputs": rows})
+        label, inputs = self.entry.inputs(data)
+        if "snake_case" in label or label in (self.entry.name, self.entry.module, "rule"):
+            label = self.title()
         probe = self.entry.probe(inputs)
         s = self.backend._session
         if not await s._decide("Compute example outputs in an isolated copy · " + self.command,

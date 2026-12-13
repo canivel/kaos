@@ -404,3 +404,19 @@ def test_literal_inputs_never_evaluate_expressions():
     with pytest.raises((ValueError, SyntaxError)):
         entry.inputs('{"rule":"invalid","inputs":[[1],[danger()]]}')
     assert entry.inputs('{"rule":"arrays","inputs":[[1,2],[3]]}')[1] == [[[1, 2]], [[3]]]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("malformed", [True, False])
+async def test_example_label_and_input_recovery(project, malformed):
+    offline(project)
+    reference = reference_reply(FIX, [[2], [-3]]).content
+    reference = reference.replace("negative_numbers_become_zero", "descriptive_snake_case")
+    if malformed:
+        reference = reference.replace("[-3]", "[bad()]")
+    router = ScriptedRouter([code_reply(FIX), reply(reference), reply("```jsonl\n[2]\n[-3]\n```")])
+    async with session(project, router) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "end_turn" and regression.active(s)
+        assert "KAOS_EXPECT:clamp_regression_examples" in s.workspace.read_text(ADDED)
+        assert len(router.seen) == (3 if malformed else 2)
