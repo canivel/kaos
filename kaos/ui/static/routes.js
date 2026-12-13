@@ -71,7 +71,7 @@ const routes = (() => {
       addWorker.disabled = draft.length >= 6;
     }
     dialog.append(el('h2', {text:'Parallel agents'}), el('p', {text: first ?
-      'The first model plans the work. Workers take independent assignments in order, each in its own copy. KAOS can use fewer workers if files overlap.' :
+      'The first model plans the work. Workers take independent assignments in order, each in its own copy. Kaos can use fewer workers if files overlap.' :
       'Sign in to a provider or configure a model in Settings first.'}));
     if (first) {
       render();

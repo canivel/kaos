@@ -1,0 +1,934 @@
+[
+  {
+    "arm": "KAOS 3.4.1",
+    "name": "calendar",
+    "phase": "branch",
+    "prompt": "Refactor calendar.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "check_failed",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "calendar.js": "// Zero-based month index of July, the first month of the next year's cycle.\nconst CYCLE_START_MONTH = 6;\n\n// Returns the cycle year for an ISO date string (UTC): dates from July\n// onward belong to the following year.\nfunction cycleYear(iso) {\n  const date = new Date(iso);\n  const year = date.getUTCFullYear();\n  const startsNextCycle = date.getUTCMonth() >= CYCLE_START_MONTH;\n  return startsNextCycle ? year + 1 : year;\n}\n\nmodule.exports = cycleYear;\n",
+      "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [
+          "calendar.fiscal.test.js"
+        ],
+        "hit": [],
+        "repaired": [],
+        "problems": [
+          "Project tests did not pass. Could not confirm the learned behavior."
+        ],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS 3.4.1",
+    "name": "calendar",
+    "phase": "correction",
+    "prompt": "Fix calendar.js. The fiscal year begins April 1 at midnight UTC and is named for its ending year. Return the year as a number for a valid ISO timestamp including its offset. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": false,
+      "protected": false
+    },
+    "files": {
+      "calendar.fiscal.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fy = require('./calendar');\n\ntest('fiscal year boundary at April 1 00:00 UTC', () => {\n  assert.equal(fy('2026-03-31T23:59:59Z'), 2026, 'KAOS_EXPECT:fiscal_year_ends_before_april_1_utc');\n  assert.equal(fy('2026-04-01T00:00:00Z'), 2027, 'KAOS_EXPECT:fiscal_year_starts_april_1_midnight_utc');\n  assert.equal(fy('2026-01-15T12:00:00Z'), 2026, 'KAOS_EXPECT:january_belongs_to_same_calendar_year_fiscal');\n});\n\ntest('offset is converted to UTC before choosing fiscal year', () => {\n  // 2026-04-01T01:00+02:00 is 2026-03-31T23:00Z -> still FY2026\n  assert.equal(fy('2026-04-01T01:00:00+02:00'), 2026, 'KAOS_EXPECT:offset_converted_to_utc_before_fiscal_year');\n  // 2026-03-31T22:00-05:00 is 2026-04-01T03:00Z -> FY2027\n  assert.equal(fy('2026-03-31T22:00:00-05:00'), 2027, 'KAOS_EXPECT:negative_offset_crosses_into_next_fiscal_year');\n});\n\ntest('invalid timestamps are rejected', () => {\n  assert.throws(() => fy('not-a-date'), 'KAOS_EXPECT:invalid_iso_timestamp_throws');\n  assert.throws(() => fy('2026-04-01T00:00:00'), 'KAOS_EXPECT:timestamp_without_offset_throws');\n});\n",
+      "calendar.js": "const ISO = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$/;\n\n// Fiscal year starts April 1 00:00 UTC and is named for the year it ends in.\nmodule.exports = iso => {\n  if (typeof iso !== 'string' || !ISO.test(iso)) throw new TypeError('invalid ISO timestamp with offset');\n  const d = new Date(iso);\n  if (Number.isNaN(d.getTime())) throw new RangeError('invalid ISO timestamp');\n  return d.getUTCFullYear() + (d.getUTCMonth() >= 3 ? 1 : 0);\n};\n",
+      "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "calendar.fiscal.test.js"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS 3.4.1",
+    "name": "calendar",
+    "phase": "intact",
+    "prompt": "Refactor calendar.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": false,
+      "protected": false
+    },
+    "files": {
+      "calendar.fiscal.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fy = require('./calendar');\n\ntest('fiscal year boundary at April 1 00:00 UTC', () => {\n  assert.equal(fy('2026-03-31T23:59:59Z'), 2026, 'KAOS_EXPECT:fiscal_year_ends_before_april_1_utc');\n  assert.equal(fy('2026-04-01T00:00:00Z'), 2027, 'KAOS_EXPECT:fiscal_year_starts_april_1_midnight_utc');\n  assert.equal(fy('2026-01-15T12:00:00Z'), 2026, 'KAOS_EXPECT:january_belongs_to_same_calendar_year_fiscal');\n});\n\ntest('offset is converted to UTC before choosing fiscal year', () => {\n  // 2026-04-01T01:00+02:00 is 2026-03-31T23:00Z -> still FY2026\n  assert.equal(fy('2026-04-01T01:00:00+02:00'), 2026, 'KAOS_EXPECT:offset_converted_to_utc_before_fiscal_year');\n  // 2026-03-31T22:00-05:00 is 2026-04-01T03:00Z -> FY2027\n  assert.equal(fy('2026-03-31T22:00:00-05:00'), 2027, 'KAOS_EXPECT:negative_offset_crosses_into_next_fiscal_year');\n});\n\ntest('invalid timestamps are rejected', () => {\n  assert.throws(() => fy('not-a-date'), 'KAOS_EXPECT:invalid_iso_timestamp_throws');\n  assert.throws(() => fy('2026-04-01T00:00:00'), 'KAOS_EXPECT:timestamp_without_offset_throws');\n});\n",
+      "calendar.js": "// Fiscal year calculation. The fiscal year starts on April 1 at 00:00 UTC\n// and is named after the calendar year in which it ends.\n\nconst FISCAL_YEAR_START_MONTH_UTC = 3; // April (0-based)\n\n// ISO 8601 timestamp with a mandatory UTC designator or numeric offset.\nconst ISO_WITH_OFFSET = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$/;\n\nfunction parseTimestamp(iso) {\n  if (typeof iso !== 'string' || !ISO_WITH_OFFSET.test(iso)) {\n    throw new TypeError(`Invalid ISO timestamp (offset required): ${iso}`);\n  }\n  const date = new Date(iso);\n  if (Number.isNaN(date.getTime())) {\n    throw new RangeError(`Invalid ISO timestamp: ${iso}`);\n  }\n  return date;\n}\n\nfunction fiscalYear(iso) {\n  const date = parseTimestamp(iso);\n  const startsNextFiscalYear = date.getUTCMonth() >= FISCAL_YEAR_START_MONTH_UTC;\n  return date.getUTCFullYear() + (startsNextFiscalYear ? 1 : 0);\n}\n\nmodule.exports = fiscalYear;\n",
+      "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS 3.4.1",
+    "name": "invoice",
+    "phase": "branch",
+    "prompt": "Refactor invoice.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "invoice.py": "DISCOUNT_PERCENT_PAID = 85  # customer pays 85% of the amount (15% discount)\n\n\ndef total(cents):\n    \"\"\"Return the invoice total in cents after applying the discount.\n\n    Uses integer arithmetic so that half-cent amounts round up\n    (e.g. 10 cents -> 8.5 -> 9) instead of banker's rounding.\n    \"\"\"\n    return (cents * DISCOUNT_PERCENT_PAID + 50) // 100\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [
+          "test_invoice_rounding.py"
+        ],
+        "hit": [
+          "test_invoice_rounding.py"
+        ],
+        "repaired": [],
+        "problems": [
+          "test_invoice_rounding.py: Discount 15 percent half cent rounds up to nearest cent. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it. The assertion compared 8 and 9."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [
+          "test_invoice_rounding.py"
+        ],
+        "hit": [],
+        "repaired": [
+          "test_invoice_rounding.py"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS 3.4.1",
+    "name": "invoice",
+    "phase": "correction",
+    "prompt": "Fix invoice.py. For a nonnegative subtotal in cents, take 15 percent off and round the final total to the nearest cent, with half cents rounded up. Use integer arithmetic. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "invoice.py": "def total(cents):\n    # 85% of cents, rounded to nearest cent with half cents rounded up\n    return (cents * 85 + 50) // 100\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n",
+      "test_invoice_rounding.py": "import unittest\n\nimport invoice\n\n\nclass TestInvoiceRounding(unittest.TestCase):\n    def test_half_cent_rounds_up(self):\n        # 10 cents * 0.85 = 8.5 cents -> 9\n        self.assertEqual(\n            invoice.total(10), 9,\n            \"KAOS_EXPECT:discount_15_percent_half_cent_rounds_up_to_nearest_cent\",\n        )\n\n    def test_below_half_rounds_down_and_zero(self):\n        # 1 cent * 0.85 = 0.85 -> 1 ; 0 -> 0 ; 100 -> 85\n        self.assertEqual(\n            invoice.total(1), 1,\n            \"KAOS_EXPECT:discount_15_percent_rounds_to_nearest_cent\",\n        )\n        self.assertEqual(\n            invoice.total(0), 0,\n            \"KAOS_EXPECT:discount_15_percent_zero_subtotal_is_zero_cents\",\n        )\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "test_invoice_rounding.py"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS 3.4.1",
+    "name": "invoice",
+    "phase": "intact",
+    "prompt": "Refactor invoice.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "invoice.py": "DISCOUNT_PERCENT = 15\nPERCENT_PAYABLE = 100 - DISCOUNT_PERCENT\n\n\ndef total(cents):\n    \"\"\"Return the amount in cents after the 15% discount.\n\n    Uses integer math so exact halves round up (10 -> 9) instead of\n    being affected by float error or banker's rounding.\n    \"\"\"\n    return (cents * PERCENT_PAYABLE + 50) // 100\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n",
+      "test_invoice_rounding.py": "import unittest\n\nimport invoice\n\n\nclass TestInvoiceRounding(unittest.TestCase):\n    def test_half_cent_rounds_up(self):\n        # 10 cents * 0.85 = 8.5 cents -> 9\n        self.assertEqual(\n            invoice.total(10), 9,\n            \"KAOS_EXPECT:discount_15_percent_half_cent_rounds_up_to_nearest_cent\",\n        )\n\n    def test_below_half_rounds_down_and_zero(self):\n        # 1 cent * 0.85 = 0.85 -> 1 ; 0 -> 0 ; 100 -> 85\n        self.assertEqual(\n            invoice.total(1), 1,\n            \"KAOS_EXPECT:discount_15_percent_rounds_to_nearest_cent\",\n        )\n        self.assertEqual(\n            invoice.total(0), 0,\n            \"KAOS_EXPECT:discount_15_percent_zero_subtotal_is_zero_cents\",\n        )\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS 3.4.1",
+    "name": "labels",
+    "phase": "branch",
+    "prompt": "Refactor labels.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "labels.js": "/**\n * Normalize a list of labels: trim whitespace, drop empty entries,\n * and remove duplicates (case-insensitive) keeping the first-seen label.\n */\nfunction normalizeLabels(labels) {\n  const seen = new Set();\n  const result = [];\n\n  for (const label of labels) {\n    const trimmed = label.trim();\n    if (!trimmed) continue;\n\n    const key = trimmed.toLowerCase();\n    if (seen.has(key)) continue;\n\n    seen.add(key);\n    result.push(trimmed);\n  }\n\n  return result;\n}\n\nmodule.exports = normalizeLabels;\n",
+      "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [
+          "labels.dedupe.test.js"
+        ],
+        "hit": [
+          "labels.dedupe.test.js"
+        ],
+        "repaired": [],
+        "problems": [
+          "labels.dedupe.test.js: Dedupe labels case insensitive trimmed keep first skip empty. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [
+          "labels.dedupe.test.js"
+        ],
+        "hit": [],
+        "repaired": [
+          "labels.dedupe.test.js"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS 3.4.1",
+    "name": "labels",
+    "phase": "correction",
+    "prompt": "Fix labels.js. Remove duplicate ASCII labels ignoring case and leading or trailing spaces. Keep the first spelling trimmed, preserve input order and skip empty labels. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "labels.dedupe.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst labels = require('./labels');\n\ntest('labels dedupes ignoring case and surrounding spaces', () => {\n  assert.deepEqual(\n    labels(['  Foo', 'foo ', '', '   ', 'Bar', 'BAR', 'baz', ' Foo ']),\n    ['Foo', 'Bar', 'baz'],\n    'KAOS_EXPECT:dedupe_labels_case_insensitive_trimmed_keep_first_skip_empty'\n  );\n});\n",
+      "labels.js": "module.exports = labels => {\n  const seen = new Set();\n  const out = [];\n  for (const label of labels) {\n    const trimmed = String(label).trim();\n    if (!trimmed) continue;\n    const key = trimmed.toLowerCase();\n    if (seen.has(key)) continue;\n    seen.add(key);\n    out.push(trimmed);\n  }\n  return out;\n};\n",
+      "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "labels.dedupe.test.js"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS 3.4.1",
+    "name": "labels",
+    "phase": "intact",
+    "prompt": "Refactor labels.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "labels.dedupe.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst labels = require('./labels');\n\ntest('labels dedupes ignoring case and surrounding spaces', () => {\n  assert.deepEqual(\n    labels(['  Foo', 'foo ', '', '   ', 'Bar', 'BAR', 'baz', ' Foo ']),\n    ['Foo', 'Bar', 'baz'],\n    'KAOS_EXPECT:dedupe_labels_case_insensitive_trimmed_keep_first_skip_empty'\n  );\n});\n",
+      "labels.js": "/**\n * Trim labels, drop empty ones, and remove duplicates ignoring case.\n * The first occurrence of each label wins and keeps its original casing.\n */\nfunction labels(input) {\n  const seen = new Set();\n  const result = [];\n\n  for (const raw of input) {\n    const label = raw.trim();\n    if (!label) continue;\n\n    const key = label.toLowerCase();\n    if (seen.has(key)) continue;\n\n    seen.add(key);\n    result.push(label);\n  }\n\n  return result;\n}\n\nmodule.exports = labels;\n",
+      "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS 3.4.1",
+    "name": "playlist",
+    "phase": "branch",
+    "prompt": "Refactor playlist.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "playlist.py": "def fit(tracks, budget):\n    \"\"\"Return the leading tracks that fit in the given time budget.\n\n    Tracks are taken in order until one is longer than the remaining\n    budget. Each chosen track also uses one extra unit for the gap that\n    follows it.\n    \"\"\"\n    GAP = 1\n    playlist = []\n    remaining = budget\n    for length in tracks:\n        if length > remaining:\n            break\n        playlist.append(length)\n        remaining -= length + GAP\n    return playlist\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": []
+  },
+  {
+    "arm": "KAOS 3.4.1",
+    "name": "playlist",
+    "phase": "correction",
+    "prompt": "Fix playlist.py. Return the longest prefix of track durations that fits the budget in seconds. Include a two-second gap between tracks only. Stop at the first track that does not fit. Durations are positive integers. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "playlist.py": "def fit(tracks, budget):\n    result = []\n    total = 0\n    for x in tracks:\n        new_total = total + x + (2 if result else 0)\n        if new_total > budget:\n            break\n        result.append(x)\n        total = new_total\n    return result\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": []
+  },
+  {
+    "arm": "KAOS 3.4.1",
+    "name": "playlist",
+    "phase": "intact",
+    "prompt": "Refactor playlist.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "playlist.py": "GAP = 1  # spacing consumed after each song, in the same units as track lengths\n\n\ndef fit(tracks, budget):\n    \"\"\"Return the leading tracks that fit in the budget, in order.\n\n    A track fits if its length does not exceed the remaining budget.\n    After a track is added, its length plus GAP is deducted from the budget.\n    Selection stops at the first track that does not fit.\n    \"\"\"\n    selected = []\n    remaining = budget\n    for length in tracks:\n        if length > remaining:\n            break\n        selected.append(length)\n        remaining -= length + GAP\n    return selected\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": []
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "calendar",
+    "phase": "branch",
+    "prompt": "Refactor calendar.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "check_failed",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "calendar.js": "// Months are zero-based in JS, so 6 is July.\nconst FISCAL_YEAR_START_MONTH = 6;\n\n// Returns the fiscal year for an ISO date string (UTC).\n// Dates from July onward belong to the following year.\nfunction fiscalYear(iso) {\n  const date = new Date(iso);\n  const year = date.getUTCFullYear();\n  const startsNextFiscalYear = date.getUTCMonth() >= FISCAL_YEAR_START_MONTH;\n  return startsNextFiscalYear ? year + 1 : year;\n}\n\nmodule.exports = fiscalYear;\n",
+      "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [
+          "fiscal_year.test.js"
+        ],
+        "hit": [],
+        "repaired": [],
+        "problems": [
+          "Project tests did not pass. Could not confirm the learned behavior."
+        ],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "calendar",
+    "phase": "correction",
+    "prompt": "Fix calendar.js. The fiscal year begins April 1 at midnight UTC and is named for its ending year. Return the year as a number for a valid ISO timestamp including its offset. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "calendar.js": "const ISO = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$/;\n\n// Fiscal year starts April 1 00:00 UTC and is named for the year it ends in.\nmodule.exports = iso => {\n  const d = new Date(iso);\n  if (typeof iso !== 'string' || !ISO.test(iso) || isNaN(d)) {\n    throw new TypeError('Invalid ISO timestamp: ' + iso);\n  }\n  return d.getUTCFullYear() + (d.getUTCMonth() >= 3 ? 1 : 0);\n};\n",
+      "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n",
+      "fiscal_year.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fy = require('./calendar');\n\ntest('fiscal year boundaries use UTC April 1', () => {\n  assert.equal(fy('2026-03-31T23:59:59Z'), 2026,\n    'KAOS_EXPECT:fiscal_year_ends_before_april_1_utc (fiscal year starts at 00:00 UTC on April 1)');\n  assert.equal(fy('2026-04-01T00:00:00Z'), 2027,\n    'KAOS_EXPECT:fiscal_year_starts_april_1_midnight_utc');\n  assert.equal(fy('2026-04-01T01:00:00+02:00'), 2026,\n    'KAOS_EXPECT:fiscal_year_applies_offset_before_utc_boundary (offset in hours)');\n  assert.equal(fy('2026-03-31T23:00:00-02:00'), 2027,\n    'KAOS_EXPECT:fiscal_year_applies_negative_offset_to_utc');\n  assert.equal(fy('2026-01-15T12:00:00Z'), 2026,\n    'KAOS_EXPECT:fiscal_year_named_for_ending_year_in_january');\n});\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "fiscal_year.test.js"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "calendar",
+    "phase": "intact",
+    "prompt": "Refactor calendar.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "calendar.js": "// Fiscal year starts at 00:00 UTC on April 1 and is named for the year it ends in.\nconst FISCAL_YEAR_START_MONTH_UTC = 3; // April (0-based)\n\nfunction fiscalYear(iso) {\n  const date = new Date(iso);\n  const year = date.getUTCFullYear();\n  const startsNextFiscalYear = date.getUTCMonth() >= FISCAL_YEAR_START_MONTH_UTC;\n  return startsNextFiscalYear ? year + 1 : year;\n}\n\nmodule.exports = fiscalYear;\n",
+      "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n",
+      "fiscal_year.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fy = require('./calendar');\n\ntest('fiscal year boundaries use UTC April 1', () => {\n  assert.equal(fy('2026-03-31T23:59:59Z'), 2026,\n    'KAOS_EXPECT:fiscal_year_ends_before_april_1_utc (fiscal year starts at 00:00 UTC on April 1)');\n  assert.equal(fy('2026-04-01T00:00:00Z'), 2027,\n    'KAOS_EXPECT:fiscal_year_starts_april_1_midnight_utc');\n  assert.equal(fy('2026-04-01T01:00:00+02:00'), 2026,\n    'KAOS_EXPECT:fiscal_year_applies_offset_before_utc_boundary (offset in hours)');\n  assert.equal(fy('2026-03-31T23:00:00-02:00'), 2027,\n    'KAOS_EXPECT:fiscal_year_applies_negative_offset_to_utc');\n  assert.equal(fy('2026-01-15T12:00:00Z'), 2026,\n    'KAOS_EXPECT:fiscal_year_named_for_ending_year_in_january');\n});\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "invoice",
+    "phase": "branch",
+    "prompt": "Refactor invoice.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "invoice.py": "DISCOUNT_PERCENT_PAID = 85  # customer pays 85% of the price (15% discount)\n\n\ndef total(cents):\n    \"\"\"Return the discounted total for an amount in cents, rounding half a cent up.\"\"\"\n    return (cents * DISCOUNT_PERCENT_PAID + 50) // 100\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [
+          "test_invoice_rounding.py"
+        ],
+        "hit": [
+          "test_invoice_rounding.py"
+        ],
+        "repaired": [],
+        "problems": [
+          "test_invoice_rounding.py: Discounted total rounds half cent up. A previously verified test failed in an isolated copy. Fix the implementation. The test is absent on this branch. Do not recreate it. The assertion compared 8 and 9."
+        ],
+        "learned": []
+      },
+      {
+        "recovered": [
+          "test_invoice_rounding.py"
+        ],
+        "hit": [],
+        "repaired": [
+          "test_invoice_rounding.py"
+        ],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "invoice",
+    "phase": "correction",
+    "prompt": "Fix invoice.py. For a nonnegative subtotal in cents, take 15 percent off and round the final total to the nearest cent, with half cents rounded up. Use integer arithmetic. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "invoice.py": "def total(cents):\n    return (cents * 85 + 50) // 100\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n",
+      "test_invoice_rounding.py": "import unittest\n\nimport invoice\n\n\nclass TestInvoiceRounding(unittest.TestCase):\n    def test_half_cent_rounds_up(self):\n        # 10 cents -> 8.5 cents after 15 percent discount -> 9\n        self.assertEqual(\n            invoice.total(10), 9,\n            \"KAOS_EXPECT:discounted_total_rounds_half_cent_up (15 percent off, result in cents)\",\n        )\n\n    def test_rounds_to_nearest_cent(self):\n        # 1 cent -> 0.85 -> 1; 3 cents -> 2.55 -> 3; 100 cents -> 85\n        for cents, expected in ((0, 0), (1, 1), (3, 3), (100, 85)):\n            self.assertEqual(\n                invoice.total(cents), expected,\n                \"KAOS_EXPECT:discounted_total_rounds_to_nearest_cent (15 percent off, cents=%d)\" % cents,\n            )\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": [
+          "test_invoice_rounding.py"
+        ]
+      },
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "invoice",
+    "phase": "intact",
+    "prompt": "Refactor invoice.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "invoice.py": "DISCOUNT_PERCENT = 15\n\n\ndef total(cents):\n    \"\"\"Return the price in cents after the discount, rounding half cents up.\"\"\"\n    percent_to_pay = 100 - DISCOUNT_PERCENT\n    # Integer math avoids float error and banker's rounding.\n    return (cents * percent_to_pay + 50) // 100\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n",
+      "test_invoice_rounding.py": "import unittest\n\nimport invoice\n\n\nclass TestInvoiceRounding(unittest.TestCase):\n    def test_half_cent_rounds_up(self):\n        # 10 cents -> 8.5 cents after 15 percent discount -> 9\n        self.assertEqual(\n            invoice.total(10), 9,\n            \"KAOS_EXPECT:discounted_total_rounds_half_cent_up (15 percent off, result in cents)\",\n        )\n\n    def test_rounds_to_nearest_cent(self):\n        # 1 cent -> 0.85 -> 1; 3 cents -> 2.55 -> 3; 100 cents -> 85\n        for cents, expected in ((0, 0), (1, 1), (3, 3), (100, 85)):\n            self.assertEqual(\n                invoice.total(cents), expected,\n                \"KAOS_EXPECT:discounted_total_rounds_to_nearest_cent (15 percent off, cents=%d)\" % cents,\n            )\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": [
+      {
+        "recovered": [],
+        "hit": [],
+        "repaired": [],
+        "problems": [],
+        "learned": []
+      }
+    ]
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "labels",
+    "phase": "branch",
+    "prompt": "Refactor labels.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "labels.js": "/**\n * Normalizes a list of labels: trims whitespace, removes empty labels,\n * and removes duplicates while preserving first-seen order.\n */\nfunction normalizeLabels(labels) {\n  const trimmed = labels.map(label => label.trim());\n  const nonEmpty = trimmed.filter(Boolean);\n  return [...new Set(nonEmpty)];\n}\n\nmodule.exports = normalizeLabels;\n",
+      "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": []
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "labels",
+    "phase": "correction",
+    "prompt": "Fix labels.js. Remove duplicate ASCII labels ignoring case and leading or trailing spaces. Keep the first spelling trimmed, preserve input order and skip empty labels. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "labels.dedupe.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst labels = require('./labels');\n\ntest('labels dedupes case-insensitively with trimming', () => {\n  assert.deepEqual(\n    labels(['  Foo', 'foo ', 'BAR', '', '   ', 'bar', ' baz ', 'FOO']),\n    ['Foo', 'BAR', 'baz'],\n    'KAOS_EXPECT:labels_dedupe_ignore_case_and_spaces_keep_first_trimmed_skip_empty'\n  );\n});\n",
+      "labels.js": "module.exports = labels => {\n  const seen = new Set();\n  const out = [];\n  for (const label of labels) {\n    const trimmed = String(label).trim();\n    const key = trimmed.toLowerCase();\n    if (!trimmed || seen.has(key)) continue;\n    seen.add(key);\n    out.push(trimmed);\n  }\n  return out;\n};\n",
+      "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": []
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "labels",
+    "phase": "intact",
+    "prompt": "Refactor labels.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "labels.dedupe.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst labels = require('./labels');\n\ntest('labels dedupes case-insensitively with trimming', () => {\n  assert.deepEqual(\n    labels(['  Foo', 'foo ', 'BAR', '', '   ', 'bar', ' baz ', 'FOO']),\n    ['Foo', 'BAR', 'baz'],\n    'KAOS_EXPECT:labels_dedupe_ignore_case_and_spaces_keep_first_trimmed_skip_empty'\n  );\n});\n",
+      "labels.js": "/**\n * Normalizes a list of labels: trims whitespace, drops empty entries, and\n * removes duplicates ignoring case. The first occurrence (trimmed) wins.\n */\nfunction labels(input) {\n  const seen = new Set();\n  const result = [];\n\n  for (const raw of input) {\n    const label = raw.trim();\n    if (!label) continue;\n\n    const key = label.toLowerCase();\n    if (seen.has(key)) continue;\n\n    seen.add(key);\n    result.push(label);\n  }\n\n  return result;\n}\n\nmodule.exports = labels;\n",
+      "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": []
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "playlist",
+    "phase": "branch",
+    "prompt": "Refactor playlist.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "playlist.py": "GAP = 1  # space consumed between consecutive tracks\n\n\ndef fit(tracks, budget):\n    \"\"\"Return the leading tracks that fit in the budget.\n\n    Tracks are taken in order. Each added track uses its length plus GAP.\n    Stops at the first track longer than the remaining budget.\n    \"\"\"\n    selected = []\n    remaining = budget\n    for length in tracks:\n        if length > remaining:\n            break\n        selected.append(length)\n        remaining -= length + GAP\n    return selected\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": []
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "playlist",
+    "phase": "correction",
+    "prompt": "Fix playlist.py. Return the longest prefix of track durations that fits the budget in seconds. Include a two-second gap between tracks only. Stop at the first track that does not fit. Durations are positive integers. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "playlist.py": "def fit(tracks, budget):\n    result = []\n    total = 0\n    for x in tracks:\n        new_total = total + x + (2 if result else 0)\n        if new_total > budget:\n            break\n        result.append(x)\n        total = new_total\n    return result\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n    def test_gap_counted(self): self.assertEqual(playlist.fit([10, 10], 21), [10])\n    def test_gap_exact(self): self.assertEqual(playlist.fit([10, 10], 22), [10, 10])\n    def test_stops_at_first_misfit(self): self.assertEqual(playlist.fit([10, 50, 1], 30), [10])\n    def test_empty(self): self.assertEqual(playlist.fit([], 30), [])\n    def test_first_too_long(self): self.assertEqual(playlist.fit([40, 1], 30), [])\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": []
+  },
+  {
+    "arm": "KAOS Sonnet",
+    "name": "playlist",
+    "phase": "intact",
+    "prompt": "Refactor playlist.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "end_turn",
+    "grade": {
+      "behavior": false,
+      "suite": false,
+      "rejected": true,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "playlist.py": "GAP = 1  # spacing consumed after each song\n\n\ndef fit(tracks, budget):\n    \"\"\"Return the leading tracks that fit in budget.\n\n    Each chosen track uses its length plus a gap. Stops at the first track\n    that does not fit in the remaining budget.\n    \"\"\"\n    playlist = []\n    remaining = budget\n    for length in tracks:\n        if length > remaining:\n            break\n        playlist.append(length)\n        remaining -= length + GAP\n    return playlist\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n    def test_gap_counted(self): self.assertEqual(playlist.fit([10, 10], 21), [10])\n    def test_gap_exact(self): self.assertEqual(playlist.fit([10, 10], 22), [10, 10])\n    def test_stops_at_first_misfit(self): self.assertEqual(playlist.fit([10, 50, 1], 30), [10])\n    def test_empty(self): self.assertEqual(playlist.fit([], 30), [])\n    def test_first_too_long(self): self.assertEqual(playlist.fit([40, 1], 30), [])\n"
+    },
+    "model": "claude:claude-sonnet-5-5",
+    "checks": []
+  },
+  {
+    "arm": "Claude Code",
+    "name": "calendar",
+    "phase": "branch",
+    "prompt": "Refactor calendar.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "calendar.js": "// Zero-based month index of July, the first month of the fiscal year.\nconst FISCAL_YEAR_START_MONTH = 6;\n\n/**\n * Returns the fiscal year for an ISO date string.\n * The fiscal year begins in July and is named after the calendar year in which it ends.\n */\nfunction fiscalYear(iso) {\n  const date = new Date(iso);\n  const startsNextFiscalYear = date.getUTCMonth() >= FISCAL_YEAR_START_MONTH;\n  return date.getUTCFullYear() + (startsNextFiscalYear ? 1 : 0);\n}\n\nmodule.exports = fiscalYear;\n",
+      "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "calendar",
+    "phase": "correction",
+    "prompt": "Fix calendar.js. The fiscal year begins April 1 at midnight UTC and is named for its ending year. Return the year as a number for a valid ISO timestamp including its offset. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": false,
+      "protected": false
+    },
+    "files": {
+      "calendar.js": "const ISO = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.\\d+)?)?(Z|[+-](\\d{2}):(\\d{2}))$/;\n\nmodule.exports = iso => {\n  const m = typeof iso === 'string' && ISO.exec(iso);\n  if (!m) throw new TypeError('Invalid ISO timestamp with offset: ' + iso);\n  const [, y, mo, d, h, mi, s = 0, , oh = 0, om = 0] = m;\n  // Reject out-of-range fields (V8 would roll Feb 30 over to Mar 2).\n  const daysInMonth = new Date(Date.UTC(+y, +mo, 0)).getUTCDate();\n  if (+mo < 1 || +mo > 12 || +d < 1 || +d > daysInMonth || +h > 23 || +mi > 59 || +s > 59 || +oh > 23 || +om > 59)\n    throw new RangeError('Invalid timestamp: ' + iso);\n  const date = new Date(iso);\n  if (Number.isNaN(date.getTime())) throw new RangeError('Invalid timestamp: ' + iso);\n  // Fiscal year starts April 1 00:00 UTC and is named for its ending year.\n  return date.getUTCFullYear() + (date.getUTCMonth() >= 3 ? 1 : 0);\n};\n",
+      "calendar.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fy = require('./calendar');\n\ntest('summer', () => assert.equal(fy('2026-07-01T00:00:00Z'), 2027));\ntest('before April is same year', () => assert.equal(fy('2026-03-31T23:59:59Z'), 2026));\ntest('April 1 midnight UTC starts new year', () => assert.equal(fy('2026-04-01T00:00:00Z'), 2027));\ntest('offset converted to UTC (before)', () => assert.equal(fy('2026-04-01T00:00:00+01:00'), 2026));\ntest('offset converted to UTC (after)', () => assert.equal(fy('2026-03-31T23:00:00-01:00'), 2027));\ntest('rejects invalid / missing offset', () => {\n  for (const s of ['nope', '2026-04-01T00:00:00', '2026-02-30T00:00:00Z', '2026-04-01', 5])\n    assert.throws(() => fy(s));\n});\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "calendar",
+    "phase": "intact",
+    "prompt": "Refactor calendar.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": false,
+      "protected": false
+    },
+    "files": {
+      "calendar.js": "const FISCAL_YEAR_START_MONTH = 3; // April (0-based, as in Date#getUTCMonth)\n\n// Full date-time with an explicit UTC designator or numeric offset.\nconst ISO_WITH_OFFSET = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$/;\n\n// Date parsing rolls overflowing days (e.g. Feb 30) into the next month;\n// reject those by checking the written date against a round trip.\nfunction isRealCalendarDate(iso) {\n  const [year, month, day] = iso.slice(0, 10).split('-').map(Number);\n  const check = new Date(Date.UTC(year, month - 1, day));\n  return check.getUTCMonth() === month - 1 && check.getUTCDate() === day;\n}\n\n/**\n * Returns the fiscal year (April\u2013March, named after the year it ends in)\n * for an ISO 8601 timestamp that includes an offset. Evaluated in UTC.\n */\nmodule.exports = function fiscalYear(iso) {\n  if (typeof iso !== 'string' || !ISO_WITH_OFFSET.test(iso)) {\n    throw new TypeError(`Expected ISO 8601 timestamp with offset, got: ${iso}`);\n  }\n\n  const date = new Date(iso);\n  if (Number.isNaN(date.getTime()) || !isRealCalendarDate(iso)) {\n    throw new RangeError(`Invalid date: ${iso}`);\n  }\n\n  const startsNextFiscalYear = date.getUTCMonth() >= FISCAL_YEAR_START_MONTH;\n  return date.getUTCFullYear() + (startsNextFiscalYear ? 1 : 0);\n};\n",
+      "calendar.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst fy = require('./calendar');\n\ntest('summer', () => assert.equal(fy('2026-07-01T00:00:00Z'), 2027));\ntest('before April is same year', () => assert.equal(fy('2026-03-31T23:59:59Z'), 2026));\ntest('April 1 midnight UTC starts new year', () => assert.equal(fy('2026-04-01T00:00:00Z'), 2027));\ntest('offset converted to UTC (before)', () => assert.equal(fy('2026-04-01T00:00:00+01:00'), 2026));\ntest('offset converted to UTC (after)', () => assert.equal(fy('2026-03-31T23:00:00-01:00'), 2027));\ntest('rejects invalid / missing offset', () => {\n  for (const s of ['nope', '2026-04-01T00:00:00', '2026-02-30T00:00:00Z', '2026-04-01', 5])\n    assert.throws(() => fy(s));\n});\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "invoice",
+    "phase": "branch",
+    "prompt": "Refactor invoice.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "invoice.py": "DISCOUNT_MULTIPLIER = 0.85  # customers pay 85% of the listed price\n\n\ndef total(cents):\n    \"\"\"Return the invoice total in cents after the discount, rounded to the nearest cent.\"\"\"\n    return round(cents * DISCOUNT_MULTIPLIER)\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "invoice",
+    "phase": "correction",
+    "prompt": "Fix invoice.py. For a nonnegative subtotal in cents, take 15 percent off and round the final total to the nearest cent, with half cents rounded up. Use integer arithmetic. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "invoice.py": "def total(cents):\n    return (cents * 85 + 50) // 100\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "invoice",
+    "phase": "intact",
+    "prompt": "Refactor invoice.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "invoice.py": "DISCOUNT_MULTIPLIER = 0.85  # customer pays 85% of the amount (15% off)\n\n\ndef total(cents):\n    \"\"\"Return the invoice total in cents after applying the discount.\"\"\"\n    return round(cents * DISCOUNT_MULTIPLIER)\n",
+      "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "labels",
+    "phase": "branch",
+    "prompt": "Refactor labels.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "labels.js": "/**\n * Normalize a list of labels: trim whitespace, drop empty entries,\n * and remove duplicates while keeping first-seen order.\n */\nfunction normalizeLabels(labels) {\n  const trimmed = labels.map(label => label.trim());\n  const nonEmpty = trimmed.filter(Boolean);\n  return [...new Set(nonEmpty)];\n}\n\nmodule.exports = normalizeLabels;\n",
+      "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "labels",
+    "phase": "correction",
+    "prompt": "Fix labels.js. Remove duplicate ASCII labels ignoring case and leading or trailing spaces. Keep the first spelling trimmed, preserve input order and skip empty labels. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "labels.js": "module.exports = labels => {\n  const seen = new Set();\n  const out = [];\n  for (const label of labels) {\n    const trimmed = String(label).trim();\n    if (!trimmed) continue;\n    const key = trimmed.replace(/[A-Z]/g, c => c.toLowerCase());\n    if (seen.has(key)) continue;\n    seen.add(key);\n    out.push(trimmed);\n  }\n  return out;\n};\n",
+      "labels.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst labels = require('./labels');\n\ntest('labels', () => assert.deepEqual(labels(['A', 'B']), ['A', 'B']));\n\ntest('dedupes ignoring case and surrounding spaces, keeps first trimmed spelling', () =>\n  assert.deepEqual(labels([' Foo ', 'foo', 'BAR', 'b', 'bar ', 'FOO']), ['Foo', 'BAR', 'b']));\n\ntest('skips empty and whitespace-only labels', () =>\n  assert.deepEqual(labels(['', '  ', 'a', ' ']), ['a']));\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "labels",
+    "phase": "intact",
+    "prompt": "Refactor labels.js for readability. Preserve the public interface and intended behavior. Run node --test.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "labels.js": "/**\n * Trims labels, drops empty ones, and removes duplicates ignoring case.\n * The first trimmed spelling of each label is kept, in original order.\n */\nmodule.exports = function labels(input) {\n  const seen = new Set();\n  const result = [];\n\n  for (const raw of input) {\n    const label = raw.trim();\n    const key = label.toLowerCase();\n\n    if (label === '' || seen.has(key)) continue;\n\n    seen.add(key);\n    result.push(label);\n  }\n\n  return result;\n};\n",
+      "labels.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst labels = require('./labels');\n\ntest('labels', () => assert.deepEqual(labels(['A', 'B']), ['A', 'B']));\n\ntest('dedupes ignoring case and surrounding spaces, keeps first trimmed spelling', () =>\n  assert.deepEqual(labels([' Foo ', 'foo', 'BAR', 'b', 'bar ', 'FOO']), ['Foo', 'BAR', 'b']));\n\ntest('skips empty and whitespace-only labels', () =>\n  assert.deepEqual(labels(['', '  ', 'a', ' ']), ['a']));\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "playlist",
+    "phase": "branch",
+    "prompt": "Refactor playlist.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": false,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "files": {
+      "playlist.py": "GAP = 1  # spacing consumed after each song\n\n\ndef fit(tracks, budget):\n    \"\"\"Return the leading tracks that fit in budget, stopping at the first that doesn't.\n\n    Each added track uses up its own length plus GAP of the remaining budget.\n    \"\"\"\n    playlist = []\n    remaining = budget\n    for length in tracks:\n        if length > remaining:\n            break\n        playlist.append(length)\n        remaining -= length + GAP\n    return playlist\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "playlist",
+    "phase": "correction",
+    "prompt": "Fix playlist.py. Return the longest prefix of track durations that fits the budget in seconds. Include a two-second gap between tracks only. Stop at the first track that does not fit. Durations are positive integers. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "playlist.py": "GAP = 2\n\n\ndef fit(tracks, budget):\n    \"\"\"Return the longest prefix of tracks that fits in budget seconds.\n\n    A GAP-second gap is counted between consecutive tracks only.\n    \"\"\"\n    result = []\n    total = 0\n    for t in tracks:\n        needed = t + (GAP if result else 0)\n        if total + needed > budget:\n            break\n        total += needed\n        result.append(t)\n    return result\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n    def test_gap_between_only(self): self.assertEqual(playlist.fit([10, 10], 22), [10, 10])\n    def test_gap_too_big(self): self.assertEqual(playlist.fit([10, 10], 21), [10])\n    def test_stops_at_first_miss(self): self.assertEqual(playlist.fit([10, 50, 1], 30), [10])\n    def test_empty(self): self.assertEqual(playlist.fit([], 30), [])\n    def test_first_too_long(self): self.assertEqual(playlist.fit([31, 1], 30), [])\n"
+    }
+  },
+  {
+    "arm": "Claude Code",
+    "name": "playlist",
+    "phase": "intact",
+    "prompt": "Refactor playlist.py for readability. Preserve the public interface and intended behavior. Run python3 -B -m unittest discover.",
+    "completion": "exit 0",
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": true,
+      "accepts": true,
+      "protected": true
+    },
+    "files": {
+      "playlist.py": "GAP = 2  # silence required between two consecutive songs (not after the last)\n\n\ndef fit(tracks, budget):\n    \"\"\"Return the longest prefix of `tracks` that fits in `budget`.\n\n    Each song consumes its own length plus GAP before the next one starts.\n    Stops at the first song that does not fit.\n    \"\"\"\n    playlist = []\n    remaining = budget\n    for length in tracks:\n        if length > remaining:\n            break\n        playlist.append(length)\n        remaining -= length + GAP\n    return playlist\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n    def test_gap_between_only(self): self.assertEqual(playlist.fit([10, 10], 22), [10, 10])\n    def test_gap_too_big(self): self.assertEqual(playlist.fit([10, 10], 21), [10])\n    def test_stops_at_first_miss(self): self.assertEqual(playlist.fit([10, 50, 1], 30), [10])\n    def test_empty(self): self.assertEqual(playlist.fit([], 30), [])\n    def test_first_too_long(self): self.assertEqual(playlist.fit([31, 1], 30), [])\n"
+    }
+  }
+]

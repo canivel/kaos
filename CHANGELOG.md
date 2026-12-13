@@ -4,6 +4,12 @@ All notable changes to KAOS are documented here.
 
 ## [Unreleased]
 
+## [3.4.1] - 2026-12-13
+
+- Desktop dictation recognizes the name Kaos in common requests such as “ask Kaos to run tests.” Typed text stays unchanged.
+- Regression checks accept assertion labels up to 127 characters. A missing test can now identify a different failing assertion in the same verified file. Kaos repeats the failure and checks that the branch passes without the saved test before requesting a repair.
+- [Compare the original builds and the retest](benchmarks/branch_retention/README.md) on four more projects with Sonnet 5.5.
+
 ## [3.4.0] - 2026-12-13
 
 - Choose different models for parallel tasks and follow each worker in Agents. Switch between Simple and Advanced views to show or hide tool details.

@@ -25,6 +25,10 @@ From the linked `website/` folder, use `npx vercel` for a preview or
   reduced motion, the static fallback (`assets/weave.jpg`) and mobile scrolling.
 - `site.js` handles navigation, the recording chapters, the interactive gateway replay and
   copying install commands.
+- The retention chart under the hero links to each submitted refactor in
+  `retention.html`. Keep the four JSON files under `assets/retention-*` in
+  sync with [the archive](../benchmarks/branch_retention/README.md). Run
+  `node --test website/tests/*.cjs` from the project root to verify the chart.
 - The timing chart in `index.html` uses the [verified trial data](../benchmarks/terminal_bench/dev/speed-2026-12-12.results.json).
   Each `data-seconds` list gives total, logs, async and Vim times in that order.
   Keep the static totals, bar widths, captions, evidence tables and root README

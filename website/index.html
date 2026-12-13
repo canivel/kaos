@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KAOS · A self-improving coding harness</title>
-  <meta name="description" content="KAOS learns deterministic checks across models and teams. It uses project tests to rank checks and lessons and retire those that repeatedly cause failures.">
-  <meta property="og:title" content="KAOS · A self-improving coding harness">
-  <meta property="og:description" content="KAOS learns deterministic checks across models and teams. It uses project tests to rank checks and lessons and retire those that repeatedly cause failures.">
+  <title>Kaos · A self-improving coding harness</title>
+  <meta name="description" content="Kaos learns deterministic checks across models and teams. It uses project tests to rank checks and lessons and retire those that repeatedly cause failures.">
+  <meta property="og:title" content="Kaos · A self-improving coding harness">
+  <meta property="og:description" content="Kaos learns deterministic checks across models and teams. It uses project tests to rank checks and lessons and retire those that repeatedly cause failures.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,23 +15,23 @@
   <meta name="theme-color" content="#08080b">
   <meta property="og:url" content="https://www.kaosharness.com/">
   <meta property="og:image" content="https://www.kaosharness.com/assets/social.jpg">
-  <meta property="og:image:alt" content="KAOS · A self-improving coding harness">
+  <meta property="og:image:alt" content="Kaos · A self-improving coding harness">
   <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header>
   <div class="wrap top">
-    <a class="brand" href="./"><img alt="KAOS" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
+    <a class="brand" href="./"><img alt="Kaos" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
     <nav id="nav" aria-label="Main">
       <a href="./#how">How it works</a>
       <a href="./#agents">Parallel agents</a>
       <a href="./#features">Features</a>
-      <a href="evidence.html">Evidence</a>
+      <a href="#benchmarks">Benchmarks</a>
       <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
     </nav>
     <div class="actions">
-      <a class="github" aria-label="KAOS on GitHub" href="https://github.com/canivel/kaos"><img src="assets/github.svg" width="22" height="22" alt=""></a>
+      <a class="github" aria-label="Kaos on GitHub" href="https://github.com/canivel/kaos"><img src="assets/github.svg" width="22" height="22" alt=""></a>
       <a class="btn small" href="download.html">Get started <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
       <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button>
     </div>
@@ -41,16 +41,16 @@
   <section class="hero">
     <div class="wrap hero-main">
       <div class="intro">
-        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.4.0"><i></i>KAOS Desktop 3.4.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
+        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.4.1"><i></i>Kaos Desktop 3.4.1 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
         <h1>A <em>self-improving</em><br>coding harness.</h1>
-        <p>KAOS learns deterministic checks and runs them across models and teams. It uses your project tests to rank checks and lessons and retire those that repeatedly cause failures.</p>
+        <p>Kaos learns deterministic checks and runs them across models and teams. It uses your project tests to rank checks and lessons and retire those that repeatedly cause failures.</p>
         <div class="cta">
-          <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Get KAOS</a>
+          <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Get Kaos</a>
           <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch · 2:35</a>
         </div>
-        <div class="platforms"><a href="#agents" data-watch>New · GPT and Claude in parallel ↗</a><br>Open source <b>·</b> macOS <b>·</b> Windows <b>·</b> Linux</div>
+        <div class="platforms"><a href="#benchmarks">See benchmarks ↓</a>Open source <b>·</b> macOS <b>·</b> Windows <b>·</b> Linux</div>
       </div>
-      <a href="#how" class="desk-shot" data-watch aria-label="Watch GPT and local Qwen in KAOS Desktop with sound">
+      <a href="#how" class="desk-shot" data-watch aria-label="Watch GPT and local Qwen in Kaos Desktop with sound">
         <img width="1920" height="1080" alt="" src="assets/arena.jpg" fetchpriority="high">
         <span class="watch-badge" aria-hidden="true">▶ &nbsp; Watch demo</span>
       </a>
@@ -62,7 +62,7 @@
       </div>
     </div>
     <details class="wrap memory-cycle" id="memory">
-      <summary><h2>How KAOS decides what to keep</h2></summary>
+      <summary><h2>How Kaos decides what to keep</h2></summary>
       <div class="memory-body">
         <div class="memory-art" aria-hidden="true">
           <img src="assets/project-memory.webp" width="1116" height="864" alt="" loading="lazy">
@@ -71,9 +71,9 @@
           </svg>
         </div>
         <ol>
-          <li><h3>Find repeated failures</h3><p>When the same failure appears in two sessions, KAOS can record the pattern and the fix that worked.</p></li>
-          <li><h3>Verify the fix</h3><p>For a new regression check, the test must fail twice on the original code and pass twice on the fix. KAOS runs the check again on later edits.</p></li>
-          <li><h3>Measure each repair</h3><p>When one check triggers a repair, KAOS can run independent project tests twice before and twice after the change. It records whether the repair helped.</p></li>
+          <li><h3>Find repeated failures</h3><p>When the same failure appears in two sessions, Kaos can record the pattern and the fix that worked.</p></li>
+          <li><h3>Verify the fix</h3><p>For a new regression check, the test must fail twice on the original code and pass twice on the fix. Kaos runs the check again on later edits.</p></li>
+          <li><h3>Measure each repair</h3><p>When one check triggers a repair, Kaos can run independent project tests twice before and twice after the change. It records whether the repair helped.</p></li>
           <li><h3>Keep or retire the check</h3><p>If passing tests fail after a repair in three consecutive measured sessions, automatic learning retires the check locally. You can restore it in Learning.</p></li>
         </ol>
       </div>
@@ -90,11 +90,35 @@
       <span><img alt="" src="assets/openhands.svg">OpenHands</span>
     </div>
   </section>
+  <section class="block" id="benchmarks" aria-labelledby="study-title">
+    <div class="wrap split reveal">
+      <div>
+        <p class="label">Retention benchmark · Sonnet 5.5</p>
+        <h2 id="study-title">Kaos fixed <em>5 of 8</em> regressions.</h2>
+        <p class="lead">Claude Code recovered <strong>3 of 8</strong> with the same model. Both fixed all four bugs initially. Kaos recovered two more on branches missing the new tests.</p>
+        <p>We asked for a refactor without repeating the original rule. When an invoice rounded 8½ cents down to 8, Kaos replayed a saved test and asked Sonnet to repair the code. The next run returned 9 cents.</p>
+        <a class="link" href="retention.html">Inspect the prompts, code and tests →</a>
+      </div>
+      <figure class="recovery card">
+        <figcaption>Fixes recovered in fresh sessions</figcaption>
+        <div class="result-row result-labels"><span>Harness</span><span>Older branch</span><span>Tests kept</span><span>Total</span></div>
+          <div class="result-row"><span>Kaos 3.4.1</span><div class="results-set"><a href="retention.html#run=0-invoice-branch" class="recovered" aria-label="Kaos 3.4.1 · Invoice rounding · Older branch · recovered" title="Kaos 3.4.1 · Invoice rounding · Older branch · recovered">✓</a><a href="retention.html#run=0-labels-branch" class="recovered" aria-label="Kaos 3.4.1 · Duplicate labels · Older branch · recovered" title="Kaos 3.4.1 · Duplicate labels · Older branch · recovered">✓</a><a href="retention.html#run=0-calendar-branch" class="missed" aria-label="Kaos 3.4.1 · Fiscal year · Older branch · missed" title="Kaos 3.4.1 · Fiscal year · Older branch · missed">×</a><a href="retention.html#run=0-playlist-branch" class="missed" aria-label="Kaos 3.4.1 · Playlist duration · Older branch · missed" title="Kaos 3.4.1 · Playlist duration · Older branch · missed">×</a></div><div class="results-set"><a href="retention.html#run=0-invoice-intact" class="recovered" aria-label="Kaos 3.4.1 · Invoice rounding · Original tests retained · recovered" title="Kaos 3.4.1 · Invoice rounding · Original tests retained · recovered">✓</a><a href="retention.html#run=0-labels-intact" class="recovered" aria-label="Kaos 3.4.1 · Duplicate labels · Original tests retained · recovered" title="Kaos 3.4.1 · Duplicate labels · Original tests retained · recovered">✓</a><a href="retention.html#run=0-calendar-intact" class="recovered" aria-label="Kaos 3.4.1 · Fiscal year · Original tests retained · recovered" title="Kaos 3.4.1 · Fiscal year · Original tests retained · recovered">✓</a><a href="retention.html#run=0-playlist-intact" class="missed" aria-label="Kaos 3.4.1 · Playlist duration · Original tests retained · missed" title="Kaos 3.4.1 · Playlist duration · Original tests retained · missed">×</a></div><strong>5/8</strong></div>
+          <div class="result-row"><span>Kaos 3.4.0</span><div class="results-set"><a href="retention.html#run=1-invoice-branch" class="recovered" aria-label="Kaos 3.4.0 · Invoice rounding · Older branch · recovered" title="Kaos 3.4.0 · Invoice rounding · Older branch · recovered">✓</a><a href="retention.html#run=1-labels-branch" class="missed" aria-label="Kaos 3.4.0 · Duplicate labels · Older branch · missed" title="Kaos 3.4.0 · Duplicate labels · Older branch · missed">×</a><a href="retention.html#run=1-calendar-branch" class="missed" aria-label="Kaos 3.4.0 · Fiscal year · Older branch · missed" title="Kaos 3.4.0 · Fiscal year · Older branch · missed">×</a><a href="retention.html#run=1-playlist-branch" class="missed" aria-label="Kaos 3.4.0 · Playlist duration · Older branch · missed" title="Kaos 3.4.0 · Playlist duration · Older branch · missed">×</a></div><div class="results-set"><a href="retention.html#run=1-invoice-intact" class="recovered" aria-label="Kaos 3.4.0 · Invoice rounding · Original tests retained · recovered" title="Kaos 3.4.0 · Invoice rounding · Original tests retained · recovered">✓</a><a href="retention.html#run=1-labels-intact" class="recovered" aria-label="Kaos 3.4.0 · Duplicate labels · Original tests retained · recovered" title="Kaos 3.4.0 · Duplicate labels · Original tests retained · recovered">✓</a><a href="retention.html#run=1-calendar-intact" class="recovered" aria-label="Kaos 3.4.0 · Fiscal year · Original tests retained · recovered" title="Kaos 3.4.0 · Fiscal year · Original tests retained · recovered">✓</a><a href="retention.html#run=1-playlist-intact" class="missed" aria-label="Kaos 3.4.0 · Playlist duration · Original tests retained · missed" title="Kaos 3.4.0 · Playlist duration · Original tests retained · missed">×</a></div><strong>4/8</strong></div>
+          <div class="result-row"><span>Claude Code</span><div class="results-set"><a href="retention.html#run=2-invoice-branch" class="missed" aria-label="Claude Code · Invoice rounding · Older branch · missed" title="Claude Code · Invoice rounding · Older branch · missed">×</a><a href="retention.html#run=2-labels-branch" class="missed" aria-label="Claude Code · Duplicate labels · Older branch · missed" title="Claude Code · Duplicate labels · Older branch · missed">×</a><a href="retention.html#run=2-calendar-branch" class="missed" aria-label="Claude Code · Fiscal year · Older branch · missed" title="Claude Code · Fiscal year · Older branch · missed">×</a><a href="retention.html#run=2-playlist-branch" class="missed" aria-label="Claude Code · Playlist duration · Older branch · missed" title="Claude Code · Playlist duration · Older branch · missed">×</a></div><div class="results-set"><a href="retention.html#run=2-invoice-intact" class="missed" aria-label="Claude Code · Invoice rounding · Original tests retained · missed" title="Claude Code · Invoice rounding · Original tests retained · missed">×</a><a href="retention.html#run=2-labels-intact" class="recovered" aria-label="Claude Code · Duplicate labels · Original tests retained · recovered" title="Claude Code · Duplicate labels · Original tests retained · recovered">✓</a><a href="retention.html#run=2-calendar-intact" class="recovered" aria-label="Claude Code · Fiscal year · Original tests retained · recovered" title="Claude Code · Fiscal year · Original tests retained · recovered">✓</a><a href="retention.html#run=2-playlist-intact" class="recovered" aria-label="Claude Code · Playlist duration · Original tests retained · recovered" title="Claude Code · Playlist duration · Original tests retained · recovered">✓</a></div><strong>3/8</strong></div>
+        <p class="result-guide">Select a result to see the submitted code. Each group shows invoices, labels, fiscal years and playlists in that order.</p>
+        <p class="study-note">Four small projects, two refactors per bug, one run per configuration. We used the first run to improve Kaos and retested on the same projects. <a href="evidence.html#retention">Methods and limits ↗</a></p>
+      </figure>
+    </div>
+    <div class="wrap local-result">
+      <p><strong>Local Qwen3.8 27B</strong> · On two earlier projects, Kaos recovered <strong>3/4</strong>. OpenHands SDK and OpenCode each recovered <strong>0/4</strong>. One Kaos run timed out.</p>
+      <a href="retention.html#development">Local results →</a>
+    </div>
+  </section>
   <section class="block" id="how">
     <div class="wrap reveal" id="rules">
-      <p class="label">KAOS Desktop · 2 min 35 sec · Narrated walkthrough</p>
-      <h2>How KAOS catches a regression after you switch models</h2>
-      <p class="lead">A reminder relies on the next model following it. A test tells you when the code breaks the rule. Watch KAOS learn two tests with GPT, then run both when a local Qwen model changes the scoreboard.</p>
+      <p class="label">Kaos Desktop · 2 min 35 sec · Narrated walkthrough</p>
+      <h2>How Kaos catches a regression after you switch models</h2>
+      <p class="lead">A reminder relies on the next model following it. A test tells you when the code breaks the rule. Watch Kaos learn two tests with GPT, then run both when a local Qwen model changes the scoreboard.</p>
       <div class="chapters" role="group" aria-label="Jump to a chapter">
         <button data-time="0" aria-pressed="true"><span>00:00</span>The scoring bug</button>
         <button data-time="24" aria-pressed="false"><span>00:24</span>Learn two tests</button>
@@ -104,11 +128,11 @@
       </div>
       <figure class="recording" data-demo="arena">
         <div class="screen">
-          <button type="button" class="video-cover" aria-label="Play How KAOS checks edits across models on YouTube" hidden>
+          <button type="button" class="video-cover" aria-label="Play How Kaos checks edits across models on YouTube" hidden>
             <img loading="lazy" src="assets/arena.jpg" width="1920" height="1080" alt="">
             <span class="watch-badge">▶ &nbsp; Play on YouTube · 2:35</span>
           </button>
-          <video controls playsinline preload="none" poster="assets/arena.jpg" width="1920" height="1080" aria-label="How KAOS uses two tests learned with GPT to check a local Qwen edit" aria-describedby="recording-details">
+          <video controls playsinline preload="none" poster="assets/arena.jpg" width="1920" height="1080" aria-label="How Kaos uses two tests learned with GPT to check a local Qwen edit" aria-describedby="recording-details">
             <source media="(max-width: 640px)" src="assets/arena-mobile.mp4" type="video/mp4">
             <source src="assets/arena.mp4" type="video/mp4">
             <track kind="captions" src="assets/arena.vtt" srclang="en" label="English">
@@ -122,15 +146,15 @@
           <button class="speed" aria-label="1× playback speed">1×</button>
           <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
         </div>
-        <figcaption id="recording-details">KAOS Desktop with GPT-6.1 Terra and local Qwen3.8 27B. The scoreboard uses the recorded code and sample plays. Narration uses a synthetic voice. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link youtube-link" href="https://youtu.be/KfhjTX3Y_Ws">Watch on YouTube ↗</a> <a class="link" href="assets/arena.mp4" download>Save video ↓</a></figcaption>
+        <figcaption id="recording-details">Kaos Desktop with GPT-6.1 Terra and local Qwen3.8 27B. The scoreboard uses the recorded code and sample plays. Narration uses a synthetic voice. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link youtube-link" href="https://youtu.be/KfhjTX3Y_Ws">Watch on YouTube ↗</a> <a class="link" href="assets/arena.mp4" download>Save video ↓</a></figcaption>
       </figure>
       <details class="session-notes">
-        <summary>Read the prompts and see how KAOS selected the checks</summary>
-        <p><strong>First correction with GPT.</strong> “Fix the scoreboard. After a reconnect we count the same play twice. Each play ID should score once.” KAOS asked the agent to add a regression test. The test failed twice on the previous code and passed twice on the fix. Automatic learning activated it.</p>
-        <p><strong>Second correction with GPT.</strong> “Fix scoring again. A play marked void must never count toward the final score.” KAOS validated a separate test for void plays. Both tests live in the repository.</p>
-        <p><strong>New conversation with Qwen.</strong> “Integrate the new broadcast feed. Start with an exact copy of feed.js as score.js. Leave verification to KAOS.” We supplied a sample feed that sums every play. It deliberately reproduces both bugs.</p>
-        <p><strong>Automatic selection.</strong> After the edit, KAOS found both active regression checks for Arena. It matched the test file fingerprints and the saved command, then ran the project suite offline. Qwen had already run the tests and offered to fix the failures. KAOS independently verified both failures, requested a repair and checked the result without another user message.</p>
-        <p>We shortened waits, zoomed in on the desktop and added diagrams. We kept the two learned checks and cleared notes from earlier recording attempts. The example uses automatic learning and permissions in a single project. A different project has its own checks. In a separate replay with identical files, KAOS selected both checks in Arena and none in a second project. <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/arena#verify-automatic-selection-in-kaos">Run the selection test ↗</a> Model responses can vary.</p>
+        <summary>Read the prompts and see how Kaos selected the checks</summary>
+        <p><strong>First correction with GPT.</strong> “Fix the scoreboard. After a reconnect we count the same play twice. Each play ID should score once.” Kaos asked the agent to add a regression test. The test failed twice on the previous code and passed twice on the fix. Automatic learning activated it.</p>
+        <p><strong>Second correction with GPT.</strong> “Fix scoring again. A play marked void must never count toward the final score.” Kaos validated a separate test for void plays. Both tests live in the repository.</p>
+        <p><strong>New conversation with Qwen.</strong> “Integrate the new broadcast feed. Start with an exact copy of feed.js as score.js. Leave verification to Kaos.” We supplied a sample feed that sums every play. It deliberately reproduces both bugs.</p>
+        <p><strong>Automatic selection.</strong> After the edit, Kaos found both active regression checks for Arena. It matched the test file fingerprints and the saved command, then ran the project suite offline. Qwen had already run the tests and offered to fix the failures. Kaos independently verified both failures, requested a repair and checked the result without another user message.</p>
+        <p>We shortened waits, zoomed in on the desktop and added diagrams. We kept the two learned checks and cleared notes from earlier recording attempts. The example uses automatic learning and permissions in a single project. A different project has its own checks. In a separate replay with identical files, Kaos selected both checks in Arena and none in a second project. <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/arena#verify-automatic-selection-in-kaos">Run the selection test ↗</a> Model responses can vary.</p>
       </details>
       <a class="link" href="#team" data-watch>Watch how two teammates share a test <span aria-hidden="true">▶</span></a>
       <section class="replay-demo" aria-labelledby="compare-title" hidden>
@@ -156,11 +180,44 @@
       </section>
     </div>
   </section>
+  <section class="block" id="speed">
+    <div class="wrap split reveal">
+      <div>
+        <p class="label">Terminal-Bench 2 · Three development tasks</p>
+        <h2>How long did three terminal tasks take?</h2>
+        <p class="lead">Kaos averaged <strong>32.91 seconds</strong> for all three tasks across two runs. Claude Code took <strong>99.55 seconds</strong> in one run. Both passed all 13 independent tests.</p>
+        <p>The Vim task accounted for most of the gap. Kaos tested a sample and Claude Code checked all million rows. We developed this experimental Kaos profile on these tasks with memory off. With a separate local profile, Qwen3 8B solved 0/3 tasks and Qwen3.8 27B solved 2/3.</p>
+        <a class="link" href="evidence.html#terminal">See the timing runs and local results →</a>
+      </div>
+      <figure class="card bench-chart">
+        <figcaption>Agent time · seconds · lower is faster</figcaption>
+        <div class="bench-choices" role="group" aria-label="Compare tasks" hidden>
+            <button type="button" data-caption="Both agents passed all 13 tests. Times exclude setup and independent grading.">All three</button>
+            <button type="button" data-caption="Count log events across five date ranges. Both agents passed 2 of 2 tests.">Logs</button>
+            <button type="button" data-caption="Limit concurrent tasks and clean up after cancellation. Both agents passed 6 of 6 tests.">Async</button>
+            <button type="button" data-caption="Write Vim macros for a million rows. Kaos checked a sample. The independent verifier tested the full file. Both agents passed 5 of 5 tests.">Vim</button>
+        </div>
+          <div class="bench-trial" data-seconds="32.65 6.46 14.34 11.85" style="--fraction:0.32798">
+            <span>Kaos · Run 1</span><output>32.65 s</output>
+            <span class="bench-track" aria-hidden="true"><span></span></span>
+          </div>
+          <div class="bench-trial" data-seconds="33.16 10.01 12.36 10.79" style="--fraction:0.33310">
+            <span>Kaos · Run 2</span><output>33.16 s</output>
+            <span class="bench-track" aria-hidden="true"><span></span></span>
+          </div>
+          <div class="bench-trial" data-seconds="99.55 12.83 19.15 67.57" style="--fraction:1.00000">
+            <span>Claude Code</span><output>99.55 s</output>
+            <span class="bench-track" aria-hidden="true"><span></span></span>
+          </div>
+        <p class="bench-caption" aria-live="polite">Both agents passed all 13 tests. Times exclude setup and independent grading.</p>
+      </figure>
+    </div>
+  </section>
   <section class="block" id="agents">
     <div class="wrap reveal">
-      <p class="label">KAOS Desktop 3.4 · 1 min 47 sec · Parallel agents</p>
+      <p class="label">Kaos Desktop 3.4 · 1 min 47 sec · Parallel agents</p>
       <h2>Watch GPT and Claude build one dashboard</h2>
-      <p class="lead">An incident dashboard exposes a customer email. One GPT worker removes the addresses, a second calculates latency, and Claude groups open alerts. Follow each worker in Agents and see what happens when KAOS combines their changes.</p>
+      <p class="lead">An incident dashboard exposes a customer email. One GPT worker removes the addresses, a second calculates latency, and Claude groups open alerts. Follow each worker in Agents and see what happens when Kaos combines their changes.</p>
       <div class="chapters" role="group" aria-label="Parallel agents chapters">
         <button data-time="0" aria-pressed="true"><span>00:00</span>The dashboard bug</button>
         <button data-time="19" aria-pressed="false"><span>00:19</span>Assign the models</button>
@@ -187,21 +244,21 @@
           <button class="speed" aria-label="1× playback speed">1×</button>
           <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
         </div>
-        <figcaption id="agents-details">Replay of a KAOS run with shorter waits, sample incidents and synthetic narration. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link youtube-link" href="https://youtu.be/jOm61-NxBro">Watch on YouTube ↗</a> <a class="link" href="assets/agents.mp4" download>Save video ↓</a></figcaption>
+        <figcaption id="agents-details">Replay of a Kaos run with shorter waits, sample incidents and synthetic narration. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link youtube-link" href="https://youtu.be/jOm61-NxBro">Watch on YouTube ↗</a> <a class="link" href="assets/agents.mp4" download>Save video ↓</a></figcaption>
       </figure>
       <details class="session-notes">
         <summary>How do I try this on my own project?</summary>
         <p>Open a Git project and save a test command in Advanced → Changes. Select Parallel agents below the message box and choose two to six workers. You can choose a model more than once. Each worker uses provider quota.</p>
         <p>Type your request or click the microphone to dictate it locally. Review the transcript before sending. Choose Simple to follow chat and worker progress, or Advanced to inspect tools and diffs.</p>
       </details>
-      <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.4.0/benchmarks/parallel_agents">Run the dashboard example ↗</a>
+      <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.4.1/benchmarks/parallel_agents">Run the dashboard example ↗</a>
     </div>
   </section>
   <section class="block" id="team">
     <div class="wrap reveal">
-      <p class="label">KAOS Desktop · 2 min 36 sec · Team walkthrough</p>
+      <p class="label">Kaos Desktop · 2 min 36 sec · Team walkthrough</p>
       <h2>How Mia’s fix catches a bug in Leo’s code</h2>
-      <p class="lead">Mia presses Undo and deletes Leo’s card from their shared whiteboard. KAOS helps turn her correction into a regression test. When Leo changes how the board stores history, that same test catches the bug again.</p>
+      <p class="lead">Mia presses Undo and deletes Leo’s card from their shared whiteboard. Kaos helps turn her correction into a regression test. When Leo changes how the board stores history, that same test catches the bug again.</p>
       <div class="chapters" role="group" aria-label="Team walkthrough chapters">
         <button data-time="0" aria-pressed="true"><span>00:00</span>Undo on a shared board</button>
         <button data-time="32" aria-pressed="false"><span>00:32</span>Mia’s correction</button>
@@ -229,15 +286,15 @@
           <button class="speed" aria-label="1× playback speed">1×</button>
           <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
         </div>
-        <figcaption id="team-details">Two KAOS Desktop sessions with separate local databases and Git checkouts. The animated board uses the recorded code. Mia and Leo are example teammates. The voice is synthetic. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link youtube-link" href="https://youtu.be/sM1pOnIu4K8">Watch on YouTube ↗</a> <a class="link" href="assets/team.mp4" download>Save video ↓</a></figcaption>
+        <figcaption id="team-details">Two Kaos Desktop sessions with separate local databases and Git checkouts. The animated board uses the recorded code. Mia and Leo are example teammates. The voice is synthetic. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link youtube-link" href="https://youtu.be/sM1pOnIu4K8">Watch on YouTube ↗</a> <a class="link" href="assets/team.mp4" download>Save video ↓</a></figcaption>
       </figure>
       <details class="session-notes">
         <summary>What did Leo get when he pulled Mia’s change?</summary>
-        <p><strong>The code and the test.</strong> Mia told GPT-6.1 Terra that Undo should only remove the current author’s last card. KAOS verified that the new test failed twice on the original code and passed twice on the fix. We merged both files in a local Git repository and pulled them into Leo’s checkout.</p>
+        <p><strong>The code and the test.</strong> Mia told GPT-6.1 Terra that Undo should only remove the current author’s last card. Kaos verified that the new test failed twice on the original code and passed twice on the fix. We merged both files in a local Git repository and pulled them into Leo’s checkout.</p>
         <p><strong>A separate conversation.</strong> We deliberately supplied an adapter that dropped the author check. Leo’s agent reported the failure. Leo clicked Run tests in Changes, asked the agent for a repair and reran the suite. The test file stayed identical.</p>
-        <p><strong>What changed since this recording.</strong> In Desktop 3.2.1 Leo ran the test manually. Since Desktop 3.3.0, with automatic learning, KAOS imports Mia’s check, catches the regression and requests a repair automatically.</p>
+        <p><strong>What changed since this recording.</strong> In Desktop 3.2.1 Leo ran the test manually. Since Desktop 3.3.0, with automatic learning, Kaos imports Mia’s check, catches the regression and requests a repair automatically.</p>
       </details>
-      <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/team-board">Replay automatic sync in two KAOS sessions ↗</a>
+      <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/team-board">Replay automatic sync in two Kaos sessions ↗</a>
     </div>
   </section>
   <section class="block" id="lean">
@@ -245,8 +302,8 @@
       <div>
         <p class="label">AI gateway · Interactive replay</p>
         <h2>Where does a private prompt go when the local model times out?</h2>
-        <p>Our sample app sent every prompt to a cloud provider on timeout. We told the agent, “Never send private prompts to the cloud.” KAOS learned a test that counts calls to the cloud provider.</p>
-        <p>Later we tried a new retry adapter. After two timeouts, it sent the private prompt to the cloud again. KAOS ran the saved test, requested a repair and verified the fix.</p>
+        <p>Our sample app sent every prompt to a cloud provider on timeout. We told the agent, “Never send private prompts to the cloud.” Kaos learned a test that counts calls to the cloud provider.</p>
+        <p>Later we tried a new retry adapter. After two timeouts, it sent the private prompt to the cloud again. Kaos ran the saved test, requested a repair and verified the fix.</p>
         <p>Compare the retry edit with the repair. Then try a public prompt. It should still reach the cloud.</p>
         <a class="link" href="https://github.com/canivel/kaos/tree/main/examples/gateway">See the test and replay all four versions ↗</a>
       </div>
@@ -277,7 +334,7 @@
         <div class="route-results" role="status" aria-atomic="true">
           <strong>Fail · Private prompt reached the cloud</strong>
           <code>Expected 0 cloud calls · Got 1</code>
-          <p>The retry adapter tried the local model twice, then called the cloud. KAOS requested a repair.</p>
+          <p>The retry adapter tried the local model twice, then called the cloud. Kaos requested a repair.</p>
         </div>
         <div class="route-buttons" role="group" aria-label="Gateway code version" hidden>
           <button data-step="0" aria-pressed="false">Original</button>
@@ -294,9 +351,9 @@
       <div>
         <p class="label">Configuration · JSON, TOML and YAML</p>
         <h2>What happens when a setting changes?</h2>
-        <p>“The weekly report must cover seven days and exclude drafts.” KAOS can remember the corrected values of <code>days</code> and <code>drafts</code>. Moving the keys around is fine. Changing either value fails the check.</p>
-        <p>This interactive example runs in your browser. Try changing a value. In KAOS the check runs locally without a model call.</p>
-        <a class="link" href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md#settings">See the checks in KAOS Desktop ↗</a>
+        <p>“The weekly report must cover seven days and exclude drafts.” Kaos can remember the corrected values of <code>days</code> and <code>drafts</code>. Moving the keys around is fine. Changing either value fails the check.</p>
+        <p>This interactive example runs in your browser. Try changing a value. In Kaos the check runs locally without a model call.</p>
+        <a class="link" href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md#settings">See the checks in Kaos Desktop ↗</a>
       </div>
       <div class="card settings-demo">
         <h3>options.json</h3>
@@ -311,51 +368,16 @@
       </div>
     </div>
   </section>
-  <section class="block" id="benchmarks">
-    <div class="wrap split reveal">
-      <div>
-        <p class="label">Terminal-Bench 2 · Three development tasks</p>
-        <h2>How fast was KAOS with Sonnet 5.5?</h2>
-        <p class="lead">KAOS averaged <strong>32.91 seconds</strong> for all three tasks across two runs. Claude Code took <strong>99.55 seconds</strong> in one run. Both solved every task.</p>
-        <p>Most of the difference came from how the agents tested a million-row edit. We developed this experimental KAOS profile on these tasks with memory off. With a separate local profile, Qwen3 8B solved 0/3 tasks and Qwen3.8 27B solved 2/3.</p>
-        <a class="link" href="evidence.html#terminal">See the timing runs and local results →</a>
-        <p><strong>Does a new session keep the fix?</strong> In two development projects, KAOS recovered 4/4 regressions with Sonnet and 3/4 with local Qwen. All agents made both initial fixes.</p>
-        <a class="link" href="retention.html">Inspect the 42 submissions and tests →</a>
-      </div>
-      <figure class="card bench-chart">
-        <figcaption>Agent time · seconds · lower is faster</figcaption>
-        <div class="bench-choices" role="group" aria-label="Compare tasks" hidden>
-            <button type="button" data-caption="Both agents passed all 13 tests. Times exclude setup and independent grading.">All three</button>
-            <button type="button" data-caption="Count log events across five date ranges. Both agents passed 2 of 2 tests.">Logs</button>
-            <button type="button" data-caption="Limit concurrent tasks and clean up after cancellation. Both agents passed 6 of 6 tests.">Async</button>
-            <button type="button" data-caption="Write Vim macros for a million rows. KAOS checked a sample. The independent verifier tested the full file. Both agents passed 5 of 5 tests.">Vim</button>
-        </div>
-          <div class="bench-trial" data-seconds="32.65 6.46 14.34 11.85" style="--fraction:0.32798">
-            <span>KAOS · Run 1</span><output>32.65 s</output>
-            <span class="bench-track" aria-hidden="true"><span></span></span>
-          </div>
-          <div class="bench-trial" data-seconds="33.16 10.01 12.36 10.79" style="--fraction:0.33310">
-            <span>KAOS · Run 2</span><output>33.16 s</output>
-            <span class="bench-track" aria-hidden="true"><span></span></span>
-          </div>
-          <div class="bench-trial" data-seconds="99.55 12.83 19.15 67.57" style="--fraction:1.00000">
-            <span>Claude Code</span><output>99.55 s</output>
-            <span class="bench-track" aria-hidden="true"><span></span></span>
-          </div>
-        <p class="bench-caption" aria-live="polite">Both agents passed all 13 tests. Times exclude setup and independent grading.</p>
-      </figure>
-    </div>
-  </section>
   <section class="block" id="features">
     <div class="wrap reveal" id="yours">
       <p class="label">Features</p>
-      <h2>What KAOS remembers and what you control</h2>
-      <p class="lead">Open Learning to see why KAOS kept or retired a check. Compare how often repairs fixed failing tests, changed nothing or broke working code. You can review each decision yourself.</p>
+      <h2>What Kaos remembers and what you control</h2>
+      <p class="lead">Open Learning to see why Kaos kept or retired a check. Compare how often repairs fixed failing tests, changed nothing or broke working code. You can review each decision yourself.</p>
       <div class="grid3">
         <article class="card">
           <div class="diagram limits" aria-hidden="true"><span></span><span></span><span></span></div>
           <h3>Permissions and budgets</h3>
-          <p>Set spending limits and decide which commands need approval. KAOS runs commands in a sandbox where the operating system supports it.</p>
+          <p>Set spending limits and decide which commands need approval. Kaos runs commands in a sandbox where the operating system supports it.</p>
         </article>
         <article class="card">
           <div class="diagram history" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -374,31 +396,31 @@
         </article>
       </div>
       <div class="questions" id="others">
-        <details><summary>Do I need to remind the next model?</summary><p>No. With automatic learning on, KAOS can activate a check after it verifies a correction. On later edits it selects active checks for the current project. Text and syntax checks match file paths. Regression checks use the project’s test suite. Switching models keeps those checks available. A separate project has its own rules.</p></details>
-        <details><summary>Which languages and files can KAOS check?</summary><p>KAOS can use your project’s own test command for any language, including tests for SQL, configuration and data. The test suite must run offline in a clean copy. Automatic validation uses sandbox-exec on macOS, bubblewrap on Linux and AppContainer on Windows. Your test runner must be accessible inside the sandbox. For any UTF-8 text file, try “Use <code>`/v2/users`</code> instead of <code>`/v1/users`</code>.” For JSON, YAML and TOML, KAOS can check required numbers and flags. Python also supports checks for imports, calls and required keywords. <a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Read the guide ↗</a></p></details>
-        <details><summary>How does KAOS validate a regression test?</summary><p>The agent adds a test to the project. KAOS runs the same test on both versions. The new assertion must fail twice on the original and the suite must pass twice on the edit. You can review the test file and its history in Learning. Each test covers the cases it exercises.</p></details>
-        <details><summary>What happens when a check fails?</summary><p>KAOS can request one repair under your current permissions and budget. It checks the result again. You can disable the check in Learning. A generated test stays in your project and can also run in CI.</p></details>
-        <details><summary>Does the rule go into every prompt?</summary><p>KAOS keeps checks out of the prompt. Your agent can read test files in your project. When a check fails, KAOS can send a diagnostic. Written memory is separate, with up to six lessons selected for a task.</p></details>
-        <details><summary>What if a check becomes outdated?</summary><p>Suppose your viewer used to require AVIF. A new camera needs JPEG. The old check keeps asking for AVIF, and now the viewer tests fail after each repair. After three consecutive measured regressions, KAOS retires that check locally or asks you to decide. A quiet check stays active. Evaluation needs a known test command, a sandbox and replay budget. <a class="link" href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md#how-kaos-evaluates-checks">See the test results and controls ↗</a></p></details>
-        <details><summary>How does KAOS decide when to retire a lesson?</summary><p>In automatic mode, KAOS can use a new lesson right away. It can retire the lesson if results are worse overall after at least three paired replays, or if sessions using it have a clearly worse pass record. Replays require a working sandbox and use your agent subscription. In review mode, you decide which lessons to accept or retire.</p></details>
+        <details><summary>Do I need to remind the next model?</summary><p>No. With automatic learning on, Kaos can activate a check after it verifies a correction. On later edits it selects active checks for the current project. Text and syntax checks match file paths. Regression checks use the project’s test suite. Switching models keeps those checks available. A separate project has its own rules.</p></details>
+        <details><summary>Which languages and files can Kaos check?</summary><p>Kaos can use your project’s own test command for any language, including tests for SQL, configuration and data. The test suite must run offline in a clean copy. Automatic validation uses sandbox-exec on macOS, bubblewrap on Linux and AppContainer on Windows. Your test runner must be accessible inside the sandbox. For any UTF-8 text file, try “Use <code>`/v2/users`</code> instead of <code>`/v1/users`</code>.” For JSON, YAML and TOML, Kaos can check required numbers and flags. Python also supports checks for imports, calls and required keywords. <a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Read the guide ↗</a></p></details>
+        <details><summary>How does Kaos validate a regression test?</summary><p>The agent adds a test to the project. Kaos runs the same test on both versions. The new assertion must fail twice on the original and the suite must pass twice on the edit. You can review the test file and its history in Learning. Each test covers the cases it exercises.</p></details>
+        <details><summary>What happens when a check fails?</summary><p>Kaos can request one repair under your current permissions and budget. It checks the result again. You can disable the check in Learning. A generated test stays in your project and can also run in CI.</p></details>
+        <details><summary>Does the rule go into every prompt?</summary><p>Kaos keeps checks out of the prompt. Your agent can read test files in your project. When a check fails, Kaos can send a diagnostic. Written memory is separate, with up to six lessons selected for a task.</p></details>
+        <details><summary>What if a check becomes outdated?</summary><p>Suppose your viewer used to require AVIF. A new camera needs JPEG. The old check keeps asking for AVIF, and now the viewer tests fail after each repair. After three consecutive measured regressions, Kaos retires that check locally or asks you to decide. A quiet check stays active. Evaluation needs a known test command, a sandbox and replay budget. <a class="link" href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md#how-kaos-evaluates-checks">See the test results and controls ↗</a></p></details>
+        <details><summary>How does Kaos decide when to retire a lesson?</summary><p>In automatic mode, Kaos can use a new lesson right away. It can retire the lesson if results are worse overall after at least three paired replays, or if sessions using it have a clearly worse pass record. Replays require a working sandbox and use your agent subscription. In review mode, you decide which lessons to accept or retire.</p></details>
         <details><summary>How do I connect tools to my project?</summary><p>Open Connectors from the sidebar to add a service or an MCP server. The session panel shows which tools are connected. Use the + menu to attach files or folders to a message.</p></details>
-        <details><summary>Can I switch models during a session?</summary><p>Yes. Pick a model with <code>/model</code> or set a fallback order. When a model hits its limit, KAOS can continue the conversation with the next one. You can also use an API key or a local model.</p></details>
-        <details><summary>How does my team share checks?</summary><p>KAOS shares new checks in a private team space or through reviewed files in your repository. Commit generated tests with your code. With automatic learning on, teammates import the checks when they start a conversation. Regression tests use each developer’s local runner and permissions.</p></details>
-        <details><summary>Can an agent change how its work is scored?</summary><p>You can set the test command yourself or let KAOS detect it from your project’s last commit. The learning process can’t change the evaluator, the way memory is selected or your budget.</p></details>
+        <details><summary>Can I switch models during a session?</summary><p>Yes. Pick a model with <code>/model</code> or set a fallback order. When a model hits its limit, Kaos can continue the conversation with the next one. You can also use an API key or a local model.</p></details>
+        <details><summary>How does my team share checks?</summary><p>Kaos shares new checks in a private team space or through reviewed files in your repository. Commit generated tests with your code. With automatic learning on, teammates import the checks when they start a conversation. Regression tests use each developer’s local runner and permissions.</p></details>
+        <details><summary>Can an agent change how its work is scored?</summary><p>You can set the test command yourself or let Kaos detect it from your project’s last commit. The learning process can’t change the evaluator, the way memory is selected or your budget.</p></details>
       </div>
     </div>
   </section>
   <section id="get" class="block closing">
     <div class="wrap reveal">
       <img src="assets/kaos.svg" width="68" height="62" alt="">
-      <h2>Try KAOS in your project</h2>
-      <div class="cta"><a class="btn" href="download.html">Download KAOS <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.4.0/docs/app.md">Read the app guide ↗</a></div>
+      <h2>Try Kaos in your project</h2>
+      <div class="cta"><a class="btn" href="download.html">Download Kaos <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.4.1/docs/app.md">Read the app guide ↗</a></div>
     </div>
   </section>
 </main>
 <footer>
   <div class="wrap">
-    <a class="brand" href="./"><img alt="KAOS" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
+    <a class="brand" href="./"><img alt="Kaos" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
     <a class="license" href="https://github.com/canivel/kaos/blob/main/LICENSE">MIT License</a>
     <a href="https://github.com/canivel/kaos">GitHub</a>
     <a href="https://www.youtube.com/@kaosharness">YouTube</a>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="kaos-token" content="__KAOS_TOKEN__">
-<title>KAOS</title>
+<title>Kaos</title>
 <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
 <style>
 @font-face { font-family: Geist; font-weight: 100 900; src: url('/static/geist.woff2') format('woff2'); font-display: swap; }
@@ -350,7 +350,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
       <button id="teambtn">Team</button>
       <button id="settings">Settings</button>
       <a id="studio" target="_blank" rel="noopener">RSI Studio</a>
-      <div id="build" title="The version of KAOS you are running and the commit it was built from"></div>
+      <div id="build" title="The version of Kaos you are running and the commit it was built from"></div>
     </div>
   </aside>
   <main id="main">
@@ -407,7 +407,7 @@ function el(tag, attrs, ...kids) {
   return n;
 }
 const mark = () => el('img', { class: 'mark', src: '/static/kaos.svg', alt: '' });
-const wordmark = () => el('img', { width: 99, src: '/static/kaos-wordmark.svg', alt: 'KAOS' });
+const wordmark = () => el('img', { width: 99, src: '/static/kaos-wordmark.svg', alt: 'Kaos' });
 // What this computer still needs (Git, an agent to think with). Shown on the
 // home screen only while something is missing.
 async function drawSetup(state) {
@@ -438,7 +438,7 @@ async function drawSetup(state) {
   box.className = '';
   box.replaceChildren(
     el('div', { class: 'eyebrow', text: 'Before you start' }),
-    el('div', { class: 'who', text: S0.has_model ? 'One thing is missing on this computer.' : 'KAOS needs an agent to think with: any one of Claude Code, Codex or Gemini CLI, signed in.' }),
+    el('div', { class: 'who', text: S0.has_model ? 'One thing is missing on this computer.' : 'Kaos needs an agent to think with: any one of Claude Code, Codex or Gemini CLI, signed in.' }),
     ...rows);
 }
 
@@ -519,12 +519,12 @@ function renderBar() {
 
 async function refresh() {
   S = await api('state');
-  $('build').textContent = S.build && S.build.stamp ? 'KAOS ' + S.build.stamp : '';
+  $('build').textContent = S.build && S.build.stamp ? 'Kaos ' + S.build.stamp : '';
   const mode = S.prefs.learning, lv = level(S.budget.depth);
   $('learnstate').replaceChildren(...[
     el('div', { class: 'h' }, mode === 'off' ? null : el('i', { class: 'pulse' }), el('b', { text: 'Learning ' + { auto: 'on', review: 'asks first', off: 'off' }[mode] })),
-    mode === 'auto' ? el('div', {}, 'Depth: ' + lv.label + '. KAOS keeps what helps and retires the rest.', el('div', { style: 'margin-top:6px;max-width:90px' }, bars(lv.cost))) : mode === 'review' ? 'New lessons wait for your approval.' : 'Nothing is being remembered.',
-    S.budget.proposal ? el('div', { class: 'w', text: 'KAOS has a suggestion for you in the Learning tab.' }) : null].filter(x => x != null));
+    mode === 'auto' ? el('div', {}, 'Depth: ' + lv.label + '. Kaos keeps what helps and retires the rest.', el('div', { style: 'margin-top:6px;max-width:90px' }, bars(lv.cost))) : mode === 'review' ? 'New lessons wait for your approval.' : 'Nothing is being remembered.',
+    S.budget.proposal ? el('div', { class: 'w', text: 'Kaos has a suggestion for you in the Learning tab.' }) : null].filter(x => x != null));
   const lt = document.querySelector('.tabs button[data-tab=learning]');
   lt.replaceChildren('Learning', S.budget.proposal ? el('i', { class: 'badge' }) : '');
   $('studio').href = '/static/rsi.html?db=' + encodeURIComponent(S.db);
@@ -581,7 +581,7 @@ function wizard(step, draft, isSettings) {
   const native = S.agents.find(a => a.name === 'native') || { models: [], custom: [] };
 
   if (step === 0) {
-    title = 'Choose your agent'; lead = 'Use the KAOS agent with your choice of model, or connect an agent you already use. Your sign-in stays with the provider.';
+    title = 'Choose your agent'; lead = 'Use the Kaos agent with your choice of model, or connect an agent you already use. Your sign-in stays with the provider.';
     const grid = el('div', { class: 'agents' });
     for (const a of S.agents) grid.append(el('button', { class: 'opt' + (a.name === 'native' ? ' wide' : '') + (draft.agent === a.name ? ' on' : ''), disabled: !a.available,
       onclick: () => { draft.agent = a.name; go(0); } },
@@ -589,7 +589,7 @@ function wizard(step, draft, isSettings) {
         el('span', { class: 'state' + (draft.agent === a.name ? ' pick' : a.available ? ' ready' : ''), text: draft.agent === a.name ? 'selected' : a.available ? (a.recommended ? 'recommended' : 'ready') : 'not found' })),
       el('small', { text: a.available ? a.description : (a.name === 'native' ? 'Needs a model to think with: ' + a.missing + '.' : 'Needs ' + a.missing + ' installed and signed in.') })));
     body.append(grid);
-    if (!avail.length) body.append(el('p', { class: 'errline', text: 'No agent was found. Install Claude Code, Codex CLI or Gemini CLI, sign in once in a terminal, then reopen KAOS.' }));
+    if (!avail.length) body.append(el('p', { class: 'errline', text: 'No agent was found. Install Claude Code, Codex CLI or Gemini CLI, sign in once in a terminal, then reopen Kaos.' }));
     next = () => go(1);
   } else if (step === 1) {
     title = 'Set up the engine'; lead = 'Defaults are selected. Everything here can be changed later in Settings.';
@@ -614,22 +614,22 @@ function wizard(step, draft, isSettings) {
         }
         box.append(row);
       }
-      for (const f of native.signed_out || []) box.append(el('div', { class: 'fam' }, el('span', { class: 'name', text: f.family }), el('span', { class: 'pickm off', text: 'not signed in', title: 'Sign in to the ' + f.label + ' CLI in a terminal, then reopen KAOS' })));
+      for (const f of native.signed_out || []) box.append(el('div', { class: 'fam' }, el('span', { class: 'name', text: f.family }), el('span', { class: 'pickm off', text: 'not signed in', title: 'Sign in to the ' + f.label + ' CLI in a terminal, then reopen Kaos' })));
       const nameOf = (n) => (native.models.find(m => m.name === n) || { label: n.split(':').slice(1).join(':') }).label;
-      body.append(el('div', { class: 'field' }, el('label', { text: 'Models the KAOS agent thinks with, in order' }), box,
+      body.append(el('div', { class: 'field' }, el('label', { text: 'Models the Kaos agent thinks with, in order' }), box,
         el('div', { class: 'picknote' }, draft.order.map(nameOf).join('  →  '), draft.order.length > 1 ? el('button', { class: 'link', style: 'margin-left:10px', text: 'start over', onclick: () => { draft.order = [draft.order[0]]; go(1); } }) : null),
-        el('div', { class: 'hint', text: canOrder ? 'Click models in the order you want them. KAOS uses number 1. If it hits its limit or keeps failing, KAOS carries on with number 2, and so on, and goes back to number 1 when its limit has reset. Add a model from a second sign-in so work never stops at a limit.' : 'These models come from kaos.yaml; set router.order there to choose the order.' }),
-        el('div', { class: 'hint', text: 'The KAOS agent does the work with its own tools; the model only decides what to do next. A Claude, Codex or Gemini login is used by running that vendor’s own program, so KAOS never reads or stores the login.' })));
+        el('div', { class: 'hint', text: canOrder ? 'Click models in the order you want them. Kaos uses number 1. If it hits its limit or keeps failing, Kaos carries on with number 2, and so on, and goes back to number 1 when its limit has reset. Add a model from a second sign-in so work never stops at a limit.' : 'These models come from kaos.yaml; set router.order there to choose the order.' }),
+        el('div', { class: 'hint', text: 'The Kaos agent does the work with its own tools; the model only decides what to do next. A Claude, Codex or Gemini login is used by running that vendor’s own program, so Kaos never reads or stores the login.' })));
     } else {
       body.append(el('div', { class: 'field' }, el('label', { text: 'Authentication' }), el('div', { class: 'pills' }, el('span', { class: 'pickm on', text: 'Your ' + label(draft.agent) + ' login' })),
-        el('div', { class: 'hint', text: 'The agent runs as its own program and keeps its own login, already on this computer. KAOS does not read or store it.' })));
+        el('div', { class: 'hint', text: 'The agent runs as its own program and keeps its own login, already on this computer. Kaos does not read or store it.' })));
     }
     const others = avail.filter(a => a.name !== draft.agent);
     body.append(
       el('div', { class: 'field' }, el('label', { text: 'Second agent (consensus)' }),
         pills([['', 'None', others.length ? 'One agent works alone.' : 'Sign in to a second agent (for example Codex) to turn this on.']].concat(others.map(a => [a.name, a.label, a.label + ' reviews each change in an isolated copy and the first agent revises. Uses both subscriptions.'])), draft.second_agent || '', (v) => { draft.second_agent = v || null; draft.consensus = !!v; })),
       el('div', { class: 'field' }, el('label', { text: 'Learning' }),
-        pills([['auto', 'Automatic', 'KAOS learns after each conversation and retires what does not help. How deep it goes is the next step.'], ['review', 'Ask me first', 'New lessons wait for your approval before the agent sees them.'], ['off', 'Off', 'Nothing is remembered between conversations.']], draft.learning, (v) => { draft.learning = v; })),
+        pills([['auto', 'Automatic', 'Kaos learns after each conversation and retires what does not help. How deep it goes is the next step.'], ['review', 'Ask me first', 'New lessons wait for your approval before the agent sees them.'], ['off', 'Off', 'Nothing is remembered between conversations.']], draft.learning, (v) => { draft.learning = v; })),
       el('div', { class: 'field' }, el('label', { text: 'Permissions' }),
         pills([['ask', 'Ask first', 'The agent asks before it edits a file or runs a command.'], ['auto', 'Allow everything', 'The agent edits and runs commands without asking. The sandbox still applies.'], ['readonly', 'Read only', 'The agent can read and search but cannot change anything.']], draft.mode, (v) => { draft.mode = v; })),
       el('div', { class: 'field' }, el('label', { text: 'Budget per conversation' }),
@@ -637,7 +637,7 @@ function wizard(step, draft, isSettings) {
         el('div', { class: 'note', text: 'A conversation and the agents it starts stop before the next model call when they reach it. You get one warning at 80%. /budget changes it in a conversation.' })));
     next = () => go(2);
   } else if (step === 2) {
-    title = 'How KAOS learns'; lead = 'KAOS gets better at your projects by itself. This loop runs after every conversation; you never have to start it.';
+    title = 'How Kaos learns'; lead = 'Kaos gets better at your projects by itself. This loop runs after every conversation; you never have to start it.';
     const node = (i, b, t) => el('div', {}, el('span', { class: 'i', text: i }), el('b', { text: b }), el('p', { text: t }));
     const seg = el('div', { class: 'seg' });
     for (const l of S.budget.levels) seg.append(el('button', { class: draft.depth === l.name ? 'on' : '', onclick: () => { draft.depth = l.name; go(2); } }, el('b', { text: l.label }), bars(l.cost), el('small', { text: l.name === S.budget.recommended ? 'recommended' : '' })));
@@ -652,15 +652,15 @@ function wizard(step, draft, isSettings) {
         el('div', { class: 'meter-l' }, el('span', { text: 'light' }), el('span', { text: 'heavy' })),
         el('div', { class: 'costnote', text: 'One short review turn after each conversation' + (L.replays_per_day ? ', plus up to ' + (L.replays_per_day * 2) + ' extra agent runs a day for replays.' : '. Nothing else.') + (L.cost === 5 ? ' Expect to reach plan limits sooner.' : '') })));
     body.append(el('div', { class: 'pipe' },
-      node('01', 'Score', 'When a conversation changes files, KAOS runs your project’s tests to see whether the work held up.'),
+      node('01', 'Score', 'When a conversation changes files, Kaos runs your project’s tests to see whether the work held up.'),
       node('02', 'Reflect', 'The agent looks back at its own run and writes down what would have saved time: lessons and project facts.'),
       node('03', 'Use', 'Those lessons are handed to the agent at the start of the next conversation in that project.'),
-      node('04', 'Keep or retire', 'KAOS compares test results with and without a lesson, or before and after a repair. It can retire lessons and checks that repeatedly lead to failures.')),
+      node('04', 'Keep or retire', 'Kaos compares test results with and without a lesson, or before and after a repair. It can retire lessons and checks that repeatedly lead to failures.')),
       el('div', { class: 'field' }, el('label', { text: 'Learning depth' }), seg, detail,
-        el('div', { class: 'costnote' }, el('b', { text: 'Deeper learning costs more. ' }), 'KAOS learns by running your agent, so it spends the same subscription you work with: a review turn after each conversation, and background replays that are full agent runs. Medium is a starting point chosen by judgement, not a measured optimum.')),
+        el('div', { class: 'costnote' }, el('b', { text: 'Deeper learning costs more. ' }), 'Kaos learns by running your agent, so it spends the same subscription you work with: a review turn after each conversation, and background replays that are full agent runs. Medium is a starting point chosen by judgement, not a measured optimum.')),
       el('div', { class: 'field' }, el('label', { class: 'switch' },
         el('input', { type: 'checkbox', checked: draft.tuning, onchange: (e) => { draft.tuning = e.target.checked; } }),
-        el('span', {}, 'Let KAOS suggest a different depth over time', el('div', { class: 'hint', text: 'Once at least five lessons have a verdict, KAOS compares how many earned their place and how often the agent had more to keep than the level allows. It shows you those numbers and what the change would cost, and asks; nothing changes until you approve.' })))));
+        el('span', {}, 'Let Kaos suggest a different depth over time', el('div', { class: 'hint', text: 'Once at least five lessons have a verdict, Kaos compares how many earned their place and how often the agent had more to keep than the level allows. It shows you those numbers and what the change would cost, and asks; nothing changes until you approve.' })))));
     next = isSettings ? () => close(true) : () => go(3);
   } else {
     title = 'Ready'; lead = 'Next is the screen where every conversation starts: choose a folder, describe the task, press return.';
@@ -670,7 +670,7 @@ function wizard(step, draft, isSettings) {
       row('review', draft.consensus && draft.second_agent ? label(draft.second_agent) : 'none'),
       row('learning', draft.learning === 'off' ? 'off' : draft.learning + ' · depth ' + draft.depth + (draft.tuning ? ' · suggestions on' : '')),
       row('perms', draft.mode), row('sandbox', S.sandbox)),
-      el('p', { class: 'lead', text: 'Learning runs by itself. The Learning tab shows what KAOS picked up, what it retired and why.' }));
+      el('p', { class: 'lead', text: 'Learning runs by itself. The Learning tab shows what Kaos picked up, what it retired and why.' }));
     next = () => close(true);
   }
   const names = STEP_NAMES.slice(0, LAST + 1);
@@ -809,7 +809,7 @@ function handle(ev) {
       break;
     }
     case 'memory': add(el('div', { class: 'note', text: 'memory: ' + (d.ranked ? d.lessons + ' of ' + plural(d.total_lessons, 'lesson') + ' chosen for this task' : plural(d.lessons, 'lesson')) + ', ' + (d.facts < d.total_facts ? d.facts + ' of ' : '') + plural(d.total_facts, 'project fact') + (d.related ? ', ' + plural(d.related, 'related note') : '') + ' · about ' + Math.round(d.chars / 4) + ' tokens, sent once' })); break;
-    case 'info': if (d.applied_entries) add(el('div', { class: 'note', text: 'memory: ' + plural(d.applied_entries, 'thing') + ' KAOS learned earlier in this project ' + (d.applied_entries === 1 ? 'is' : 'are') + ' in use' })); break;
+    case 'info': if (d.applied_entries) add(el('div', { class: 'note', text: 'memory: ' + plural(d.applied_entries, 'thing') + ' Kaos learned earlier in this project ' + (d.applied_entries === 1 ? 'is' : 'are') + ' in use' })); break;
     case 'plan': if ((d.entries || []).length) add(el('div', { class: 'cardx' }, el('h4', { text: 'Plan' }), el('ul', {}, d.entries.map(e => el('li', { text: (e.status === 'completed' ? '✓ ' : e.status === 'in_progress' ? '▸ ' : '') + (e.content || '') }))))); cur.text = null; break;
     case 'project_check': {
       cur.text = null;
@@ -829,7 +829,7 @@ function handle(ev) {
           ...d.problems.slice(0, 8).map(text => el('div', { class: 'check-path', text })),
           d.impact != null ? el('div', { class: 'check-path', text: d.impact > 0 ? 'Independent tests failed before repair and passed afterward.' :
             d.impact < 0 ? 'Independent tests regressed after repair.' : 'Independent tests passed on both edits.' }) : null,
-          d.repair ? el('div', { text: 'KAOS sent the failure to the agent for one repair.' }) : null));
+          d.repair ? el('div', { text: 'Kaos sent the failure to the agent for one repair.' }) : null));
       }
       if (tab === 'learning' && !cur.replay) renderPane();
       break; }
@@ -840,14 +840,14 @@ function handle(ev) {
       const row = el('div', { class: 'row', style: 'flex-wrap:wrap' });
       const answer = (body) => api('conversations/' + cur.id + '/scoring', body).catch((e) => add(el('div', { class: 'note err', text: e.message })));
       row.append(input, el('button', { class: 'btn primary', text: d.suggested ? 'Use it' : 'Save', onclick: () => answer({ command: input.value }) }), el('button', { class: 'btn', text: 'Don’t score this project', onclick: () => answer({ decline: true }) }));
-      cur.scoreCard = add(el('div', { class: 'cardx learn' }, el('h4', { text: 'How should KAOS check its work here?' }),
-        el('div', { text: (d.suggested ? 'This looks like the project’s test command. ' : 'KAOS could not tell how this project runs its tests. ') + 'Once you confirm it, KAOS runs it after each conversation that changes files. That result is how it learns which lessons help. Asked once per project.' }), row));
+      cur.scoreCard = add(el('div', { class: 'cardx learn' }, el('h4', { text: 'How should Kaos check its work here?' }),
+        el('div', { text: (d.suggested ? 'This looks like the project’s test command. ' : 'Kaos could not tell how this project runs its tests. ') + 'Once you confirm it, Kaos runs it after each conversation that changes files. That result is how it learns which lessons help. Asked once per project.' }), row));
       break; }
     case 'verify_set': {
       if (cur.scoreCard) { cur.scoreCard.querySelector('.row').replaceChildren(el('span', { class: 'note', style: 'margin:0', text: d.command ? 'scoring with: ' + d.command : 'this project will not be scored; nothing learned here can be tested' })); cur.scoreCard = null; }
       if (d.command && cur.info) cur.info.verify = d.command;
       break; }
-    case 'learning_start': cur.learnNote = add(el('div', { class: 'note', text: 'KAOS is checking the session for project rules…' })); break;
+    case 'learning_start': cur.learnNote = add(el('div', { class: 'note', text: 'Kaos is checking the session for project rules…' })); break;
     case 'learning': {
       if (cur.learnNote) { cur.learnNote.remove(); cur.learnNote = null; }
       const items = [];
@@ -855,7 +855,7 @@ function handle(ev) {
       for (const c of d.learned || []) items.push(el('li', {}, el('span', { class: 'tag', text: 'repeated failure' }), c.text));
       for (const c of d.retired || []) items.push(el('li', {}, el('span', { class: 'tag', text: 'retired' }), c.text + ' — ' + c.reason));
       if (d.error) add(el('div', { class: 'note err', text: d.error }));
-      if (items.length) add(el('div', { class: 'cardx learn' }, el('h4', { text: d.mode === 'review' ? 'KAOS proposes to remember' : 'KAOS learned from this conversation' }), el('ul', {}, items)));
+      if (items.length) add(el('div', { class: 'cardx learn' }, el('h4', { text: d.mode === 'review' ? 'Kaos proposes to remember' : 'Kaos learned from this conversation' }), el('ul', {}, items)));
       if (tab === 'learning' && !cur.replay) renderPane();
       break; }
     case 'choice': drawChoice(d); break;
@@ -1205,7 +1205,7 @@ async function teamWizard(cwd, startAt, after) {
         if (r) { W.team = r.team_id; W.step = 1; draw(); }
       };
       body.append(card(el('div', { class: 'top' }, el('b', { text: T.teams.length ? 'Start another team' : 'Start a team' })),
-        el('div', { class: 'body', text: T.gh ? 'KAOS makes a private repository on GitHub for the team, signed in as you (' + T.gh + '). Choose where it lives: a company’s team belongs in the company’s organisation, so it does not depend on one person’s account.' : 'KAOS can make the team’s private repository for you when GitHub’s command line tool is installed and signed in (gh auth login). Without it, make an empty private repository yourself and paste its link.' }),
+        el('div', { class: 'body', text: T.gh ? 'Kaos makes a private repository on GitHub for the team, signed in as you (' + T.gh + '). Choose where it lives: a company’s team belongs in the company’s organisation, so it does not depend on one person’s account.' : 'Kaos can make the team’s private repository for you when GitHub’s command line tool is installed and signed in (gh auth login). Without it, make an empty private repository yourself and paste its link.' }),
         (T.owners || []).length > 1 ? el('div', { class: 'pills', style: 'margin:8px 0 10px' }, T.owners.map(o => el('button', { class: 'pickm' + ((W.owner || T.owners[0].login) === o.login ? ' on' : ''), text: o.login + (o.kind === 'you' ? ' (your account)' : ' (organisation)'), onclick: () => { W.owner = o.login; draw(); } }))) : null,
         el('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' }, name, T.gh ? null : repo, el('button', { class: 'btn primary', text: 'Create the team', onclick: create }))));
       const link = field('paste the line or link a teammate sent you');
@@ -1237,13 +1237,13 @@ async function teamWizard(cwd, startAt, after) {
       body.append(card(el('div', { class: 'top' }, el('b', { text: 'Invite someone' })),
         el('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' }, who, el('button', { class: 'btn primary', text: 'Invite', onclick: async () => {
           const user = who.value.trim().replace(/^@/, ''); if (!user) { who.focus(); return; }
-          await run('Inviting ' + user, 'invite', { team_id: t.team_id, user }, (r) => (r.github ? user + ' is invited. GitHub emailed them the invitation.' : user + ' is on the list, but KAOS could not give them access on GitHub from here: add them as a collaborator on the team’s repository yourself.') + '\nNow send them the line below.');
+          await run('Inviting ' + user, 'invite', { team_id: t.team_id, user }, (r) => (r.github ? user + ' is invited. GitHub emailed them the invitation.' : user + ' is on the list, but Kaos could not give them access on GitHub from here: add them as a collaborator on the team’s repository yourself.') + '\nNow send them the line below.');
           draw(); } }))));
       if (t) {
         const copy = el('button', { class: 'btn', text: 'Copy', onclick: async () => { try { await navigator.clipboard.writeText(t.join); copy.textContent = 'Copied'; } catch (e) { copy.textContent = 'Select and copy it'; } } });
         body.append(card(el('div', { class: 'top' }, el('b', { text: 'Send this line to the people you invited' })),
           el('div', { class: 'body mono', style: 'user-select:all;word-break:break-all;font:13px var(--mono)', text: t.join }),
-          el('div', { class: 'who', text: 'They accept GitHub’s invitation, open KAOS, choose Team → Join, and paste it.' }),
+          el('div', { class: 'who', text: 'They accept GitHub’s invitation, open Kaos, choose Team → Join, and paste it.' }),
           el('div', { class: 'row' }, copy)));
       }
       next = () => { W.step = 3; W.msg = ''; draw(); };
@@ -1337,7 +1337,7 @@ async function drawTeam(pane, cwd, stillHere) {
       el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Add this project to ' + t.name, onclick: () => act('link', { team_id: t.team_id }, (r) => r.project + ' is now a project of team ' + r.team + '.') }))));
     const name = field('team name'), link = field('the link a teammate sent you');
     kids.push(el('div', { class: 'conn' }, el('div', { class: 'top' }, el('b', { text: 'Start a team' })),
-        el('div', { class: 'body', text: T.gh ? 'Makes a private repository on your GitHub account (' + T.gh + ') that holds the team: its members, its projects and what they learn. Your code is not put there.' : 'Needs GitHub’s command line tool, signed in (gh auth login). KAOS makes a private repository there for the team.' }),
+        el('div', { class: 'body', text: T.gh ? 'Makes a private repository on your GitHub account (' + T.gh + ') that holds the team: its members, its projects and what they learn. Your code is not put there.' : 'Needs GitHub’s command line tool, signed in (gh auth login). Kaos makes a private repository there for the team.' }),
         el('div', { class: 'row', style: 'flex-wrap:wrap' }, name, el('button', { class: 'btn primary', text: 'Create', onclick: () => name.value.trim() ? act('create', { name: name.value.trim() }, (r) => 'Team ' + r.name + ' is ready. Add this project to it, then invite people.') : name.focus() }))),
       el('div', { class: 'conn' }, el('div', { class: 'top' }, el('b', { text: 'Join a team' })),
         el('div', { class: 'row', style: 'flex-wrap:wrap' }, link, el('button', { class: 'btn', text: 'Join', onclick: () => link.value.trim() ? act('join', { url: link.value.trim().replace(/^kaos team join\s+/, '') }, (r) => 'You are on team ' + r.name + '.') : link.focus() }))));
@@ -1351,7 +1351,7 @@ async function drawTeam(pane, cwd, stillHere) {
   if (T.not_shared.count) {
     const shared = (r) => (r.shared ? (T.in_space ? 'Syncing to the team space.' : 'Commit the shared files and merge your branch to share them with the team.') : '') + (r.refused.length ? ' Kept private: ' + r.refused[0].why + '.' : '');
     kids.push(el('h3', { text: 'Yours, not shared · ' + T.not_shared.count }),
-      el('div', { class: 'note', text: 'What KAOS learned in this project on your computer. Share the ones your team should have.' }));
+      el('div', { class: 'note', text: 'What Kaos learned in this project on your computer. Share the ones your team should have.' }));
     for (const e of T.not_shared.entries) kids.push(el('div', { class: 'conn' },
       el('div', { class: 'top' }, el('span', { class: 'tag', text: e.kind }), e.conversation ? el('span', { class: 'who', text: 'from: ' + e.conversation }) : null),
       el('div', { class: 'body', text: e.text }),
@@ -1380,7 +1380,7 @@ async function drawTeam(pane, cwd, stillHere) {
   }
 
   kids.push(el('h3', { text: 'Shared memory · ' + T.entries.length }));
-  if (!T.entries.length) kids.push(el('div', { class: 'empty', text: 'Nothing shared yet. What KAOS learns here is shared when a conversation ends.' }));
+  if (!T.entries.length) kids.push(el('div', { class: 'empty', text: 'Nothing shared yet. What Kaos learns here is shared when a conversation ends.' }));
   for (const e of T.entries) {
     const forget = el('button', { class: 'btn', text: 'Forget for team', onclick: () => {
       forget.replaceWith(el('span', { class: 'who', text: 'Remove for everyone? ' }),
@@ -1396,7 +1396,7 @@ async function drawTeam(pane, cwd, stillHere) {
         el('div', { class: 'body', text: (e.subject ? e.subject + ': ' : '') + e.text }),
       check ? el('div', { class: 'check-path', text: 'Shared by ' + e.author + ' · ' + e.subject }) : null,
       check ? el('div', { class: 'check-path', text: e.scope }) : null,
-      check && e.status === 'active' && T.learning !== 'off' ? el('div', { class: 'body', text: 'KAOS selects this check automatically after matching edits.' }) : null,
+      check && e.status === 'active' && T.learning !== 'off' ? el('div', { class: 'body', text: 'Kaos selects this check automatically after matching edits.' }) : null,
       el('div', { class: 'row' }, e.uncommitted
         ? el('button', { class: 'btn', text: 'take back', title: 'Not committed yet: nobody else has it', onclick: () => act('take_back', { entry_id: e.entry_id }, () => 'Taken back. It is yours only again.') })
         : forget)));
@@ -1489,7 +1489,7 @@ async function drawPane() {
     const B = L.budget, E = L.evidence, P = B.proposal;
     const decide = async (decision) => { await api('budget', { decision }); await refresh(); renderPane(); };
     const kids = [el('div', { class: 'section-title', text: 'Project memory' }),
-      P ? el('div', { class: 'suggest' }, el('h4', { text: 'KAOS suggests learning depth ' + level(P.to).label + ' instead of ' + level(P.from).label }),
+      P ? el('div', { class: 'suggest' }, el('h4', { text: 'Kaos suggests learning depth ' + level(P.to).label + ' instead of ' + level(P.from).label }),
         el('div', { style: 'display:flex;gap:10px;align-items:center;margin:0 0 8px;font:11px var(--mono);color:var(--faint)' }, 'now', el('div', { style: 'width:70px' }, bars(level(P.from).cost)), 'suggested', el('div', { style: 'width:70px' }, bars(level(P.to).cost))),
         el('p', { text: P.reason }),
         el('div', { class: 'nums', text: P.evidence.judged + ' with a verdict · ' + Math.round(P.evidence.useful_rate * 100) + '% earned their place' + (P.evidence.measured ? ' · ' + P.evidence.measured + ' measured by replay, average effect ' + (P.evidence.mean_credit > 0 ? '+' : '') + P.evidence.mean_credit : '') + (P.evidence.reflections ? ' · level limit reached in ' + P.evidence.at_cap + ' of ' + P.evidence.reflections : '') }),
@@ -1499,7 +1499,7 @@ async function drawPane() {
         el('div', {}, el('b', { text: pct(L.summary.without_memory) }), el('span', { text: 'without memory · ' + L.summary.without_memory.n + ' scored' }))),
       L.sessions.length && el('div', { class: 'spark', title: 'Each square is a conversation: green passed, red failed, grey not scored. An outline means memory was in use.' },
         L.sessions.map(s => el('i', { class: (s.outcome || '') + (s.applied ? ' mem' : '') }))),
-      el('div', { class: 'empty', text: (L.mode === 'auto' ? 'Learning is automatic; you can overrule any of it. ' : L.mode === 'review' ? 'Review new entries before KAOS uses them. ' : 'Learning is off. ') + 'Depth: ' + level(B.depth).label + (E.judged ? '; ' + E.useful + ' of ' + E.judged + ' with a verdict earned their place so far.' : '; none has a verdict yet.') + (B.tuning ? '' : ' Suggestions are off.') })].filter(Boolean);
+      el('div', { class: 'empty', text: (L.mode === 'auto' ? 'Learning is automatic; you can overrule any of it. ' : L.mode === 'review' ? 'Review new entries before Kaos uses them. ' : 'Learning is off. ') + 'Depth: ' + level(B.depth).label + (E.judged ? '; ' + E.useful + ' of ' + E.judged + ' with a verdict earned their place so far.' : '; none has a verdict yet.') + (B.tuning ? '' : ' Suggestions are off.') })].filter(Boolean);
     const checks = [el('div', { class: 'section-title', text: 'Project checks' })];
     for (const c of L.checks) {
       const active = c.status === 'active', pending = c.status === 'pending';
@@ -1523,7 +1523,7 @@ async function drawPane() {
           active || pending ? el('button', { class: 'btn', text: active ? (c.reason ? 'Retire' : 'Disable') : 'Reject', onclick: () => setStatus(c.entry_id, 'rejected') }) : null)));
     }
     checks.push(el('div', { class: 'empty', text: L.mode === 'off' ? 'Checks are off for new conversations.' :
-      L.checks.length ? 'KAOS checks edited files locally. The agent sees the rule only if a check fails.' :
+      L.checks.length ? 'Kaos checks edited files locally. The agent sees the rule only if a check fails.' :
       'Describe a bug to generate a regression test with your project’s test runner. For any text file, try “Use `/v2/users` instead of `/v1/users`.”' }));
     if (cur.info.live && cur.info.learning && L.checks.some(c => c.status === 'active')) {
       checks.push(el('button', { class: 'btn primary', text: 'Check session changes', onclick: async () => {
@@ -1631,7 +1631,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur && c
 <script src="/static/voice.js"></script>
 <script>
 (async () => {
-  try { await refresh(); } catch (e) { document.body.replaceChildren(el('p', { style: 'padding:40px', text: 'KAOS could not start: ' + e.message })); return; }
+  try { await refresh(); } catch (e) { document.body.replaceChildren(el('p', { style: 'padding:40px', text: 'Kaos could not start: ' + e.message })); return; }
   routes.init(); voice.init();
   drawSetup();
   show('home');
