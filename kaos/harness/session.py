@@ -685,14 +685,16 @@ class NativeBackend(Backend):
         self._task_message = self.conversation[-1]
         try:
             spent = 0
+            finish = None
             if proposal:
                 from kaos.harness import focused
                 stop, spent = await focused.attempt(self, *proposal)
                 if stop:
                     return stop
                 if spent:
+                    finish = focused.VerifiedFinish(*proposal)
                     s._check_event(note="Continuing with the usual tools. No proposal was applied.")
-            return await self._loop(feedback=test_feedback, spent=spent)
+            return await self._loop(feedback=test_feedback, spent=spent, finish=finish)
         except asyncio.CancelledError:
             self._repair()
             if self._cancelled:
@@ -716,7 +718,7 @@ class NativeBackend(Backend):
                 return "cancelled"
             raise
 
-    async def _loop(self, *, skip=None, feedback=None, spent=0) -> str:
+    async def _loop(self, *, skip=None, feedback=None, spent=0, finish=None) -> str:
         s = self._session
         config = self._config()
         retried_context = False
@@ -819,6 +821,8 @@ class NativeBackend(Backend):
             if stopped:
                 return stopped
             results = self.conversation[-len(response.tool_calls):]
+            if finish and await finish.ready(self, response.tool_calls, results):
+                return finish.complete(self)
             action = guard.observe(response.tool_calls, results, bench=s.metadata.get("bench", False))
             if feedback and not action:
                 hint = feedback.observe(response.tool_calls, results)

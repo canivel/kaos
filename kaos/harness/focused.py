@@ -145,6 +145,75 @@ def _stop(backend, note, reason):
     return reason
 
 
+SOLVE = ("You implement the specification. Kaos runs tests for you. Return just the full corrected "
+         "source file in a code fence. Preserve the API. Prefer simple, single-pass logic. "
+         "Follow the stages of the request in order. Normalize the inputs first for any symmetric rule. "
+         "Compute quantities explicitly before comparing them. No unrelated changes. No commentary.")
+REFERENCE = ("You are independently specifying behavior for regression tests. Kaos runs the tests. "
+             "Reply with two fenced blocks and nothing else.\n"
+             "1. A minimal working reference solution in the original language, same API, "
+             "from scratch. Follow the specification in order. Prefer direct single-pass logic. "
+             "Consider symmetry and boundary values. No special cases outside the request.\n"
+             '2. A JSON object {"rule":"descriptive_snake_case","inputs":[[arg1,...], ...]}. '
+             "Give 5 distinct small argument lists to expose bugs, including an input that fails on "
+             "the original source, both sides of any boundaries and the boundary itself. "
+             "Use valid inputs, no expected outputs. JSON literals only, double quotes, no expressions. ")
+
+
+class Comparison:
+    """Independently draft a fix and a reference implementation.
+
+    Never show the candidate to the reference author. Generate literal test
+    cases from the disposable reference. They must reject the old implementation
+    and pass on the actual candidate before either change reaches the user.
+    """
+
+    def __init__(self, backend, item, entry, source, example, context, before, command):
+        self.backend, self.item, self.entry = backend, item, entry
+        self.before, self.command, self.source = before, command, source
+        self.task = (context + "\nCurrent " + item.path + ":\n" + source.decode()
+                     + "\nExisting test " + item.example + ":\n" + example.decode())
+        self.candidate = self.reference = None
+
+    def messages(self, system):
+        if self.backend.proposal_context:
+            system += "\n" + self.backend.proposal_context
+        return [{"role": "system", "content": system}, {"role": "user", "content": self.task}]
+
+    def reference_prompt(self):
+        return self.messages(REFERENCE + f"Exactly {self.entry.arity} arguments per list.")
+
+    def input_prompt(self):
+        return self.messages(
+            "Supply test inputs only, not code. Reply with one fenced JSON block. "
+            'Format {"rule":"specific_rule_in_snake_case","inputs":[[arg1,...], ...]}. '
+            f"Use exactly {self.entry.arity} positional arguments per list. "
+            "Use four distinct cases, include a failing example for the old implementation. "
+            "Write out every value literally. Use double quotes. No expressions. "
+            "Check that all brackets are balanced.")
+
+    async def examples(self, blocks):
+        if self.reference is None:
+            if len(blocks) != 2:
+                raise ValueError("Expected reference and inputs")
+            self.reference = blocks[0].encode()
+        if not blocks or len(self.reference) > 12000 or not self.reference.strip():
+            raise ValueError("Missing reference")
+        label, inputs = self.entry.inputs(blocks[-1])
+        probe = self.entry.probe(inputs)
+        s = self.backend._session
+        if not await s._decide("Compute example outputs in an isolated copy · " + self.command,
+                               "execute", {"command": self.command}, tool="bash",
+                               preview=self.reference.decode() + "\n" + probe.decode()):
+            raise PermissionError("Reference execution not approved")
+        if self.backend._cancelled:
+            raise asyncio.CancelledError
+        result = await self.backend._guard(asyncio.to_thread(
+            regression._run, s.workspace, self.before, self.command, (self.item.test, probe),
+            replacement=(self.item.path, self.source, self.reference)))
+        return self.entry.capture(label, inputs, result), self.candidate
+
+
 async def attempt(backend, text, context, before, command):
     """Return the stop reason and calls spent. None continues the usual tool loop."""
     s = backend._session
@@ -173,7 +242,11 @@ async def attempt(backend, text, context, before, command):
               "pair of fenced code blocks.\n" + backend.proposal_context)
     messages = [{"role": "system", "content": system},
                 {"role": "user", "content": context + "\n\n" + prompt}]
-    for calls in (1, 2):
+    compare = None
+    if entry and backend.max_iterations >= 4:
+        compare = Comparison(backend, item, entry, source, example, context, before, command)
+        messages = compare.messages(SOLVE)
+    for calls in range(1, 4 if compare else 3):
         if s._budget_gate():
             return "budget", calls - 1
         if backend._cancelled:
@@ -181,12 +254,35 @@ async def attempt(backend, text, context, before, command):
         response = await backend._guard(backend.router.route(
             agent_id=s.agent_id, messages=messages, tools=[], config=backend._config()))
         s._add_usage(response)
-        try:
-            proposal = _parse(response, source, entry)
-        except (ValueError, RecursionError) as error:
-            messages.extend([{"role": "assistant", "content": response.content},
-                             {"role": "user", "content": f"Invalid examples. {error}. Return both blocks."}])
+        if backend._cancelled:
+            return "cancelled", calls
+        if response.tool_calls or response.stop_reason not in ("end_turn", "completed", "stop"):
+            return None, calls
+        blocks = _BLOCK.findall(response.content or "")
+        if compare and calls == 1 and len(blocks) == 1:
+            candidate = blocks[0].encode()
+            if not candidate.strip() or candidate == source or len(candidate) > 12000:
+                return None, calls
+            compare.candidate = candidate
+            messages = compare.reference_prompt()
             continue
+        if compare and compare.candidate:
+            try:
+                proposal = await compare.examples(blocks)
+            except PermissionError:
+                return _stop(backend, "Reference check declined. No changes made.", "cancelled"), calls
+            except (ValueError, TypeError, RecursionError, SyntaxError):
+                messages = compare.input_prompt() if compare.reference else compare.reference_prompt()
+                continue
+            except regression._ERRORS:
+                return None, calls
+        else:
+            try:
+                proposal = _parse(response, source, entry)
+            except (ValueError, RecursionError) as error:
+                messages.extend([{"role": "assistant", "content": response.content},
+                                 {"role": "user", "content": f"Invalid examples. {error}. Return both blocks."}])
+                continue
         if not proposal:
             return None, calls
         test, code = proposal
@@ -201,6 +297,13 @@ async def attempt(backend, text, context, before, command):
         s._journal("proposed_correction", {"file": item.path, "attempt": calls, "passed": not problem})
         if not problem:
             break
+        if compare and compare.candidate:
+            if problem.startswith("New test"):
+                messages = compare.input_prompt()
+                continue
+            return None, calls
+        if calls >= 2:
+            return None, calls
         messages.extend([{"role": "assistant", "content": response.content},
                          {"role": "user", "content": "Trace the first failure by hand. Recheck the expected "
                           "value from the request. If correct, keep the case and use a different "
@@ -236,3 +339,50 @@ async def attempt(backend, text, context, before, command):
     s._tool_finished(call, ok, message)
     s._emit(Event("tool_update", {"id": call, "ok": ok, "output": message}))
     return _stop(backend, message, "end_turn" if ok else "check_failed"), calls
+
+
+class VerifiedFinish:
+    """Bound a fallback loop that keeps rechecking an already verified edit."""
+
+    def __init__(self, text, context, before, command):
+        self.text = text
+        self.before = before
+        self.command = command
+        self.previous = None
+        self.done = False
+
+    async def ready(self, backend, calls, results):
+        session = backend._session
+        ws = session.workspace
+        if (self.done or backend._cancelled or session.permissions.mode != "auto"
+                or len(calls) != 1 or calls[0].name != "bash"
+                or calls[0].input.get("command") != self.command
+                or "[exit code" in results[0]["content"]
+                or not re.search(r"(?m)^(?:OK|# fail 0)\s*$", results[0]["content"])):
+            return False
+        try:
+            after = ws.snapshot("successful project test")
+            previous, self.previous = self.previous, after
+            if not previous or ws.diff(previous, after, stat=True).strip():
+                return False
+            self.done = True
+            item = _REQUEST.match(self.text.strip())
+            paths = ws._shadow("diff", "--name-only", "-z", self.before, after).stdout.rstrip("\0").split("\0")
+            found = regression.candidate(ws, self.before, paths)
+            if not found or not item or len(paths) != 2 or item[1] not in paths or found[0] == item[1]:
+                return False
+            path, label, test, line = found
+            rule = regression.Regression("regression", path, label, regression.digest(test),
+                                         regression.digest(self.command.encode()), line)
+            if not await regression._permit(session, self.command, "Verify repeated successful tests"):
+                return False
+            proven = await backend._guard(asyncio.to_thread(
+                regression._validate, ws, self.before, after, self.command, rule, test))
+            return bool(proven and not backend._cancelled and not ws.changed_files(after))
+        except regression._ERRORS:
+            return False
+
+    def complete(self, backend):
+        return _stop(backend, "\nThe same edit passed the project suite repeatedly. Kaos verified "
+                     "that the new test failed twice before the change and passed twice afterward.",
+                     "end_turn")

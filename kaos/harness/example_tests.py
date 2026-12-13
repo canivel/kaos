@@ -56,6 +56,61 @@ class Entry:
                 f"    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:{label}');\n"
                 "  }\n});\n").encode()
 
+    def probe(self, cases):
+        """Emit one JSON row per valid example in the disposable reference checkout."""
+        table = json.dumps(cases)
+        if self.name:
+            return ("import json\nimport unittest\n"
+                    f"from {self.module} import {self.name}\n"
+                    "class Probe(unittest.TestCase):\n"
+                    "    def test_examples(self):\n"
+                    f"        for args in json.loads({table!r}):\n"
+                    f"            print('KAOS_CASE=' + json.dumps({self.name}(*args), allow_nan=False))\n").encode()
+        return (f"const run = require('{self.module}');\n"
+                f"for (const args of {table}) console.log('KAOS_CASE=' + JSON.stringify(run(...args)));\n").encode()
+
+    def inputs(self, block):
+        if len(block) > 6000:
+            raise ValueError("Oversized example table")
+        try:
+            data = json.loads(block)
+        except ValueError:
+            # A model sometimes uses unquoted JS keys or Python string literals.
+            # Never evaluate an expression from a proposed example.
+            quoted = re.sub(r'([{,]\s*)([a-zA-Z_]\w*)\s*:', r'\1"\2":', block)
+            data = ast.literal_eval(quoted)
+        if not isinstance(data, dict):
+            raise ValueError("Missing example data")
+        label = data.get("rule")
+        cases = data.get("inputs")
+        if (not isinstance(label, str) or not re.fullmatch(regression._LABEL, label)
+                or not isinstance(cases, list) or not 2 <= len(cases) <= 12):
+            raise ValueError("Invalid example table")
+        if self.arity == 1 and any(not isinstance(args, list) or len(args) != 1 for args in cases):
+            cases = [[value] for value in cases]
+        unique = []
+        for args in cases:
+            if not isinstance(args, list) or len(args) != self.arity:
+                raise ValueError("Incorrect argument count")
+            _validate(args)
+            if json.loads(json.dumps(args)) != args:
+                raise ValueError("Non-JSON argument")
+            if not any(json.dumps(args) == json.dumps(row) for row in unique):
+                unique.append(args)
+        if len(unique) < 2:
+            raise ValueError("Too few distinct cases")
+        return label, unique
+
+    def capture(self, label, cases, result):
+        if result.returncode:
+            raise ValueError("Reference failed")
+        values = [json.loads(line.split('KAOS_CASE=', 1)[1]) for line in result.output.splitlines()
+                  if re.match(r"^(?:# )?KAOS_CASE=", line)]
+        if len(values) != len(cases):
+            raise ValueError("Incomplete reference output")
+        table = [{"args": args, "expected": value} for args, value in zip(cases, values, strict=True)]
+        return self.render(json.dumps({"rule": label, "cases": table}))
+
 
 def _invalid(value):
     raise ValueError("Invalid JSON literal")

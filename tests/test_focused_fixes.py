@@ -258,7 +258,7 @@ async def test_literal_examples_use_the_original_public_function(project):
     async with session(project, router) as s:
         result = await s.prompt(REQUEST)
         assert result.stop_reason == "end_turn"
-        assert "exactly 1 arguments" in router.seen[0][-1]["content"]
+        assert "from clamp import clamp" in router.seen[0][-1]["content"]
         assert "from clamp import clamp" in s.workspace.read_text(ADDED)
         assert regression.active(s)[0][0].label == data["rule"]
 
@@ -311,3 +311,96 @@ def test_ambiguous_api_still_uses_model_written_tests():
     assert not entry(item, SOURCE + "\ndef second(): pass", EXAMPLE)
     assert not entry(item, SOURCE, "from elsewhere import clamp")
     assert not entry(item, "async " + SOURCE, EXAMPLE)
+
+
+@pytest.mark.asyncio
+async def test_verified_finish_requires_stable_red_green_and_unchanged_files(project):
+    offline(project)
+    router = ScriptedRouter([
+        reply("DEFER"),
+        reply(calls=[("write_file", {"path": ADDED, "content": TEST})]),
+        reply(calls=[("write_file", {"path": "clamp.py", "content": FIX})]),
+        reply(calls=[("bash", {"command": COMMAND})]),
+        reply("Final summary", calls=[("bash", {"command": COMMAND})]),
+        reply("Should not need another call"),
+    ])
+    async with session(project, router, limit=8) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "end_turn" and regression.active(s)
+        assert "failed twice" in result.text and len(router.seen) == 5
+
+
+@pytest.mark.asyncio
+async def test_repeating_a_weak_test_does_not_conclude_the_turn(project):
+    offline(project)
+    weak = TEST.replace("clamp(-3)", "clamp(0)")
+    router = ScriptedRouter([
+        reply("DEFER"),
+        reply(calls=[("write_file", {"path": ADDED, "content": weak})]),
+        reply(calls=[("write_file", {"path": "clamp.py", "content": FIX})]),
+        reply(calls=[("bash", {"command": COMMAND})]),
+        reply("Final summary", calls=[("bash", {"command": COMMAND})]),
+        reply("Check still needs work"),
+    ])
+    async with session(project, router, limit=8) as s:
+        result = await s.prompt(REQUEST)
+        assert "Check still needs work" in result.text and not regression.active(s)
+
+
+def code_reply(code):
+    return reply(f"```python\n{code}\n```")
+
+
+def reference_reply(code, inputs):
+    import json
+    data = json.dumps({"rule": "negative_numbers_become_zero", "inputs": inputs})
+    return reply(code_reply(code).content + f"\n```json\n{data}\n```")
+
+
+@pytest.mark.asyncio
+async def test_independent_reference_uses_fresh_context_and_leaves_literals(project):
+    offline(project)
+    alt = "def clamp(x):\n    return 0 if x < 0 else x\n"
+    router = ScriptedRouter([code_reply(FIX), reference_reply(alt, [[2], [-3], [0]])])
+    async with session(project, router) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "end_turn" and regression.active(s)
+        assert s.workspace.read_text("clamp.py").strip() == FIX.strip()
+        assert "[-3], 0" in s.workspace.read_text(ADDED)
+        assert "if x <" not in s.workspace.read_text(ADDED)
+        assert all("max(x, 0)" not in m["content"] for m in router.seen[1])
+        assert s.usage_total["calls"] == 2
+
+
+@pytest.mark.asyncio
+async def test_divergent_reference_and_candidate_do_not_write(project):
+    offline(project)
+    router = ScriptedRouter([code_reply(FIX), reference_reply("def clamp(x):\n    return abs(x)", [[2], [-3]]),
+                             reply("Need help")])
+    async with session(project, router) as s:
+        result = await s.prompt(REQUEST)
+        assert not result.changed_files and not regression.active(s)
+        assert router.tools_seen[-1] and result.text == "Need help"
+
+
+@pytest.mark.asyncio
+async def test_reference_probe_obeys_denial(project, monkeypatch):
+    offline(project)
+
+    async def deny(request):
+        assert request["kind"] == "execute" and "KAOS_CASE" in request["preview"]
+        return False
+
+    monkeypatch.setattr(regression, "_run", lambda *_a, **_k: pytest.fail("ran without permission"))
+    router = ScriptedRouter([code_reply(FIX), reference_reply(FIX, [[2], [-3]])])
+    async with session(project, router, Permissions("ask", ask=deny)) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "cancelled" and not result.changed_files
+
+
+def test_literal_inputs_never_evaluate_expressions():
+    from kaos.harness.example_tests import Entry
+    entry = Entry("clamp", "clamp", 1)
+    with pytest.raises((ValueError, SyntaxError)):
+        entry.inputs('{"rule":"invalid","inputs":[[1],[danger()]]}')
+    assert entry.inputs('{"rule":"arrays","inputs":[[1,2],[3]]}')[1] == [[[1, 2]], [[3]]]
