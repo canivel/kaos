@@ -118,7 +118,7 @@ function render([followup, fresh, development, fixtures, gpt]) {
   for (const id of ['arm', 'task', 'phase']) by(id).onchange = show;
   function openLink() {
     const hash = location.hash.slice(1);
-    const link = /^run=(\d+)-([a-z]+)-(branch|intact)$/.exec(hash);
+    const link = /^run=(\d+)-([a-z]+)-(branch|intact|correction)$/.exec(hash);
     const target = link && runs[Number(link[1])];
     const study = target ? target[0] : Object.hasOwn(studies, hash) ? hash : 'followup';
     by('study').value = study;

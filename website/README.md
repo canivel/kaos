@@ -1,4 +1,4 @@
-# KAOS website
+# Kaos website
 
 [www.kaosharness.com](https://www.kaosharness.com/) runs on the
 `kaos-harness` Vercel project. The root domain redirects to www. This is a
@@ -25,10 +25,18 @@ From the linked `website/` folder, use `npx vercel` for a preview or
   reduced motion, the static fallback (`assets/weave.jpg`) and mobile scrolling.
 - `site.js` handles navigation, the recording chapters, the interactive gateway replay and
   copying install commands.
-- The retention chart under the hero links to each submitted refactor in
-  `retention.html`. Keep the five JSON files under `assets/retention-*` in
-  sync with [the archive](../benchmarks/branch_retention/README.md). Run
-  `node --test website/tests/*.cjs` from the project root to verify the chart.
+- The [leaderboard](https://www.kaosharness.com/#benchmarks) follows the hero.
+  It shows [fix retention](https://www.kaosharness.com/?area=retention#benchmarks),
+  [bug fixing](https://www.kaosharness.com/?area=fixes#benchmarks),
+  [speed](https://www.kaosharness.com/?area=time#benchmarks) and
+  [estimated cost](https://www.kaosharness.com/?area=cost#benchmarks).
+  The first two views group scores by model. Expand a harness to inspect each test.
+  The other views use only the five complete Sonnet runs on the three terminal tasks.
+- After updating the [archive](../benchmarks/branch_retention/README.md) or the timing data,
+  run `node scripts/leaderboard.cjs` from the repository root. Commit the resulting
+  static tables in `website/index.html`. Keep the five JSON files under
+  `assets/retention-*` in sync with the archive. Keep run IDs aligned with
+  `retention.js` so older links still work. Run `node --test website/tests/*.cjs`.
 - The timing chart in `index.html` uses the [verified trial data](../benchmarks/terminal_bench/dev/speed-2026-12-12.results.json).
   Each `data-seconds` list gives total, logs, async and Vim times in that order.
   Keep the static totals, bar widths, captions, evidence tables and root README

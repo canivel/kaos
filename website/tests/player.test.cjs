@@ -42,35 +42,43 @@ test('the parallel agents demo and benchmark copies match their sources',()=>{
   }
 });
 
-test('the home comparison links every follow-up and counts verified submissions',()=>{
+test('the static leaderboard follows the hero and matches both benchmark archives',()=>{
   const home=read('index.html');
-  assert.ok(home.indexOf('id="benchmarks"') < home.indexOf('id="how"'));
+  assert.match(home,/<section class="hero">(?:(?!<\/section>)[\s\S])*<\/section>\s*<section id="benchmarks"/);
+  assert.equal(require('../../scripts/leaderboard.cjs').render(home),home);
+  const panels=home.split('<div class="board-panel"').slice(1);
+  assert.equal(panels.length,4);
+  for(const [i,area] of ['retention','fixes','time','cost'].entries()){
+    assert.ok(home.includes('aria-controls="board-'+area+'"'));
+    assert.ok(panels[i].startsWith(' id="board-'+area+'">'));
+    assert.equal(panels[i].match(/<tr data-values=/g).length,i<2?8:5);
+  }
+  assert.ok(panels[0].includes('data-values="75 3 3"'));
+  assert.ok(panels[2].includes('32.65 s'));
+  assert.ok(panels[3].includes('$0.1261'));
+});
+test('each result links to its original run and matches the verified outcome',()=>{
+  const home=read('index.html');
   const groups=[
-    ['followup',['KAOS 3.4.1','KAOS Sonnet','Claude Code'],['invoice','labels','calendar','playlist']],
-    ['gpt',['Kaos GPT','Codex CLI'],['invoice','labels','calendar','playlist']],
-    ['results',['KAOS Qwen','OpenHands SDK','OpenCode'],['delivery','backoff']]
+    ['followup',['KAOS 3.4.1','KAOS Sonnet','Claude Code']],
+    ['gpt',['Kaos GPT','Codex CLI']],
+    ['results',['KAOS Qwen','OpenHands SDK','OpenCode']]
   ];
-  const chart=home.slice(home.indexOf('<figure class="recovery card"'),home.indexOf('id="how"'));
   let index=0, links=0;
-  for(const [file,arms,tasks] of groups){
+  for(const [file,arms] of groups){
     const source=JSON.parse(read('assets/retention-'+file+'.json'));
     for(const arm of arms){
-      let total=0;
-      const row=chart.split('<div class="result-row">').find(r=>r.includes('#run='+index+'-'));
-      assert.ok(row,arm);
-      for(const phase of ['branch','intact'])for(const task of tasks){
-        const matches=source.filter(r=>r.arm===arm&&r.name===task&&r.phase===phase);
-        assert.equal(matches.length,1);
-        const r=matches[0];
+      for(const r of source.filter(r=>r.arm===arm)){
         const ok=['exit 0','end_turn','merged'].includes(r.completion)&&r.grade.behavior&&r.grade.suite;
-        if(ok)total++;
-        const link='retention.html#run='+index+'-'+task+'-'+phase;
-        assert.ok(row.includes('href="'+link+'" class="'+(ok?'recovered':'missed')+'"'),link);
+        const id='retention.html#run='+index+'-'+r.name+'-'+r.phase;
+        const anchor=home.split('href="'+id+'"');
+        assert.equal(anchor.length,2,id);
+        assert.ok(anchor[1].split('>')[0].includes('class="'+(ok?'pass':'miss')+'"'),id);
         links++;
       }
-      assert.ok(row.includes('<strong>'+total+'/'+(tasks.length*2)+'</strong>'),arm);
       index++;
     }
   }
-  assert.equal(chart.match(/href="retention.html#run=/g).length,links);
+  assert.equal(links,78);
+  assert.equal(home.match(/href="retention.html#run=/g).length,links);
 });

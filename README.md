@@ -45,7 +45,7 @@ For example, an older branch moved the start of the fiscal year from April to Ju
 
 The older branch has only the original smoke test. The other branch keeps any tests the agent added. Sonnet and GPT worked on the same four projects. Local Qwen used two earlier projects. A Kaos run with Qwen timed out after writing a correct fix and counted as a miss. We ran each configuration once and used these examples to develop Kaos. Compare harnesses within each model group.
 
-[Inspect all 102 submissions](https://www.kaosharness.com/retention) · [GPT results](https://www.kaosharness.com/retention#gpt) · [Local Qwen results](https://www.kaosharness.com/retention#qwen) · [Replay the grades](benchmarks/branch_retention/README.md) · [Terminal-Bench tasks](#three-terminal-bench-2-tasks-with-sonnet-55)
+[Harness leaderboard](https://www.kaosharness.com/#benchmarks) · [Inspect all 102 submissions](https://www.kaosharness.com/retention) · [GPT results](https://www.kaosharness.com/retention#gpt) · [Local Qwen results](https://www.kaosharness.com/retention#qwen) · [Replay the grades](benchmarks/branch_retention/README.md) · [Terminal-Bench tasks](#three-terminal-bench-2-tasks-with-sonnet-55)
 
 ## How one developer’s correction helps the team
 

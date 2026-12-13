@@ -335,3 +335,83 @@ for (const chart of document.querySelectorAll('.bench-chart')) {
   choices.hidden = false;
   selectTrial(0);
 }
+
+// The tables and evidence links also work without JavaScript.
+const board = document.querySelector('#benchmarks');
+if (board) {
+  const toolbar = board.querySelector('.board-tools');
+  const filter = toolbar.querySelector('select');
+  const buttons = [...toolbar.querySelectorAll('button')];
+  const scope = board.querySelector('#board-scope');
+  const baseScope = scope.textContent;
+  function selectArea(button, share = true) {
+    const area = document.getElementById(button.getAttribute('aria-controls'));
+    const terminal = ['board-time', 'board-cost'].includes(area.id);
+    buttons.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+    board.querySelectorAll('.board-panel').forEach(p => { p.hidden = p !== area; });
+    filter.parentElement.hidden = terminal;
+    area.querySelectorAll('tbody').forEach(body => {
+      body.hidden = !terminal && filter.value !== 'all' && body.dataset.model !== filter.value;
+    });
+    if (share) {
+      const url = new URL(location.href);
+      url.searchParams.set('area', area.id.slice('board-'.length));
+      if (terminal || filter.value === 'all') url.searchParams.delete('model');
+      else url.searchParams.set('model', filter.value);
+      url.hash = 'benchmarks';
+      history.replaceState(history.state, '', url);
+    }
+    scope.textContent = terminal
+      ? 'Three development tasks with memory off. Two runs per Kaos profile and one for Claude Code.'
+      : baseScope;
+  }
+  for (const panel of board.querySelectorAll('.board-panel')) {
+    const table = panel.querySelector('table');
+    const headers = [...table.querySelectorAll('thead th')].slice(2);
+    const preferred = headers[0].getAttribute('aria-sort');
+    headers.forEach((header, index) => {
+      const sort = document.createElement('button');
+      sort.textContent = header.textContent;
+      sort.title = 'Sort within each model';
+      header.replaceChildren(sort);
+      sort.addEventListener('click', () => {
+        const direction = header.getAttribute('aria-sort') === preferred
+          ? (preferred === 'ascending' ? 'descending' : 'ascending') : preferred;
+        headers.forEach(h => h.removeAttribute('aria-sort'));
+        header.setAttribute('aria-sort', direction);
+        for (const body of table.tBodies) {
+          const rows = [...body.querySelectorAll('[data-values]')];
+          const score = row => Number(row.dataset.values.split(' ')[index]);
+          rows.sort((a,b) => (score(a) - score(b)) * (direction === 'ascending' ? 1 : -1));
+          for (const row of rows) {
+            const toggle = row.querySelector('[aria-controls]');
+            body.append(row);
+            if (toggle) body.append(document.getElementById(toggle.getAttribute('aria-controls')));
+          }
+        }
+      });
+    });
+    for (const link of table.querySelectorAll('[data-runs]')) {
+      const detail = document.getElementById(link.dataset.runs);
+      const row = link.closest('tr');
+      const toggle = document.createElement('button');
+      toggle.append(...link.childNodes);
+      toggle.setAttribute('aria-controls', detail.id);
+      toggle.setAttribute('aria-expanded', 'false');
+      const name = toggle.querySelector('img').alt + toggle.textContent;
+      toggle.setAttribute('aria-label', name + ' · ' + row.cells[1].textContent + ' · Test results');
+      link.replaceWith(toggle);
+      toggle.addEventListener('click', () => {
+        detail.hidden = !detail.hidden;
+        toggle.setAttribute('aria-expanded', String(!detail.hidden));
+      });
+    }
+  }
+  buttons.forEach(button => button.addEventListener('click', () => selectArea(button)));
+  filter.addEventListener('change', () => selectArea(toolbar.querySelector('[aria-pressed=true]')));
+  const params = new URLSearchParams(location.search);
+  if ([...filter.options].some(o => o.value === params.get('model'))) filter.value = params.get('model');
+  const requested = buttons.find(b => b.getAttribute('aria-controls') === 'board-' + params.get('area'));
+  selectArea(requested || buttons[0], false);
+  toolbar.hidden = false;
+}
