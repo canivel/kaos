@@ -468,3 +468,25 @@ async def test_two_disagreeing_drafts_require_another_verified_solution(project)
         assert s.workspace.read_text("clamp.py").strip() == FIX.strip()
         assert all("abs(x)" not in m["content"] and "max(x, 0)" not in m["content"]
                    for m in router.seen[2])
+
+
+def test_precision_and_encoding_guidance_stays_scoped_to_the_problem_and_language():
+    from kaos.harness.example_tests import Entry
+    js = Entry("./process", "", 1)
+    py = Entry("process", "process", 1)
+    assert "BigInt" in focused._representation_hints(js, "Compare exact integers.")
+    assert "BigInt" not in focused._representation_hints(py, "Compare exact integers.")
+    assert "code points" in focused._representation_hints(js, "Measure UTF-8 length.")
+    assert "collision" in focused._representation_hints(js, "Merge unique pairs.")
+    assert not focused._representation_hints(js, "Sum the amounts.")
+
+
+@pytest.mark.asyncio
+async def test_weak_reference_table_gets_a_fresh_counterexample_request(project):
+    offline(project)
+    router = ScriptedRouter([code_reply(FIX), reference_reply(FIX, [[2], [4]]), reply('{"x": 2}\n{"x": -3}')])
+    async with session(project, router, limit=6) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "end_turn" and regression.active(s)
+        assert "counterexample" in router.seen[2][0]["content"]
+        assert "[-3], 0" in s.workspace.read_text(ADDED)

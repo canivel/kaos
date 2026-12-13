@@ -172,6 +172,29 @@ REFERENCE = ("You are independently specifying behavior for regression tests. Ka
              "Use valid inputs, no expected outputs. JSON literals only, double quotes, no expressions. ")
 
 
+def _representation_hints(entry, context):
+    """Highlight implementation pitfalls that can survive two similar solutions."""
+    advice = []
+    if not entry.name:  # CommonJS
+        if re.search(r"\b(?:exact integers?|safe integers?|precision|\d+ digits?|64.bit|bigint)\b", context, re.I):
+            advice.append("For exact integer operations beyond Number.MAX_SAFE_INTEGER, use BigInt from "
+                          "the original strings or safe inputs before any conversion or arithmetic. "
+                          "Compare using < and >. Preserve the API result type. In JSON examples use plain decimal "
+                          "numbers or strings matching the API. Never append n to JSON numbers.")
+        if re.search(r"\b(?:unicode|utf.?8|utf.?16|bytes?|code points?)\b", context, re.I):
+            advice.append("Distinguish UTF-8 bytes, UTF-16 units and code points. Iterate over whole "
+                          "code points with for...of. Measure encoded sizes with Buffer.byteLength. "
+                          "Never decode incomplete byte sequences. Test mixed ASCII and emoji at a boundary.")
+        if re.search(r"\b(?:pairs?|tuples?|components?|separators?|composite|delimiter)\b", context, re.I):
+            advice.append("Keep compound keys collision-free. Use nested maps or JSON.stringify on the "
+                          "whole array of components. Never concatenate strings with a delimiter. "
+                          "Test a collision where the delimiter occurs inside either field.")
+    if re.search(r"\b(?:number of|count)\s+(?:unique|distinct)\b", context, re.I):
+        advice.append("Count actual distinct elements. Keep the count separate from the distance "
+                      "between endpoints and from the number missing. Test sparse and repeated data.")
+    return "".join("\n" + instruction for instruction in advice)
+
+
 class Comparison:
     """Independently draft a fix and a reference implementation.
 
@@ -188,7 +211,7 @@ class Comparison:
         self.candidate = self.reference = None
         self.lines = False
         self.retry = self.failed_probe = None
-        self.hints = ""
+        self.hints = _representation_hints(entry, context)
         self.round_each = False
         if re.search(r"\bround(?:ing|ed)?\b", context, re.I):
             self.hints += ("\nUse the given units throughout. Round at the specified stage (per item or "
@@ -206,27 +229,39 @@ class Comparison:
                            "records. Test repeated keys, ties and out-of-range values when permitted. "
                            "For Boolean fields test both ways round on two records sharing a key.")
 
-    def messages(self, system):
-        system += self.hints
+    def messages(self, system, *, data_only=False):
+        if not data_only:
+            system += self.hints
         if self.backend.proposal_context:
             system += "\n" + self.backend.proposal_context
         return [{"role": "system", "content": system}, {"role": "user", "content": self.task}]
 
     def reference_prompt(self):
-        return self.messages(REFERENCE + f"Exactly {self.entry.arity} arguments per list.")
+        prompt = REFERENCE
+        if re.search(r"\b(?:number of|count)\s+(?:unique|distinct)\b", self.task, re.I):
+            prompt = prompt.replace("Prefer direct single-pass logic.",
+                                    "Enumerate all possibilities on small inputs. Build the set of actual "
+                                    "elements for each one and measure the size of that set directly.")
+        return self.messages(prompt + f"Exactly {self.entry.arity} arguments per list.")
 
-    def input_prompt(self):
+    def input_prompt(self, *, distinguish=False):
         self.lines = True
         emphasis = ""
         if self.round_each:
             emphasis = (" Include a case where rounding each element and rounding the total differ. "
                         "Try repeated values exactly on a half-unit boundary.")
+        if distinguish:
+            emphasis += (" The last cases all passed the buggy code. Focus on a counterexample: "
+                         "where does the current implementation violate the specification? Include "
+                         "invalid values only when the specification defines their behavior. "
+                         "Include edge cases and adversarial orderings, not just typical examples.")
         return self.messages(
             "Generate four inputs as JSON Lines in one code fence. Write one JSON object per line. "
             "Each object maps argument names to values. Required keys: " + json.dumps(self.entry.parameters)
             + ". Match the types and nesting in the existing test. For array arguments include multiple "
             "elements per example. Include a case that exposes the original bug. Cover each requirement. "
-            "No outer array, expressions, labels, expected results or prose. Double quotes only." + emphasis)
+            "No outer array, expressions, labels, expected results or prose. Double quotes only." + emphasis,
+            data_only=not (self.round_each or distinguish))
 
     def reconsider(self):
         return self.messages(SOLVE + "\nTwo proposals disagree. Derive the result again independently. "
@@ -378,7 +413,7 @@ async def attempt(backend, text, context, before, command):
             break
         if compare and compare.candidate:
             if problem.startswith("New test") and not compare.lines:
-                messages = compare.input_prompt()
+                messages = compare.input_prompt(distinguish=True)
                 continue
             if not compare.retry and backend.max_iterations >= 5 and problem.startswith("Proposed correction"):
                 compare.retry = test
