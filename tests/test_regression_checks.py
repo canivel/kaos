@@ -452,11 +452,21 @@ async def test_recover_missing_assertion_from_followup_trial(project, name):
     files = next(row["files"] for row in rows if row["arm"] == "KAOS Sonnet"
                  and row["name"] == name and row["phase"] == "correction")
     ws = project[1]
+    if os.name == "nt":
+        # The default node --test subprocess runner times out in AppContainer.
+        # Run the original smoke test and any recovered tests in one process.
+        ws.write_text("suite.cjs", """const fs = require('node:fs');
+for (const file of fs.readdirSync('.').sort()) {
+  if (file.endsWith('.test.js')) require('./' + file);
+}
+""")
+        command = "node suite.cjs"
     for file, data in {**tests, path: before}.items():
         ws.write_text(file, data)
     async with configured(project, files, command=command) as first:
         await first.prompt(prompt)
-        rule, _ = next(checks.entries(first.bank, first.scope))
+        assert regression.active(first), "The original test was not learned"
+        rule, _ = regression.active(first)[0]
         if name == "labels":
             assert len(rule.label) == 66
     missing = ws.root / rule.test

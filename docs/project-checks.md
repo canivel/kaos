@@ -27,6 +27,8 @@ Written memory works separately. Kaos can choose relevant notes for a prompt. Th
 
 Open a project with automatic sandbox selection. Use a test runner installed where an AppContainer can read it, such as Program Files. A user-only install under your profile may be inaccessible. The Windows test job uses system-accessible Node and Python executables. Kaos sets Node’s preserve-symlinks options inside the copy because the runner cannot inspect the drive root. Check projects that depend on symlink resolution separately.
 
+On Windows CI, the default `node --test` runner timed out in the AppContainer on two small projects. If this happens, configure a single-process test command for the project before making a correction. For example, use `node suite.cjs` with a file that loads all your CommonJS tests. The [Windows replay test](../tests/test_regression_checks.py) shows a runner for top-level `.test.js` files. Keep the same command for later sessions.
+
 Each invocation gets its own snapshot, temporary profile and process tree. A refused launch, missing runner or timeout cannot count as a successful validation. Kaos never retries that check outside the container. This applies to automatic test validation and replay. Ordinary shell commands and manual test runs still use your normal Windows account.
 
 ## How Kaos evaluates checks
