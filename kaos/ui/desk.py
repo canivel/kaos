@@ -369,9 +369,16 @@ class Desk:
         session.check_mode = prefs["learning"]
         conv = Conversation(self, session, agent, str(ws.root))
         session.on_event = conv.on_event
-        session.permissions = Permissions(prefs["mode"], ask=conv.ask)
+        mode = prefs["mode"]
+        if fork:
+            source = fork["mode"]
+            if source in ("readonly", "plan"):
+                mode = source
+            elif mode == "auto":
+                mode = "ask"
+        session.permissions = Permissions(mode, ask=conv.ask)
         if hasattr(session.backend, "plan"):
-            session.backend.plan = prefs["mode"] == "plan"
+            session.backend.plan = mode == "plan"
         await session.start()
         from kaos.harness.commands import Commands
         async def confirm_swarm(names, workers):
@@ -404,8 +411,6 @@ class Desk:
                 conv.emit("note", {"text": autopilot.verify_note(settled), "style": "dim"})
         if fork:
             self.afs.set_state(conv.id, "desk_fork", fork)
-            # A branch must never inherit broader approvals than its source.
-            conv.cmds._set_mode(fork["mode"] if fork["mode"] in ("plan", "readonly") else "ask")
         conv.fork = fork or self.afs.get_state_or(conv.id, "desk_fork", {})
         if conv.fork:
             for row in conv.fork["messages"]:
@@ -416,7 +421,7 @@ class Desk:
         if session.transcript:
             conv.title = session.transcript[0].get("text", "")[:80]
             for m in session.transcript:
-                conv.emit("history", conversation.history([m])[0]["data"])
+                conv.emit("history", conversation.message(m))
         # a new conversation in the same project ends the idle ones there, so
         # their outcome and lessons are settled without anyone pressing "end"
         for other in list(self.conversations.values()):
@@ -637,6 +642,7 @@ class Desk:
             except Exception:  # noqa: BLE001
                 conv.task.cancel()
         await self.learn(conv)
+        self.afs.set_state(conv.id, "desk_mode", conv.session.permissions.mode)
         conv.closed = True
         for fut in list(conv.asks.values()):
             if not fut.done():

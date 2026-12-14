@@ -961,12 +961,16 @@ def test_desktop_fork_and_edit_keep_independent_context(client, desk, repo):
     assert "Follow up" in prompt
     assert client.get(f"{base}/{cid}").json()["events"] == snap["events"]
     assert client.post(f"{base}/{cid}/finish", json={}).status_code == 200
+    from kaos.ui.conversation import branch as split
+    assert split(desk, source)[2]["messages"][-1]["text"] == "First answer"
     desk.conversations.pop(cid)
+    desk.save_prefs({"mode": "auto"})
     saved = client.get(f"{base}/{cid}").json()
     msg = saved["events"][2]
     assert msg["data"]["text"] == "Later question"
     edited = client.post(base, json={"text": "Revised question", "fork": {
         "id": cid, "seq": msg["seq"], "edit": True, "original": "Later question"}}).json()
+    assert edited["mode"] == "readonly"
     wait(client, edited["id"], idle)
     prompt = router.seen[-1][-1]["content"]
     assert "First answer" in prompt and "Later" not in prompt and "Revised question" in prompt
@@ -1012,3 +1016,22 @@ def test_incompatible_agent_declines_image_before_turn(client, desk, repo):
                          "text":"Describe", "files":[{"name":"a.png","data":"iVBORw0KGgo="}]})
     assert result.status_code == 400 and "vision model" in result.json()["error"]
     assert (repo / "a.txt").read_text() == "one\n"
+
+
+def test_fork_after_tool_preserves_reply_boundaries(client, desk, repo):
+    from kaos.ui.conversation import branch
+
+    cid = client.post("/api/desk/conversations", json={"cwd": str(repo), "agent": "fake"}).json()["id"]
+    conv = desk.conversations[cid]
+    conv.emit("user", {"text": "Explain the change"})
+    conv.emit("text", {"text": "Checking"})
+    conv.emit("tool_call", {"id": "read", "input": "private"})
+    conv.emit("tool_update", {"id": "read", "output": "private"})
+    conv.emit("text", {"text": "Discard this"})
+    conv.emit("text_discard")
+    conv.emit("text", {"text": "All "})
+    conv.emit("text", {"text": "done"})
+    seq = len(conv.events) - 1
+    conv.emit("text", {"text": " later"})
+    fork = branch(desk, {"id": cid, "original": "All done", "seq": seq})[2]
+    assert [m["text"] for m in fork["messages"]] == ["Explain the change", "Checking", "All done"]

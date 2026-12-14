@@ -64,17 +64,16 @@ const chat = (() => {
 
   function cancelFork() {
     const input = $('input'), d = draft(input);
-    if (!d.fork) return;
+    if (!d.fork || d.sending) return;
     input.value = d.saved;
-    d.fork = null;
-    d.saved = '';
-    paint(input);
+    // A file attached to a cancelled edit must never travel with the restored draft.
+    reset(input);
     grow(input);
     input.focus();
   }
   function fork(message, edit) {
     const input = $('input'), d = draft(input);
-    if (cur.busy) return toast('Wait for the current reply to finish.');
+    if (cur.busy || d.sending) return toast('Wait for the current reply to finish.');
     if (d.fork || d.files.length || d.reading) return toast('Finish the current draft or remove its attachments first.');
     d.saved = input.value;
     d.fork = {id:cur.id, seq:message.seq, original:message.raw, edit};

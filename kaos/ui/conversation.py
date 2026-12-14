@@ -3,17 +3,21 @@
 from kaos.harness.attachments import read_files
 
 
+def message(row):
+    return {
+        "role": row["role"],
+        "text": row.get("text", ""),
+        **({"files": row["files"]} if row.get("files") else {}),
+    }
+
+
 def history(rows):
     return [
         dict(
             seq=i,
             type="history",
             at=0,
-            data={
-                "role": row["role"],
-                "text": row.get("text", ""),
-                **({"files": row["files"]} if row.get("files") else {}),
-            },
+            data=message(row),
         )
         for i, row in enumerate(rows)
     ]
@@ -27,7 +31,7 @@ def branch(desk, request):
         raise ValueError("Choose a conversation.")
     live = desk.conversations.get(parent)
     if live:
-        if live.busy or live.finishing:
+        if live.busy or (live.finishing and not live.closed):
             raise ValueError("Wait for the current reply to finish before forking.")
         cwd, agent, events = live.cwd, live.agent, live.events
         mode = live.session.permissions.mode
@@ -39,7 +43,7 @@ def branch(desk, request):
             raise ValueError("The original conversation is no longer available.")
         cwd = desk.afs.status(parent)["config"]["cwd"]
         agent = row[0].removeprefix("acp:")
-        mode = "ask"
+        mode = desk.afs.get_state_or(parent, "desk_mode", "ask")
         previous = desk.afs.get_state_or(parent, "desk_fork", {})
         events = history(
             previous.get("messages", []) + desk.afs.get_state_or(parent, "transcript", [])
@@ -53,7 +57,8 @@ def branch(desk, request):
         if kind in ("user", "history"):
             streaming = False
             rows.append({"role": "user" if kind == "user" else d["role"], "text": d["text"]})
-        elif kind == "turn_start":
+        elif kind in ("turn_start", "tool_call", "ask", "plan", "project_check", "consensus"):
+            # The renderer starts a new reply after these cards.
             streaming = False
         elif kind == "text":
             if not streaming:
