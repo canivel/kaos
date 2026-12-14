@@ -317,7 +317,7 @@ if (replay) {
 }
 
 // Keep every harness visible. The URL selects a metric, never a competitor.
-const board = document.querySelector('#benchmarks');
+const board = document.querySelector('#benchmarks .board-tools')?.closest('#benchmarks');
 if (board) {
   const toolbar = board.querySelector('.board-tools');
   const buttons = [...toolbar.querySelectorAll('button')];

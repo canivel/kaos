@@ -461,7 +461,7 @@ class Workspace:
             raise WorkspaceError(f"no such file: {path}")
         return p.read_text(encoding="utf-8", errors="replace")
 
-    def write_text(self, path: str, content: str) -> int:
+    def write_text(self, path: str, content: str, *, create: bool = False) -> int:
         p = self.resolve(path)
         # the same two places a sandboxed command may not write: they run code
         # or redirect git later, when the person (or git_push) uses the repository
@@ -472,7 +472,13 @@ class Workspace:
                     "those; ask the person to.")
         p.parent.mkdir(parents=True, exist_ok=True)
         data = content.encode("utf-8")
-        p.write_bytes(data)
+        if create:
+            if (self.root / path) != p:
+                raise WorkspaceError("Cannot create a file through a symlink")
+            with p.open("xb") as file:
+                file.write(data)
+        else:
+            p.write_bytes(data)
         self._mirror(p, data)
         return len(data)
 

@@ -1,5 +1,7 @@
 # Fifteen bug fixes on one local model
 
+See the [later 49-task Kaos and OpenCode retest](paired-results/README.md) for the revised harness and first attempts on 34 additional tasks.
+
 ## Results
 
 [The first run](results.json) covers one attempt per harness on all 15 tasks. Kaos ran from [f7603bd](https://github.com/canivel/kaos/commit/f7603bd), before the follow-up changes. We committed the [protocol](https://github.com/canivel/kaos/tree/fc38c64/benchmarks/matched) before scoring.

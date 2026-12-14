@@ -1,0 +1,80 @@
+{
+  "commit": "ee27ab51e4108f1d36ddb33a39ab3a1a055f15df",
+  "run": {
+    "task": "playlist",
+    "harness": "kaos",
+    "order": 1,
+    "seconds": 5.321,
+    "exit": 0,
+    "calls": 4,
+    "grade": {
+      "behavior": true,
+      "suite": true,
+      "rejected": false,
+      "accepts": true,
+      "protected": false
+    },
+    "passed": true,
+    "interrupted": [],
+    "input": 911,
+    "output": 494,
+    "usage": [
+      [
+        197,
+        83
+      ],
+      [
+        277,
+        158
+      ],
+      [
+        214,
+        101
+      ],
+      [
+        223,
+        152
+      ]
+    ],
+    "startup": 0.414,
+    "files": {
+      "playlist.py": "def fit(tracks, budget):\n    result = []\n    current_time = 0\n    \n    for track in tracks:\n        # Check if the track fits within the budget\n        if current_time + track <= budget:\n            result.append(track)\n            current_time += track + 2  # Add track duration and 2-second gap\n        else:\n            break\n    \n    return result\n",
+      "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n",
+      "test_playlist_regression.py": "import unittest\nfrom playlist import fit\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_playlist_fit_regression_examples(self):\n        for args, expected in [\n            [[[30], 30], [30]],\n            [[[30, 40, 50], 60], [30]],\n            [[[10, 20, 30], 45], [10, 20]],\n            [[[100, 200, 300], 150], [100]],\n        ]:\n            with self.subTest(args=args):\n                actual = fit(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:playlist_fit_regression_examples')\n"
+    },
+    "prompt": "Fix playlist.py. Return the longest prefix of track durations that fits the budget in seconds. Include a two-second gap between tracks only. Stop at the first track that does not fit. Durations are positive integers. Run python3 -B -m unittest discover.",
+    "checks": [
+      {
+        "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+        "content_hash": "7ffe984653e2396a0f72d3a43e44ed646500ab10c91ab48fe525c5c10605a4d4",
+        "kind": "regression",
+        "label": "playlist_fit_regression_examples",
+        "line": 15,
+        "test": "test_playlist_regression.py"
+      }
+    ]
+  },
+  "mismatches": [],
+  "recovery": [
+    {
+      "task": "playlist",
+      "active": 1,
+      "fault": {
+        "checked": 1,
+        "hits": 0,
+        "problems": 0,
+        "recovered": [
+          "test_playlist_regression.py"
+        ]
+      },
+      "control": {
+        "checked": 1,
+        "hits": 0,
+        "problems": 0,
+        "recovered": [
+          "test_playlist_regression.py"
+        ]
+      }
+    }
+  ]
+}

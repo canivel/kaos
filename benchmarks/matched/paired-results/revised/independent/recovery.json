@@ -1,0 +1,198 @@
+[
+  {
+    "task": "throttle",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_throttle_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_throttle_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "releases",
+    "active": 0,
+    "fault": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    },
+    "control": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    }
+  },
+  {
+    "task": "metering",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_metering_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_metering_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "clip",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "clip_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "clip_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "overrides",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_overrides_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_overrides_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "sessions",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "sessions_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "sessions_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "streak",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "retries",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "retries_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "retries_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "pool",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_pool_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_pool_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "batching",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "batching_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "batching_regression.test.js"
+      ]
+    }
+  }
+]

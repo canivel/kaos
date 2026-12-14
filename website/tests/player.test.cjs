@@ -42,9 +42,36 @@ test('the parallel agents demo and benchmark copies match their sources',()=>{
   }
 });
 
-test('the live site excludes the benchmark and its archives',()=>{
+test('the development retest follows the hero and matches all archived attempts',()=>{
+  const home=read('index.html');
+  assert.match(home,/<\/section>\s*<section class="wrap fixes" id="benchmarks"/);
+  const board=home.split('id="benchmarks"')[1].split('</section>')[0];
+  assert.match(board,/Development retest/);
+  assert.match(board,/tuned Kaos/);
+  const get=(attempt,group)=>require('../../benchmarks/matched/paired-results/'+attempt+'/'+group+'/paired.json').runs;
+  const runs=['original','transfer','independent','confirmation'].flatMap(group=>get('verified',group));
+  const first=[...get('initial','transfer'),...get('revised','independent'),...get('confirmed','confirmation')];
+  for (const name of ['Kaos','OpenCode']){
+    function stats(rows,count){
+      const group=rows.filter(r=>r.harness===name.toLowerCase());
+      assert.equal(group.length,count);
+      assert.equal(new Set(group.map(r=>r.task)).size,count);
+      const fixed=group.filter(r=>r.passed);
+      const percent=n=>(100*n/count).toFixed(1)+'%';
+      const sum=k=>group.reduce((s,r)=>s+r[k],0);
+      return [percent(fixed.length),percent(fixed.filter(r=>r.grade.protected).length),
+              (sum('seconds')/fixed.length).toFixed(2)+' s',
+              ((7*sum('input')+28*sum('output'))/1e6/fixed.length).toFixed(4)+'¢'];
+    }
+    const row=board.split('<th scope="row">'+name+'</th>')[1].split('</tr>')[0];
+    assert.deepEqual([...row.matchAll(/<td [^>]+>([^<]+)<\/td>/g)].map(m=>m[1]),stats(runs,49));
+    const [rate,,,cost]=stats(first,34);
+    assert.ok(board.includes('fixed '+rate+' at '+cost));
+  }
+});
+test('the live site excludes the earlier archived pages',()=>{
   for(const file of ['index.html','download.html','sitemap.xml']){
-    assert.doesNotMatch(read(file),/#benchmarks|id="benchmarks"|evidence\.html|retention\.html|\/(evidence|retention)<\/loc>/);
+    assert.doesNotMatch(read(file),/evidence\.html|retention\.html|\/(evidence|retention)<\/loc>/);
   }
   const excluded=read('.vercelignore').split('\n');
   for(const entry of ['tests','retention.html','evidence.html','retention.js','assets/retention-*.json']){

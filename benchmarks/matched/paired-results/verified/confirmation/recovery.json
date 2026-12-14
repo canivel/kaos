@@ -1,0 +1,238 @@
+[
+  {
+    "task": "delivery",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_roster_behavior.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_roster_behavior.py"
+      ]
+    }
+  },
+  {
+    "task": "backoff",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "delay_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "delay_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "discount",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_invoice_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_invoice_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "labels",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "labels_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "labels_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "playlist",
+    "active": 0,
+    "fault": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    },
+    "control": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    }
+  },
+  {
+    "task": "calendar",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "calendar_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "calendar_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "builds",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_builds_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_builds_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "counters",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "counters_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "counters_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "versions",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_versions_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_versions_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "percentile",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "percentile_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "percentile_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "cutoff",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_cutoff_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_cutoff_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "patches",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "patches_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "patches_regression.test.js"
+      ]
+    }
+  }
+]

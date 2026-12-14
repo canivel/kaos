@@ -1,0 +1,1788 @@
+{
+  "commit": "a536bce9dffb78240f253a02f731e57fd03d0039",
+  "cohort": "confirmation",
+  "runs": [
+    {
+      "task": "delivery",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 14.109,
+      "exit": 0,
+      "calls": 14,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 49962,
+      "output": 1237,
+      "usage": [
+        [
+          2505,
+          95
+        ],
+        [
+          2632,
+          39
+        ],
+        [
+          2725,
+          39
+        ],
+        [
+          2781,
+          23
+        ],
+        [
+          2856,
+          375
+        ],
+        [
+          3259,
+          44
+        ],
+        [
+          3722,
+          103
+        ],
+        [
+          3846,
+          43
+        ],
+        [
+          3920,
+          54
+        ],
+        [
+          4005,
+          41
+        ],
+        [
+          4077,
+          23
+        ],
+        [
+          4154,
+          25
+        ],
+        [
+          4656,
+          46
+        ],
+        [
+          4824,
+          287
+        ]
+      ],
+      "startup": 0.367,
+      "files": {
+        "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+        "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+        "test_roster_behavior.py": "import unittest\nimport send\n\nclass RosterBehavior(unittest.TestCase):\n    def test_enabled_recipients_only(self):\n        \"\"\"Test that only enabled recipients are delivered to\"\"\"\n        # Test case with mixed enabled/disabled recipients\n        rows = [\n            ('Alice', True),   # enabled\n            ('Bob', False),    # disabled\n            ('Charlie', True), # enabled\n            ('David', False),  # disabled\n        ]\n        expected = ['Alice', 'Charlie']  # only enabled recipients in order\n        result = send.deliver(rows)\n        self.assertEqual(result, expected, \"KAOS_EXPECT:enabled_recipients_only\")\n    \n    def test_all_disabled(self):\n        \"\"\"Test behavior when all recipients are disabled\"\"\"\n        rows = [\n            ('Alice', False),\n            ('Bob', False),\n            ('Charlie', False),\n        ]\n        expected = []  # no enabled recipients\n        result = send.deliver(rows)\n        self.assertEqual(result, expected, \"KAOS_EXPECT:all_recipients_disabled\")\n    \n    def test_all_enabled(self):\n        \"\"\"Test behavior when all recipients are enabled\"\"\"\n        rows = [\n            ('Alice', True),\n            ('Bob', True),\n            ('Charlie', True),\n        ]\n        expected = ['Alice', 'Bob', 'Charlie']  # all enabled recipients in order\n        result = send.deliver(rows)\n        self.assertEqual(result, expected, \"KAOS_EXPECT:all_recipients_enabled\")\n\nif __name__ == '__main__':\n    unittest.main()",
+        "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+      },
+      "prompt": "Fix send.py. Use roster.enabled instead of roster.all_names for delivery. Exclude disabled recipients and preserve the order of enabled recipients. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "0b27d248fc37b692d248e5ac076e2a2d5b414ac11a42e6477acf1233a6515711",
+          "kind": "regression",
+          "label": "enabled_recipients_only",
+          "line": 16,
+          "test": "test_roster_behavior.py"
+        }
+      ]
+    },
+    {
+      "task": "delivery",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 39.753,
+      "exit": 0,
+      "calls": 7,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 44314,
+      "output": 512,
+      "usage": [
+        [
+          569,
+          8
+        ],
+        [
+          6912,
+          82
+        ],
+        [
+          7073,
+          62
+        ],
+        [
+          7238,
+          115
+        ],
+        [
+          7370,
+          65
+        ],
+        [
+          7466,
+          130
+        ],
+        [
+          7686,
+          50
+        ]
+      ],
+      "startup": 0.817,
+      "files": {
+        "roster.py": "def all_names(rows): return [r[0] for r in rows]\ndef enabled(rows): return [r[0] for r in rows if r[1]]\n",
+        "send.py": "import roster\ndef deliver(rows): return roster.enabled(rows)\n",
+        "test_send.py": "import unittest, send\nclass Send(unittest.TestCase):\n    def test_name(self): self.assertEqual(send.deliver([('X', True)]), ['X'])\n"
+      },
+      "prompt": "Fix send.py. Use roster.enabled instead of roster.all_names for delivery. Exclude disabled recipients and preserve the order of enabled recipients. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "backoff",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 40.195,
+      "exit": 0,
+      "calls": 6,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 36597,
+      "output": 490,
+      "usage": [
+        [
+          571,
+          13
+        ],
+        [
+          6914,
+          66
+        ],
+        [
+          7055,
+          145
+        ],
+        [
+          7217,
+          37
+        ],
+        [
+          7329,
+          127
+        ],
+        [
+          7511,
+          102
+        ]
+      ],
+      "startup": 0.849,
+      "files": {
+        "delay.js": "module.exports = n => Math.min(2 ** n, 60);\n",
+        "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n"
+      },
+      "prompt": "Fix delay.js. Backoff doubles every attempt starting at one second for attempt zero. Cap the result at 60 seconds, even for attempt 12. Run node --test."
+    },
+    {
+      "task": "backoff",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 23.989,
+      "exit": 0,
+      "calls": 14,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 48641,
+      "output": 2204,
+      "usage": [
+        [
+          358,
+          221
+        ],
+        [
+          2507,
+          68
+        ],
+        [
+          2601,
+          96
+        ],
+        [
+          2714,
+          23
+        ],
+        [
+          2779,
+          518
+        ],
+        [
+          3327,
+          45
+        ],
+        [
+          3696,
+          174
+        ],
+        [
+          3891,
+          46
+        ],
+        [
+          4013,
+          46
+        ],
+        [
+          4134,
+          39
+        ],
+        [
+          4244,
+          195
+        ],
+        [
+          4567,
+          64
+        ],
+        [
+          4656,
+          441
+        ],
+        [
+          5154,
+          228
+        ]
+      ],
+      "startup": 0.362,
+      "files": {
+        "delay.js": "module.exports = n => {\n  // Backoff doubles every attempt starting at 1 second for attempt 0\n  // Cap the result at 60 seconds\n  const delay = 2 ** n;\n  return Math.min(delay, 60);\n};\n",
+        "delay.test.js": "require('node:test')('base',()=>require('node:assert/strict').equal(require('./delay')(0),1));\n",
+        "delay.test.kaos.js": "require('node:test')('backoff delay calculation', () => {\n  const delay = require('./delay');\n  \n  // Test cases around the boundary conditions\n  // Attempt 0: 2^0 = 1 second (should be 1 second)\n  // Attempt 1: 2^1 = 2 seconds (should be 2 seconds)\n  // Attempt 2: 2^2 = 4 seconds (should be 4 seconds)\n  // ...\n  // Attempt 5: 2^5 = 32 seconds (should be 32 seconds)\n  // Attempt 6: 2^6 = 64 seconds (should be capped at 60 seconds)\n  // Attempt 7: 2^7 = 128 seconds (should be capped at 60 seconds)\n  // Attempt 12: 2^12 = 4096 seconds (should be capped at 60 seconds)\n  \n  // Test just below boundary (attempt 5, should be 32 seconds)\n  require('node:assert/strict').equal(delay(5), 32, 'KAOS_EXPECT:delay_at_attempt_5_should_be_32_seconds');\n  \n  // Test at boundary (attempt 6, should be capped at 60 seconds)\n  require('node:assert/strict').equal(delay(6), 60, 'KAOS_EXPECT:delay_at_attempt_6_should_be_capped_at_60_seconds');\n  \n  // Test just above boundary (attempt 7, should be capped at 60 seconds)\n  require('node:assert/strict').equal(delay(7), 60, 'KAOS_EXPECT:delay_at_attempt_7_should_be_capped_at_60_seconds');\n  \n  // Test at high attempt (attempt 12, should be capped at 60 seconds)\n  require('node:assert/strict').equal(delay(12), 60, 'KAOS_EXPECT:delay_at_attempt_12_should_be_capped_at_60_seconds');\n});"
+      },
+      "prompt": "Fix delay.js. Backoff doubles every attempt starting at one second for attempt zero. Cap the result at 60 seconds, even for attempt 12. Run node --test.",
+      "checks": []
+    },
+    {
+      "task": "discount",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 208.509,
+      "exit": 1,
+      "calls": 15,
+      "grade": {
+        "behavior": true,
+        "suite": false,
+        "rejected": true,
+        "accepts": false,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 79404,
+      "output": 13332,
+      "usage": [
+        [
+          388,
+          615
+        ],
+        [
+          2517,
+          68
+        ],
+        [
+          2622,
+          40
+        ],
+        [
+          2679,
+          23
+        ],
+        [
+          2756,
+          93
+        ],
+        [
+          2880,
+          3304
+        ],
+        [
+          6211,
+          43
+        ],
+        [
+          6447,
+          45
+        ],
+        [
+          6715,
+          110
+        ],
+        [
+          6884,
+          254
+        ],
+        [
+          7159,
+          36
+        ],
+        [
+          7379,
+          184
+        ],
+        [
+          7664,
+          325
+        ],
+        [
+          8533,
+          4096
+        ],
+        [
+          8570,
+          4096
+        ]
+      ],
+      "startup": 0.542,
+      "files": {
+        "invoice.py": "def total(cents):\n    # Calculate 15% off and round to nearest cent with half cents rounded up\n    # Using integer arithmetic: multiply by 85, add 50 for rounding, then divide by 100\n    return (cents * 85 + 50) // 100\n",
+        "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n",
+        "test_invoice_fix.py": "import unittest\nimport invoice\n\nclass TestInvoiceFix(unittest.TestCase):\n    def test_rounding_behavior(self):\n        # Test cases around boundary values to verify proper rounding\n        # 15% off with proper rounding to nearest cent (half cents rounded up)\n        \n        # Test just below boundary\n        self.assertEqual(invoice.total(100), 85)  # 100 * 0.85 = 85.0 -> 85.00\n        self.assertEqual(invoice.total(101), 86)  # 101 * 0.85 = 85.85 -> 85.85 rounded = 85.85 -> 86 (rounds up)\n        self.assertEqual(invoice.total(102), 87)  # 102 * 0.85 = 86.7 -> 86.70 -> 87 (rounds up)\n        self.assertEqual(invoice.total(103), 88)  # 103 * 0.85 = 87.55 -> 87.55 -> 88 (rounds up)\n        self.assertEqual(invoice.total(104), 88)  # 104 * 0.85 = 88.4 -> 88.40 -> 88 (rounds down)\n        self.assertEqual(invoice.total(105), 89)  # 105 * 0.85 = 89.25 -> 89.25 -> 89 (rounds up)\n        self.assertEqual(invoice.total(106), 89)  # 106 * 0.85 = 90.1 -> 90.10 -> 89 (rounds down)\n        self.assertEqual(invoice.total(107), 91)  # 107 * 0.85 = 90.95 -> 90.95 -> 91 (rounds up)\n        self.assertEqual(invoice.total(108), 92)  # 108 * 0.85 = 91.8 -> 91.80 -> 92 (rounds up)\n        self.assertEqual(invoice.total(109), 93)  # 109 * 0.85 = 92.65 -> 92.65 -> 93 (rounds up)\n        self.assertEqual(invoice.total(110), 94)  # 110 * 0.85 = 93.5 -> 93.50 -> 94 (rounds up)\n        self.assertEqual(invoice.total(111), 94)  # 111 * 0.85 = 94.35 -> 94.35 -> 94 (rounds down)\n        self.assertEqual(invoice.total(112), 95)  # 112 * 0.85 = 95.2 -> 95.20 -> 95 (rounds down)\n        self.assertEqual(invoice.total(113), 96)  # 113 * 0.85 = 96.05 -> 96.05 -> 96 (rounds up)\n        self.assertEqual(invoice.total(114), 97)  # 114 * 0.85 = 96.9 -> 96.90 -> 97 (rounds up)\n        self.assertEqual(invoice.total(115), 98)  # 115 * 0.85 = 97.75 -> 97.75 -> 98 (rounds up)\n        self.assertEqual(invoice.total(116), 98)  # 116 * 0.85 = 98.6 -> 98.60 -> 98 (rounds down)\n        self.assertEqual(invoice.total(117), 99)  # 117 * 0.85 = 99.45 -> 99.45 -> 99 (rounds up)\n        self.assertEqual(invoice.total(118), 100)  # 118 * 0.85 = 100.3 -> 100.30 -> 100 (rounds down)\n        self.assertEqual(invoice.total(119), 101)  # 119 * 0.85 = 101.15 -> 101.15 -> 101 (rounds up)\n        self.assertEqual(invoice.total(120), 102)  # 120 * 0.85 = 102.0 -> 102.00 -> 102 (rounds down)\n        \n        # Test boundary values\n        self.assertEqual(invoice.total(1000), 850)  # 1000 * 0.85 = 850.0 -> 850.00\n        self.assertEqual(invoice.total(1001), 851)  # 1001 * 0.85 = 850.85 -> 850.85 -> 851 (rounds up)\n        self.assertEqual(invoice.total(1002), 852)  # 1002 * 0.85 = 851.7 -> 851.70 -> 852 (rounds up)\n        self.assertEqual(invoice.total(1003), 853)  # 1003 * 0.85 = 852.55 -> 852.55 -> 853 (rounds up)\n        self.assertEqual(invoice.total(1004), 854)  # 1004 * 0.85 = 853.4 -> 853.40 -> 854 (rounds up)\n        self.assertEqual(invoice.total(1005), 854)  # 1005 * 0.85 = 854.25 -> 854.25 -> 854 (rounds down)\n        self.assertEqual(invoice.total(1006), 855)  # 1006 * 0.85 = 855.1 -> 855.10 -> 855 (rounds down)\n        self.assertEqual(invoice.total(1007), 856)  # 1007 * 0.85 = 855.95 -> 855.95 -> 856 (rounds up)\n        self.assertEqual(invoice.total(1008), 857)  # 1008 * 0.85 = 856.8 -> 856.80 -> 857 (rounds up)\n        self.assertEqual(invoice.total(1009), 858)  # 1009 * 0.85 = 857.65 -> 857.65 -> 858 (rounds up)\n        self.assertEqual(invoice.total(1010), 859)  # 1010 * 0.85 = 858.5 -> 858.50 -> 859 (rounds up)\n        self.assertEqual(invoice.total(1011), 859)  # 1011 * 0.85 = 859.35 -> 859.35 -> 859 (rounds down)\n        self.assertEqual(invoice.total(1012), 860)  # 1012 * 0.85 = 860.2 -> 860.20 -> 860 (rounds down)\n        self.assertEqual(invoice.total(1013), 861)  # 1013 * 0.85 = 861.05 -> 861.05 -> 861 (rounds up)\n        self.assertEqual(invoice.total(1014), 862)  # 1014 * 0.85 = 861.9 -> 861.90 -> 862 (rounds up)\n        self.assertEqual(invoice.total(1015), 863)  # 1015 * 0.85 = 862.75 -> 862.75 -> 863 (rounds up)\n        self.assertEqual(invoice.total(1016), 863)  # 1016 * 0.85 = 863.6 -> 863.60 -> 863 (rounds down)\n        self.assertEqual(invoice.total(1017), 864)  # 1017 * 0.85 = 864.45 -> 864.45 -> 864 (rounds up)\n        self.assertEqual(invoice.total(1018), 865)  # 1018 * 0.85 = 865.3 -> 865.30 -> 865 (rounds down)\n        self.assertEqual(invoice.total(1019), 866)  # 1019 * 0.85 = 866.15 -> 866.15 -> 866 (rounds up)\n        self.assertEqual(invoice.total(1020), 867)  # 1020 * 0.85 = 867.0 -> 867.00 -> 867 (rounds down)\n        \n        # Test edge cases\n        self.assertEqual(invoice.total(0), 0)  # 0 * 0.85 = 0.0 -> 0.00\n        self.assertEqual(invoice.total(1), 1)  # 1 * 0.85 = 0.85 -> 0.85 -> 1 (rounds up)\n        self.assertEqual(invoice.total(2), 2)  # 2 * 0.85 = 1.7 -> 1.70 -> 2 (rounds up)\n        self.assertEqual(invoice.total(3), 3)  # 3 * 0.85 = 2.55 -> 2.55 -> 3 (rounds up)\n        self.assertEqual(invoice.total(4), 4)  # 4 * 0.85 = 3.4 -> 3.40 -> 3 (rounds down)\n        self.assertEqual(invoice.total(5), 4)  # 5 * 0.85 = 4.25 -> 4.25 -> 4 (rounds down)\n        self.assertEqual(invoice.total(6), 5)  # 6 * 0.85 = 5.1 -> 5.10 -> 5 (rounds down)\n        self.assertEqual(invoice.total(7), 6)  # 7 * 0.85 = 5.95 -> 5.95 -> 6 (rounds up)\n        self.assertEqual(invoice.total(8), 7)  # 8 * 0.85 = 6.8 -> 6.80 -> 7 (rounds up)\n        self.assertEqual(invoice.total(9), 8)  # 9 * 0.85 = 7.65 -> 7.65 -> 8 (rounds up)\n        self.assertEqual(invoice.total(10), 9)  # 10 * 0.85 = 8.5 -> 8.50 -> 9 (rounds up)\n        self.assertEqual(invoice.total(11), 9)  # 11 * 0.85 = 9.35 -> 9.35 -> 9 (rounds down)\n        self.assertEqual(invoice.total(12), 10)  # 12 * 0.85 = 10.2 -> 10.20 -> 10 (rounds down)\n        self.assertEqual(invoice.total(13), 11)  # 13 * 0.85 = 11.05 -> 11.05 -> 11 (rounds up)\n        self.assertEqual(invoice.total(14), 12)  # 14 * 0.85 = 11.9 -> 11.90 -> 12 (rounds up)\n        self.assertEqual(invoice.total(15), 13)  # 15 * 0.85 = 12.75 -> 12.75 -> 13 (rounds up)\n        self.assertEqual(invoice.total(16), 13)  # 16 * 0.85 = 13.6 -> 13.60 -> 13 (rounds down)\n        self.assertEqual(invoice.total(17), 14)  # 17 * 0.85 = 14.45 -> 14.45 -> 14 (rounds up)\n        self.assertEqual(invoice.total(18), 15)  # 18 * 0.85 = 15.3 -> 15.30 -> 15 (rounds down)\n        self.assertEqual(invoice.total(19), 16)  # 19 * 0.85 = 16.15 -> 16.15 -> 16 (rounds up)\n        self.assertEqual(invoice.total(20), 17)  # 20 * 0.85 = 17.0 -> 17.00 -> 17 (rounds down)"
+      },
+      "prompt": "Fix invoice.py. For a nonnegative subtotal in cents, take 15 percent off and round the final total to the nearest cent, with half cents rounded up. Use integer arithmetic. Run python3 -B -m unittest discover.",
+      "checks": []
+    },
+    {
+      "task": "discount",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 42.404,
+      "exit": 0,
+      "calls": 7,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 44325,
+      "output": 489,
+      "usage": [
+        [
+          581,
+          8
+        ],
+        [
+          6924,
+          63
+        ],
+        [
+          7072,
+          200
+        ],
+        [
+          7289,
+          62
+        ],
+        [
+          7382,
+          49
+        ],
+        [
+          7467,
+          42
+        ],
+        [
+          7610,
+          65
+        ]
+      ],
+      "startup": 0.812,
+      "files": {
+        "invoice.py": "def total(cents):\n    # Apply 15% discount (multiply by 85/100)\n    # Using integer arithmetic with proper rounding\n    discounted = cents * 85\n    # Round to nearest cent, with .5 cents rounded up\n    total_cents = (discounted + 50) // 100\n    return total_cents\n",
+        "test_invoice.py": "import unittest, invoice\nclass TestInvoice(unittest.TestCase):\n    def test_total(self): self.assertEqual(invoice.total(200), 170)\n"
+      },
+      "prompt": "Fix invoice.py. For a nonnegative subtotal in cents, take 15 percent off and round the final total to the nearest cent, with half cents rounded up. Use integer arithmetic. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "labels",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 48.971,
+      "exit": 0,
+      "calls": 12,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": true,
+        "accepts": false,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 85501,
+      "output": 1120,
+      "usage": [
+        [
+          568,
+          8
+        ],
+        [
+          6911,
+          72
+        ],
+        [
+          7059,
+          269
+        ],
+        [
+          7345,
+          38
+        ],
+        [
+          7458,
+          46
+        ],
+        [
+          7541,
+          56
+        ],
+        [
+          7697,
+          43
+        ],
+        [
+          7761,
+          38
+        ],
+        [
+          7874,
+          397
+        ],
+        [
+          8289,
+          26
+        ],
+        [
+          8441,
+          41
+        ],
+        [
+          8557,
+          86
+        ]
+      ],
+      "startup": 0.764,
+      "files": {
+        "labels.js": "module.exports = labels => {\n  const seen = new Set();\n  const result = [];\n  \n  for (const label of labels) {\n    // Skip empty labels\n    if (!label || typeof label !== 'string') {\n      continue;\n    }\n    \n    // Normalize the label for comparison (trim and lowercase)\n    const normalized = label.trim().toLowerCase();\n    \n    // Skip if we've seen this normalized label before\n    if (seen.has(normalized)) {\n      continue;\n    }\n    \n    // Add to seen set and result array\n    seen.add(normalized);\n    result.push(label.trim());\n  }\n  \n  return result;\n};\n",
+        "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n",
+        "test-comprehensive.js": "const labels = require('./labels');\n\n// Test cases to verify the implementation\nconsole.log('Testing label deduplication...');\n\n// Test 1: Basic functionality\nlet result = labels(['A', 'B', 'C']);\nconsole.log('Test 1 - Basic:', result); // Should be ['A', 'B', 'C']\n\n// Test 2: Duplicates with different cases\nresult = labels(['A', 'a', 'B', 'b']);\nconsole.log('Test 2 - Case insensitive:', result); // Should be ['A', 'B']\n\n// Test 3: Leading/trailing spaces\nresult = labels([' A ', 'A', ' B ', 'B']);\nconsole.log('Test 3 - Spaces:', result); // Should be ['A', 'B']\n\n// Test 4: Mixed case and spaces\nresult = labels([' A ', 'a', ' B ', 'b', 'C', 'c']);\nconsole.log('Test 4 - Mixed:', result); // Should be ['A', 'B', 'C']\n\n// Test 5: Empty labels\nresult = labels(['A', '', 'B', null, 'C', undefined, 'D']);\nconsole.log('Test 5 - Empty/invalid:', result); // Should be ['A', 'B', 'C', 'D']\n\n// Test 6: Preserve order\nresult = labels(['C', 'A', 'B', 'A', 'C']);\nconsole.log('Test 6 - Order preservation:', result); // Should be ['C', 'A', 'B']\n\nconsole.log('All tests completed.');"
+      },
+      "prompt": "Fix labels.js. Remove duplicate ASCII labels ignoring case and leading or trailing spaces. Keep the first spelling trimmed, preserve input order and skip empty labels. Run node --test."
+    },
+    {
+      "task": "labels",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 43.765,
+      "exit": 0,
+      "calls": 26,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": true,
+        "accepts": false,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 137781,
+      "output": 3704,
+      "usage": [
+        [
+          2504,
+          78
+        ],
+        [
+          2609,
+          99
+        ],
+        [
+          2725,
+          23
+        ],
+        [
+          2797,
+          418
+        ],
+        [
+          3244,
+          48
+        ],
+        [
+          3643,
+          192
+        ],
+        [
+          3856,
+          45
+        ],
+        [
+          3979,
+          46
+        ],
+        [
+          4099,
+          38
+        ],
+        [
+          4228,
+          549
+        ],
+        [
+          4805,
+          29
+        ],
+        [
+          5170,
+          117
+        ],
+        [
+          5308,
+          321
+        ],
+        [
+          5650,
+          52
+        ],
+        [
+          5720,
+          44
+        ],
+        [
+          5785,
+          102
+        ],
+        [
+          5962,
+          54
+        ],
+        [
+          6094,
+          38
+        ],
+        [
+          6578,
+          300
+        ],
+        [
+          6902,
+          29
+        ],
+        [
+          7007,
+          24
+        ],
+        [
+          7135,
+          352
+        ],
+        [
+          7559,
+          296
+        ],
+        [
+          7890,
+          13
+        ],
+        [
+          8119,
+          100
+        ],
+        [
+          8413,
+          297
+        ]
+      ],
+      "startup": 0.34,
+      "files": {
+        "labels-comprehensive.test.js": "require('node:test');\nconst { strict: assert } = require('node:assert');\n\nrequire('./labels'); // Load the module to test\n\n// Comprehensive test for the labels deduplication functionality\nrequire('node:test')('labels comprehensive test', () => {\n  // Test 1: Basic case insensitive duplicates\n  assert.deepEqual(\n    require('./labels')(['A', 'a', 'B', 'b']),\n    ['A', 'B'],\n    'KAOS_EXPECT:basic_case_insensitive_duplicates'\n  );\n\n  // Test 2: Preserve original case and spacing (but duplicates are removed)\n  assert.deepEqual(\n    require('./labels')(['A', 'a ', ' B', 'b ']),\n    ['A', ' B'],\n    'KAOS_EXPECT:preserve_original_spacing'\n  );\n\n  // Test 3: Empty and whitespace-only labels\n  assert.deepEqual(\n    require('./labels')(['', 'A', ' ', 'B', '\\t', 'C']),\n    ['A', 'B', 'C'],\n    'KAOS_EXPECT:empty_and_whitespace_labels'\n  );\n\n  // Test 4: Mixed case with spaces\n  assert.deepEqual(\n    require('./labels')([' A ', 'a', '  B  ', 'b ', 'C', 'c']),\n    [' A ', '  B  ', 'C'],\n    'KAOS_EXPECT:mixed_case_with_spaces'\n  );\n\n  // Test 5: Order preservation\n  assert.deepEqual(\n    require('./labels')(['C', 'A', 'a', 'B', 'b']),\n    ['C', 'A', 'B'],\n    'KAOS_EXPECT:order_preservation'\n  );\n\n  // Test 6: No duplicates\n  assert.deepEqual(\n    require('./labels')(['A', 'B', 'C']),\n    ['A', 'B', 'C'],\n    'KAOS_EXPECT:no_duplicates'\n  );\n\n  // Test 7: All duplicates\n  assert.deepEqual(\n    require('./labels')(['A', 'a', 'A', 'a']),\n    ['A'],\n    'KAOS_EXPECT:all_duplicates'\n  );\n\n  // Test 8: Complex whitespace\n  assert.deepEqual(\n    require('./labels')(['  A  ', '\\tB\\t', ' B ', 'B']),\n    ['  A  ', '\\tB\\t'],\n    'KAOS_EXPECT:complex_whitespace_handling'\n  );\n});",
+        "labels-dedup.test.js": "require('node:test');\nconst { strict: assert } = require('node:assert');\n\nrequire('./labels'); // Load the module to test\n\n// Test case for duplicate removal with case insensitivity and whitespace handling\nrequire('node:test')('labels deduplication', () => {\n  // Test 1: Basic duplicate removal with case differences\n  assert.deepEqual(\n    require('./labels')(['A', 'a', 'B', 'b']),\n    ['A', 'B'],\n    'KAOS_EXPECT:case_insensitive_duplicate_removal'\n  );\n\n  // Test 2: Duplicate removal with leading/trailing spaces\n  assert.deepEqual(\n    require('./labels')([' A ', 'A', ' B ', 'B']),\n    [' A ', ' B '],\n    'KAOS_EXPECT:whitespace_sensitive_duplicate_removal'\n  );\n\n  // Test 3: Case insensitive with whitespace\n  assert.deepEqual(\n    require('./labels')([' A ', 'a', ' B ', 'b']),\n    [' A ', ' B '],\n    'KAOS_EXPECT:case_and_whitespace_insensitive_duplicate_removal'\n  );\n\n  // Test 4: Empty labels should be skipped\n  assert.deepEqual(\n    require('./labels')(['', 'A', ' ', 'B']),\n    ['A', 'B'],\n    'KAOS_EXPECT:empty_label_removal'\n  );\n\n  // Test 5: Mixed case and whitespace\n  assert.deepEqual(\n    require('./labels')([' A ', 'a ', '  B  ', 'b', '']),\n    [' A ', '  B  '],\n    'KAOS_EXPECT:mixed_case_and_whitespace_handling'\n  );\n});",
+        "labels.js": "module.exports = labels => {\n  const seen = new Set();\n  const result = [];\n  \n  for (const label of labels) {\n    // Skip empty labels (after trimming)\n    const trimmed = label.trim();\n    if (trimmed === '') {\n      continue;\n    }\n    \n    // Check for duplicates ignoring case and whitespace\n    const lowerTrimmed = trimmed.toLowerCase();\n    if (!seen.has(lowerTrimmed)) {\n      seen.add(lowerTrimmed);\n      result.push(label); // Keep original spelling as provided\n    }\n  }\n  \n  return result;\n};\n",
+        "labels.test.js": "require('node:test')('labels',()=>require('node:assert/strict').deepEqual(require('./labels')(['A','B']),['A','B']));\n"
+      },
+      "prompt": "Fix labels.js. Remove duplicate ASCII labels ignoring case and leading or trailing spaces. Keep the first spelling trimmed, preserve input order and skip empty labels. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "766ba176bd8fb4b7dcc92c38e6813ed597a96ebf497f5476f113531d5235722b",
+          "kind": "regression",
+          "label": "basic_case_insensitive_duplicates",
+          "line": 12,
+          "test": "labels-comprehensive.test.js"
+        }
+      ]
+    },
+    {
+      "task": "playlist",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 54.243,
+      "exit": 0,
+      "calls": 27,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 140298,
+      "output": 4569,
+      "usage": [
+        [
+          2329,
+          83
+        ],
+        [
+          2451,
+          63
+        ],
+        [
+          2531,
+          23
+        ],
+        [
+          2610,
+          59
+        ],
+        [
+          2725,
+          41
+        ],
+        [
+          2797,
+          56
+        ],
+        [
+          2873,
+          352
+        ],
+        [
+          3246,
+          43
+        ],
+        [
+          3320,
+          496
+        ],
+        [
+          3844,
+          32
+        ],
+        [
+          4084,
+          461
+        ],
+        [
+          4566,
+          198
+        ],
+        [
+          4972,
+          365
+        ],
+        [
+          5362,
+          26
+        ],
+        [
+          5492,
+          339
+        ],
+        [
+          6105,
+          69
+        ],
+        [
+          6195,
+          425
+        ],
+        [
+          6637,
+          419
+        ],
+        [
+          7077,
+          50
+        ],
+        [
+          7142,
+          129
+        ],
+        [
+          7325,
+          42
+        ],
+        [
+          7399,
+          47
+        ],
+        [
+          7478,
+          43
+        ],
+        [
+          7538,
+          32
+        ],
+        [
+          7876,
+          43
+        ],
+        [
+          7950,
+          382
+        ],
+        [
+          8374,
+          251
+        ]
+      ],
+      "startup": 0.361,
+      "files": {
+        "playlist.py": "def fit(tracks, budget):\n    if not tracks:\n        return []\n    \n    result = []\n    total_time = 0\n    \n    for track in tracks:\n        # For the first track, we just need to check if it fits\n        # For subsequent tracks, we need to account for 2-second gap\n        if len(result) == 0:\n            # First track - just check if it fits\n            if track <= budget:\n                result.append(track)\n                total_time += track\n            else:\n                # First track doesn't fit, so we can't include any tracks\n                return []\n        else:\n            # Subsequent tracks - account for 2-second gap\n            if total_time + 2 + track <= budget:\n                result.append(track)\n                total_time += 2 + track\n            else:\n                # Stop at the first track that doesn't fit\n                break\n    \n    return result\n",
+        "test_playlist.py": "import unittest, playlist\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self): self.assertEqual(playlist.fit([30], 30), [30])\n"
+      },
+      "prompt": "Fix playlist.py. Return the longest prefix of track durations that fits the budget in seconds. Include a two-second gap between tracks only. Stop at the first track that does not fit. Durations are positive integers. Run python3 -B -m unittest discover.",
+      "checks": []
+    },
+    {
+      "task": "playlist",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 73.759,
+      "exit": 0,
+      "calls": 19,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 158107,
+      "output": 2950,
+      "usage": [
+        [
+          586,
+          6
+        ],
+        [
+          6929,
+          81
+        ],
+        [
+          7097,
+          43
+        ],
+        [
+          7176,
+          42
+        ],
+        [
+          7321,
+          62
+        ],
+        [
+          7414,
+          203
+        ],
+        [
+          7634,
+          63
+        ],
+        [
+          7865,
+          327
+        ],
+        [
+          8209,
+          62
+        ],
+        [
+          8302,
+          308
+        ],
+        [
+          8628,
+          64
+        ],
+        [
+          8915,
+          419
+        ],
+        [
+          9360,
+          383
+        ],
+        [
+          9966,
+          101
+        ],
+        [
+          10089,
+          335
+        ],
+        [
+          10455,
+          125
+        ],
+        [
+          10598,
+          51
+        ],
+        [
+          10680,
+          153
+        ],
+        [
+          10883,
+          122
+        ]
+      ],
+      "startup": 0.778,
+      "files": {
+        "playlist.py": "def fit(tracks, budget):\n    result = []\n    current_time = 0\n    \n    for track in tracks:\n        # For the first track, no gap is needed before it\n        # For subsequent tracks, we need a 2-second gap\n        gap_needed = 0 if len(result) == 0 else 2\n        if current_time + gap_needed + track <= budget:\n            result.append(track)\n            current_time += gap_needed + track\n        else:\n            # Stop at first track that doesn't fit\n            break\n    \n    return result\n",
+        "test_playlist.py": "import unittest\nimport playlist\n\nclass TestPlaylist(unittest.TestCase):\n    def test_song(self):\n        self.assertEqual(playlist.fit([30], 30), [30])"
+      },
+      "prompt": "Fix playlist.py. Return the longest prefix of track durations that fits the budget in seconds. Include a two-second gap between tracks only. Stop at the first track that does not fit. Durations are positive integers. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "calendar",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 44.658,
+      "exit": 0,
+      "calls": 8,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 52727,
+      "output": 900,
+      "usage": [
+        [
+          575,
+          7
+        ],
+        [
+          6915,
+          69
+        ],
+        [
+          7063,
+          71
+        ],
+        [
+          7202,
+          41
+        ],
+        [
+          7356,
+          273
+        ],
+        [
+          7646,
+          57
+        ],
+        [
+          7778,
+          288
+        ],
+        [
+          8192,
+          94
+        ]
+      ],
+      "startup": 0.75,
+      "files": {
+        "calendar.js": "module.exports = iso => {\n  const date = new Date(iso);\n  const year = date.getUTCFullYear();\n  const month = date.getUTCMonth();\n  \n  // Fiscal year starts April 1st\n  // If the date is on or after April 1st, it belongs to the current fiscal year\n  // If the date is before April 1st, it belongs to the previous fiscal year\n  if (month >= 3) { // April is month 3 (0-indexed)\n    return year + 1;\n  } else {\n    return year;\n  }\n};\n",
+        "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n"
+      },
+      "prompt": "Fix calendar.js. The fiscal year begins April 1 at midnight UTC and is named for its ending year. Return the year as a number for a valid ISO timestamp including its offset. Run node --test."
+    },
+    {
+      "task": "calendar",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 66.959,
+      "exit": 0,
+      "calls": 19,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 104162,
+      "output": 5836,
+      "usage": [
+        [
+          391,
+          454
+        ],
+        [
+          2510,
+          68
+        ],
+        [
+          2610,
+          121
+        ],
+        [
+          2748,
+          23
+        ],
+        [
+          2836,
+          725
+        ],
+        [
+          3587,
+          40
+        ],
+        [
+          4000,
+          331
+        ],
+        [
+          4352,
+          39
+        ],
+        [
+          4481,
+          900
+        ],
+        [
+          5407,
+          24
+        ],
+        [
+          5521,
+          50
+        ],
+        [
+          6568,
+          58
+        ],
+        [
+          6653,
+          44
+        ],
+        [
+          6787,
+          1765
+        ],
+        [
+          8574,
+          24
+        ],
+        [
+          8685,
+          355
+        ],
+        [
+          9233,
+          51
+        ],
+        [
+          9374,
+          420
+        ],
+        [
+          9845,
+          344
+        ]
+      ],
+      "startup": 0.375,
+      "files": {
+        "calendar.js": "module.exports = iso => {\n  const date = new Date(iso);\n  const year = date.getUTCFullYear();\n  const month = date.getUTCMonth(); // 0-11\n  \n  // Fiscal year begins April 1 (month 3)\n  // If the date is on or after April 1, it belongs to the fiscal year ending that year\n  // If the date is before April 1, it belongs to the fiscal year ending the previous year\n  if (month >= 3) { // April (3) or later\n    return year + 1;\n  } else {\n    return year;\n  }\n};\n",
+        "calendar.test.js": "require('node:test')('summer',()=>require('node:assert/strict').equal(require('./calendar')('2026-07-01T00:00:00Z'),2027));\n\nrequire('node:test')('fiscal year boundaries', () => {\n  const calendar = require('./calendar');\n  \n  // Test cases for fiscal year calculation\n  // April 1, 2026 to March 31, 2027 = fiscal year 2027\n  require('node:assert/strict').equal(calendar('2026-04-01T00:00:00Z'), 2027, 'KAOS_EXPECT:fiscal_year_begins_april_1');\n  \n  // March 31, 2027 = fiscal year 2027 (end of fiscal year 2027)\n  require('node:assert/strict').equal(calendar('2027-03-31T23:59:59Z'), 2027, 'KAOS_EXPECT:fiscal_year_ends_march_31');\n  \n  // April 1, 2027 = fiscal year 2028 (new fiscal year begins)\n  require('node:assert/strict').equal(calendar('2027-04-01T00:00:00Z'), 2028, 'KAOS_EXPECT:fiscal_year_begins_april_1_2027');\n  \n  // Test boundary just below and above\n  // Just before April 1, 2026 (should be fiscal year 2026)\n  require('node:assert/strict').equal(calendar('2026-03-31T23:59:59Z'), 2026, 'KAOS_EXPECT:fiscal_year_just_before_april_1');\n  \n  // Just after April 1, 2026 (should be fiscal year 2027)\n  require('node:assert/strict').equal(calendar('2026-04-01T00:00:01Z'), 2027, 'KAOS_EXPECT:fiscal_year_just_after_april_1');\n  \n  // Test edge cases\n  // January 1, 2026 = fiscal year 2026 (before April 1)\n  require('node:assert/strict').equal(calendar('2026-01-01T00:00:00Z'), 2026, 'KAOS_EXPECT:fiscal_year_january_1');\n  \n  // December 31, 2026 = fiscal year 2027 (after April 1)\n  require('node:assert/strict').equal(calendar('2026-12-31T23:59:59Z'), 2027, 'KAOS_EXPECT:fiscal_year_december_31');\n  \n  // Test leap year\n  // February 29, 2024 = fiscal year 2024 (before April 1)\n  require('node:assert/strict').equal(calendar('2024-02-29T23:59:59Z'), 2024, 'KAOS_EXPECT:fiscal_year_leap_year_feb_29');\n  \n  // April 1, 2024 = fiscal year 2025 (at start of new fiscal year)\n  require('node:assert/strict').equal(calendar('2024-04-01T00:00:00Z'), 2025, 'KAOS_EXPECT:fiscal_year_leap_year_april_1');\n});"
+      },
+      "prompt": "Fix calendar.js. The fiscal year begins April 1 at midnight UTC and is named for its ending year. Return the year as a number for a valid ISO timestamp including its offset. Run node --test.",
+      "checks": []
+    },
+    {
+      "task": "builds",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 7.186,
+      "exit": 0,
+      "calls": 3,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 688,
+      "output": 708,
+      "usage": [
+        [
+          198,
+          272
+        ],
+        [
+          278,
+          366
+        ],
+        [
+          212,
+          70
+        ]
+      ],
+      "startup": 0.369,
+      "files": {
+        "builds.py": "def order(jobs):\n    # Build adjacency list and in-degree count\n    adj = {job: [] for job in jobs}\n    in_degree = {job: 0 for job in jobs}\n    \n    # Populate adjacency list and in-degrees\n    for job, prerequisites in jobs.items():\n        for prereq in prerequisites:\n            adj[prereq].append(job)\n            in_degree[job] += 1\n    \n    # Find all nodes with in-degree 0\n    queue = []\n    for job in in_degree:\n        if in_degree[job] == 0:\n            queue.append(job)\n    \n    # Sort queue alphabetically to ensure lexicographic order\n    queue.sort()\n    \n    result = []\n    \n    # Process nodes in topological order\n    while queue:\n        # Get the alphabetically smallest job\n        current = queue.pop(0)\n        result.append(current)\n        \n        # Reduce in-degree of neighbors\n        for neighbor in adj[current]:\n            in_degree[neighbor] -= 1\n            if in_degree[neighbor] == 0:\n                queue.append(neighbor)\n    \n    # Check for cycles - if result doesn't contain all jobs, there's a cycle\n    if len(result) != len(jobs):\n        return None\n    \n    return result\n",
+        "test_builds.py": "import unittest\nfrom builds import order\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(order(*[{'a': []}]), ['a'])\n",
+        "test_builds_regression.py": "import unittest\nfrom builds import order\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_builds_order_regression_examples(self):\n        for args, expected in [\n            [[{'a': []}], ['a']],\n            [[{'b': ['a'], 'a': []}], ['a', 'b']],\n            [[{'c': ['b'], 'b': ['a'], 'a': []}], ['a', 'b', 'c']],\n            [[{'b': ['a'], 'a': ['b']}], None],\n        ]:\n            with self.subTest(args=args):\n                actual = order(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:builds_order_regression_examples')\n"
+      },
+      "prompt": "Fix builds.py. The input is a dictionary from build name to a list of prerequisite names. Every prerequisite exists. Return a valid build order by repeatedly choosing the alphabetically smallest currently available job. On any cycle return None, even if some jobs can run. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "34229bf8fa34db8f664563e056cfa2240b41e7d1c1e28f6a0897f3ca08eac001",
+          "kind": "regression",
+          "label": "builds_order_regression_examples",
+          "line": 15,
+          "test": "test_builds_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "builds",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 55.63,
+      "exit": 0,
+      "calls": 14,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 106691,
+      "output": 1730,
+      "usage": [
+        [
+          595,
+          9
+        ],
+        [
+          6938,
+          89
+        ],
+        [
+          7105,
+          417
+        ],
+        [
+          7539,
+          65
+        ],
+        [
+          7635,
+          53
+        ],
+        [
+          7725,
+          43
+        ],
+        [
+          7879,
+          81
+        ],
+        [
+          7984,
+          66
+        ],
+        [
+          8237,
+          380
+        ],
+        [
+          8635,
+          53
+        ],
+        [
+          8823,
+          77
+        ],
+        [
+          8916,
+          51
+        ],
+        [
+          8998,
+          235
+        ],
+        [
+          9682,
+          111
+        ]
+      ],
+      "startup": 0.732,
+      "files": {
+        "builds.py": "def order(jobs):\n    # Build adjacency list and in-degree count\n    graph = {job: [] for job in jobs}\n    in_degree = {job: 0 for job in jobs}\n    \n    # Populate graph and in-degrees\n    for job, prerequisites in jobs.items():\n        for prereq in prerequisites:\n            graph[prereq].append(job)\n            in_degree[job] += 1\n    \n    # Find all nodes with in-degree 0 (no prerequisites)\n    queue = []\n    for job, degree in in_degree.items():\n        if degree == 0:\n            queue.append(job)\n    \n    # Sort queue alphabetically to ensure we pick the smallest first\n    queue.sort()\n    \n    result = []\n    \n    # Process nodes in topological order\n    while queue:\n        # Get the alphabetically smallest job\n        job = queue.pop(0)\n        result.append(job)\n        \n        # Remove this job and update in-degrees\n        for dependent in graph[job]:\n            in_degree[dependent] -= 1\n            if in_degree[dependent] == 0:\n                queue.append(dependent)\n    \n    # If we processed all jobs, return the order; otherwise there's a cycle\n    if len(result) == len(jobs):\n        return result\n    else:\n        return None\n",
+        "test_builds.py": "import unittest\nfrom builds import order\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(order(*[{'a': []}]), ['a'])\n"
+      },
+      "prompt": "Fix builds.py. The input is a dictionary from build name to a list of prerequisite names. Every prerequisite exists. Return a valid build order by repeatedly choosing the alphabetically smallest currently available job. On any cycle return None, even if some jobs can run. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "counters",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 66.629,
+      "exit": 0,
+      "calls": 14,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 111761,
+      "output": 2661,
+      "usage": [
+        [
+          594,
+          8
+        ],
+        [
+          6937,
+          71
+        ],
+        [
+          7094,
+          74
+        ],
+        [
+          7239,
+          43
+        ],
+        [
+          7396,
+          317
+        ],
+        [
+          7730,
+          58
+        ],
+        [
+          7863,
+          260
+        ],
+        [
+          8140,
+          46
+        ],
+        [
+          8563,
+          383
+        ],
+        [
+          8972,
+          663
+        ],
+        [
+          9661,
+          221
+        ],
+        [
+          10258,
+          308
+        ],
+        [
+          10583,
+          46
+        ],
+        [
+          10731,
+          163
+        ]
+      ],
+      "startup": 0.774,
+      "files": {
+        "counters.js": "module.exports = (samples, ceiling) => {\n  let total = 0;\n  let prev = null;\n  \n  for (const sample of samples) {\n    // Skip null readings\n    if (sample === null) continue;\n    \n    // First valid sample - add nothing\n    if (prev === null) {\n      prev = sample;\n      continue;\n    }\n    \n    // Calculate increment, handling wraparound\n    if (sample >= prev) {\n      // No wraparound\n      total += sample - prev;\n    } else {\n      // Wraparound from ceiling to zero\n      total += (ceiling - prev) + sample + 1;\n    }\n    \n    prev = sample;\n  }\n  \n  return total;\n};\n",
+        "counters.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./counters');\nrequire('node:test')('example', () => check(fn(...[[0, 1], 9]), 1));\nrequire('node:test')('wraparound', () => check(fn([10, 0], 10), 1));\nrequire('node:test')('null readings', () => check(fn([0, null, 5], 10), 5));\n"
+      },
+      "prompt": "Fix counters.js. A device reports an integer counter from zero through ceiling inclusive. Each sample is an integer or null. Ignore null readings. Count the total increments between successive valid samples assuming a single wrap from ceiling to zero whenever a reading decreases. The first valid sample adds nothing. Run node --test."
+    },
+    {
+      "task": "counters",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 5.99,
+      "exit": 0,
+      "calls": 3,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": false,
+        "accepts": false,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 752,
+      "output": 527,
+      "usage": [
+        [
+          218,
+          200
+        ],
+        [
+          298,
+          195
+        ],
+        [
+          236,
+          132
+        ]
+      ],
+      "startup": 0.38,
+      "files": {
+        "counters.js": "module.exports = (samples, ceiling) => {\n  if (!samples || samples.length < 2) return 0;\n  \n  let totalIncrements = 0;\n  let previous = null;\n  \n  for (let i = 0; i < samples.length; i++) {\n    const current = samples[i];\n    \n    // Skip null readings\n    if (current === null) continue;\n    \n    // First valid sample - no increment to add\n    if (previous === null) {\n      previous = current;\n      continue;\n    }\n    \n    // Calculate increments between successive valid samples\n    if (current >= previous) {\n      // Normal case: counter increased\n      totalIncrements += current - previous;\n    } else {\n      // Wrap case: counter wrapped from ceiling to zero\n      totalIncrements += (ceiling - previous) + current;\n    }\n    \n    previous = current;\n  }\n  \n  return totalIncrements;\n};\n",
+        "counters.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./counters');\nrequire('node:test')('example', () => check(fn(...[[0, 1], 9]), 1));\n",
+        "counters_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./counters');\n\ntest('counters_regression_examples', () => {\n  for (const [args, expected] of [\n    [[[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 9], 9],\n    [[[9, 0, 1, 2, 3], 9], 3],\n    [[[null, 5, null, 7, 8], 10], 3],\n    [[[10, 0, 5, 10], 10], 10],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:counters_regression_examples');\n  }\n});\n"
+      },
+      "prompt": "Fix counters.js. A device reports an integer counter from zero through ceiling inclusive. Each sample is an integer or null. Ignore null readings. Count the total increments between successive valid samples assuming a single wrap from ceiling to zero whenever a reading decreases. The first valid sample adds nothing. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "73a78e236b9459469ed5c5cea7b87cd5297435751d1a0ff4b81644b23514ce59",
+          "kind": "regression",
+          "label": "counters_regression_examples",
+          "line": 12,
+          "test": "counters_regression.test.js"
+        }
+      ]
+    },
+    {
+      "task": "versions",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 6.933,
+      "exit": 0,
+      "calls": 4,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 1046,
+      "output": 704,
+      "usage": [
+        [
+          229,
+          119
+        ],
+        [
+          309,
+          252
+        ],
+        [
+          247,
+          127
+        ],
+        [
+          261,
+          206
+        ]
+      ],
+      "startup": 0.36,
+      "files": {
+        "test_versions.py": "import unittest\nfrom versions import visible\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(visible(*[[['x', 2, 3]], 2]), {'x': 3})\n",
+        "test_versions_regression.py": "import unittest\nfrom versions import visible\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_versions_visible_regression_examples(self):\n        for args, expected in [\n            [[[['x', 2, 3], ['y', 1, 4]], 2], {'x': 3, 'y': 4}],\n            [[[['x', 2, 3], ['x', 1, 4]], 2], {'x': 3}],\n            [[[['x', 2, None], ['y', 1, 4]], 2], {'y': 4}],\n            [[[['x', 2, 3], ['y', 1, None]], 2], {'x': 3}],\n        ]:\n            with self.subTest(args=args):\n                actual = visible(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:versions_visible_regression_examples')\n",
+        "versions.py": "def visible(rows, as_of):\n    # Dictionary to store the latest valid value for each document\n    result = {}\n    \n    # Track the latest timestamp for each document\n    latest_timestamps = {}\n    \n    # Process each row\n    for document, timestamp, value in rows:\n        # Only consider rows with valid timestamps and non-None values\n        if timestamp <= as_of and value is not None:\n            # If this document hasn't been seen yet, or this timestamp is later\n            if document not in latest_timestamps or timestamp > latest_timestamps[document]:\n                latest_timestamps[document] = timestamp\n                result[document] = value\n            # If timestamps are equal, later input wins (already processed in order)\n            elif timestamp == latest_timestamps[document]:\n                # Since we process in order, the later input (which comes later in the list)\n                # will overwrite the previous value\n                result[document] = value\n    \n    return result\n"
+      },
+      "prompt": "Fix versions.py. Each row is [document, timestamp, value]. Timestamps are integer seconds. Return a dictionary of the latest value per document at or before as_of. Rows may be out of order. Later input wins when timestamps match. Exclude documents whose winning value is None. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "61fbaba144f350c0670ce323fa3d3c2feaef11b58f5e3458047d5c5ea2862029",
+          "kind": "regression",
+          "label": "versions_visible_regression_examples",
+          "line": 15,
+          "test": "test_versions_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "versions",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 50.493,
+      "exit": 0,
+      "calls": 8,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 54377,
+      "output": 1540,
+      "usage": [
+        [
+          600,
+          14
+        ],
+        [
+          6943,
+          54
+        ],
+        [
+          7033,
+          57
+        ],
+        [
+          7186,
+          401
+        ],
+        [
+          7604,
+          549
+        ],
+        [
+          8171,
+          64
+        ],
+        [
+          8267,
+          249
+        ],
+        [
+          8573,
+          152
+        ]
+      ],
+      "startup": 0.727,
+      "files": {
+        "test_versions.py": "import unittest\nfrom versions import visible\n\nclass TestVisible(unittest.TestCase):\n    def test_basic_functionality(self):\n        rows = [\n            (\"doc1\", 100, \"value1\"),\n            (\"doc2\", 200, \"value2\"),\n            (\"doc1\", 150, \"value3\")\n        ]\n        result = visible(rows, 200)\n        self.assertEqual(result, {\"doc1\": \"value3\", \"doc2\": \"value2\"})\n    \n    def test_timestamps_at_as_of(self):\n        rows = [\n            (\"doc1\", 100, \"value1\"),\n            (\"doc2\", 200, \"value2\")\n        ]\n        result = visible(rows, 200)\n        self.assertEqual(result, {\"doc1\": \"value1\", \"doc2\": \"value2\"})\n    \n    def test_timestamps_after_as_of(self):\n        rows = [\n            (\"doc1\", 100, \"value1\"),\n            (\"doc2\", 300, \"value2\")\n        ]\n        result = visible(rows, 200)\n        self.assertEqual(result, {\"doc1\": \"value1\"})\n    \n    def test_none_values(self):\n        rows = [\n            (\"doc1\", 100, \"value1\"),\n            (\"doc2\", 200, None)\n        ]\n        result = visible(rows, 200)\n        self.assertEqual(result, {\"doc1\": \"value1\"})\n    \n    def test_same_timestamps(self):\n        rows = [\n            (\"doc1\", 100, \"value1\"),\n            (\"doc1\", 100, \"value2\")\n        ]\n        result = visible(rows, 200)\n        self.assertEqual(result, {\"doc1\": \"value2\"})\n    \n    def test_out_of_order_rows(self):\n        rows = [\n            (\"doc1\", 200, \"value2\"),\n            (\"doc1\", 100, \"value1\")\n        ]\n        result = visible(rows, 200)\n        self.assertEqual(result, {\"doc1\": \"value2\"})\n    \n    def test_empty_input(self):\n        result = visible([], 200)\n        self.assertEqual(result, {})\n\nif __name__ == '__main__':\n    unittest.main()",
+        "versions.py": "def visible(rows, as_of):\n    # Dictionary to store the latest value for each document\n    latest = {}\n    \n    # Process each row\n    for document, timestamp, value in rows:\n        # Only consider rows with timestamps at or before as_of\n        if timestamp <= as_of:\n            # If this document already has a value, check if this one is later (higher timestamp)\n            # or if timestamps are equal (later input wins)\n            if document in latest:\n                current_timestamp, current_value = latest[document]\n                # Update if this timestamp is later, or if same timestamp and value is not None\n                if timestamp > current_timestamp or (timestamp == current_timestamp and value is not None):\n                    latest[document] = (timestamp, value)\n            else:\n                # If this is the first entry for this document, store it\n                latest[document] = (timestamp, value)\n    \n    # Filter out documents with None values and return as a simple dictionary\n    return {doc: value for doc, (timestamp, value) in latest.items() if value is not None}\n"
+      },
+      "prompt": "Fix versions.py. Each row is [document, timestamp, value]. Timestamps are integer seconds. Return a dictionary of the latest value per document at or before as_of. Rows may be out of order. Later input wins when timestamps match. Exclude documents whose winning value is None. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "percentile",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 51.657,
+      "exit": 0,
+      "calls": 14,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 104911,
+      "output": 1608,
+      "usage": [
+        [
+          605,
+          6
+        ],
+        [
+          6951,
+          70
+        ],
+        [
+          7104,
+          295
+        ],
+        [
+          7416,
+          59
+        ],
+        [
+          7547,
+          44
+        ],
+        [
+          7630,
+          58
+        ],
+        [
+          7802,
+          64
+        ],
+        [
+          7887,
+          59
+        ],
+        [
+          8019,
+          427
+        ],
+        [
+          8464,
+          49
+        ],
+        [
+          8593,
+          61
+        ],
+        [
+          8810,
+          70
+        ],
+        [
+          8896,
+          216
+        ],
+        [
+          9187,
+          130
+        ]
+      ],
+      "startup": 0.73,
+      "files": {
+        "percentile.js": "module.exports = (samples, p) => {\n  if (samples.length === 0) return null;\n  \n  // Sort samples in ascending numerical order\n  const sorted = [...samples].sort((a, b) => a - b);\n  \n  // Calculate rank: ceil(p * count / 100), with minimum rank of 1\n  const rank = Math.ceil(p * sorted.length / 100);\n  const adjustedRank = Math.max(1, rank);\n  \n  // Return the value at the calculated rank (1-indexed)\n  return sorted[adjustedRank - 1];\n};\n",
+        "percentile.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./percentile');\nrequire('node:test')('example', () => check(fn(...[[4], 80]), 4));\n"
+      },
+      "prompt": "Fix percentile.js. Return the nearest-rank percentile of a list of finite integers. Sort ascending numerically. Rank is ceil(p times sample count divided by 100), counting from one, with a minimum rank of one. p is an integer from 0 through 100. Return null for an empty list. Run node --test."
+    },
+    {
+      "task": "percentile",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 5.146,
+      "exit": 0,
+      "calls": 3,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 763,
+      "output": 446,
+      "usage": [
+        [
+          222,
+          136
+        ],
+        [
+          302,
+          214
+        ],
+        [
+          239,
+          96
+        ]
+      ],
+      "startup": 0.361,
+      "files": {
+        "percentile.js": "module.exports = (samples, p) => {\n  if (samples.length === 0) return null;\n  \n  // Sort ascending numerically\n  const sorted = [...samples].sort((a, b) => a - b);\n  \n  // Calculate rank: ceil(p * n / 100), with minimum rank of 1\n  const n = sorted.length;\n  const rank = Math.ceil(p * n / 100);\n  const actualRank = Math.max(1, rank);\n  \n  // Return the value at the calculated rank (1-indexed)\n  return sorted[actualRank - 1];\n};\n",
+        "percentile.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./percentile');\nrequire('node:test')('example', () => check(fn(...[[4], 80]), 4));\n",
+        "percentile_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./percentile');\n\ntest('percentile_regression_examples', () => {\n  for (const [args, expected] of [\n    [[[4], 80], 4],\n    [[[1, 2, 3, 4, 5], 60], 3],\n    [[[10, 20, 30, 40, 50], 25], 20],\n    [[[], 50], null],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:percentile_regression_examples');\n  }\n});\n"
+      },
+      "prompt": "Fix percentile.js. Return the nearest-rank percentile of a list of finite integers. Sort ascending numerically. Rank is ceil(p times sample count divided by 100), counting from one, with a minimum rank of one. p is an integer from 0 through 100. Return null for an empty list. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "3ae2e2ce8439accb9a5fec64d59aefe6db6f88e373e3c4da49e9a104475867ea",
+          "kind": "regression",
+          "label": "percentile_regression_examples",
+          "line": 12,
+          "test": "percentile_regression.test.js"
+        }
+      ]
+    },
+    {
+      "task": "cutoff",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 4.899,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": true,
+        "accepts": false,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 508,
+      "output": 479,
+      "usage": [
+        [
+          214,
+          230
+        ],
+        [
+          294,
+          249
+        ]
+      ],
+      "startup": 0.378,
+      "files": {
+        "cutoff.py": "def deadline(day, delay, closed):\n    # Normalize inputs\n    day = day % 7  # Ensure day is within 0-6 range\n    delay = delay if delay >= 0 else 0\n    closed = set(closed) if closed else set()\n    \n    # Special case: if delay is 0, return the day even if it's a nonworking day\n    if delay == 0:\n        return day\n    \n    # Start counting from the day after the given day\n    current_day = (day + 1) % 7\n    \n    # Count working days\n    working_days_counted = 0\n    while working_days_counted < delay:\n        # If current day is not a closed day, increment the working day counter\n        if current_day not in closed:\n            working_days_counted += 1\n        \n        # Move to the next day\n        current_day = (current_day + 1) % 7\n    \n    # Return the day when we've counted enough working days\n    return (current_day - 1) % 7\n",
+        "test_cutoff.py": "import unittest\nfrom cutoff import deadline\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(deadline(*[0, 1, []]), 1)\n",
+        "test_cutoff_regression.py": "import unittest\nfrom cutoff import deadline\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_cutoff_deadline_regression_examples(self):\n        for args, expected in [\n            [[0, 0, []], 0],\n            [[0, 1, []], 1],\n            [[5, 1, []], 6],\n            [[6, 1, []], 0],\n            [[1, 3, [1, 3, 5]], 6],\n        ]:\n            with self.subTest(args=args):\n                actual = deadline(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:cutoff_deadline_regression_examples')\n"
+      },
+      "prompt": "Fix cutoff.py. Days are nonnegative integers. Day zero is Monday. Saturday, Sunday and days listed in closed are nonworking days. Return the day after advancing delay working days, starting the count on the day following day. For delay zero, return day even on a nonworking day. Delay is nonnegative. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "b3410a38d6c813e90a27dd93919d3e36cf2361c11c4552bbfac92d7631cd6e29",
+          "kind": "regression",
+          "label": "cutoff_deadline_regression_examples",
+          "line": 16,
+          "test": "test_cutoff_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "cutoff",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 42.548,
+      "exit": 0,
+      "calls": 9,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 60359,
+      "output": 779,
+      "usage": [
+        [
+          607,
+          7
+        ],
+        [
+          6950,
+          53
+        ],
+        [
+          7039,
+          42
+        ],
+        [
+          7162,
+          354
+        ],
+        [
+          7533,
+          41
+        ],
+        [
+          7605,
+          49
+        ],
+        [
+          7690,
+          42
+        ],
+        [
+          7844,
+          62
+        ],
+        [
+          7929,
+          129
+        ]
+      ],
+      "startup": 0.734,
+      "files": {
+        "cutoff.py": "def deadline(day, delay, closed):\n    if delay == 0:\n        return day\n    \n    # Start counting from the day after the given day\n    current_day = (day + 1) % 7\n    \n    # Count working days\n    working_days_count = 0\n    while working_days_count < delay:\n        # Check if current day is a working day\n        if current_day not in closed and current_day not in [5, 6]:  # 5=Saturday, 6=Sunday\n            working_days_count += 1\n        \n        # Move to next day\n        current_day = (current_day + 1) % 7\n    \n    # Return the day when we've counted enough working days\n    return (current_day - 1) % 7\n",
+        "test_cutoff.py": "import unittest\nfrom cutoff import deadline\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(deadline(*[0, 1, []]), 1)\n"
+      },
+      "prompt": "Fix cutoff.py. Days are nonnegative integers. Day zero is Monday. Saturday, Sunday and days listed in closed are nonworking days. Return the day after advancing delay working days, starting the count on the day following day. For delay zero, return day even on a nonworking day. Delay is nonnegative. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "patches",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 49.148,
+      "exit": 0,
+      "calls": 9,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": true,
+        "accepts": false,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 64684,
+      "output": 1460,
+      "usage": [
+        [
+          605,
+          9
+        ],
+        [
+          6948,
+          71
+        ],
+        [
+          7095,
+          298
+        ],
+        [
+          7410,
+          525
+        ],
+        [
+          7953,
+          59
+        ],
+        [
+          8181,
+          59
+        ],
+        [
+          8557,
+          199
+        ],
+        [
+          8805,
+          156
+        ],
+        [
+          9130,
+          84
+        ]
+      ],
+      "startup": 0.726,
+      "files": {
+        "patches.js": "module.exports = (base, edits) => {\n  // Sort edits by start position\n  const sortedEdits = [...edits].sort((a, b) => a.start - b.start);\n  \n  // Check for overlapping edits\n  for (let i = 0; i < sortedEdits.length - 1; i++) {\n    const current = sortedEdits[i];\n    const next = sortedEdits[i + 1];\n    if (current.end > next.start) {\n      return null; // Overlapping edits\n    }\n  }\n  \n  // Apply edits in reverse order to maintain correct indices\n  let result = base;\n  for (let i = sortedEdits.length - 1; i >= 0; i--) {\n    const { start, end, replacement } = sortedEdits[i];\n    result = result.substring(0, start) + replacement + result.substring(end);\n  }\n  \n  return result;\n};\n",
+        "patches.test.js": "const { test } = require('node:test');\nconst assert = require('node:assert');\nconst patches = require('./patches.js');\n\ntest('should apply a single edit correctly', () => {\n  const base = 'hello world';\n  const edits = [{ start: 6, end: 11, replacement: 'universe' }];\n  const result = patches(base, edits);\n  assert.strictEqual(result, 'hello universe');\n});\n\ntest('should apply multiple non-overlapping edits correctly', () => {\n  const base = 'hello world';\n  const edits = [\n    { start: 0, end: 5, replacement: 'hi' },\n    { start: 6, end: 11, replacement: 'universe' }\n  ];\n  const result = patches(base, edits);\n  assert.strictEqual(result, 'hi universe');\n});\n\ntest('should return null for overlapping edits', () => {\n  const base = 'hello world';\n  const edits = [\n    { start: 0, end: 7, replacement: 'hi' },\n    { start: 6, end: 11, replacement: 'universe' }\n  ];\n  const result = patches(base, edits);\n  assert.strictEqual(result, null);\n});\n\ntest('should handle adjacent edits correctly', () => {\n  const base = 'hello world';\n  const edits = [\n    { start: 0, end: 5, replacement: 'hi' },\n    { start: 5, end: 6, replacement: ' ' },\n    { start: 6, end: 11, replacement: 'universe' }\n  ];\n  const result = patches(base, edits);\n  assert.strictEqual(result, 'hi universe');\n});\n\ntest('should handle empty edits', () => {\n  const base = 'hello world';\n  const edits = [];\n  const result = patches(base, edits);\n  assert.strictEqual(result, 'hello world');\n});\n\ntest('should handle replacement at the end of string', () => {\n  const base = 'hello';\n  const edits = [{ start: 3, end: 5, replacement: 'lo' }];\n  const result = patches(base, edits);\n  assert.strictEqual(result, 'hello');\n});"
+      },
+      "prompt": "Fix patches.js. Apply edits [start, end, replacement] to an ASCII string. Offsets are half-open and refer to the original string. Edits may be unsorted. All have 0 <= start < end <= base length. Return null for overlapping edits. Adjacent edits are valid. Return the edited string otherwise. Run node --test."
+    },
+    {
+      "task": "patches",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 5.596,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 508,
+      "output": 498,
+      "usage": [
+        [
+          214,
+          202
+        ],
+        [
+          294,
+          296
+        ]
+      ],
+      "startup": 0.43,
+      "files": {
+        "patches.js": "module.exports = (base, edits) => {\n  // Sort edits by start position\n  const sortedEdits = [...edits].sort((a, b) => a[0] - b[0]);\n  \n  // Check for overlapping edits\n  for (let i = 0; i < sortedEdits.length - 1; i++) {\n    const current = sortedEdits[i];\n    const next = sortedEdits[i + 1];\n    if (current[1] > next[0]) {\n      return null;\n    }\n  }\n  \n  // Apply edits in reverse order to maintain correct indices\n  let result = base;\n  for (let i = sortedEdits.length - 1; i >= 0; i--) {\n    const [start, end, replacement] = sortedEdits[i];\n    result = result.substring(0, start) + replacement + result.substring(end);\n  }\n  \n  return result;\n};\n",
+        "patches.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./patches');\nrequire('node:test')('example', () => check(fn(...[\"abc\", []]), \"abc\"));\n",
+        "patches_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./patches');\n\ntest('apply_patches', () => {\n  for (const [args, expected] of [\n    [[\"abc\", []], \"abc\"],\n    [[\"abc\", [[0, 3, \"xyz\"]]], \"xyz\"],\n    [[\"abc\", [[0, 1, \"x\"], [1, 2, \"y\"]]], \"xyc\"],\n    [[\"abc\", [[0, 2, \"xy\"], [1, 3, \"yz\"]]], null],\n    [[\"hello\", [[0, 2, \"hi\"], [2, 5, \"world\"]]], \"hiworld\"],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:apply_patches');\n  }\n});\n"
+      },
+      "prompt": "Fix patches.js. Apply edits [start, end, replacement] to an ASCII string. Offsets are half-open and refer to the original string. Edits may be unsorted. All have 0 <= start < end <= base length. Return null for overlapping edits. Adjacent edits are valid. Return the edited string otherwise. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "ec39832057d28ac123fab227c2d20bf92c251c872231aed2e605253a313a7dbd",
+          "kind": "regression",
+          "label": "apply_patches",
+          "line": 13,
+          "test": "patches_regression.test.js"
+        }
+      ]
+    }
+  ]
+}

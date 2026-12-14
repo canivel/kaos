@@ -1,0 +1,721 @@
+{
+  "seed": 38157,
+  "count": 100,
+  "results": [
+    {
+      "cohort": "original",
+      "task": "parking",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "parking",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "paging",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "paging",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "stock",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "stock",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "alerts",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "alerts",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "cancels",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "cancels",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "seats",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "seats",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "search",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "search",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "shipping",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "shipping",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "payroll",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "payroll",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "captions",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "captions",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "windows",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "windows",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "queue",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "queue",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "ledger",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "ledger",
+      "harness": "opencode",
+      "missed": [
+        1,
+        2,
+        3,
+        6,
+        8,
+        9,
+        13,
+        14,
+        16,
+        18,
+        24,
+        30,
+        32,
+        34,
+        38,
+        39,
+        40,
+        43,
+        44,
+        49,
+        51,
+        55,
+        59,
+        60,
+        61,
+        62,
+        73,
+        76,
+        79,
+        81,
+        82,
+        86,
+        91,
+        92,
+        97,
+        98
+      ],
+      "fixed": false
+    },
+    {
+      "cohort": "original",
+      "task": "cart",
+      "harness": "opencode",
+      "missed": [
+        62
+      ],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "cart",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "bursts",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "original",
+      "task": "bursts",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "inventory",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "inventory",
+      "harness": "opencode",
+      "missed": [
+        1,
+        4,
+        5,
+        7,
+        8,
+        11,
+        14,
+        15,
+        16,
+        19,
+        20,
+        21,
+        22,
+        24,
+        25,
+        26,
+        28,
+        29,
+        33,
+        34,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        44,
+        47,
+        48,
+        50,
+        51,
+        52,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        61,
+        62,
+        64,
+        66,
+        67,
+        68,
+        69,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        83,
+        86,
+        88,
+        89,
+        90,
+        91,
+        95,
+        97,
+        98
+      ],
+      "fixed": false
+    },
+    {
+      "cohort": "transfer",
+      "task": "rollout",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "rollout",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "schedule",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "schedule",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "invoice",
+      "harness": "opencode",
+      "missed": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        14,
+        15,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        52,
+        53,
+        54,
+        55,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        69,
+        70,
+        71,
+        72,
+        73,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99
+      ],
+      "fixed": false
+    },
+    {
+      "cohort": "transfer",
+      "task": "invoice",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "pagination",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "pagination",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "messages",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "messages",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "allocations",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "allocations",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "expiry",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "expiry",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "dispatch",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "dispatch",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "slugs",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "slugs",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "plans",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "plans",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "transfer",
+      "task": "routing",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": false
+    },
+    {
+      "cohort": "transfer",
+      "task": "routing",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "throttle",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "throttle",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "releases",
+      "harness": "opencode",
+      "missed": [
+        80
+      ],
+      "fixed": false
+    },
+    {
+      "cohort": "independent",
+      "task": "releases",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "metering",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "metering",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "clip",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "clip",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "overrides",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "overrides",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "sessions",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": false
+    },
+    {
+      "cohort": "independent",
+      "task": "sessions",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "streak",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "streak",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": false
+    },
+    {
+      "cohort": "independent",
+      "task": "retries",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": false
+    },
+    {
+      "cohort": "independent",
+      "task": "retries",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "pool",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "pool",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "batching",
+      "harness": "opencode",
+      "missed": [],
+      "fixed": true
+    },
+    {
+      "cohort": "independent",
+      "task": "batching",
+      "harness": "kaos",
+      "missed": [],
+      "fixed": true
+    }
+  ]
+}

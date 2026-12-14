@@ -1,0 +1,124 @@
+[
+  {
+    "task": "throttle",
+    "harness": "kaos",
+    "inference_seconds": 2.83498,
+    "interrupted": []
+  },
+  {
+    "task": "throttle",
+    "harness": "opencode",
+    "inference_seconds": 57.65237,
+    "interrupted": []
+  },
+  {
+    "task": "releases",
+    "harness": "opencode",
+    "inference_seconds": 27.14916,
+    "interrupted": []
+  },
+  {
+    "task": "releases",
+    "harness": "kaos",
+    "inference_seconds": 6.91554,
+    "interrupted": []
+  },
+  {
+    "task": "metering",
+    "harness": "kaos",
+    "inference_seconds": 2.12563,
+    "interrupted": []
+  },
+  {
+    "task": "metering",
+    "harness": "opencode",
+    "inference_seconds": 41.72229,
+    "interrupted": []
+  },
+  {
+    "task": "clip",
+    "harness": "opencode",
+    "inference_seconds": 132.35124,
+    "interrupted": []
+  },
+  {
+    "task": "clip",
+    "harness": "kaos",
+    "inference_seconds": 3.48014,
+    "interrupted": []
+  },
+  {
+    "task": "overrides",
+    "harness": "kaos",
+    "inference_seconds": 4.3741,
+    "interrupted": []
+  },
+  {
+    "task": "overrides",
+    "harness": "opencode",
+    "inference_seconds": 106.00738,
+    "interrupted": []
+  },
+  {
+    "task": "sessions",
+    "harness": "opencode",
+    "inference_seconds": 13.94406,
+    "interrupted": []
+  },
+  {
+    "task": "sessions",
+    "harness": "kaos",
+    "inference_seconds": 2.00241,
+    "interrupted": []
+  },
+  {
+    "task": "streak",
+    "harness": "kaos",
+    "inference_seconds": 5.39302,
+    "interrupted": []
+  },
+  {
+    "task": "streak",
+    "harness": "opencode",
+    "inference_seconds": 195.66326,
+    "interrupted": [
+      39
+    ]
+  },
+  {
+    "task": "retries",
+    "harness": "opencode",
+    "inference_seconds": 16.22638,
+    "interrupted": []
+  },
+  {
+    "task": "retries",
+    "harness": "kaos",
+    "inference_seconds": 2.85961,
+    "interrupted": []
+  },
+  {
+    "task": "pool",
+    "harness": "kaos",
+    "inference_seconds": 3.28693,
+    "interrupted": []
+  },
+  {
+    "task": "pool",
+    "harness": "opencode",
+    "inference_seconds": 35.59586,
+    "interrupted": []
+  },
+  {
+    "task": "batching",
+    "harness": "opencode",
+    "inference_seconds": 15.04044,
+    "interrupted": []
+  },
+  {
+    "task": "batching",
+    "harness": "kaos",
+    "inference_seconds": 4.03806,
+    "interrupted": []
+  }
+]

@@ -77,6 +77,18 @@ A check definition includes the author, project-relative paths and rule data. Ex
 
 Give the agent an observable result to check. In this example the test should include someone who opted out and two people who still want the email. Checking that the code calls a filter would miss a filter that keeps everybody.
 
+## Small bug fixes
+
+Start a native session with learning enabled and a project test command configured. Name the file, describe the behavior and give a concrete example.
+
+> Fix billing.py so the total rounds once after subtracting the discount. A 50% discount on 101 cents should leave 50 cents with ties rounded to even.
+
+If the file is small and has a matching test such as `test_billing.py`, Kaos can propose a patch and a new regression test together. For supported Python and JavaScript functions, Kaos can ask the same model in a separate context to calculate expected outputs. Both answers can share a mistake. Include your own boundary examples and review the assertions.
+
+Kaos checks the proposed changes in temporary copies using the project runner. A verified regression check must repeatedly fail on the original and pass on the fix. The saved check can run in a later session without another model call. Temporary copies keep draft edits out of your working tree. Running tests still executes project code with the runner’s permissions.
+
+For tasks that require exploration or lack a matching test, Kaos can use the normal tool loop. [See which fixes left a useful test](../benchmarks/matched/paired-results/README.md).
+
 ## Behavior tests
 
 1. **Set the runner.** Kaos needs the project’s test command before the edit. Check **Changes** or use `/verify` with the command. Examples include `npm test`, `make test` and `python3 -m unittest discover`. Your test tools must be installed.
