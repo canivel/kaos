@@ -6,6 +6,8 @@ All notable changes to KAOS are documented here.
 
 ## [3.7.0] - 2026-12-14
 
+- Reissued the two Mac disk images with Developer ID signatures and Apple notarization. If macOS blocked the earlier download, replace Kaos in Applications using the new installer. The Mac checksums changed. Application code and the separate update package are unchanged.
+
 - Pause local factory builds and resume completed patches after reopening Kaos. Recheck project inputs and permissions before continuing.
 - Optionally select between two worker models using project acceptance history. Inspect the decision with `kaos factory route`.
 - Link a new regression case to a proven check after replaying both proofs. Each test remains independent.
