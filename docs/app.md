@@ -19,11 +19,13 @@ Open a project, choose an agent and describe the change you want. The Changes pa
 | Windows | `KAOS-Setup.exe` | run it; it installs for your user and adds `kaos` to PATH |
 | Linux | `kaos-linux-x86_64` | `chmod +x` it, then `./kaos-linux-x86_64 app` |
 
-They are attached to each
-[GitHub release](https://github.com/canivel/kaos/releases/latest). The
-installers are not code-signed yet: macOS asks you to open the app once with
-right-click, Open, and Windows SmartScreen warns. On Linux the app opens in
-your browser. Windows is experimental. Automatic regression validation uses a temporary AppContainer. Ordinary shell commands and manual test runs are unsandboxed. See [Windows regression checks](project-checks.md#windows-regression-checks). [Windows details](harness.md#windows).
+Download from the [official site](https://www.kaosharness.com/download) or [GitHub releases](https://github.com/canivel/kaos/releases/latest).
+
+**Mac installation.** Both current disk images and their apps are signed with Developer ID and notarized by Apple. In Apple menu → About This Mac, choose the Apple silicon download for an M-series chip. Use the Intel download only if the processor is Intel. The Intel version can trigger a [Rosetta compatibility warning](https://support.apple.com/en-us/102527) on Apple silicon.
+
+If macOS could not verify an earlier copy of 3.7.0, quit Kaos, download the new disk image and drag Kaos into Applications. Choose Replace, eject the disk image and open Kaos from Applications. This requires a new installer even if the version number matches. The automatic update cannot replace the outer app signature. If the warning persists, check the downloaded file against `SHA256SUMS` on the release and follow [Apple’s guidance](https://support.apple.com/en-us/102445). Keep Gatekeeper enabled.
+
+On Linux the app opens in your browser. Windows is experimental. The Windows installer is unsigned and SmartScreen may warn. Automatic regression validation uses a temporary AppContainer. Ordinary shell commands and manual test runs are unsandboxed. See [Windows regression checks](project-checks.md#windows-regression-checks). [Windows details](harness.md#windows).
 
 The PyPI package may be older than the desktop release. To run the latest checks from Python, use the [source installation steps](../README.md#get-the-desktop-app).
 

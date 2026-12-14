@@ -65,26 +65,22 @@ def macos() -> Path:
     pyinstaller(onefile=False)
     app = DIST / "KAOS.app"
     identity = os.environ.get("KAOS_SIGN_IDENTITY")
-    if identity:
-        run(["codesign", "--force", "--deep", "--options", "runtime", "--timestamp",
-             "--entitlements", str(ROOT / "packaging" / "audio.plist"),
-             "--sign", identity, str(app)])
-    else:
-        # an ad-hoc signature: required for the app to start at all on Apple silicon
-        run(["codesign", "--force", "--deep", "--sign", "-", str(app)])
+    profile = os.environ.get("KAOS_NOTARY_PROFILE")
+    dmg = DIST / f"KAOS-{version()}-macos-{arch()}.dmg"
+    if identity or profile:
+        from macos_release import sign_and_package
+        sign_and_package(app, dmg, arch(), version(), identity, profile)
+        return dmg
+    # Development and CI only. Public downloads require a verified ticket.
+    run(["codesign", "--force", "--deep", "--sign", "-", str(app)])
     stage = ROOT / "build" / "dmg"
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
     run(["ditto", str(app), str(stage / "KAOS.app")])
     os.symlink("/Applications", stage / "Applications")
-    dmg = DIST / f"KAOS-{version()}-macos-{arch()}.dmg"
     dmg.unlink(missing_ok=True)
     run(["hdiutil", "create", "-volname", "KAOS", "-srcfolder", str(stage), "-ov",
          "-format", "UDZO", str(dmg)])
-    if identity and os.environ.get("KAOS_NOTARY_PROFILE"):
-        run(["xcrun", "notarytool", "submit", str(dmg), "--keychain-profile",
-             os.environ["KAOS_NOTARY_PROFILE"], "--wait"])
-        run(["xcrun", "stapler", "staple", str(dmg)])
     return dmg
 
 

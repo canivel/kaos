@@ -35,7 +35,7 @@ uv run --extra ui --extra mcp --with pyinstaller python packaging/build.py      
 
 Each system builds only its own installer. `.github/workflows/package.yml`
 builds all of them on a version tag, or by hand from the Actions tab, and
-attaches them to the GitHub Release.
+attaches Windows and Linux packages to the GitHub Release when a tag is supplied. Mac images stay in Actions as staging artifacts.
 
 - Windows needs Inno Setup (`iscc`) on PATH; without it the folder `dist/KAOS/`
   is built and no installer is made.
@@ -43,23 +43,27 @@ attaches them to the GitHub Release.
 
 ## Signing
 
-Without signing, macOS says the app is from an unidentified developer (the
-person opens it once with right-click → Open) and Windows SmartScreen warns.
+### Mac distribution
 
-- macOS: set `KAOS_SIGN_IDENTITY` to a "Developer ID Application: …" identity
-  and, to notarize, `KAOS_NOTARY_PROFILE` to a `notarytool` keychain profile.
-  Without them the app gets an ad-hoc signature, which Apple silicon requires
-  to start it at all.
-- Windows: sign `dist/KAOS/*.exe` and the Setup with `signtool` before
-  publishing. Not automated here.
+GitHub Actions produces ad hoc Mac artifacts for testing. Never attach those disk images directly to a release. The release Mac needs Xcode, a valid Developer ID Application identity and an Apple notarytool Keychain profile. Set `KAOS_SIGN_IDENTITY` and `KAOS_NOTARY_PROFILE` there. The local build uses both variables together. Do not put the private key or credentials in the repository.
 
-## What is verified
+For prebuilt artifacts, verify the workflow commit and download only the two matching Mac artifacts. Run the following on the signing Mac from a trusted checkout. Use a new output directory for each release.
 
-- macOS arm64: built locally; the app copied out of the .dmg runs the command
-  line (`--version`, `init`, `doctor`, `doctor fix --check`, `models`, `-m`
-  re-entry) and opens the desktop app from a bare environment.
-- Linux arm64: built in a container (see the changelog entry for the check).
-- Windows and macOS Intel: built only by the workflow, which has not run yet.
+```sh
+version=$(python3 -c 'import tomllib;print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+for arch in arm64 x86_64; do
+  python3 packaging/macos_release.py "staging/KAOS-$version-macos-$arch.dmg" \
+    --arch "$arch" --version "$version" --sign-to "verified/$version" || exit 1
+done
+```
+
+The tool signs nested code before the app with a secure timestamp and hardened runtime. It requires Apple acceptance and a stapled ticket for the app and the signed disk image. It copies the app back out of the image, checks the app ID, version and architecture of every native component, and runs Gatekeeper and `syspolicy_check distribution`. To check an existing download without a signing identity, omit `--sign-to` and pass the final disk image.
+
+Publish only after both architectures pass. Copy the two verified images to the unversioned download aliases, regenerate `SHA256SUMS` from the final files, then verify the public downloads against those checksums. A startup smoke test alone cannot establish that a browser download will pass Gatekeeper. The desktop updater uses a separate signature.
+
+### Windows distribution
+
+Sign `dist/KAOS/*.exe` and the Setup with `signtool` before publishing if an Authenticode certificate is available. This step is manual. Current Windows downloads are unsigned.
 
 ## Offline dictation
 
