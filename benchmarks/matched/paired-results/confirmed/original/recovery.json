@@ -1,0 +1,302 @@
+[
+  {
+    "task": "parking",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_parking_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_parking_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "paging",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "paging_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "paging_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "stock",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_stock_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_stock_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "alerts",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "alerts_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "alerts_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "cancels",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_cancels_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_cancels_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "seats",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "seats_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "seats_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "search",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_search_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_search_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "shipping",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "shipping_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "shipping_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "payroll",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_payroll_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_payroll_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "captions",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "captions_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "captions_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "windows",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_windows_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_windows_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "queue",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "queue_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "queue_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "ledger",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_ledger_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_ledger_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "cart",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "cart_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "cart_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "bursts",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_bursts_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_bursts_regression.py"
+      ]
+    }
+  }
+]

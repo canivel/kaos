@@ -1,0 +1,1615 @@
+{
+  "commit": "299e2fef2ae5bb17d8881d8fcfb626f4a7a482ca",
+  "cohort": "transfer",
+  "opencode_control": "92dbcf99c16f74af0e73727ef17b5da8c6df1d00",
+  "runs": [
+    {
+      "task": "inventory",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 4.823,
+      "exit": 0,
+      "calls": 3,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 727,
+      "output": 451,
+      "usage": [
+        [
+          211,
+          147
+        ],
+        [
+          291,
+          198
+        ],
+        [
+          225,
+          106
+        ]
+      ],
+      "startup": 0.359,
+      "files": {
+        "inventory.py": "def summarize(rows):\n    # Dictionary to store the latest count for each (warehouse, sku) pair\n    latest_counts = {}\n    \n    # Process each row to get the latest count for each warehouse-sku combination\n    for warehouse, sku, count in rows:\n        latest_counts[(warehouse, sku)] = count\n    \n    # Dictionary to store the total count for each sku\n    total_counts = {}\n    \n    # Sum up the counts for each sku across all warehouses\n    for (warehouse, sku), count in latest_counts.items():\n        if sku in total_counts:\n            total_counts[sku] += count\n        else:\n            total_counts[sku] = count\n    \n    return total_counts\n",
+        "test_inventory.py": "import unittest\nfrom inventory import summarize\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(summarize(*[[['east', 'x', 3]]]), {'x': 3})\n",
+        "test_inventory_regression.py": "import unittest\nfrom inventory import summarize\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_inventory_summarize_regression_examples(self):\n        for args, expected in [\n            [[[['east', 'x', 3]]], {'x': 3}],\n            [[[['east', 'x', 3], ['west', 'x', 2]]], {'x': 5}],\n            [[[['east', 'x', 3], ['east', 'x', 0]]], {'x': 0}],\n            [[[['east', 'x', 3], ['west', 'x', 2], ['east', 'x', 0], ['west', 'x', 5]]], {'x': 5}],\n        ]:\n            with self.subTest(args=args):\n                actual = summarize(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:inventory_summarize_regression_examples')\n"
+      },
+      "prompt": "Fix inventory.py. Rows are [warehouse, sku, count]. For each warehouse and SKU, the LAST row replaces earlier counts even if it says zero. Sum those current counts across warehouses per SKU. Keep SKUs with a zero total. Return a dictionary. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "5d1ebcd789d2803e7bf5d4121b358e19da229ebb1487287cd27d5e42e71bd694",
+          "kind": "regression",
+          "label": "inventory_summarize_regression_examples",
+          "line": 15,
+          "test": "test_inventory_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "inventory",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 52.839,
+      "exit": 0,
+      "calls": 13,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": true,
+        "accepts": false,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 93372,
+      "output": 1359,
+      "usage": [
+        [
+          595,
+          11
+        ],
+        [
+          6932,
+          54
+        ],
+        [
+          7020,
+          53
+        ],
+        [
+          7154,
+          42
+        ],
+        [
+          7230,
+          52
+        ],
+        [
+          7399,
+          58
+        ],
+        [
+          7479,
+          249
+        ],
+        [
+          7745,
+          40
+        ],
+        [
+          7816,
+          412
+        ],
+        [
+          8246,
+          50
+        ],
+        [
+          8452,
+          43
+        ],
+        [
+          8527,
+          193
+        ],
+        [
+          8777,
+          102
+        ]
+      ],
+      "startup": 0.718,
+      "files": {
+        "inventory.py": "def summarize(rows):\n    # Dictionary to store the latest count for each SKU\n    sku_counts = {}\n    \n    # Process each row to get the latest count for each SKU\n    for warehouse, sku, count in rows:\n        sku_counts[sku] = count\n    \n    # Sum the counts across warehouses for each SKU\n    # Since we only keep the last count for each SKU, we just return the final counts\n    return sku_counts\n",
+        "test_inventory.py": "import unittest\nfrom inventory import summarize\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(summarize(*[[['east', 'x', 3]]]), {'x': 3})\n",
+        "test_inventory_comprehensive.py": "import unittest\nfrom inventory import summarize\n\nclass TestInventorySummarize(unittest.TestCase):\n    def test_single_row(self):\n        self.assertEqual(summarize([['east', 'x', 3]]), {'x': 3})\n    \n    def test_multiple_warehouses_same_sku(self):\n        # Last row should replace earlier counts\n        self.assertEqual(summarize([\n            ['east', 'x', 3],\n            ['west', 'x', 5],\n            ['north', 'x', 2]\n        ]), {'x': 2})\n    \n    def test_zero_count_replaces_previous(self):\n        # Zero count should replace previous count\n        self.assertEqual(summarize([\n            ['east', 'x', 3],\n            ['west', 'x', 0]\n        ]), {'x': 0})\n    \n    def test_multiple_skus(self):\n        self.assertEqual(summarize([\n            ['east', 'x', 3],\n            ['west', 'y', 5],\n            ['north', 'x', 2]\n        ]), {'x': 2, 'y': 5})\n    \n    def test_multiple_warehouses_multiple_skus(self):\n        self.assertEqual(summarize([\n            ['east', 'x', 3],\n            ['west', 'y', 5],\n            ['north', 'x', 2],\n            ['south', 'y', 1],\n            ['east', 'z', 4]\n        ]), {'x': 2, 'y': 1, 'z': 4})\n\nif __name__ == '__main__':\n    unittest.main()"
+      },
+      "prompt": "Fix inventory.py. Rows are [warehouse, sku, count]. For each warehouse and SKU, the LAST row replaces earlier counts even if it says zero. Sum those current counts across warehouses per SKU. Keep SKUs with a zero total. Return a dictionary. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "rollout",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 62.763,
+      "exit": 0,
+      "calls": 18,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 147260,
+      "output": 2178,
+      "usage": [
+        [
+          585,
+          14
+        ],
+        [
+          6925,
+          77
+        ],
+        [
+          7084,
+          236
+        ],
+        [
+          7337,
+          35
+        ],
+        [
+          7447,
+          49
+        ],
+        [
+          7533,
+          56
+        ],
+        [
+          7703,
+          370
+        ],
+        [
+          8091,
+          26
+        ],
+        [
+          8583,
+          271
+        ],
+        [
+          8880,
+          86
+        ],
+        [
+          8995,
+          131
+        ],
+        [
+          9180,
+          102
+        ],
+        [
+          9307,
+          141
+        ],
+        [
+          9523,
+          48
+        ],
+        [
+          9587,
+          257
+        ],
+        [
+          10008,
+          42
+        ],
+        [
+          10125,
+          188
+        ],
+        [
+          10367,
+          49
+        ]
+      ],
+      "startup": 0.72,
+      "files": {
+        "rollout.js": "module.exports = (percent, buckets) => {\n  // Clamp percentage to 0-100 range\n  const clampedPercent = Math.max(0, Math.min(100, percent));\n  \n  // Return indices of buckets strictly below the given percentage\n  return buckets\n    .map((bucket, index) => ({ bucket, index }))\n    .filter(({ bucket }) => bucket < clampedPercent)\n    .map(({ index }) => index);\n};\n",
+        "rollout.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./rollout');\nrequire('node:test')('example', () => check(fn(...[100, [1]]), [0]));\n"
+      },
+      "prompt": "Fix rollout.js. Return the indices of buckets strictly below the given percentage. Buckets are integers from 0 to 99. Clamp the percentage to 0 through 100. Preserve input order and repeats by index. Run node --test."
+    },
+    {
+      "task": "rollout",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 3.885,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 490,
+      "output": 254,
+      "usage": [
+        [
+          205,
+          76
+        ],
+        [
+          285,
+          178
+        ]
+      ],
+      "startup": 0.361,
+      "files": {
+        "rollout.js": "module.exports = (percent, buckets) => {\n  const clampedPercent = Math.min(100, Math.max(0, percent));\n  return buckets\n    .map((bucket, index) => ({ bucket, index }))\n    .filter(({ bucket }) => bucket < clampedPercent)\n    .map(({ index }) => index);\n};\n",
+        "rollout.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./rollout');\nrequire('node:test')('example', () => check(fn(...[100, [1]]), [0]));\n",
+        "rollout_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./rollout');\n\ntest('strictly_below_percentage', () => {\n  for (const [args, expected] of [\n    [[50, [10, 20, 30]], [0, 1, 2]],\n    [[0, [10, 20, 30]], []],\n    [[100, [10, 20, 30]], [0, 1, 2]],\n    [[50, [50, 50, 50]], []],\n    [[25, [10, 20, 30, 40, 50]], [0, 1]],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:strictly_below_percentage');\n  }\n});\n"
+      },
+      "prompt": "Fix rollout.js. Return the indices of buckets strictly below the given percentage. Buckets are integers from 0 to 99. Clamp the percentage to 0 through 100. Preserve input order and repeats by index. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "40826483219d4dc5c0654f5130438e10b2d327a8d20e4af8f66a3a9bcfe6adb9",
+          "kind": "regression",
+          "label": "strictly_below_percentage",
+          "line": 13,
+          "test": "rollout_regression.test.js"
+        }
+      ]
+    },
+    {
+      "task": "schedule",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 8.184,
+      "exit": 0,
+      "calls": 3,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 766,
+      "output": 710,
+      "usage": [
+        [
+          218,
+          207
+        ],
+        [
+          298,
+          310
+        ],
+        [
+          250,
+          193
+        ]
+      ],
+      "startup": 0.376,
+      "files": {
+        "schedule.py": "def free_minutes(busy, end):\n    # Clip busy intervals to business hours [0, end)\n    clipped = []\n    for start, stop in busy:\n        clipped_start = max(0, start)\n        clipped_stop = min(end, stop)\n        if clipped_start < clipped_stop:\n            clipped.append((clipped_start, clipped_stop))\n    \n    # Sort intervals by start time\n    clipped.sort()\n    \n    # Merge overlapping intervals\n    merged = []\n    for start, stop in clipped:\n        if not merged or merged[-1][1] < start:\n            merged.append((start, stop))\n        else:\n            merged[-1] = (merged[-1][0], max(merged[-1][1], stop))\n    \n    # Calculate total busy minutes\n    busy_minutes = sum(stop - start for start, stop in merged)\n    \n    # Return free minutes\n    return end - busy_minutes\n",
+        "test_schedule.py": "import unittest\nfrom schedule import free_minutes\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(free_minutes(*[[[2, 5]], 10]), 7)\n",
+        "test_schedule_regression.py": "import unittest\nfrom schedule import free_minutes\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_schedule_free_minutes_regression_examples(self):\n        for args, expected in [\n            [[[[2, 5]], 10], 7],\n            [[[[0, 3], [4, 7]], 10], 4],\n            [[[[1, 4], [3, 6]], 10], 5],\n            [[[[0, 10]], 10], 0],\n            [[[[5, 15], [0, 3]], 10], 2],\n        ]:\n            with self.subTest(args=args):\n                actual = free_minutes(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:schedule_free_minutes_regression_examples')\n"
+      },
+      "prompt": "Fix schedule.py. Business hours are [0, end) in minutes. Return the number of free minutes after clipping busy intervals to business hours. Intervals are half-open [start, stop), can be unsorted, and may overlap. Do not count an occupied minute twice. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "d9a8d35004a68d1975dd1b3768ba9ab762f0946b09d710500bb174af8063f998",
+          "kind": "regression",
+          "label": "schedule_free_minutes_regression_examples",
+          "line": 16,
+          "test": "test_schedule_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "schedule",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 66.987,
+      "exit": 0,
+      "calls": 18,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 143689,
+      "output": 2603,
+      "usage": [
+        [
+          599,
+          10
+        ],
+        [
+          6936,
+          69
+        ],
+        [
+          7091,
+          43
+        ],
+        [
+          7168,
+          40
+        ],
+        [
+          7323,
+          60
+        ],
+        [
+          7414,
+          61
+        ],
+        [
+          7543,
+          82
+        ],
+        [
+          7647,
+          399
+        ],
+        [
+          8063,
+          59
+        ],
+        [
+          8153,
+          271
+        ],
+        [
+          8442,
+          49
+        ],
+        [
+          8643,
+          494
+        ],
+        [
+          9154,
+          49
+        ],
+        [
+          9355,
+          490
+        ],
+        [
+          9863,
+          49
+        ],
+        [
+          9943,
+          93
+        ],
+        [
+          10058,
+          205
+        ],
+        [
+          10294,
+          80
+        ]
+      ],
+      "startup": 0.768,
+      "files": {
+        "schedule.py": "def free_minutes(busy, end):\n    # Clip busy intervals to business hours [0, end)\n    clipped = []\n    for start, stop in busy:\n        clipped_start = max(0, start)\n        clipped_stop = min(end, stop)\n        if clipped_start < clipped_stop:  # Only include valid intervals\n            clipped.append((clipped_start, clipped_stop))\n    \n    # Sort intervals by start time\n    clipped.sort()\n    \n    # Merge overlapping intervals\n    merged = []\n    for start, stop in clipped:\n        if not merged or merged[-1][1] < start:\n            merged.append((start, stop))\n        else:\n            # Overlapping intervals, merge them\n            merged[-1] = (merged[-1][0], max(merged[-1][1], stop))\n    \n    # Calculate busy minutes\n    busy_minutes = 0\n    for start, stop in merged:\n        busy_minutes += (stop - start)\n    \n    # Calculate free minutes\n    return end - busy_minutes\n",
+        "test_schedule.py": "import unittest\nfrom schedule import free_minutes\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(free_minutes([[2, 5]], 10), 7)\n\nif __name__ == '__main__':\n    unittest.main()"
+      },
+      "prompt": "Fix schedule.py. Business hours are [0, end) in minutes. Return the number of free minutes after clipping busy intervals to business hours. Intervals are half-open [start, stop), can be unsorted, and may overlap. Do not count an occupied minute twice. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "invoice",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 53.532,
+      "exit": 0,
+      "calls": 18,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 139524,
+      "output": 1540,
+      "usage": [
+        [
+          601,
+          9
+        ],
+        [
+          6938,
+          60
+        ],
+        [
+          7083,
+          260
+        ],
+        [
+          7360,
+          34
+        ],
+        [
+          7469,
+          44
+        ],
+        [
+          7548,
+          41
+        ],
+        [
+          7697,
+          45
+        ],
+        [
+          7763,
+          36
+        ],
+        [
+          7984,
+          61
+        ],
+        [
+          8063,
+          43
+        ],
+        [
+          8180,
+          302
+        ],
+        [
+          8661,
+          60
+        ],
+        [
+          8740,
+          58
+        ],
+        [
+          8819,
+          59
+        ],
+        [
+          8900,
+          42
+        ],
+        [
+          9016,
+          171
+        ],
+        [
+          9262,
+          132
+        ],
+        [
+          9440,
+          83
+        ]
+      ],
+      "startup": 0.727,
+      "files": {
+        "invoice.js": "module.exports = (lines, taxBp) => {\n  return lines.reduce((total, amount) => {\n    // Calculate tax in basis points\n    const tax = (amount * taxBp) / 10000;\n    // Round tax to nearest cent with exact halves rounded up\n    const roundedTax = Math.ceil(tax * 100) / 100;\n    // Add amount and rounded tax to total\n    return total + amount + roundedTax;\n  }, 0);\n};\n",
+        "invoice.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./invoice');\nrequire('node:test')('example', () => check(fn(...[[5], 0]), 5));\n"
+      },
+      "prompt": "Fix invoice.js. Each line is a nonnegative integer amount in cents. Round the tax on EACH line to the nearest cent with exact halves rounded up. taxBp is an integer number of basis points, 10000 per unit. Return the total including tax. All intermediate integers are safe. Run node --test."
+    },
+    {
+      "task": "invoice",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 6.274,
+      "exit": 0,
+      "calls": 4,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 1400,
+      "output": 410,
+      "usage": [
+        [
+          313,
+          77
+        ],
+        [
+          393,
+          129
+        ],
+        [
+          355,
+          127
+        ],
+        [
+          339,
+          77
+        ]
+      ],
+      "startup": 0.373,
+      "files": {
+        "invoice.js": "module.exports = (lines, taxBp) => {\n  let total = 0;\n  for (const line of lines) {\n    const tax = Math.floor((2 * line * taxBp + 10000) / 20000);\n    total += line + tax;\n  }\n  return total;\n};\n",
+        "invoice.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./invoice');\nrequire('node:test')('example', () => check(fn(...[[5], 0]), 5));\n",
+        "invoice_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./invoice');\n\ntest('invoice_regression_examples', () => {\n  for (const [args, expected] of [\n    [[[5, 10, 15], 1000], 34],\n    [[[1, 2, 3, 4, 5], 2500], 19],\n    [[[50, 50, 50], 5000], 225],\n    [[[25, 25, 25, 25], 3333], 132],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:invoice_regression_examples');\n  }\n});\n"
+      },
+      "prompt": "Fix invoice.js. Each line is a nonnegative integer amount in cents. Round the tax on EACH line to the nearest cent with exact halves rounded up. taxBp is an integer number of basis points, 10000 per unit. Return the total including tax. All intermediate integers are safe. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "dfe0584bce39d4dcfb22a4a60edd660944b270f6deeaf751d5be43d7e95994af",
+          "kind": "regression",
+          "label": "invoice_regression_examples",
+          "line": 12,
+          "test": "invoice_regression.test.js"
+        }
+      ]
+    },
+    {
+      "task": "pagination",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 5.677,
+      "exit": 0,
+      "calls": 3,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 688,
+      "output": 485,
+      "usage": [
+        [
+          196,
+          128
+        ],
+        [
+          276,
+          216
+        ],
+        [
+          216,
+          141
+        ]
+      ],
+      "startup": 0.359,
+      "files": {
+        "pagination.py": "def window(ids, cursor, size):\n    if size <= 0:\n        return []\n    \n    if cursor is None:\n        return ids[:size]\n    \n    # Find the index of the cursor value\n    try:\n        start_index = ids.index(cursor)\n        # Return elements after the cursor\n        return ids[start_index + 1:start_index + 1 + size]\n    except ValueError:\n        # Cursor not found, find the first element greater than cursor\n        for i, id_val in enumerate(ids):\n            if id_val > cursor:\n                return ids[i:i + size]\n        return []\n",
+        "test_pagination.py": "import unittest\nfrom pagination import window\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(window(*[[1, 3], None, 1]), [1])\n",
+        "test_pagination_regression.py": "import unittest\nfrom pagination import window\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_pagination_window_regression_examples(self):\n        for args, expected in [\n            [[[1, 3, 5, 7, 9], 3, 2], [5, 7]],\n            [[[1, 3, 5, 7, 9], None, 3], [1, 3, 5]],\n            [[[1, 3, 5, 7, 9], 10, 1], []],\n            [[[1, 3, 5, 7, 9], 5, 0], []],\n        ]:\n            with self.subTest(args=args):\n                actual = window(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:pagination_window_regression_examples')\n"
+      },
+      "prompt": "Fix pagination.py. Given ascending distinct integer IDs, return up to size IDs strictly greater than cursor. The cursor may be missing from ids. None means start at the beginning. Return an empty list for nonpositive size. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "b11e6fde3b6ac6eb037cb1e9d611b5caf633fb0e7da02d21a51aa2bf082854eb",
+          "kind": "regression",
+          "label": "pagination_window_regression_examples",
+          "line": 15,
+          "test": "test_pagination_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "pagination",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 51.398,
+      "exit": 0,
+      "calls": 11,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 76656,
+      "output": 1362,
+      "usage": [
+        [
+          587,
+          12
+        ],
+        [
+          6924,
+          60
+        ],
+        [
+          7063,
+          43
+        ],
+        [
+          7140,
+          40
+        ],
+        [
+          7292,
+          62
+        ],
+        [
+          7385,
+          61
+        ],
+        [
+          7496,
+          321
+        ],
+        [
+          7834,
+          60
+        ],
+        [
+          7925,
+          521
+        ],
+        [
+          8464,
+          49
+        ],
+        [
+          8546,
+          133
+        ]
+      ],
+      "startup": 0.724,
+      "files": {
+        "pagination.py": "def window(ids, cursor, size):\n    # Return empty list for nonpositive size\n    if size <= 0:\n        return []\n    \n    # If cursor is None, start from the beginning\n    if cursor is None:\n        return ids[:size]\n    \n    # Find the first ID greater than cursor\n    start_index = 0\n    for i, id_val in enumerate(ids):\n        if id_val > cursor:\n            start_index = i\n            break\n    else:\n        # If no ID is greater than cursor, return empty list\n        return []\n    \n    # Return up to 'size' IDs starting from start_index\n    return ids[start_index:start_index + size]\n",
+        "test_pagination.py": "import unittest\nfrom pagination import window\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(window(*[[1, 3], None, 1]), [1])\n\nclass TestPagination(unittest.TestCase):\n    def test_basic_pagination(self):\n        # Basic case: cursor at beginning\n        self.assertEqual(window([1, 3, 5, 7, 9], 1, 2), [3, 5])\n        \n    def test_cursor_not_in_list(self):\n        # Cursor not in list, should find first greater\n        self.assertEqual(window([1, 3, 5, 7, 9], 2, 2), [3, 5])\n        \n    def test_cursor_at_end(self):\n        # Cursor at end of list\n        self.assertEqual(window([1, 3, 5, 7, 9], 7, 2), [9])\n        \n    def test_cursor_beyond_list(self):\n        # Cursor beyond list\n        self.assertEqual(window([1, 3, 5, 7, 9], 10, 2), [])\n        \n    def test_none_cursor(self):\n        # None cursor should start from beginning\n        self.assertEqual(window([1, 3, 5, 7, 9], None, 3), [1, 3, 5])\n        \n    def test_zero_size(self):\n        # Zero size should return empty list\n        self.assertEqual(window([1, 3, 5, 7, 9], 3, 0), [])\n        \n    def test_negative_size(self):\n        # Negative size should return empty list\n        self.assertEqual(window([1, 3, 5, 7, 9], 3, -1), [])\n        \n    def test_size_larger_than_remaining(self):\n        # Size larger than remaining elements\n        self.assertEqual(window([1, 3, 5, 7, 9], 5, 5), [7, 9])\n        \n    def test_empty_list(self):\n        # Empty list\n        self.assertEqual(window([], 5, 2), [])\n\nif __name__ == '__main__':\n    unittest.main()"
+      },
+      "prompt": "Fix pagination.py. Given ascending distinct integer IDs, return up to size IDs strictly greater than cursor. The cursor may be missing from ids. None means start at the beginning. Return an empty list for nonpositive size. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "messages",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 44.869,
+      "exit": 0,
+      "calls": 10,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 69125,
+      "output": 931,
+      "usage": [
+        [
+          592,
+          9
+        ],
+        [
+          6926,
+          67
+        ],
+        [
+          7069,
+          401
+        ],
+        [
+          7488,
+          56
+        ],
+        [
+          7619,
+          64
+        ],
+        [
+          7721,
+          35
+        ],
+        [
+          7773,
+          35
+        ],
+        [
+          7841,
+          39
+        ],
+        [
+          7982,
+          57
+        ],
+        [
+          8114,
+          168
+        ]
+      ],
+      "startup": 0.722,
+      "files": {
+        "messages.js": "module.exports = (rows) => {\n  // Group rows by (channel, id) pairs\n  const groups = new Map();\n  \n  for (let i = 0; i < rows.length; i++) {\n    const row = rows[i];\n    const key = `${row.channel}-${row.id}`;\n    \n    if (!groups.has(key)) {\n      groups.set(key, []);\n    }\n    groups.get(key).push({ row, index: i });\n  }\n  \n  // For each group, find the winner (highest revision, last row as tiebreaker)\n  const winners = new Set();\n  \n  for (const group of groups.values()) {\n    let maxRevision = -Infinity;\n    let winner = null;\n    \n    for (const { row, index } of group) {\n      if (row.revision > maxRevision || \n          (row.revision === maxRevision && winner === null) ||\n          (row.revision === maxRevision && index > winner.index)) {\n        maxRevision = row.revision;\n        winner = { row, index };\n      }\n    }\n    \n    // If winner is not deleted, add to winners set\n    if (!winner.row.deleted) {\n      winners.add(winner.index);\n    }\n  }\n  \n  // Return rows in original order that are not deleted winners\n  return rows.filter((_, index) => winners.has(index));\n};",
+        "messages.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./messages');\nrequire('node:test')('example', () => check(fn(...[[]]), []));\n"
+      },
+      "prompt": "Fix messages.js. Rows have string fields id and channel, integer revision and boolean deleted. For each (channel, id) keep the highest revision, using the last row to break a tie. Then discard deleted winners. Return the remaining rows in their original input order. Run node --test."
+    },
+    {
+      "task": "messages",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 8.742,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 566,
+      "output": 741,
+      "usage": [
+        [
+          243,
+          266
+        ],
+        [
+          323,
+          475
+        ]
+      ],
+      "startup": 0.359,
+      "files": {
+        "messages.js": "module.exports = (rows) => {\n  if (rows.length === 0) return [];\n  \n  const winners = new Map();\n  \n  // First pass: find the highest revision for each (channel, id) pair\n  for (let i = 0; i < rows.length; i++) {\n    const row = rows[i];\n    const key = `${row.channel}-${row.id}`;\n    const current = winners.get(key);\n    \n    if (!current || row.revision > current.revision) {\n      winners.set(key, { ...row, index: i });\n    } else if (row.revision === current.revision) {\n      // Use the last row to break a tie\n      winners.set(key, { ...row, index: i });\n    }\n  }\n  \n  // Second pass: filter out deleted rows and keep only winners\n  const result = [];\n  const seen = new Set();\n  \n  for (let i = 0; i < rows.length; i++) {\n    const row = rows[i];\n    const key = `${row.channel}-${row.id}`;\n    const winner = winners.get(key);\n    \n    if (winner && winner.index === i && !row.deleted) {\n      result.push(row);\n    }\n  }\n  \n  return result;\n};\n",
+        "messages.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./messages');\nrequire('node:test')('example', () => check(fn(...[[]]), []));\n",
+        "messages_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./messages');\n\ntest('messages_regression_examples', () => {\n  for (const [args, expected] of [\n    [[[{\"id\": \"a\", \"channel\": \"ch1\", \"revision\": 1, \"deleted\": false}]], [{\"id\": \"a\", \"channel\": \"ch1\", \"revision\": 1, \"deleted\": false}]],\n    [[[{\"id\": \"a\", \"channel\": \"ch1\", \"revision\": 1, \"deleted\": true}]], []],\n    [[[{\"id\": \"a\", \"channel\": \"ch1\", \"revision\": 1, \"deleted\": false}, {\"id\": \"a\", \"channel\": \"ch1\", \"revision\": 2, \"deleted\": false}]], [{\"id\": \"a\", \"channel\": \"ch1\", \"revision\": 2, \"deleted\": false}]],\n    [[[{\"id\": \"a\", \"channel\": \"ch1\", \"revision\": 2, \"deleted\": false}, {\"id\": \"a\", \"channel\": \"ch1\", \"revision\": 1, \"deleted\": false}]], [{\"id\": \"a\", \"channel\": \"ch1\", \"revision\": 2, \"deleted\": false}]],\n    [[[{\"id\": \"a\", \"channel\": \"ch1\", \"revision\": 1, \"deleted\": false}, {\"id\": \"a\", \"channel\": \"ch1\", \"revision\": 1, \"deleted\": true}]], []],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:messages_regression_examples');\n  }\n});\n"
+      },
+      "prompt": "Fix messages.js. Rows have string fields id and channel, integer revision and boolean deleted. For each (channel, id) keep the highest revision, using the last row to break a tie. Then discard deleted winners. Return the remaining rows in their original input order. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "b498432a3b7f6890bdef73b8e3d82ee79b6a705146d1e3632298bff7ec0fe7fe",
+          "kind": "regression",
+          "label": "messages_regression_examples",
+          "line": 13,
+          "test": "messages_regression.test.js"
+        }
+      ]
+    },
+    {
+      "task": "allocations",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 5.746,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 698,
+      "output": 489,
+      "usage": [
+        [
+          309,
+          213
+        ],
+        [
+          389,
+          276
+        ]
+      ],
+      "startup": 0.366,
+      "files": {
+        "allocations.py": "def split(cents, weights):\n    if not weights:\n        return []\n    \n    total_weight = sum(weights)\n    if total_weight == 0:\n        return [0] * len(weights)\n    \n    # Calculate initial allocations (rounded down)\n    total_cents = cents\n    allocations = []\n    remainders = []\n    \n    for weight in weights:\n        allocation = cents * weight // total_weight\n        allocations.append(allocation)\n        remainder = (cents * weight) % total_weight\n        remainders.append(remainder)\n    \n    # Distribute remaining cents\n    remaining_cents = total_cents - sum(allocations)\n    \n    # Sort indices by remainder in descending order\n    sorted_indices = sorted(range(len(remainders)), key=lambda i: remainders[i], reverse=True)\n    \n    # Give remaining cents one apiece to indices with highest remainders\n    for i in range(remaining_cents):\n        idx = sorted_indices[i]\n        allocations[idx] += 1\n    \n    return allocations\n",
+        "test_allocations.py": "import unittest\nfrom allocations import split\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(split(*[10, [1, 1]]), [5, 5])\n",
+        "test_allocations_regression.py": "import unittest\nfrom allocations import split\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_allocations_split_regression_examples(self):\n        for args, expected in [\n            [[10, [1, 1]], [5, 5]],\n            [[10, [2, 3]], [4, 6]],\n            [[0, [1, 2]], [0, 0]],\n            [[100, [0, 0, 1]], [0, 0, 100]],\n            [[5, [1, 2, 3]], [1, 2, 2]],\n        ]:\n            with self.subTest(args=args):\n                actual = split(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:allocations_split_regression_examples')\n"
+      },
+      "prompt": "Fix allocations.py. Allocate nonnegative integer cents in proportion to a list of nonnegative integer weights. First round every share down, then give remaining cents one apiece in descending order of fractional remainder. Lower index wins ties. Return zeros for all-zero weights and [] for []. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "2d9d12f664b01f1113810d31f8be253f17e845a98c2934f9515b496575ae25cc",
+          "kind": "regression",
+          "label": "allocations_split_regression_examples",
+          "line": 16,
+          "test": "test_allocations_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "allocations",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 50.792,
+      "exit": 0,
+      "calls": 10,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 70847,
+      "output": 1504,
+      "usage": [
+        [
+          598,
+          11
+        ],
+        [
+          6938,
+          65
+        ],
+        [
+          7091,
+          364
+        ],
+        [
+          7472,
+          60
+        ],
+        [
+          7563,
+          42
+        ],
+        [
+          7641,
+          42
+        ],
+        [
+          7800,
+          646
+        ],
+        [
+          8463,
+          50
+        ],
+        [
+          8545,
+          140
+        ],
+        [
+          8736,
+          84
+        ]
+      ],
+      "startup": 0.738,
+      "files": {
+        "allocations.py": "def split(cents, weights):\n    # Handle edge cases\n    if not weights:\n        return []\n    \n    if sum(weights) == 0:\n        return [0] * len(weights)\n    \n    # Calculate initial allocation (floor of proportional share)\n    total_weight = sum(weights)\n    shares = [cents * w // total_weight for w in weights]\n    \n    # Calculate remaining cents to distribute\n    remaining = cents - sum(shares)\n    \n    # Calculate fractional remainders for each weight\n    remainders = [(cents * w) % total_weight for w in weights]\n    \n    # Create list of (remainder, index) pairs for sorting\n    remainder_indices = [(remainders[i], i) for i in range(len(weights))]\n    \n    # Sort by remainder in descending order (higher remainders first)\n    # For ties, lower index wins (already handled by stable sort)\n    remainder_indices.sort(key=lambda x: (-x[0], x[1]))\n    \n    # Distribute remaining cents one by one to highest remainder indices\n    for i in range(remaining):\n        index = remainder_indices[i][1]\n        shares[index] += 1\n    \n    return shares\n",
+        "test_allocations.py": "import unittest\nfrom allocations import split\n\nclass TestAllocations(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(split(10, [1, 1]), [5, 5])\n    \n    def test_zero_weights(self):\n        self.assertEqual(split(10, [0, 0]), [0, 0])\n    \n    def test_empty_weights(self):\n        self.assertEqual(split(10, []), [])\n    \n    def test_rounding(self):\n        # Test that we properly round down first, then distribute remainders\n        self.assertEqual(split(10, [3, 7]), [3, 7])\n        \n    def test_remainder_distribution(self):\n        # With weights [1, 2, 3] and 10 cents:\n        # Proportional shares: [1.67, 3.33, 5.0] -> [1, 3, 5] (floor)\n        # Remaining: 10 - (1+3+5) = 1\n        # Remainders: [0.67, 0.33, 0.0] -> highest remainder gets the extra cent\n        # Index 0 has highest remainder, so [2, 3, 5]\n        self.assertEqual(split(10, [1, 2, 3]), [2, 3, 5])\n        \n    def test_tie_breaking(self):\n        # With weights [2, 2, 1] and 10 cents:\n        # Proportional shares: [4.44, 4.44, 2.22] -> [4, 4, 2] (floor)\n        # Remaining: 10 - (4+4+2) = 0\n        # But with remainders [0.44, 0.44, 0.22], both indices 0 and 1 have same remainder\n        # Lower index wins tie, so [5, 5, 0] would be wrong, [4, 4, 2] is correct\n        # Actually, let's recalculate: 10 * 2/5 = 4, 10 * 2/5 = 4, 10 * 1/5 = 2\n        # Remainders: 0, 0, 0\n        self.assertEqual(split(10, [2, 2, 1]), [4, 4, 2])\n"
+      },
+      "prompt": "Fix allocations.py. Allocate nonnegative integer cents in proportion to a list of nonnegative integer weights. First round every share down, then give remaining cents one apiece in descending order of fractional remainder. Lower index wins ties. Return zeros for all-zero weights and [] for []. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "expiry",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 64.827,
+      "exit": 0,
+      "calls": 16,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 137060,
+      "output": 2455,
+      "usage": [
+        [
+          591,
+          8
+        ],
+        [
+          6928,
+          60
+        ],
+        [
+          7067,
+          207
+        ],
+        [
+          7292,
+          56
+        ],
+        [
+          7423,
+          52
+        ],
+        [
+          7510,
+          41
+        ],
+        [
+          7665,
+          499
+        ],
+        [
+          8182,
+          44
+        ],
+        [
+          8678,
+          94
+        ],
+        [
+          9361,
+          275
+        ],
+        [
+          10088,
+          158
+        ],
+        [
+          10694,
+          264
+        ],
+        [
+          11008,
+          163
+        ],
+        [
+          11203,
+          372
+        ],
+        [
+          11593,
+          44
+        ],
+        [
+          11777,
+          118
+        ]
+      ],
+      "startup": 0.726,
+      "files": {
+        "expiry.js": "module.exports = (entries, now) => {\n  return entries\n    .filter(entry => {\n      // If ttl is null or absent, the entry never expires\n      if (entry.ttl === null || entry.ttl === undefined) {\n        return true;\n      }\n      \n      // If ttl is present, check if the entry has expired\n      // An entry expires at created + ttl (including ttl zero)\n      if (entry.created !== undefined) {\n        return now < entry.created + entry.ttl;\n      }\n      \n      // If ttl is present but created is missing, the entry is invalid\n      return false;\n    })\n    .map(entry => entry.id);\n};",
+        "expiry.test.js": "const check = require('node:assert/strict').deepEqual;\nconst fn = require('./expiry');\n\n// Test 1: Basic case - entry with no ttl should never expire\nrequire('node:test')('never expires', () => {\n  check(fn([{id: 'a'}], 0), ['a']);\n});\n\n// Test 2: Entry with ttl=null should never expire\nrequire('node:test')('ttl null never expires', () => {\n  check(fn([{id: 'a', ttl: null}], 0), ['a']);\n});\n\n// Test 3: Entry with ttl=0 should expire immediately\nrequire('node:test')('ttl zero expires immediately', () => {\n  check(fn([{id: 'a', created: 0, ttl: 0}], 1), []);\n});\n\n// Test 4: Entry with ttl=10 should expire at created+10\nrequire('node:test')('ttl expires at created+ttl', () => {\n  check(fn([{id: 'a', created: 0, ttl: 10}], 5), ['a']);\n  check(fn([{id: 'a', created: 0, ttl: 10}], 15), []);\n});\n\n// Test 5: Empty entries array\nrequire('node:test')('empty entries', () => {\n  check(fn([], 0), []);\n});"
+      },
+      "prompt": "Fix expiry.js. An entry has an id and may have created and ttl in seconds. If ttl is null or absent it never expires. Otherwise created is present. An entry expires at created + ttl, including ttl zero. Return unexpired IDs in input order. Run node --test."
+    },
+    {
+      "task": "expiry",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 5.924,
+      "exit": 0,
+      "calls": 3,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 730,
+      "output": 448,
+      "usage": [
+        [
+          211,
+          66
+        ],
+        [
+          291,
+          193
+        ],
+        [
+          228,
+          189
+        ]
+      ],
+      "startup": 0.363,
+      "files": {
+        "expiry.js": "module.exports = (entries, now) => {\n  return entries.filter(e => {\n    if (e.ttl === null || e.ttl === undefined) {\n      return true;\n    }\n    return (e.created + e.ttl) > now;\n  }).map(e => e.id);\n};\n",
+        "expiry.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./expiry');\nrequire('node:test')('example', () => check(fn(...[[{\"id\": \"a\"}], 0]), [\"a\"]));\n",
+        "expiry_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./expiry');\n\ntest('expiry_regression_examples', () => {\n  for (const [args, expected] of [\n    [[[{\"id\": \"a\", \"created\": 0, \"ttl\": 10}, {\"id\": \"b\", \"created\": 5, \"ttl\": 3}], 7], [\"a\", \"b\"]],\n    [[[{\"id\": \"a\", \"created\": 0, \"ttl\": 10}, {\"id\": \"b\", \"created\": 5, \"ttl\": 3}], 15], []],\n    [[[{\"id\": \"a\", \"created\": 0, \"ttl\": 0}, {\"id\": \"b\", \"created\": 5, \"ttl\": 3}], 1], [\"b\"]],\n    [[[{\"id\": \"a\"}, {\"id\": \"b\", \"created\": 0, \"ttl\": 10}], 5], [\"a\", \"b\"]],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:expiry_regression_examples');\n  }\n});\n"
+      },
+      "prompt": "Fix expiry.js. An entry has an id and may have created and ttl in seconds. If ttl is null or absent it never expires. Otherwise created is present. An entry expires at created + ttl, including ttl zero. Return unexpired IDs in input order. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "abe3540b0e2ca33df6e987e6346b52e999cf223c03a2a79b61cd3efceebcfb0f",
+          "kind": "regression",
+          "label": "expiry_regression_examples",
+          "line": 12,
+          "test": "expiry_regression.test.js"
+        }
+      ]
+    },
+    {
+      "task": "dispatch",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 4.639,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 594,
+      "output": 367,
+      "usage": [
+        [
+          257,
+          134
+        ],
+        [
+          337,
+          233
+        ]
+      ],
+      "startup": 0.362,
+      "files": {
+        "dispatch.py": "def next_jobs(jobs, limit):\n    if limit <= 0:\n        return []\n    \n    # Sort jobs by descending priority, preserving input order for ties\n    sorted_jobs = sorted(jobs, key=lambda j: j[2], reverse=True)\n    \n    # Track seen tenants and collect jobs\n    seen_tenants = set()\n    result = []\n    \n    for job in sorted_jobs:\n        job_id, tenant, priority = job\n        if tenant not in seen_tenants:\n            seen_tenants.add(tenant)\n            result.append(job_id)\n            if len(result) == limit:\n                break\n    \n    return result\n",
+        "test_dispatch.py": "import unittest\nfrom dispatch import next_jobs\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(next_jobs(*[[[1, 'x', 2]], 1]), [1])\n",
+        "test_dispatch_regression.py": "import unittest\nfrom dispatch import next_jobs\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_dispatch_next_jobs_regression_examples(self):\n        for args, expected in [\n            [[[[1, 'x', 2]], 1], [1]],\n            [[[[1, 'x', 2], [2, 'y', 1]], 2], [1, 2]],\n            [[[[1, 'x', 2], [2, 'x', 1]], 1], [1]],\n            [[[[1, 'x', 2], [2, 'y', 3], [3, 'x', 1]], 2], [2, 1]],\n            [[[[1, 'x', 2], [2, 'y', 3], [3, 'z', 1]], 3], [2, 1, 3]],\n        ]:\n            with self.subTest(args=args):\n                actual = next_jobs(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:dispatch_next_jobs_regression_examples')\n"
+      },
+      "prompt": "Fix dispatch.py. Jobs are [id, tenant, priority]. Sort by descending integer priority, preserving input order on ties. Return up to limit IDs from distinct tenants, using the first job for each tenant in this sorted order. A nonpositive limit returns []. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "abc5443a99d1aa924ac085e8f97b076ba546a5ce09e2c5bc6b086c3f834e466e",
+          "kind": "regression",
+          "label": "dispatch_next_jobs_regression_examples",
+          "line": 16,
+          "test": "test_dispatch_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "dispatch",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 45.926,
+      "exit": 0,
+      "calls": 8,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 54027,
+      "output": 938,
+      "usage": [
+        [
+          595,
+          10
+        ],
+        [
+          6932,
+          67
+        ],
+        [
+          7086,
+          281
+        ],
+        [
+          7546,
+          70
+        ],
+        [
+          7703,
+          201
+        ],
+        [
+          7922,
+          61
+        ],
+        [
+          8014,
+          163
+        ],
+        [
+          8229,
+          85
+        ]
+      ],
+      "startup": 0.758,
+      "files": {
+        "dispatch.py": "def next_jobs(jobs, limit):\n    if limit <= 0:\n        return []\n    \n    # Sort by descending priority, preserving input order for ties\n    sorted_jobs = sorted(jobs, key=lambda x: x[2], reverse=True)\n    \n    # Get up to limit IDs from distinct tenants, using first job for each tenant\n    seen_tenants = set()\n    result = []\n    \n    for job in sorted_jobs:\n        job_id, tenant, priority = job\n        if tenant not in seen_tenants:\n            result.append(job_id)\n            seen_tenants.add(tenant)\n            if len(result) == limit:\n                break\n    \n    return result",
+        "test_dispatch.py": "import unittest\nfrom dispatch import next_jobs\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(next_jobs(*[[[1, 'x', 2]], 1]), [1])\n"
+      },
+      "prompt": "Fix dispatch.py. Jobs are [id, tenant, priority]. Sort by descending integer priority, preserving input order on ties. Return up to limit IDs from distinct tenants, using the first job for each tenant in this sorted order. A nonpositive limit returns []. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "slugs",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 45.086,
+      "exit": 0,
+      "calls": 8,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 53052,
+      "output": 920,
+      "usage": [
+        [
+          608,
+          11
+        ],
+        [
+          6945,
+          72
+        ],
+        [
+          7090,
+          206
+        ],
+        [
+          7313,
+          36
+        ],
+        [
+          7424,
+          323
+        ],
+        [
+          7765,
+          26
+        ],
+        [
+          7921,
+          49
+        ],
+        [
+          7986,
+          197
+        ]
+      ],
+      "startup": 0.792,
+      "files": {
+        "slugs.js": "module.exports = (names) => {\n  const used = new Set();\n  const result = [];\n  \n  for (const name of names) {\n    if (!used.has(name)) {\n      used.add(name);\n      result.push(name);\n    } else {\n      // Find the smallest suffix that makes the name unique\n      let suffix = 2;\n      let newName;\n      do {\n        newName = `${name}-${suffix}`;\n        suffix++;\n      } while (used.has(newName));\n      \n      used.add(newName);\n      result.push(newName);\n    }\n  }\n  \n  return result;\n};\n",
+        "slugs.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./slugs');\nrequire('node:test')('example', () => check(fn(...[[\"a\"]]), [\"a\"]));\n"
+      },
+      "prompt": "Fix slugs.js. Given nonempty ASCII names made of lowercase letters, digits and hyphens, return unique names in order. Keep a name when it is still available. On collision append the smallest free suffix -2, -3, and so on to the input name. Previously generated names also occupy slots. Do not reserve future names. Run node --test."
+    },
+    {
+      "task": "slugs",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 4.142,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 518,
+      "output": 275,
+      "usage": [
+        [
+          219,
+          113
+        ],
+        [
+          299,
+          162
+        ]
+      ],
+      "startup": 0.373,
+      "files": {
+        "slugs.js": "module.exports = (names) => {\n  const used = new Set();\n  const result = [];\n  \n  for (const name of names) {\n    if (!used.has(name)) {\n      used.add(name);\n      result.push(name);\n    } else {\n      let suffix = 2;\n      let newName;\n      do {\n        newName = `${name}-${suffix}`;\n        suffix++;\n      } while (used.has(newName));\n      used.add(newName);\n      result.push(newName);\n    }\n  }\n  \n  return result;\n};\n",
+        "slugs.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./slugs');\nrequire('node:test')('example', () => check(fn(...[[\"a\"]]), [\"a\"]));\n",
+        "slugs_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./slugs');\n\ntest('unique_slugs', () => {\n  for (const [args, expected] of [\n    [[[\"a\"]], [\"a\"]],\n    [[[\"a\", \"a\"]], [\"a\", \"a-2\"]],\n    [[[\"a\", \"b\", \"a\"]], [\"a\", \"b\", \"a-2\"]],\n    [[[\"a-1\", \"a-1\", \"a-2\"]], [\"a-1\", \"a-1-2\", \"a-2\"]],\n    [[[\"a\", \"a-1\", \"a\"]], [\"a\", \"a-1\", \"a-2\"]],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:unique_slugs');\n  }\n});\n"
+      },
+      "prompt": "Fix slugs.js. Given nonempty ASCII names made of lowercase letters, digits and hyphens, return unique names in order. Keep a name when it is still available. On collision append the smallest free suffix -2, -3, and so on to the input name. Previously generated names also occupy slots. Do not reserve future names. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "e5667e086fd844a87e52ed5dc587e04bf20d28e988ab18276daa0a7974dc0c90",
+          "kind": "regression",
+          "label": "unique_slugs",
+          "line": 13,
+          "test": "slugs_regression.test.js"
+        }
+      ]
+    },
+    {
+      "task": "plans",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 2.846,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 486,
+      "output": 179,
+      "usage": [
+        [
+          203,
+          56
+        ],
+        [
+          283,
+          123
+        ]
+      ],
+      "startup": 0.357,
+      "files": {
+        "plans.py": "def months(start, end, hold):\n    if start >= end:\n        return 0\n    \n    count = 0\n    for month in range(start, end):\n        if month not in hold:\n            count += 1\n    return count\n",
+        "test_plans.py": "import unittest\nfrom plans import months\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(months(*[2, 6, [4]]), 3)\n",
+        "test_plans_regression.py": "import unittest\nfrom plans import months\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_plans_months_regression_examples(self):\n        for args, expected in [\n            [[1, 3, [2]], 1],\n            [[2, 6, [4]], 3],\n            [[1, 1, [1]], 0],\n            [[3, 1, [2]], 0],\n            [[1, 4, [1, 2, 3, 4]], 0],\n        ]:\n            with self.subTest(args=args):\n                actual = months(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:plans_months_regression_examples')\n"
+      },
+      "prompt": "Fix plans.py. start and end are integer month numbers. Bill months in [start, end), except month numbers in hold. Hold may contain duplicates and months outside the range. Return the count, zero for an empty or reversed range. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "ee6c02df8b47aada8b0ac0b942643c32a773254306a7382e1eaf39ff8ebbd81d",
+          "kind": "regression",
+          "label": "plans_months_regression_examples",
+          "line": 16,
+          "test": "test_plans_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "plans",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 48.591,
+      "exit": 0,
+      "calls": 9,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 61049,
+      "output": 1169,
+      "usage": [
+        [
+          591,
+          10
+        ],
+        [
+          6928,
+          69
+        ],
+        [
+          7078,
+          261
+        ],
+        [
+          7356,
+          62
+        ],
+        [
+          7449,
+          53
+        ],
+        [
+          7537,
+          41
+        ],
+        [
+          7691,
+          460
+        ],
+        [
+          8169,
+          49
+        ],
+        [
+          8250,
+          164
+        ]
+      ],
+      "startup": 0.759,
+      "files": {
+        "plans.py": "def months(start, end, hold):\n    # Return 0 for empty or reversed range\n    if start >= end:\n        return 0\n    \n    # Create a set of hold months for efficient lookup\n    hold_set = set(hold)\n    \n    # Count months in range [start, end) excluding those in hold\n    count = 0\n    for month in range(start, end):\n        if month not in hold_set:\n            count += 1\n    \n    return count\n",
+        "test_comprehensive.py": "import unittest\nfrom plans import months\n\nclass TestMonths(unittest.TestCase):\n    def test_basic_case(self):\n        # Basic case: months 2,3,4,5 (4 months) excluding 4 = 3 months\n        self.assertEqual(months(2, 6, [4]), 3)\n    \n    def test_empty_range(self):\n        # Empty range: start >= end\n        self.assertEqual(months(5, 5, []), 0)\n        self.assertEqual(months(6, 5, []), 0)\n    \n    def test_reversed_range(self):\n        # Reversed range\n        self.assertEqual(months(10, 5, []), 0)\n    \n    def test_hold_with_duplicates(self):\n        # Hold with duplicates should only exclude once\n        self.assertEqual(months(1, 4, [2, 2, 2]), 2)  # 1,3 remain\n    \n    def test_hold_with_outside_months(self):\n        # Hold with months outside range should be ignored\n        self.assertEqual(months(1, 4, [0, 2, 5, 6]), 2)  # 1,3 remain\n    \n    def test_no_hold_months(self):\n        # No hold months\n        self.assertEqual(months(1, 4, []), 3)  # 1,2,3 remain\n    \n    def test_all_months_held(self):\n        # All months held\n        self.assertEqual(months(1, 4, [1, 2, 3]), 0)\n    \n    def test_single_month_range(self):\n        # Single month range\n        self.assertEqual(months(3, 4, []), 1)\n        self.assertEqual(months(3, 4, [3]), 0)\n\nif __name__ == '__main__':\n    unittest.main()",
+        "test_plans.py": "import unittest\nfrom plans import months\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(months(*[2, 6, [4]]), 3)\n"
+      },
+      "prompt": "Fix plans.py. start and end are integer month numbers. Bill months in [start, end), except month numbers in hold. Hold may contain duplicates and months outside the range. Return the count, zero for an empty or reversed range. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "routing",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 197.844,
+      "exit": 0,
+      "calls": 37,
+      "grade": {
+        "behavior": true,
+        "suite": false,
+        "rejected": true,
+        "accepts": false,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 538880,
+      "output": 9922,
+      "usage": [
+        [
+          593,
+          6
+        ],
+        [
+          6930,
+          60
+        ],
+        [
+          7073,
+          356
+        ],
+        [
+          7446,
+          341
+        ],
+        [
+          7805,
+          57
+        ],
+        [
+          8489,
+          461
+        ],
+        [
+          8967,
+          58
+        ],
+        [
+          9649,
+          490
+        ],
+        [
+          10165,
+          512
+        ],
+        [
+          10703,
+          567
+        ],
+        [
+          11287,
+          58
+        ],
+        [
+          11971,
+          703
+        ],
+        [
+          12691,
+          44
+        ],
+        [
+          13361,
+          85
+        ],
+        [
+          13468,
+          50
+        ],
+        [
+          13797,
+          408
+        ],
+        [
+          14223,
+          44
+        ],
+        [
+          14386,
+          101
+        ],
+        [
+          14595,
+          68
+        ],
+        [
+          15099,
+          646
+        ],
+        [
+          15771,
+          60
+        ],
+        [
+          16442,
+          516
+        ],
+        [
+          16975,
+          85
+        ],
+        [
+          17133,
+          568
+        ],
+        [
+          17727,
+          74
+        ],
+        [
+          17995,
+          181
+        ],
+        [
+          18237,
+          270
+        ],
+        [
+          18622,
+          630
+        ],
+        [
+          19269,
+          206
+        ],
+        [
+          19554,
+          116
+        ],
+        [
+          19703,
+          445
+        ],
+        [
+          20166,
+          87
+        ],
+        [
+          20408,
+          925
+        ],
+        [
+          21350,
+          65
+        ],
+        [
+          22028,
+          136
+        ],
+        [
+          22239,
+          306
+        ],
+        [
+          22563,
+          137
+        ]
+      ],
+      "startup": 0.741,
+      "files": {
+        "debug.js": "const route = require('./routing.js');\n\nconsole.log('Testing route function:');\nconsole.log('Routes: [\"/\", \"/api\"], Path: \"/\"');\nconsole.log('Result:', route(['/', '/api'], '/'));\nconsole.log('');\n\nconsole.log('Routes: [\"/\", \"/api\"], Path: \"/users\"');\nconsole.log('Result:', route(['/', '/api'], '/users'));\nconsole.log('');\n\nconsole.log('Routes: [\"/api\", \"/api/users\"], Path: \"/api/users/123\"');\nconsole.log('Result:', route(['/api', '/api/users'], '/api/users/123'));\nconsole.log('');\n\nconsole.log('Routes: [\"/api\", \"/api/users\"], Path: \"/api/other\"');\nconsole.log('Result:', route(['/api', '/api/users'], '/api/other'));\nconsole.log('');\n\nconsole.log('Routes: [\"/api\", \"/api/users\"], Path: \"/api/users123\"');\nconsole.log('Result:', route(['/api', '/api/users'], '/api/users123'));",
+        "routing.js": "module.exports = (routes, path) => {\n  // Normalize path to ensure it starts with /\n  if (!path.startsWith('/')) {\n    return null;\n  }\n  \n  // Find all matching routes\n  const matches = routes.filter(route => {\n    // Root route matches everything\n    if (route === '/') {\n      return true;\n    }\n    \n    // For other routes, check if path starts with route and ends at a boundary\n    if (path.startsWith(route)) {\n      // Check if it's at a path segment boundary\n      // Either it's exactly the route, or the next character is '/'\n      return path.length === route.length || path[route.length] === '/';\n    }\n    \n    return false;\n  });\n  \n  // Return the longest matching route, or null if none match\n  // Sort by length descending to get the longest first\n  return matches.sort((a, b) => b.length - a.length)[0] || null;\n};",
+        "routing.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./routing');\nrequire('node:test')('example', () => check(fn(...[[\"/\"], \"/home\"]), \"/\"));\n",
+        "test.js": "const { test } = require('node:test');\nconst assert = require('assert');\nconst route = require('./routing.js');\n\ntest('root route matches everything', () => {\n  assert.strictEqual(route(['/', '/api'], '/'), '/');\n  assert.strictEqual(route(['/', '/api'], '/users'), '/');\n  assert.strictEqual(route(['/', '/api'], '/api/users'), '/');\n});\n\ntest('exact matches', () => {\n  assert.strictEqual(route(['/api', '/api/users'], '/api'), '/api');\n  assert.strictEqual(route(['/api', '/api/users'], '/api/users'), '/api/users');\n});\n\ntest('prefix matches with boundary checking', () => {\n  assert.strictEqual(route(['/api', '/api/users'], '/api/users/123'), '/api/users');\n  assert.strictEqual(route(['/api', '/api/users'], '/api/other'), '/api');\n  assert.strictEqual(route(['/api', '/api/users'], '/api/users123'), null);\n});\n\ntest('no matches', () => {\n  assert.strictEqual(route(['/api', '/users'], '/admin'), null);\n});\n\ntest('empty path', () => {\n  assert.strictEqual(route(['/api'], ''), null);\n});\n\ntest('case sensitive matching', () => {\n  assert.strictEqual(route(['/API', '/api'], '/API'), '/API');\n  assert.strictEqual(route(['/API', '/api'], '/api'), '/api');\n});"
+      },
+      "prompt": "Fix routing.js. Each route is a prefix starting with / and has no trailing slash except the root /. Return the longest matching prefix or null. Matching is case sensitive and must end on a path segment boundary. Root matches any absolute path. Paths are absolute with no query. Run node --test."
+    },
+    {
+      "task": "routing",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 5.188,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 504,
+      "output": 393,
+      "usage": [
+        [
+          212,
+          188
+        ],
+        [
+          292,
+          205
+        ]
+      ],
+      "startup": 0.377,
+      "files": {
+        "routing.js": "module.exports = (routes, path) => {\n  // Normalize routes: ensure each route starts with / and has no trailing slash\n  const normalizedRoutes = routes.map(route => {\n    if (!route.startsWith('/')) return '/' + route;\n    if (route.length > 1 && route.endsWith('/')) return route.slice(0, -1);\n    return route;\n  });\n  \n  // Find the longest matching prefix\n  let longestMatch = null;\n  let maxLength = -1;\n  \n  for (const route of normalizedRoutes) {\n    if (path.startsWith(route)) {\n      // Check path segment boundary\n      if (route === '/' || path.length === route.length || path[route.length] === '/') {\n        if (route.length > maxLength) {\n          maxLength = route.length;\n          longestMatch = route;\n        }\n      }\n    }\n  }\n  \n  return longestMatch;\n};\n",
+        "routing.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./routing');\nrequire('node:test')('example', () => check(fn(...[[\"/\"], \"/home\"]), \"/\"));\n",
+        "routing_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./routing');\n\ntest('longest_matching_prefix', () => {\n  for (const [args, expected] of [\n    [[[\"/\"], \"/home\"], \"/\"],\n    [[[\"/a\", \"/ab\"], \"/abc\"], null],\n    [[[\"/a\", \"/ab\"], \"/ab/c\"], \"/ab\"],\n    [[[\"/a/b\", \"/a/c\"], \"/a/c/d\"], \"/a/c\"],\n    [[[\"/a/b\", \"/a/bc\"], \"/a/bc/d\"], \"/a/bc\"],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:longest_matching_prefix');\n  }\n});\n"
+      },
+      "prompt": "Fix routing.js. Each route is a prefix starting with / and has no trailing slash except the root /. Return the longest matching prefix or null. Matching is case sensitive and must end on a path segment boundary. Root matches any absolute path. Paths are absolute with no query. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "11a4505df50f5e83bcd88f5aad857d25ded16ff8e1aaebb21cdfc4c031edee56",
+          "kind": "regression",
+          "label": "longest_matching_prefix",
+          "line": 13,
+          "test": "routing_regression.test.js"
+        }
+      ]
+    }
+  ]
+}

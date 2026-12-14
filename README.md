@@ -10,11 +10,11 @@
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
   <a href="docs/README.md">Documentation</a>　·　
-  <a href="#can-a-new-session-recover-the-fix">Benchmarks</a>
+  <a href="#bug-fixes-and-regression-tests">Benchmarks</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.4.2" src="https://img.shields.io/badge/version-3.4.2-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.4.3" src="https://img.shields.io/badge/version-3.4.3-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -24,7 +24,24 @@
 - **Deterministic checks** run automatically on matching edits. When a check triggers a repair, Kaos can run independent project tests before and after the change. It ranks checks by the results and can retire a check that repeatedly causes regressions.
 - Kaos ranks **written lessons** by relevance, recency and past results, then selects up to six for the next task. It can replay the same task with and without a lesson, then retire advice that consistently hurts results.
 
-[How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](benchmarks/matched/README.md)
+[How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](benchmarks/matched/paired-results/README.md)
+
+## Bug fixes and regression tests
+
+We asked Kaos and OpenCode to fix 49 small Python and JavaScript bugs using the same local Qwen3-Coder 30B model. Each request identified the file and described the expected behavior.
+
+**Development retest.** We used the failures to improve Kaos and reran it against all 49 saved OpenCode attempts. The figures measure progress on familiar tasks.
+
+| Harness | Bugs fixed | Fixed with a regression test that caught a second fault | Time per fix | Est. cost per fix |
+| --- | ---: | ---: | ---: | ---: |
+| Kaos | **98.0%** | **77.6%** | **8.28 s** | **0.1099¢** |
+| OpenCode | 73.5% | 24.5% | 85.08 s | 1.1860¢ |
+
+A fix had to pass the project tests and unseen examples. The regression test also had to accept the correct implementation. Both percentages use all 49 tasks. Time and estimated token cost include failed attempts. We ran the model locally and applied the same token prices to both harnesses.
+
+**First attempts on the 34 additional tasks.** Three earlier Kaos revisions fixed 58.8% of bugs at 1.6792¢ per fix. OpenCode fixed 64.7% at 1.5307¢. We have yet to test the revised harness on an independent set.
+
+[Compare each task and recompute the scores](benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](docs/project-checks.md#small-bug-fixes)
 
 ## Can a new session recover the fix?
 
@@ -41,7 +58,7 @@ Compare the two percentages in each row. Each pair used the same model on the sa
 
 [Inspect each submission](benchmarks/branch_retention/extended.json) · [Replay the grades](benchmarks/branch_retention/README.md)
 
-### Speed, cost and first fixes
+### Earlier comparison of five harnesses on 15 bugs
 
 We ran five harnesses on the same 15 bug fixes with local Qwen3-Coder 30B. Each harness got one attempt per bug. A fix counted when the agent finished and passed the project tests and all unseen cases.
 

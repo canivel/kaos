@@ -1,0 +1,218 @@
+[
+  {
+    "task": "inventory",
+    "active": 0,
+    "fault": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    },
+    "control": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    }
+  },
+  {
+    "task": "rollout",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "rollout_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "rollout_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "schedule",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_kaos_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_kaos_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "invoice",
+    "active": 0,
+    "fault": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    },
+    "control": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    }
+  },
+  {
+    "task": "pagination",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_pagination_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_pagination_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "messages",
+    "active": 0,
+    "fault": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    },
+    "control": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    }
+  },
+  {
+    "task": "allocations",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_allocations_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_allocations_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "expiry",
+    "active": 0,
+    "fault": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    },
+    "control": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    }
+  },
+  {
+    "task": "dispatch",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_dispatch_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_dispatch_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "slugs",
+    "active": 0,
+    "fault": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    },
+    "control": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    }
+  },
+  {
+    "task": "plans",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_plans_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_plans_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "routing",
+    "active": 0,
+    "fault": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    },
+    "control": {
+      "checked": 0,
+      "hits": 0,
+      "problems": 0,
+      "recovered": []
+    }
+  }
+]

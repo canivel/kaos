@@ -2,7 +2,24 @@
 
 [**Get the app**](app.md#install)　·　[**Watch a session**](https://www.kaosharness.com/#how)　·　[**Run the example**](../examples/arena/README.md)　·　[**Command reference**](cli-reference.md)
 
-## Benchmark results
+## Bug fixes and regression tests
+
+We asked Kaos and OpenCode to fix 49 small Python and JavaScript bugs using the same local Qwen3-Coder 30B model. Each request identified the file and described the expected behavior.
+
+**Development retest.** We used the failures to improve Kaos and reran it against all 49 saved OpenCode attempts. The figures measure progress on familiar tasks.
+
+| Harness | Bugs fixed | Fixed with a regression test that caught a second fault | Time per fix | Est. cost per fix |
+| --- | ---: | ---: | ---: | ---: |
+| Kaos | **98.0%** | **77.6%** | **8.28 s** | **0.1099¢** |
+| OpenCode | 73.5% | 24.5% | 85.08 s | 1.1860¢ |
+
+A fix had to pass the project tests and unseen examples. The regression test also had to accept the correct implementation. Both percentages use all 49 tasks. Time and estimated token cost include failed attempts. We ran the model locally and applied the same token prices to both harnesses.
+
+**First attempts on the 34 additional tasks.** Three earlier Kaos revisions fixed 58.8% of bugs at 1.6792¢ per fix. OpenCode fixed 64.7% at 1.5307¢. We have yet to test the revised harness on an independent set.
+
+[Compare each task and recompute the scores](../benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](project-checks.md#small-bug-fixes)
+
+## Can a new session recover the fix?
 
 We gave each agent the same 12 bugs to fix. Then we brought each bug back twice. In a new session we asked for a refactor without mentioning the bug. **The score is the percentage of 24 refactors that fixed the bug again.**
 
@@ -17,7 +34,7 @@ Compare the two percentages in each row. Each pair used the same model on the sa
 
 [Inspect each submission](../benchmarks/branch_retention/extended.json) · [Run the benchmark](../benchmarks/branch_retention/README.md) · [How Kaos checks older branches](project-checks.md#when-the-branch-predates-the-test)
 
-### Speed, cost and first fixes
+### Earlier comparison of five harnesses on 15 bugs
 
 We ran five harnesses on the same 15 bug fixes with local Qwen3-Coder 30B. Each harness got one attempt per bug. A fix counted when the agent finished and passed the project tests and all unseen cases.
 

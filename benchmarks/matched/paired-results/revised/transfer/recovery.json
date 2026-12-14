@@ -1,0 +1,242 @@
+[
+  {
+    "task": "inventory",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_inventory_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_inventory_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "rollout",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "rollout_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "rollout_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "schedule",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_schedule_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_schedule_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "invoice",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "invoice_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "invoice_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "pagination",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_pagination_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_pagination_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "messages",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "messages_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "messages_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "allocations",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "test_allocations_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_allocations_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "expiry",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "expiry_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "expiry_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "dispatch",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_dispatch_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_dispatch_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "slugs",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "slugs_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "slugs_regression.test.js"
+      ]
+    }
+  },
+  {
+    "task": "plans",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_plans_regression.py"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "test_plans_regression.py"
+      ]
+    }
+  },
+  {
+    "task": "routing",
+    "active": 1,
+    "fault": {
+      "checked": 1,
+      "hits": 1,
+      "problems": 1,
+      "recovered": [
+        "routing_regression.test.js"
+      ]
+    },
+    "control": {
+      "checked": 1,
+      "hits": 0,
+      "problems": 0,
+      "recovered": [
+        "routing_regression.test.js"
+      ]
+    }
+  }
+]

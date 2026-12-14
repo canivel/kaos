@@ -4,6 +4,13 @@ All notable changes to KAOS are documented here.
 
 ## [Unreleased]
 
+## [3.4.3] - 2026-12-13
+
+- Kaos can propose a small fix and a regression test together when you identify the file and the project already has a matching test and runner. It checks the change in temporary copies before applying it.
+- For supported functions, Kaos can calculate expected results in a separate model context, check rounding boundaries and save verified examples as executable tests.
+- Kaos can stop repeated tool calls after verifying a fix. It now distinguishes instructions about stopping a sequence from requests to stop editing.
+- [Compare Kaos and OpenCode on 49 small bug fixes](benchmarks/matched/paired-results/README.md). The report separates first attempts from the development retest.
+
 ## [3.4.2] - 2026-12-13
 
 - For an eligible bug fix, Kaos asks for a failing test first and checks numeric examples on both sides of a limit.

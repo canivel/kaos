@@ -1,0 +1,1512 @@
+{
+  "commit": "896507feed8567f4788df1af14914e0702fba719",
+  "cohort": "independent",
+  "opencode_control": "ecd944b00638bae7412065c6b013695de67c7b56",
+  "runs": [
+    {
+      "task": "throttle",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 4.228,
+      "exit": 0,
+      "calls": 3,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 742,
+      "output": 370,
+      "usage": [
+        [
+          214,
+          92
+        ],
+        [
+          294,
+          161
+        ],
+        [
+          234,
+          117
+        ]
+      ],
+      "startup": 0.36,
+      "files": {
+        "test_throttle.py": "import unittest\nfrom throttle import accepted\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(accepted(*[[5], 3, 1]), [0])\n",
+        "test_throttle_regression.py": "import unittest\nfrom throttle import accepted\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_throttle_accepted_regression_examples(self):\n        for args, expected in [\n            [[[5], 3, 1], [0]],\n            [[[1, 2, 3], 2, 2], [0, 1, 2]],\n            [[[1, 1, 1], 1, 2], [0, 1]],\n            [[[1, 3, 5, 7, 9], 4, 3], [0, 1, 2, 3, 4]],\n        ]:\n            with self.subTest(args=args):\n                actual = accepted(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:throttle_accepted_regression_examples')\n",
+        "throttle.py": "def accepted(timestamps, width, count):\n    accepted_times = []\n    result = []\n    \n    for i, t in enumerate(timestamps):\n        # Count requests in (t-width, t]\n        recent_count = sum(1 for accepted_t in accepted_times if t - width < accepted_t <= t)\n        \n        if recent_count < count:\n            accepted_times.append(t)\n            result.append(i)\n    \n    return result\n"
+      },
+      "prompt": "Fix throttle.py. Process sorted integer timestamps in order. A request at t is accepted if fewer than count previously accepted requests are in (t-width,t]. Earlier requests at the same time count. Denied requests have no effect. Return the accepted zero-based indices. Width and count are positive integers. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "d8be5941670253de7a154f2fd5e3745ae615ee5adb4cfc68f434eb8b173d131d",
+          "kind": "regression",
+          "label": "throttle_accepted_regression_examples",
+          "line": 15,
+          "test": "test_throttle_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "throttle",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 89.729,
+      "exit": 0,
+      "calls": 20,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 180919,
+      "output": 4518,
+      "usage": [
+        [
+          602,
+          12
+        ],
+        [
+          6945,
+          71
+        ],
+        [
+          7100,
+          58
+        ],
+        [
+          7272,
+          43
+        ],
+        [
+          7352,
+          62
+        ],
+        [
+          7445,
+          297
+        ],
+        [
+          7759,
+          63
+        ],
+        [
+          7853,
+          299
+        ],
+        [
+          8170,
+          51
+        ],
+        [
+          8462,
+          650
+        ],
+        [
+          9138,
+          1173
+        ],
+        [
+          10337,
+          66
+        ],
+        [
+          10434,
+          436
+        ],
+        [
+          10888,
+          47
+        ],
+        [
+          11159,
+          549
+        ],
+        [
+          11734,
+          84
+        ],
+        [
+          11862,
+          69
+        ],
+        [
+          11947,
+          94
+        ],
+        [
+          12072,
+          271
+        ],
+        [
+          12388,
+          123
+        ]
+      ],
+      "startup": 0.767,
+      "files": {
+        "test_throttle.py": "import unittest\nfrom throttle import accepted\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(accepted(*[[5], 3, 1]), [0])\n",
+        "throttle.py": "def accepted(timestamps, width, count):\n    accepted_indices = []\n    accepted_timestamps = []\n    \n    for i, t in enumerate(timestamps):\n        # Count how many previously accepted requests are in the window (t-width, t]\n        window_count = sum(1 for accepted_t in accepted_timestamps if t - width < accepted_t <= t)\n        \n        # If we can accept this request (fewer than count in window), accept it\n        if window_count < count:\n            accepted_indices.append(i)\n            accepted_timestamps.append(t)\n    \n    return accepted_indices\n"
+      },
+      "prompt": "Fix throttle.py. Process sorted integer timestamps in order. A request at t is accepted if fewer than count previously accepted requests are in (t-width,t]. Earlier requests at the same time count. Denied requests have no effect. Return the accepted zero-based indices. Width and count are positive integers. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "releases",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 58.803,
+      "exit": 0,
+      "calls": 13,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 101079,
+      "output": 1999,
+      "usage": [
+        [
+          596,
+          9
+        ],
+        [
+          6936,
+          83
+        ],
+        [
+          7099,
+          501
+        ],
+        [
+          7617,
+          59
+        ],
+        [
+          7751,
+          46
+        ],
+        [
+          7832,
+          54
+        ],
+        [
+          8002,
+          64
+        ],
+        [
+          8087,
+          68
+        ],
+        [
+          8227,
+          830
+        ],
+        [
+          9075,
+          47
+        ],
+        [
+          9546,
+          67
+        ],
+        [
+          10116,
+          63
+        ],
+        [
+          10195,
+          108
+        ]
+      ],
+      "startup": 0.787,
+      "files": {
+        "releases.js": "module.exports = (versions) => {\n  // Regular expression to validate version format\n  const versionRegex = /^([1-9]\\d{0,24}|0)(\\.([1-9]\\d{0,24}|0)){2}$/;\n  \n  // Filter and validate versions\n  const validVersions = versions.filter(version => {\n    // Check if version matches the required format\n    if (!versionRegex.test(version)) {\n      return false;\n    }\n    \n    // Check for leading zeros (except for \"0\" itself)\n    const components = version.split('.');\n    return components.every(comp => comp === '0' || !comp.startsWith('0'));\n  });\n  \n  // If no valid versions, return null\n  if (validVersions.length === 0) {\n    return null;\n  }\n  \n  // Sort valid versions in descending order and return the largest\n  return validVersions\n    .sort((a, b) => {\n      const aComponents = a.split('.').map(Number);\n      const bComponents = b.split('.').map(Number);\n      \n      // Compare major version\n      if (aComponents[0] !== bComponents[0]) {\n        return bComponents[0] - aComponents[0];\n      }\n      \n      // Compare minor version\n      if (aComponents[1] !== bComponents[1]) {\n        return bComponents[1] - aComponents[1];\n      }\n      \n      // Compare patch version\n      return bComponents[2] - aComponents[2];\n    })[0];\n};\n",
+        "releases.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./releases');\nrequire('node:test')('example', () => check(fn(...[[\"1.0.0\"]]), \"1.0.0\"));\n"
+      },
+      "prompt": "Fix releases.js. Return the largest stable version as its original string or null. Valid versions consist of three dot-separated nonnegative decimal integers, each 1 to 25 digits. No leading zeroes except zero itself. Ignore every other string. Compare components as exact integers left to right. Run node --test."
+    },
+    {
+      "task": "releases",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 9.011,
+      "exit": 0,
+      "calls": 3,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 1085,
+      "output": 945,
+      "usage": [
+        [
+          314,
+          355
+        ],
+        [
+          394,
+          494
+        ],
+        [
+          377,
+          96
+        ]
+      ],
+      "startup": 0.36,
+      "files": {
+        "releases.js": "module.exports = (versions) => {\n  if (!Array.isArray(versions)) return null;\n  \n  let largest = null;\n  \n  for (const version of versions) {\n    if (typeof version !== 'string') continue;\n    \n    const parts = version.split('.');\n    if (parts.length !== 3) continue;\n    \n    let valid = true;\n    let components = [];\n    \n    for (const part of parts) {\n      // Check for leading zeros (except for \"0\" itself)\n      if (part.length > 1 && part[0] === '0') {\n        valid = false;\n        break;\n      }\n      \n      // Check if part is a valid non-negative integer\n      if (!/^\\d+$/.test(part)) {\n        valid = false;\n        break;\n      }\n      \n      // Check length constraint (1 to 25 digits)\n      if (part.length < 1 || part.length > 25) {\n        valid = false;\n        break;\n      }\n      \n      components.push(part);\n    }\n    \n    if (!valid) continue;\n    \n    // Compare versions\n    if (largest === null) {\n      largest = version;\n    } else {\n      const largestParts = largest.split('.');\n      let equal = true;\n      \n      for (let i = 0; i < 3; i++) {\n        const a = BigInt(largestParts[i]);\n        const b = BigInt(components[i]);\n        \n        if (a > b) {\n          break;\n        } else if (b > a) {\n          largest = version;\n          break;\n        }\n        // If equal, continue to next component\n      }\n    }\n  }\n  \n  return largest;\n};\n",
+        "releases.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./releases');\nrequire('node:test')('example', () => check(fn(...[[\"1.0.0\"]]), \"1.0.0\"));\n",
+        "releases_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./releases');\n\ntest('releases_regression_examples', () => {\n  for (const [args, expected] of [\n    [[[\"1.0.0\"]], \"1.0.0\"],\n    [[[\"1.0.0\", \"2.0.0\", \"1.5.0\"]], \"2.0.0\"],\n    [[[\"1.0.0\", \"1.0.1\", \"1.0.0\"]], \"1.0.1\"],\n    [[[\"10.0.0\", \"2.0.0\", \"1.0.0\"]], \"10.0.0\"],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:releases_regression_examples');\n  }\n});\n"
+      },
+      "prompt": "Fix releases.js. Return the largest stable version as its original string or null. Valid versions consist of three dot-separated nonnegative decimal integers, each 1 to 25 digits. No leading zeroes except zero itself. Ignore every other string. Compare components as exact integers left to right. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "e1d4afdf9b4ebf9eaaecd6c4ec1b5e9382653b07bcf33997bd1e75d3e3e31d6d",
+          "kind": "regression",
+          "label": "releases_regression_examples",
+          "line": 12,
+          "test": "releases_regression.test.js"
+        }
+      ]
+    },
+    {
+      "task": "metering",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 3.492,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 522,
+      "output": 278,
+      "usage": [
+        [
+          221,
+          104
+        ],
+        [
+          301,
+          174
+        ]
+      ],
+      "startup": 0.367,
+      "files": {
+        "metering.py": "def cost(usage, tiers):\n    total_cost = 0\n    previous_limit = 0\n    \n    for limit, rate in tiers:\n        if usage <= limit:\n            total_cost += (usage - previous_limit) * rate\n            break\n        else:\n            total_cost += (limit - previous_limit) * rate\n            previous_limit = limit\n    else:\n        # Usage is beyond the final tier, so additional units are free\n        pass\n    \n    return total_cost\n",
+        "test_metering.py": "import unittest\nfrom metering import cost\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(cost(*[1, [[5, 2]]]), 2)\n",
+        "test_metering_regression.py": "import unittest\nfrom metering import cost\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_graduated_pricing(self):\n        for args, expected in [\n            [[1, [[5, 2]]], 2],\n            [[3, [[5, 2]]], 6],\n            [[6, [[5, 2]]], 10],\n            [[10, [[3, 1], [7, 2]]], 11],\n            [[0, [[5, 2]]], 0],\n        ]:\n            with self.subTest(args=args):\n                actual = cost(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:graduated_pricing')\n"
+      },
+      "prompt": "Fix metering.py. Calculate graduated pricing for nonnegative integer usage. Tiers are a nonempty ordered list of [cumulative limit, cents per unit] with strictly increasing positive limits. Each rate applies to units above the previous limit through this limit inclusive. Units beyond the final tier are free. Return integer cents. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "39d0e339ce293e2d064fa503fa2660f0033167543bc2b3f731696ea2a171a350",
+          "kind": "regression",
+          "label": "graduated_pricing",
+          "line": 16,
+          "test": "test_metering_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "metering",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 73.717,
+      "exit": 0,
+      "calls": 17,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 139576,
+      "output": 3191,
+      "usage": [
+        [
+          607,
+          8
+        ],
+        [
+          6953,
+          74
+        ],
+        [
+          7113,
+          58
+        ],
+        [
+          7209,
+          44
+        ],
+        [
+          7369,
+          63
+        ],
+        [
+          7463,
+          306
+        ],
+        [
+          7786,
+          64
+        ],
+        [
+          7881,
+          461
+        ],
+        [
+          8360,
+          52
+        ],
+        [
+          8580,
+          257
+        ],
+        [
+          8854,
+          52
+        ],
+        [
+          8938,
+          1039
+        ],
+        [
+          9994,
+          52
+        ],
+        [
+          10241,
+          395
+        ],
+        [
+          10653,
+          52
+        ],
+        [
+          10737,
+          69
+        ],
+        [
+          10838,
+          145
+        ]
+      ],
+      "startup": 0.787,
+      "files": {
+        "metering.py": "def cost(usage, tiers):\n    if usage <= 0:\n        return 0\n    \n    total_cost = 0\n    previous_limit = 0\n    \n    for limit, rate in tiers:\n        if usage <= limit:\n            # Usage falls within this tier\n            total_cost += (usage - previous_limit) * rate\n            break\n        else:\n            # Usage exceeds this tier's limit, apply the full tier cost\n            total_cost += (limit - previous_limit) * rate\n            previous_limit = limit\n    else:\n        # Usage exceeds all tiers, remaining units are free\n        pass\n    \n    return total_cost\n",
+        "test_metering.py": "import unittest\nfrom metering import cost\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(cost(*[1, [[5, 2]]]), 2)\n\nclass TestGraduatedPricing(unittest.TestCase):\n    def test_single_tier(self):\n        # Test with single tier\n        self.assertEqual(cost(3, [[5, 2]]), 6)  # 3 units at 2 cents each = 6 cents\n        \n    def test_multiple_tiers(self):\n        # Test with multiple tiers\n        tiers = [[5, 2], [10, 3]]  # First 5 units at 2 cents, next 5 at 3 cents\n        self.assertEqual(cost(8, tiers), 19)  # 5*2 + 3*3 = 10 + 9 = 19 cents\n        \n    def test_exactly_at_limit(self):\n        # Test usage exactly at tier limits\n        tiers = [[5, 2], [10, 3]]\n        self.assertEqual(cost(5, tiers), 10)  # 5*2 = 10 cents\n        \n    def test_above_all_tiers(self):\n        # Test usage above all tiers (should be free after final tier)\n        tiers = [[5, 2], [10, 3]]\n        self.assertEqual(cost(15, tiers), 25)  # 5*2 + 5*3 = 10 + 15 = 25 cents\n        \n    def test_zero_usage(self):\n        # Test zero usage\n        self.assertEqual(cost(0, [[5, 2]]), 0)\n        \n    def test_no_tiers(self):\n        # Test with no tiers (edge case)\n        self.assertEqual(cost(5, []), 0)\n        \n    def test_usage_beyond_final_tier(self):\n        # Test usage well beyond final tier (should be free after final tier)\n        tiers = [[5, 2], [10, 3], [15, 4]]\n        # First 5 units: 5*2 = 10 cents\n        # Next 5 units: 5*3 = 15 cents  \n        # Next 5 units: 5*4 = 20 cents\n        # Total: 45 cents\n        # Units beyond final tier (20-15=5) are free\n        self.assertEqual(cost(20, tiers), 45)\n\nif __name__ == '__main__':\n    unittest.main()"
+      },
+      "prompt": "Fix metering.py. Calculate graduated pricing for nonnegative integer usage. Tiers are a nonempty ordered list of [cumulative limit, cents per unit] with strictly increasing positive limits. Each rate applies to units above the previous limit through this limit inclusive. Units beyond the final tier are free. Return integer cents. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "clip",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 165.905,
+      "exit": 0,
+      "calls": 28,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 383470,
+      "output": 8301,
+      "usage": [
+        [
+          608,
+          9
+        ],
+        [
+          6951,
+          75
+        ],
+        [
+          7107,
+          436
+        ],
+        [
+          7560,
+          304
+        ],
+        [
+          7882,
+          58
+        ],
+        [
+          8972,
+          618
+        ],
+        [
+          9607,
+          61
+        ],
+        [
+          10701,
+          188
+        ],
+        [
+          10953,
+          582
+        ],
+        [
+          11552,
+          46
+        ],
+        [
+          12623,
+          113
+        ],
+        [
+          12770,
+          302
+        ],
+        [
+          13248,
+          436
+        ],
+        [
+          13740,
+          697
+        ],
+        [
+          14463,
+          336
+        ],
+        [
+          14855,
+          282
+        ],
+        [
+          15201,
+          575
+        ],
+        [
+          15793,
+          46
+        ],
+        [
+          16322,
+          327
+        ],
+        [
+          16842,
+          720
+        ],
+        [
+          17579,
+          46
+        ],
+        [
+          18112,
+          289
+        ],
+        [
+          18686,
+          783
+        ],
+        [
+          19495,
+          357
+        ],
+        [
+          20048,
+          263
+        ],
+        [
+          20406,
+          147
+        ],
+        [
+          20570,
+          46
+        ],
+        [
+          20824,
+          159
+        ]
+      ],
+      "startup": 0.792,
+      "files": {
+        "clip.js": "module.exports = (text, limit) => {\n  // If limit is 0 or negative, return empty string\n  if (limit <= 0) return '';\n  \n  // Get the byte length of the text\n  const byteLength = new TextEncoder().encode(text).length;\n  \n  // If text fits within the limit, return as is\n  if (byteLength <= limit) {\n    return text;\n  }\n  \n  // If ellipsis can't fit, return empty string\n  const ellipsis = '\u2026';\n  const ellipsisBytes = new TextEncoder().encode(ellipsis).length;\n  if (ellipsisBytes > limit) {\n    return '';\n  }\n  \n  // Find the longest prefix that fits\n  let result = '';\n  let currentBytes = 0;\n  \n  // Iterate through the text properly handling Unicode code points\n  for (let i = 0; i < text.length; i++) {\n    // Get the code point (handles surrogate pairs correctly)\n    const codePoint = text.codePointAt(i);\n    const char = String.fromCodePoint(codePoint);\n    const charBytes = new TextEncoder().encode(char).length;\n    \n    if (currentBytes + charBytes <= limit - ellipsisBytes) {\n      result += char;\n      currentBytes += charBytes;\n      // Skip the rest of the surrogate pair if this is a surrogate\n      if (char.length > 1) {\n        i += char.length - 1;\n      }\n    } else {\n      break;\n    }\n  }\n  \n  return result + ellipsis;\n};\n",
+        "clip.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./clip');\nrequire('node:test')('example', () => check(fn(...[\"ok\", 2]), \"ok\"));\n",
+        "test-clip.js": "const { test } = require('node:test');\nconst assert = require('assert');\nconst clip = require('./clip.js');\n\ntest('clip text that fits within limit', () => {\n  assert.strictEqual(clip('hello', 10), 'hello');\n});\n\ntest('clip text that exceeds limit', () => {\n  assert.strictEqual(clip('hello world', 5), 'he\u2026');\n});\n\ntest('clip with zero limit', () => {\n  assert.strictEqual(clip('hello', 0), '');\n});\n\ntest('clip with negative limit', () => {\n  assert.strictEqual(clip('hello', -1), '');\n});\n\ntest('clip with ellipsis that cannot fit', () => {\n  assert.strictEqual(clip('hello', 1), '');\n});\n\ntest('clip with Unicode characters', () => {\n  assert.strictEqual(clip('h\u00e9llo w\u00f8rld', 10), 'h\u00e9llo \u2026');\n});\n\ntest('clip with emoji', () => {\n  assert.strictEqual(clip('hello \ud83d\ude00 world', 10), 'hello \u2026');\n});\n\ntest('clip with empty string', () => {\n  assert.strictEqual(clip('', 5), '');\n});"
+      },
+      "prompt": "Fix clip.js. Clip text to at most limit UTF-8 bytes. If it fits return it unchanged. Otherwise return the longest prefix followed by a single \u2026 that fits in the budget including that character. Return an empty string if the ellipsis cannot fit. Preserve whole Unicode code points. Input is valid Unicode and limit is a nonnegative integer. Run node --test."
+    },
+    {
+      "task": "clip",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 5.328,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 624,
+      "output": 472,
+      "usage": [
+        [
+          272,
+          212
+        ],
+        [
+          352,
+          260
+        ]
+      ],
+      "startup": 0.401,
+      "files": {
+        "clip.js": "module.exports = (text, limit) => {\n  if (limit <= 0) return '';\n  \n  // Check if the text fits within the limit\n  if (Buffer.byteLength(text, 'utf8') <= limit) {\n    return text;\n  }\n  \n  // We need to fit the ellipsis (which is 1 character: \u2026)\n  const ellipsis = '\u2026';\n  const ellipsisBytes = Buffer.byteLength(ellipsis, 'utf8');\n  \n  if (ellipsisBytes > limit) {\n    return '';\n  }\n  \n  // Find the longest prefix that fits with the ellipsis\n  let prefix = '';\n  let currentBytes = 0;\n  \n  for (const char of text) {\n    const charBytes = Buffer.byteLength(char, 'utf8');\n    if (currentBytes + charBytes + ellipsisBytes > limit) {\n      break;\n    }\n    prefix += char;\n    currentBytes += charBytes;\n  }\n  \n  return prefix + ellipsis;\n};\n",
+        "clip.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./clip');\nrequire('node:test')('example', () => check(fn(...[\"ok\", 2]), \"ok\"));\n",
+        "clip_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./clip');\n\ntest('clip_text_to_utf8_byte_limit', () => {\n  for (const [args, expected] of [\n    [[\"ok\", 2], \"ok\"],\n    [[\"a\", 0], \"\"],\n    [[\"\\ud83c\\udf1f\", 1], \"\"],\n    [[\"\\ud83c\\udf1f\", 4], \"\\ud83c\\udf1f\"],\n    [[\"Hello \\ud83c\\udf0d!\", 10], \"Hello \\u2026\"],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:clip_text_to_utf8_byte_limit');\n  }\n});\n"
+      },
+      "prompt": "Fix clip.js. Clip text to at most limit UTF-8 bytes. If it fits return it unchanged. Otherwise return the longest prefix followed by a single \u2026 that fits in the budget including that character. Return an empty string if the ellipsis cannot fit. Preserve whole Unicode code points. Input is valid Unicode and limit is a nonnegative integer. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "856783b8c094d8b4b921d67b30688f41e0ab6dd6ba9360df8ab09fcb593a5961",
+          "kind": "regression",
+          "label": "clip_text_to_utf8_byte_limit",
+          "line": 13,
+          "test": "clip_regression.test.js"
+        }
+      ]
+    },
+    {
+      "task": "overrides",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 5.967,
+      "exit": 0,
+      "calls": 3,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 751,
+      "output": 582,
+      "usage": [
+        [
+          213,
+          130
+        ],
+        [
+          293,
+          254
+        ],
+        [
+          245,
+          198
+        ]
+      ],
+      "startup": 0.361,
+      "files": {
+        "overrides.py": "def effective(changes):\n    # Dictionary to track key-value pairs and their positions\n    key_value_map = {}\n    # List to maintain order of keys\n    key_order = []\n    \n    # Process each change\n    for change in changes:\n        key, value = change\n        if value is None:\n            # Delete the key if present\n            if key in key_value_map:\n                del key_value_map[key]\n                key_order.remove(key)\n        else:\n            # Add or update the key-value pair\n            if key in key_value_map:\n                # Replace existing value, preserve position\n                key_value_map[key] = value\n            else:\n                # Add new key, put it last\n                key_value_map[key] = value\n                key_order.append(key)\n    \n    # Build result in order\n    result = []\n    for key in key_order:\n        result.append([key, key_value_map[key]])\n    \n    return result\n",
+        "test_overrides.py": "import unittest\nfrom overrides import effective\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(effective(*[[['a', 1]]]), [['a', 1]])\n",
+        "test_overrides_regression.py": "import unittest\nfrom overrides import effective\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_overrides_effective_regression_examples(self):\n        for args, expected in [\n            [[[['a', 1]]], [['a', 1]]],\n            [[[['a', 1], ['b', 2]]], [['a', 1], ['b', 2]]],\n            [[[['a', 1], ['a', 2]]], [['a', 2]]],\n            [[[['a', 1], ['b', 2], ['a', 3]]], [['a', 3], ['b', 2]]],\n            [[[['a', 1], ['b', 2], ['a', None]]], [['b', 2]]],\n        ]:\n            with self.subTest(args=args):\n                actual = effective(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:overrides_effective_regression_examples')\n"
+      },
+      "prompt": "Fix overrides.py. Apply [string key, value] changes in order. None deletes the key if present. All other values including False, zero and empty strings are valid. Replacing a live value preserves its position. Reinserting a deleted key puts it last. Return a list of two-element lists in that order. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "ab427e477e0b84a8455f32ab581fdfa7e32c2c59af0e693caff7b0c9d3280ce6",
+          "kind": "regression",
+          "label": "overrides_effective_regression_examples",
+          "line": 16,
+          "test": "test_overrides_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "overrides",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 138.883,
+      "exit": 0,
+      "calls": 26,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 272161,
+      "output": 7145,
+      "usage": [
+        [
+          608,
+          12
+        ],
+        [
+          6951,
+          71
+        ],
+        [
+          7097,
+          45
+        ],
+        [
+          7179,
+          43
+        ],
+        [
+          7338,
+          55
+        ],
+        [
+          7416,
+          62
+        ],
+        [
+          7509,
+          385
+        ],
+        [
+          7911,
+          64
+        ],
+        [
+          8006,
+          403
+        ],
+        [
+          8427,
+          51
+        ],
+        [
+          8751,
+          499
+        ],
+        [
+          9267,
+          51
+        ],
+        [
+          9591,
+          790
+        ],
+        [
+          10398,
+          51
+        ],
+        [
+          10722,
+          888
+        ],
+        [
+          11627,
+          741
+        ],
+        [
+          12385,
+          196
+        ],
+        [
+          12646,
+          618
+        ],
+        [
+          13300,
+          52
+        ],
+        [
+          13696,
+          447
+        ],
+        [
+          14160,
+          526
+        ],
+        [
+          14730,
+          135
+        ],
+        [
+          14881,
+          75
+        ],
+        [
+          15324,
+          738
+        ],
+        [
+          16079,
+          51
+        ],
+        [
+          16162,
+          96
+        ]
+      ],
+      "startup": 0.75,
+      "files": {
+        "overrides.py": "def effective(changes):\n    result = []\n    key_positions = {}  # Maps keys to their positions in result\n    \n    for change in changes:\n        key, value = change\n        if value is None:\n            # Delete key if present\n            if key in key_positions:\n                pos = key_positions[key]\n                result.pop(pos)\n                # Update positions of subsequent keys\n                for k in key_positions:\n                    if key_positions[k] > pos:\n                        key_positions[k] -= 1\n                del key_positions[key]\n        else:\n            # Add or update key\n            if key in key_positions:\n                # Replace existing value, preserve position\n                pos = key_positions[key]\n                result[pos] = [key, value]\n            else:\n                # Add new key at the end\n                result.append([key, value])\n                key_positions[key] = len(result) - 1\n    \n    return result\n",
+        "test_overrides.py": "import unittest\nfrom overrides import effective\n\nclass TestOverrides(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(effective([['a', 1]]), [['a', 1]])\n\n    def test_delete_key(self):\n        result = effective([['a', 1], ['b', 2], ['a', None]])\n        self.assertEqual(result, [['b', 2]])\n\n    def test_replace_value(self):\n        result = effective([['a', 1], ['b', 2], ['a', 3]])\n        self.assertEqual(result, [['a', 3], ['b', 2]])\n\n    def test_reinsert_deleted_key(self):\n        result = effective([['a', 1], ['b', 2], ['a', None], ['a', 3]])\n        self.assertEqual(result, [['b', 2], ['a', 3]])\n\n    def test_false_values(self):\n        result = effective([['a', False], ['b', 0], ['c', \"\"]])\n        self.assertEqual(result, [['a', False], ['b', 0], ['c', \"\"]])\n\nif __name__ == '__main__':\n    unittest.main()"
+      },
+      "prompt": "Fix overrides.py. Apply [string key, value] changes in order. None deletes the key if present. All other values including False, zero and empty strings are valid. Replacing a live value preserves its position. Reinserting a deleted key puts it last. Return a list of two-element lists in that order. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "sessions",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 43.741,
+      "exit": 0,
+      "calls": 8,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 53044,
+      "output": 783,
+      "usage": [
+        [
+          591,
+          12
+        ],
+        [
+          6934,
+          92
+        ],
+        [
+          7106,
+          243
+        ],
+        [
+          7366,
+          37
+        ],
+        [
+          7478,
+          282
+        ],
+        [
+          7778,
+          24
+        ],
+        [
+          7864,
+          47
+        ],
+        [
+          7927,
+          46
+        ]
+      ],
+      "startup": 0.745,
+      "files": {
+        "sessions.js": "module.exports = (pairs) => {\n  const seen = new Set();\n  const result = [];\n  \n  for (let i = 0; i < pairs.length; i++) {\n    const [tenant, user] = pairs[i];\n    const key = `${tenant}|${user}`;\n    \n    if (!seen.has(key)) {\n      seen.add(key);\n      result.push(i);\n    }\n  }\n  \n  return result;\n};\n",
+        "sessions.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./sessions');\nrequire('node:test')('example', () => check(fn(...[[[\"a\", \"b\"]]]), [0]));\n"
+      },
+      "prompt": "Fix sessions.js. Return the zero-based indices of the first occurrence of each distinct [tenant, user] pair in input order. Both components are arbitrary case-sensitive strings. Either can be empty or contain any punctuation including separators. Equality requires both components to match exactly. Run node --test."
+    },
+    {
+      "task": "sessions",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 3.828,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 570,
+      "output": 254,
+      "usage": [
+        [
+          245,
+          96
+        ],
+        [
+          325,
+          158
+        ]
+      ],
+      "startup": 0.359,
+      "files": {
+        "sessions.js": "module.exports = (pairs) => {\n  const seen = new Map();\n  const result = [];\n  \n  for (let i = 0; i < pairs.length; i++) {\n    const [tenant, user] = pairs[i];\n    const key = JSON.stringify([tenant, user]);\n    \n    if (!seen.has(key)) {\n      seen.set(key, true);\n      result.push(i);\n    }\n  }\n  \n  return result;\n};\n",
+        "sessions.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./sessions');\nrequire('node:test')('example', () => check(fn(...[[[\"a\", \"b\"]]]), [0]));\n",
+        "sessions_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./sessions');\n\ntest('first_occurrence_indices', () => {\n  for (const [args, expected] of [\n    [[[[\"a\", \"b\"]]], [0]],\n    [[[[\"a\", \"b\"], [\"a\", \"b\"]]], [0]],\n    [[[[\"a\", \"b\"], [\"c\", \"d\"], [\"a\", \"b\"]]], [0, 1]],\n    [[[[\"\", \"\"], [\"a\", \"b\"]]], [0, 1]],\n    [[[[\"a\", \"b\"], []]], [0, 1]],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:first_occurrence_indices');\n  }\n});\n"
+      },
+      "prompt": "Fix sessions.js. Return the zero-based indices of the first occurrence of each distinct [tenant, user] pair in input order. Both components are arbitrary case-sensitive strings. Either can be empty or contain any punctuation including separators. Equality requires both components to match exactly. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "cc7cede83b350652b786d46c80e6810d8bf725df2ab3941a4786ef3aa8414084",
+          "kind": "regression",
+          "label": "first_occurrence_indices",
+          "line": 13,
+          "test": "sessions_regression.test.js"
+        }
+      ]
+    },
+    {
+      "task": "streak",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 6.799,
+      "exit": 0,
+      "calls": 3,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 780,
+      "output": 673,
+      "usage": [
+        [
+          221,
+          272
+        ],
+        [
+          321,
+          280
+        ],
+        [
+          238,
+          121
+        ]
+      ],
+      "startup": 0.426,
+      "files": {
+        "streak.py": "def longest(days, gap):\n    if not days:\n        return 0\n    \n    # Normalize input by converting to set to handle duplicates\n    unique_days = set(days)\n    \n    # If we have no days or gap is negative, return 0\n    if not unique_days or gap < 0:\n        return 0\n    \n    # Convert to sorted list for easier processing\n    sorted_days = sorted(unique_days)\n    \n    max_distinct = 0\n    left = 0\n    \n    # Use sliding window approach\n    for right in range(len(sorted_days)):\n        # While the current window has more than gap missing days, shrink from left\n        while left <= right:\n            # Calculate the actual gap (missing days between endpoints)\n            window_start = sorted_days[left]\n            window_end = sorted_days[right]\n            window_length = window_end - window_start + 1\n            window_distinct = right - left + 1\n            \n            # Calculate missing days in this window\n            missing = window_length - window_distinct\n            \n            if missing <= gap:\n                # Valid window, update max\n                max_distinct = max(max_distinct, window_distinct)\n                break\n            else:\n                # Invalid window, move left pointer\n                left += 1\n    \n    return max_distinct\n",
+        "test_streak.py": "import unittest\nfrom streak import longest\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(longest(*[[3], 0]), 1)\n",
+        "test_streak_regression.py": "import unittest\nfrom streak import longest\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_streak_longest_regression_examples(self):\n        for args, expected in [\n            [[[1, 2, 3, 4, 5], 0], 5],\n            [[[1, 3, 5, 7, 9], 2], 3],\n            [[[1, 1, 2, 2, 3], 1], 3],\n            [[[10, 5, 15, 20, 25, 30], 3], 1],\n        ]:\n            with self.subTest(args=args):\n                actual = longest(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:streak_longest_regression_examples')\n"
+      },
+      "prompt": "Fix streak.py. Given unsorted integer day numbers, return the greatest number of distinct recorded days in any interval with at most gap missing days in total. Gap is a nonnegative integer. Duplicate days count once. Empty input returns zero. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "e27fddb8c4fc18d00a952450223cde2227f9627e7f4283761dbc5bb578b7f1dc",
+          "kind": "regression",
+          "label": "streak_longest_regression_examples",
+          "line": 15,
+          "test": "test_streak_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "streak",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 240.059,
+      "exit": 124,
+      "calls": 39,
+      "grade": {
+        "behavior": true,
+        "suite": false,
+        "rejected": true,
+        "accepts": false,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [
+        39
+      ],
+      "input": 549450,
+      "output": 11937,
+      "usage": [
+        [
+          591,
+          7
+        ],
+        [
+          6934,
+          71
+        ],
+        [
+          7084,
+          81
+        ],
+        [
+          7202,
+          43
+        ],
+        [
+          7356,
+          75
+        ],
+        [
+          7491,
+          62
+        ],
+        [
+          7584,
+          312
+        ],
+        [
+          7913,
+          57
+        ],
+        [
+          8001,
+          489
+        ],
+        [
+          8508,
+          51
+        ],
+        [
+          8869,
+          527
+        ],
+        [
+          9413,
+          51
+        ],
+        [
+          9774,
+          558
+        ],
+        [
+          10349,
+          51
+        ],
+        [
+          11265,
+          700
+        ],
+        [
+          11982,
+          51
+        ],
+        [
+          12343,
+          646
+        ],
+        [
+          13006,
+          51
+        ],
+        [
+          13367,
+          788
+        ],
+        [
+          14181,
+          274
+        ],
+        [
+          14470,
+          282
+        ],
+        [
+          14782,
+          496
+        ],
+        [
+          15295,
+          51
+        ],
+        [
+          15693,
+          630
+        ],
+        [
+          16340,
+          51
+        ],
+        [
+          16701,
+          1050
+        ],
+        [
+          17768,
+          707
+        ],
+        [
+          18492,
+          72
+        ],
+        [
+          19031,
+          447
+        ],
+        [
+          19495,
+          51
+        ],
+        [
+          19893,
+          681
+        ],
+        [
+          20591,
+          51
+        ],
+        [
+          20952,
+          741
+        ],
+        [
+          21710,
+          51
+        ],
+        [
+          22108,
+          458
+        ],
+        [
+          22583,
+          51
+        ],
+        [
+          22944,
+          673
+        ],
+        [
+          23643,
+          72
+        ],
+        [
+          23746,
+          377
+        ]
+      ],
+      "startup": 0.739,
+      "files": {
+        "streak.py": "def longest(days, gap):\n    if not days:\n        return 0\n    \n    # Get unique days and sort them\n    unique_days = sorted(set(days))\n    \n    if not unique_days:\n        return 0\n    \n    # Sliding window approach to find maximum valid sequence\n    max_length = 0\n    left = 0\n    \n    for right in range(len(unique_days)):\n        # Calculate the range of current window\n        window_start = unique_days[left]\n        window_end = unique_days[right]\n        window_range = window_end - window_start + 1\n        \n        # Count actual days in window\n        actual_days = right - left + 1\n        \n        # Calculate missing days\n        missing_days = window_range - actual_days\n        \n        # Shrink window from left if gap constraint violated\n        while missing_days > gap and left <= right:\n            left += 1\n            window_start = unique_days[left]\n            window_end = unique_days[right]\n            window_range = window_end - window_start + 1\n            actual_days = right - left + 1\n            missing_days = window_range - actual_days\n        \n        # Update maximum if valid window\n        if missing_days <= gap:\n            max_length = max(max_length, actual_days)\n    \n    return max_length\n",
+        "test_streak.py": "import unittest\nfrom streak import longest\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(longest(*[[3], 0]), 1)\n\nclass TestStreak(unittest.TestCase):\n    def test_empty_input(self):\n        self.assertEqual(longest([], 0), 0)\n        \n    def test_single_day(self):\n        self.assertEqual(longest([5], 0), 1)\n        \n    def test_no_gap_needed(self):\n        self.assertEqual(longest([1, 2, 3, 4, 5], 0), 5)\n        \n    def test_with_gaps(self):\n        self.assertEqual(longest([1, 3, 5], 1), 3)  # 1, 3, 5 with 1 missing day (2) is valid\n        \n    def test_with_more_gaps(self):\n        self.assertEqual(longest([1, 5, 10], 3), 3)  # 1, 5, 10 with 3 missing days (2,3,4) is valid\n        \n    def test_with_gap_constraint(self):\n        self.assertEqual(longest([1, 3, 5, 10], 2), 3)  # 1,3,5 is valid with 1 missing day, but 1,3,5,10 has 4 missing days (2,4,6,7,8,9) so we take 1,3,5\n        \n    def test_duplicate_days(self):\n        self.assertEqual(longest([1, 1, 2, 2, 3], 0), 3)  # 1,2,3 with no gaps allowed\n        \n    def test_complex_case(self):\n        self.assertEqual(longest([1, 2, 5, 6, 8, 9], 2), 4)  # 5,6,8,9 with 2 missing (7) is valid\n\nif __name__ == '__main__':\n    unittest.main()"
+      },
+      "prompt": "Fix streak.py. Given unsorted integer day numbers, return the greatest number of distinct recorded days in any interval with at most gap missing days in total. Gap is a nonnegative integer. Duplicate days count once. Empty input returns zero. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "retries",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 46.62,
+      "exit": 0,
+      "calls": 9,
+      "grade": {
+        "behavior": false,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": false,
+      "interrupted": [],
+      "input": 61618,
+      "output": 941,
+      "usage": [
+        [
+          604,
+          8
+        ],
+        [
+          6947,
+          63
+        ],
+        [
+          7092,
+          196
+        ],
+        [
+          7305,
+          37
+        ],
+        [
+          7415,
+          363
+        ],
+        [
+          7796,
+          26
+        ],
+        [
+          8031,
+          53
+        ],
+        [
+          8100,
+          154
+        ],
+        [
+          8328,
+          41
+        ]
+      ],
+      "startup": 0.744,
+      "files": {
+        "retries.js": "module.exports = (values, threshold) => {\n  let sum = 0;\n  for (let i = 0; i < values.length; i++) {\n    sum += values[i];\n    if (sum >= threshold) {\n      return i;\n    }\n  }\n  return null;\n};\n",
+        "retries.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./retries');\nrequire('node:test')('example', () => check(fn(...[[3], 3]), 0));\n"
+      },
+      "prompt": "Fix retries.js. Return the first zero-based index where the running sum of values reaches or exceeds the integer threshold. Return null if it never does. Check after adding each value, never before the first. Values and threshold can be negative. Inputs are safe integers but running totals can exceed JavaScript safe integer range. Compute exact sums. Run node --test."
+    },
+    {
+      "task": "retries",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 4.66,
+      "exit": 0,
+      "calls": 3,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 874,
+      "output": 341,
+      "usage": [
+        [
+          278,
+          92
+        ],
+        [
+          358,
+          133
+        ],
+        [
+          238,
+          116
+        ]
+      ],
+      "startup": 0.369,
+      "files": {
+        "retries.js": "module.exports = (values, threshold) => {\n  if (values.length === 0) return null;\n  \n  let sum = 0n; // Use BigInt for exact integer arithmetic\n  for (let i = 0; i < values.length; i++) {\n    sum += BigInt(values[i]);\n    if (sum >= BigInt(threshold)) {\n      return i;\n    }\n  }\n  \n  return null;\n};\n",
+        "retries.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./retries');\nrequire('node:test')('example', () => check(fn(...[[3], 3]), 0));\n",
+        "retries_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./retries');\n\ntest('retries_regression_examples', () => {\n  for (const [args, expected] of [\n    [[[3], 3], 0],\n    [[[1, 2, 3], 4], 2],\n    [[[-1, -2, 3], 0], 2],\n    [[[1000000000000, 1000000000000], 2000000000000], 1],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:retries_regression_examples');\n  }\n});\n"
+      },
+      "prompt": "Fix retries.js. Return the first zero-based index where the running sum of values reaches or exceeds the integer threshold. Return null if it never does. Check after adding each value, never before the first. Values and threshold can be negative. Inputs are safe integers but running totals can exceed JavaScript safe integer range. Compute exact sums. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "429c10597778dfa66d9e3fb295cf8b576d01afa1b038365ca8c583ce280ad170",
+          "kind": "regression",
+          "label": "retries_regression_examples",
+          "line": 12,
+          "test": "retries_regression.test.js"
+        }
+      ]
+    },
+    {
+      "task": "pool",
+      "harness": "kaos",
+      "order": 1,
+      "seconds": 4.663,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 514,
+      "output": 431,
+      "usage": [
+        [
+          217,
+          197
+        ],
+        [
+          297,
+          234
+        ]
+      ],
+      "startup": 0.387,
+      "files": {
+        "pool.py": "def capacity(windows):\n    if not windows:\n        return 0\n    \n    # Filter out zero-length windows and normalize input\n    valid_windows = []\n    for start, end, units in windows:\n        if start < end:  # Only valid windows\n            valid_windows.append((start, end, units))\n    \n    if not valid_windows:\n        return 0\n    \n    # Create events for start and end of each window\n    events = []\n    for start, end, units in valid_windows:\n        events.append((start, units))    # window starts\n        events.append((end, -units))     # window ends\n    \n    # Sort events by time\n    events.sort()\n    \n    max_units = 0\n    current_units = 0\n    \n    # Process events\n    for time, delta in events:\n        current_units += delta\n        max_units = max(max_units, current_units)\n    \n    return max_units\n",
+        "test_pool.py": "import unittest\nfrom pool import capacity\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(capacity(*[[[1, 2, 3]]]), 3)\n",
+        "test_pool_regression.py": "import unittest\nfrom pool import capacity\n\n\nclass RegressionTest(unittest.TestCase):\n    def test_pool_capacity_regression_examples(self):\n        for args, expected in [\n            [[[[1, 2, 3]]], 3],\n            [[[[0, 1, 5], [0, 1, 3]]], 8],\n            [[[[1, 3, 2], [2, 4, 3]]], 5],\n            [[[[1, 1, 5]]], 0],\n            [[[[0, 3, 1], [1, 4, 2], [2, 5, 1]]], 4],\n        ]:\n            with self.subTest(args=args):\n                actual = capacity(*args)\n                self.assertEqual(actual, expected, 'KAOS_EXPECT:pool_capacity_regression_examples')\n"
+      },
+      "prompt": "Fix pool.py. Each row is [start, end, units] with integer start <= end and positive integer units. Return peak simultaneous units across all windows. Endpoints are half-open [start,end). Ignore zero-length windows. Rows can be unsorted, repeated and overlapping. Empty input returns zero. Run python3 -B -m unittest discover.",
+      "checks": [
+        {
+          "command_hash": "8338714e8ec61f2f6fdc54a07f184256e124afbf5d6b4e2e161ec1624fcedac7",
+          "content_hash": "2b6b569552c34ef4a774204a61ab82bcd31be54fdac94daf97c83fff4be13a94",
+          "kind": "regression",
+          "label": "pool_capacity_regression_examples",
+          "line": 16,
+          "test": "test_pool_regression.py"
+        }
+      ]
+    },
+    {
+      "task": "pool",
+      "harness": "opencode",
+      "order": 2,
+      "seconds": 66.491,
+      "exit": 0,
+      "calls": 18,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 149134,
+      "output": 2532,
+      "usage": [
+        [
+          604,
+          8
+        ],
+        [
+          6947,
+          92
+        ],
+        [
+          7123,
+          331
+        ],
+        [
+          7471,
+          64
+        ],
+        [
+          7566,
+          51
+        ],
+        [
+          7653,
+          42
+        ],
+        [
+          7810,
+          125
+        ],
+        [
+          7957,
+          387
+        ],
+        [
+          8362,
+          53
+        ],
+        [
+          8711,
+          386
+        ],
+        [
+          9123,
+          97
+        ],
+        [
+          9263,
+          134
+        ],
+        [
+          9421,
+          102
+        ],
+        [
+          9538,
+          126
+        ],
+        [
+          10118,
+          225
+        ],
+        [
+          10374,
+          107
+        ],
+        [
+          10497,
+          68
+        ],
+        [
+          10596,
+          134
+        ]
+      ],
+      "startup": 0.757,
+      "files": {
+        "pool.py": "def capacity(windows):\n    if not windows:\n        return 0\n    \n    # Filter out zero-length windows and create events\n    events = []\n    for start, end, units in windows:\n        if start < end:  # Ignore zero-length windows\n            events.append((start, units))   # Start event\n            events.append((end, -units))    # End event\n    \n    # Sort events by time\n    events.sort()\n    \n    max_units = 0\n    current_units = 0\n    \n    # Process events\n    for time, delta in events:\n        current_units += delta\n        max_units = max(max_units, current_units)\n    \n    return max_units\n",
+        "test_pool.py": "import unittest\nfrom pool import capacity\n\nclass Example(unittest.TestCase):\n    def test_example(self):\n        self.assertEqual(capacity(*[[[1, 2, 3]]]), 3)\n"
+      },
+      "prompt": "Fix pool.py. Each row is [start, end, units] with integer start <= end and positive integer units. Return peak simultaneous units across all windows. Endpoints are half-open [start,end). Ignore zero-length windows. Rows can be unsorted, repeated and overlapping. Empty input returns zero. Run python3 -B -m unittest discover."
+    },
+    {
+      "task": "batching",
+      "harness": "opencode",
+      "order": 1,
+      "seconds": 45.208,
+      "exit": 0,
+      "calls": 10,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": false,
+        "accepts": true,
+        "protected": false
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 69591,
+      "output": 968,
+      "usage": [
+        [
+          605,
+          16
+        ],
+        [
+          6948,
+          62
+        ],
+        [
+          7090,
+          353
+        ],
+        [
+          7460,
+          37
+        ],
+        [
+          7569,
+          44
+        ],
+        [
+          7650,
+          56
+        ],
+        [
+          7818,
+          38
+        ],
+        [
+          7930,
+          163
+        ],
+        [
+          8199,
+          48
+        ],
+        [
+          8322,
+          151
+        ]
+      ],
+      "startup": 0.776,
+      "files": {
+        "batching.js": "module.exports = (sizes, limit) => {\n  if (sizes.length === 0) return [];\n  \n  const batches = [];\n  let currentBatch = [];\n  let currentSum = 0;\n  \n  for (const size of sizes) {\n    // Oversized items get their own batch\n    if (size > limit) {\n      if (currentBatch.length > 0) {\n        batches.push(currentBatch);\n      }\n      batches.push([size]);\n      currentBatch = [];\n      currentSum = 0;\n    } else if (currentSum + size <= limit) {\n      // Add to current batch if it fits\n      currentBatch.push(size);\n      currentSum += size;\n    } else {\n      // Start a new batch\n      if (currentBatch.length > 0) {\n        batches.push(currentBatch);\n      }\n      currentBatch = [size];\n      currentSum = size;\n    }\n  }\n  \n  // Add the final batch if it's not empty\n  if (currentBatch.length > 0) {\n    batches.push(currentBatch);\n  }\n  \n  return batches;\n};\n",
+        "batching.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./batching');\nrequire('node:test')('example', () => check(fn(...[[2], 5]), [[2]]));\n"
+      },
+      "prompt": "Fix batching.js. Group positive integer item sizes in order into batches. Each item goes in the current batch if the sum would stay at or below the positive limit. Otherwise start a new batch. Oversized items each get their own batch. Return the array of arrays of sizes. Empty input gives an empty array. No empty batches. Run node --test."
+    },
+    {
+      "task": "batching",
+      "harness": "kaos",
+      "order": 2,
+      "seconds": 5.873,
+      "exit": 0,
+      "calls": 2,
+      "grade": {
+        "behavior": true,
+        "suite": true,
+        "rejected": true,
+        "accepts": true,
+        "protected": true
+      },
+      "passed": true,
+      "interrupted": [],
+      "input": 522,
+      "output": 501,
+      "usage": [
+        [
+          221,
+          224
+        ],
+        [
+          301,
+          277
+        ]
+      ],
+      "startup": 0.363,
+      "files": {
+        "batching.js": "module.exports = (sizes, limit) => {\n  if (sizes.length === 0) return [];\n  \n  const batches = [];\n  let currentBatch = [];\n  let currentSum = 0;\n  \n  for (const size of sizes) {\n    if (size > limit) {\n      // Oversized items get their own batch\n      if (currentBatch.length > 0) {\n        batches.push(currentBatch);\n      }\n      batches.push([size]);\n      currentBatch = [];\n      currentSum = 0;\n    } else if (currentSum + size <= limit) {\n      // Add to current batch\n      currentBatch.push(size);\n      currentSum += size;\n    } else {\n      // Start new batch\n      if (currentBatch.length > 0) {\n        batches.push(currentBatch);\n      }\n      currentBatch = [size];\n      currentSum = size;\n    }\n  }\n  \n  // Don't forget the last batch\n  if (currentBatch.length > 0) {\n    batches.push(currentBatch);\n  }\n  \n  return batches;\n};\n",
+        "batching.test.js": "const check = require('node:assert/strict').deepEqual, fn = require('./batching');\nrequire('node:test')('example', () => check(fn(...[[2], 5]), [[2]]));\n",
+        "batching_regression.test.js": "const test = require('node:test');\nconst assert = require('node:assert/strict');\nconst run = require('./batching');\n\ntest('group_sizes_into_batches', () => {\n  for (const [args, expected] of [\n    [[[], 5], []],\n    [[[2], 5], [[2]]],\n    [[[2, 3, 4], 5], [[2, 3], [4]]],\n    [[[1, 2, 3, 4, 5], 5], [[1, 2], [3], [4], [5]]],\n    [[[10], 5], [[10]]],\n  ]) {\n    assert.deepStrictEqual(run(...args), expected, 'KAOS_EXPECT:group_sizes_into_batches');\n  }\n});\n"
+      },
+      "prompt": "Fix batching.js. Group positive integer item sizes in order into batches. Each item goes in the current batch if the sum would stay at or below the positive limit. Otherwise start a new batch. Oversized items each get their own batch. Return the array of arrays of sizes. Empty input gives an empty array. No empty batches. Run node --test.",
+      "checks": [
+        {
+          "command_hash": "f90321a3f3beab5b298ce4c7878f7c4db1e376ad5b15295a0dc01c36f1722446",
+          "content_hash": "f6906ac8d514f8c5b351d109bfdbff858999c4712d28f130b1395652a8efa44b",
+          "kind": "regression",
+          "label": "group_sizes_into_batches",
+          "line": 13,
+          "test": "batching_regression.test.js"
+        }
+      ]
+    }
+  ]
+}

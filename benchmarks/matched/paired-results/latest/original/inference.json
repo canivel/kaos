@@ -1,0 +1,182 @@
+[
+  {
+    "task": "parking",
+    "harness": "kaos",
+    "inference_seconds": 1.06276,
+    "interrupted": []
+  },
+  {
+    "task": "parking",
+    "harness": "opencode",
+    "inference_seconds": 7.20182,
+    "interrupted": []
+  },
+  {
+    "task": "paging",
+    "harness": "opencode",
+    "inference_seconds": 6.97537,
+    "interrupted": []
+  },
+  {
+    "task": "paging",
+    "harness": "kaos",
+    "inference_seconds": 6.50934,
+    "interrupted": []
+  },
+  {
+    "task": "stock",
+    "harness": "kaos",
+    "inference_seconds": 1.58317,
+    "interrupted": []
+  },
+  {
+    "task": "stock",
+    "harness": "opencode",
+    "inference_seconds": 21.61668,
+    "interrupted": []
+  },
+  {
+    "task": "alerts",
+    "harness": "opencode",
+    "inference_seconds": 7.6749,
+    "interrupted": []
+  },
+  {
+    "task": "alerts",
+    "harness": "kaos",
+    "inference_seconds": 1.19831,
+    "interrupted": []
+  },
+  {
+    "task": "cancels",
+    "harness": "kaos",
+    "inference_seconds": 1.26882,
+    "interrupted": []
+  },
+  {
+    "task": "cancels",
+    "harness": "opencode",
+    "inference_seconds": 13.41138,
+    "interrupted": []
+  },
+  {
+    "task": "seats",
+    "harness": "opencode",
+    "inference_seconds": 25.75753,
+    "interrupted": []
+  },
+  {
+    "task": "seats",
+    "harness": "kaos",
+    "inference_seconds": 1.25948,
+    "interrupted": []
+  },
+  {
+    "task": "search",
+    "harness": "kaos",
+    "inference_seconds": 1.60887,
+    "interrupted": []
+  },
+  {
+    "task": "search",
+    "harness": "opencode",
+    "inference_seconds": 6.7489,
+    "interrupted": []
+  },
+  {
+    "task": "shipping",
+    "harness": "opencode",
+    "inference_seconds": 6.46948,
+    "interrupted": []
+  },
+  {
+    "task": "shipping",
+    "harness": "kaos",
+    "inference_seconds": 0.8461,
+    "interrupted": []
+  },
+  {
+    "task": "payroll",
+    "harness": "kaos",
+    "inference_seconds": 1.59998,
+    "interrupted": []
+  },
+  {
+    "task": "payroll",
+    "harness": "opencode",
+    "inference_seconds": 19.67534,
+    "interrupted": []
+  },
+  {
+    "task": "captions",
+    "harness": "opencode",
+    "inference_seconds": 7.0431,
+    "interrupted": []
+  },
+  {
+    "task": "captions",
+    "harness": "kaos",
+    "inference_seconds": 1.54488,
+    "interrupted": []
+  },
+  {
+    "task": "windows",
+    "harness": "kaos",
+    "inference_seconds": 3.12226,
+    "interrupted": []
+  },
+  {
+    "task": "windows",
+    "harness": "opencode",
+    "inference_seconds": 16.51735,
+    "interrupted": []
+  },
+  {
+    "task": "queue",
+    "harness": "opencode",
+    "inference_seconds": 12.73615,
+    "interrupted": []
+  },
+  {
+    "task": "queue",
+    "harness": "kaos",
+    "inference_seconds": 1.83211,
+    "interrupted": []
+  },
+  {
+    "task": "ledger",
+    "harness": "kaos",
+    "inference_seconds": 2.06376,
+    "interrupted": []
+  },
+  {
+    "task": "ledger",
+    "harness": "opencode",
+    "inference_seconds": 30.87018,
+    "interrupted": []
+  },
+  {
+    "task": "cart",
+    "harness": "opencode",
+    "inference_seconds": 9.06495,
+    "interrupted": []
+  },
+  {
+    "task": "cart",
+    "harness": "kaos",
+    "inference_seconds": 2.42758,
+    "interrupted": []
+  },
+  {
+    "task": "bursts",
+    "harness": "kaos",
+    "inference_seconds": 2.46356,
+    "interrupted": []
+  },
+  {
+    "task": "bursts",
+    "harness": "opencode",
+    "inference_seconds": 54.36247,
+    "interrupted": []
+  }
+]

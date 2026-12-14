@@ -4,6 +4,10 @@ Use two cohorts. The first repeats the [15 original bug fixes](README.md). Treat
 
 These are small functions with an existing test file and a known runner. They measure the case where the developer identifies the file and describes the desired behavior. They cannot tell us how either agent performs when it must first locate an unfamiliar bug in a large repository.
 
+## Which runs informed the code?
+
+The plan below describes each group when we first ran it. After the frozen confirmation run, we used the failures to revise Kaos again. The [published retest and first attempts](paired-results/README.md) separate that confirmation run from the later development results. The final retest uses `299e2fe` and all 49 recorded OpenCode controls.
+
 ## Scoring
 
 Use the [same machine, model, software versions, decoding settings, grading and token rates](README.md#protocol) as the original run. Both agents start with fresh checkouts, state directories and an empty model slot. Alternate which runs first. Use one attempt per harness per task with a four-minute deadline. No previous working solution, expected implementation or external test is included in either workspace. Keep the ambiguous ledger case in the primary comparison and flag it separately.

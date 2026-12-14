@@ -25,9 +25,9 @@ From the linked `website/` folder, use `npx vercel` for a preview or
   reduced motion, the static fallback (`assets/weave.jpg`) and mobile scrolling.
 - `site.js` handles navigation, the recording chapters, the interactive gateway replay and
   copying install commands.
-- Keep benchmark comparisons offline while validating the new harness. Vercel excludes
-  the archived pages and data. Regenerate the local comparison with
-  `node scripts/leaderboard.cjs` and verify it with `node --test website/tests/*.cjs`.
+- The homepage comparison uses the [49-task development retest](../benchmarks/matched/paired-results/README.md).
+  Keep the first attempts next to the retest. Run `node --test website/tests/*.cjs` to verify the scores against the saved runs.
+  Vercel excludes the earlier leaderboard pages and their data.
 - Check current GitHub release assets before linking to binaries. The install
   page uses the stable names on the latest release. Test all four downloads. Update the version and release notes link when a release ships.
 - The desktop guide links to the released tag. Update it alongside the release notes.

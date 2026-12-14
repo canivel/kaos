@@ -1,0 +1,182 @@
+[
+  {
+    "task": "parking",
+    "harness": "kaos",
+    "inference_seconds": 1.04509,
+    "interrupted": []
+  },
+  {
+    "task": "parking",
+    "harness": "opencode",
+    "inference_seconds": 7.20182,
+    "interrupted": []
+  },
+  {
+    "task": "paging",
+    "harness": "opencode",
+    "inference_seconds": 6.97537,
+    "interrupted": []
+  },
+  {
+    "task": "paging",
+    "harness": "kaos",
+    "inference_seconds": 6.3202,
+    "interrupted": []
+  },
+  {
+    "task": "stock",
+    "harness": "kaos",
+    "inference_seconds": 1.5559,
+    "interrupted": []
+  },
+  {
+    "task": "stock",
+    "harness": "opencode",
+    "inference_seconds": 21.61668,
+    "interrupted": []
+  },
+  {
+    "task": "alerts",
+    "harness": "opencode",
+    "inference_seconds": 7.6749,
+    "interrupted": []
+  },
+  {
+    "task": "alerts",
+    "harness": "kaos",
+    "inference_seconds": 1.18743,
+    "interrupted": []
+  },
+  {
+    "task": "cancels",
+    "harness": "kaos",
+    "inference_seconds": 1.24467,
+    "interrupted": []
+  },
+  {
+    "task": "cancels",
+    "harness": "opencode",
+    "inference_seconds": 13.41138,
+    "interrupted": []
+  },
+  {
+    "task": "seats",
+    "harness": "opencode",
+    "inference_seconds": 25.75753,
+    "interrupted": []
+  },
+  {
+    "task": "seats",
+    "harness": "kaos",
+    "inference_seconds": 1.23966,
+    "interrupted": []
+  },
+  {
+    "task": "search",
+    "harness": "kaos",
+    "inference_seconds": 1.11623,
+    "interrupted": []
+  },
+  {
+    "task": "search",
+    "harness": "opencode",
+    "inference_seconds": 6.7489,
+    "interrupted": []
+  },
+  {
+    "task": "shipping",
+    "harness": "opencode",
+    "inference_seconds": 6.46948,
+    "interrupted": []
+  },
+  {
+    "task": "shipping",
+    "harness": "kaos",
+    "inference_seconds": 0.8332,
+    "interrupted": []
+  },
+  {
+    "task": "payroll",
+    "harness": "kaos",
+    "inference_seconds": 1.62471,
+    "interrupted": []
+  },
+  {
+    "task": "payroll",
+    "harness": "opencode",
+    "inference_seconds": 19.67534,
+    "interrupted": []
+  },
+  {
+    "task": "captions",
+    "harness": "opencode",
+    "inference_seconds": 7.0431,
+    "interrupted": []
+  },
+  {
+    "task": "captions",
+    "harness": "kaos",
+    "inference_seconds": 1.52685,
+    "interrupted": []
+  },
+  {
+    "task": "windows",
+    "harness": "kaos",
+    "inference_seconds": 2.80652,
+    "interrupted": []
+  },
+  {
+    "task": "windows",
+    "harness": "opencode",
+    "inference_seconds": 16.51735,
+    "interrupted": []
+  },
+  {
+    "task": "queue",
+    "harness": "opencode",
+    "inference_seconds": 12.73615,
+    "interrupted": []
+  },
+  {
+    "task": "queue",
+    "harness": "kaos",
+    "inference_seconds": 1.82169,
+    "interrupted": []
+  },
+  {
+    "task": "ledger",
+    "harness": "kaos",
+    "inference_seconds": 2.03764,
+    "interrupted": []
+  },
+  {
+    "task": "ledger",
+    "harness": "opencode",
+    "inference_seconds": 30.87018,
+    "interrupted": []
+  },
+  {
+    "task": "cart",
+    "harness": "opencode",
+    "inference_seconds": 9.06495,
+    "interrupted": []
+  },
+  {
+    "task": "cart",
+    "harness": "kaos",
+    "inference_seconds": 2.39797,
+    "interrupted": []
+  },
+  {
+    "task": "bursts",
+    "harness": "kaos",
+    "inference_seconds": 2.45197,
+    "interrupted": []
+  },
+  {
+    "task": "bursts",
+    "harness": "opencode",
+    "inference_seconds": 54.36247,
+    "interrupted": []
+  }
+]

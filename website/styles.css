@@ -560,3 +560,33 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
   .board-tools button{padding:0 2px;font-size:12px}
   .board-tools [role=group]{padding:3px}
 }
+
+/* Paired development results */
+.fixes{padding:clamp(32px,5vw,74px) 0;border-top:1px solid #342a49}
+.fixes h2{font-size:clamp(32px,3.6vw,55px);margin-bottom:18px}
+.fixes p:not(.label){max-width:84ch;font-size:clamp(16px,1.3vw,19px)}
+.fixes .scope{color:#ddcffc;margin-top:8px}
+.fixes table{margin:28px 0 14px;min-width:0;border-collapse:separate;border-spacing:0;overflow:hidden;border-radius:16px;border:1px solid #363141;background:#100f16;font-size:clamp(17px,1.6vw,25px)}
+.fixes th,.fixes td{background:none;text-align:right;padding:18px clamp(12px,2vw,32px)}
+.fixes thead th{font-size:15px;color:#beb9cc;font-weight:470}
+.fixes th:first-child{text-align:left}
+.fixes tbody th{border-top:1px solid var(--line);font-weight:580}
+.fixes td{font:500 1em var(--mono);color:#e0dee8}
+.fixes tbody tr:first-child{background:linear-gradient(94deg,#281d43,#1d172e)}
+.fixes tbody tr:first-child>*{color:#cbb7ff;border-color:#443461}
+.fixes p.method{color:#aba8bb;font-size:14px;max-width:100ch}
+.fixes .first{margin-top:22px}
+.fixes a.link{margin-top:16px}
+@media(min-width:761px) and (max-width:1120px){
+  .top nav{gap:16px;font-size:14px;margin-left:0}
+  .top .actions{gap:14px}
+  .top .github{display:none}
+}
+@media(max-width:760px){
+  .fixes table,.fixes tbody{display:block}
+  .fixes thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .fixes tr{display:grid;grid-template-columns:1fr 1.22fr;padding:16px;gap:14px 6px}
+  .fixes tbody th,.fixes td{padding:0;border:0;text-align:left}
+  .fixes tbody th{grid-column:span 2;font-size:19px}
+  .fixes td:before{content:attr(data-label);display:block;font:450 13px/1.4 Geist,Arial,sans-serif;color:#bdb8ce;margin-bottom:4px}
+}

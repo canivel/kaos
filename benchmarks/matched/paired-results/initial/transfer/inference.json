@@ -1,0 +1,148 @@
+[
+  {
+    "task": "inventory",
+    "harness": "kaos",
+    "inference_seconds": 181.58493,
+    "interrupted": []
+  },
+  {
+    "task": "inventory",
+    "harness": "opencode",
+    "inference_seconds": 22.79488,
+    "interrupted": []
+  },
+  {
+    "task": "rollout",
+    "harness": "opencode",
+    "inference_seconds": 32.44204,
+    "interrupted": []
+  },
+  {
+    "task": "rollout",
+    "harness": "kaos",
+    "inference_seconds": 2.05328,
+    "interrupted": []
+  },
+  {
+    "task": "schedule",
+    "harness": "kaos",
+    "inference_seconds": 61.60411,
+    "interrupted": []
+  },
+  {
+    "task": "schedule",
+    "harness": "opencode",
+    "inference_seconds": 35.6772,
+    "interrupted": []
+  },
+  {
+    "task": "invoice",
+    "harness": "opencode",
+    "inference_seconds": 22.45417,
+    "interrupted": []
+  },
+  {
+    "task": "invoice",
+    "harness": "kaos",
+    "inference_seconds": 230.87983,
+    "interrupted": [
+      95
+    ]
+  },
+  {
+    "task": "pagination",
+    "harness": "kaos",
+    "inference_seconds": 3.61834,
+    "interrupted": []
+  },
+  {
+    "task": "pagination",
+    "harness": "opencode",
+    "inference_seconds": 21.56283,
+    "interrupted": []
+  },
+  {
+    "task": "messages",
+    "harness": "opencode",
+    "inference_seconds": 15.53657,
+    "interrupted": []
+  },
+  {
+    "task": "messages",
+    "harness": "kaos",
+    "inference_seconds": 59.7242,
+    "interrupted": []
+  },
+  {
+    "task": "allocations",
+    "harness": "kaos",
+    "inference_seconds": 4.21259,
+    "interrupted": []
+  },
+  {
+    "task": "allocations",
+    "harness": "opencode",
+    "inference_seconds": 20.79198,
+    "interrupted": []
+  },
+  {
+    "task": "expiry",
+    "harness": "opencode",
+    "inference_seconds": 33.96081,
+    "interrupted": []
+  },
+  {
+    "task": "expiry",
+    "harness": "kaos",
+    "inference_seconds": 189.80227,
+    "interrupted": []
+  },
+  {
+    "task": "dispatch",
+    "harness": "kaos",
+    "inference_seconds": 3.18778,
+    "interrupted": []
+  },
+  {
+    "task": "dispatch",
+    "harness": "opencode",
+    "inference_seconds": 16.2673,
+    "interrupted": []
+  },
+  {
+    "task": "slugs",
+    "harness": "opencode",
+    "inference_seconds": 15.27467,
+    "interrupted": []
+  },
+  {
+    "task": "slugs",
+    "harness": "kaos",
+    "inference_seconds": 96.76033,
+    "interrupted": []
+  },
+  {
+    "task": "plans",
+    "harness": "kaos",
+    "inference_seconds": 1.49178,
+    "interrupted": []
+  },
+  {
+    "task": "plans",
+    "harness": "opencode",
+    "inference_seconds": 17.75532,
+    "interrupted": []
+  },
+  {
+    "task": "routing",
+    "harness": "opencode",
+    "inference_seconds": 162.5404,
+    "interrupted": []
+  },
+  {
+    "task": "routing",
+    "harness": "kaos",
+    "inference_seconds": 50.08686,
+    "interrupted": []
+  }
+]
