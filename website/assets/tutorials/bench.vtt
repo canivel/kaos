@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.430
+Read the mode, workspace and publishing scope. Confirm local operation before practicing with example data.
+
+00:00:08.650 --> 00:00:16.030
+Harvest eligible records from the database. Compare the number of records seen with the number collected.
+
+00:00:16.250 --> 00:00:24.630
+Run the no-model option to process eligible mechanism evaluations. Skills that need a model stay pending.
+
+00:00:24.850 --> 00:00:33.530
+Ask which validated records match a new ticket task. An empty list is valid when no eligible record matches.

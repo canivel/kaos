@@ -1,5 +1,7 @@
 # Cross-Agent Memory
 
+[Illustrated tutorial](tutorials/memory.md) · [Watch with captions](https://www.kaosharness.com/learn/memory) · [All tutorials](tutorials/README.md)
+
 KAOS's cross-agent memory store lets every agent in a project write persistent, searchable knowledge that any future agent can retrieve — across iterations, across sessions, across workers.
 
 > Inspired by [claude-mem](https://github.com/thedotmack/claude-mem) by Alex Newman ([@thedotmack](https://github.com/thedotmack)), AGPL-3.0.

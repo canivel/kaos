@@ -2,6 +2,14 @@
 
 [**Get the app**](app.md#install)　·　[**Watch a session**](https://www.kaosharness.com/#how)　·　[**Run the example**](../examples/arena/README.md)　·　[**Command reference**](cli-reference.md)
 
+## Learn with Kaos
+
+[![Kaos planning a software factory build](../website/assets/tutorials/planning.webp)](https://www.kaosharness.com/learn/planning)
+
+**[Browse 46 illustrated tutorials](tutorials/README.md)** · [Search by command or task](https://www.kaosharness.com/tutorials)
+
+Start with [your first project](tutorials/install.md), [a supervised edit](tutorials/edits.md) or [a check that follows you across models](tutorials/cross-model.md). Each guide includes a narrated video, English captions and a result you can verify.
+
 ## Kaos 3.7
 
 [Search the guides](https://www.kaosharness.com/docs) · [Create a plan in your browser](https://www.kaosharness.com/developers#plan) · [CLI](cli-reference.md#kaos-factory) · [MCP](mcp-integration.md#coding-harness-11)

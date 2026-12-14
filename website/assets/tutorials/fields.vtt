@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.930
+Start with thirty days of history, drafts enabled and the title Weekly. Save the original file before asking for a change.
+
+00:00:09.150 --> 00:00:16.330
+Tell Kaos the days field must be seven and drafts must be false. Ask it to preserve the title.
+
+00:00:16.550 --> 00:00:24.430
+Look for two separate checks in Learning. Confirm that the rules cover the changed fields and leave the title alone.
+
+00:00:24.650 --> 00:00:32.730
+Change only drafts back to true and run Check session changes. Read the failing field, then restore it to false.

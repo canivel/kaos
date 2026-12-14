@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:07.730
+Save a checkpoint before changing the rule. Copy the checkpoint identifier and label it as your baseline.
+
+00:00:07.950 --> 00:00:15.530
+Replace the rule with a deliberately wrong version, then take a second checkpoint. List both identifiers.
+
+00:00:15.750 --> 00:00:22.930
+Compare the first checkpoint with the second. The report should identify the rule file as modified.
+
+00:00:23.150 --> 00:00:29.730
+Restore the first checkpoint, then read the file. It should again say to count each ticket once.

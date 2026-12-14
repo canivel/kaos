@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.730
+Assign a stable session identifier to the external tool. Write a start event and keep the returned agent identifier.
+
+00:00:08.950 --> 00:00:18.130
+Use the same agent family and session identifier for the end event. Verify that both events belong to the same agent.
+
+00:00:18.350 --> 00:00:25.730
+Run the shared log sample. Follow one proposed action through the peer votes and the recorded decision.
+
+00:00:25.950 --> 00:00:35.430
+Inspect the statistics and tail of the current database. An empty log is expected if you only recorded external session events.

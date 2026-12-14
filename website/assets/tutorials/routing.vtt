@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.030
+Select the first model and a different recovery model for the same assignment. Keep the task category consistent.
+
+00:00:08.250 --> 00:00:16.730
+Enter the acceptance command and enable selection using past acceptance results. Leave it off to keep the order fixed.
+
+00:00:16.950 --> 00:00:26.730
+Inspect each attempt. A passing attempt needs an applied build to count as a success. A broken test command can count as a miss.
+
+00:00:26.950 --> 00:00:35.130
+Review the suggested first model before the next build. Each model needs at least two trials before Kaos can switch.

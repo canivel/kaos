@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:07.730
+Configure your editor to launch Kaos over standard input and output. Choose the agent you already use.
+
+00:00:07.950 --> 00:00:16.830
+Open a project in the editor, start a Kaos session and request a plan. Review the advertised commands and permission prompts.
+
+00:00:17.050 --> 00:00:25.730
+List loaded plugins and their errors in the same environment. Confirm the expected providers and tools are available.
+
+00:00:25.950 --> 00:00:34.730
+For the built-in agent, add a trusted post tool hook to your user configuration. Make a practice edit and read the lint output.

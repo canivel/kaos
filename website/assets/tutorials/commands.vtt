@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:09.330
+Type a slash to see available commands. Ask for a plan to count unique tickets and inspect the proposed files before starting.
+
+00:00:09.550 --> 00:00:16.630
+Ask for the diff and check the changed files. Use undo if the last turn touched unrelated code.
+
+00:00:16.850 --> 00:00:24.930
+Run the project test command, then ask for a read-only review. Address any missing test cases before committing.
+
+00:00:25.150 --> 00:00:33.230
+Commit the reviewed change locally. Use the pull request command only when you want to publish, then finish the session.

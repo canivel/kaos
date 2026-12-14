@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:09.030
+Give both agents the same task and verification command. Use the preview option to keep the original workspace unchanged.
+
+00:00:09.250 --> 00:00:18.030
+Inspect each test result. The passing patch takes priority. If several pass, the reviewer compares anonymous candidates.
+
+00:00:18.250 --> 00:00:26.430
+Use converge to let agents revise after seeing other attempts. Limit the rounds to control provider usage.
+
+00:00:26.650 --> 00:00:34.930
+Read the winning diff and the test evidence. Apply the reviewed change locally and run the original verifier again.

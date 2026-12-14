@@ -1,5 +1,7 @@
 # Tutorial: Run a Free, Local Multi-Agent System with Claude Code + vLLM
 
+[Illustrated tutorial](tutorials/local.md) · [Watch with captions](https://www.kaosharness.com/learn/local) · [All tutorials](tutorials/README.md)
+
 > **What you'll build:** A fully local multi-agent system where Claude Code orchestrates autonomous agents running on your own GPU — with isolated filesystems, checkpoints, audit trails, and zero API costs.
 
 **Time:** ~30 minutes

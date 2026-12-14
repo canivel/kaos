@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.030
+Open Parallel agents below the composer. Pick a lead model that can plan the work and take the first assignment.
+
+00:00:08.250 --> 00:00:16.630
+Add a worker for each independent change. Here we want latency calculations, grouped alerts and email redaction.
+
+00:00:16.850 --> 00:00:24.330
+Choose Use agents, send the task and inspect the approval. The selection applies to this message only.
+
+00:00:24.550 --> 00:00:33.030
+Open Agents to track the model, assignment and status of each worker. Expand a report to investigate a failure.

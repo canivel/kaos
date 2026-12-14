@@ -1,5 +1,7 @@
 # KAOS runtime and developer examples
 
+[Illustrated tutorial](tutorials/runtime.md) · [Watch with captions](https://www.kaosharness.com/learn/runtime) · [All tutorials](tutorials/README.md)
+
 [Documentation](README.md) · [Desktop app](app.md) · [Source](../README.md)
 
 The harness is built on the KAOS kernel: isolated agent filesystems,

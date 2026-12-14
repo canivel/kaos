@@ -1,5 +1,7 @@
 # Meta-Harness: Automated Harness Optimization on KAOS
 
+[Illustrated tutorial](tutorials/search-harness.md) · [Watch with captions](https://www.kaosharness.com/learn/search-harness) · [All tutorials](tutorials/README.md)
+
 > Your LLM is only as good as the code wrapping it. Meta-Harness automatically searches for the best harness — the prompt template, retrieval strategy, and memory management — by letting an AI proposer learn from full execution traces.
 
 Based on [Meta-Harness (arXiv:2603.28052)](https://yoonholee.com/meta-harness/) by Lee, Nair, Zhang, Lee, Khattab, and Finn (Stanford/KRAFTON/MIT). Original code: [stanford-iris-lab/meta-harness-tbench2-artifact](https://github.com/stanford-iris-lab/meta-harness-tbench2-artifact).

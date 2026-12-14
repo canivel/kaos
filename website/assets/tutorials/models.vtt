@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:07.430
+Choose the agent under the message box. For the built-in agent, put your preferred model first in Settings.
+
+00:00:07.650 --> 00:00:16.330
+Check the model order and permissions. A fallback can send project data to another provider, so choose only models you trust.
+
+00:00:16.550 --> 00:00:25.130
+If an agent rejects a model, enter the model command in that chat. Copy an identifier that the agent actually offers.
+
+00:00:25.350 --> 00:00:32.930
+Select the supported identifier. Check for earlier edits and tool activity before resending the request.

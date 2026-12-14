@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.230
+Find the check and read its original evidence. Select Ask me first if you want to decide when to retire a rule.
+
+00:00:08.450 --> 00:00:17.630
+Kaos can run the same independent tests before and after a repair. Passing before and failing after counts as a regression.
+
+00:00:17.850 --> 00:00:28.130
+Three consecutive measured regressions in separate conversations trigger retirement in Automatic mode. In review mode choose Keep or Retire.
+
+00:00:28.350 --> 00:00:37.130
+Use Restore when the rule is valid again. The new evaluation period starts fresh and previous results remain in history.

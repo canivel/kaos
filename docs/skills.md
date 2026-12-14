@@ -1,5 +1,7 @@
 # Cross-Agent Skill Library
 
+[Illustrated tutorial](tutorials/skills.md) · [Watch with captions](https://www.kaosharness.com/learn/skills) · [All tutorials](tutorials/README.md)
+
 > **Source:** "Externalization in LLM Agents: A Unified Review of Memory, Skills, Protocols and Harness Engineering" — Zhou et al. 2026, [arXiv:2604.08224](https://arxiv.org/abs/2604.08224)
 
 ---

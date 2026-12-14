@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.630
+Choose a benchmark and start with one iteration and two candidates. Save the search agent ID from the background job.
+
+00:00:08.850 --> 00:00:17.330
+Replace the placeholder with the search identifier and inspect progress. Resume interrupted work with the same benchmark.
+
+00:00:17.550 --> 00:00:25.730
+Read the tradeoffs on the frontier. Choose a candidate identifier and inspect its source and trace before using it.
+
+00:00:25.950 --> 00:00:33.830
+Run lint and inspect the bootstrap statistics. Check uncertainty before drawing a conclusion from a short run.

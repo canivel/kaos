@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.430
+Ask the agent to exclude draft items. Review the test against a fixture containing a draft and a published item.
+
+00:00:08.650 --> 00:00:17.530
+Include an internal dashboard in the input. Require that only public changes appear, and keep the original draft check active.
+
+00:00:17.750 --> 00:00:26.230
+Restore the earlier template in a scratch copy. Inspect both failures and verify that the repair passes both tests.
+
+00:00:26.450 --> 00:00:35.030
+Ask for only the first copy of each title. Replay the three cases together to confirm that the earlier checks still hold.

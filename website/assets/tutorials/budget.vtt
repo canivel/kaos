@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:07.530
+Set a ceiling of ten model calls on the practice agent. The ceiling includes work started by that agent.
+
+00:00:07.750 --> 00:00:14.930
+Pass the full agent ID to logs. Compare model turns with the events the agent has recorded.
+
+00:00:15.150 --> 00:00:22.130
+List previous chat sessions across projects. Check the project before resuming a conversation.
+
+00:00:22.350 --> 00:00:30.530
+Review the last seven days by model and project. A missing dollar amount means the provider supplied no price.

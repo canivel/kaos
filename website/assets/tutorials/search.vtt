@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:07.430
+Search for ticket across agents. Use the matching path and agent to narrow the investigation.
+
+00:00:07.650 --> 00:00:14.130
+Use the full agent ID to generate an index. Look for the rule file and its size.
+
+00:00:14.350 --> 00:00:21.030
+Select the names and statuses of agents. Keep the query narrow so it is easy to inspect.
+
+00:00:21.250 --> 00:00:27.530
+Read the file again to confirm that the text you found is the rule you meant to use.

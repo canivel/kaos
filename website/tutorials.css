@@ -1,0 +1,57 @@
+.academy { padding:clamp(32px,5vw,80px) 0 100px; }
+.academy [hidden] { display:none }
+.crumbs,.finder span,.media-links,.jump,.lesson-card span { font:500 13px/1.5 var(--mono) }
+.crumbs { color:var(--muted); margin-bottom:18px }
+.crumbs a,.support-links a,.result-note h2,.advance,.academy article>a { color:var(--accent) }
+.academy h1 { font-size:clamp(36px,5vw,72px); max-width:22ch; text-wrap:balance }
+.academy .overview { font-size:clamp(17px,1.8vw,22px); max-width:53ch; margin:20px 0 0 }
+.finder { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:32px 0; }
+.finder :is(input,select) { font:inherit; color:var(--text); border-radius:10px; padding:13px 16px; background:var(--paper); border:1px solid #44404f; min-width:0 }
+.finder input { flex:1 1 290px; max-width:530px }
+.finder input::placeholder { color:#aaa7bb }
+.finder span { color:var(--accent); padding-left:8px }
+.academy section { margin-top:55px; border-top:1px solid var(--line); padding-top:34px }
+.academy section h2 { font-size:clamp(30px,3vw,42px) }
+.academy section p { margin-top:12px }
+.shelf { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:32px 22px; margin-top:26px }
+.lesson-card div { position:relative; overflow:hidden; border:1px solid #383540; border-radius:14px; background:var(--paper); transition:border-color .2s }
+.lesson-card img { width:100%; height:auto; display:block }
+.lesson-card span { position:absolute; bottom:10px; right:10px; padding:4px 9px; border-radius:6px; color:white; background:#0b0913ed; border:1px solid #494159 }
+.lesson-card h3 { font-size:21px; line-height:1.24; letter-spacing:-.035em; margin:14px 0 0 }
+.lesson-card:is(:hover,:focus-visible) div { border-color:var(--accent) }
+.lesson-card:is(:hover,:focus-visible) h3 { color:var(--accent) }
+.lesson-layout { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr); align-items:start; gap:5%; margin-top:42px }
+.viewer { position:sticky; top:22px; min-width:0 }
+.viewer video { display:block; width:100%; height:auto; aspect-ratio:5/3; border-radius:14px; background:var(--paper); border:1px solid #40384e }
+.media-links,.support-links { display:flex; flex-wrap:wrap; gap:10px 17px; margin-top:18px }
+.media-links span { margin-right:auto }
+.support-links { padding-top:19px; border-top:1px solid var(--line); font-weight:510 }
+.academy article { min-width:0; overflow-wrap:anywhere; font-size:17px }
+.academy article h2,.academy article h3 { font-size:23px; line-height:1.22; letter-spacing:-.035em }
+.academy article p { margin-top:13px }
+.instructions { list-style:none; padding:0; margin:22px 0 0 }
+.instructions li { position:relative; border-top:1px solid var(--line); padding:27px 0 }
+.instructions h3 { margin-right:88px }
+.jump { margin:0; display:inline-flex; color:var(--accent); position:absolute; top:20px; right:0; padding:9px; border-radius:9px; background:#1c1829 }
+.jump[aria-current=true],.jump:hover { background:var(--accent); color:#13101b }
+.instructions pre { white-space:pre-wrap; overflow-wrap:anywhere; padding:16px; background:var(--paper); border-radius:12px; margin-top:16px; border:1px solid #363443; color:#e5defe; font:14px/1.6 var(--mono) }
+.instructions code { font:inherit }
+.result-note { background:#13121d; padding:23px; border-radius:14px; border:1px solid #363047 }
+.result-note h2 { color:#8cdebf }
+.academy article>a { display:block; margin-top:18px }
+.academy a:hover { color:white }
+@media(max-width:1020px) {
+  .shelf { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .lesson-layout { display:block; margin-top:25px }
+  .viewer { position:static; margin-bottom:36px; scroll-margin-top:15px }
+}
+@media(max-width:640px) {
+  .shelf { grid-template-columns:1fr }
+  .finder select,.finder input { width:100% }
+  .finder span { padding-left:0 }
+  .academy article { font-size:16px }
+  .media-links { font-size:12px }
+  .media-links span { width:100% }
+  .instructions h3 { font-size:21px }
+}
+@media(max-height:670px) { .viewer { position:static } }

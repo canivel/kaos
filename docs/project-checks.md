@@ -2,6 +2,8 @@
 
 # Turn corrections into repeatable checks
 
+[Illustrated tutorial](tutorials/behavior.md) · [Watch with captions](https://www.kaosharness.com/learn/behavior) · [All tutorials](tutorials/README.md)
+
 [![Two checks learned with GPT run after local Qwen edits Arena](images/arena.jpg)](https://www.kaosharness.com/#how)
 
 **[Run the scoreboard example →](../examples/arena/README.md)**　·　[Watch the desktop session](https://www.kaosharness.com/#how)　·　[Compare test coverage](../benchmarks/regression_checks/README.md)

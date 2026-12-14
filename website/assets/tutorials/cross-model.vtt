@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.030
+Send play forty-seven twice after a reconnect. Confirm the incorrect winner before asking for a correction.
+
+00:00:08.250 --> 00:00:16.630
+Ask the agent to count each play once. Then ask it to exclude canceled plays. Let the agent add separate tests.
+
+00:00:16.850 --> 00:00:24.230
+Open Learning and confirm both regression checks are active. Keep the project and runner unchanged.
+
+00:00:24.450 --> 00:00:31.630
+Open a fresh conversation with a local model. Ask for a batch scorer without repeating the two rules.

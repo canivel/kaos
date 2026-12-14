@@ -1,5 +1,7 @@
 # Shared Log (LogAct Protocol)
 
+[Illustrated tutorial](tutorials/journal.md) · [Watch with captions](https://www.kaosharness.com/learn/journal) · [All tutorials](tutorials/README.md)
+
 The shared log is a monotonically-growing, append-only sequence that gives every agent in a KAOS project a consistent view of collective intent, votes, and decisions — enabling safe multi-agent coordination without a central coordinator process.
 
 > Inspired by **LogAct: Enabling Agentic Reliability via Shared Logs**

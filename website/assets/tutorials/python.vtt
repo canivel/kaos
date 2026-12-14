@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:09.330
+Run the example to compare two agents with separate file spaces. Notice that the same path holds different data for each agent.
+
+00:00:09.550 --> 00:00:18.330
+Create a new database and store the identifier returned by spawn. The terminal view shows the equivalent operation.
+
+00:00:18.550 --> 00:00:26.230
+Write the ticket rule under the agent identifier. The first argument identifies the owner of the file.
+
+00:00:26.450 --> 00:00:33.630
+Read the file, check its bytes and close the database. Reopen the same path when you want to continue.

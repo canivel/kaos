@@ -40,7 +40,13 @@
 </header>
 <main id="main" class="guide wrap">
 <div class="docs-hero"><p class="label">Kaos &nbsp; / &nbsp; 3.7</p><h1>Documentation</h1>
-<p>Learn how the factory runs, what it saves and what you control.</p></div>
+<p>Set up Kaos, run a build and verify what your next session remembers.</p>
+<a class="watch-guides" href="tutorials.html">
+  <div><span class="label">Video tutorials &nbsp; / &nbsp; English captions</span>
+  <strong>Explore all 46 tutorials →</strong>
+  <span>Search by task or command. Follow the written steps or jump to the part you need.</span></div>
+  <img src="assets/tutorials/planning.webp" alt="Software factory showing a plan in progress" width="1600" height="960">
+</a></div>
 <div class="library">
 <aside aria-label="On this page"><label for="query">Find a guide</label><input type="search" id="query" placeholder="Search guides…" autocomplete="off">
 <p role="status" id="matches"></p><div class="topics"><a href="#install"><span>01</span>Install and connect a model</a>
@@ -51,6 +57,7 @@
 <a href="#team"><span>06</span>Share a check with your team</a>
 <a href="#troubleshooting"><span>07</span>Troubleshoot a blocked build</a>
 </div>
+<a class="devlink" href="tutorials.html">All video tutorials →</a>
 <a class="devlink" href="developers.html">Developer example →</a></aside>
 <div class="manual"><section id="install"><p class="label">01 &nbsp; / &nbsp; Guide</p><h2>Install and connect a model</h2><p><a href="download.html">Download Kaos</a> for macOS, Windows or Linux. Open the app, connect a model and select a trusted folder. The factory uses models available to the built-in Kaos agent. Check <strong>Software updates</strong> in Settings for automatic updates.</p>
 <p>For the CLI, use a Python 3.11+ virtual environment. Install the router and MCP extras, then list your models.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>python3 -m pip install "kaos-harness[router,mcp]==3.7.1"

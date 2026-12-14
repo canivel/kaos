@@ -1,0 +1,1904 @@
+[
+  {
+    "id": "install",
+    "title": "Set up your first project",
+    "ref": "app.md",
+    "commands": [
+      "app",
+      "setup",
+      "up",
+      "doctor"
+    ],
+    "prep": "Use a trusted project folder. The Festival example in the Kaos repository works for this walkthrough.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Install and open Kaos",
+        "text": "Choose the installer for your computer. On a Mac, check About This Mac before choosing Apple silicon or Intel.",
+        "detail": "On macOS drag Kaos from the disk image into Applications. Windows users can run the experimental unsigned installer. On Linux make the downloaded binary executable and run it with the app argument. Python users can run kaos app.",
+        "time": 0.0
+      },
+      {
+        "label": "Connect a model",
+        "text": "Sign in to an agent on this computer, then select it in Settings. Choose the built-in agent to use Kaos tools.",
+        "detail": "You can use a configured model or an installed coding agent. For a terminal install, run kaos setup in a new folder and check the result with kaos up.",
+        "time": 7.9
+      },
+      {
+        "label": "Set limits",
+        "text": "Start with Ask so you can review edits. Set a conversation budget and choose how much control you want over learning.",
+        "detail": "Select Ask me first to review proposed checks. Check your available sandbox with kaos doctor before asking an agent to run tests.",
+        "time": 16.3
+      },
+      {
+        "label": "Choose a folder",
+        "text": "Select Choose folder and ask which tests cover ticket scans. Confirm the project path before you send the question.",
+        "detail": "Try “Which tests exercise admissions.py? Explain missing cases without editing files.” Check any file names in the reply against the files in your folder.",
+        "time": 24.6
+      }
+    ],
+    "check": "You can select an available model and ask about the selected project. If setup lists a missing agent, complete its sign-in and reopen Kaos.",
+    "duration": 32.9
+  },
+  {
+    "id": "views",
+    "title": "Switch views and attach context",
+    "ref": "app.md",
+    "commands": [
+      "app"
+    ],
+    "prep": "Open a new conversation in a project you can read.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Start in Advanced",
+        "text": "Look for the sidebar and the controls below the message box. Advanced also shows tool activity during a conversation.",
+        "detail": "",
+        "time": 0.0
+      },
+      {
+        "label": "Switch to Simple",
+        "text": "Choose Simple to focus on chat and the Agents tab. Approvals, warnings and Stop are still available.",
+        "detail": "Use Updates on the Simple home screen to check your version. Changing the view leaves your current permission mode in place.",
+        "time": 8.7
+      },
+      {
+        "label": "Choose context",
+        "text": "Use the plus button to add a relevant file or folder. Review the path before giving a model access.",
+        "detail": "Attach only the files needed for the question. In an active chat you can type @ followed by a file name.",
+        "time": 16.3
+      },
+      {
+        "label": "Inspect the result",
+        "text": "Return to Advanced and open Changes. Expand the file to compare the removed and added lines.",
+        "detail": "If the panel is closed, use Panel. In this scripted ticket example the new line counts distinct IDs.",
+        "time": 23.8
+      }
+    ],
+    "check": "The conversation survives the view switch. If you cannot see Changes, choose Advanced and open Panel.",
+    "duration": 31.3
+  },
+  {
+    "id": "dictate",
+    "title": "Dictate and review a request",
+    "ref": "app.md",
+    "commands": [
+      "app"
+    ],
+    "prep": "Use a supported microphone. This walkthrough uses a simulated browser speech result and sends no audio.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Find the microphone",
+        "text": "Focus either message box. Click the microphone, or press Command Shift M on a Mac and Control Shift M elsewhere.",
+        "detail": "If prompted, download the local Whisper model and wait until it is ready. Browser speech recognition can send audio to its provider. Only continue if that is acceptable.",
+        "time": 0.0
+      },
+      {
+        "label": "Speak a short task",
+        "text": "Allow microphone access and say, Ask Kaos to check the ticket count. Press the microphone again to stop.",
+        "detail": "",
+        "time": 8.7
+      },
+      {
+        "label": "Verify the transcript",
+        "text": "Read the text in the composer. Check the product name, file names and numbers before sending.",
+        "detail": "",
+        "time": 16.6
+      },
+      {
+        "label": "Add the missing detail",
+        "text": "Specify that the count should include both gates. Send only when the instruction is complete.",
+        "detail": "If the microphone is unavailable, check the operating system and browser permissions or use system dictation.",
+        "time": 23.7
+      }
+    ],
+    "check": "You can edit the transcript like any other draft. Nothing is sent to the coding agent until you choose Send.",
+    "duration": 30.5
+  },
+  {
+    "id": "edits",
+    "title": "Approve an edit and check the diff",
+    "ref": "app.md",
+    "commands": [
+      "chat"
+    ],
+    "prep": "Open examples/festival in a disposable copy. This lesson uses a scripted model with real Kaos file tools and tests.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Describe one change",
+        "text": "In Ask mode, request that each ticket count once across all gates. Name the file so the scope is clear.",
+        "detail": "Use “Count each ticket ID once across all gates in admissions.py.” Leave the test files unchanged.",
+        "time": 0.0
+      },
+      {
+        "label": "Review the request",
+        "text": "Inspect the proposed write and its path. Choose Allow for this one edit, or Deny if the request is wrong.",
+        "detail": "Always saves a project rule. Stop or press Escape if you need to interrupt the turn.",
+        "time": 7.6
+      },
+      {
+        "label": "Compare the lines",
+        "text": "Open Changes. Counting every scan would count a second visit twice. The new code counts distinct ticket IDs.",
+        "detail": "",
+        "time": 15.6
+      },
+      {
+        "label": "Run the acceptance test",
+        "text": "Enter the acceptance command and choose Run tests. Check that a second scan at another gate leaves the guest count unchanged.",
+        "detail": "Run this in the Festival directory. You can use Undo turn to reverse the last edit. Review the diff again after undoing a turn.",
+        "code": "python3 acceptance_test.py",
+        "time": 24.2
+      }
+    ],
+    "check": "The acceptance test passes and the diff changes admissions.py. Check the project path and Python installation if the command fails to start.",
+    "duration": 33.3
+  },
+  {
+    "id": "commands",
+    "title": "Plan, review and publish from chat",
+    "ref": "harness.md",
+    "commands": [
+      "chat"
+    ],
+    "prep": "Use a Git checkout with a clean working tree. Publishing requires an authenticated GitHub CLI. The recording shows a local example only.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Plan before edits",
+        "text": "Type a slash to see available commands. Ask for a plan to count unique tickets and inspect the proposed files before starting.",
+        "detail": "Send the first line on its own. Use the second only when you agree with the plan.",
+        "code": "/plan Count unique ticket IDs across gates\n/go",
+        "time": 0.0
+      },
+      {
+        "label": "Inspect the patch",
+        "text": "Ask for the diff and check the changed files. Use undo if the last turn touched unrelated code.",
+        "detail": "Use /undo to revert the last turn. Run each slash command in a separate message.",
+        "code": "/diff",
+        "time": 9.4
+      },
+      {
+        "label": "Verify and review",
+        "text": "Run the project test command, then ask for a read-only review. Address any missing test cases before committing.",
+        "detail": "",
+        "code": "/verify python3 acceptance_test.py\n/review",
+        "time": 16.7
+      },
+      {
+        "label": "Decide what to share",
+        "text": "Commit the reviewed change locally. Use the pull request command only when you want to publish, then finish the session.",
+        "detail": "Check the branch and destination first. The pull request command can create a branch and push changes. Skip it for a practice run.",
+        "code": "/commit Count each festival ticket once\n/pr Count each festival ticket once",
+        "time": 25.0
+      }
+    ],
+    "check": "The local commit contains only intended files. For a published change, open the returned pull request and verify its base branch and checks.",
+    "duration": 33.3
+  },
+  {
+    "id": "models",
+    "title": "Select a model and recover a failed turn",
+    "ref": "harness.md",
+    "commands": [
+      "models",
+      "chat"
+    ],
+    "prep": "Sign in to a provider or configure a local model. Each agent advertises its own model choices.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Pick an agent",
+        "text": "Choose the agent under the message box. For the built-in agent, put your preferred model first in Settings.",
+        "detail": "To inspect the order from a terminal, run kaos models. Use kaos models choose to change it interactively.",
+        "time": 0.0
+      },
+      {
+        "label": "Review fallback choices",
+        "text": "Check the model order and permissions. A fallback can send project data to another provider, so choose only models you trust.",
+        "detail": "",
+        "time": 7.5
+      },
+      {
+        "label": "Inspect this session",
+        "text": "If an agent rejects a model, enter the model command in that chat. Copy an identifier that the agent actually offers.",
+        "detail": "For Claude through ACP, Kaos can remove the extended context suffix and retry the same model once, if advertised and no work has started.",
+        "code": "/model",
+        "time": 16.4
+      },
+      {
+        "label": "Resume deliberately",
+        "text": "Select the supported identifier. Check for earlier edits and tool activity before resending the request.",
+        "detail": "Replace MODEL_ID with an item from the list. If the adapter has no picker, change its configuration and start a fresh conversation.",
+        "code": "/model MODEL_ID",
+        "time": 25.2
+      }
+    ],
+    "check": "The selected model answers a small read-only question. An error after a write or permission prompt needs your review before retrying.",
+    "duration": 33.0
+  },
+  {
+    "id": "updates",
+    "title": "Check for a desktop update",
+    "ref": "app.md",
+    "commands": [
+      "app"
+    ],
+    "prep": "Use a packaged build of Kaos 3.5 or later. This example starts on the Mac version of 3.7.0.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Locate Updates",
+        "text": "From Simple, choose Updates. From Advanced, open Settings and look above the agent choices.",
+        "detail": "",
+        "time": 0.0
+      },
+      {
+        "label": "Open Software updates",
+        "text": "Choose Software updates. Compare the installed version to the latest stable release on GitHub.",
+        "detail": "",
+        "time": 6.9
+      },
+      {
+        "label": "Check now",
+        "text": "Choose Check now. With automatic updates on, Kaos first checks shortly after launch, then every six hours.",
+        "detail": "On compatible builds Kaos downloads and verifies a signed update. If automatic downloads are off, use Download update. A badge appears when an update is available.",
+        "time": 14.1
+      },
+      {
+        "label": "Restart and confirm",
+        "text": "When the update is ready, finish your work. Quit Kaos completely, reopen it and verify the installed version.",
+        "detail": "If Kaos requests a new installer, choose the matching download. A package-manager installation must be updated through that manager.",
+        "time": 22.1
+      }
+    ],
+    "check": "Software updates shows the expected version and last check time. If the check fails, verify access to GitHub Releases and try again.",
+    "duration": 30.2
+  },
+  {
+    "id": "report",
+    "title": "Send a reproducible bug report",
+    "ref": "app.md",
+    "commands": [
+      "app"
+    ],
+    "prep": "Use Kaos 3.7.1 or later and a GitHub account. The example stops before submission.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Reproduce the issue",
+        "text": "Try the smallest safe example that still fails. Note the operating system, the agent and the exact steps you took.",
+        "detail": "",
+        "time": 0.0
+      },
+      {
+        "label": "Open the draft",
+        "text": "Choose Report a bug from Settings or beside a failed reply. Kaos opens a GitHub draft with your version filled in.",
+        "detail": "In Simple, open Updates. Kaos does not attach your conversation, log files or project files.",
+        "time": 8.5
+      },
+      {
+        "label": "Confirm the build",
+        "text": "Compare the version in the draft with the installed version. Describe what you expected and what happened instead.",
+        "detail": "Example title “A second scan counts the same ticket twice”. Include the input A17, B42, A17, expected two guests and actual three guests.",
+        "time": 17.4
+      },
+      {
+        "label": "Remove sensitive details",
+        "text": "Remove credentials, customer information and private paths. Review any screenshots before submitting the issue on GitHub.",
+        "detail": "Search existing issues first. For a proposal, choose the feature request form instead.",
+        "code": "[Bug]  A second scan counts a guest twice",
+        "time": 25.3
+      }
+    ],
+    "check": "After submission, save the public issue URL. You can also open the issue chooser directly from the resources below.",
+    "duration": 34.3
+  },
+  {
+    "id": "connectors",
+    "title": "Connect a custom MCP server",
+    "ref": "app.md",
+    "commands": [
+      "connectors"
+    ],
+    "prep": "Get the server URL from its operator. This walkthrough uses a temporary local OAuth server with one tool. Its address is only an example.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Open Connectors",
+        "text": "Connect to your VPN if the service is private. Choose Connectors, then Add custom MCP at the top.",
+        "detail": "",
+        "time": 0.0
+      },
+      {
+        "label": "Enter the server",
+        "text": "Give it a recognizable name. Paste the service address and choose Add and connect.",
+        "detail": "For a local server use its trusted launch command. That program manages its own sign-in. Keep credentials out of URLs.",
+        "time": 8.0
+      },
+      {
+        "label": "Approve in the browser",
+        "text": "Check the account and requested access. If a tab does not appear, select Open sign-in page and complete the authorization.",
+        "detail": "You have five minutes for browser authorization. Cancel and retry if it expires. If no login appears, check the VPN and endpoint first.",
+        "time": 14.1
+      },
+      {
+        "label": "Test in a new chat",
+        "text": "Look for the tool count. Start a new conversation and list connectors to confirm which tools the agent can use.",
+        "detail": "Ask for a harmless read first. In this demo the identity tool confirms a signed-in connection.",
+        "code": "/connectors",
+        "time": 23.4
+      }
+    ],
+    "check": "The connector reports its tools and the new session can use them. Check the selected agent if the tool appears only in Settings.",
+    "duration": 31.4
+  },
+  {
+    "id": "parallel",
+    "title": "Run several models on one task",
+    "ref": "app.md",
+    "commands": [
+      "app"
+    ],
+    "prep": "Configure at least one Kaos model. Use a project with independent modules. Each worker consumes provider quota.",
+    "topic": "Software factory",
+    "steps": [
+      {
+        "label": "Choose Parallel agents",
+        "text": "Open Parallel agents below the composer. Pick a lead model that can plan the work and take the first assignment.",
+        "detail": "Choose two to six workers. You may select the same model more than once. Start with two to limit cost.",
+        "time": 0.0
+      },
+      {
+        "label": "Give each worker a clear job",
+        "text": "Add a worker for each independent change. Here we want latency calculations, grouped alerts and email redaction.",
+        "detail": "Try “Finish the incident dashboard. Calculate p95 latency, group open alerts by service and redact customer email addresses before export.”",
+        "time": 8.1
+      },
+      {
+        "label": "Use the selection",
+        "text": "Choose Use agents, send the task and inspect the approval. The selection applies to this message only.",
+        "detail": "In Ask mode the approval covers the whole parallel run, including commands and automatic repairs. Decline if the scope is wrong.",
+        "time": 16.7
+      },
+      {
+        "label": "Inspect separate reports",
+        "text": "Open Agents to track the model, assignment and status of each worker. Expand a report to investigate a failure.",
+        "detail": "Review the combined diff in Advanced and run the project tests. For dependencies or separate acceptance tests, use Software factory.",
+        "time": 24.4
+      }
+    ],
+    "check": "Each worker has a separate status. If the lead cannot split the task, narrow it to files that can change independently.",
+    "duration": 33.1
+  },
+  {
+    "id": "planning",
+    "title": "Turn a goal into a build plan",
+    "ref": "app.md",
+    "commands": [
+      "factory"
+    ],
+    "prep": "Copy examples/festival outside the repository. Make sure Python 3 and a built-in Kaos model are available. The planner reads a temporary project copy.",
+    "topic": "Software factory",
+    "steps": [
+      {
+        "label": "Choose a trusted folder",
+        "text": "Open Software factory and select your Festival copy. Set the goal to show how many people can still enter.",
+        "detail": "Inspect the test files before approving commands. The copies exclude ignored dependencies such as node_modules and virtual environments.",
+        "time": 0.0
+      },
+      {
+        "label": "Follow the planner",
+        "text": "Choose Suggest plan. Expand Live activity to see the model, elapsed time and project lookups as they arrive.",
+        "detail": "Stop preserves your draft. Close Factory to work elsewhere, then reopen it while Kaos stays open. A plan still needs your approval.",
+        "time": 8.2
+      },
+      {
+        "label": "Edit the assignments",
+        "text": "Compare the proposal with the three tasks in the sample plan. Separate ticket counting, capacity and the combined board.",
+        "detail": "The remaining frames use the reviewed sample plan. Replace its model names with available models. Use at most four assignments.",
+        "time": 16.6
+      },
+      {
+        "label": "Set execution order",
+        "text": "On the board assignment, select After one and After two. This makes it wait for both prerequisite patches.",
+        "detail": "Use the first command for the combined test suite and the second for final acceptance. Check the project root before continuing.",
+        "code": "python3 -m unittest discover\npython3 board_test.py",
+        "time": 25.4
+      }
+    ],
+    "check": "The two independent tasks can start together. The board depends on both, and no worker has run before approval.",
+    "duration": 33.2
+  },
+  {
+    "id": "acceptance",
+    "title": "Reject a patch that passes weak tests",
+    "ref": "app.md",
+    "commands": [
+      "factory"
+    ],
+    "prep": "Use the reviewed Festival plan. The example uses scripted edits and real isolated test runs, so the first attempt fails predictably.",
+    "topic": "Software factory",
+    "steps": [
+      {
+        "label": "Set an independent test",
+        "text": "For the first worker, add the acceptance command. It checks a ticket scanned twice with a different ticket in between.",
+        "detail": "Set If this worker fails to a recovery model. The command runs outside the worker prompt. Review all commands, approve the temporary copies and start the build.",
+        "code": "python3 acceptance_test.py",
+        "time": 0.0
+      },
+      {
+        "label": "Inspect the rejection",
+        "text": "Open the first attempt. It only removed adjacent duplicates, so the independent test still counted three guests.",
+        "detail": "Read the assertion and exit status. A denied permission or unavailable sandbox needs attention before a retry can help.",
+        "time": 7.8
+      },
+      {
+        "label": "Follow the retry",
+        "text": "The approved replacement starts from a fresh copy with the same prerequisites. It can make one new attempt.",
+        "detail": "Check that the replacement counts unique IDs across the entire list. A real model may solve this on its first attempt.",
+        "time": 16.4
+      },
+      {
+        "label": "Verify the combined result",
+        "text": "Expand the final output. With eight hundred places and two distinct guests, the board must show seven hundred ninety-eight places left.",
+        "detail": "Verify both the suite and board acceptance results before applying. Leave a failed build unapplied and revise the task.",
+        "time": 23.9
+      }
+    ],
+    "check": "The worker acceptance and combined tests pass. The source directory remains unchanged until you choose Apply.",
+    "duration": 33.3
+  },
+  {
+    "id": "routing",
+    "title": "Choose workers from past results",
+    "ref": "app.md",
+    "commands": [
+      "factory"
+    ],
+    "prep": "Enable learning. Choose two distinct models and one stable worker acceptance command. The example shows the initial selection.",
+    "topic": "Software factory",
+    "steps": [
+      {
+        "label": "Choose a pair",
+        "text": "Select the first model and a different recovery model for the same assignment. Keep the task category consistent.",
+        "detail": "",
+        "time": 0.0
+      },
+      {
+        "label": "Enable automatic choice",
+        "text": "Enter the acceptance command and enable selection using past acceptance results. Leave it off to keep the order fixed.",
+        "detail": "Kaos groups observations by project, exact acceptance command and category. Use a new command name if you change what the test measures.",
+        "code": "python3 acceptance_test.py",
+        "time": 8.1
+      },
+      {
+        "label": "Read the evidence",
+        "text": "Inspect each attempt. A passing attempt needs an applied build to count as a success. A broken test command can count as a miss.",
+        "detail": "Kaos considers up to 100 recent applied or failed builds. It excludes interruptions and failures without an acceptance result.",
+        "time": 16.8
+      },
+      {
+        "label": "Inspect the next choice",
+        "text": "Review the suggested first model before the next build. Each model needs at least two trials before Kaos can switch.",
+        "detail": "The score is (passes + 1) / (trials + 2). The alternate must lead by at least 0.15. Preview the decision from the Festival folder after replacing both model names.",
+        "code": "kaos factory route \"Fix admissions.py\" --cwd . --model local --fallback alternate --acceptance \"python3 acceptance_test.py\"",
+        "time": 26.8
+      }
+    ],
+    "check": "With too little data the first model stays selected. Count only comparable attempts when investigating a surprising decision.",
+    "duration": 35.2
+  },
+  {
+    "id": "resume",
+    "title": "Pause, resume and apply safely",
+    "ref": "app.md",
+    "commands": [
+      "factory"
+    ],
+    "prep": "Start a Festival build with dependent workers. The example uses scripted edits to show a completed recovery and review.",
+    "topic": "Software factory",
+    "steps": [
+      {
+        "label": "Pause scheduling",
+        "text": "Choose Pause during execution. Active workers can finish their approved attempts while new assignments wait.",
+        "detail": "From another terminal, use the identifier from the first command. Replace RUN_ID throughout this lesson.",
+        "code": "kaos factory list\nkaos factory pause RUN_ID",
+        "time": 0.0
+      },
+      {
+        "label": "Review the saved state",
+        "text": "Open the paused build and inspect its completed patches. Check the folder, models, budget and permissions before continuing.",
+        "detail": "",
+        "code": "kaos factory show RUN_ID",
+        "time": 7.9
+      },
+      {
+        "label": "Resume and verify",
+        "text": "Choose Resume build and approve the commands again. Wait for combined verification and inspect the patch.",
+        "detail": "After interruption, unfinished work can restart from a saved snapshot. If the project or verification settings changed, create a new plan.",
+        "code": "kaos factory resume RUN_ID --approve",
+        "time": 17.2
+      },
+      {
+        "label": "Apply locally",
+        "text": "Select Apply only after you have inspected the changed files and the tests. Review the local changes before making a commit.",
+        "detail": "If an apply was interrupted, inspect the working tree first. Never repeat an uncertain write without checking its result.",
+        "code": "kaos factory apply RUN_ID --approve",
+        "time": 25.0
+      }
+    ],
+    "check": "The build shows Applied and the intended files exist in the project. Verify with the acceptance command before committing.",
+    "duration": 34.0
+  },
+  {
+    "id": "factory-checks",
+    "title": "Keep a working test across builds",
+    "ref": "project-checks.md",
+    "commands": [
+      "factory"
+    ],
+    "prep": "Complete the Festival build with learning enabled. The follow-up uses a scripted regression so you can see a repair.",
+    "topic": "Software factory",
+    "steps": [
+      {
+        "label": "Examine the evidence",
+        "text": "Open the proposed ticket test. Check that the assertion fails on the original code and passes on the corrected version.",
+        "detail": "The original failure must identify the expected assertion. Unrelated setup failures do not establish a regression.",
+        "time": 0.0
+      },
+      {
+        "label": "Keep the check",
+        "text": "Apply the reviewed patch. Automatic learning activates qualifying checks. In review mode, open Learning and enable the proposed test.",
+        "detail": "Keep the project command and generated file unchanged. Commit the test with the implementation if other developers need it.",
+        "time": 8.8
+      },
+      {
+        "label": "Request a refactor",
+        "text": "Start a new build in the same project and ask for a simpler implementation of ticket counting. Leave the rule out of the instructions.",
+        "detail": "",
+        "time": 18.7
+      },
+      {
+        "label": "Inspect the repair",
+        "text": "Look for the earlier test in the build evidence. If a draft counts every scan, inspect the failed assertion and the repaired patch.",
+        "detail": "To extend coverage, ask for a separate test of a new case against the same implementation. Inspect the proposed link to the original proof. Each accepted check has its own history.",
+        "time": 27.9
+      }
+    ],
+    "check": "The refactor still counts two guests. If a test is missing, check that it was accepted, its hash still matches and the original command is available.",
+    "duration": 37.1
+  },
+  {
+    "id": "behavior",
+    "title": "Turn a bug into a regression test",
+    "ref": "project-checks.md",
+    "commands": [
+      "lessons"
+    ],
+    "prep": "Use examples/digest with Node.js, a supported sandbox and learning enabled. The same process works with other languages through the project runner.",
+    "topic": "Deterministic learning",
+    "steps": [
+      {
+        "label": "Choose a learning mode",
+        "text": "Use Automatic to activate verified tests immediately, or Ask me first to review each proposal. Make sure Changes lists the right test command.",
+        "detail": "",
+        "code": "npm test",
+        "time": 0.0
+      },
+      {
+        "label": "State the failure",
+        "text": "Ask Kaos to fix the weekly digest so it excludes people who unsubscribed and keeps active subscribers in order.",
+        "detail": "Allow a focused new test file. The runner must print a distinctive assertion label on failure so Kaos can verify why it failed.",
+        "time": 10.8
+      },
+      {
+        "label": "Read the proof",
+        "text": "Inspect the generated test and its replay. The named assertion must fail twice on the original and pass twice on the correction.",
+        "detail": "An unavailable sandbox, a missing runner or a flaky test can prevent validation. Fix that problem before relying on the check.",
+        "time": 19.6
+      },
+      {
+        "label": "Review future changes",
+        "text": "Open Learning, then Project checks. Enable a pending check if needed and run Check session changes after another edit.",
+        "detail": "Commit the verified test with the fix. Review the agent diff if a later repair fails. Avoid changing the runner during this exercise.",
+        "time": 29.2
+      }
+    ],
+    "check": "A later edit that reintroduces an unsubscribed recipient fails the saved test. A passing edit needs no repair.",
+    "duration": 38.4
+  },
+  {
+    "id": "cross-model",
+    "title": "Reuse checks with a local model",
+    "ref": "project-checks.md",
+    "commands": [
+      "models",
+      "lessons"
+    ],
+    "prep": "Use examples/arena. The offline replay requires Node.js 22 or newer. The original desktop walkthrough switches from GPT to local Qwen.",
+    "topic": "Deterministic learning",
+    "steps": [
+      {
+        "label": "Reproduce a duplicate",
+        "text": "Send play forty-seven twice after a reconnect. Confirm the incorrect winner before asking for a correction.",
+        "detail": "",
+        "time": 0.0
+      },
+      {
+        "label": "Correct the behavior",
+        "text": "Ask the agent to count each play once. Then ask it to exclude canceled plays. Let the agent add separate tests.",
+        "detail": "",
+        "time": 8.1
+      },
+      {
+        "label": "Check both rules",
+        "text": "Open Learning and confirm both regression checks are active. Keep the project and runner unchanged.",
+        "detail": "",
+        "time": 16.7
+      },
+      {
+        "label": "Change models",
+        "text": "Open a fresh conversation with a local model. Ask for a batch scorer without repeating the two rules.",
+        "detail": "Inspect the replay below to see both failures and the repair without making a model call. Run from the repository root.",
+        "code": "node examples/arena/replay.js",
+        "time": 24.3
+      }
+    ],
+    "check": "Pulse wins 99–98. A different project or an edited test file can prevent automatic selection.",
+    "duration": 31.7
+  },
+  {
+    "id": "fields",
+    "title": "Protect individual configuration fields",
+    "ref": "project-checks.md",
+    "commands": [
+      "lessons"
+    ],
+    "prep": "Create options.json in a scratch project. Use a JSON file with the three starting fields shown below. Kaos also supports TOML and YAML settings.",
+    "topic": "Deterministic learning",
+    "steps": [
+      {
+        "label": "Create a baseline",
+        "text": "Start with thirty days of history, drafts enabled and the title Weekly. Save the original file before asking for a change.",
+        "detail": "",
+        "code": "{\"days\":30,\"drafts\":true,\"title\":\"Weekly\"}",
+        "time": 0.0
+      },
+      {
+        "label": "Specify the fields",
+        "text": "Tell Kaos the days field must be seven and drafts must be false. Ask it to preserve the title.",
+        "detail": "Use the exact key names. Kaos reads the expected types and values from the corrected file, so inspect the resulting JSON.",
+        "time": 9.0
+      },
+      {
+        "label": "Check the scope",
+        "text": "Look for two separate checks in Learning. Confirm that the rules cover the changed fields and leave the title alone.",
+        "detail": "",
+        "time": 16.4
+      },
+      {
+        "label": "Test one violation",
+        "text": "Change only drafts back to true and run Check session changes. Read the failing field, then restore it to false.",
+        "detail": "Changing key order should leave both checks passing. A string containing false is different from a Boolean.",
+        "time": 24.5
+      }
+    ],
+    "check": "Only drafts fails in the experiment. If neither check appears, verify that both values actually changed during the original correction.",
+    "duration": 32.8
+  },
+  {
+    "id": "text",
+    "title": "Share a design decision across apps",
+    "ref": "project-checks.md",
+    "commands": [
+      "project"
+    ],
+    "prep": "Create sibling folders Library and Invoices. Start inside Library with the example reading list in index.html. Use public literals only.",
+    "topic": "Deterministic learning",
+    "steps": [
+      {
+        "label": "Group the folders",
+        "text": "Rename the project Studio and add the invoice folder. The two apps now share project memory.",
+        "detail": "",
+        "code": "kaos project rename Studio\nkaos project add ../Invoices",
+        "time": 0.0
+      },
+      {
+        "label": "Remove external fonts",
+        "text": "Ask the agent to edit the reading list and replace both external font domains with system fonts. Put each exact domain in backticks.",
+        "detail": "Send this correction while the original HTML contains both domains.",
+        "code": "Edit index.html to use system fonts. Never use `fonts.googleapis.com`. Never use `fonts.gstatic.com` either.",
+        "time": 7.1
+      },
+      {
+        "label": "Inspect the scope",
+        "text": "Check Learning for two active rules. Matching is case sensitive and follows the directory and file extension.",
+        "detail": "These rules check exact strings in HTML, including comments. They cannot detect every external font service or URLs assembled at runtime.",
+        "time": 16.6
+      },
+      {
+        "label": "Build another app",
+        "text": "Start a fresh conversation in Invoices and request a single page invoice tracker. If the draft adds either domain, inspect the repair.",
+        "detail": "For the saved example, run this replay from the Kaos repository root. It includes an unrelated project as a control.",
+        "code": "uv run python examples/two-apps/replay.py",
+        "time": 24.7
+      }
+    ],
+    "check": "The repaired HTML contains neither domain. Verify network behavior separately with browser developer tools in offline mode.",
+    "duration": 34.7
+  },
+  {
+    "id": "retire",
+    "title": "Evaluate, retire and restore checks",
+    "ref": "project-checks.md",
+    "commands": [
+      "lessons",
+      "studio"
+    ],
+    "prep": "Use a project with an active check and a separate approved test command. The example shows a measured regression after changing a codec.",
+    "topic": "Deterministic learning",
+    "steps": [
+      {
+        "label": "Open Learning",
+        "text": "Find the check and read its original evidence. Select Ask me first if you want to decide when to retire a rule.",
+        "detail": "",
+        "time": 0.0
+      },
+      {
+        "label": "Read the comparison",
+        "text": "Kaos can run the same independent tests before and after a repair. Passing before and failing after counts as a regression.",
+        "detail": "A failure followed by a pass counts as an improvement. Two passes are neutral. Two failures are skipped. Kaos records at most one result per conversation for a check.",
+        "time": 8.3
+      },
+      {
+        "label": "Decide whether to retire",
+        "text": "Three consecutive measured regressions in separate conversations trigger retirement in Automatic mode. In review mode choose Keep or Retire.",
+        "detail": "Inspect or undo any bad edit yourself. Retirement stops local selection. A project test runner can still discover a test file on disk.",
+        "time": 17.7
+      },
+      {
+        "label": "Review the history",
+        "text": "Use Restore when the rule is valid again. The new evaluation period starts fresh and previous results remain in history.",
+        "detail": "Replace CHECK_ID with the identifier shown by the first command. If results are missing, check the replay budget, sandbox and runner.",
+        "code": "kaos lessons\nkaos lessons show CHECK_ID",
+        "time": 28.2
+      }
+    ],
+    "check": "The local status matches your decision. Retirement on your machine leaves each teammate’s decision unchanged.",
+    "duration": 37.2
+  },
+  {
+    "id": "teams",
+    "title": "Share a check with a teammate",
+    "ref": "project-checks.md",
+    "commands": [
+      "team",
+      "project"
+    ],
+    "prep": "Both developers need the same project, compatible test environments and access to the team. Use the shared whiteboard sample.",
+    "topic": "Deterministic learning",
+    "steps": [
+      {
+        "label": "Link the project",
+        "text": "Choose the project folder and open Team. Create or join a private team, link the project and invite the other developer.",
+        "detail": "Accept the GitHub invitation before joining. For a repository team, run kaos team init and merge the generated team directory instead. Use team claims to announce files in progress.",
+        "time": 0.0
+      },
+      {
+        "label": "Capture Mia’s correction",
+        "text": "Ask the agent to make Undo remove only Mia’s last card. Turn on automatic learning and automatic sharing for new checks.",
+        "detail": "Review definitions and literal values before sharing. Share earlier private checks manually from Team.",
+        "time": 9.2
+      },
+      {
+        "label": "Commit the test",
+        "text": "Commit the generated test with the fix. If using a repository team, include the new team memory files in the same review.",
+        "detail": "Private team definitions sync separately. Repository teams use .kaos/team/memory/ on the default branch. Pull the code and tests on the second computer.",
+        "time": 18.3
+      },
+      {
+        "label": "Verify on Leo’s machine",
+        "text": "Start a fresh conversation and check Team and Learning. Try a refactor that would undo the last card regardless of its owner.",
+        "detail": "Check test hashes, line endings, command and sandbox if replay is skipped. From a source checkout with Git and Node.js 22, run the local sync example.",
+        "code": "python examples/team-board/sync.py",
+        "time": 27.6
+      }
+    ],
+    "check": "Mia’s undo leaves Leo’s card on the board, even after the refactor. In review mode, enable the incoming check before testing it.",
+    "duration": 36.4
+  },
+  {
+    "id": "runtime",
+    "title": "Create a local agent without a model",
+    "ref": "runtime.md",
+    "commands": [
+      "init",
+      "spawn",
+      "ls",
+      "status"
+    ],
+    "prep": "Install the Kaos CLI and open an empty practice directory. Keep this directory for the next lessons. The clips use the structured output Kaos produces when piped.",
+    "topic": "Agent runtime",
+    "steps": [
+      {
+        "label": "Initialize a database",
+        "text": "Create the local database in this folder. Keep the database separate from project files you intend to publish.",
+        "detail": "",
+        "code": "kaos init",
+        "time": 0.0
+      },
+      {
+        "label": "Name the agent",
+        "text": "Create an empty agent named gate. Copy the full agent identifier from the response. This step makes no model calls.",
+        "detail": "",
+        "code": "kaos spawn gate",
+        "time": 8.0
+      },
+      {
+        "label": "Find it again",
+        "text": "List agents in this folder. Locate the gate row and check its status before doing any work.",
+        "detail": "",
+        "code": "kaos ls",
+        "time": 17.2
+      },
+      {
+        "label": "Inspect one record",
+        "text": "Pass the identifier to status. Check the name and creation time. An empty agent starts with no model usage.",
+        "detail": "Replace AGENT_ID with your own full identifier in every lesson. If the list is empty, check the directory and database.",
+        "code": "kaos status AGENT_ID",
+        "time": 24.0
+      }
+    ],
+    "check": "The database contains one initialized agent called gate. A repeated name can be ambiguous, so save its ID.",
+    "duration": 32.8
+  },
+  {
+    "id": "files",
+    "title": "Write, inspect and copy agent files",
+    "ref": "runtime.md",
+    "commands": [
+      "write",
+      "files",
+      "read",
+      "cp"
+    ],
+    "prep": "Complete Create a local agent first. Use the same directory and a new output file name. The leading slash refers to the agent’s virtual filesystem.",
+    "topic": "Agent runtime",
+    "steps": [
+      {
+        "label": "Save a rule",
+        "text": "Write a short ticket rule into the gate agent. Check the path and file version in the response.",
+        "detail": "",
+        "code": "kaos write gate /rule.txt \"count each ticket once\"",
+        "time": 0.0
+      },
+      {
+        "label": "Browse its files",
+        "text": "List the root of the agent filesystem. Find the file and check its byte count.",
+        "detail": "",
+        "code": "kaos files gate /",
+        "time": 6.8
+      },
+      {
+        "label": "Read the contents",
+        "text": "Read the file through Kaos. Make sure it says to count each ticket once.",
+        "detail": "",
+        "code": "kaos read gate /rule.txt",
+        "time": 12.8
+      },
+      {
+        "label": "Export one file",
+        "text": "Copy the rule into a local text file. Open the copy with your editor and compare the text.",
+        "detail": "To copy back, reverse the arguments and choose a new agent path. Avoid overwriting files you still need.",
+        "code": "kaos cp gate:/rule.txt ./rule.txt",
+        "time": 18.3
+      }
+    ],
+    "check": "The agent copy and local rule.txt contain the same sentence. If the copy is missing, check the directory from which you ran the command.",
+    "duration": 25.3
+  },
+  {
+    "id": "search",
+    "title": "Find files and query agent records",
+    "ref": "schema.md",
+    "commands": [
+      "search",
+      "index",
+      "query"
+    ],
+    "prep": "Use the agent and file from the previous lesson. The examples query your local database.",
+    "topic": "Agent runtime",
+    "steps": [
+      {
+        "label": "Search by content",
+        "text": "Search for ticket across agents. Use the matching path and agent to narrow the investigation.",
+        "detail": "",
+        "code": "kaos search \"ticket\"",
+        "time": 0.0
+      },
+      {
+        "label": "Build a file index",
+        "text": "Use the full agent ID to generate an index. Look for the rule file and its size.",
+        "detail": "",
+        "code": "kaos index AGENT_ID",
+        "time": 7.5
+      },
+      {
+        "label": "Ask a read-only question",
+        "text": "Select the names and statuses of agents. Keep the query narrow so it is easy to inspect.",
+        "detail": "Use only SELECT queries. Treat the output as private because the database can contain project content.",
+        "code": "kaos query \"SELECT name, status FROM agents\"",
+        "time": 14.2
+      },
+      {
+        "label": "Verify the match",
+        "text": "Read the file again to confirm that the text you found is the rule you meant to use.",
+        "detail": "",
+        "code": "kaos read gate /rule.txt",
+        "time": 21.1
+      }
+    ],
+    "check": "The search, index and file lookup point to the same rule. If the query is empty, check that you opened the right database.",
+    "duration": 27.6
+  },
+  {
+    "id": "checkpoints",
+    "title": "Compare two checkpoints and restore one",
+    "ref": "checkpoints.md",
+    "commands": [
+      "checkpoint",
+      "checkpoints",
+      "diff",
+      "restore"
+    ],
+    "prep": "Use the practice gate agent only. Save unfinished work elsewhere before restoring a checkpoint. Run each command separately.",
+    "topic": "Agent runtime",
+    "steps": [
+      {
+        "label": "Record the baseline",
+        "text": "Save a checkpoint before changing the rule. Copy the checkpoint identifier and label it as your baseline.",
+        "detail": "",
+        "code": "kaos checkpoint AGENT_ID --label baseline",
+        "time": 0.0
+      },
+      {
+        "label": "Save a second state",
+        "text": "Replace the rule with a deliberately wrong version, then take a second checkpoint. List both identifiers.",
+        "detail": "",
+        "code": "kaos write gate /rule.txt \"count every scan\"\nkaos checkpoint AGENT_ID --label revised\nkaos checkpoints AGENT_ID",
+        "time": 7.8
+      },
+      {
+        "label": "Compare versions",
+        "text": "Compare the first checkpoint with the second. The report should identify the rule file as modified.",
+        "detail": "Replace FIRST_ID and SECOND_ID with checkpoint IDs. AGENT_ID identifies the agent that owns both.",
+        "code": "kaos diff AGENT_ID --from FIRST_ID --to SECOND_ID",
+        "time": 15.6
+      },
+      {
+        "label": "Restore and verify",
+        "text": "Restore the first checkpoint, then read the file. It should again say to count each ticket once.",
+        "detail": "",
+        "code": "kaos restore AGENT_ID --checkpoint FIRST_ID\nkaos read gate /rule.txt",
+        "time": 23.0
+      }
+    ],
+    "check": "The agent file contains the original rule. The copy previously exported to your computer stays independent.",
+    "duration": 29.8
+  },
+  {
+    "id": "backup",
+    "title": "Move an agent to another database",
+    "ref": "runtime.md",
+    "commands": [
+      "export",
+      "import",
+      "gc",
+      "obsidian"
+    ],
+    "prep": "Use the practice agent with its checkpoints. Choose fresh destination paths. Agent exports can contain sensitive project data.",
+    "topic": "Agent runtime",
+    "steps": [
+      {
+        "label": "Export one agent",
+        "text": "Export the gate agent to a new database file. Review the row counts before moving the file.",
+        "detail": "",
+        "code": "kaos export gate --output gate.db",
+        "time": 0.0
+      },
+      {
+        "label": "Test the import",
+        "text": "Import into a separate database. List the new database to confirm that the gate agent arrived.",
+        "detail": "Keep the original database and omit replace when testing. A skipped record can mean the destination already has that ID.",
+        "code": "kaos import gate.db --db copy.db\nkaos ls --db copy.db",
+        "time": 7.1
+      },
+      {
+        "label": "Create a readable vault",
+        "text": "Export the original database to a fresh vault. Open that directory in Obsidian to inspect the agent, memory and checkpoints.",
+        "detail": "Check the proposed export with kaos obsidian info. Avoid sharing a vault without reviewing its contents.",
+        "code": "kaos obsidian export --vault ./vault",
+        "time": 14.6
+      },
+      {
+        "label": "Preview disk cleanup",
+        "text": "Run garbage collection in preview mode. Inspect what Kaos could free before deciding whether to apply cleanup.",
+        "detail": "The default invocation leaves data intact. Keep the verified backup before using --apply. Pruning history also removes older unreferenced versions.",
+        "code": "kaos gc",
+        "time": 24.2
+      }
+    ],
+    "check": "The separate database lists gate and the vault contains Markdown files. Keep the database backup for restoration.",
+    "duration": 32.5
+  },
+  {
+    "id": "budget",
+    "title": "Control usage and inspect agent history",
+    "ref": "harness.md",
+    "commands": [
+      "budget",
+      "logs",
+      "usage",
+      "sessions"
+    ],
+    "prep": "Use the practice agent. The empty example deliberately shows zero usage. Conversations and runtime agents can use different databases.",
+    "topic": "Agent runtime",
+    "steps": [
+      {
+        "label": "Set a call limit",
+        "text": "Set a ceiling of ten model calls on the practice agent. The ceiling includes work started by that agent.",
+        "detail": "Use kaos budget gate to inspect the ceiling. For a conversation use /budget or start kaos chat with a budget.",
+        "code": "kaos budget gate \"10 calls\"",
+        "time": 0.0
+      },
+      {
+        "label": "Inspect recent events",
+        "text": "Pass the full agent ID to logs. Compare model turns with the events the agent has recorded.",
+        "detail": "",
+        "code": "kaos logs AGENT_ID --tail 10",
+        "time": 7.6
+      },
+      {
+        "label": "Locate conversations",
+        "text": "List previous chat sessions across projects. Check the project before resuming a conversation.",
+        "detail": "In the matching project run kaos chat --continue to reopen the latest conversation or kaos chat --resume SESSION_ID for a specific one.",
+        "code": "kaos sessions --all",
+        "time": 15.0
+      },
+      {
+        "label": "Review totals",
+        "text": "Review the last seven days by model and project. A missing dollar amount means the provider supplied no price.",
+        "detail": "A token or call ceiling works when a provider does not supply dollar costs. A usage warning appears before the next call at 80 percent of the budget.",
+        "code": "kaos usage --days 7",
+        "time": 22.2
+      }
+    ],
+    "check": "The budget is present even before any model call. Investigate the database and provider reporting if you expected a nonzero total.",
+    "duration": 30.6
+  },
+  {
+    "id": "dashboard",
+    "title": "Follow a run in the dashboard",
+    "ref": "dashboard.md",
+    "commands": [
+      "demo",
+      "ui",
+      "dashboard",
+      "studio"
+    ],
+    "prep": "Install the UI dependencies. The screenshots use a disposable database seeded with sample agents. Keep the dashboard on loopback.",
+    "topic": "Agent runtime",
+    "steps": [
+      {
+        "label": "Preview sample data",
+        "text": "Print the sample summary first. Then launch the interactive demo to explore without spending provider credits.",
+        "detail": "",
+        "code": "kaos demo --print\nkaos demo",
+        "time": 0.0
+      },
+      {
+        "label": "Follow the timeline",
+        "text": "In Timeline, choose a wave and inspect one agent. Filter events to compare a write with a later checkpoint.",
+        "detail": "Open your own database with the first command below. Use the terminal dashboard from the same project when you prefer a text view.",
+        "code": "kaos ui --db ./kaos.db\nkaos dashboard",
+        "time": 7.8
+      },
+      {
+        "label": "Compare parallel work",
+        "text": "Open War Room. Check the agents and their activity. Look for proposed decisions when workers use the shared log.",
+        "detail": "Return to Dashboard and use Graph to inspect the relation between agents. If a custom database is empty, check the selected project path.",
+        "time": 15.8
+      },
+      {
+        "label": "Inspect learning",
+        "text": "Open RSI Studio for a project with completed conversations. Review the recorded evidence before acting on a recommendation.",
+        "detail": "A database containing only runtime agents can show no harness sessions. Open the database used for chat instead. Stop the local server with Control C.",
+        "code": "kaos studio",
+        "time": 24.3
+      }
+    ],
+    "check": "The demo timeline contains multiple agents. An empty learning screen means the selected database has no matching conversations.",
+    "duration": 34.0
+  },
+  {
+    "id": "memory",
+    "title": "Separate a fact from a project lesson",
+    "ref": "memory.md",
+    "commands": [
+      "memory",
+      "lessons"
+    ],
+    "prep": "Use the gate agent in your practice folder. Keep private credentials and personal information out of shared memory.",
+    "topic": "Memory and evaluation",
+    "steps": [
+      {
+        "label": "Record an observation",
+        "text": "Store an insight about duplicate tickets under the gate agent. Save the returned memory identifier.",
+        "detail": "",
+        "code": "kaos memory write gate \"Count a ticket once across gates\" --type insight",
+        "time": 0.0
+      },
+      {
+        "label": "Find it by keyword",
+        "text": "Search for ticket and read the matching entries. Check their sources before relying on them.",
+        "detail": "",
+        "code": "kaos memory search \"ticket\"",
+        "time": 7.8
+      },
+      {
+        "label": "Add a project lesson",
+        "text": "Store the test reminder in the current project. Use a note for advice that does not have a deterministic pass condition.",
+        "detail": "",
+        "code": "kaos lessons add \"Run the gate test before publishing\"",
+        "time": 14.4
+      },
+      {
+        "label": "Check its scope",
+        "text": "List the project lessons. Inspect the entry and confirm which project will receive it.",
+        "detail": "Use kaos lessons show ENTRY_ID to inspect provenance. For enforceable requirements, use the regression tutorial and verify a real failure.",
+        "code": "kaos lessons",
+        "time": 23.0
+      }
+    ],
+    "check": "The insight is searchable and the reminder appears in the project lesson list. Neither action alone creates an executable check.",
+    "duration": 29.6
+  },
+  {
+    "id": "skills",
+    "title": "Save and score a reusable skill",
+    "ref": "skills.md",
+    "commands": [
+      "skills"
+    ],
+    "prep": "Start with an empty skills library. Replace the sample number with the skill ID returned by your own save command.",
+    "topic": "Memory and evaluation",
+    "steps": [
+      {
+        "label": "Create a template",
+        "text": "Save a recount skill. Give it a searchable description and leave the file name as a parameter.",
+        "detail": "",
+        "code": "kaos skills save -n recount -d \"Count ticket scans\" -t \"Count unique IDs in {file}\"",
+        "time": 0.0
+      },
+      {
+        "label": "Find the skill",
+        "text": "Search for ticket. Match the description and template before copying the skill identifier.",
+        "detail": "",
+        "code": "kaos skills search \"ticket\"",
+        "time": 6.7
+      },
+      {
+        "label": "Fill the parameter",
+        "text": "Pass the scans file as a parameter. Read the rendered instruction and check that the placeholder was replaced.",
+        "detail": "Rendering creates an instruction. You still need to perform the work and verify its output.",
+        "code": "kaos skills apply 1 -p file=scans.json",
+        "time": 13.4
+      },
+      {
+        "label": "Record a real outcome",
+        "text": "After verifying the count, record success and quality. For a failed attempt, record failure and the observed score.",
+        "detail": "The clip records a sample success. Use --fail --quality 0 for an unsuccessful attempt. Reopen kaos skills ls to inspect the totals.",
+        "code": "kaos skills outcome 1 --success --quality 1",
+        "time": 21.2
+      }
+    ],
+    "check": "The rendered text refers to scans.json and the library reflects the recorded outcome. Missing parameters need a value for every template field.",
+    "duration": 29.7
+  },
+  {
+    "id": "review",
+    "title": "Review learning depth and recurring failures",
+    "ref": "neuroplasticity.md",
+    "commands": [
+      "dream",
+      "lessons"
+    ],
+    "prep": "Use a disposable database with recorded activity. This walkthrough previews changes. A small sample may have no recurring failure.",
+    "topic": "Memory and evaluation",
+    "steps": [
+      {
+        "label": "Inspect learning depth",
+        "text": "Review the current lesson allowance and supporting evidence. Wait for enough scored work before increasing it.",
+        "detail": "For a project conversation, review recommendations in Learning. Change depth deliberately using kaos lessons depth with the selected level.",
+        "code": "kaos lessons depth",
+        "time": 0.0
+      },
+      {
+        "label": "Preview a review cycle",
+        "text": "Run a dry review cycle. Look at the number of episodes, skills and memories included in the analysis.",
+        "detail": "Use kaos dream runs to locate the digest. A dry run can write a run record without applying proposed weight changes.",
+        "code": "kaos dream run --dry-run --no-print-digest",
+        "time": 7.6
+      },
+      {
+        "label": "Look for repeats",
+        "text": "Filter for failures that occurred at least twice. Investigate the earliest decisive error before changing a rule.",
+        "detail": "For an agent with a recorded failure, see kaos dream localize --help for the required identifier and options.",
+        "code": "kaos dream failures --min-count 2",
+        "time": 15.5
+      },
+      {
+        "label": "Review consolidation",
+        "text": "Read pending merge proposals and compare their source evidence. Leave unrelated entries separate.",
+        "detail": "Use kaos dream merges --help to inspect review actions. Apply a cycle with kaos dream run --apply only after reviewing the intended effects.",
+        "code": "kaos dream merges",
+        "time": 23.7
+      }
+    ],
+    "check": "You can distinguish an empty proposal list from a failed cycle by inspecting the run record and episode counts.",
+    "duration": 31.3
+  },
+  {
+    "id": "criteria",
+    "title": "Define success before a task",
+    "ref": "concepts.md",
+    "commands": [
+      "ideal-state"
+    ],
+    "prep": "Use the practice agent and its restored rule.txt. Replace the example artifact and criterion numbers with the values in your database.",
+    "topic": "Memory and evaluation",
+    "steps": [
+      {
+        "label": "Write one testable criterion",
+        "text": "Create a goal owned by the full agent ID. State what must be true about the saved ticket rule.",
+        "detail": "Repeat the criterion option to track additional independent requirements.",
+        "code": "kaos ideal-state create \"Admission\" --agent AGENT_ID -c \"Rule states each ticket counts once\"",
+        "time": 0.0
+      },
+      {
+        "label": "Read the pending item",
+        "text": "Inspect the artifact and locate the individual criterion identifier. The two identifiers can differ.",
+        "detail": "",
+        "code": "kaos ideal-state show 1",
+        "time": 7.1
+      },
+      {
+        "label": "Check the evidence",
+        "text": "Read the actual rule. Compare its wording to the criterion and preserve the result for review.",
+        "detail": "",
+        "code": "kaos read gate /rule.txt",
+        "time": 15.2
+      },
+      {
+        "label": "Record the decision",
+        "text": "Mark the criterion passed only if the evidence supports it. Include a short reason and inspect the artifact again.",
+        "detail": "",
+        "code": "kaos ideal-state mark 1 --passed --reason \"Verified in rule.txt\"\nkaos ideal-state show 1",
+        "time": 22.5
+      }
+    ],
+    "check": "The item moves from pending to passed. Use --failed or --skipped for an unmet or unevaluated criterion.",
+    "duration": 31.2
+  },
+  {
+    "id": "experiments",
+    "title": "Compare two recorded experiments",
+    "ref": "falsifiable-eval.md",
+    "commands": [
+      "experiment"
+    ],
+    "prep": "Use a fresh practice database. These sample runs have no measurements and deliberately use a VOID verdict.",
+    "topic": "Memory and evaluation",
+    "steps": [
+      {
+        "label": "Register a baseline",
+        "text": "Log the first experiment under a clear name. Save its identifier and mark missing evidence explicitly.",
+        "detail": "",
+        "code": "kaos experiment log --name gate-baseline --family benchmark --verdict VOID",
+        "time": 0.0
+      },
+      {
+        "label": "Register a repeat",
+        "text": "Log a second run under the same family. Keep the baseline unchanged so the comparison is traceable.",
+        "detail": "",
+        "code": "kaos experiment log --name gate-repeat --family benchmark --verdict VOID",
+        "time": 7.9
+      },
+      {
+        "label": "Find both rows",
+        "text": "List experiments and confirm the names and identifiers. Inspect individual records before comparing.",
+        "detail": "",
+        "code": "kaos experiment list",
+        "time": 15.8
+      },
+      {
+        "label": "Read the differences",
+        "text": "Compare the two identifiers. Separate differences in metadata from differences in measured results.",
+        "detail": "For a measured run, include the actual gate outcomes and arm aggregates when logging. Use kaos experiment log --help for accepted file options.",
+        "code": "kaos experiment compare 1 2",
+        "time": 23.8
+      }
+    ],
+    "check": "Both entries are visible and neither establishes a performance improvement. Use the probe tutorial for a measured example.",
+    "duration": 31.3
+  },
+  {
+    "id": "bench",
+    "title": "Validate candidates before sharing",
+    "ref": "cli-reference.md",
+    "commands": [
+      "bench"
+    ],
+    "prep": "Use an isolated practice database. The demonstration stays local and performs no provider calls or remote publication.",
+    "topic": "Memory and evaluation",
+    "steps": [
+      {
+        "label": "Check the destination",
+        "text": "Read the mode, workspace and publishing scope. Confirm local operation before practicing with example data.",
+        "detail": "",
+        "code": "kaos bench status",
+        "time": 0.0
+      },
+      {
+        "label": "Collect candidates",
+        "text": "Harvest eligible records from the database. Compare the number of records seen with the number collected.",
+        "detail": "",
+        "code": "kaos bench harvest",
+        "time": 8.5
+      },
+      {
+        "label": "Validate without a model",
+        "text": "Run the no-model option to process eligible mechanism evaluations. Skills that need a model stay pending.",
+        "detail": "Inspect kaos bench rejections to investigate excluded records. Model-backed validation requires configured providers.",
+        "code": "kaos bench validate --no-model",
+        "time": 16.1
+      },
+      {
+        "label": "Test retrieval",
+        "text": "Ask which validated records match a new ticket task. An empty list is valid when no eligible record matches.",
+        "detail": "Use kaos bench push only for a configured destination you are authorized to share with. Inspect candidate contents and team scope first.",
+        "code": "kaos bench pull \"Count ticket scans\"",
+        "time": 24.7
+      }
+    ],
+    "check": "The returned items are the records eligible for that task. Harvest counts alone do not establish a validation pass.",
+    "duration": 33.6
+  },
+  {
+    "id": "syntax",
+    "title": "Require a timeout in Python calls",
+    "ref": "project-checks.md",
+    "commands": [
+      "lessons"
+    ],
+    "prep": "Create client.py with the snippet below. This demonstration uses a scripted edit. Kaos learns the rule from the actual before and after files.",
+    "topic": "Deterministic learning",
+    "steps": [
+      {
+        "label": "Name the call",
+        "text": "Open the project with learning on. Ask Kaos to always pass timeout to requests dot get and to use five seconds.",
+        "detail": "Start with this code, then send “Fix client.py. Always pass timeout to requests.get. Use five seconds.”",
+        "code": "import requests\ndef feed(url):\n    return requests.get(url)",
+        "time": 0.0
+      },
+      {
+        "label": "Verify the edit",
+        "text": "Open Changes and confirm the call now includes an explicit timeout argument. Leave the call in place.",
+        "detail": "",
+        "time": 8.7
+      },
+      {
+        "label": "Inspect the detector",
+        "text": "Open Project checks in Learning. Confirm the active rule names the function and the required keyword.",
+        "detail": "The syntax check requires the keyword. To enforce a particular value or observed behavior, add a separate regression test.",
+        "time": 16.6
+      },
+      {
+        "label": "Check another edit",
+        "text": "Remove the keyword in a practice edit and run Check session changes. Restore the keyword and verify the check passes.",
+        "detail": "The check applies to changed Python files within its directory scope. If it is missing, verify the original call lacked the keyword.",
+        "time": 24.4
+      }
+    ],
+    "check": "The active check catches a missing timeout. A different explicit timeout value still satisfies this syntax rule.",
+    "duration": 32.9
+  },
+  {
+    "id": "gateway",
+    "title": "Test what a fallback actually sends",
+    "ref": "project-checks.md",
+    "commands": [
+      "lessons"
+    ],
+    "prep": "Use examples/gateway with Node.js. The test uses a mock cloud provider and synthetic prompts.",
+    "topic": "Deterministic learning",
+    "steps": [
+      {
+        "label": "Specify both cases",
+        "text": "Ask for cloud fallback only on public prompts. For a private timeout, require that the cloud provider receives no call.",
+        "detail": "Ask the agent to test both the returned value and the recorded calls. Otherwise a fallback could look correct while still sending data.",
+        "time": 0.0
+      },
+      {
+        "label": "Change retry behavior",
+        "text": "Ask for a second local attempt. Read the failed check if the new adapter also sends the private prompt to the cloud.",
+        "detail": "",
+        "time": 8.9
+      },
+      {
+        "label": "Inspect the repair",
+        "text": "Confirm the repair preserves two local attempts and allows only the public request to reach the mock provider.",
+        "detail": "",
+        "time": 17.2
+      },
+      {
+        "label": "Replay the four versions",
+        "text": "Run the saved examples locally. Compare the call counts before and after the repair for both kinds of prompts.",
+        "detail": "Run from the repository root. The replay uses saved code, so it needs no cloud credentials.",
+        "code": "node examples/gateway/replay.js",
+        "time": 25.4
+      }
+    ],
+    "check": "The repaired adapter makes zero cloud calls for the private timeout and one for the public case.",
+    "duration": 33.3
+  },
+  {
+    "id": "coverage",
+    "title": "Grow a regression suite over three changes",
+    "ref": "project-checks.md",
+    "commands": [
+      "lessons"
+    ],
+    "prep": "Open examples/changelog. The recorded release notes example uses saved edits. Run its tests from a checkout with Node.js.",
+    "topic": "Deterministic learning",
+    "steps": [
+      {
+        "label": "Protect the customer preview",
+        "text": "Ask the agent to exclude draft items. Review the test against a fixture containing a draft and a published item.",
+        "detail": "",
+        "time": 0.0
+      },
+      {
+        "label": "Add a second decision",
+        "text": "Include an internal dashboard in the input. Require that only public changes appear, and keep the original draft check active.",
+        "detail": "",
+        "time": 8.5
+      },
+      {
+        "label": "Try an old template",
+        "text": "Restore the earlier template in a scratch copy. Inspect both failures and verify that the repair passes both tests.",
+        "detail": "",
+        "time": 17.6
+      },
+      {
+        "label": "Add a duplicate title",
+        "text": "Ask for only the first copy of each title. Replay the three cases together to confirm that the earlier checks still hold.",
+        "detail": "",
+        "code": "node examples/changelog/replay.js",
+        "time": 26.3
+      }
+    ],
+    "check": "All three tests pass on the corrected implementation. The customer sees Offline maps and Faster search once each.",
+    "duration": 35.1
+  },
+  {
+    "id": "local",
+    "title": "Run a local model and parallel jobs",
+    "ref": "tutorial-local-agents.md",
+    "commands": [
+      "run",
+      "parallel",
+      "kill",
+      "setup",
+      "doctor"
+    ],
+    "prep": "Use a running OpenAI-compatible local endpoint and install the router dependencies. This recording uses a scripted loopback server to verify scheduling. Its port and replies are examples.",
+    "topic": "Agent runtime",
+    "steps": [
+      {
+        "label": "Configure your endpoint",
+        "text": "Run setup, choose a local preset and enter your server address and exact model identifier. Check the generated configuration.",
+        "detail": "Use the base URL ending in /v1. Replace practice below with a model your server actually offers. The second command sends a small real model request.",
+        "code": "kaos setup\nkaos doctor proposer --wall-timeout 30 --idle-timeout 10",
+        "time": 0.0
+      },
+      {
+        "label": "Try one bounded task",
+        "text": "Give the agent a name and a small call budget. Confirm that three scans yield two unique IDs.",
+        "detail": "The practice model name is local to this demonstration. Add --ask to review intake questions for a larger task.",
+        "code": "kaos run \"Count unique ticket IDs in A17 B42 A17\" --name count --model practice --budget \"3 calls\"",
+        "time": 9.6
+      },
+      {
+        "label": "Run independent jobs",
+        "text": "Pass two named tasks to parallel. Check both results. Each worker has its own files and history.",
+        "detail": "Parallel jobs share the configured inference server. Reduce concurrency if the model server runs out of memory.",
+        "code": "kaos parallel --task gate1 \"Count unique IDs in A17 B42 A17\" --task gate2 \"List unique IDs in A17 B42 A17\"",
+        "time": 17.2
+      },
+      {
+        "label": "Inspect or stop a run",
+        "text": "List agents and inspect each status. Use kill only for an active job you intend to stop.",
+        "detail": "Replace AGENT_ID with the exact ID of the unwanted run. Omit the last command when both jobs have finished.",
+        "code": "kaos ls\nkaos status AGENT_ID\nkaos kill AGENT_ID",
+        "time": 24.8
+      }
+    ],
+    "check": "Both named agents finish with two distinct ticket IDs. If the server rejects a request, verify the model identifier and endpoint before retrying.",
+    "duration": 32.0
+  },
+  {
+    "id": "consensus",
+    "title": "Compare competing patches with tests",
+    "ref": "harness.md",
+    "commands": [
+      "consensus"
+    ],
+    "prep": "Use a clean scratch Git repository with a failing test, two signed-in agents and a configured sandbox. The recording shows the CLI and scripted integration tests.",
+    "topic": "Agent runtime",
+    "steps": [
+      {
+        "label": "Set a common test",
+        "text": "Give both agents the same task and verification command. Use the preview option to keep the original workspace unchanged.",
+        "detail": "This example assumes calc.py subtracts instead of adding and the project tests catch it. Replace the verifier with your own suite.",
+        "code": "kaos consensus \"Fix addition in calc.py\" --agents claude,codex --verify \"python3 -m unittest discover\" --no-apply",
+        "time": 0.0
+      },
+      {
+        "label": "Check the race",
+        "text": "Inspect each test result. The passing patch takes priority. If several pass, the reviewer compares anonymous candidates.",
+        "detail": "This source test verifies that only the correct implementation lands in a disposable repository.",
+        "code": "python -m pytest -q tests/test_harness_consensus.py::test_race_applies_the_only_passing_candidate",
+        "time": 9.1
+      },
+      {
+        "label": "Try a revision round",
+        "text": "Use converge to let agents revise after seeing other attempts. Limit the rounds to control provider usage.",
+        "detail": "",
+        "code": "kaos consensus \"Fix addition in calc.py\" --agents claude,codex --mode converge --rounds 2 --verify \"python3 -m unittest discover\" --no-apply",
+        "time": 18.1
+      },
+      {
+        "label": "Review before applying",
+        "text": "Read the winning diff and the test evidence. Apply the reviewed change locally and run the original verifier again.",
+        "detail": "Preview leaves your project unchanged. Inspect the candidate diff in its session files. Running again without --no-apply starts a new competition and may choose a different result.",
+        "time": 26.5
+      }
+    ],
+    "check": "The preview reports the candidate and leaves the working tree unchanged. A later applied fix must pass your own tests.",
+    "duration": 35.0
+  },
+  {
+    "id": "delegation",
+    "title": "Choose swarm, teamwork or boost",
+    "ref": "harness.md",
+    "commands": [
+      "chat"
+    ],
+    "prep": "Set a trusted verification command in a disposable project. Choose one of the three modes for your task. The clip shows the local integration tests for each mode.",
+    "topic": "Agent runtime",
+    "steps": [
+      {
+        "label": "Define the stopping condition",
+        "text": "Set the project test command before choosing a mode. Decide whether the work splits by file or needs sequential review.",
+        "detail": "",
+        "code": "/verify python3 -m unittest discover",
+        "time": 0.0
+      },
+      {
+        "label": "Split independent files",
+        "text": "Use swarm when different agents can edit separate modules. Review any patch that did not apply cleanly.",
+        "detail": "A task that cannot be split can run as a single unit. Kaos can make one repair round if the combined check fails.",
+        "code": "/swarm 3 Implement ticket counting, capacity and formatting in separate files",
+        "time": 8.7
+      },
+      {
+        "label": "Review milestones in order",
+        "text": "Use teamwork when a later step depends on an earlier one. Each milestone gets a review and must pass before the next starts.",
+        "detail": "",
+        "code": "/teamwork Build the ticket parser first, then the report",
+        "time": 16.2
+      },
+      {
+        "label": "Challenge one solution",
+        "text": "Use boost for a focused implementation. Limit the number of rounds and inspect the issues the author chose to fix.",
+        "detail": "Workers and reviewers in these modes have no connectors or hooks. Verify the combined patch yourself before committing.",
+        "code": "/boost 2 Check repeated scans and empty input",
+        "time": 25.1
+      }
+    ],
+    "check": "Inspect the transcript and final test run. A blocked milestone should remain unresolved until its prerequisite passes.",
+    "duration": 33.7
+  },
+  {
+    "id": "mcp",
+    "title": "Expose Kaos tools to an MCP client",
+    "ref": "mcp-integration.md",
+    "commands": [
+      "serve",
+      "connect"
+    ],
+    "prep": "Use a trusted MCP client and an isolated project directory. Python users need the mcp extra. The tool responses in this recording came from a local stdio client.",
+    "topic": "Integrations",
+    "steps": [
+      {
+        "label": "Choose one integration",
+        "text": "For Claude Code, configure project scope in the intended folder. Inspect the generated files before accepting them.",
+        "detail": "For another client, skip this step and configure the server directly. Avoid adding the same server twice.",
+        "code": "kaos connect claude-code --scope project",
+        "time": 0.0
+      },
+      {
+        "label": "Configure the server",
+        "text": "Set the command to kaos and the arguments to serve with standard input and output. Let the client launch the process.",
+        "detail": "Use an absolute database path if the client starts in another directory. The following JSON is a minimal server entry.",
+        "code": "{\"command\":\"kaos\",\"args\":[\"serve\",\"--transport\",\"stdio\"]}",
+        "time": 8.7
+      },
+      {
+        "label": "Inspect available tools",
+        "text": "Reconnect and ask the client to list its tools. Find the tool that creates an empty agent before approving any action.",
+        "detail": "Use the client’s tool list. The displayed tools/list operation is part of the protocol. It is not a shell command.",
+        "code": "tools/list",
+        "time": 17.2
+      },
+      {
+        "label": "Try an empty agent",
+        "text": "Call the empty agent tool with the name gate. Copy its identifier and request agent status to confirm the connection.",
+        "detail": "Give agent_status the returned agent_id. Use a disposable database when exploring write tools.",
+        "code": "agent_spawn_only {\"name\": \"gate\"}",
+        "time": 26.0
+      }
+    ],
+    "check": "The new agent has initialized status and needs no model call. For missing tools check the executable path, database and installed extras.",
+    "duration": 35.1
+  },
+  {
+    "id": "editor",
+    "title": "Connect an editor and review hooks",
+    "ref": "harness.md",
+    "commands": [
+      "acp",
+      "plugins",
+      "chat"
+    ],
+    "prep": "Use an ACP-capable editor and a signed-in agent. The recording walks through configuration and the matching Kaos controls. Editor settings vary by client.",
+    "topic": "Integrations",
+    "steps": [
+      {
+        "label": "Register the command",
+        "text": "Configure your editor to launch Kaos over standard input and output. Choose the agent you already use.",
+        "detail": "This example uses the Zed settings format. Use the absolute path to kaos if the editor cannot find it.",
+        "code": "{\"agent_servers\":{\"Kaos\":{\"command\":\"kaos\",\"args\":[\"acp\",\"-a\",\"claude\"]}}}",
+        "time": 0.0
+      },
+      {
+        "label": "Check the session",
+        "text": "Open a project in the editor, start a Kaos session and request a plan. Review the advertised commands and permission prompts.",
+        "detail": "",
+        "code": "/plan Explain the tests for this project without changing files",
+        "time": 7.8
+      },
+      {
+        "label": "Inspect extensions",
+        "text": "List loaded plugins and their errors in the same environment. Confirm the expected providers and tools are available.",
+        "detail": "",
+        "code": "kaos plugins",
+        "time": 16.9
+      },
+      {
+        "label": "Test a local hook",
+        "text": "For the built-in agent, add a trusted post tool hook to your user configuration. Make a practice edit and read the lint output.",
+        "detail": "Merge the entry into your own  /.kaos/hooks.json after reviewing the command and installing Ruff. A pre_tool hook can block an action with exit code 2. Vendor agents use their own tool hooks.",
+        "code": "{\"post_tool\":[{\"match\":\"edit_file|write_file\",\"command\":\"ruff check --quiet .\"}]}",
+        "time": 25.8
+      }
+    ],
+    "check": "The editor returns a plan without editing files. In a separate built-in agent chat, lint feedback follows the matching edit. Remove the sample hook after practice.",
+    "duration": 34.8
+  },
+  {
+    "id": "journal",
+    "title": "Record external sessions and team decisions",
+    "ref": "shared-log.md",
+    "commands": [
+      "journal",
+      "log"
+    ],
+    "prep": "Use a practice database and a Kaos source checkout. The external session journal and the shared coordination log serve different purposes.",
+    "topic": "Integrations",
+    "steps": [
+      {
+        "label": "Record a start event",
+        "text": "Assign a stable session identifier to the external tool. Write a start event and keep the returned agent identifier.",
+        "detail": "",
+        "code": "kaos journal append --agent workshop --session demo --event session_start",
+        "time": 0.0
+      },
+      {
+        "label": "Close the same session",
+        "text": "Use the same agent family and session identifier for the end event. Verify that both events belong to the same agent.",
+        "detail": "Use kaos logs AGENT_ID with the actual returned ID. Avoid sending private prompts and credentials in payloads.",
+        "code": "kaos journal append --agent workshop --session demo --event session_end",
+        "time": 8.8
+      },
+      {
+        "label": "Run a coordination example",
+        "text": "Run the shared log sample. Follow one proposed action through the peer votes and the recorded decision.",
+        "detail": "The sample runs in a temporary database. It demonstrates how a program can use the SharedLog API for coordination.",
+        "code": "python examples/shared_log_coordination.py",
+        "time": 18.2
+      },
+      {
+        "label": "Check the correct log",
+        "text": "Inspect the statistics and tail of the current database. An empty log is expected if you only recorded external session events.",
+        "detail": "",
+        "code": "kaos log ls\nkaos log tail -n 5",
+        "time": 25.8
+      }
+    ],
+    "check": "Both journal records share the same agent ID. The separate temporary example prints its votes and decision without changing the practice log.",
+    "duration": 35.5
+  },
+  {
+    "id": "python",
+    "title": "Use Kaos from Python",
+    "ref": "runtime.md",
+    "commands": [
+      "spawn",
+      "write",
+      "read"
+    ],
+    "prep": "Install the package in your Python environment. Run the library example from a disposable source checkout. Execute the following snippets in one interpreter.",
+    "topic": "Integrations",
+    "steps": [
+      {
+        "label": "Try the library example",
+        "text": "Run the example to compare two agents with separate file spaces. Notice that the same path holds different data for each agent.",
+        "detail": "",
+        "code": "python examples/library_basics.py",
+        "time": 0.0
+      },
+      {
+        "label": "Open your own database",
+        "text": "Create a new database and store the identifier returned by spawn. The terminal view shows the equivalent operation.",
+        "detail": "",
+        "code": "from kaos import Kaos\ndb = Kaos(\"practice.db\")\ngate = db.spawn(\"gate\")",
+        "time": 9.4
+      },
+      {
+        "label": "Write bytes",
+        "text": "Write the ticket rule under the agent identifier. The first argument identifies the owner of the file.",
+        "detail": "",
+        "code": "db.write(gate, \"/rule.txt\", b\"count each ticket once\")",
+        "time": 18.4
+      },
+      {
+        "label": "Assert and close",
+        "text": "Read the file, check its bytes and close the database. Reopen the same path when you want to continue.",
+        "detail": "",
+        "code": "assert db.read(gate, \"/rule.txt\") == b\"count each ticket once\"\ndb.close()",
+        "time": 26.3
+      }
+    ],
+    "check": "The assertion succeeds. A missing file usually means the agent identifier, database or virtual path differs from the original write.",
+    "duration": 33.7
+  },
+  {
+    "id": "probes",
+    "title": "Test whether an evaluation can fail",
+    "ref": "falsifiable-eval.md",
+    "commands": [
+      "eval",
+      "experiment"
+    ],
+    "prep": "Use a source checkout. The bundled example uses synthetic classification outcomes. The later commands require your own importable Probe class.",
+    "topic": "Memory and evaluation",
+    "steps": [
+      {
+        "label": "Define the gates",
+        "text": "Choose the baseline, feature and failure thresholds before running the evaluation. Inspect the available probe operations.",
+        "detail": "",
+        "code": "kaos eval probe --help",
+        "time": 0.0
+      },
+      {
+        "label": "Run the example",
+        "text": "Run the sample. First check that substituting the baseline for the feature produces a rejection. Then read the actual verdict.",
+        "detail": "The sample locks the thresholds with a hash. A passing synthetic example demonstrates the procedure and says nothing about a production model.",
+        "code": "python examples/falsifiable_probe.py",
+        "time": 9.0
+      },
+      {
+        "label": "Inspect both gates",
+        "text": "Look at the confidence interval and the second comparison. For your own probe, run the self test before the binding evaluation.",
+        "detail": "Replace pkg.module:MyProbe with the import path of your own implementation. Keep the locked manifest and output directory.",
+        "code": "kaos eval probe falsify --probe pkg.module:MyProbe\nkaos eval probe run --probe pkg.module:MyProbe --out-dir out",
+        "time": 18.4
+      },
+      {
+        "label": "Verify the saved result",
+        "text": "Recompute the verdict from the saved result and the same gate code. Investigate any discrepancy before sharing numbers.",
+        "detail": "",
+        "code": "kaos eval probe verify --probe pkg.module:MyProbe --results out/results.json",
+        "time": 27.4
+      }
+    ],
+    "check": "The synthetic control is rejected and the sample feature is accepted. A probe that cannot reject its control cannot support a comparison.",
+    "duration": 36.3
+  },
+  {
+    "id": "search-harness",
+    "title": "Search for a better harness",
+    "ref": "meta-harness.md",
+    "commands": [
+      "mh"
+    ],
+    "prep": "Configure a proposer and evaluation model. Use a disposable workspace and set a provider spending limit. The video uses CLI help and offline tests, without starting a paid search.",
+    "topic": "Memory and evaluation",
+    "steps": [
+      {
+        "label": "Bound the search",
+        "text": "Choose a benchmark and start with one iteration and two candidates. Save the search agent ID from the background job.",
+        "detail": "Run the following command only when you are ready to spend provider credits.",
+        "code": "kaos mh search -b text_classify -n 1 -k 2 --background",
+        "time": 0.0
+      },
+      {
+        "label": "Watch progress",
+        "text": "Replace the placeholder with the search identifier and inspect progress. Resume interrupted work with the same benchmark.",
+        "detail": "Use kaos mh resume SEARCH_ID -b text_classify only if the earlier run stopped.",
+        "code": "kaos mh status SEARCH_ID",
+        "time": 8.7
+      },
+      {
+        "label": "Inspect the candidates",
+        "text": "Read the tradeoffs on the frontier. Choose a candidate identifier and inspect its source and trace before using it.",
+        "detail": "",
+        "code": "kaos mh frontier SEARCH_ID\nkaos mh inspect SEARCH_ID HARNESS_ID",
+        "time": 17.4
+      },
+      {
+        "label": "Validate the archive",
+        "text": "Run lint and inspect the bootstrap statistics. Check uncertainty before drawing a conclusion from a short run.",
+        "detail": "The displayed tests exercise the local search implementation. They do not establish that any particular candidate is better.",
+        "code": "kaos mh lint SEARCH_ID\nkaos mh stats SEARCH_ID",
+        "time": 25.8
+      }
+    ],
+    "check": "The archive contains candidates you can inspect. If the comparison has little evidence, report that uncertainty and keep the incumbent.",
+    "duration": 33.9
+  }
+]

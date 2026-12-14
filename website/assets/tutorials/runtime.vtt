@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:07.930
+Create the local database in this folder. Keep the database separate from project files you intend to publish.
+
+00:00:08.150 --> 00:00:17.130
+Create an empty agent named gate. Copy the full agent identifier from the response. This step makes no model calls.
+
+00:00:17.350 --> 00:00:23.930
+List agents in this folder. Locate the gate row and check its status before doing any work.
+
+00:00:24.150 --> 00:00:32.730
+Pass the identifier to status. Check the name and creation time. An empty agent starts with no model usage.

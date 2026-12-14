@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:09.130
+Choose the project folder and open Team. Create or join a private team, link the project and invite the other developer.
+
+00:00:09.350 --> 00:00:18.230
+Ask the agent to make Undo remove only Mia’s last card. Turn on automatic learning and automatic sharing for new checks.
+
+00:00:18.450 --> 00:00:27.530
+Commit the generated test with the fix. If using a repository team, include the new team memory files in the same review.
+
+00:00:27.750 --> 00:00:36.330
+Start a fresh conversation and check Team and Learning. Try a refactor that would undo the last card regardless of its owner.

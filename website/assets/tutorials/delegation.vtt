@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.630
+Set the project test command before choosing a mode. Decide whether the work splits by file or needs sequential review.
+
+00:00:08.850 --> 00:00:16.130
+Use swarm when different agents can edit separate modules. Review any patch that did not apply cleanly.
+
+00:00:16.350 --> 00:00:25.030
+Use teamwork when a later step depends on an earlier one. Each milestone gets a review and must pass before the next starts.
+
+00:00:25.250 --> 00:00:33.630
+Use boost for a focused implementation. Limit the number of rounds and inspect the issues the author chose to fix.

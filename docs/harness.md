@@ -2,6 +2,8 @@
 
 # The KAOS harness
 
+[Illustrated tutorial](tutorials/models.md) · [Watch with captions](https://www.kaosharness.com/learn/models) · [All tutorials](tutorials/README.md)
+
 A coding harness on top of the KAOS kernel. Bring the agent and the
 subscription you already have; KAOS adds a sandboxed workspace, a full audit
 trail, learning you can see and veto, and an optional multi-agent consensus

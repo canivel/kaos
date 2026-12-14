@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:07.830
+Log the first experiment under a clear name. Save its identifier and mark missing evidence explicitly.
+
+00:00:08.050 --> 00:00:15.730
+Log a second run under the same family. Keep the baseline unchanged so the comparison is traceable.
+
+00:00:15.950 --> 00:00:23.730
+List experiments and confirm the names and identifiers. Inspect individual records before comparing.
+
+00:00:23.950 --> 00:00:31.230
+Compare the two identifiers. Separate differences in metadata from differences in measured results.

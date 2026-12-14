@@ -1,5 +1,7 @@
 # KAOS and MCP
 
+[Illustrated tutorial](tutorials/mcp.md) · [Watch with captions](https://www.kaosharness.com/learn/mcp) · [All tutorials](tutorials/README.md)
+
 KAOS meets the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) in two directions:
 
 1. **KAOS as an MCP server.** `kaos serve` lets Claude Code, Cursor or any MCP client spawn agents, read their files, make checkpoints, query the database and read what the coding harness learned.

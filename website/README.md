@@ -57,3 +57,15 @@ Run `node --test website/tests/*.test.cjs` from the repository root. Verify the 
 The download page checks the architecture hint when available. For Mac browsers without a usable hint, it looks for a recognized graphics renderer. A Mac can report an Intel user agent while running on Apple silicon. Never infer the chip from that string alone. The recommendation runs in the browser. No hardware details leave the page or get stored. Both links remain available and the visitor starts the download.
 
 When hints are missing, JavaScript is off, or the visitor is using an iPad or another platform, show both options without a recommendation. Test these cases with `node --test website/tests/mac-download.test.cjs`. Both links target the version-independent aliases published by the desktop release workflow.
+
+## Tutorials
+
+The written source and playback timestamps are in `docs/tutorials/library.json`. Each lesson has a matching MP4, WebP screenshot and WebVTT captions in `website/assets/tutorials/`. Use the same narration text in the steps and caption track. Update all three assets when the recording changes. The gallery loads only images, and lesson videos wait for playback.
+
+From the repository root, regenerate the static pages and check the guide links.
+
+```sh
+python scripts/build_tutorials.py
+python scripts/build_tutorials.py --check
+node --test website/tests/*.test.cjs
+```

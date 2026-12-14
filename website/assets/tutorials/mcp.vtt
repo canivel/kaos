@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.630
+For Claude Code, configure project scope in the intended folder. Inspect the generated files before accepting them.
+
+00:00:08.850 --> 00:00:17.130
+Set the command to kaos and the arguments to serve with standard input and output. Let the client launch the process.
+
+00:00:17.350 --> 00:00:25.930
+Reconnect and ask the client to list its tools. Find the tool that creates an empty agent before approving any action.
+
+00:00:26.150 --> 00:00:35.030
+Call the empty agent tool with the name gate. Copy its identifier and request agent status to confirm the connection.
