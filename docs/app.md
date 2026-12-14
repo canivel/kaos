@@ -21,7 +21,7 @@ Open a project, choose an agent and describe the change you want. The Changes pa
 
 Download from the [official site](https://www.kaosharness.com/download) or [GitHub releases](https://github.com/canivel/kaos/releases/latest).
 
-**Mac installation.** Both current disk images and their apps are signed with Developer ID and notarized by Apple. In Apple menu → About This Mac, choose the Apple silicon download for an M-series chip. Use the Intel download only if the processor is Intel. The Intel version can trigger a [Rosetta compatibility warning](https://support.apple.com/en-us/102527) on Apple silicon.
+**Mac installation.** The [download page](https://www.kaosharness.com/download) recommends a build when the browser provides enough information about your Mac. Both choices remain available. Detection runs locally and never starts a download. Both current disk images and their apps are signed with Developer ID and notarized by Apple. In Apple menu → About This Mac, choose the Apple silicon download for an M-series chip. Use the Intel download only if the processor is Intel. The Intel version can trigger a [Rosetta compatibility warning](https://support.apple.com/en-us/102527) on Apple silicon.
 
 If macOS could not verify an earlier copy of 3.7.0, quit Kaos, download the new disk image and drag Kaos into Applications. Choose Replace, eject the disk image and open Kaos from Applications. This requires a new installer even if the version number matches. The automatic update cannot replace the outer app signature. If the warning persists, check the downloaded file against `SHA256SUMS` on the release and follow [Apple’s guidance](https://support.apple.com/en-us/102445). Keep Gatekeeper enabled.
 

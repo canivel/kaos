@@ -70,6 +70,125 @@ def test_ci_never_attaches_staging_disk_images():
 
     workflow = yaml.safe_load((ROOT / ".github/workflows/package.yml").read_text())
     steps = workflow["jobs"]["build"]["steps"]
-    upload = next(step for step in steps if "gh release upload" in step.get("run", ""))
-    assert "runner.os != 'macOS'" in upload["if"]
-    assert "*.dmg" not in upload["run"]
+    assert workflow["permissions"] == {"contents": "read"}
+    assert all("gh release" not in s.get("run", "") for s in steps)
+    trusted = yaml.safe_load((ROOT / ".github/workflows/mac-release.yml").read_text())
+    jobs = trusted["jobs"]
+    assert jobs["sign"]["environment"] == "mac-signing"
+    assert jobs["sign"]["needs"] == "validate"
+    assert set(jobs["attach"]["needs"]) == {"validate", "sign"}
+    assert jobs["attach"]["permissions"]["contents"] == "write"
+    assert trusted["permissions"]["contents"] == "read"
+    assert all("secrets." not in str(jobs[job]) for job in ["validate", "attach"])
+    assert {item["arch"] for item in jobs["sign"]["strategy"]["matrix"]["include"]} == {
+        "arm64",
+        "x86_64",
+    }
+    for job in jobs.values():
+        for step in job["steps"]:
+            if "uses" in step:
+                assert len(step["uses"].split("@")[1]) == 40
+
+
+assets_spec = spec_from_file_location("release_assets", ROOT / "packaging/release_assets.py")
+assets = module_from_spec(assets_spec)
+assets_spec.loader.exec_module(assets)
+SHA = "a" * 40
+MAIN = {"protected": True, "commit": {"sha": SHA}}
+RUN = dict(
+    head_repository={"full_name": "canivel/kaos"},
+    path=".github/workflows/package.yml",
+    head_branch="desktop-v3.8.0",
+    head_sha=SHA,
+    event="push",
+    conclusion="success",
+)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"head_repository": {"full_name": "external/kaos"}},
+        {"head_branch": "main"},
+        {"head_branch": "desktop-v3.8.1"},
+        {"head_branch": "feature"},
+        {"path": ".github/workflows/ci.yml"},
+        {"head_sha": "0" * 40},
+        {"event": "pull_request"},
+        {"conclusion": "cancelled"},
+    ],
+)
+def test_signing_rejects_untrusted_builds(change):
+    with pytest.raises(ValueError):
+        assets.authorize({**RUN, **change}, MAIN, "3.8.0", SHA)
+
+
+def test_signing_requires_protected_branch_and_versioned_tag():
+    for prefix in ("v", "desktop-v"):
+        name = prefix + "3.8.0"
+        assert assets.authorize(dict(RUN, head_branch=name), MAIN, "3.8.0", SHA) == name
+    assert (
+        assets.authorize(
+            dict(RUN, head_branch="main", event="workflow_dispatch"), MAIN, "3.8.0", None
+        )
+        == ""
+    )
+    with pytest.raises(ValueError):
+        assets.authorize(RUN, dict(MAIN, protected=False), "3.8.0", SHA)
+    with pytest.raises(ValueError):
+        assets.authorize(RUN, MAIN, "3.8.0", "b" * 40)
+
+
+def test_failed_ci_blocks_signing(monkeypatch):
+    monkeypatch.setattr(
+        assets,
+        "api",
+        lambda path: {
+            "workflow_runs": [
+                {
+                    "head_branch": "main",
+                    "head_sha": SHA,
+                    "status": "completed",
+                    "conclusion": "failure",
+                }
+            ]
+        },
+    )
+    with pytest.raises(ValueError, match="CI failed"):
+        assets.wait_for_ci(SHA)
+
+
+def test_release_only_uses_signed_macs_and_keeps_existing_updater(tmp_path, monkeypatch):
+    inputs, ready = tmp_path / "inputs", tmp_path / "ready"
+    for folder, name in [
+        ("signed-arm64", "KAOS-3.8.0-macos-arm64.dmg"),
+        ("signed-x86_64", "KAOS-3.8.0-macos-x86_64.dmg"),
+        ("kaos-windows-latest", "KAOS-Setup-3.8.0.exe"),
+        ("kaos-ubuntu-22.04", "kaos-3.8.0-linux-x86_64"),
+        ("kaos-macos-latest", "KAOS-3.8.0-macos-arm64.dmg"),
+    ]:
+        (inputs / folder).mkdir(parents=True)
+        (inputs / folder / name).write_text(folder)
+    assets.prepare(inputs, ready, "3.8.0")
+    assert (ready / "KAOS-macos-arm64.dmg").read_text() == "signed-arm64"
+    assert (ready / "KAOS-macos-x86_64.dmg").read_text() == "signed-x86_64"
+    remote = {"Kaos-test.kupdate": "sha256:" + "c" * 64}
+
+    def gh(*args):
+        if args[:2] == ("release", "view"):
+            return json.dumps(
+                dict(isDraft=True, assets=[dict(name=k, digest=v) for k, v in remote.items()])
+            )
+        assert args[:2] == ("release", "upload")
+        for name in args[3 : args.index("--repo")]:
+            file = Path(name)
+            remote[file.name] = "sha256:" + assets.digest(file)
+
+    monkeypatch.setattr(assets, "gh", gh)
+    monkeypatch.setattr(assets, "api", lambda path: {"sha": SHA})
+    assets.attach(ready, "desktop-v3.8.0", "3.8.0", SHA)
+    assert len(remote) == 10
+    assert "Kaos-test.kupdate" in (ready / "SHA256SUMS").read_text()
+    (inputs / "signed-arm64" / "KAOS-3.8.0-macos-arm64.dmg").unlink()
+    with pytest.raises(ValueError, match="Missing installer"):
+        assets.prepare(inputs, tmp_path / "missing", "3.8.0")

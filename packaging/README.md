@@ -33,9 +33,7 @@ uv run --extra desktop --extra mcp --with pyinstaller python packaging/build.py 
 uv run --extra ui --extra mcp --with pyinstaller python packaging/build.py        # Linux
 ```
 
-Each system builds only its own installer. `.github/workflows/package.yml`
-builds all of them on a version tag, or by hand from the Actions tab, and
-attaches Windows and Linux packages to the GitHub Release when a tag is supplied. Mac images stay in Actions as staging artifacts.
+GitHub Actions builds the four installers. The build workflow has read-only access. The [Mac release workflow](../.github/workflows/mac-release.yml) controls signing and publication. Each release starts from a tested commit on protected `main`.
 
 - Windows needs Inno Setup (`iscc`) on PATH; without it the folder `dist/KAOS/`
   is built and no installer is made.
@@ -45,7 +43,20 @@ attaches Windows and Linux packages to the GitHub Release when a tag is supplied
 
 ### Mac distribution
 
-GitHub Actions produces ad hoc Mac artifacts for testing. Never attach those disk images directly to a release. The release Mac needs Xcode, a valid Developer ID Application identity and an Apple notarytool Keychain profile. Set `KAOS_SIGN_IDENTITY` and `KAOS_NOTARY_PROFILE` there. The local build uses both variables together. Do not put the private key or credentials in the repository.
+**Rehearse without publishing.** Run `gh workflow run package.yml --ref main` and follow the **package** and **Sign Mac installers** workflows. A manual build on main signs both architectures and saves the verified images as Actions artifacts. It never changes the public downloads. Other branches receive unsigned staging artifacts for testing only.
+
+**Prepare a desktop release.** Push `desktop-vX.Y.Z` at the current main commit. The version must match `pyproject.toml`. Wait for both workflows. The signing workflow requires a successful main CI run and a successful package run from this repository. It verifies the tag again before attaching anything. Keep main at that commit until attachment completes.
+
+- The signing jobs run on fresh GitHub-hosted Macs, one per architecture. They import the Developer ID identity into a temporary keychain, sign the nested components and app, submit to Apple, staple the ticket, sign and notarize the DMG, then verify a fresh copy. Both must pass before any installer attaches.
+- The attachment job gets release write permission and no Apple credentials. It creates or fills a draft, copies the installers to their stable download aliases and verifies the SHA-256 digests. The desktop draft stays private for the separate updater and final release review. Do not attach the raw Mac artifacts from **package**.
+- The older `vX.Y.Z` tag flow publishes its GitHub release after installer verification. A release published through GitHub also triggers packaging. The workflow leaves completed downloads in place. Never use a branch that looks like a release tag.
+- To retry, rerun failed jobs on the original workflow. Review any conflicting assets in a partially uploaded draft before retrying. A failed Apple submission, incorrect architecture or missing signing secret blocks the release. Never work around it by uploading an unsigned image.
+
+**Credential rotation.** Keep the `mac-signing` environment limited to the `main` branch with no tag rules. Store the Developer ID Application identity as a password-protected PKCS#12 archive in `KAOS_P12_BASE64` and the password in `KAOS_P12_PASSWORD`. Use a dedicated App Store Connect team API key with the Developer role. Set `KAOS_NOTARY_KEY_BASE64`, `KAOS_NOTARY_KEY_ID` and `KAOS_NOTARY_ISSUER`. Use the base64-encoded archive and API key file contents, with no line breaks. Replace expiring identities before the next release and rehearse on main. The account Admin key and desktop updater seed stay off GitHub.
+
+### Local verification and recovery
+
+Use Xcode and a valid Developer ID Application identity and notarytool profile. Set `KAOS_SIGN_IDENTITY` and `KAOS_NOTARY_PROFILE` together to sign a local build.
 
 For prebuilt artifacts, verify the workflow commit and download only the two matching Mac artifacts. Run the following on the signing Mac from a trusted checkout. Use a new output directory for each release.
 
@@ -73,9 +84,9 @@ Before building, run `python packaging/prepare_voice.py` with Git, CMake and a C
 
 The standard platform builds produce full installers. The release owner adds a separate signed application package before publishing the draft. The private Ed25519 seed stays on the signing machine outside the repository. Keep an encrypted offline backup. Never put the private key in a build, artifact or project environment.
 
-1. Freeze the tested commit. Build the four installers using the package workflow. Confirm each smoke test passed and verify the commit used by the workflow.
+1. Confirm the desktop draft contains the four verified installers and their aliases. Check the tag, commit and signing workflow. Use the exact tagged checkout for the updater.
 2. On the signing machine, verify the checkout and run `uv run --frozen --extra ui python packaging/update_package.py` at the repository root. The tool reads the owner-only seed from the local release directory and refuses a dirty checkout or mismatched key. The public key is pinned in [the bootstrap](../kaos/_updates.py).
-3. Attach the generated `dist/Kaos-<version>-<runtime>.kupdate` to the same draft as the installers. Use the exact filename. Include it in SHA256SUMS and compare the uploaded digests with the originals. Publish the stable `desktop-v<version>` tag as the latest GitHub release.
+3. Attach the generated `dist/Kaos-<version>-<runtime>.kupdate` to the same draft as the installers. Use the exact filename. Recompute SHA256SUMS to include the updater, replace the draft manifest and compare the uploaded digests with the originals. Publish the stable `desktop-v<version>` tag as the latest GitHub release.
 4. Check the public download, signature and version. Use a disposable home with the previous installer to test the upgrade. Confirm that a modified payload is rejected and an interrupted first launch keeps the previous version.
 
 Each package contains the application Python modules and UI files, with the signature covering the entire archive. It is independent of the previous app version. The bootstrap, interpreter and native libraries come from the full installer. The runtime ID covers the dependency lock, launcher, signing key, package initializer, voice build recipe and PyInstaller specification. For an incompatible change outside those files, change the runtime ID recipe or bootstrap and ship new installers. Keep schema changes backward compatible across application updates. Require an installer and an explicit migration plan if rollback would otherwise break.

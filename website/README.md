@@ -51,3 +51,9 @@ Run `node --test website/tests/player.test.cjs` from the repository root. Test t
 `/developers` generates a three-worker plan in the browser. Its default tasks, commands and dependencies must match [the festival example](../examples/festival/plan.json). `/docs` is a searchable local guide. Both pages use `guides.js`, `guides.css` and the shared navigation and copy buttons. Vercel serves both HTML files through clean URLs. Preserve the anchors when linking from GitHub.
 
 Run `node --test website/tests/*.test.cjs` from the repository root. Verify the plan with two distinct names, one model with selection off and duplicate names with selection on. Check the mobile menu, keyboard guide search, deep links and copy buttons before deploying.
+
+## Mac installer selection
+
+The download page checks the architecture hint when available. For Mac browsers without a usable hint, it looks for a recognized graphics renderer. A Mac can report an Intel user agent while running on Apple silicon. Never infer the chip from that string alone. The recommendation runs in the browser. No hardware details leave the page or get stored. Both links remain available and the visitor starts the download.
+
+When hints are missing, JavaScript is off, or the visitor is using an iPad or another platform, show both options without a recommendation. Test these cases with `node --test website/tests/mac-download.test.cjs`. Both links target the version-independent aliases published by the desktop release workflow.

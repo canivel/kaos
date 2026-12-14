@@ -4,6 +4,9 @@ All notable changes to KAOS are documented here.
 
 ## [Unreleased]
 
+- Added GitHub Actions signing and Apple notarization for both Mac installers. Release uploads wait for verification of both architectures.
+- Recommend a Mac installer on the download page when the browser exposes enough information. Both downloads remain available.
+
 ## [3.7.0] - 2026-12-14
 
 - Reissued the two Mac disk images with Developer ID signatures and Apple notarization. If macOS blocked the earlier download, replace Kaos in Applications using the new installer. The Mac checksums changed. Application code and the separate update package are unchanged.
