@@ -1433,11 +1433,11 @@ def create_app(desk: Desk):
 
     @asynccontextmanager
     async def lifespan(app):
-        desk.updates.timer = asyncio.create_task(desk.updates.schedule())
+        timer = asyncio.create_task(desk.updates.schedule())
         try:
             yield
         finally:
-            await desk.updates.close()
+            await desk.updates.close(timer)
             await desk.shutdown()
 
     async def root(request: Request):

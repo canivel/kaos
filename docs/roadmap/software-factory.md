@@ -144,3 +144,42 @@ Compare the current single agent, current swarm, factory without learned checks 
 The primary score is the percentage of assignments passing **every** required scenario and baseline test with no unauthorized changes. Also report blinded maintainer acceptance, dependency pass rate, elapsed time and total cost per accepted feature including failures, reviewer minutes, repeated bugs caught, false alarms and escaped defects after merge. Use paired intervals clustered by repository. Keep first runs separate from retests.
 
 Before an unattended pilot, require zero duplicate publications, authorization violations or lost user edits in the failure-injection suite. Require fewer repeated defects than the no-memory control without reducing complete feature delivery. Publish failures and uncertainty alongside any improvement. If the results are inconclusive, keep approval mandatory and expand the independent sample.
+
+## Investigations after the local factory
+
+These are design questions and proposed milestones. No remote service, mobile application, pricing or language migration is part of Desktop 3.5.0.
+
+### 1. Measure Python overhead before considering Rust
+
+The [49-task development retest](../../benchmarks/matched/paired-results/README.md#how-we-measured-speed-and-cost) spent 6.51 of 8.28 seconds per completed fix in local inference. Even eliminating every other delay on this workload would save about 21% of elapsed time. The remaining time includes tools, process startup and test execution. We have no measurement showing Python accounts for that entire interval.
+
+Profile cold launch, time to first event, memory retrieval on large projects, workspace snapshots, 100,000 file diffs, check replay and 1, 4 and 16 simultaneous workers. Separate CPU profiles from model, SQLite, disk, subprocess and network wait. Record median and p95 latency, peak memory, packaging size and build time on all supported platforms. Compare a no-model replay with the same real model calls.
+
+Start with a Python optimization and a [PyO3](https://pyo3.rs/main/) prototype for the highest-cost CPU operation. Use identical fixtures and test the current fallback. Adopt a native component only if it improves an end-to-end target materially, preserves every check result and remains supportable on all four desktop builds. Consider a larger rewrite only if repeated measurements identify a broader bottleneck that selective changes cannot fix. Include the cost of native upgrades and mobile integration in that decision.
+
+### 2. Control a personal session remotely
+
+[Claude Code Remote Control](https://code.claude.com/docs/en/remote-control) keeps execution on a running computer and lets a paired client interact with it. Start Kaos with that model. A workspace remains on the host. When the host sleeps, display offline status and the time of the last event.
+
+- Keep the Desk HTTP server on loopback. A separate opt-in host opens an outbound connection. Pair a new device with a short-lived, single-use code and explicit confirmation on the host. Bind access to a device, project and session. Never relay the existing Desk token.
+- Start with view-only event replay, then enable messages, pause and cancellation. Add approvals only after the host can bind each one to a single action, diff hash, destination and expiry. Reject stale, duplicate or revoked requests. Keep local emergency disconnect available.
+- Prototype an encrypted relay with established protocols and independent review. Store device keys in OS credential storage. Design for device loss, key rotation and a compromised relay. Keep code, prompts and credentials out of notification payloads.
+- Test reconnection across sleep, network changes, offline queues and simultaneous desktop edits. Require exactly one execution of an approved action and no action after revocation.
+
+### 3. Connect a team and synchronize verified checks
+
+Give each team a workspace, project membership and registered runners. Team members join a run with their own identities. Separate observing, submitting work, operating a worker, approving a change and administering the workspace. Assign one controller at a time with explicit handoff. Never turn a shared invitation into general access to another person’s laptop.
+
+Run unattended jobs on dedicated team runners. Send only authorized, redacted events to observers. Use a durable queue and resume by event sequence. Test cross-workspace isolation, removed members, concurrent approvals, lost devices and runner replacement.
+
+Extend [Git-based sharing](../project-checks.md#sharing-a-regression-test-with-a-teammate) with optional managed synchronization. Replicate versioned check definitions, scope, content hashes, provenance, review decisions, retirement records and aggregated evidence. Keep private conversation text and repository data local by default. A new runner must independently verify imported executable checks under its own policy before enabling them. Review conflicting changes. An offline device must not revive a retired check on reconnect. Provide export, deletion and a documented exit path.
+
+### 4. Build iOS and Android companions
+
+Use one versioned session protocol for the browser, iOS and Android. Prototype pairing and read-only review on both phone platforms first. Compare a shared UI implementation with SwiftUI and Jetpack Compose for accessibility, secure device storage, background delivery and diff rendering. Choose after measuring the prototypes.
+
+The first release should show active runs, a conversation with voice input, worker status, test failures, before-and-after evidence, a readable patch and explicit pause or review actions. A deep link opens a specific run after authentication. Push notifications carry an opaque event ID. The host revalidates every decision. Disable approvals from stale offline views. Use TestFlight and an internal Android track to validate physical-device behavior, lost connectivity, accessibility and revocation before a public beta.
+
+### 5. Decide what should be a paid service
+
+Keep local use and existing Git-based check sharing usable without a cloud account. Investigate whether teams will pay for a managed coordinator, always-on runners, synchronized check history, organization policy and independent validation infrastructure. Compare [Devin](https://devin.ai/pricing), [Factory](https://factory.ai/pricing) and [OpenHands](https://openhands.dev/pricing) against equivalent usage, compute, model access and support. Measure coordination time saved, repeat failures prevented, cost per accepted feature and willingness to renew before choosing pricing. Never charge per learned check.

@@ -181,3 +181,13 @@ def test_update_endpoint_is_local_and_preferences_persist(signer):
             assert not Desk(db).prefs()["auto_update"]
     finally:
         db.close()
+
+
+def test_nested_app_lifespans_own_their_update_timers(signer):
+    from starlette.testclient import TestClient
+    from kaos.ui.desk import Desk, create_app
+    desk = Desk(None, token="test")
+    with TestClient(create_app(desk), headers={"X-Kaos-Token": "test"}) as first:
+        with TestClient(create_app(desk)) as second:
+            assert second.get("/api/desk/updates").status_code == 403
+        assert first.get("/api/desk/updates").status_code == 200

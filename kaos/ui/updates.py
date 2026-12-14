@@ -45,7 +45,6 @@ class Updates:
         self.state = {"phase": "idle", "current": __version__, "packaged": bool(boot.RUNTIME),
                       "latest": None, "size": 0}
         self.job = None
-        self.timer = None
         self.generation = 0
 
     def status(self):
@@ -65,8 +64,13 @@ class Updates:
         self.state.update(phase="checking")
         self.job = asyncio.create_task(self.check(action, self.generation))
 
-    async def close(self):
-        tasks = [task for task in (self.timer, self.job) if task]
+    async def close(self, timer):
+        # Multiple ASGI lifespans may share Desk while owning different loops.
+        # Only the lifespan that created a task can cancel and await it.
+        tasks = [timer]
+        if self.job is not None and self.job.get_loop() is asyncio.get_running_loop():
+            tasks.append(self.job)
+            self.job = None
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
