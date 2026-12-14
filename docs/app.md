@@ -120,6 +120,19 @@ or **Reject** for each proposed entry. Kaos also reviews idle conversations
 after three minutes, when you start another in the same project, and when you
 close the app.
 
+## Software updates
+
+Install [Kaos Desktop 3.5.0 or later](https://github.com/canivel/kaos/releases/latest) once to get the updater. Earlier versions need the full installer.
+
+Open **Settings → Software updates**. In Simple mode, select **Updates** on the home screen. The switch takes effect immediately. Close the panel when you’re done.
+
+- **Update automatically** is on by default in packaged desktop builds. Kaos checks GitHub for a stable desktop release shortly after startup and every six hours while open. A compatible update contains the Kaos application code and interface. It reuses the installed Python runtime, dependencies and native tools.
+- **Update ready** means Kaos verified and staged the download. Finish your work, quit Kaos and reopen it. In browser mode stop the local app process and start it again. Refreshing a tab does not restart the process.
+- Turn the switch off to keep the **Update available** badge without automatic downloads. This also discards an update waiting for the next launch. **Check now** refreshes availability. Use **Download update** to stage a compatible version yourself.
+- **Get the installer** appears when the release requires different bundled components or has no compatible application package. Choose the full installer for your platform. Source and pip installations can check manually and stay under your package manager’s control.
+
+Kaos verifies a signed application package before staging it and again when it starts. If the new interface cannot start, close and reopen Kaos to return to the last working application. This fallback does not restore project files or databases. The installed native launcher may show its original version in the operating system. Check the version inside Kaos.
+
 ## Which build am I running?
 
 The foot of the sidebar shows the version, the commit it was built from and

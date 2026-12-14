@@ -17,6 +17,11 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 [Compare each task and recompute the scores](../benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](project-checks.md#small-bug-fixes)
 
+### Desktop and roadmap
+
+- [Manage desktop updates](app.md#software-updates). Kaos downloads compatible app updates in the background and applies them on the next launch.
+- [Software factory proposal](roadmap/software-factory.md). Follow a resumable upload feature from requirements through parallel work, independent tests, team learning and a draft pull request.
+
 ## Can a new session recover the fix?
 
 We gave each agent the same 12 bugs to fix. Then we brought each bug back twice. In a new session we asked for a refactor without mentioning the bug. **The score is the percentage of 24 refactors that fixed the bug again.**
