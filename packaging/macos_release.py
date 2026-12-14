@@ -80,6 +80,7 @@ def verify_image(image, arch, version):
 
 
 def notarize(source, target, profile):
+    keychain = os.environ.get("KAOS_NOTARY_KEYCHAIN")
     reply = json.loads(
         run(
             "xcrun",
@@ -88,6 +89,7 @@ def notarize(source, target, profile):
             source,
             "--keychain-profile",
             profile,
+            *(["--keychain", keychain] if keychain else []),
             "--wait",
             "--output-format",
             "json",

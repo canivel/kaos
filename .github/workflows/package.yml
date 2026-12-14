@@ -4,20 +4,18 @@ name: package
 # .exe for Windows and one executable file for Linux. PyInstaller cannot build
 # for another operating system, so each runs on its own.
 #
-# Mac artifacts are staging inputs only. Sign and notarize on the release Mac
-# as documented in packaging/README.md before publishing the disk images.
+# This job has no signing credentials and never writes releases. The default
+# branch workflow verifies this run and signs both Mac installers separately.
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["desktop-v*", "v*"]
+  release:
+    types: [published]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Build this tag and attach Windows and Linux files to its release (empty: build this branch, attach nothing)"
-        required: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -33,7 +31,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v4
         with:
           # Without a version uv took the newest Python there is (3.15 on
@@ -74,23 +73,3 @@ jobs:
             dist/KAOS-Setup-*.exe
             dist/kaos-*-linux-*
           if-no-files-found: error
-      - name: Attach to the release
-        if: runner.os != 'macOS' && (startsWith(github.ref, 'refs/tags/v') || inputs.tag != '')
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # A second copy of each file without the version in its name, so
-          # releases/latest/download/<name> is a link that never changes.
-          for f in dist/KAOS-Setup-*.exe dist/kaos-*-linux-*; do
-            [ -f "$f" ] || continue
-            plain=$(echo "$f" | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+[^-.]*//')
-            [ "$plain" = "$f" ] || cp "$f" "$plain"
-          done
-          # Each system builds only its own files, so most of these patterns
-          # match nothing: that must not fail the step (it did, 2026-12-11).
-          files=$(ls dist/KAOS-Setup*.exe dist/kaos-*linux-* 2>/dev/null || true)
-          [ -n "$files" ] || { echo "nothing was built"; exit 1; }
-          tag="${{ inputs.tag || github.ref_name }}"
-          gh release upload "$tag" $files --clobber || \
-            (gh release create "$tag" --generate-notes && gh release upload "$tag" $files --clobber)

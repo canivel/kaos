@@ -44,11 +44,16 @@
       <p class="lead">Choose your computer below. Python is included. To start a session, you’ll need Git and a signed-in agent, an API key or a local model.</p>
       <p>Upgrading from 3.4.3 or earlier? Install this version once. Kaos will download compatible updates automatically. You can turn this off in <a href="https://github.com/canivel/kaos/blob/desktop-v3.7.0/docs/app.md#software-updates">Settings → Software updates</a>.</p>
       <div class="grid3 packages">
-        <article class="card">
+        <article class="card" data-mac-installer>
           <h2>macOS</h2>
-          <p>Both Mac builds have a Developer ID signature and Apple notarization. In <strong>About This Mac</strong>, choose Apple silicon for an M-series chip. Choose Intel only for an Intel processor.</p>
-          <a class="btn" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-arm64.dmg">Apple silicon .dmg ↓</a>
-          <a class="link" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-x86_64.dmg">Intel Mac .dmg ↓</a>
+          <p data-mac-guide>Both downloads are signed and notarized. Check Apple menu → <strong>About This Mac</strong>. Choose Apple silicon for an M-series chip or Intel for an Intel processor.</p>
+          <div class="mac-options">
+            <span aria-live="polite" data-mac-status>Choose your Mac chip</span>
+            <div class="mac-links">
+              <a class="btn ghost" data-chip="arm64" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-arm64.dmg">Apple silicon .dmg ↓</a>
+              <a class="btn ghost" data-chip="x86_64" href="https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-x86_64.dmg">Intel Mac .dmg ↓</a>
+            </div>
+          </div>
           <details><summary>Installing or replacing Kaos</summary><p>Quit Kaos. Open the new disk image, drag Kaos to Applications and choose Replace if prompted. Eject the disk image and open Kaos from Applications. If macOS blocked an earlier 3.7.0 download, download the installer again.</p></details>
         </article>
         <article class="card">
@@ -108,6 +113,7 @@ kaos app</code></pre>
     <a href="download.html">Install</a>
   </div>
 </footer>
+<script src="mac-download.js" defer></script>
 <script src="site.js" defer></script>
 </body>
 </html>

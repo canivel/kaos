@@ -1,0 +1,106 @@
+name: Sign Mac installers
+
+# workflow_run executes these instructions from the default branch. Verify
+# the package run and its commit before opening the signing environment.
+on:
+  workflow_run:
+    workflows: [package]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: sign-release-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+env:
+  PACKAGE_RUN: ${{ github.event.workflow_run.id }}
+
+jobs:
+  validate:
+    if: >-
+      github.repository == 'canivel/kaos' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.head_branch == 'main' ||
+       startsWith(github.event.workflow_run.head_branch, 'desktop-v') ||
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 packaging/release_assets.py validate
+
+  sign:
+    needs: validate
+    environment: mac-signing
+    runs-on: macos-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            source: kaos-macos-latest
+          - arch: x86_64
+            source: kaos-macos-15-intel
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.PACKAGE_RUN }}
+          name: ${{ matrix.source }}
+          path: staging
+      - name: Sign, notarize, staple and verify installed copy
+        env:
+          KAOS_P12_BASE64: ${{ secrets.KAOS_P12_BASE64 }}
+          KAOS_P12_PASSWORD: ${{ secrets.KAOS_P12_PASSWORD }}
+          KAOS_NOTARY_KEY_BASE64: ${{ secrets.KAOS_NOTARY_KEY_BASE64 }}
+          KAOS_NOTARY_KEY_ID: ${{ secrets.KAOS_NOTARY_KEY_ID }}
+          KAOS_NOTARY_ISSUER: ${{ secrets.KAOS_NOTARY_ISSUER }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: bash packaging/sign_ci.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: signed-${{ matrix.arch }}
+          path: verified/*.dmg
+          if-no-files-found: error
+
+  attach:
+    needs: [validate, sign]
+    if: needs.validate.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: signed-*
+          path: inputs
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.PACKAGE_RUN }}
+          pattern: kaos-{windows-latest,ubuntu-22.04}
+          path: inputs
+      - name: Check tag again, attach verified installers and compare digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 packaging/release_assets.py attach

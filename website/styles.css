@@ -600,3 +600,14 @@ nav [aria-current=page]{color:var(--accent)}
 .factory-start strong{font-size:20px;font-weight:530;letter-spacing:-.035em}
 @media(min-width:761px) and (max-width:1080px){.top nav{margin:0;gap:15px;font-size:14px}.top{width:93%}.top .actions{gap:16px}.top .brand img{width:94px}.top .github{display:none}}
 @media(max-width:800px){.factory-start{grid-template-columns:1fr;gap:32px;padding:48px 0}}
+
+/* Keep both Mac installers available when the browser withholds CPU details. */
+.mac-options{margin-top:24px;width:100%}
+.mac-options [data-mac-status]{display:block;font-size:14px;line-height:1.5;font-weight:520;color:var(--text);margin-bottom:12px}
+.inner .packages .mac-match{border-color:#715498;background:linear-gradient(155deg,#211a31,var(--paper) 62%)}
+.mac-match [data-mac-status]{color:#cbb7ff}
+.mac-match [data-mac-status]::before{content:'✓';margin-right:8px}
+.mac-links{display:grid;gap:10px}
+.inner .packages .mac-links .btn{width:100%;margin:0;justify-content:center;padding:12px 8px;font-size:15px}
+.inner .packages .mac-links .ghost{color:var(--text)}
+.inner .packages .card details p{min-height:0;margin-top:10px;font-size:15px}
