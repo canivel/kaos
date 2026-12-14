@@ -189,6 +189,7 @@ class Desk:
         self.factory = Factory(afs, lambda model: self._backend("native:" + model), self.config)
         self.token = token or secrets.token_urlsafe(24)
         self.conversations: dict[str, Conversation] = {}
+        self.plan_request: tuple[str, asyncio.Task] | None = None
         self.connecting: dict[str, asyncio.Task] = {}
         self.authorizations: dict[str, str] = {}
         self.window = None                    # set by the native launcher
@@ -652,6 +653,8 @@ class Desk:
 
     async def shutdown(self) -> None:
         self.stopping = True
+        if self.plan_request:
+            self.plan_request[1].cancel()
         for task in list(self.connecting.values()):
             task.cancel()
         current = self.factory.current
@@ -1488,6 +1491,13 @@ async def api_factory(request: Request) -> JSONResponse:
     rid = data.get("id")
     cwd = data.get("cwd")
     try:
+        if action in ("plan_status", "cancel_plan"):
+            if not rid or not d.plan_request or rid != d.plan_request[0]:
+                return JSONResponse({"phase": "idle"})
+            if action == "cancel_plan":
+                d.plan_request[1].cancel()
+                return JSONResponse({"phase": "stopping"})
+            return JSONResponse(f.plan_progress)
         if action == "history":
             return JSONResponse({"runs": f.history()})
         if action == "inspect":
@@ -1513,7 +1523,18 @@ async def api_factory(request: Request) -> JSONResponse:
                 raise ValueError("Reconnect the approved models before resuming.")
             return JSONResponse(f.resume(rid,mode,prefs["budget"]))
         if action == "plan" and data.get("model") in models:
-            return JSONResponse(await f.plan(cwd, data.get("goal"), data["model"], mode, prefs["budget"]))
+            if d.plan_request:
+                raise ValueError("A planner is already running.")
+            task = asyncio.create_task(f.plan(cwd, data.get("goal"), data["model"], mode, prefs["budget"]))
+            d.plan_request = (str(rid or ""), task)
+            try:
+                return JSONResponse(await task)
+            except asyncio.CancelledError:
+                if asyncio.current_task().cancelling():
+                    raise
+                return JSONResponse({"cancelled": True})
+            finally:
+                d.plan_request = None
         if action == "start":
             assignments = data.get("assignments")
             if not isinstance(assignments, list) or not all(

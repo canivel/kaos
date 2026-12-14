@@ -143,3 +143,49 @@
 .fx-route code { white-space:pre-wrap }
 #fx-body>.fx-route { margin-bottom:20px }
 #factory .fx-state.paused { color:#f9cd82 }
+
+/* The planner animates while waiting. Only server events advance the activity list. */
+.fx-planner, .fx-outcome { --glow:#b9a0ff; border:1px solid #67518d; border-radius:16px;
+  background:radial-gradient(ellipse at 0 0,#573d876e,transparent 65%),#181622; padding:18px; }
+.fx-planner { position:relative; overflow:hidden; display:grid; gap:14px; }
+.fx-planner > .fx-line { justify-content:space-between; align-items:flex-start; gap:14px; }
+.fx-planner > .fx-line:first-child { align-items:center; flex-wrap:wrap; }
+.fx-identity { flex:1; min-width:120px; overflow-wrap:anywhere; }
+.fx-planner strong,.fx-outcome strong { display:block; color:#faf8ff; font-size:16px; font-weight:560; letter-spacing:-.02em; }
+.fx-planner .fx-identity strong::after { content:'…'; animation:fx-glint 1.7s ease-in-out infinite; }
+#factory .fx-identity small { color:#c9b9ee; margin-top:2px; }
+#factory .fx-planner>small { color:#cecbdc; min-height:3.1em; }
+#factory .fx-planner .btn { color:#e2d8fb; border-color:#5f527d; }
+#factory .fx-planner .btn:hover { background:#382c4e; }
+.fx-planner time { color:#e0d7ff; font:13px var(--mono); font-variant-numeric:tabular-nums; }
+.fx-orbit { width:54px; height:54px; position:relative; display:grid; place-items:center; flex:none; }
+.fx-orbit img { width:21px; filter:drop-shadow(0 0 7px #b698ff88); }
+.fx-orbit i { position:absolute; inset:1px; border:1px solid #ba9cff55; border-radius:50%;
+  border-top-color:#d0bfff; animation:fx-orbit 3.8s linear infinite; }
+.fx-orbit i:nth-child(2) { inset:7px; animation:fx-orbit 2.8s linear infinite reverse; border-color:#9c84e240; border-top-color:#96f5d8; }
+.fx-orbit i:nth-child(3) { animation-delay:-1.6s; border-color:transparent; }
+.fx-orbit i::after { content:''; position:absolute; left:50%; top:-3px; width:5px; height:5px;
+  background:#e0cbff; border-radius:50%; box-shadow:0 0 9px #b79aff; }
+.fx-orbit i:nth-child(2)::after { background:#8cecd2; }
+.fx-sweep { height:2px; position:absolute; bottom:0; width:100%; background:#af91ff16; }
+.fx-sweep::before { content:''; display:block; height:100%; width:44%; background:linear-gradient(90deg,transparent,#cfb4ff,transparent);
+  animation:fx-pass 2.7s ease-in-out infinite; }
+.fx-activity { flex:1; min-width:0; padding:7px 0; }
+.fx-activity .fx-line { align-items:baseline; gap:9px; }
+.fx-feed { max-height:128px; overflow:auto; display:grid; gap:5px; padding-top:7px; }
+.fx-feed i,.fx-outcome i { font-style:normal; color:var(--glow); }
+#factory .fx-feed small { color:#cdc8df; }
+.fx-planning #fx-trail .now i { animation:fx-halo 1.8s ease-in-out infinite; }
+.fx-planning .fx-assignment { opacity:.58; }
+.fx-outcome { display:flex; align-items:center; gap:12px; padding:14px 16px; }
+.fx-outcome.ready { --glow:#8cecc6; background:#12231f; border-color:#295848; }
+.fx-outcome.problem { --glow:#ffb3ac; background:#2b1e25; border-color:#723c46; }
+.fx-outcome i { display:grid; place-items:center; flex:none; border:1px solid currentColor;
+  border-radius:50%; width:26px; height:26px; font-size:14px; }
+@keyframes fx-orbit { to { transform:rotate(360deg) } }
+@keyframes fx-pass { from {transform:translateX(-105%)} to {transform:translateX(235%)} }
+@keyframes fx-glint { 50% { opacity:.3 } }
+@keyframes fx-halo { 50% { box-shadow:0 0 0 6px #b399ff25,0 0 24px #ab7cff88 } }
+@media(prefers-reduced-motion:reduce) {
+  .fx-orbit i,.fx-sweep::before,.fx-planner .fx-identity strong::after,.fx-planning #fx-trail .now i { animation:none; }
+}

@@ -4,6 +4,7 @@ All notable changes to KAOS are documented here.
 
 ## [3.7.1] - 2026-12-14
 
+- Suggest plan shows the model, elapsed time and live activity. Stop planning without losing your draft or return to it while the app stays open.
 - Moved Add custom MCP to the top of Connectors. Interactive connection setup now supports browser authorization, a fallback link, cancellation and five minutes to finish.
 - Fixed duplicate desktop errors and added one safe retry when Claude rejects an extended context model and offers its standard ID. Use `/model` to see the choices for an ACP session.
 - Open a GitHub bug report from Settings, Updates or a chat error. Added separate bug and feature request forms.
