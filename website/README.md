@@ -26,7 +26,7 @@ From the linked `website/` folder, use `npx vercel` for a preview or
 - `site.js` handles navigation, the recording chapters, the interactive gateway replay and
   copying install commands.
 - The homepage comparison uses the [49-task development retest](../benchmarks/matched/paired-results/README.md).
-  Keep the first attempts next to the retest. Run `node --test website/tests/*.cjs` to verify the scores against the saved runs.
+  Label the development retest and link to the full report for earlier builds. Run `node --test website/tests/*.cjs` to verify the scores against the saved runs.
   Vercel excludes the earlier leaderboard pages and their data.
 - Check current GitHub release assets before linking to binaries. The install
   page uses the stable names on the latest release. Test all four downloads. Update the version and release notes link when a release ships.
