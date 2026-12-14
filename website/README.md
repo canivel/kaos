@@ -39,3 +39,9 @@ The [Arena recording](../examples/arena/README.md) follows two corrections with 
 The [team recording](../examples/team-board/README.md) runs for 2 minutes 36 seconds. It uses two checkouts and a committed test. Keep both cuts, posters, team.vtt and chapter times aligned. Each player has independent controls. Starting one pauses the other.
 
 [Parallel agents](https://youtu.be/jOm61-NxBro) uses one 107-second landscape recording at all breakpoints. The player loads YouTube on demand and includes a local MP4, captions, speed and chapter controls. Run `node --test website/tests/player.test.cjs` from the project root. When updating the retention experiment, copy the fixtures and results from `benchmarks/branch_retention/` to `website/assets/retention-{fixtures,results,fresh,followup,gpt,extended}.json`. The tests compare the copies to their source.
+
+## Software factory
+
+The hero opens `#factory`. The 98.5-second local recording has a fast-start MP4, captions, a poster and five chapters. Keep `preload="none"` and verify that loading the page requests no MP4. The walkthrough uses scripted worker edits with real test execution. [Run the example](../examples/festival/README.md) with your own model.
+
+Run `node --test website/tests/player.test.cjs` from the repository root. Test the chapter at 01:18 with captions, playback speed and a narrow viewport.

@@ -55,6 +55,24 @@ kaos app
 kaos app --browser
 ```
 
+## `kaos factory`
+
+Plan and run a [local software factory build](app.md#software-factory). Commands print JSON. Use `kaos factory --db PATH --config FILE` before the subcommand to select a database and model configuration. Use the same settings for run and apply.
+
+```sh
+kaos factory plan "Fix the two upload bugs" --cwd . --model local --verify "python3 -m unittest discover" > /tmp/plan.json
+# Read the plan. Check the project path, models, tasks and every command.
+kaos factory run /tmp/plan.json --approve
+kaos factory list
+kaos factory show RUN_ID
+# Review the patch and test output before applying.
+kaos factory apply RUN_ID --approve
+```
+
+Replace `local` with a configured model. A plan contains `cwd`, `goal`, `verify` and one to four `assignments`. A relative project path resolves from the shell's working directory. Each assignment has a `task`, a `model` and optional fields `after` (one-based worker numbers), `fallback` (one replacement) and `acceptance` (a test command). Top-level `acceptance` checks the combined result. [See the festival plan](../examples/festival/plan.json).
+
+Run executes approved commands in temporary copies and waits for review. It exits nonzero if the build fails. Apply separately approves writing to the original folder and saving eligible checks under the configured learning mode. Keep JSON output private because it can contain local code and test logs.
+
 ## `kaos chat`
 
 Start a coding conversation in the current folder with the KAOS agent or with your own agent. KAOS journals it. The full-screen terminal client is the default. `--plain` gives a line-by-line prompt and `-p` runs one prompt and exits.
@@ -1172,7 +1190,7 @@ kaos journal append --agent claude-code --session abc123 --event session_start
 
 ### `kaos serve`
 
-Start the MCP server (68 tools) for Claude Code and other MCP clients. `--agent-scope` limits the server to one agent and the agents it spawns; without it every agent in the database is reachable. See the [MCP integration guide](mcp-integration.md).
+Start the MCP server (70 tools) for Claude Code and other MCP clients. `--agent-scope` limits the server to one agent and the agents it spawns; without it every agent in the database is reachable. See the [MCP integration guide](mcp-integration.md).
 
 ```
 kaos serve [OPTIONS]

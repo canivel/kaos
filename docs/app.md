@@ -88,6 +88,40 @@ The **Agents** tab shows the model, file assignment and status for each worker. 
 
 **Simple** keeps chat, agents, approvals, warnings and Stop visible. **Advanced** restores tool activity, history, diffs, settings and the other panels. Switch at any point without restarting the task. Kaos remembers the view.
 
+## Software factory
+
+Kaos 3.6 can run up to four assignments in separate copies of a trusted local project. Independent workers start together. A worker that depends on earlier work gets those patches before it starts.
+
+[Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](../examples/festival/README.md) · [Use the CLI](cli-reference.md#kaos-factory)
+
+1. Open **Software factory** in the sidebar or on the Simple home screen. Choose a folder, describe the result and enter your project test command.
+2. Write the assignments or choose **Suggest plan**. Review each assignment and select a model. Give each worker separate files. Select **After 1** and **After 2** on worker 3 if it needs both patches.
+3. Under **If this worker fails**, select a model to allow one automatic retry. Kaos uses a fresh copy with the same prerequisites. You can use the same model, a different model or leave **Stop on failure** selected.
+4. Add an optional **Acceptance test** for a worker. Kaos leaves the command out of the worker prompt. If it fails, the replacement can try again. A **Final acceptance test** can check a feature that requires all the changes. Kaos runs it and each worker test on the combined patch after the project suite passes. A failed combined test blocks Apply.
+5. Approve commands and choose **Start build**. Workers share the conversation budget. Each assignment has a 30-step limit across attempts. Planning has a separate conversation budget. The daily limit applies to both.
+6. Open an attempt for its test output. Review the combined patch and proposed checks. **Apply** writes the patch locally. You decide when to commit, open a pull request or deploy. If the project or active checks have changed, rerun the plan.
+
+![Festival build with a failed acceptance test, a successful replacement and two saved checks](images/festival-factory.png)
+
+### What the festival example verifies
+
+Two gates sync scans for A17, B42 and A17. The first patch ignores adjacent duplicates. It still counts three guests. The acceptance test expects two. Kaos rejects that patch and gives a replacement worker the original code. With the corrected count, the board shows 798 spaces left in an 800-person venue.
+
+The walkthrough uses scripted worker edits so you can see the failure and retry. The scheduler, offline commands, proof and later repair run in Kaos. In the [model benchmark](../benchmarks/factory/README.md), a local model writes the edits.
+
+Kaos checks changed files against active project rules. When a check fails, the worker gets the failing example and can repair the edit. After combining the patches, Kaos reruns the suite in a fresh offline copy. It checks each eligible new regression test against the original and combined versions. The same labeled assertion must fail twice before the fix and pass twice afterward. A passing test alone cannot establish a new rule.
+
+**Automatic** activates accepted checks on apply. **Review first** sends new checks to Learning for approval. **Off** skips learning and replay. The test command still has to pass. Existing checks can receive credit from independent before-and-after repair trials, even when a build is blocked. A failed or discarded build cannot add a new check to project memory.
+
+### Current limits
+
+- macOS needs sandbox-exec. Linux needs a working bubblewrap installation. On Windows, workers use file tools and the verifier runs in AppContainer. Select a model available to the built-in Kaos agent. External agent programs cannot act as factory workers.
+- Kaos uses local snapshot copies. Ignored dependencies such as `node_modules` and `.venv` are absent. Choose a test runner available on PATH. The sandbox restricts command writes and networking. It does not isolate all file reads. Model requests still go to the provider you selected. Use trusted repositories and review the command.
+- The plan must have no circular dependencies. If a prerequisite fails, its dependents stay blocked. Permission denials, cancellation and exhausted budgets stop work without reassignment. Overlapping patches, edits to recognized existing test paths, binary patches and failed checks block delivery. Edit the plan and retry. Acceptance commands run in separate copies. Test files in the project are visible to workers. Keep independent assertions in existing test paths and review changes to the runner.
+- **Stop build** cancels agent work. An offline test already running can take up to 30 seconds to finish. Reviewable builds survive a restart. Interrupted work requires a new run. Recent builds contain local patches and test output. No cloud workers, background scheduling or automatic publishing are included.
+
+[Factory design and remaining work](roadmap/software-factory.md) · [Local benchmark protocol](../benchmarks/factory/README.md)
+
 ## Dictate a message
 
 Click the microphone in either message box, or focus the box and press **Ctrl Shift M** (**⌘ Shift M** on macOS). In builds with local dictation, the first click offers to download the multilingual Whisper Tiny model from Hugging Face, about 78 MB. Kaos verifies the download and stores it under the Kaos home directory. Click again to record up to one minute. Click to stop or press Escape to discard the recording. Edit the transcript before sending.

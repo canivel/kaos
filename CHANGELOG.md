@@ -4,6 +4,14 @@ All notable changes to KAOS are documented here.
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-14
+
+- Added Software factory to desktop and `kaos factory`. Schedule up to four workers, select prerequisites and allow one fresh attempt after a failed assignment.
+- Added worker and final acceptance commands. The combined patch must pass verification before you can apply it and save new deterministic checks.
+- Reduced model calls for small assignments with explicit source and test paths. Kaos tries a verified proposal before opening the full tool loop.
+- Added read-only MCP tools `harness_factory_runs` and `harness_factory_show`.
+- Added a [festival walkthrough](examples/festival) and [16-project comparison](benchmarks/factory).
+
 ## [3.5.0] - 2026-12-14
 
 - [Software updates](docs/app.md#software-updates) are on by default for desktop installers. A badge shows when an update is available or ready to use. You can disable automatic downloads in Settings.

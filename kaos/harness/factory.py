@@ -1,0 +1,898 @@
+"""A local build uses disposable worker copies and a separate combined check.
+
+Only an explicit apply can write the reviewed patch or promote its evidence.
+The coordinator owns the durable run record, usage ledger and project scope.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import tempfile
+import time
+from types import SimpleNamespace
+from contextlib import contextmanager
+from pathlib import Path
+
+from kaos import Kaos
+from kaos.harness import autopilot, budget, checks, hooks, hostos, regression, shared
+from kaos.harness.bank import MemoryBank
+from kaos.harness.permissions import denied
+from kaos.harness.session import Backend, NativeBackend, Permissions, Session
+from kaos.harness.tools import build_registry
+from kaos.harness.workspace import Workspace
+
+KEY = "factory.run.v1"
+LIVE = {"preparing", "building", "verifying", "applying"}
+TEST = re.compile(r"(^|[/_.-])(tests?|specs?|__tests__)([/_.-]|$)", re.I)
+
+
+class BuildCopy(Workspace):
+    """Keep the private Git index and memory outside the writable tree."""
+
+    @property
+    def _shadow_dir(self):
+        return self.root.parent / "shadow.git"
+
+    def _writable_paths(self):
+        return [str(self.root), str(self.root.parent / "tmp")]
+
+    def _execute(self, argv, command, timeout, workdir, full_env, sandbox):
+        if sandbox not in ("seatbelt", "bwrap"):
+            raise ValueError("Worker shell unavailable. Run tests through the offline verifier.")
+        env = {k: full_env[k] for k in ("LANG", "PATH", "LC_ALL") if k in full_env}
+        env.update(
+            HOME=str(self.root.parent / "tmp"),
+            TMPDIR=str(self.root.parent / "tmp"),
+            CI="1",
+            PYTHONDONTWRITEBYTECODE="1",
+        )
+        return super()._execute(argv, command, timeout, workdir, env, sandbox)
+
+    def start_background(self, *args, **kwargs):
+        raise ValueError("Background processes are disabled during factory builds.")
+
+
+class RunLedger(budget.Ledger):
+    def record(self, agent_id, response):
+        # Worker ids live in temporary databases. Bill the durable coordinator.
+        super().record(self.owner, response)
+
+
+def _permissions(ws):
+    perms = Permissions("auto")
+    perms.bind(ws.scope)
+    perms.extra_deny = shared.deny_rules(shared.load(shared.home(ws.root)))
+    return perms
+
+
+def _valid_text(value, label, limit):
+    if not isinstance(value, str) or not value.strip() or len(value) > limit or "\0" in value:
+        raise ValueError(f"Enter {label} using up to {limit} characters.")
+    return value.strip()
+
+
+def _paths(ws, before, after):
+    return ws._shadow("diff", "--no-renames", "--name-only", "-z", before, after).stdout.split(
+        "\0"
+    )[:-1]
+
+
+def _check_paths(ws, before, after, paths, permissions):
+    if not paths:
+        raise ValueError("No changes to review.")
+    if len(paths) > 100:
+        raise ValueError("Split this build into smaller changes.")
+    deny = permissions.rules()["deny"]
+    for path in paths:
+        if any(
+            p.lower() in (".git", ".kaos", ".gitignore", ".gitattributes", ".gitmodules")
+            or p.lower().startswith(".env")
+            for p in Path(path).parts
+        ) or any(ord(c) < 32 for c in path):
+            raise ValueError(f"Protected file in patch: {path}")
+        if denied("edit", path, deny):
+            raise ValueError(f"Project permissions prohibit changing {path}.")
+    for rev in (before, after):
+        entries = ws._shadow("ls-tree", "-z", rev, "--", *(":(literal)" + p for p in paths)).stdout
+        for entry in entries.split("\0")[:-1]:
+            path = entry.split("\t", 1)[1]
+            if not entry.startswith(("100644 ", "100755 ")):
+                raise ValueError(f"Only regular file changes are supported: {path}")
+            if rev == before and TEST.search(path):
+                raise ValueError(f"Keep existing tests unchanged: {path}")
+
+
+class RetryAssignment(ValueError):
+    """The patch failed a worker gate. Another worker may try the same brief."""
+
+
+def _dependencies(assignments):
+    """Public worker numbers start at 1. Calculate the transitive inputs once."""
+    graph = {}
+    for n, spec in enumerate(assignments, 1):
+        refs = spec.get("after", [])
+        if not isinstance(refs, list) or any(
+            type(i) is not int or not 1 <= i <= len(assignments) for i in refs
+        ):
+            raise ValueError("Dependencies must reference existing worker numbers.")
+        graph[n] = set(refs)
+    ordered = []
+    inputs = {}
+    while len(ordered) < len(graph):
+        ready = [n for n in graph if n not in ordered and graph[n].issubset(ordered)]
+        if not ready:
+            raise ValueError("Circular dependencies. Remove a dependency to continue.")
+        for n in ready:
+            needed = graph[n].union(*(inputs[i] for i in graph[n]))
+            inputs[n] = [i for i in ordered if i in needed]
+            ordered.append(n)
+    return inputs
+
+
+def _command(value):
+    if not value:
+        return ""
+    cmd = _valid_text(value, "an acceptance command", 300)
+    if "\n" in cmd or "\r" in cmd:
+        raise ValueError("Use a single-line acceptance command.")
+    return cmd
+
+
+class BuildSession(Session):
+    """Use private check ids during edits, preserving original proof ownership."""
+
+    def connect(self, factory, run, source):
+        self.factory, self.run = factory, run
+        self.check_origin = SimpleNamespace(bank=factory.bank, workspace=source)
+
+    def _journal(self, event_type, payload):
+        if event_type in ("check_credit_start", "credit_measurement"):
+            original = self.workspace.originals.get(payload["entry_id"])
+            if original is None:
+                return None
+            afs = self.factory.afs
+            rid = self.run["id"]
+            eid = original["entry_id"]
+            if event_type == "check_credit_start":
+                if (
+                    autopilot._credit_runs_today(afs)
+                    >= autopilot.settings(self.config)["credit_per_day"]
+                ):
+                    return None
+                if eid in self.run["measured"]:
+                    return None
+                self.run["measured"].append(eid)
+            evidence = dict(payload, entry_id=eid)
+            if event_type == "credit_measurement":
+                # Independent before/after trials affect ranking even when a
+                # harmful repair blocks delivery. No new rule is saved here.
+                result = self.factory.bank.apply(
+                    self.scope,
+                    dict(
+                        operation="EVALUATE",
+                        target=eid,
+                        before_pass=bool(payload["without_pass"]),
+                        after_pass=bool(payload["with_pass"]),
+                        command_hash=payload["command_hash"],
+                        held_out=payload["held_out"],
+                        factory=rid,
+                    ),
+                    rid,
+                )
+                if not result.accepted:
+                    return None
+                evidence["op_id"] = result.op_id
+            afs.events.log(rid, event_type, evidence)
+            afs.conn.commit()
+        if event_type == "project_check" and payload.get("recurrences"):
+            hits = []
+            for hit in payload["recurrences"]:
+                original = self.workspace.originals.get(hit["entry_id"])
+                if original:
+                    hits.append(dict(hit, entry_id=original["entry_id"]))
+            if hits:
+                self.factory.afs.events.log(
+                    self.run["id"],
+                    "project_check",
+                    dict(recurrences=hits, impact=payload.get("impact")),
+                )
+                self.factory.afs.conn.commit()
+        return super()._journal(event_type, payload)
+
+
+@contextmanager
+def _copy(source, snapshot, rules):
+    with tempfile.TemporaryDirectory(prefix="kaos-build-") as folder:
+        base = Path(folder).resolve()
+        (base / "tmp").mkdir()
+        root = base / "project"
+        root.mkdir()
+        source._checkout_snapshot(snapshot, root)
+        with BuildCopy(root, strict=not hostos.is_windows(), network=False) as ws:
+            ws.scope = source.scope
+            db = Kaos(str(base / "worker.db"))
+            try:
+                bank = MemoryBank(db._get_conn)
+                ws.originals = {}
+                for _, item in rules:
+                    added = bank.add(
+                        ws.scope, "record", item["text"], kind="check", subject=item["subject"]
+                    )
+                    if not added.accepted:
+                        raise ValueError("Could not load a project check.")
+                    # Preserve explicit review and retirement decisions. The
+                    # private learner must not propose the same check again.
+                    if item["status"] != "active":
+                        changed = bank.set_status(ws.scope, added.entry_id, item["status"])
+                        if not changed.accepted:
+                            raise ValueError("Could not restore a check decision.")
+                    ws.originals[added.entry_id] = item
+                yield ws, db
+            finally:
+                db.close()
+
+
+class Factory:
+    def __init__(self, afs, backend, config=None):
+        self.afs, self.backend, self.config = afs, backend, config or {}
+        self.bank = MemoryBank(lambda: self.afs.conn)
+        self.task = None
+        self.current = None
+        self.sessions = []
+        self.stopping = False
+        self.planning = False
+
+    def _save(self, run, **fields):
+        run.update(fields)
+        run["updated"] = time.time()
+        self.afs.set_state(run["id"], KEY, run)
+
+    def get(self, rid):
+        if self.current and self.current["id"] == rid:
+            return self.current
+        run = self.afs.get_state_or(rid, KEY)
+        if not run or run.get("id") != rid:
+            raise ValueError("Unknown build.")
+        if run["state"] in LIVE and not hostos.pid_alive(run.get("pid")):
+            run.update(
+                state="interrupted", error="Build interrupted. Inspect the folder before retrying."
+            )
+        return run
+
+    def history(self, *, scope=None):
+        rows = self.afs.conn.execute(
+            "SELECT agent_id FROM state WHERE key=? "
+            "AND (? IS NULL OR json_extract(value, '$.scope')=?) "
+            "ORDER BY updated_at DESC, agent_id DESC LIMIT 40",
+            (KEY, scope, scope),
+        )
+        return [
+            {key: r[key] for key in ("id", "goal", "cwd", "state", "updated")}
+            for r in (self.get(row[0]) for row in rows.fetchall())
+        ]
+
+    def inspect(self, cwd, mode):
+        with Workspace(_valid_text(cwd, "a project folder", 4096)) as ws:
+            return dict(
+                verify=autopilot.known_verify(self.afs, ws.scope, self.config) or "",
+                checks=[checks.describe(r, i) for r, i in checks.entries(self.bank, ws.scope)]
+                if mode != "off"
+                else [],
+                sandbox=ws.check_sandbox,
+            )
+
+    async def plan(self, cwd, goal, model, mode, ceiling=None):
+        """Use the existing Team planner, with no write or network tools."""
+        self._idle()
+        self.planning = True
+        try:
+            return await self._plan(cwd, goal, model, mode, ceiling)
+        finally:
+            self.planning = False
+
+    async def _plan(self, cwd, goal, model, mode, ceiling):
+        from kaos.harness.team import Team
+
+        goal = _valid_text(goal, "a goal", 4000)
+        limits = budget.from_config(self.config, ceiling or None)
+        with Workspace(
+            _valid_text(cwd, "a project folder", 4096),
+            strict=not hostos.is_windows(),
+            network=False,
+        ) as source:
+            self._validate_root(source)
+            rules = list(checks.entries(self.bank, source.scope)) if mode != "off" else []
+            snapshot = await asyncio.to_thread(source.snapshot, "plan")
+            with _copy(source, snapshot, rules) as (ws, db):
+                agent = self.backend(model)
+                if isinstance(agent, NativeBackend):
+                    registry = build_registry(db, ws)
+                    registry._tools = {
+                        k: v
+                        for k, v in registry._tools.items()
+                        if k in ("read_file", "glob", "grep")
+                    }
+                    agent._tools_override = registry
+                    agent.max_iterations = 6
+                planner = Team(db, ws, backend_factory=lambda _: agent)
+                rid = self.afs.spawn("factory-plan", config={"scope": ws.scope})
+                ledger = RunLedger(
+                    self.afs, rid, conversation=limits["conversation"], day=limits["day"]
+                )
+                try:
+                    with budget.within(ledger):
+                        units = await asyncio.wait_for(
+                            planner.split(goal, model, 4, rid, dependencies=True), 180
+                        )
+                finally:
+                    self.afs.set_status(rid, "completed")
+                if not units:
+                    raise ValueError(
+                        "The planner could not separate the work. Edit the assignments manually."
+                    )
+                return dict(
+                    assignments=[
+                        dict(
+                            model=model,
+                            after=u.after,
+                            task=u.brief + ("\nFiles: " + ", ".join(u.files) if u.files else ""),
+                        )
+                        for u in units
+                    ],
+                    usage=ledger.spent,
+                )
+
+    @staticmethod
+    def _validate_root(ws):
+        if (
+            ws.root in (Path(ws.root.anchor), Path.home())
+            or ws._shadow_dir.is_relative_to(ws.root)
+            or ws.root.is_relative_to(ws._shadow_dir.parent.parent)
+        ):
+            raise ValueError("Choose a project folder outside the Kaos data directory.")
+
+    def _idle(self):
+        if self.planning:
+            raise ValueError("Wait for the current plan to finish.")
+        if (self.task and not self.task.done()) or (
+            self.current and self.current["state"] == "applying"
+        ):
+            raise ValueError("Finish or stop the running build first.")
+
+    def start(self, cwd, goal, assignments, verify, mode, ceiling=None, *, acceptance=""):
+        self._idle()
+        goal = _valid_text(goal, "a goal", 4000)
+        verify = _valid_text(verify, "a test command", 300)
+        if "\n" in verify or "\r" in verify or mode not in autopilot.MODES:
+            raise ValueError("Check your learning mode and enter a single test command.")
+        if (
+            not isinstance(assignments, list)
+            or not 1 <= len(assignments) <= 4
+            or not all(isinstance(a, dict) for a in assignments)
+        ):
+            raise ValueError("Plan one to four assignments.")
+        inputs = _dependencies(assignments)
+        acceptance = _command(acceptance)
+        workers = [
+            dict(
+                number=n,
+                after=sorted(set(a.get("after", []))),
+                inputs=inputs[n],
+                fallback=_valid_text(a["fallback"], "a fallback model", 200)
+                if a.get("fallback")
+                else "",
+                acceptance=_command(a.get("acceptance")),
+                attempts=[],
+                task=_valid_text(a.get("task"), "an assignment", 3000),
+                model=_valid_text(a.get("model"), "a model", 200),
+                state="waiting",
+                files=[],
+                checked=0,
+                hits=0,
+                notes=[],
+            )
+            for n, a in enumerate(assignments, 1)
+        ]
+        limits = budget.from_config(self.config, ceiling or None)
+        with Workspace(
+            _valid_text(cwd, "a project folder", 4096),
+            strict=not hostos.is_windows(),
+            network=False,
+        ) as ws:
+            self._validate_root(ws)
+            if denied("bash", verify, _permissions(ws).rules()["deny"]):
+                raise ValueError("Project permissions prohibit this test command.")
+            for command in (acceptance, *(w["acceptance"] for w in workers)):
+                if command and (
+                    command == verify or denied("bash", command, _permissions(ws).rules()["deny"])
+                ):
+                    raise ValueError(
+                        "Choose a separate acceptance command allowed by project policy."
+                    )
+            known = autopilot.known_verify(self.afs, ws.scope, self.config)
+            if mode != "off" and known and known != verify:
+                raise ValueError("Use the project test command or update it in the project first.")
+            rid = self.afs.spawn("factory", config={"scope": ws.scope, "cwd": str(ws.root)})
+            self.afs.conn.execute(
+                "INSERT INTO harness_sessions (session_id,scope,backend,learning,metadata) VALUES (?,?,?,?,?)",
+                (rid, ws.scope, "factory", int(mode != "off"), json.dumps({"role": "factory"})),
+            )
+            run = dict(
+                id=rid,
+                pid=os.getpid(),
+                cwd=str(ws.root),
+                goal=goal,
+                scope=ws.scope,
+                workers=workers,
+                state="preparing",
+                started=time.time(),
+                verify=verify,
+                acceptance=acceptance,
+                gates=[],
+                mode=mode,
+                usage=budget.empty(),
+                measured=[],
+                checks=[],
+                candidates=[],
+                files=[],
+                error="",
+                patch="",
+            )
+        self.current, self.stopping = run, False
+        self._save(run)
+        self.task = asyncio.create_task(self._build(run, limits))
+        return run
+
+    async def wait(self, rid):
+        if self.current and self.current["id"] == rid:
+            await asyncio.shield(self.task)
+        return self.get(rid)
+
+    async def stop(self, rid):
+        if (
+            not self.current
+            or self.current["id"] != rid
+            or self.current["state"] not in LIVE - {"applying"}
+        ):
+            raise ValueError("Build is not running.")
+        self.stopping = True
+        for session in list(self.sessions):
+            session.workspace.interrupt()
+            await session.cancel()
+
+    def _checkpoint(self):
+        if self.stopping:
+            raise InterruptedError("Stopped by user.")
+
+    def _worker_event(self, run, worker, event):
+        data = event.data
+        if event.type == "project_check":
+            worker["checked"] += data.get("checked", 0)
+            worker["hits"] += len(data.get("hits", []))
+            if data.get("retried"):
+                worker["repaired"] = sum(h["fixed"] for h in data.get("recurrences", []))
+                worker["impact"] = data.get("impact")
+            worker["notes"].extend(data.get("problems", [])[:3])
+            if data.get("note"):
+                worker["notes"].append(data["note"])
+        elif event.type == "tool_call":
+            worker["activity"] = str(data.get("title") or data.get("kind") or "Working")[:150]
+        elif event.type == "model":
+            worker["actual"] = data.get("name")
+        else:
+            return
+        self._save(run)
+
+    async def _accept(self, session, snapshot, command):
+        # The command belongs to the owner, never to a model response.
+        if not await regression._permit(session, command, "Independent acceptance"):
+            raise ValueError("Project policy blocked acceptance.")
+        self._checkpoint()
+        result = await asyncio.to_thread(regression._run, session.workspace, snapshot, command)
+        self._checkpoint()
+        return dict(
+            passed=result.returncode == 0, exit=result.returncode, output=result.output[-2000:]
+        )
+
+    async def _worker(self, run, source, rules, worker, inherited):
+        # A replacement starts from the same prerequisites, never the failed patch.
+        for attempt, model in enumerate((worker["model"], worker["fallback"]), 1):
+            if not model:
+                break
+            self._checkpoint()
+            worker.update(
+                state="running" if attempt == 1 else "retrying",
+                current=model,
+                activity="",
+                files=[],
+                error="",
+                actual="",
+                reply="",
+                usage=budget.empty(),
+            )
+            receipt = dict(model=model, started=time.time())
+            worker["attempts"].append(receipt)
+            try:
+                patch = await self._attempt(run, source, rules, worker, inherited, model)
+                receipt.update(passed=True)
+                return patch
+            except Exception as exc:
+                receipt.update(passed=False, error=str(exc))
+                if (
+                    self.stopping
+                    or attempt == 2
+                    or not worker["fallback"]
+                    or not isinstance(exc, RetryAssignment)
+                ):
+                    raise
+                worker["notes"].append("Reassigned after " + str(exc)[:240])
+            finally:
+                receipt.update(finished=time.time(), usage=worker.get("usage", {}))
+                self._save(run)
+        raise ValueError("Missing worker model.")
+
+    async def _attempt(self, run, source, rules, worker, inherited, model):
+        self._save(run)
+        try:
+            with _copy(source, run["base"], rules) as (ws, db):
+                if inherited:
+                    ws.apply_patch(inherited)
+                agent = self.backend(model)
+                if isinstance(agent, NativeBackend):
+                    registry = build_registry(db, ws)
+                    for name in list(registry._tools):
+                        if name.startswith(("web_", "git_", "todo_", "bash_")) or (
+                            ws.check_sandbox == "appcontainer" and name == "bash"
+                        ):
+                            del registry._tools[name]
+                    agent._tools_override = registry
+                    spent = sum(a.get("usage", {}).get("calls", 0) for a in worker["attempts"])
+                    agent.max_iterations = min(30 - spent, agent.max_iterations)
+                    if agent.max_iterations < 1:
+                        raise ValueError("Worker step budget exhausted.")
+                config = {
+                    **self.config,
+                    "harness": {**self.config.get("harness", {}), "verify": run["verify"]},
+                }
+                session = BuildSession(
+                    db,
+                    ws,
+                    agent,
+                    permissions=_permissions(source),
+                    skills=True,
+                    learning=run["mode"] != "off",
+                    config=config,
+                    hooks=hooks.load(config),
+                    on_event=lambda e: self._worker_event(run, worker, e),
+                )
+                session.connect(self, run, source)
+                session.factory_assignment = worker["task"]
+                session.check_mode = run["mode"]
+                self.sessions.append(session)
+                try:
+                    async with session:
+                        self._checkpoint()
+                        prompt = (
+                            f"Project goal: {run['goal']}\nYour assignment: {worker['task']}\n"
+                            "Other workers handle the rest. Stay within your assignment. Keep edits, tests and replies concise. "
+                            "Keep existing tests intact. Verify with " + run["verify"]
+                        )
+                        if session.learning and not regression._restricted(prompt):
+                            prompt += (
+                                "\nNew behavior must have a focused test when applicable. "
+                                "Use one new file named for your component. Keep assertions brief."
+                            )
+                        if inherited:
+                            prompt += "\nYour prerequisites are already integrated. Leave their files unchanged."
+                        if len(worker["attempts"]) > 1:
+                            prompt += "\nA previous attempt failed. Start fresh. Recheck edge cases and use valid inputs for the failing example."
+                        try:
+                            result = await session.prompt(prompt)
+                        except Exception as exc:
+                            if session.permissions.last_refusal or session._budget_gate():
+                                raise
+                            raise RetryAssignment(
+                                f"Worker could not complete the assignment: {type(exc).__name__}"
+                            ) from exc
+                        finally:
+                            worker["usage"] = session.usage_total
+                        self._checkpoint()
+                        worker.update(reply=result.text[:1800], usage=session.usage_total)
+                        if result.stop_reason not in ("end_turn", "completed", "stop"):
+                            if (
+                                result.stop_reason in ("budget", "cancelled")
+                                or session.permissions.last_refusal
+                            ):
+                                raise ValueError("Worker stopped: " + result.stop_reason)
+                            raise RetryAssignment("Worker stopped: " + result.stop_reason)
+                        if worker["acceptance"]:
+                            evidence = await self._accept(
+                                session, ws.snapshot("worker acceptance"), worker["acceptance"]
+                            )
+                            worker["attempts"][-1]["acceptance"] = evidence
+                            if not evidence["passed"]:
+                                raise RetryAssignment("Independent acceptance failed.")
+                    after = ws.snapshot("assignment")
+                    before = session.start_snapshot
+                    paths = _paths(ws, before, after)
+                    if not paths:
+                        raise RetryAssignment("No changes to review.")
+                    await asyncio.to_thread(
+                        _check_paths, ws, before, after, paths, _permissions(source)
+                    )
+                    patch = ws.diff(before, after, binary=True)
+                    if len(patch) > 250000 or "GIT binary patch" in patch:
+                        raise ValueError("Review requires a text patch under 250 KB per worker.")
+                    if run["mode"] != "off":
+                        # An assertion label is test data. A change that adds it to
+                        # an existing implementation cannot earn a valid proof.
+                        for path in paths:
+                            if TEST.search(path):
+                                continue
+                            original = ws._shadow("show", f"{before}:{path}", check=False)
+                            if set(regression._MARK.findall(regression._read(ws.root, path))) - set(
+                                regression._MARK.findall(original.stdout.encode())
+                            ):
+                                raise RetryAssignment(
+                                    "Keep assertion labels in tests, outside implementation code."
+                                )
+                    worker.update(state="finished", files=paths)
+                    return patch
+                finally:
+                    self.sessions.remove(session)
+        except Exception as exc:
+            worker.update(state="stopped" if self.stopping else "failed", error=str(exc))
+            raise
+        finally:
+            self._save(run)
+
+    async def _schedule(self, run, source, rules):
+        workers = {w["number"]: w for w in run["workers"]}
+        pending = set(workers)
+        running, patches, errors = {}, {}, {}
+        occupied = set()
+        try:
+            while pending or running:
+                self._checkpoint()
+                for n in sorted(pending):
+                    w = workers[n]
+                    if any(i in errors for i in w["inputs"]):
+                        w.update(state="blocked", error="A prerequisite failed.")
+                        pending.remove(n)
+                        continue
+                    if all(i in patches for i in w["inputs"]):
+                        inherited = "".join(patches[i] for i in w["inputs"])
+                        job = asyncio.create_task(self._worker(run, source, rules, w, inherited))
+                        running[job] = n
+                        pending.remove(n)
+                if not running:
+                    break
+                done, _ = await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+                for job in done:
+                    n = running.pop(job)
+                    w = workers[n]
+                    try:
+                        patch = job.result()
+                        overlap = occupied.intersection(w["files"])
+                        if overlap:
+                            raise ValueError(
+                                "Workers changed the same file: " + ", ".join(sorted(overlap))
+                            )
+                        occupied.update(w["files"])
+                        patches[n] = patch
+                    except Exception as exc:
+                        errors[n] = exc
+                        w.update(state="stopped" if self.stopping else "failed", error=str(exc))
+                self._save(run)
+            self._checkpoint()
+            if errors:
+                raise next(iter(errors.values()))
+            return list(patches.values())
+        finally:
+            for job in running:
+                job.cancel()
+            if running:
+                await asyncio.gather(*running, return_exceptions=True)
+
+    async def _build(self, run, limits):
+        rid = run["id"]
+        self.afs.set_status(rid, "running")
+        ledger = RunLedger(self.afs, rid, conversation=limits["conversation"], day=limits["day"])
+        run["usage"] = ledger.spent
+        try:
+            with Workspace(run["cwd"], strict=not hostos.is_windows(), network=False) as source:
+                if run["mode"] != "off":
+                    await asyncio.to_thread(
+                        shared.sync,
+                        self.bank,
+                        source.scope,
+                        shared.home(source.root),
+                        check_mode=run["mode"],
+                    )
+                rules = (
+                    list(checks.entries(self.bank, source.scope, None))
+                    if run["mode"] != "off"
+                    else []
+                )
+                base = await asyncio.to_thread(source.snapshot, "factory input")
+                self._checkpoint()
+                self._save(
+                    run,
+                    state="building",
+                    base=base,
+                    checks=[checks.describe(r, i) for r, i in rules if i["status"] == "active"],
+                )
+                with budget.within(ledger):
+                    patches = await self._schedule(run, source, rules)
+                self._checkpoint()
+                files = sorted(path for worker in run["workers"] for path in worker["files"])
+                self._save(run, state="verifying", files=files, patch="".join(patches))
+                await self._verify(run, source, rules)
+                self._checkpoint()
+                self._save(run, state="review")
+        except (Exception, asyncio.CancelledError) as exc:
+            self._save(
+                run,
+                state="stopped" if self.stopping else "failed",
+                error=str(exc) or type(exc).__name__,
+            )
+        finally:
+            self.afs.conn.execute(
+                "UPDATE harness_sessions SET ended_at=strftime('%Y-%m-%dT%H:%M:%f','now'),"
+                " duration_ms=? WHERE session_id=?",
+                (int(1000 * (time.time() - run["started"])), rid),
+            )
+            self._save(run, finished=time.time())
+            self.afs.set_status(
+                rid, {"review": "paused", "stopped": "killed"}.get(run["state"], "failed")
+            )
+
+    async def _verify(self, run, source, rules):
+        with _copy(source, run["base"], rules) as (ws, db):
+            async with BuildSession(
+                db,
+                ws,
+                Backend(),
+                skills=False,
+                permissions=_permissions(source),
+                hooks=hooks.load(self.config),
+                learning=run["mode"] != "off",
+            ) as gate:
+                gate.connect(self, run, source)
+                gate.check_mode = run["mode"]
+                before = gate.start_snapshot
+                ws.apply_patch(run["patch"])
+                after = ws.snapshot("combined")
+                paths = _paths(ws, before, after)
+                if sorted(paths) != run["files"]:
+                    raise ValueError("Combined files differ from the worker patches.")
+                await asyncio.to_thread(_check_paths, ws, before, after, paths, gate.permissions)
+                if not await regression._permit(gate, run["verify"], "Verify combined changes"):
+                    raise ValueError("Project policy blocked verification.")
+                self._checkpoint()
+                report = checks.scan(gate, paths)
+                recovered = []
+                valid = regression._guard(
+                    gate,
+                    regression.active(gate),
+                    run["verify"],
+                    report,
+                    recover=recovered,
+                    changed=paths,
+                )
+                result = await asyncio.to_thread(
+                    regression._run, ws, after, run["verify"], recovered=recovered
+                )
+                if valid:
+                    regression.record(report, valid, result)
+                report["recovered"] = [path for path, _ in recovered]
+                run["tree"] = ws._shadow("rev-parse", after + "^{tree}").stdout.strip()
+                self._save(run, output=result.output[-4000:], exit=result.returncode, report=report)
+                if result.returncode or report["problems"]:
+                    raise ValueError("Combined changes failed verification.")
+                for n, command in [(w["number"], w["acceptance"]) for w in run["workers"]] + [
+                    (0, run["acceptance"])
+                ]:
+                    if command:
+                        evidence = await self._accept(gate, after, command)
+                        run["gates"].append(dict(worker=n, **evidence))
+                        self._save(run)
+                        if not evidence["passed"]:
+                            raise ValueError(
+                                "Independent acceptance failed on the combined change."
+                            )
+                if run["mode"] == "off":
+                    return
+                # Relearn on the combined tree. A test proved against a single
+                # worker's patch may no longer distinguish the combined change.
+                known = {r for r, _ in checks.entries(self.bank, source.scope, None)}
+                for worker in run["workers"]:
+                    self._checkpoint()
+                    text = run["goal"] + "\n" + worker["task"]
+                    learned = checks.learn(gate, before, worker["files"], text, run["mode"])
+                    learned += await regression.learn(gate, before, worker["files"], run["verify"])
+                    for item in learned:
+                        event = next(
+                            e
+                            for e in gate.bank.trace(item["entry_id"])["events"]
+                            if e["event_type"] == "check_proof"
+                        )
+                        proof = event["payload"]
+                        if checks.decode(json.dumps(proof["rule"])) not in known:
+                            run["candidates"].append(dict(title=item["title"], proof=proof))
+                final = checks.scan(gate, paths)
+                if final["problems"]:
+                    self._save(run, report=final)
+                    raise ValueError("A new check failed in another assignment.")
+
+    async def apply(self, rid, mode):
+        self._idle()
+        run = self.get(rid)
+        if run["state"] != "review" or mode != run["mode"]:
+            raise ValueError("Review a verified build with the original learning settings first.")
+        self.current = run
+        self._save(run, state="applying", pid=os.getpid())
+        try:
+            with Workspace(run["cwd"], strict=not hostos.is_windows(), network=False) as ws:
+                self._validate_root(ws)
+                current = await asyncio.to_thread(ws.snapshot, "before factory apply")
+                if ws.scope != run["scope"] or ws.diff(run["base"], current, stat=True):
+                    raise ValueError("Project changed since this build. Run the plan again.")
+                rules = list(checks.entries(self.bank, ws.scope)) if mode != "off" else []
+                if {i["entry_id"] for _, i in rules} != {i["entry_id"] for i in run["checks"]}:
+                    raise ValueError("Project checks changed. Run the plan again.")
+                perms = _permissions(ws)
+                test_command = autopilot.known_verify(self.afs, ws.scope, self.config)
+                if mode != "off" and test_command and test_command != run["verify"]:
+                    raise ValueError("Project test command changed. Run the plan again.")
+                for path in run["files"]:
+                    if not await perms.decide(
+                        "Apply patch", "edit", {"path": path}, tool="edit_file"
+                    ):
+                        raise ValueError("Project permissions changed. Run the plan again.")
+                ws.apply_patch(run["patch"])
+                self._save(run, state="applied", applied=time.time(), learned=[])
+                corrected = ws.snapshot("accepted factory changes")
+                if ws._shadow("rev-parse", corrected + "^{tree}").stdout.strip() != run["tree"]:
+                    raise ValueError(
+                        "The resulting tree changed. Inspect the files before continuing."
+                    )
+                if run["candidates"]:
+                    for item in run["candidates"]:
+                        proof = {**item["proof"], "snapshot": current, "corrected": corrected}
+                        event = self.afs.events.log(rid, "check_proof", proof)
+                        self.afs.conn.commit()
+                        entry = self.bank.add(
+                            ws.scope,
+                            "record",
+                            json.dumps(proof["rule"], sort_keys=True),
+                            kind="check",
+                            subject=proof["path"],
+                            session_id=rid,
+                            source_events=[event],
+                            status="pending" if mode == "review" else "active",
+                        )
+                        if entry.accepted:
+                            run["learned"].append(
+                                checks.describe(
+                                    checks.decode(json.dumps(proof["rule"])),
+                                    self.bank.get(entry.entry_id),
+                                )
+                            )
+                    if any(
+                        c["kind"] == "regression" for c in run["learned"]
+                    ) and not autopilot.known_verify(self.afs, ws.scope, self.config):
+                        autopilot.set_project_verify(ws.scope, run["verify"])
+                self.afs.set_status(rid, "completed")
+        except Exception as exc:
+            if run["state"] == "applied":
+                run["error"] = f"Patch applied. Could not finish saving checks: {exc}"
+            else:
+                run.update(state="failed", error=str(exc))
+                self.afs.set_status(rid, "failed")
+        finally:
+            self._save(run)
+        return run

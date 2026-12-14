@@ -7,7 +7,7 @@ test('initial page contains no eager media or third-party players',()=>{
   const home=read('index.html');
   assert.doesNotMatch(home,/<iframe|<video[^>]*autoplay|<link[^>]+as="video"|<script[^>]+https:/i);
   const videos = home.match(/<video\b[^>]*>/g);
-  assert.equal(videos.length,3);
+  assert.equal(videos.length,4);
   for(const video of videos)assert.match(video,/preload="none"/);
   assert.doesNotMatch(read('weave.js'),/\.play\(/);
 });
@@ -19,7 +19,7 @@ test('Arena and Team keep two downloadable formats, captions and chapter navigat
       assert.ok(home.includes('assets/'+name+ext));
     }
   }
-  assert.equal(home.match(/<button data-time=/g).length,15);
+  assert.equal(home.match(/<button data-time=/g).length,20);
 });
 test('all published demos use the same IDs for outbound links and on-demand embeds',()=>{
   const player=read('site.js'), home=read('index.html');
@@ -122,4 +122,34 @@ test('every retention percentage links to the corresponding same-model submissio
     assert.equal(parts.length,arm==='kaos-qwen'?3:2,key);
     for (const part of parts.slice(1)) assert.equal(part.split('>')[1].split('<')[0],Number((n/24*100).toFixed(1))+'%',key);
   }
+});
+
+test('the software factory demo has captions and a chapter for the later refactor',()=>{
+  const section=read('index.html').split('id="factory"')[1].split('</section>')[0];
+  for(const ext of ['.mp4','.jpg','.vtt']){
+    assert.ok(section.includes('assets/factory'+ext));
+    assert.ok(fs.statSync(path.join(__dirname,'../assets/factory'+ext)).size>0);
+  }
+  assert.match(section,/data-time="78"/);
+  assert.match(read('assets/factory.vtt'),/refactor/);
+  assert.match(section,/scripted worker edits/);
+});
+
+test('both factory benchmark rows match the same projects and replay denominator',()=>{
+  const results=JSON.parse(read('../benchmarks/factory/expanded-results.json'));
+  const rows=read('index.html').split('id="factory-results"')[1].split('</section>')[0].match(/<tr><th scope="row">.*?<\/tr>/g);
+  assert.equal(rows.length,2);
+  const rate=(n,d)=>(100*n/d).toFixed(1).replace(/\.0$/,'')+'%';
+  ['native','factory'].forEach((arm,i)=>{
+    const attempts=results.rows.filter(row=>row.arm===arm);
+    assert.equal(new Set(attempts.map(r=>r.case)).size,16);
+    const verified=attempts.filter(r=>r.verified&&r.oracle);
+    const hits=verified.flatMap(r=>Object.entries(r.replay).filter(([name,v])=>name!=='clean'&&v.outcome==='hit'));
+    const times=attempts.map(r=>r.seconds).sort((a,b)=>a-b);
+    const tokens=attempts.reduce((n,r)=>n+r.input+r.output,0);
+    for(const value of [rate(verified.length,16),rate(hits.length,32),tokens.toLocaleString('en-US'),results.arms[arm].median_seconds.toFixed(1)+' s']){
+      assert.ok(rows[i].includes('>'+value+'</td>'),value);
+    }
+    assert.ok(Math.abs(results.arms[arm].median_seconds-(times[7]+times[8])/2)<.006);
+  });
 });

@@ -2082,7 +2082,8 @@ def setup_cmd(ctx, yes, check):
 
 
 def register(cli) -> None:
-    for cmd in (up, chat, consensus, lessons, sessions, usage, studio, desk_app, acp_server,
+    from kaos.cli.factory import factory
+    for cmd in (factory, up, chat, consensus, lessons, sessions, usage, studio, desk_app, acp_server,
                 connectors_group, models_group, team_group, project_group):
         cli.add_command(cmd)
     # `kaos doctor` looks; `kaos doctor fix` gets what is missing

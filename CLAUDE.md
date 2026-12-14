@@ -43,7 +43,7 @@ kaos/router/agent_sdk.py     → Claude Agent SDK provider (agent_sdk)
 kaos/router/cli_models.py    → Codex CLI / Gemini CLI as plain models (codex_cli, gemini_cli): JSON reply `{text, tool_calls}` (Codex: `--output-schema`; Gemini: asked for and checked here), own system prompt, no tools; text protocol only for an old CLI
 kaos/router/classifier.py    → LLM + heuristic classifier
 kaos/router/vllm_client.py   → Raw httpx vLLM client
-kaos/mcp/server.py           → MCP server (68 tools: core + 9 read-mostly `harness_*`; counts come from scripts/doc_facts.py)
+kaos/mcp/server.py           → MCP server (70 tools: core + 11 read-mostly `harness_*`; counts come from scripts/doc_facts.py)
 kaos/transfer.py             → export / import of one agent (complete or fails loudly)
 kaos/metaharness/isolated.py → candidates run in a child process with a timeout
 kaos/setup_check.py          → first-run checks (Git, an agent, gh) and fixed install commands; `kaos doctor fix` and the app's "Before you start" card

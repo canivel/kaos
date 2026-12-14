@@ -140,6 +140,7 @@ class Unit:
     files: list[str] = field(default_factory=list)
     landed: bool | None = None       # None = nothing to land
     note: str = ""
+    after: list[int] = field(default_factory=list)
 
 
 @dataclass
@@ -192,10 +193,19 @@ class Team(ConsensusBuilder):
 
     # ── swarm ────────────────────────────────────────────────────────
 
-    async def split(self, task: str, lead: str, n: int, run_id: str) -> list[Unit]:
+    async def split(self, task: str, lead: str, n: int, run_id: str, *, dependencies=False) -> list[Unit]:
         from kaos.harness.tools import WorkspaceTools
         paths = WorkspaceTools(self.workspace).glob("*").splitlines()[:100]
-        prompt = SPLIT_PROMPT.format(task=task, n=n, paths=json.dumps(paths)[:3600])
+        template = SPLIT_PROMPT
+        if dependencies:
+            template = (template.replace("independent units", "ordered units")
+                        .replace("AT THE SAME TIME", "when their prerequisites finish")
+                        .replace("independent deliverable, in the order requested", "deliverable, prerequisites first"))
+        prompt = template.format(task=task, n=n, paths=json.dumps(paths)[:3600])
+        if dependencies:
+            prompt += ("\nOrder prerequisites first. Each unit may include an after array of "
+                       "earlier unit numbers (starting at 1) whose changes it requires. "
+                       "Use [] for independent work. Keep files disjoint.")
         try:
             data = await self._ask_json(lead, prompt, "lead", run_id)
             raw = data.get("units")
@@ -208,7 +218,12 @@ class Team(ConsensusBuilder):
                 files = part.get("files") or []
                 if not isinstance(files, list) or len(files) > 30 or (len(raw) > 1 and not files):
                     return []
+                after = part.get("after", []) if dependencies else []
+                if not isinstance(after, list) or any(
+                        type(i) is not int or not 1 <= i <= len(units) for i in after):
+                    return []
                 units.append(Unit(
+                    after=sorted(set(after)),
                     name=str(part.get("name") or f"unit-{len(units) + 1}")[:40],
                     brief=str(part["brief"])[:4000],
                     files=[self.workspace.rel(f) for f in files]))

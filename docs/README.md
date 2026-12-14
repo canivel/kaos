@@ -20,7 +20,7 @@ A fix had to pass the project tests and unseen examples. The regression test als
 ### Desktop and roadmap
 
 - [Manage desktop updates](app.md#software-updates). Kaos downloads compatible app updates in the background and applies them on the next launch.
-- [Software factory proposal](roadmap/software-factory.md). Follow a resumable upload feature from requirements through parallel work, independent tests, team learning and a draft pull request.
+- [Software factory](app.md#software-factory). Connect tasks, reassign a failed change and verify the result. [Watch a ticket scanner fail and recover](https://www.kaosharness.com/#factory) or [compare against the single agent](../benchmarks/factory/README.md). [Read the full proposal](roadmap/software-factory.md).
 
 ## Can a new session recover the fix?
 
@@ -100,7 +100,7 @@ Time and estimated cost per fix include failed attempts. We divided each total b
 | Operations | [Dashboard](dashboard.md) · [Deployment](deployment.md) · [Meta-Harness](meta-harness.md) |
 | Tutorials | [Local models](tutorial-local-agents.md) · [Autoresearch](tutorial-autoresearch.md) · [Use cases](use-cases.md) · [Code examples](../examples/) |
 
-The base runtime runs on 4 dependencies. The router supports **7 providers**. The MCP server exposes 68 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
+The base runtime runs on 4 dependencies. The router supports **7 providers**. The MCP server exposes 70 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
 
 ## Evidence and research
 

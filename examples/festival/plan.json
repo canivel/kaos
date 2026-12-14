@@ -1,0 +1,23 @@
+{
+  "cwd": ".",
+  "goal": "Show how many people can still enter the festival",
+  "verify": "python3 -m unittest discover",
+  "acceptance": "python3 board_test.py",
+  "assignments": [
+    {
+      "model": "local",
+      "fallback": "local",
+      "task": "Fix admissions.py. Count each ticket ID once across all gates. Add a unittest in test_admissions.py.",
+      "acceptance": "python3 acceptance_test.py"
+    },
+    {
+      "model": "local",
+      "task": "Fix capacity.py. Remaining capacity must never be negative. Add a unittest in test_capacity.py."
+    },
+    {
+      "model": "local",
+      "after": [1, 2],
+      "task": "Create board.py. Implement spaces(limit, scans) using admissions.guests and capacity.remaining."
+    }
+  ]
+}

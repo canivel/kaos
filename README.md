@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/canivel/kaos/releases/latest"><strong>Download Kaos</strong></a>　·　
+  <a href="https://www.kaosharness.com/#factory">Watch Software factory</a> ·
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
   <a href="docs/README.md">Documentation</a>　·　
@@ -14,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.5.0" src="https://img.shields.io/badge/version-3.5.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.6.0" src="https://img.shields.io/badge/version-3.6.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -41,7 +42,30 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 [Compare each task and recompute the scores](benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](docs/project-checks.md#small-bug-fixes)
 
-[Desktop updates](docs/app.md#software-updates) · [Software factory proposal](docs/roadmap/software-factory.md)
+## Software factory in Kaos 3.6
+
+Two festival gates sync three scans. A17, B42, A17. The first fix still counts three guests because it only filters consecutive duplicates. Your acceptance test expects two.
+
+[![Kaos runs two assignments in parallel](website/assets/factory.jpg)](https://www.kaosharness.com/#factory)
+
+1. **Run independent work together.** One worker counts tickets and another calculates remaining capacity. The board worker waits for both patches.
+2. **Reject a bad patch.** Kaos runs your acceptance test. If it fails, the retry model you selected gets a fresh copy. Kaos tests the combined result before you can apply it.
+3. **Keep the check.** A new regression test has to fail twice before the fix and pass twice after. When a later refactor counts scans again, the worker gets the failing example automatically.
+
+[Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](examples/festival) · [Desktop guide](docs/app.md#software-factory) · [CLI](docs/cli-reference.md#kaos-factory) · [MCP](docs/mcp-integration.md#coding-harness-11) · [Desktop updates](docs/app.md#software-updates)
+
+### Factory benchmark
+
+We ran 16 small Python projects with two bugs each on the same local Qwen3.8 27B model. Six projects came from the preview and ten were new. A project had to pass its own tests and separate examples for both bugs. We then removed the generated tests and brought back one bug at a time.
+
+| Workflow | Projects passed | Returning bugs identified | Total tokens | Median project time |
+| --- | ---: | ---: | ---: | ---: |
+| Kaos 3.5 single agent | 87.5% | 50% | 768,864 | 158.2 s |
+| Kaos 3.6 factory | 87.5% | 87.5% | 187,637 | 41.3 s |
+
+Saved checks identified 28 of 32 returning bugs in the factory and 16 in the single agent. The factory used 75.6% fewer tokens. We supplied the assignments and ran four projects at a time on one Mac. Times include verification. They exclude planning and human review. This is a development benchmark with one run per project and workflow.
+
+[Inspect each run, limitations and reproduction steps](benchmarks/factory/README.md)
 
 ## Can a new session recover the fix?
 
@@ -204,6 +228,6 @@ The [three-task Sonnet study](benchmarks/terminal_bench/dev/speed-2026-12-12.md)
 
 ## Build with Kaos
 
-The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 68 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
+The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 70 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
 
 [Developer reference](docs/README.md#developer-reference) · [Architecture](docs/architecture.md) · [Examples](examples/) · [Credits and citations](docs/credits.md) · [MIT license](LICENSE)
