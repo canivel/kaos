@@ -277,6 +277,7 @@ async def test_malformed_examples_get_one_retry_without_running(project):
 
 @pytest.mark.asyncio
 async def test_node_examples_validate_before_and_after_and_persist(project):
+    import os
     import shutil
     offline(project)
     if not shutil.which("node"):
@@ -286,13 +287,23 @@ async def test_node_examples_validate_before_and_after_and_persist(project):
     ws.write_text("ids.test.js", """const ids = require('./ids');
 require('node:test')('empty', () => require('node:assert/strict').deepEqual(ids([]), []));
 """)
+    command = "node --test"
+    if os.name == "nt":
+        # As in test_regression_checks, AppContainer needs a single-process
+        # runner. Discover both the original and the proposed test on each run.
+        ws.write_text("suite.cjs", """const fs = require('node:fs');
+for (const file of fs.readdirSync('.').sort()) {
+  if (file.endsWith('.test.js')) require('./' + file);
+}
+""")
+        command = "node suite.cjs"
     data = {"rule": "get_record_ids", "cases": [
         {"args": [[{"id": "';process.exit(1)//"}]], "expected": ["';process.exit(1)//"]},
         {"args": [[{"id": 1}, {"id": 1}]], "expected": [1, 1]}]}
     answer = example_proposal(data, "module.exports = (rows) => rows.map(r=>r.id);")
     router = ScriptedRouter([answer])
     async with Session(*project, NativeBackend(router), permissions=Permissions("auto"),
-                       config={"harness": {"verify": "node --test"}}) as s:
+                       config={"harness": {"verify": command}}) as s:
         result = await s.prompt("Fix ids.js. Return each object's ID in order.")
         assert result.stop_reason == "end_turn" and regression.active(s)
         assert "require('./ids')" in ws.read_text("ids_regression.test.js")
