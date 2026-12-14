@@ -38,8 +38,11 @@ def _additional_action(text):
     # about edits and files in the normal tool loop, including ambiguous ones.
     text = text.replace("’", "'")
     text = re.sub(r"\[\s*\w+\s*,\s*stop\s*[)\]]", "interval", text, flags=re.I)
-    if not re.search(r"(?<!-)\b(?:files?|changes?|tests?|checks?|validation|steps?|code|edits?|approv\w*|tools?|commands?|permissions?)\b",
+    if not re.search(r"(?<!-)\b(?:files?|changes?|tests?|checks?|validation|steps?|code|edits?|"
+                     r"errors?|failures?|warnings?|approv\w*|tools?|commands?|permissions?)\b",
                      text, re.I):
+        # Stopping a sequence at a described item is an algorithmic requirement.
+        text = re.sub(r"\bstop at the first [\w-]+ (?:that|whose|which)\b", "until", text, flags=re.I)
         text = re.sub(r"\bskip (?:empty|null|blank|missing|invalid)\b", "exclude", text, flags=re.I)
         text = re.sub(r"\b(?:do not|don't) (count|include|return|round|reserve|sort|discard|merge)\b",
                       r"\1", text, flags=re.I)

@@ -71,6 +71,8 @@ def _restricted(text):
     # Keep the conservative behavior whenever files or code are mentioned.
     text = text.replace("’", "'")
     if not re.search(r"\b(?:files?|code|tests?|functions?|edits?|changes?|implementation|output)\b", text, re.I):
+        # A qualification on a gap between data items is not a limit on file edits.
+        text = re.sub(r"\bbetween ([\w-]+) only(?=[.,;]|$)", r"between \1", text, flags=re.I)
         text = re.sub(r"\b(count|filter|include|process|accept|select|match) only\b", r"\1", text, flags=re.I)
     return _RESTRICTED.search(text)
 

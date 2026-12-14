@@ -574,3 +574,13 @@ async def test_rounding_probe_rejects_truncation_even_when_original_examples_agr
         assert "[2], 1" in s.workspace.read_text(ADDED)
         assert s.workspace.read_text("clamp.py").strip() == correct
         assert len(router.seen) == 3
+
+
+def test_sequence_qualifiers_preserve_instructions_about_edits_and_stopping(project):
+    ws = project[1]
+    task = "Fix clamp.py. Insert a space between tokens only. Stop at the first token that exceeds the size."
+    assert not regression._restricted(task) and focused.target(ws, task)
+    assert regression._restricted("Fix clamp.py. Move data between files only.")
+    for suffix in ("Stop at the first failure.", "Stop at the first test that fails.",
+                   "Stop at the first error that needs attention.", "Stop before editing."):
+        assert not focused.target(ws, "Fix clamp.py. " + suffix)
