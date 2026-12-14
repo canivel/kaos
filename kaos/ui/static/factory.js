@@ -10,7 +10,7 @@
   const line = (...kids) => node('line', ...kids);
   const error = e => { $('fx-error').textContent = e?.message || e || ''; };
   const live = r => ['building','preparing','verifying','applying'].includes(r.state);
-  const states = {preparing:'Preparing', building:'Building', verifying:'Verifying', review:'Ready for review',
+  const states = {paused:'Paused', preparing:'Preparing', building:'Building', verifying:'Verifying', review:'Ready for review',
     applied:'Applied', applying:'Applying', failed:'Blocked', stopped:'Stopped', interrupted:'Interrupted',
     blocked:'Blocked', retrying:'Reassigned', running:'Working', waiting:'Queued', finished:'Finished'};
   const chip = state => el('span', {class:'fx-state ' + state, text:states[state]});
@@ -81,7 +81,7 @@
     const read = () => ({cwd:cwd.value.trim(), goal:goal.value.trim(), verify:command.value.trim(),
       acceptance:acceptance.value.trim(),
       workers:fields.map(f => ({task:f.task.value.trim(),model:f.model.value,
-        fallback:f.retry.value, acceptance:f.gate.value.trim(),
+        auto_route:f.auto.checked, fallback:f.retry.value, acceptance:f.gate.value.trim(),
         after:fields.flatMap((other,i) => f.needs.has(other) ? [i+1] : [])}))});
     const remember = () => { draft = read(); approval.checked = false; };
     const choose = button('Browse', async () => {
@@ -121,9 +121,12 @@
         ...models.map(m=>el('option',{value:m.name,text:'Retry with ' + m.label,selected:m.name===w.fallback})));
       const gate = el('input',{value:w.acceptance || '',maxlength:300,placeholder:'Optional test command',spellcheck:false});
       const links = line();
-      const f = {number, model, task, remove, retry, gate, links, needs:new Set()};
+      const auto = el('input',{type:'checkbox',checked:!!w.auto_route});
+      const f = {number, model, task, remove, retry, gate, auto, links, needs:new Set()};
       const row = node('assignment', line(number, model, remove), task, links,
-        node('options', field('If this worker fails',retry), field('Acceptance test',gate)));
+        node('options', field('If this worker fails',retry), field('Acceptance test',gate)),
+        el('label',{class:'fx-consent'},auto,'Choose between these two models using past acceptance results'),
+        small('Requires two different models and an acceptance test. Kaos keeps your first choice until both models have enough results.'));
       fields.push(f); assignments.append(row); renumber();
     }
     function populate(workers) {
@@ -221,7 +224,15 @@
         live(r) ? 'Evaluating' : plural(r.candidates.length,'new check')})));
     flow.classList.toggle('active',live(r));
     const reviewing = r.state === 'review';
-    const primary = reviewing ? button('Apply ' + plural(count,'file'), async e => {
+    const resumable = ['paused','interrupted'].includes(r.state) && r.resumable;
+    async function transition(action,e) {
+      e.target.disabled=true;
+      try { openRun(r.id,await request(action,{id:r.id,approved:true})); }
+      catch(err){error(err);e.target.disabled=false;}
+    }
+    const pause = ['building','preparing'].includes(r.state) &&
+      (r.pausing ? small('Pausing after active workers finish') : button('Pause',e=>transition('pause',e)));
+    const primary = resumable ? button('Resume build',e=>transition('resume',e),'primary') : reviewing ? button('Apply ' + plural(count,'file'), async e => {
       e.target.disabled = true;
       try { openRun(r.id, await request('apply', {id:r.id,approved:true})); }
       catch (err) { error(err); e.target.disabled = false; }
@@ -237,6 +248,11 @@
       return node('unit',
         line(node('number',String(i+1).padStart(2,'0')),el('strong',{text:modelLabel(one.actual || one.current || one.model)}),chip(one.state)),
         node('task',one.task),
+        one.checkpoint && node('green','✓ Checkpoint saved'),
+        one.route && node('route', node('cap','Model selection · ' + one.route.category),
+          el('strong',{text:modelLabel(one.route.selected) + ' · ' + one.route.reason}),
+          ...Object.entries(one.route.scores).map(([key,v])=>small(modelLabel(key) + ' · ' +
+            (v.trials ? v.passed+' of '+v.trials+' accepted' : 'No matching trials')))),
         one.after?.length > 0 && node('tag', 'After worker ' + one.after.join(' + ')),
         ...(one.attempts || []).map((a,j) => a.acceptance ?
           details((j?'Replacement':'Attempt 1') + ' · ' + modelLabel(a.model) + ' · Acceptance ' +
@@ -271,7 +287,10 @@
       rules(r), ...r.candidates.map(c => {
         const saved = r.learned?.find(l=>l.file === c.proof.path && l.title === c.title);
         return node('proof', node('cap',saved ? (saved.status==='active' ? 'Active' : 'Pending approval') : 'Proposed'),
-          el('strong',{text:c.title}),small(c.proof.path), c.proof.before_failures ?
+          el('strong',{text:c.title}),small(c.proof.path),
+          c.proof.extension && node('route',node('cap','Coverage revision ' + c.proof.extension.revision),
+            el('strong',{text:'Extends ' + c.proof.extension.title}),
+            small('The previous check still catches its original bug. It passed twice before this fix. Both tests stay in the project.')), c.proof.before_failures ?
             line(node('red','2 failed before'),node('green','2 passed after')) :
             small('Violation found before the edit and absent afterward.'));
       }), !r.candidates.length && r.mode !== 'off' && small(live(r) ?
@@ -279,10 +298,13 @@
       r.candidates.length > 0 && reviewing && small(r.mode === 'review' ?
         'Applying sends these checks to Learning for approval.' : 'Applying saves these checks and the test command for future builds.'));
     const expanded = [...body.querySelectorAll('details')].map(d=>d.open);
-    body.replaceChildren(node('intro', line(chip(r.state),small(r.cwd), primary),el('h2',{text:r.goal}),
+    body.replaceChildren(node('intro', line(chip(r.state),small(r.cwd),pause,primary),el('h2',{text:r.goal}),
       line(small(elapsed((r.finished || Date.now()/1000) - r.started)), small(plural(r.usage.calls,'model call')),
         small(total(r.usage)), r.usage.usd != null && small('$' + r.usage.usd.toFixed(4)))),
-      flow, ...(warning ? [warning] : []), node('grid',node('work',r.error && node('block',r.error), title('Workers'), ...workers,
+      flow, ...(resumable ? [node('route',title('Resume from saved work'),
+        small(w.filter(x=>x.checkpoint).length + ' of ' + w.length + ' patches saved. Resume approves running unfinished work and tests with the same models and commands.'),
+        el('code',{text:[r.verify,r.acceptance,...w.map(x=>x.acceptance)].filter(Boolean).join(' · ')}))] : []),
+      ...(warning ? [warning] : []), node('grid',node('work',r.error && node('block',r.error), title('Workers'), ...workers,
         r.patch && details('Combined patch · ' + plural(count,'file'),patch,!live(r))),
       node('aside',node('box',line(title('Verification'),r.report && node(!passed?'red':r.state==='verifying'?'tag':'green', !passed?'Failed':r.state==='verifying'?'Running':verified?'Passed':'Incomplete')),
         el('code',{text:r.verify}), !r.report ? small(live(r)?'Waiting for the combined patch.':'Verification did not complete.') :
@@ -319,7 +341,7 @@
     const requested = new URLSearchParams(location.hash.slice(1)).get('run');
     try {
       latest = (await request('history')).runs;
-      const after = latest.find(live) || latest.find(r=>r.id === (selected || requested)) || (!draft && latest.find(r=>r.state==='review'));
+      const after = latest.find(live) || latest.find(r=>r.id === (selected || requested)) || (!draft && latest.find(r=>['review','paused','interrupted'].includes(r.state)));
       if (after) openRun(after.id); else edit();
     } catch(e) { error(e); }
   }

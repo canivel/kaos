@@ -1,4 +1,4 @@
-"""Local software factory commands. Only run and apply can execute a build."""
+"""Local software factory commands. Only run, resume and apply can execute a build."""
 
 import asyncio
 import json
@@ -85,8 +85,55 @@ def run(ctx, spec, approve):
 
     record = execute(lambda: asyncio.run(build()))
     emit(record)
-    if record["state"] != "review":
+    if record["state"] not in ("review", "paused"):
         ctx.exit(1)
+
+
+@factory.command()
+@click.argument("run_id")
+@click.pass_obj
+def pause(obj, run_id):
+    """Allow running workers to finish and pause before dispatching more work."""
+    run = execute(lambda: obj[0].pause(run_id))
+    emit(dict(id=run["id"], pausing=True))
+
+
+@factory.command()
+@click.argument("run_id")
+@click.option(
+    "--approve", is_flag=True, required=True, help="Run remaining work in fresh project copies."
+)
+@click.pass_context
+def resume(ctx, run_id, approve):
+    """Reuse completed patches, then repeat verification."""
+    service, mode = ctx.obj
+
+    async def restart():
+        service.resume(run_id, mode)
+        return await service.wait(run_id)
+
+    record = execute(lambda: asyncio.run(restart()))
+    emit(record)
+    if record["state"] not in ("review", "paused"):
+        ctx.exit(1)
+
+
+@factory.command()
+@click.argument("task")
+@click.option(
+    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
+@click.option("--model", required=True)
+@click.option("--fallback", required=True)
+@click.option("--acceptance", required=True)
+@click.pass_obj
+def route(obj, task, cwd, model, fallback, acceptance):
+    """Explain which of two models Kaos would choose. Runs no commands."""
+    from kaos.harness.workspace import scope_key
+
+    if obj[1] == "off":
+        raise click.ClickException("Routing requires learning.")
+    emit(execute(lambda: obj[0].route(scope_key(cwd), task, model, fallback, acceptance)))
 
 
 @factory.command("list")

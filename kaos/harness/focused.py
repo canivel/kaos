@@ -412,6 +412,16 @@ async def attempt(backend, text, context, before, command):
         return None, 0
     try:
         item = assigned_target(s.workspace, assignment) if assignment else target(s.workspace, text)
+        if (assignment and not item and s.learning and not regression._restricted(text)
+                and (sibling := target(s.workspace, assignment))):
+            # A second fix can grow coverage without editing the original check.
+            # Only infer the new test path for a known, unchanged sibling.
+            for rule, _ in regression.active(s):
+                if (rule.test == sibling.example and rule.command_hash == regression.digest(command.encode())
+                        and await s._decide(f"read_file {rule.test}", "read", {"path": rule.test}, tool="read_file")
+                        and regression.digest(regression._read(s.workspace.root, rule.test)) == rule.content_hash):
+                    item = Target(sibling.path, "", sibling.test)
+                    break
         if not item:
             return None, 0
         for name in filter(None, (item.path, item.example)):

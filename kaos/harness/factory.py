@@ -7,6 +7,7 @@ The coordinator owns the durable run record, usage ledger and project scope.
 from __future__ import annotations
 
 import asyncio
+from uuid import uuid4
 import json
 import os
 import re
@@ -17,7 +18,16 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from kaos import Kaos
-from kaos.harness import autopilot, budget, checks, hooks, hostos, regression, shared
+from kaos.harness import (
+    autopilot,
+    budget,
+    checks,
+    factory_evidence,
+    hooks,
+    hostos,
+    regression,
+    shared,
+)
 from kaos.harness.bank import MemoryBank
 from kaos.harness.permissions import denied
 from kaos.harness.session import Backend, NativeBackend, Permissions, Session
@@ -25,6 +35,7 @@ from kaos.harness.tools import build_registry
 from kaos.harness.workspace import Workspace
 
 KEY = "factory.run.v1"
+PAUSE = "factory.pause.v1"
 LIVE = {"preparing", "building", "verifying", "applying"}
 TEST = re.compile(r"(^|[/_.-])(tests?|specs?|__tests__)([/_.-]|$)", re.I)
 
@@ -235,6 +246,33 @@ def _copy(source, snapshot, rules):
                 db.close()
 
 
+class Paused(Exception):
+    pass
+
+
+def _fingerprint(value):
+    return regression.digest(json.dumps(value, sort_keys=True).encode())
+
+
+def _checkpoint_hash(run, worker, patch):
+    return _fingerprint([run["base"], worker["number"], worker["files"], patch])
+
+
+def _policy(ws, config, workers):
+    # A saved model name may have been repointed at a different provider.
+    # Only persist a digest, never credentials or the configuration.
+    names = {w[k] for w in workers for k in ("model", "fallback") if w[k]}
+    models = {name: (config.get("models") or {}).get(name) for name in names}
+    return _fingerprint(
+        [
+            models,
+            _permissions(ws).rules(),
+            config.get("hooks"),
+            (config.get("harness") or {}).get("hooks"),
+        ]
+    )
+
+
 class Factory:
     def __init__(self, afs, backend, config=None):
         self.afs, self.backend, self.config = afs, backend, config or {}
@@ -251,16 +289,123 @@ class Factory:
         self.afs.set_state(run["id"], KEY, run)
 
     def get(self, rid):
-        if self.current and self.current["id"] == rid:
+        if self.current and self.current["id"] == rid and self.current["state"] in LIVE:
+            if self.current["state"] in ("preparing", "building") and self._pause_requested(
+                self.current
+            ):
+                self.current["pausing"] = True
             return self.current
         run = self.afs.get_state_or(rid, KEY)
         if not run or run.get("id") != rid:
             raise ValueError("Unknown build.")
         if run["state"] in LIVE and not hostos.pid_alive(run.get("pid")):
+            if run["state"] == "applying":
+                run.pop("resumable", None)
             run.update(
                 state="interrupted", error="Build interrupted. Inspect the folder before retrying."
             )
+        if run["state"] in ("preparing", "building") and self._pause_requested(run):
+            run["pausing"] = True
         return run
+
+    def _claim(self, run, state):
+        # Compare the durable generation so two clients cannot resume or apply
+        # the same result, even if they read it at exactly the same time.
+        row = self.afs.conn.execute(
+            "SELECT value FROM state WHERE agent_id=? AND key=?", (run["id"], KEY)
+        ).fetchone()
+        if not row:
+            raise ValueError("Unknown build.")
+        previous = json.loads(row[0])
+        if (
+            previous["updated"] != run["updated"]
+            or previous.get("generation") != run.get("generation")
+            or (previous["state"] != run["state"] and run["state"] != "interrupted")
+        ):
+            raise ValueError("Build has changed. Refresh before continuing.")
+        run.update(state=state, pid=os.getpid(), generation=uuid4().hex, updated=time.time())
+        result = self.afs.conn.execute(
+            "UPDATE state SET value=? WHERE agent_id=? AND key=? AND value=?",
+            (json.dumps(run), run["id"], KEY, row[0]),
+        )
+        self.afs.conn.commit()
+        if result.rowcount != 1:
+            raise ValueError("Another client claimed this build.")
+
+    def _pause_requested(self, run):
+        return bool(
+            run.get("generation") and self.afs.get_state_or(run["id"], PAUSE) == run["generation"]
+        )
+
+    def pause(self, rid):
+        run = self.get(rid)
+        if run["state"] not in ("preparing", "building") or not run.get("generation"):
+            raise ValueError("Only preparing or building runs can pause.")
+        self.afs.set_state(rid, PAUSE, run["generation"])
+        run["pausing"] = True
+        return run
+
+    def resume(self, rid, mode, ceiling=None):
+        self._idle()
+        run = self.get(rid)
+        if (
+            run["state"] not in ("paused", "interrupted")
+            or not run.get("resumable")
+            or not run.get("base")
+            or mode != run["mode"]
+        ):
+            raise ValueError(
+                "Choose a paused or interrupted build with the original learning mode."
+            )
+        limits = budget.from_config(self.config, ceiling or None)
+        for key in ("conversation", "day"):
+            for name, cap in (run["limits"][key] or {}).items():
+                if (limits[key] or {}).get(name, float("inf")) > cap:
+                    raise ValueError(
+                        "Restore the original budget or a tighter limit before resuming."
+                    )
+        for w in run["workers"]:
+            if w.get("checkpoint") is not None:
+                if w.get("digest") != _checkpoint_hash(run, w, w["checkpoint"]):
+                    raise ValueError("Stored patch changed. Start a new build.")
+            elif w["state"] in ("failed", "blocked") or len(w["attempts"]) >= 4:
+                raise ValueError(
+                    "A worker failed or exhausted its recovery attempts. Start a new build."
+                )
+        self._claim(run, "preparing")
+        for key in ("finished", "report", "exit", "output", "pausing"):
+            run.pop(key, None)
+        for w in run["workers"]:
+            if "checkpoint" not in w:
+                if w["attempts"]:
+                    interrupted = w["attempts"][-1]
+                    interrupted.update(
+                        interrupted=True, passed=False, error="Interrupted before checkpoint"
+                    )
+                w.update(state="waiting", files=[], error="")
+        run.update(
+            error="",
+            patch="",
+            files=[],
+            candidates=[],
+            gates=[],
+            limits=limits,
+            resumes=run.get("resumes", 0) + 1,
+        )
+        self.current, self.stopping = run, False
+        self._save(run)
+        self.task = asyncio.create_task(self._build(run, limits))
+        return run
+
+    def route(self, scope, task, model, fallback, command):
+        rows = self.afs.conn.execute(
+            "SELECT value FROM state WHERE key=? AND json_extract(value,'$.scope')=? "
+            "AND json_extract(value,'$.state') IN ('applied','failed') ORDER BY updated_at DESC LIMIT 100",
+            (KEY, scope),
+        )
+        return factory_evidence.choose(
+            (json.loads(row[0]) for row in rows), task, model, fallback, command
+        )
 
     def history(self, *, scope=None):
         rows = self.afs.conn.execute(
@@ -385,6 +530,7 @@ class Factory:
                 if a.get("fallback")
                 else "",
                 acceptance=_command(a.get("acceptance")),
+                auto_route=a.get("auto_route") is True,
                 attempts=[],
                 task=_valid_text(a.get("task"), "an assignment", 3000),
                 model=_valid_text(a.get("model"), "a model", 200),
@@ -415,6 +561,16 @@ class Factory:
             known = autopilot.known_verify(self.afs, ws.scope, self.config)
             if mode != "off" and known and known != verify:
                 raise ValueError("Use the project test command or update it in the project first.")
+            for w in workers:
+                if w["auto_route"]:
+                    if mode == "off":
+                        raise ValueError("Enable learning to route by past results.")
+                    route = self.route(
+                        ws.scope, w["task"], w["model"], w["fallback"], w["acceptance"]
+                    )
+                    w["route"] = route
+                    if route["selected"] != w["model"]:
+                        w["model"], w["fallback"] = w["fallback"], w["model"]
             rid = self.afs.spawn("factory", config={"scope": ws.scope, "cwd": str(ws.root)})
             self.afs.conn.execute(
                 "INSERT INTO harness_sessions (session_id,scope,backend,learning,metadata) VALUES (?,?,?,?,?)",
@@ -422,6 +578,9 @@ class Factory:
             )
             run = dict(
                 id=rid,
+                generation=uuid4().hex,
+                limits=limits,
+                policy=_policy(ws, self.config, workers),
                 pid=os.getpid(),
                 cwd=str(ws.root),
                 goal=goal,
@@ -451,14 +610,14 @@ class Factory:
             await asyncio.shield(self.task)
         return self.get(rid)
 
-    async def stop(self, rid):
+    async def stop(self, rid, *, closing=False):
         if (
             not self.current
             or self.current["id"] != rid
             or self.current["state"] not in LIVE - {"applying"}
         ):
             raise ValueError("Build is not running.")
-        self.stopping = True
+        self.stopping = "closing" if closing else True
         for session in list(self.sessions):
             session.workspace.interrupt()
             await session.cancel()
@@ -482,6 +641,12 @@ class Factory:
             worker["activity"] = str(data.get("title") or data.get("kind") or "Working")[:150]
         elif event.type == "model":
             worker["actual"] = data.get("name")
+            attempt = worker["attempts"][-1]
+            if attempt.get("served") and attempt["served"] != worker["actual"]:
+                attempt["mixed"] = True
+            attempt["served"] = worker["actual"]
+        elif event.type == "usage":
+            worker["attempts"][-1]["usage"] = dict(data["total"])
         else:
             return
         self._save(run)
@@ -499,7 +664,10 @@ class Factory:
 
     async def _worker(self, run, source, rules, worker, inherited):
         # A replacement starts from the same prerequisites, never the failed patch.
+        start = worker["attempts"][-1].get("slot", 1) if worker["attempts"] else 1
         for attempt, model in enumerate((worker["model"], worker["fallback"]), 1):
+            if attempt < start:
+                continue
             if not model:
                 break
             self._checkpoint()
@@ -513,7 +681,7 @@ class Factory:
                 reply="",
                 usage=budget.empty(),
             )
-            receipt = dict(model=model, started=time.time())
+            receipt = dict(model=model, slot=attempt, started=time.time())
             worker["attempts"].append(receipt)
             try:
                 patch = await self._attempt(run, source, rules, worker, inherited, model)
@@ -654,10 +822,18 @@ class Factory:
         pending = set(workers)
         running, patches, errors = {}, {}, {}
         occupied = set()
+        for n, w in workers.items():
+            if "checkpoint" in w:
+                patches[n] = w["checkpoint"]
+                occupied.update(w["files"])
+                pending.remove(n)
         try:
             while pending or running:
                 self._checkpoint()
-                for n in sorted(pending):
+                pausing = self._pause_requested(run)
+                if pausing and not running and not errors:
+                    raise Paused()
+                for n in sorted(pending) if not pausing else []:
                     w = workers[n]
                     if any(i in errors for i in w["inputs"]):
                         w.update(state="blocked", error="A prerequisite failed.")
@@ -683,6 +859,7 @@ class Factory:
                             )
                         occupied.update(w["files"])
                         patches[n] = patch
+                        w.update(checkpoint=patch, digest=_checkpoint_hash(run, w, patch))
                     except Exception as exc:
                         errors[n] = exc
                         w.update(state="stopped" if self.stopping else "failed", error=str(exc))
@@ -690,6 +867,8 @@ class Factory:
             self._checkpoint()
             if errors:
                 raise next(iter(errors.values()))
+            if self._pause_requested(run):
+                raise Paused()
             return list(patches.values())
         finally:
             for job in running:
@@ -718,11 +897,28 @@ class Factory:
                     else []
                 )
                 base = await asyncio.to_thread(source.snapshot, "factory input")
+                fingerprint = _fingerprint(
+                    sorted((i["entry_id"], i["text"], i["status"]) for _, i in rules)
+                )
+                if source.scope != run["scope"] or run["policy"] != _policy(
+                    source, self.config, run["workers"]
+                ):
+                    raise ValueError("Project or permissions changed. Start a new build.")
+                if run.get("base"):
+                    known = autopilot.known_verify(self.afs, source.scope, self.config)
+                    if (
+                        source.diff(run["base"], base, stat=True)
+                        or run.get("fingerprint") != fingerprint
+                        or (run["mode"] != "off" and known and known != run["verify"])
+                    ):
+                        raise ValueError("Project, tests or checks changed. Start a new build.")
                 self._checkpoint()
                 self._save(
                     run,
                     state="building",
-                    base=base,
+                    base=run.get("base", base),
+                    resumable=True,
+                    fingerprint=fingerprint,
                     checks=[checks.describe(r, i) for r, i in rules if i["status"] == "active"],
                 )
                 with budget.within(ledger):
@@ -732,11 +928,19 @@ class Factory:
                 self._save(run, state="verifying", files=files, patch="".join(patches))
                 await self._verify(run, source, rules)
                 self._checkpoint()
-                self._save(run, state="review")
+                self._save(run, state="review", resumable=False)
+        except Paused:
+            self._save(run, state="paused", pausing=False)
         except (Exception, asyncio.CancelledError) as exc:
             self._save(
                 run,
-                state="stopped" if self.stopping else "failed",
+                state=(
+                    "paused"
+                    if self.stopping == "closing" and run.get("base")
+                    else "stopped"
+                    if self.stopping
+                    else "failed"
+                ),
                 error=str(exc) or type(exc).__name__,
             )
         finally:
@@ -747,7 +951,10 @@ class Factory:
             )
             self._save(run, finished=time.time())
             self.afs.set_status(
-                rid, {"review": "paused", "stopped": "killed"}.get(run["state"], "failed")
+                rid,
+                {"review": "paused", "paused": "paused", "stopped": "killed"}.get(
+                    run["state"], "failed"
+                ),
             )
 
     async def _verify(self, run, source, rules):
@@ -822,6 +1029,30 @@ class Factory:
                         )
                         proof = event["payload"]
                         if checks.decode(json.dumps(proof["rule"])) not in known:
+                            if proof["rule"]["kind"] == "regression" and len(worker["files"]) == 2:
+                                proof = dict(
+                                    proof,
+                                    implementation=next(
+                                        p for p in worker["files"] if p != proof["path"]
+                                    ),
+                                )
+                                if run["checks"] and await regression._permit(
+                                    gate, run["verify"], "Replay previous check and controls"
+                                ):
+                                    try:
+                                        extra = await asyncio.to_thread(
+                                            factory_evidence.extension,
+                                            source,
+                                            self.bank,
+                                            worker["files"],
+                                            proof,
+                                            run["verify"],
+                                            run["base"],
+                                        )
+                                    except regression._ERRORS:
+                                        extra = None
+                                    if extra:
+                                        proof["extension"] = extra
                             run["candidates"].append(dict(title=item["title"], proof=proof))
                 final = checks.scan(gate, paths)
                 if final["problems"]:
@@ -833,8 +1064,11 @@ class Factory:
         run = self.get(rid)
         if run["state"] != "review" or mode != run["mode"]:
             raise ValueError("Review a verified build with the original learning settings first.")
+        self._claim(run, "applying")
+        if self.current and self.current["id"] == rid:
+            self.current.update(run)
+            run = self.current
         self.current = run
-        self._save(run, state="applying", pid=os.getpid())
         try:
             with Workspace(run["cwd"], strict=not hostos.is_windows(), network=False) as ws:
                 self._validate_root(ws)

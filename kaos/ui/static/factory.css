@@ -138,3 +138,8 @@
 #factory .fx-link input { width:auto; margin:0; accent-color:#9971ef }
 #factory .fx-state.retrying { color:#f6c26d }
 #factory .fx-state.blocked { color:#ff968b }
+.fx-route { display:grid;gap:7px;padding:14px 16px;border-radius:12px;border:1px solid #a788fa44;background:linear-gradient(115deg,#9074ec18,#7457ac08);overflow-wrap:anywhere }
+.fx-route strong { font-size:14px }
+.fx-route code { white-space:pre-wrap }
+#fx-body>.fx-route { margin-bottom:20px }
+#factory .fx-state.paused { color:#f9cd82 }

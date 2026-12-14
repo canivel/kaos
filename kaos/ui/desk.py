@@ -647,7 +647,7 @@ class Desk:
         current = self.factory.current
         if current and self.factory.task and not self.factory.task.done():
             if current["state"] in ("preparing", "building", "verifying"):
-                await self.factory.stop(current["id"])
+                await self.factory.stop(current["id"], closing=True)
             await self.factory.wait(current["id"])
         if self._janitor:
             self._janitor.cancel()
@@ -1426,12 +1426,19 @@ async def api_factory(request: Request) -> JSONResponse:
             return JSONResponse(f.get(rid))
         if d.stopping:
             raise ValueError("Kaos is closing.")
-        if action in ("start", "apply"):
+        if action == "pause":
+            return JSONResponse(f.pause(rid))
+        if action in ("start", "apply","resume"):
             if prefs["mode"] not in ("auto", "ask") or data.get("approved") is not True:
                 raise ValueError("Allow changes and approve this action first.")
         if action == "apply":
             return JSONResponse(await f.apply(rid, mode))
         models = {m["name"] for m in d.models()}
+        if action == "resume":
+            if any(w["model"] not in models or (w["fallback"] and w["fallback"] not in models)
+                   for w in f.get(rid)["workers"]):
+                raise ValueError("Reconnect the approved models before resuming.")
+            return JSONResponse(f.resume(rid,mode,prefs["budget"]))
         if action == "plan" and data.get("model") in models:
             return JSONResponse(await f.plan(cwd, data.get("goal"), data["model"], mode, prefs["budget"]))
         if action == "start":
