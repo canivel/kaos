@@ -348,6 +348,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
       <div class="loopcard" id="learnstate"></div>
       <button id="connbtn">Connectors</button>
       <button id="teambtn">Team</button>
+      <button class="update-badge" hidden></button>
       <button id="settings">Settings</button>
       <a id="studio" target="_blank" rel="noopener">RSI Studio</a>
       <div id="build" title="The version of Kaos you are running and the commit it was built from"></div>
@@ -359,6 +360,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
       <select class="pill" id="h-mode" title="What the agent may do without asking">
         <option value="ask">ask before changes</option><option value="auto">allow everything</option><option value="readonly">read only</option><option value="plan">plan first</option>
       </select>
+      <button class="update-badge update-simple-badge" hidden></button>
       <button id="finish" class="ghost" title="End this session and run the configured learning review">Finish</button>
       <button class="ghost" id="h-panel" title="Toggle the project panel" aria-label="Toggle project panel">Panel</button>
     </div>
@@ -371,7 +373,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
         <div class="path"><label class="eyebrow" for="cwd">Project</label><input id="cwd" placeholder="/path/to/your/project" spellcheck="false" autocomplete="off"><button class="btn" id="pick">Choose folder</button></div>
         <div class="in"><button class="plus" id="plus-home" title="Add a file, a folder, connectors, your team…" aria-label="Add">+</button><textarea id="first" placeholder="Describe a change or ask about your code…" rows="3"></textarea><button class="send" id="go" title="Send" aria-label="Send">↑</button></div>
       </div>
-      <div class="preferences"><button id="choose-agent"></button><button id="choose-mode"></button><button id="choose-learning"></button></div>
+      <div class="preferences"><button id="choose-agent"></button><button id="choose-mode"></button><button id="choose-learning"></button><button id="update-simple">Updates</button><button class="update-badge update-simple-badge" hidden></button></div>
       <div class="chips" id="folders"></div>
       <div class="errline" id="home-err"></div>
       <div class="eyebrow" style="margin-top:14px">Quick tasks</div>
@@ -387,6 +389,19 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
   <footer id="bar"></footer>
 </div>
 <div id="onb" class="hidden"></div>
+<dialog id="update-dialog" aria-labelledby="update-title">
+  <button id="update-close" aria-label="Close updates">×</button>
+  <h2 id="update-title">Software updates</h2>
+  <div id="update-version"></div>
+  <label id="update-preference"><span>Update automatically
+    <small>Download signed app updates and apply them next time you open Kaos. When off, Kaos still checks GitHub for new versions.</small>
+  </span><input type="checkbox" role="switch" aria-label="Update automatically" id="update-auto"></label>
+  <p id="update-status" role="status"></p><div id="update-time"></div>
+  <div class="update-actions"><button class="btn" id="update-check">Check now</button>
+    <button class="btn primary" id="update-install" hidden>Download update</button>
+    <a id="update-link" target="_blank" rel="noopener">Release notes ↗</a>
+  </div>
+</dialog>
 <div id="teamwiz" class="hidden"></div>
 
 <script>
@@ -588,6 +603,7 @@ function wizard(step, draft, isSettings) {
       el('div', { class: 'top' }, a.name === 'native' ? mark() : null, el('b', { text: a.label }),
         el('span', { class: 'state' + (draft.agent === a.name ? ' pick' : a.available ? ' ready' : ''), text: draft.agent === a.name ? 'selected' : a.available ? (a.recommended ? 'recommended' : 'ready') : 'not found' })),
       el('small', { text: a.available ? a.description : (a.name === 'native' ? 'Needs a model to think with: ' + a.missing + '.' : 'Needs ' + a.missing + ' installed and signed in.') })));
+    if (isSettings) body.append(el('button', {id:'update-open',class:'btn',text:'Software updates  ›',onclick:updates.open}));
     body.append(grid);
     if (!avail.length) body.append(el('p', { class: 'errline', text: 'No agent was found. Install Claude Code, Codex CLI or Gemini CLI, sign in once in a terminal, then reopen Kaos.' }));
     next = () => go(1);
@@ -1629,10 +1645,11 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur && c
 </script>
 <script src="/static/routes.js"></script>
 <script src="/static/voice.js"></script>
+<script src="/static/updates.js"></script>
 <script>
 (async () => {
   try { await refresh(); } catch (e) { document.body.replaceChildren(el('p', { style: 'padding:40px', text: 'Kaos could not start: ' + e.message })); return; }
-  routes.init(); voice.init();
+  routes.init(); voice.init(); updates.init();
   drawSetup();
   show('home');
   const link = new URLSearchParams(location.hash.slice(1));     // #c=<conversation>&tab=learning

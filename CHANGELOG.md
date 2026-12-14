@@ -4,6 +4,13 @@ All notable changes to KAOS are documented here.
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-14
+
+- [Software updates](docs/app.md#software-updates) are on by default for desktop installers. A badge shows when an update is available or ready to use. You can disable automatic downloads in Settings.
+- Compatible releases reuse the installed runtime and download the signed application code and interface. Kaos tries the update on the next launch and keeps the last working application until the new interface starts.
+- The README and documentation focus on the 49-task development retest. The [full report](benchmarks/matched/paired-results/README.md) retains earlier runs.
+- The [software factory proposal](docs/roadmap/software-factory.md) describes planned work. This release does not include a factory scheduler.
+
 ## [3.4.3] - 2026-12-13
 
 - Kaos can propose a small fix and a regression test together when you identify the file and the project already has a matching test and runner. It checks the change in temporary copies before applying it.

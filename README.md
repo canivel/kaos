@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.4.3" src="https://img.shields.io/badge/version-3.4.3-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.5.0" src="https://img.shields.io/badge/version-3.5.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -39,9 +39,9 @@ We asked Kaos and OpenCode to fix 49 small Python and JavaScript bugs using the 
 
 A fix had to pass the project tests and unseen examples. The regression test also had to accept the correct implementation. Both percentages use all 49 tasks. Time and estimated token cost include failed attempts. We ran the model locally and applied the same token prices to both harnesses.
 
-**First attempts on the 34 additional tasks.** Three earlier Kaos revisions fixed 58.8% of bugs at 1.6792¢ per fix. OpenCode fixed 64.7% at 1.5307¢. We have yet to test the revised harness on an independent set.
-
 [Compare each task and recompute the scores](benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](docs/project-checks.md#small-bug-fixes)
+
+[Desktop updates](docs/app.md#software-updates) · [Software factory proposal](docs/roadmap/software-factory.md)
 
 ## Can a new session recover the fix?
 

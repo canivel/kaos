@@ -64,3 +64,16 @@ person opens it once with right-click → Open) and Windows SmartScreen warns.
 ## Offline dictation
 
 Before building, run `python packaging/prepare_voice.py` with Git, CMake and a C++ compiler available. The release workflow does this on each platform. The script builds a pinned revision of whisper.cpp and stages the CPU executable and MIT license in `build/voice`. PyInstaller collects them with the app. The local model is a separate, opt-in download on first use. A development build without that preparation can use a separately installed whisper-cli.
+
+## Signing a desktop update
+
+The standard platform builds produce full installers. The release owner adds a separate signed application package before publishing the draft. The private Ed25519 seed stays on the signing machine outside the repository. Keep an encrypted offline backup. Never put the private key in a build, artifact or project environment.
+
+1. Freeze the tested commit. Build the four installers using the package workflow. Confirm each smoke test passed and verify the commit used by the workflow.
+2. On the signing machine, verify the checkout and run `uv run --frozen --extra ui python packaging/update_package.py` at the repository root. The tool reads the owner-only seed from the local release directory and refuses a dirty checkout or mismatched key. The public key is pinned in [the bootstrap](../kaos/_updates.py).
+3. Attach the generated `dist/Kaos-<version>-<runtime>.kupdate` to the same draft as the installers. Use the exact filename. Include it in SHA256SUMS and compare the uploaded digests with the originals. Publish the stable `desktop-v<version>` tag as the latest GitHub release.
+4. Check the public download, signature and version. Use a disposable home with the previous installer to test the upgrade. Confirm that a modified payload is rejected and an interrupted first launch keeps the previous version.
+
+Each package contains the application Python modules and UI files, with the signature covering the entire archive. It is independent of the previous app version. The bootstrap, interpreter and native libraries come from the full installer. The runtime ID covers the dependency lock, launcher, signing key, package initializer, voice build recipe and PyInstaller specification. For an incompatible change outside those files, change the runtime ID recipe or bootstrap and ship new installers. Keep schema changes backward compatible across application updates. Require an installer and an explicit migration plan if rollback would otherwise break.
+
+A missing or incompatible update asset sends users to the installer. Never reissue a version with different contents. To retract a faulty update, issue a higher version containing the correction. Key rotation requires a full installer. The application signature is separate from Apple notarization and Windows Authenticode.

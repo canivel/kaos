@@ -181,6 +181,8 @@ class Desk:
     """State for one running app."""
 
     def __init__(self, afs, config: dict | None = None, *, token: str | None = None):
+        from kaos.ui.updates import Updates
+        self.updates = Updates(self)
         self.afs = afs
         self.config = config or {}
         self.token = token or secrets.token_urlsafe(24)
@@ -198,7 +200,7 @@ class Desk:
         return _home() / "desk.json"
 
     def prefs(self) -> dict:
-        base = {"simple": False, "onboarded": False, "agent": None, "second_agent": None, "consensus": False,
+        base = {"auto_update": True, "simple": False, "onboarded": False, "agent": None, "second_agent": None, "consensus": False,
                 "model": None, "budget": "",
                 "learning": autopilot.settings(self.config)["mode"], "mode": "ask",
                 "folders": []}
@@ -216,7 +218,7 @@ class Desk:
 
     def save_prefs(self, changes: dict) -> dict:
         p = self.prefs()
-        for k in ("onboarded", "consensus", "simple"):
+        for k in ("onboarded", "consensus", "simple", "auto_update"):
             if k in changes:
                 p[k] = bool(changes[k])
         for k in ("agent", "second_agent", "model"):
@@ -757,6 +759,22 @@ async def page(request: Request) -> HTMLResponse:
                         headers={"Cache-Control": "no-store"})
 
 
+async def api_updates(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    updates = _desk(request).updates
+    if request.method == "POST":
+        action = (await _body(request)).get("action")
+        if action == "confirm":
+            from kaos import _updates
+            _updates.confirm()
+        elif action in ("check", "install"):
+            updates.start(action)
+        else:
+            return _fail(ValueError("Unknown update action."))
+    return JSONResponse(updates.status())
+
+
 async def api_voice_model(request: Request) -> JSONResponse:
     if (bad := _guard(request)):
         return bad
@@ -824,7 +842,10 @@ async def api_prefs(request: Request) -> JSONResponse:
     if (bad := _guard(request)):
         return bad
     try:
-        return JSONResponse(_desk(request).save_prefs(await _body(request)))
+        body = await _body(request)
+        if "auto_update" in body:
+            _desk(request).updates.configure(body.pop("auto_update"))
+        return JSONResponse(_desk(request).save_prefs(body))
     except ValueError as e:               # a budget KAOS could not read
         return _fail(e)
 
@@ -1380,6 +1401,7 @@ def routes() -> list[Route]:
         Route("/desk", page),
         Route("/api/desk/setup", api_setup, methods=["GET", "POST"]),
         Route("/api/desk/state", api_state),
+        Route("/api/desk/updates", api_updates, methods=["GET", "POST"]),
         Route("/api/desk/voice-model", api_voice_model, methods=["POST"]),
         Route("/api/desk/dictate", api_dictate, methods=["POST"]),
         Route("/api/desk/prefs", api_prefs, methods=["POST"]),
@@ -1411,8 +1433,12 @@ def create_app(desk: Desk):
 
     @asynccontextmanager
     async def lifespan(app):
-        yield
-        await desk.shutdown()
+        timer = asyncio.create_task(desk.updates.schedule())
+        try:
+            yield
+        finally:
+            await desk.updates.close(timer)
+            await desk.shutdown()
 
     async def root(request: Request):
         return RedirectResponse("/desk")

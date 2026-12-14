@@ -15,9 +15,12 @@ We asked Kaos and OpenCode to fix 49 small Python and JavaScript bugs using the 
 
 A fix had to pass the project tests and unseen examples. The regression test also had to accept the correct implementation. Both percentages use all 49 tasks. Time and estimated token cost include failed attempts. We ran the model locally and applied the same token prices to both harnesses.
 
-**First attempts on the 34 additional tasks.** Three earlier Kaos revisions fixed 58.8% of bugs at 1.6792¢ per fix. OpenCode fixed 64.7% at 1.5307¢. We have yet to test the revised harness on an independent set.
-
 [Compare each task and recompute the scores](../benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](project-checks.md#small-bug-fixes)
+
+### Desktop and roadmap
+
+- [Manage desktop updates](app.md#software-updates). Kaos downloads compatible app updates in the background and applies them on the next launch.
+- [Software factory proposal](roadmap/software-factory.md). Follow a resumable upload feature from requirements through parallel work, independent tests, team learning and a draft pull request.
 
 ## Can a new session recover the fix?
 
