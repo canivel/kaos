@@ -142,6 +142,21 @@
       <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.6.0/examples/festival">Try the festival example ↗</a>
     </div>
   </section>
+  <section class="wrap fixes" id="factory-results" aria-labelledby="factory-results-title">
+    <p class="label">16 Python projects · Local Qwen3.8 27B</p>
+    <h2 id="factory-results-title">Factory vs. single agent</h2>
+    <p>Each project had two bugs. After the fixes, we removed the generated tests and brought back each bug separately. Could Kaos identify it from a saved check?</p>
+    <p class="scope">Saved checks identified 28 of 32 returning bugs in the factory and 16 in the single agent. The factory used 75.6% fewer tokens.</p>
+    <table aria-label="Software factory results across 16 projects">
+      <thead><tr><th scope="col">Workflow</th><th scope="col">Projects<br>passed</th><th scope="col">Returning bugs<br>identified</th><th scope="col">Total tokens</th><th scope="col">Median time<br>per project</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Kaos 3.5 single agent</th><td data-label="Projects passed">87.5%</td><td data-label="Returning bugs identified">50%</td><td data-label="Total tokens">768,864</td><td data-label="Median project time">158.2 s</td></tr>
+        <tr><th scope="row">Kaos 3.6 factory</th><td data-label="Projects passed">87.5%</td><td data-label="Returning bugs identified">87.5%</td><td data-label="Total tokens">187,637</td><td data-label="Median project time">41.3 s</td></tr>
+      </tbody>
+    </table>
+    <p class="method">Projects had to pass verification and hidden examples for both bugs. A replay counted only when a saved check identified the specific fault. We supplied the assignments and ran four projects at once on one Mac. One run per workflow, six familiar projects and ten new ones. Times exclude planning and human review.</p>
+    <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.6.0/benchmarks/factory">Inspect all 32 runs and the scoring rules ↗</a>
+  </section>
   <section class="block" id="how">
     <div class="wrap reveal" id="rules">
       <p class="label">Kaos Desktop · 2 min 35 sec · Narrated walkthrough</p>

@@ -54,6 +54,19 @@ Two festival gates sync three scans. A17, B42, A17. The first fix still counts t
 
 [Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](examples/festival) · [Desktop guide](docs/app.md#software-factory) · [CLI](docs/cli-reference.md#kaos-factory) · [MCP](docs/mcp-integration.md#coding-harness-11) · [Desktop updates](docs/app.md#software-updates)
 
+### Factory benchmark
+
+We ran 16 small Python projects with two bugs each on the same local Qwen3.8 27B model. Six projects came from the preview and ten were new. A project had to pass its own tests and separate examples for both bugs. We then removed the generated tests and brought back one bug at a time.
+
+| Workflow | Projects passed | Returning bugs identified | Total tokens | Median project time |
+| --- | ---: | ---: | ---: | ---: |
+| Kaos 3.5 single agent | 87.5% | 50% | 768,864 | 158.2 s |
+| Kaos 3.6 factory | 87.5% | 87.5% | 187,637 | 41.3 s |
+
+Saved checks identified 28 of 32 returning bugs in the factory and 16 in the single agent. The factory used 75.6% fewer tokens. We supplied the assignments and ran four projects at a time on one Mac. Times include verification. They exclude planning and human review. This is a development benchmark with one run per project and workflow.
+
+[Inspect each run, limitations and reproduction steps](benchmarks/factory/README.md)
+
 ## Can a new session recover the fix?
 
 We gave each agent the same 12 bugs to fix. Then we brought each bug back twice. In a new session we asked for a refactor without mentioning the bug. **The score is the percentage of 24 refactors that fixed the bug again.**

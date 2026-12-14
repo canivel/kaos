@@ -134,3 +134,22 @@ test('the software factory demo has captions and a chapter for the later refacto
   assert.match(read('assets/factory.vtt'),/refactor/);
   assert.match(section,/scripted worker edits/);
 });
+
+test('both factory benchmark rows match the same projects and replay denominator',()=>{
+  const results=JSON.parse(read('../benchmarks/factory/expanded-results.json'));
+  const rows=read('index.html').split('id="factory-results"')[1].split('</section>')[0].match(/<tr><th scope="row">.*?<\/tr>/g);
+  assert.equal(rows.length,2);
+  const rate=(n,d)=>(100*n/d).toFixed(1).replace(/\.0$/,'')+'%';
+  ['native','factory'].forEach((arm,i)=>{
+    const attempts=results.rows.filter(row=>row.arm===arm);
+    assert.equal(new Set(attempts.map(r=>r.case)).size,16);
+    const verified=attempts.filter(r=>r.verified&&r.oracle);
+    const hits=verified.flatMap(r=>Object.entries(r.replay).filter(([name,v])=>name!=='clean'&&v.outcome==='hit'));
+    const times=attempts.map(r=>r.seconds).sort((a,b)=>a-b);
+    const tokens=attempts.reduce((n,r)=>n+r.input+r.output,0);
+    for(const value of [rate(verified.length,16),rate(hits.length,32),tokens.toLocaleString('en-US'),results.arms[arm].median_seconds.toFixed(1)+' s']){
+      assert.ok(rows[i].includes('>'+value+'</td>'),value);
+    }
+    assert.ok(Math.abs(results.arms[arm].median_seconds-(times[7]+times[8])/2)<.006);
+  });
+});
