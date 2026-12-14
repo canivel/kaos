@@ -11,11 +11,11 @@
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
   <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
-  <a href="#bug-fixes-and-regression-tests">Benchmarks</a>
+  <a href="#bug-fixes-and-regression-tests">Benchmarks</a> · <a href="https://github.com/canivel/kaos/issues/new/choose">Report a bug or suggest a feature</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.7.0" src="https://img.shields.io/badge/version-3.7.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.7.1" src="https://img.shields.io/badge/version-3.7.1-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>

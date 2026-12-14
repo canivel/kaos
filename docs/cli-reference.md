@@ -55,6 +55,10 @@ kaos app
 kaos app --browser
 ```
 
+## Changing the model in an ACP chat
+
+Run `/model` in the chat to list the model IDs the adapter offers. Type `/model ID` to change the selection for that session. The built-in Kaos agent keeps its own model order.
+
 ## `kaos factory`
 
 Plan and run a [local software factory build](app.md#software-factory). Commands print JSON. Use `kaos factory --db PATH --config FILE` before the subcommand to select a database and model configuration. Use the same settings for run and apply.

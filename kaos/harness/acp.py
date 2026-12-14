@@ -20,6 +20,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 
@@ -29,6 +30,12 @@ logger = logging.getLogger(__name__)
 
 PROTOCOL_VERSION = 1
 STREAM_LIMIT = 32 * 1024 * 1024
+
+# Claude's rejection of an extended-context ("[1m]") model selection (#77)
+_MODEL_REJECTED = re.compile(r"issue with the selected model \((claude-[a-zA-Z0-9_.-]+)\[1m\]\)")
+# session/update kinds that carry no tool, file or content activity
+_PASSIVE_UPDATES = {"available_commands_update", "current_mode_update",
+                    "config_option_update", "session_info_update", "usage_update"}
 
 
 @dataclass
@@ -156,6 +163,9 @@ class ACPClient:
         self._stderr_tail: list[str] = []
         self._write_lock = asyncio.Lock()
         self._tasks: set[asyncio.Task] = set()
+        self._config_options: dict[str, list] = {}   # per session
+        self._activity: set[str] = set()
+        self._prompting: set[str] = set()
 
     # ── lifecycle ────────────────────────────────────────────────────
 
@@ -295,6 +305,8 @@ class ACPClient:
                 if not isinstance(msg, dict):
                     continue
                 if "method" in msg:
+                    # synchronously, so a later error reply cannot overtake it
+                    self._note_activity(msg["method"], msg.get("params"))
                     task = asyncio.create_task(self._handle_incoming(msg))
                     self._tasks.add(task)
                     task.add_done_callback(self._tasks.discard)
@@ -320,7 +332,7 @@ class ACPClient:
     async def _handle_incoming(self, msg: dict) -> None:
         method, params, rid = msg["method"], msg.get("params") or {}, msg.get("id")
         try:
-            result = await self._dispatch(method, params)
+            result = await self._dispatch(method, params, recorded=True)
             if rid is not None:
                 await self._send({"jsonrpc": "2.0", "id": rid, "result": result})
         except ACPError as e:
@@ -336,7 +348,60 @@ class ACPClient:
                 except ACPError:
                     pass
 
-    async def _dispatch(self, method: str, params: dict) -> Any:
+    def _retain_config(self, session_id: Any, source: Any) -> None:
+        options = source.get("configOptions") if isinstance(source, dict) else None
+        if isinstance(session_id, str) and isinstance(options, list):
+            self._config_options[session_id] = options
+
+    def _note_activity(self, method: Any, params: Any) -> None:
+        """Record that the agent did something a replayed prompt could repeat."""
+        params = params if isinstance(params, dict) else {}
+        sid = params.get("sessionId")
+        sid = sid if isinstance(sid, str) else None
+        if method == "session/update":
+            update = params.get("update")
+            update = update if isinstance(update, dict) else {}
+            if str(update.get("sessionUpdate")) in _PASSIVE_UPDATES:
+                self._retain_config(sid, update)
+                return
+        if sid is None:
+            self._activity.update(self._prompting)
+        elif sid in self._prompting:
+            self._activity.add(sid)
+
+    def model_choices(self, session_id: str) -> tuple[str, str, list[str]]:
+        """Return the ACP option id, selection and offered values for this session."""
+        for opt in self._config_options.get(session_id, []):
+            if (not isinstance(opt, dict) or opt.get("category") != "model"
+                    or not isinstance(opt.get("id"), str)
+                    or not isinstance(opt.get("options"), list)):
+                continue
+            values = []
+            for choice in opt["options"]:
+                if not isinstance(choice, dict):
+                    continue
+                group = choice.get("options")
+                for item in group if isinstance(group, list) else [choice]:
+                    if isinstance(item, dict) and isinstance(item.get("value"), str):
+                        values.append(item["value"])
+            return opt["id"], opt.get("currentValue"), values
+        return "", "", []
+
+    async def select_model(self, session_id: str, value: str) -> None:
+        key, _, choices = self.model_choices(session_id)
+        if not key or value not in choices:
+            raise ACPError("Choose a model listed by /model for this session.")
+        result = await self.request("session/set_config_option", {
+            "sessionId": session_id, "configId": key, "value": value})
+        self._retain_config(session_id, result)
+        if "configOptions" not in result:
+            for opt in self._config_options[session_id]:
+                if isinstance(opt, dict) and opt.get("id") == key:
+                    opt["currentValue"] = value
+
+    async def _dispatch(self, method: str, params: dict, *, recorded=False) -> Any:
+        if not recorded:
+            self._note_activity(method, params)
         if method == "session/update":
             handler = self._update_handlers.get(params.get("sessionId", ""))
             if handler:
@@ -394,6 +459,7 @@ class ACPClient:
                 result = await self.request("session/new", params)
             else:
                 raise
+        self._retain_config(result["sessionId"], result)
         return result["sessionId"]
 
     async def load_session(self, session_id: str, cwd: str | None = None,
@@ -403,8 +469,9 @@ class ACPClient:
         if on_update:
             self._update_handlers[session_id] = on_update
         try:
-            await self.request("session/load", {
+            result = await self.request("session/load", {
                 "sessionId": session_id, "cwd": cwd or self.cwd, "mcpServers": []})
+            self._retain_config(session_id, result)
             return True
         except ACPError:
             return False
@@ -418,10 +485,31 @@ class ACPClient:
         if on_update:
             self._update_handlers[session_id] = on_update
         try:
-            result = await self.request("session/prompt", {
-                "sessionId": session_id,
-                "prompt": [{"type": "text", "text": text}],
-            })
+            params = {"sessionId": session_id,
+                      "prompt": [{"type": "text", "text": text}]}
+            self._prompting.add(session_id)
+            try:
+                result = await self.request("session/prompt", params)
+            except ACPError as e:
+                match = _MODEL_REJECTED.search(str(e))
+                if self.spec.name != "claude" or not match:
+                    raise
+                base = match.group(1)
+                _, selected, choices = self.model_choices(session_id)
+                hint = ("Use /model to list available models and /model ID to select one."
+                        if choices else "Choose an available model in Claude Code and start a new chat.")
+                # Some Claude adapters display the base ID even when the SDK
+                # sends the extended context suffix to the provider.
+                if (session_id in self._activity or base not in choices
+                        or selected not in (base, base + "[1m]")):
+                    raise ACPError(f"{e} {hint}", e.code, e.data) from e
+                try:
+                    await self.select_model(session_id, base)
+                    if session_id in self._activity or self.model_choices(session_id)[1] != base:
+                        raise ACPError("Unable to safely retry this turn.")
+                    result = await self.request("session/prompt", params)
+                except ACPError as again:
+                    raise ACPError(f"{again} {hint}", again.code, again.data) from again
             # updates are dispatched as tasks; let any stragglers land
             for _ in range(3):
                 await asyncio.sleep(0)
@@ -431,8 +519,12 @@ class ACPClient:
             return result.get("stopReason", "end_turn")
         finally:
             self._update_handlers.pop(session_id, None)
+            self._prompting.discard(session_id)
+            self._activity.discard(session_id)
 
     async def cancel(self, session_id: str) -> None:
+        if session_id in self._prompting:
+            self._activity.add(session_id)
         try:
             await self.notify("session/cancel", {"sessionId": session_id})
         except ACPError:

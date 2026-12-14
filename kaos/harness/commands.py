@@ -607,6 +607,21 @@ class Commands:
     async def _model(self, arg: str) -> None:
         from kaos.harness import models
         if not self.native:
+            backend = self.session.backend
+            client = getattr(backend, "client", None)
+            sid = getattr(backend, "session_id", None)
+            if client and sid and hasattr(client, "model_choices"):
+                _, current, choices = client.model_choices(sid)
+                if choices:
+                    if not arg:
+                        self.say(f"Current model: {current}. Use /model ID to switch this chat.\n"
+                                 + "\n".join(choices))
+                    elif arg not in choices:
+                        self.say("Use /model to see the available model IDs.", "warn")
+                    else:
+                        await client.select_model(sid, arg)
+                        self.say(f"Current model: {client.model_choices(sid)[1]}", "ok")
+                    return
             self.say(f"This conversation runs {self._me()}, which chooses its own model. "
                      "Start `kaos chat -a native` to use the KAOS agent with your order "
                      "of models.", "dim")

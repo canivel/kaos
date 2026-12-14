@@ -9,6 +9,10 @@ Both need the `mcp` extra: `pip install "kaos-harness[mcp]"` (or `[all]`).
 
 ![MCP server: 70 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
 
+## Reviewing issue fixes
+
+Use `harness_factory_show` with the local run ID to inspect worker checkpoints and acceptance results for a reported bug. Use `kaos factory show RUN_ID` locally to review the patch and command output. Keep GitHub issue text out of approved commands. The tool only reads a run. [Report a problem](https://github.com/canivel/kaos/issues/new/choose) or [follow the verification guide](../CONTRIBUTING.md#verify-a-bug-with-software-factory).
+
 ## Contents
 
 - [Part 1: KAOS as an MCP server](#part-1-kaos-as-an-mcp-server)

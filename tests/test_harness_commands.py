@@ -277,3 +277,22 @@ async def test_every_list_that_asks_can_be_answered_by_number(afs, repo, monkeyp
         # a prompt in between withdraws the question
         await d.commands.run("/reject")
         assert d.commands.answer("please fix item 1") is None and d.commands.answer("1") is None
+
+
+async def test_acp_model_command_uses_only_session_options(afs, repo):
+    from kaos.harness.session import ACPBackend
+    from tests.test_acp_model_recovery import BASE, adapter
+
+    d = Desk(afs, repo, [])
+    client, calls = adapter(repo)
+    session = ACPBackend(client.spec)
+    session.client = client
+    session.session_id = await client.new_session()
+    d.session.backend = session
+    await d.commands.run("/model")
+    assert BASE in d.text()
+    await d.commands.run("/model unavailable")
+    assert not calls
+    await d.commands.run("/model " + BASE)
+    assert [method for method, _ in calls] == ["session/set_config_option"]
+    assert client.model_choices("one")[1] == BASE

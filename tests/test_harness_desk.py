@@ -792,3 +792,38 @@ def test_three_workers_through_desktop_with_consent(client, desk, repo):
     assert all((repo / f"{i}.txt").read_text() == "ok" for i in range(3))
     assert desk.conversations[cid].session.undo()
     assert not any((repo / f"{i}.txt").exists() for i in range(3))
+
+
+def test_one_error_per_failed_turn(client, repo, monkeypatch):
+    from kaos.harness.acp import ACPError
+
+    async def unavailable(self, text):
+        raise ACPError("model unavailable")
+
+    monkeypatch.setattr(ACPBackend, "prompt", unavailable)
+    client.post("/api/desk/prefs", json={"agent": "fake"})
+    cid = client.post("/api/desk/conversations",
+                      json={"cwd": str(repo), "text": "hello"}).json()["id"]
+    for count in (1, 2):
+        if count == 2:
+            client.post(f"/api/desk/conversations/{cid}/prompt", json={"text": "again"})
+        snap = wait(client, cid, lambda s: idle(s) and
+                    sum(e["type"] == "idle" for e in s["events"]) >= count)
+        assert [e["data"]["message"] for e in snap["events"] if e["type"] == "error"] == [
+            "ACPError: model unavailable"] * count
+
+
+def test_bug_report_uses_the_public_form_without_chat_data(client):
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    html = client.get("/desk").text
+    helper = html.split("function reportBug() {")[1].split("\n}")[0]
+    assert "https://github.com/canivel/kaos/issues/new" in helper
+    assert "noopener noreferrer" in helper
+    assert helper.count("searchParams.set(") == 2
+    assert "'version', S.build.version" in helper
+    assert "'template', 'bug_report.yml'" in helper
+    assert "text: d.message }, reportBug()" in html
+    form = yaml.safe_load((root / ".github/ISSUE_TEMPLATE/bug_report.yml").read_text())
+    assert {field.get("id") for field in form["body"]} >= {"version", "steps", "expected", "actual"}

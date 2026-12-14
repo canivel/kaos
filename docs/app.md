@@ -8,6 +8,16 @@ Open a project, choose an agent and describe the change you want. The Changes pa
 
 **[Download a build](https://github.com/canivel/kaos/releases/latest)**　·　[Try the AI gateway](../examples/gateway/README.md)　·　[Terminal commands](cli-reference.md)
 
+## Report a bug
+
+Select **Report a bug** in Settings or beside a chat error. In simple mode, open **Updates**. Kaos opens a GitHub draft with your version and leaves out your chat, logs and files. Describe the steps, expected result and error, then review the public report before submitting. You can also [file a report from a browser](https://github.com/canivel/kaos/issues/new/choose).
+
+## If Claude rejects a model
+
+When Claude rejects a model ending in `[1m]`, Kaos can retry once with the same model’s standard ID. It checks the choices advertised by the agent first. It stops if the agent has already started work or requested permission.
+
+Type `/model` to see the IDs available in this chat. Use `/model ID` to choose one, then send your request again. If the adapter provides no choices, change the model in Claude Code and start a new chat. A model listed by the adapter may still require access on your account.
+
 ## Install
 
 **Download.** One file per system, with Python and every dependency inside:

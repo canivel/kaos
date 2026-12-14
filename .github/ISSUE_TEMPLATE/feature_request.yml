@@ -1,0 +1,17 @@
+name: Suggest a feature
+description: Describe a task you want Kaos to support.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Include one example without private code or personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: How would you know it works?
+    validations:
+      required: true

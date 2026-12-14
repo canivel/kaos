@@ -492,6 +492,7 @@ class Desk:
     async def _turn(self, conv: Conversation, text: str) -> None:
         prefs = self.prefs()
         s = conv.session
+        start = len(conv.events)
         try:
             reviewer = prefs["second_agent"] if prefs["consensus"] else None
             if conv.cmds is not None and conv.cmds.reviewer:       # /second, for one prompt
@@ -513,8 +514,12 @@ class Desk:
                 await s.prompt(text)
         except asyncio.CancelledError:
             conv.emit("note", {"text": "stopped"})
-        except Exception as e:  # noqa: BLE001 — the session already journaled it
-            conv.emit("error", {"message": f"{type(e).__name__}: {e}"})
+        except Exception as e:  # noqa: BLE001
+            # Session.prompt emits before raising. Errors outside it still need a row.
+            message = f"{type(e).__name__}: {e}"
+            if not any(event["type"] == "error" and event["data"].get("message") == message
+                       for event in conv.events[start:]):
+                conv.emit("error", {"message": message})
         finally:
             conv.busy = False
             conv.last_active = time.time()

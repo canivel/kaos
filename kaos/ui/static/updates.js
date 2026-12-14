@@ -48,6 +48,7 @@ const updates = (() => {
     catch (e) { status.textContent = e.message; check.disabled = false; }
   }
   function open() {
+    $('update-report').replaceChildren(reportBug());
     if (!dialog.open) dialog.showModal();
     refresh();
   }

@@ -1,0 +1,42 @@
+name: Report a bug
+description: Show what went wrong and how to reproduce it.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports are public. Remove tokens, prompts, private code and personal details from text and screenshots.
+        Do not include security vulnerabilities in a public issue. Contact the maintainer privately.
+  - type: input
+    id: version
+    attributes:
+      label: Kaos version
+      description: Find it in Software updates or run kaos --version.
+      placeholder: "3.7.1"
+  - type: input
+    id: environment
+    attributes:
+      label: Where did this happen?
+      placeholder: "macOS on Apple silicon, desktop app, Claude Code via ACP"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Choose Claude Code in Settings.
+        2. Start a new chat and send a message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include the exact error if you can. Check screenshots for sensitive data first.
+    validations:
+      required: true

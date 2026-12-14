@@ -402,6 +402,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
   <p id="update-status" role="status"></p><div id="update-time"></div>
   <div class="update-actions"><button class="btn" id="update-check">Check now</button>
     <button class="btn primary" id="update-install" hidden>Download update</button>
+    <span id="update-report"></span>
     <a id="update-link" target="_blank" rel="noopener">Release notes ↗</a>
   </div>
 </dialog>
@@ -423,6 +424,14 @@ function el(tag, attrs, ...kids) {
   }
   for (const c of kids.flat()) if (c != null && c !== false) n.append(c);
   return n;
+}
+function reportBug() {
+  const url = new URL('https://github.com/canivel/kaos/issues/new');
+  url.searchParams.set('template', 'bug_report.yml');
+  if (S.build?.version) url.searchParams.set('version', S.build.version);
+  return el('a', { class: 'report-bug', href: url.href, target: '_blank',
+    rel: 'noopener noreferrer', text: 'Report a bug ↗',
+    title: 'Open a public GitHub draft with the Kaos version. Review it before sending.' });
 }
 const mark = () => el('img', { class: 'mark', src: '/static/kaos.svg', alt: '' });
 const wordmark = () => el('img', { width: 99, src: '/static/kaos-wordmark.svg', alt: 'Kaos' });
@@ -606,7 +615,7 @@ function wizard(step, draft, isSettings) {
       el('div', { class: 'top' }, a.name === 'native' ? mark() : null, el('b', { text: a.label }),
         el('span', { class: 'state' + (draft.agent === a.name ? ' pick' : a.available ? ' ready' : ''), text: draft.agent === a.name ? 'selected' : a.available ? (a.recommended ? 'recommended' : 'ready') : 'not found' })),
       el('small', { text: a.available ? a.description : (a.name === 'native' ? 'Needs a model to think with: ' + a.missing + '.' : 'Needs ' + a.missing + ' installed and signed in.') })));
-    if (isSettings) body.append(el('button', {id:'update-open',class:'btn',text:'Software updates  ›',onclick:updates.open}));
+    if (isSettings) body.append(el('button', {id:'update-open',class:'btn',text:'Software updates  ›',onclick:updates.open}), reportBug());
     body.append(grid);
     if (!avail.length) body.append(el('p', { class: 'errline', text: 'No agent was found. Install Claude Code, Codex CLI or Gemini CLI, sign in once in a terminal, then reopen Kaos.' }));
     next = () => go(1);
@@ -880,7 +889,7 @@ function handle(ev) {
     case 'choice': drawChoice(d); break;
     case 'info_note': add(el('div', { class: 'note', text: d.text || '' })); break;
     case 'queued': add(el('div', { class: 'note waiting', text: 'Queued · ' + routes.message(d.text) })); break;
-    case 'error': add(el('div', { class: 'note err', text: d.message })); break;
+    case 'error': add(el('div', { class: 'note err', text: d.message }, reportBug())); break;
     case 'note': add(el('div', { class: 'note pre' + (/^\d+ of \d+ unit\(s\) landed/.test(d.text) ? ' run-summary' : '') + (d.style ? ' ' + (d.style === 'diff' ? '' : d.style) : ''), text: d.text })); break;
     case 'idle': case 'closed':
       if (cur.replay) break;

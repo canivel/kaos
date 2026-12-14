@@ -2,7 +2,10 @@
 
 All notable changes to KAOS are documented here.
 
-## [Unreleased]
+## [3.7.1] - 2026-12-14
+
+- Fixed duplicate desktop errors and added one safe retry when Claude rejects an extended context model and offers its standard ID. Use `/model` to see the choices for an ACP session.
+- Open a GitHub bug report from Settings, Updates or a chat error. Added separate bug and feature request forms.
 
 - Added GitHub Actions signing and Apple notarization for both Mac installers. Release uploads wait for verification of both architectures.
 - Recommend a Mac installer on the download page when the browser exposes enough information. Both downloads remain available.

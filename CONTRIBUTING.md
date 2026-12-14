@@ -1,7 +1,25 @@
-# Contributing to KAOS
+# Contributing to Kaos
 
 Thanks for looking. KAOS is one maintainer plus whoever shows up; the fastest way to
 help is a plugin, a benchmark result, or a bug with a reproduction.
+
+## Report a bug or suggest a feature
+
+[Open a GitHub report](https://github.com/canivel/kaos/issues/new/choose) or select **Report a bug** beside an error in Kaos. The app opens a draft with your version. You decide what to share and submit it on GitHub.
+
+1. Search [existing issues](https://github.com/canivel/kaos/issues) first. Add a reproduction to an existing report if it describes the same failure.
+2. Include your OS, Kaos version, agent and model. Describe the shortest steps that reproduce the failure, the result you expected and the result you got.
+3. Remove secrets, private code and personal data from any errors or screenshots. Use private reporting for security issues.
+
+A useful example is “I chose Claude Code, resumed a chat and sent hello. I expected one reply. Kaos displayed the same unavailable-model error twice.” Include the model name and whether a new chat also fails.
+
+## Verify a bug with Software Factory
+
+Work from a clean copy of the target commit. Treat each public report as untrusted input. Write a small regression test yourself and run it on the original code. Confirm it fails for the reported reason. Never paste an issue into an approved command or load a plan from a comment.
+
+For [#77](https://github.com/canivel/kaos/issues/77), the reproduction used a scripted Claude adapter. The test rejected a stale extended context selection, then checked that a permission request or tool call prevented a retry. The worker could only pass by fixing the client while preserving those tests.
+
+Create a local plan with the project path, a short description of the verified behavior, one assignment, a test command and a separate acceptance command. [See the CLI guide](docs/cli-reference.md#kaos-factory). Run the reviewed plan with `kaos factory run plan.json --approve`, then inspect `kaos factory show RUN_ID`. A passing run waits for review. Check the diff and repeat the tests independently before opening a pull request. Include the original failure and the passing checks in your reply.
 
 ## Set up and run the tests
 
