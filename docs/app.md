@@ -88,6 +88,41 @@ The **Agents** tab shows the model, file assignment and status for each worker. 
 
 **Simple** keeps chat, agents, approvals, warnings and Stop visible. **Advanced** restores tool activity, history, diffs, settings and the other panels. Switch at any point without restarting the task. Kaos remembers the view.
 
+## Software factory
+
+The development build can run one to four independent assignments in temporary project copies. Choose **Software factory** in the sidebar or on the Simple home screen. Start with a trusted local project whose tests run offline.
+
+1. Choose a folder and describe the result. Enter the command you would normally use to test the whole change. Kaos fills it in when the project already has one.
+2. Write the assignments or choose **Suggest plan**. The first model reads the project and proposes a split. Review each assignment, select its model and make sure workers own different files. Use one worker for changes that depend on each other.
+3. Approve commands in temporary copies and choose **Start build**. The build shares your conversation budget across workers. Each worker has a 30-step limit. Planning has a separate conversation budget. The daily limit applies to both.
+4. Inspect each worker and the combined test output. **Stop build** cancels agent work. A verification command already running can take up to 30 seconds to finish. Closing the view leaves the build running while Kaos stays open.
+5. Read the combined patch and proposed checks. **Apply** writes the patch to your local folder. Kaos leaves commits, pull requests and deployment to you. If the project or active checks have changed since the build started, run it again.
+
+![Kaos Software factory showing two workers, the combined test result and two proven regression checks](images/local-factory.png)
+
+In this local benchmark, both workers used the same model. One fixed batching and the other fixed deduplication. The combined suite passed. On a copy without the new tests, Kaos later identified both bugs when we reintroduced them separately.
+
+### Try it with two independent bugs
+
+In a project that already uses Python unittest, give Kaos this goal.
+
+> Fix upload recovery when the browser retries a chunk after losing the server response.
+
+Give the first worker the upload ledger and its tests. Ask it to make the second acknowledgement of the same offset a no-op. Give the second worker the client and separate tests. Ask it to preserve the original workspace on reconnect. Use the project’s normal test command, such as `python3 -m unittest discover`.
+
+Kaos checks changed files against active project rules. When a check fails, the worker gets the failing example and can repair the edit. After combining the patches, Kaos reruns the suite in a fresh offline copy. It checks each eligible new regression test against the original and combined versions. The same labeled assertion must fail twice before the fix and pass twice afterward. A passing test alone cannot establish a new rule.
+
+**Automatic** activates accepted checks on apply. **Review first** sends new checks to Learning for approval. **Off** skips learning and replay. The test command still has to pass. Existing checks can receive credit from independent before-and-after repair trials, even when a build is blocked. A failed or discarded build cannot add a new check to project memory.
+
+### Current limits
+
+- macOS needs sandbox-exec. Linux needs a working bubblewrap installation. The factory currently requires a native Kaos model. External agent programs and Windows builds cannot run these workers.
+- Kaos uses local snapshot copies. Ignored dependencies such as `node_modules` and `.venv` are absent. Choose a test runner available on PATH. The sandbox restricts command writes and networking. It does not isolate all file reads. Model requests still go to the provider you selected. Use trusted repositories and review the command.
+- Each build runs one group of independent workers. Overlapping patches, edits to recognized existing test paths, binary patches and failed checks block delivery. Edit the plan and retry. The test command determines what the suite covers.
+- Reviewable builds survive a restart. Interrupted work requires a new run. Recent builds contain local patches and test output. No cloud workers, background scheduling or automatic publishing are included.
+
+[Factory design and remaining work](roadmap/software-factory.md) · [Local benchmark protocol](../benchmarks/factory/README.md)
+
 ## Dictate a message
 
 Click the microphone in either message box, or focus the box and press **Ctrl Shift M** (**⌘ Shift M** on macOS). In builds with local dictation, the first click offers to download the multilingual Whisper Tiny model from Hugging Face, about 78 MB. Kaos verifies the download and stores it under the Kaos home directory. Click again to record up to one minute. Click to stop or press Escape to discard the recording. Edit the transcript before sending.

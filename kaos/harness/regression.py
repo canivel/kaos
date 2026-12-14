@@ -408,6 +408,12 @@ def _proven_copy(session, rule, item):
     path = workspace.root / rule.test
     if path.resolve() != path or os.path.lexists(path):
         return None
+    # A factory copy has its own bank and temporary snapshots. Only resolve
+    # rules seeded by the coordinator, through the original local proof.
+    origin = getattr(session, "check_origin", None)
+    if origin and item["entry_id"] in workspace.originals:
+        original = workspace.originals[item["entry_id"]]
+        return _proven_copy(origin, rule, original)
     for event in session.bank.trace(item["entry_id"]).get("events", []):
         proof = event["payload"]
         if (event["event_type"] != "check_proof" or event["agent_id"] != item["source_session"]

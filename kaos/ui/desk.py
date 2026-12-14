@@ -185,6 +185,8 @@ class Desk:
         self.updates = Updates(self)
         self.afs = afs
         self.config = config or {}
+        from kaos.harness.factory import Factory
+        self.factory = Factory(afs, lambda model: self._backend("native:" + model), self.config)
         self.token = token or secrets.token_urlsafe(24)
         self.conversations: dict[str, Conversation] = {}
         self.window = None                    # set by the native launcher
@@ -642,6 +644,11 @@ class Desk:
 
     async def shutdown(self) -> None:
         self.stopping = True
+        current = self.factory.current
+        if current and self.factory.task and not self.factory.task.done():
+            if current["state"] in ("preparing", "building", "verifying"):
+                await self.factory.stop(current["id"])
+            await self.factory.wait(current["id"])
         if self._janitor:
             self._janitor.cancel()
         for conv in list(self.conversations.values()):
@@ -1396,11 +1403,55 @@ async def api_setup(request: Request) -> JSONResponse:
     return JSONResponse({"checks": rows, **sc.summary(rows), "packaged": sc.packaged()})
 
 
+async def api_factory(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    d = _desk(request)
+    f = d.factory
+    data = await _body(request)
+    action = data.get("action")
+    prefs = d.prefs()
+    mode = prefs["learning"]
+    rid = data.get("id")
+    cwd = data.get("cwd")
+    try:
+        if action == "history":
+            return JSONResponse({"runs": f.history()})
+        if action == "inspect":
+            return JSONResponse(f.inspect(cwd, mode))
+        if action == "get":
+            return JSONResponse(f.get(rid))
+        if action == "stop":
+            await f.stop(rid)
+            return JSONResponse(f.get(rid))
+        if d.stopping:
+            raise ValueError("Kaos is closing.")
+        if action in ("start", "apply"):
+            if prefs["mode"] not in ("auto", "ask") or data.get("approved") is not True:
+                raise ValueError("Allow changes and approve this action first.")
+        if action == "apply":
+            return JSONResponse(await f.apply(rid, mode))
+        models = {m["name"] for m in d.models()}
+        if action == "plan" and data.get("model") in models:
+            return JSONResponse(await f.plan(cwd, data.get("goal"), data["model"], mode, prefs["budget"]))
+        if action == "start":
+            assignments = data.get("assignments")
+            if not isinstance(assignments, list) or not all(
+                    isinstance(a, dict) and a.get("model") in models for a in assignments):
+                raise ValueError("Choose an available Kaos model for each assignment.")
+            run = f.start(cwd, data.get("goal"), assignments, data.get("verify"), mode, prefs["budget"])
+            return JSONResponse(run)
+        raise ValueError("Choose an available Kaos model and a valid factory action.")
+    except Exception as exc:
+        return _fail(exc)
+
+
 def routes() -> list[Route]:
     return [
         Route("/desk", page),
         Route("/api/desk/setup", api_setup, methods=["GET", "POST"]),
         Route("/api/desk/state", api_state),
+        Route("/api/desk/factory", api_factory, methods=["POST"]),
         Route("/api/desk/updates", api_updates, methods=["GET", "POST"]),
         Route("/api/desk/voice-model", api_voice_model, methods=["POST"]),
         Route("/api/desk/dictate", api_dictate, methods=["POST"]),

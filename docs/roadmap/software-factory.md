@@ -2,7 +2,7 @@
 
 # A software factory inside Kaos
 
-**Status — proposal for engineering review.** Kaos already runs agents in parallel and verifies regression checks. The queue, scheduler, factory workspace and delivery controls below are proposed features.
+**Development preview.** The [local factory](../app.md#software-factory) supports editable plans, parallel workers, combined verification, check learning and approved local patches. The scenario below describes the wider proposal. Dependency scheduling, independent browser scenarios, unattended recovery and pull request delivery remain future work.
 
 A team should be able to give Kaos a product change, review the acceptance criteria once and return to a tested pull request. When a developer corrects a recurring mistake, the next run should catch it automatically, even if a different model writes the code. The developer should be able to see which check intervened, which revision it changed and whether the repair helped.
 

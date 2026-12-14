@@ -41,7 +41,7 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 [Compare each task and recompute the scores](benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](docs/project-checks.md#small-bug-fixes)
 
-[Desktop updates](docs/app.md#software-updates) · [Software factory proposal](docs/roadmap/software-factory.md)
+[Desktop updates](docs/app.md#software-updates) · [Software factory preview](docs/app.md#software-factory)
 
 ## Can a new session recover the fix?
 

@@ -336,6 +336,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
 @media (max-width: 900px) { #onb, #teamwiz { grid-template-columns: 1fr; } .rail { display: none; } .agents, .pipe, .seg, .depthcard { grid-template-columns: 1fr; } .depthcard > div + div { border-left: 0; border-top: 1px solid var(--line); } .pipe div { border-right: 0; border-bottom: 1px solid var(--line); } }
 </style>
 <link rel="stylesheet" href="/static/desk.css">
+<link rel="stylesheet" href="/static/factory.css">
 </head>
 <body>
 
@@ -343,6 +344,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
   <aside id="side">
     <div class="brand" id="brand"><span>DESK</span></div>
     <button class="newbtn" id="new"><i>+</i> New conversation</button>
+    <button id="factory-side" class="newbtn"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12h3c3 0 2-7 6-7h3m-9 7c3 0 2 7 6 7h3M8 12h9"/><circle cx="4" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="19" cy="19" r="2"/></svg>Software factory</button>
     <div id="convs"></div>
     <div class="foot">
       <div class="loopcard" id="learnstate"></div>
@@ -361,6 +363,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
         <option value="ask">ask before changes</option><option value="auto">allow everything</option><option value="readonly">read only</option><option value="plan">plan first</option>
       </select>
       <button class="update-badge update-simple-badge" hidden></button>
+      <button class="ghost" id="factory-head">Factory</button>
       <button id="finish" class="ghost" title="End this session and run the configured learning review">Finish</button>
       <button class="ghost" id="h-panel" title="Toggle the project panel" aria-label="Toggle project panel">Panel</button>
     </div>
@@ -373,7 +376,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
         <div class="path"><label class="eyebrow" for="cwd">Project</label><input id="cwd" placeholder="/path/to/your/project" spellcheck="false" autocomplete="off"><button class="btn" id="pick">Choose folder</button></div>
         <div class="in"><button class="plus" id="plus-home" title="Add a file, a folder, connectors, your team…" aria-label="Add">+</button><textarea id="first" placeholder="Describe a change or ask about your code…" rows="3"></textarea><button class="send" id="go" title="Send" aria-label="Send">↑</button></div>
       </div>
-      <div class="preferences"><button id="choose-agent"></button><button id="choose-mode"></button><button id="choose-learning"></button><button id="update-simple">Updates</button><button class="update-badge update-simple-badge" hidden></button></div>
+      <div class="preferences"><button id="factory-home">Software factory</button><button id="choose-agent"></button><button id="choose-mode"></button><button id="choose-learning"></button><button id="update-simple">Updates</button><button class="update-badge update-simple-badge" hidden></button></div>
       <div class="chips" id="folders"></div>
       <div class="errline" id="home-err"></div>
       <div class="eyebrow" style="margin-top:14px">Quick tasks</div>
@@ -1640,12 +1643,26 @@ $('hide-panel').onclick = $('h-panel').onclick = () => $('app').classList.toggle
 $('pick').onclick = async () => { try { const r = await api('pick-folder', {}); if (r.path) $('cwd').value = r.path; } catch (e) { $('cwd').focus(); $('home-err').textContent = 'type or paste the folder path'; } };
 for (const b of document.querySelectorAll('.tabs button[data-tab]')) b.onclick = () => { tab = b.dataset.tab; for (const x of document.querySelectorAll('.tabs button[data-tab]')) x.classList.toggle('on', x === b); renderPane(); };
 SUGGESTIONS.forEach(([title, desc, prompt], i) => $('suggs').append(el('button', { class: 'sugg', onclick: () => { $('first').value = prompt; $('first').focus(); } }, el('span', { class: 'n', text: '0' + (i + 1) }), el('b', { text: title }), el('small', { text: desc }))));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur && cur.busy) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('factory').open && cur && cur.busy) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); });
 
 </script>
 <script src="/static/routes.js"></script>
 <script src="/static/voice.js"></script>
 <script src="/static/updates.js"></script>
+<dialog id="factory" aria-label="Software factory">
+  <header>
+    <img src="/static/kaos.svg" alt="Kaos" width="25">
+    <strong>Software factory</strong>
+    <div id="fx-trail"></div>
+    <button type="button" class="btn" id="fx-new">＋ New build</button>
+    <button type="button" id="fx-close" aria-label="Exit factory">×</button>
+  </header>
+  <div class="fx-shell">
+    <nav id="fx-history" aria-label="Build history"></nav>
+    <div class="fx-scroll"><div id="fx-body"></div><div role="alert" id="fx-error"></div></div>
+  </div>
+</dialog>
+<script src="/static/factory.js"></script>
 <script>
 (async () => {
   try { await refresh(); } catch (e) { document.body.replaceChildren(el('p', { style: 'padding:40px', text: 'Kaos could not start: ' + e.message })); return; }
@@ -1656,6 +1673,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur && c
   if (!S.prefs.simple && ['agents', 'learning', 'connectors', 'team'].includes(link.get('tab'))) { tab = link.get('tab'); for (const x of document.querySelectorAll('.tabs button[data-tab]')) x.classList.toggle('on', x.dataset.tab === tab); }
   if (!S.prefs.onboarded) wizard(Number(link.get('step')) || 0);
   else if (link.get('c')) openConv(link.get('c')).catch(() => {});
+  else if (link.get('tab') === 'factory') $('factory-side').click();
   else if (link.get('tab') === 'team') openTeam();
   else if (link.get('tab') === 'connectors') openConnectors();   // #tab=connectors: the manager, no conversation
   else $('first').focus();

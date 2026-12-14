@@ -1,0 +1,333 @@
+"""Factory integration tests with controlled edits and a real offline verifier."""
+
+import asyncio
+import subprocess
+import sys
+
+import pytest
+
+from kaos import Kaos
+from kaos.harness import checks, regression
+from kaos.harness.factory import Factory
+from kaos.harness.session import Backend
+from kaos.harness.workspace import Workspace, detect_sandbox
+
+pytestmark = [
+    pytest.mark.asyncio,
+    pytest.mark.skipif(detect_sandbox() == "none", reason="requires offline sandbox"),
+]
+VERIFY = f'"{sys.executable}" -m unittest discover'
+FIX = {
+    "resume.py": "def advance(a,b): return max(a,b)\n",
+    "test_resume.py": """import unittest
+from resume import advance
+class Replay(unittest.TestCase):
+    def test_duplicate(self):
+        self.assertEqual(advance(3,3),3,"KAOS_EXPECT:duplicate_ack")
+""",
+}
+
+
+class Editor(Backend):
+    def __init__(self, *edits):
+        self.edits = iter(edits)
+        self.prompts = []
+
+    async def start(self, session):
+        self.session = session
+
+    async def prompt(self, text):
+        self.prompts.append(text)
+        for path, data in next(self.edits).items():
+            self.session.workspace.write_text(path, data)
+        return "end_turn"
+
+
+@pytest.fixture
+def setup(tmp_path, monkeypatch):
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
+    root = tmp_path / "src"
+    root.mkdir()
+    (root / "view.py").write_text("import sqlite3\n")
+    (root / "resume.py").write_text("def advance(a,b): return a+b\n")
+    (root / "test_import.py").write_text(
+        "import view, resume, unittest\nclass TestImport(unittest.TestCase):\n    def test_import(self): pass\n"
+    )
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    db = Kaos(str(tmp_path / "k.db"))
+    agents = {"a": Editor(FIX), "b": Editor({"view.py": "import json\n"})}
+    yield root, Factory(db, agents.__getitem__), agents
+    db.close()
+
+
+async def build(root, factory, models="ab", mode="auto", cmd=VERIFY):
+    tasks = [
+        dict(
+            model=m,
+            task="Never import sqlite3 here."
+            if m == "b"
+            else "Fix duplicate acknowledgements."
+            if m == "a"
+            else "Add support for the new client.",
+        )
+        for m in models
+    ]
+    run = factory.start(str(root), "Improve uploads", tasks, cmd, mode)
+    await factory.wait(run["id"])
+    return run
+
+
+async def test_apply_after_restart_replays_next_time(setup):
+    root, factory, agents = setup
+    run = await build(root, factory)
+    assert run["state"] == "review", run
+    assert len(run["candidates"]) == 2
+    assert not list(checks.entries(factory.bank, run["scope"]))
+    assert (root / "view.py").read_text() == "import sqlite3\n"
+    reopened = Factory(factory.afs, agents.__getitem__)
+    rid = reopened.history()[0]["id"]
+    saved = await reopened.apply(rid, "auto")
+    assert saved["state"] == "applied", saved
+    assert len(saved["learned"]) == 2, saved
+    with pytest.raises(ValueError):
+        await reopened.apply(rid, "auto")
+    with Workspace(root) as ws:
+        for rule, item in checks.entries(factory.bank, ws.scope):
+            if isinstance(rule, regression.Regression):
+                event = factory.bank.trace(item["entry_id"])["events"][0]["payload"]
+                assert ws.has_snapshot(event["corrected"])
+                assert event["before_failures"] == event["after_passes"] == 2
+    agents["c"] = Editor({"client.py": "import sqlite3"}, {"client.py": "import json"})
+    rerun = await build(root, reopened, "c")
+    assert rerun["state"] == "review", rerun
+    assert rerun["workers"][0]["hits"] == 1
+    assert "sqlite3" in agents["c"].prompts[1]
+    assert rerun["report"]["checked"] == 2
+    assert not (root / "client.py").exists()
+
+
+@pytest.mark.parametrize("mode", ["review", "off"])
+async def test_respects_learning_mode(setup, mode):
+    root, factory, _ = setup
+    run = await build(root, factory, "b", mode)
+    assert run["state"] == "review", run
+    await factory.apply(run["id"], mode)
+    assert run["state"] == "applied"
+    assert not list(checks.entries(factory.bank, run["scope"]))
+    assert len(list(checks.entries(factory.bank, run["scope"], "pending"))) == int(mode == "review")
+
+
+async def test_stale_baseline(setup):
+    root, factory, _ = setup
+    run = await build(root, factory, "b")
+    (root / "other.py").write_text("pending")
+    await factory.apply(run["id"], "auto")
+    assert run["state"] == "failed"
+    assert "changed" in run["error"]
+    assert (root / "view.py").read_text() == "import sqlite3\n"
+
+
+@pytest.mark.parametrize(
+    "edit,reason",
+    [
+        ({"view.py": "import sys"}, "same file"),
+        ({"test_import.py": "pass"}, "existing tests"),
+        ({"worker.py": "import sqlite3"}, "new check failed"),
+        ({"resume.py": "syntax error"}, "failed verification"),
+    ],
+)
+async def test_blocked_delivery(setup, edit, reason):
+    root, factory, agents = setup
+    agents["c"] = Editor(edit)
+    run = await build(root, factory, "bc")
+    assert run["state"] == "failed" and reason in run["error"], run
+    assert not list(checks.entries(factory.bank, run["scope"]))
+    with pytest.raises(ValueError):
+        await factory.apply(run["id"], "auto")
+    assert (root / "view.py").read_text() == "import sqlite3\n"
+
+
+async def test_stop_and_concurrent_build(setup):
+    root, factory, agents = setup
+    ready, done = asyncio.Event(), asyncio.Event()
+
+    class Slow(Editor):
+        async def prompt(self, text):
+            ready.set()
+            await done.wait()
+            return await super().prompt(text)
+
+        async def cancel(self):
+            done.set()
+
+    agents["a"] = Slow(FIX)
+    plan = [dict(task="Improve uploads", model="a")]
+    run = factory.start(str(root), "Uploads", plan, VERIFY, "auto")
+    await asyncio.wait_for(ready.wait(), 10)
+    with pytest.raises(ValueError):
+        factory.start(str(root), "Uploads", plan, VERIFY, "auto")
+    await factory.stop(run["id"])
+    await factory.wait(run["id"])
+    assert run["state"] == "stopped"
+    assert not (root / "test_resume.py").exists()
+
+
+async def test_missing_test_is_replayed_without_rewriting_project(setup):
+    root, factory, agents = setup
+    run = await build(root, factory, "a")
+    await factory.apply(run["id"], "auto")
+    assert run["state"] == "applied" and not run["error"]
+    (root / "test_resume.py").unlink()
+    agents["c"] = Editor(
+        {"resume.py": "def advance(a,b): return a+b\n"},
+        {"resume.py": "def advance(a,b): return max(a,b)  # duplicate\n"},
+    )
+    later = await build(root, factory, "c")
+    assert later["state"] == "review", later
+    assert later["workers"][0]["hits"] == later["workers"][0]["repaired"] == 1
+    assert later["report"]["recovered"] == ["test_resume.py"]
+    assert not (root / "test_resume.py").exists()
+
+
+async def test_persists_repair_measurement_once_per_run(setup, monkeypatch):
+    from kaos.harness import autopilot, check_credit
+
+    root, factory, agents = setup
+    run = await build(root, factory, "b")
+    await factory.apply(run["id"], "auto")
+    monkeypatch.setattr(check_credit, "compare", lambda *args: (False, True))
+    agents["c"] = Editor({"client.py": "import sqlite3"}, {"client.py": "import json"})
+    later = await build(root, factory, "c")
+    assert later["state"] == "review", later
+    assert later["workers"][0]["impact"] == 1
+    assert autopilot._credit_runs_today(factory.afs) == 1
+    assert next(checks.entries(factory.bank, run["scope"]))[1]["credit"] == 1
+
+
+async def test_modified_check_set_invalidates_review(setup):
+    root, factory, agents = setup
+    run = await build(root, factory, "b")
+    await factory.apply(run["id"], "auto")
+    agents["c"] = Editor({"client.py": "import json"})
+    later = await build(root, factory, "c")
+    factory.bank.set_status(run["scope"], run["learned"][0]["entry_id"], "rejected")
+    await factory.apply(later["id"], "auto")
+    assert later["state"] == "failed" and "checks changed" in later["error"]
+    assert not (root / "client.py").exists()
+
+
+async def test_guarded_api(setup, monkeypatch):
+    httpx = pytest.importorskip("httpx")
+    pytest.importorskip("starlette")
+    from kaos.ui.desk import Desk, create_app
+
+    root, factory, agents = setup
+    desk = Desk(factory.afs, config={"models": {"b": {}}}, token="test")
+    desk.backend_factory = lambda _: agents["b"]
+    transport = httpx.ASGITransport(app=create_app(desk))
+    path = "/api/desk/factory"
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+        assert (await client.post(path, json={"action": "history"})).status_code == 403
+        client.headers["X-Kaos-Token"] = "test"
+        data = dict(
+            action="start",
+            cwd=str(root),
+            goal="Improve uploads",
+            verify=VERIFY,
+            assignments=[dict(model="b", task="Never import sqlite3 here.")],
+        )
+        assert (await client.post(path, json=data)).status_code == 400
+        data["approved"] = True
+        monkeypatch.setattr(desk, "prefs", lambda: dict(mode="plan", learning="auto", budget=""))
+        assert (await client.post(path, json=data)).status_code == 400
+        monkeypatch.setattr(desk, "prefs", lambda: dict(mode="ask", learning="auto", budget=""))
+        rid = (await client.post(path, json=data)).json()["id"]
+        await desk.factory.wait(rid)
+        assert (await client.post(path, json=dict(action="get", id=rid))).json()[
+            "state"
+        ] == "review"
+        assert (await client.post(path, json=dict(action="apply", id=rid))).status_code == 400
+        assert (await client.post(path, json=dict(action="apply", id=rid, approved=True))).json()[
+            "state"
+        ] == "applied"
+
+
+async def test_native_plan_and_build_limits(setup):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    root, factory, _ = setup
+    requested = []
+    queue = [
+        [reply('{"units":[{"name":"UI","brief":"Use json","files":["view.py"]}]}')],
+        [
+            reply(calls=[("write_file", {"path": "view.py", "content": "import json\n"})]),
+            reply("done"),
+        ],
+    ]
+
+    def native(model):
+        backend = NativeBackend(ScriptedRouter(queue.pop(0)), model=model)
+        requested.append(backend)
+        return backend
+
+    factory.backend = native
+    plan = await factory.plan(str(root), "Improve uploads", "one", "auto")
+    assert plan["usage"]["calls"] == 1
+    assert not requested[0].tools.get("bash")
+    assert not requested[0].tools.get("write_file")
+    assert "view.py" in plan["assignments"][0]["task"]
+    run = factory.start(str(root), "Improve uploads", plan["assignments"], VERIFY, "auto")
+    await factory.wait(run["id"])
+    assert run["state"] == "review", run
+    assert run["usage"]["calls"] == 2
+    assert not requested[1].tools.get("web_fetch")
+    assert not requested[1].tools.get("git_commit")
+    assert (root / "view.py").read_text() == "import sqlite3\n"
+
+
+@pytest.mark.parametrize("decision", ["pending", "rejected"])
+async def test_dormant_rules_never_reactivate_in_worker_copies(setup, decision):
+    root, factory, agents = setup
+    original = await build(root, factory, "b")
+    await factory.apply(original["id"], "auto")
+    eid = original["learned"][0]["entry_id"]
+    assert factory.bank.set_status(original["scope"], eid, decision).accepted
+    (root / "view.py").write_text("import sqlite3\n")
+    agents["b"] = Editor({"view.py": "import json\n"})
+    agents["c"] = Editor({"client.py": "import sqlite3\n"})
+    again = await build(root, factory, "bc")
+    assert again["state"] == "review", again
+    assert again["checks"] == again["candidates"] == []
+    assert factory.bank.get(eid)["status"] == decision
+
+
+async def test_worker_writes_and_test_processes_stay_in_copies(setup):
+    import shlex
+
+    root, factory, agents = setup
+    outside = root / "outside.txt"
+    command = f"echo outside > {shlex.quote(str(outside))}"
+    observed = []
+
+    class Writer(Editor):
+        async def prompt(self, text):
+            observed.append(self.session.workspace.run(command).returncode)
+            return await super().prompt(text)
+
+    agents["c"] = Writer({"file.txt": "example"})
+    run = await build(root, factory, "c", cmd=command)
+    assert observed[0] != 0
+    assert run["state"] == "failed" and run["exit"] != 0
+    assert not outside.exists()
+
+
+async def test_policy_denial_precedes_model_call(setup):
+    from kaos.harness.permissions import RuleStore
+
+    root, factory, agents = setup
+    with Workspace(root) as ws:
+        RuleStore().add(ws.scope, "deny", "bash:*")
+    with pytest.raises(ValueError, match="permissions"):
+        await build(root, factory, "a", cmd="make test")
+    assert not agents["a"].prompts
