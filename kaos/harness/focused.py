@@ -237,7 +237,8 @@ class Comparison:
         self.retry = self.failed_probe = None
         self.hints = _representation_hints(entry, context)
         self.precise_js = not entry.name and bool(_PRECISION.search(context))
-        self.round_each = False
+        self.round_each = self.scalar_rounding = False
+        self.percent = None
         if re.search(r"\bround(?:ing|ed)?\b", context, re.I):
             self.hints += ("\nUse the given units throughout. Round at the specified stage (per item or "
                            "after aggregation). Preserve integer units. Use exact integer arithmetic, "
@@ -248,6 +249,17 @@ class Comparison:
                                "rounded integer contribution INSIDE the loop before summing. For nearest "
                                "integer with half up, use floor((2*numerator + denominator)/(2*denominator)). "
                                "Test multiple small values with fractional contributions together.")
+            elif entry.arity == 1:
+                self.scalar_rounding = True
+                rates = re.findall(r"(?<![\d.])(\d{1,3})\s*(?:%|percent\b)", context, re.I)
+                if len(rates) == 1:
+                    self.percent = int(rates[0])
+                self.hints += ("\nKeep fractional intermediate quantities exact. For a rounded final value "
+                               "combine all operations into one numerator and denominator first. "
+                               "Do not truncate or divide early. For a percentage change, use one "
+                               "multiplicative factor (100 + signed_rate) / 100. For half up, use "
+                               "floor((2*numerator + denominator)/(2*denominator)). "
+                               "Test values below, at and above half.")
         if (re.search(r"\b(?:tie|ties|winners?|duplicates?)\b", context, re.I)
                 and re.search(r"\b(?:id|keys?|records?|rows?)\b", context, re.I)):
             self.hints += ("\nUse collision-free keys. Keep the exact winning indices when selecting "
@@ -292,7 +304,7 @@ class Comparison:
         messages = self.messages(SOLVE + "\nTwo proposals disagree. Derive the result again independently. "
                                  "Track original positions explicitly and preserve all specified ordering. "
                                  "Check each boundary and tie by hand before writing code.")
-        if self.lines:
+        if self.lines or self.scalar_rounding:
             # Avoid reinforcing the broken implementation. For a one-expression
             # module all the necessary context fits in the signature and example.
             source = self.source.decode()
@@ -329,6 +341,8 @@ class Comparison:
             label, inputs = self.entry.inputs(data)
         if "snake_case" in label or label in (self.entry.name, self.entry.module, "rule"):
             label = self.title()
+        if self.scalar_rounding:
+            inputs = example_tests.neighbors(inputs, percent=self.percent)
         return await self.capture(label, inputs)
 
     async def capture(self, label, inputs):

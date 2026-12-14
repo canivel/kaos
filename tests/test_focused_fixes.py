@@ -548,3 +548,29 @@ async def test_reconsider_single_expression_without_copying_wrong_return(project
         assert "def clamp(x):" in retry and "return x" not in retry
         assert "abs(x)" not in retry and "max(x, 0)" not in retry
         assert REQUEST in retry and EXAMPLE in retry
+
+
+def test_rounding_probes_vary_tie_parity_and_stay_in_range():
+    from kaos.harness.example_tests import neighbors
+    rows = [[0], [100], [200]]
+    extra = neighbors(rows, percent=25)
+    assert rows == [[0], [100], [200]]
+    assert [1] in extra and [2] in extra and [6] in extra
+    assert len(extra) <= 10 and all(0 <= row[0] <= 200 for row in extra)
+    for unsupported in ([[True], [False]], [[1.5], [2]], [[1, 2], [3, 4]]):
+        assert neighbors(unsupported) == unsupported
+
+
+@pytest.mark.asyncio
+async def test_rounding_probe_rejects_truncation_even_when_original_examples_agree(project):
+    project[1].write_text("test_clamp.py", "from clamp import clamp\nassert clamp(0) == 0\n")
+    offline(project)
+    wrong = "def clamp(x):\n    return x // 4"
+    correct = "def clamp(x):\n    return (x + 2) // 4"
+    router = ScriptedRouter([code_reply(wrong), reference_reply(correct, [[0], [40]]), code_reply(correct)])
+    async with session(project, router, limit=6) as s:
+        result = await s.prompt("Fix clamp.py. Return 25 percent of a nonnegative integer. Round half up.")
+        assert result.stop_reason == "end_turn" and regression.active(s)
+        assert "[2], 1" in s.workspace.read_text(ADDED)
+        assert s.workspace.read_text("clamp.py").strip() == correct
+        assert len(router.seen) == 3

@@ -11,6 +11,32 @@ import re
 from kaos.harness import regression
 
 
+def neighbors(rows, *, percent=None):
+    """Bounded adjacent probes inside the observed range of a scalar integer input."""
+    if not rows or any(len(row) != 1 or type(row[0]) is not int for row in rows):
+        return rows
+    values = sorted({row[0] for row in rows})
+    expanded = list(rows)
+    if percent is not None:
+        # Whole percent rates have a 100-unit cycle. Test both sides of the
+        # parity distinction between half-up and ties-to-even when possible.
+        parity = set()
+        for value in range(values[0], min(values[-1] + 1, values[0] + 200)):
+            quotient, fraction = divmod(value * percent, 100)
+            if fraction == 50 and quotient % 2 not in parity:
+                parity.add(quotient % 2)
+                if len(expanded) < 10 and [value] not in expanded:
+                    expanded.append([value])
+    for offset in (1, 2):
+        for value in values:
+            for adjacent in (value - offset, value + offset):
+                if len(expanded) >= 10:
+                    return expanded
+                if values[0] < adjacent < values[-1] and [adjacent] not in expanded:
+                    expanded.append([adjacent])
+    return expanded
+
+
 @dataclass(frozen=True)
 class Entry:
     module: str
