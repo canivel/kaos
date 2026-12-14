@@ -50,7 +50,8 @@ test('the development retest follows the hero and matches all archived attempts'
   assert.match(board,/tuned Kaos/);
   const get=(attempt,group)=>require('../../benchmarks/matched/paired-results/'+attempt+'/'+group+'/paired.json').runs;
   const runs=['original','transfer','independent','confirmation'].flatMap(group=>get('verified',group));
-  const first=[...get('initial','transfer'),...get('revised','independent'),...get('confirmed','confirmation')];
+  assert.doesNotMatch(board,/First attempts|Earlier Kaos builds/i);
+  assert.ok(board.includes('github.com/canivel/kaos/tree/main/benchmarks/matched/paired-results'));
   for (const name of ['Kaos','OpenCode']){
     function stats(rows,count){
       const group=rows.filter(r=>r.harness===name.toLowerCase());
@@ -65,8 +66,6 @@ test('the development retest follows the hero and matches all archived attempts'
     }
     const row=board.split('<th scope="row">'+name+'</th>')[1].split('</tr>')[0];
     assert.deepEqual([...row.matchAll(/<td [^>]+>([^<]+)<\/td>/g)].map(m=>m[1]),stats(runs,49));
-    const [rate,,,cost]=stats(first,34);
-    assert.ok(board.includes('fixed '+rate+' at '+cost));
   }
 });
 test('the live site excludes the earlier archived pages',()=>{
