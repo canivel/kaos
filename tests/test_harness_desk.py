@@ -794,11 +794,12 @@ def test_three_workers_through_desktop_with_consent(client, desk, repo):
     assert not any((repo / f"{i}.txt").exists() for i in range(3))
 
 
-def test_one_error_per_failed_turn(client, repo, monkeypatch):
+@pytest.mark.parametrize("detail", ["model unavailable", "x" * 6500], ids=["short", "clipped"])
+def test_one_error_per_failed_turn(client, repo, monkeypatch, detail):
     from kaos.harness.acp import ACPError
 
     async def unavailable(self, text):
-        raise ACPError("model unavailable")
+        raise ACPError(detail)
 
     monkeypatch.setattr(ACPBackend, "prompt", unavailable)
     client.post("/api/desk/prefs", json={"agent": "fake"})
@@ -809,8 +810,9 @@ def test_one_error_per_failed_turn(client, repo, monkeypatch):
             client.post(f"/api/desk/conversations/{cid}/prompt", json={"text": "again"})
         snap = wait(client, cid, lambda s: idle(s) and
                     sum(e["type"] == "idle" for e in s["events"]) >= count)
-        assert [e["data"]["message"] for e in snap["events"] if e["type"] == "error"] == [
-            "ACPError: model unavailable"] * count
+        errors = [e["data"]["message"] for e in snap["events"] if e["type"] == "error"]
+        assert len(errors) == count
+        assert all(message.startswith("ACPError: " + detail[:30]) for message in errors)
 
 
 def test_bug_report_uses_the_public_form_without_chat_data(client):

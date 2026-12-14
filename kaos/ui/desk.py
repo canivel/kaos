@@ -516,10 +516,11 @@ class Desk:
             conv.emit("note", {"text": "stopped"})
         except Exception as e:  # noqa: BLE001
             # Session.prompt emits before raising. Errors outside it still need a row.
-            message = f"{type(e).__name__}: {e}"
-            if not any(event["type"] == "error" and event["data"].get("message") == message
+            data = {"message": f"{type(e).__name__}: {e}"}
+            shown = _clip(data)
+            if not any(event["type"] == "error" and event["data"] == shown
                        for event in conv.events[start:]):
-                conv.emit("error", {"message": message})
+                conv.emit("error", data)
         finally:
             conv.busy = False
             conv.last_active = time.time()
