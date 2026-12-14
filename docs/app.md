@@ -90,7 +90,7 @@ The **Agents** tab shows the model, file assignment and status for each worker. 
 
 ## Software factory
 
-Kaos 3.6 can run up to four assignments in separate copies of a trusted local project. Independent workers start together. A worker that depends on earlier work gets those patches before it starts.
+Kaos 3.7 can run up to four assignments in separate copies of a trusted local project. Independent workers start together. A worker that depends on earlier work gets those patches before it starts.
 
 [Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](../examples/festival/README.md) · [Use the CLI](cli-reference.md#kaos-factory)
 
@@ -113,12 +113,28 @@ Kaos checks changed files against active project rules. When a check fails, the 
 
 **Automatic** activates accepted checks on apply. **Review first** sends new checks to Learning for approval. **Off** skips learning and replay. The test command still has to pass. Existing checks can receive credit from independent before-and-after repair trials, even when a build is blocked. A failed or discarded build cannot add a new check to project memory.
 
+### Choose a model from past results
+
+Set **If this worker fails** to a different model. Enter a worker acceptance command. Enable **Choose between these two models using past acceptance results**. This is optional. Learning must be on. The worker shows its first choice, the reason, and the past counts. The other model can take one retry.
+
+Kaos looks at up to 100 recent applied or failed builds in this project. It matches the exact acceptance command and the first recognized task category (repair, refactor, tests, documentation or general implementation). A model gets one observation per build at most. A success needs a passed attempt in an applied build. An acceptance exit code of 1 counts as a miss, which can include a broken test command. Interrupted attempts, mixed model responses, known substitutions, learning-off runs and provider errors without an acceptance result are excluded.
+
+Both models need two trials each. Kaos computes `(passes + 1) / (trials + 2)` and switches when the alternate leads by at least 0.15. A model with two passes from two trials scores 0.75. One pass from two scores 0.50. These scores describe past results for this project. If you substantially change the test, give it a different command to separate old results.
+
+### Pause and resume
+
+Click **Pause** during preparation or worker execution. Active assignments finish, including their approved retry. Kaos saves their patches and holds new assignments. A build with all workers finished can still pause before verification. Open the build later and choose **Resume build**. Inspect the saved commands and the folder before approving. The [CLI](cli-reference.md#kaos-factory) can pause a foreground build from a second terminal.
+
+After an unexpected exit, Kaos can restore a 3.7 build that saved its initial snapshot. It restarts unfinished workers with their prerequisites in fresh copies. It cannot restore a live shell or in-flight model call. Previously recorded usage counts. Original or tighter budget limits are required. If the project tree, permissions, configured models, learning mode, verifier or check set changed, review the changes and start a new plan. Interrupted apply operations require manual inspection. Checkpoints stay in the local Kaos database.
+
+After resuming, Kaos repeats combined verification and checks eligible [coverage extensions](project-checks.md#extend-a-factory-check). Review and apply are still separate decisions.
+
 ### Current limits
 
 - macOS needs sandbox-exec. Linux needs a working bubblewrap installation. On Windows, workers use file tools and the verifier runs in AppContainer. Select a model available to the built-in Kaos agent. External agent programs cannot act as factory workers.
 - Kaos uses local snapshot copies. Ignored dependencies such as `node_modules` and `.venv` are absent. Choose a test runner available on PATH. The sandbox restricts command writes and networking. It does not isolate all file reads. Model requests still go to the provider you selected. Use trusted repositories and review the command.
 - The plan must have no circular dependencies. If a prerequisite fails, its dependents stay blocked. Permission denials, cancellation and exhausted budgets stop work without reassignment. Overlapping patches, edits to recognized existing test paths, binary patches and failed checks block delivery. Edit the plan and retry. Acceptance commands run in separate copies. Test files in the project are visible to workers. Keep independent assertions in existing test paths and review changes to the runner.
-- **Stop build** cancels agent work. An offline test already running can take up to 30 seconds to finish. Reviewable builds survive a restart. Interrupted work requires a new run. Recent builds contain local patches and test output. No cloud workers, background scheduling or automatic publishing are included.
+- **Stop build** cancels agent work. An offline test already running can take up to 30 seconds to finish. Reviewable builds survive a restart. Use Pause to save work. Stopped builds need a new run. Recent builds contain local patches and test output. No cloud workers, background scheduling or automatic publishing are included.
 
 [Factory design and remaining work](roadmap/software-factory.md) · [Local benchmark protocol](../benchmarks/factory/README.md)
 

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kaos · Documentation</title>
+  <meta name="description" content="Install Kaos, run a software factory build, evaluate deterministic checks and recover unfinished work.">
+  <meta property="og:title" content="Kaos · Documentation">
+  <meta property="og:description" content="Install Kaos, run a software factory build, evaluate deterministic checks and recover unfinished work.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="canonical" href="https://www.kaosharness.com/docs">
+  <meta name="theme-color" content="#08080b">
+  <meta property="og:url" content="https://www.kaosharness.com/docs">
+  <meta property="og:image" content="https://www.kaosharness.com/assets/social.jpg">
+  <meta property="og:image:alt" content="Kaos · Documentation">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="guides.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap top">
+    <a class="brand" href="./"><img alt="Kaos" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
+    <nav id="nav" aria-label="Main">
+      <a href="./#benchmarks">Benchmarks</a>
+      <a href="./#factory">Factory</a>
+      <a href="./#features">Features</a>
+      <a href="developers.html">Developers</a>
+      <a aria-current="page" href="docs.html">Docs</a>
+    </nav>
+    <div class="actions">
+      <a class="github" aria-label="Kaos on GitHub" href="https://github.com/canivel/kaos"><img src="assets/github.svg" width="22" height="22" alt=""></a>
+      <a class="btn small" href="download.html">Get started <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+<main id="main" class="guide wrap">
+<div class="docs-hero"><p class="label">Kaos &nbsp; / &nbsp; 3.7</p><h1>Documentation</h1>
+<p>Learn how the factory runs, what it saves and what you control.</p></div>
+<div class="library">
+<aside aria-label="On this page"><label for="query">Find a guide</label><input type="search" id="query" placeholder="Search guides…" autocomplete="off">
+<p role="status" id="matches"></p><div class="topics"><a href="#install"><span>01</span>Install and connect a model</a>
+<a href="#factory"><span>02</span>Run a software factory build</a>
+<a href="#checks"><span>03</span>Extend a deterministic check</a>
+<a href="#routing"><span>04</span>Route by acceptance results</a>
+<a href="#recovery"><span>05</span>Pause and resume</a>
+<a href="#team"><span>06</span>Share a check with your team</a>
+<a href="#troubleshooting"><span>07</span>Troubleshoot a blocked build</a>
+</div>
+<a class="devlink" href="developers.html">Developer example →</a></aside>
+<div class="manual"><section id="install"><p class="label">01 &nbsp; / &nbsp; Guide</p><h2>Install and connect a model</h2><p><a href="download.html">Download Kaos</a> for macOS, Windows or Linux. Open the app, connect a model and select a trusted folder. The factory uses models available to the built-in Kaos agent. Check <strong>Software updates</strong> in Settings for automatic updates.</p>
+<p>For the CLI, use a Python 3.11+ virtual environment. Install the router and MCP extras, then list your models.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>python3 -m pip install "kaos-harness[router,mcp]==3.7.0"
+kaos models ls
+kaos factory --help</code></pre></div><p><a href="https://github.com/canivel/kaos/blob/desktop-v3.7.0/docs/app.md">Desktop setup ↗</a> · <a href="https://github.com/canivel/kaos/blob/desktop-v3.7.0/docs/cli-reference.md#kaos-models">Model configuration ↗</a></p></section>
+<section id="factory"><p class="label">02 &nbsp; / &nbsp; Guide</p><h2>Run a software factory build</h2><p>Open <strong>Software factory</strong>. Choose a folder, describe the change and specify the project test command. Add up to four assignments. Give each one separate files. Use <strong>After</strong> to identify the patches a worker needs.</p>
+<p>Supply separate acceptance commands for requirements the suite misses. Choose an optional retry model. Review permissions and spending limits before starting. A replacement gets a fresh copy with the same prerequisites.</p>
+<p>Kaos tests the combined patch. Inspect the diff, acceptance results and proposed checks before you apply. Applying edits your local project. You decide when to commit or publish.</p><p><a href="developers.html#plan">Configure a three-worker example →</a></p></section>
+<section id="checks"><p class="label">03 &nbsp; / &nbsp; Guide</p><h2>Extend a deterministic check</h2><p>A first fix teaches Kaos that duplicate upload acknowledgements must count once. A second bug allows a negative offset. The duplicate test passes on this bug. The new test should fail.</p>
+<p>For a focused repair with an unchanged, recognized sibling test, Kaos can propose a separate regression file. Kaos requires two failures of the same labeled assertion before the fix and two passes afterward. To link the new case, it must reproduce the earlier proof on local snapshots and pass the current pre-edit suite twice. Both checks remain independent.</p>
+<p><strong>Automatic</strong> activates eligible checks on apply. <strong>Review first</strong> queues them for approval. <strong>Off</strong> skips learning and replay. Review evidence in Learning. Retire a check if its requirement changes.</p><p><a href="https://github.com/canivel/kaos/blob/desktop-v3.7.0/docs/project-checks.md">Check lifecycle and team sharing ↗</a></p></section>
+<section id="routing"><p class="label">04 &nbsp; / &nbsp; Guide</p><h2>Route by acceptance results</h2><p>Choose two different models, enter a worker acceptance command and enable selection by past results. Kaos compares the same type of work and exact command in the most recent 100 applied or failed builds for that project.</p>
+<p>Both models need at least two qualifying trials. The score is <code>(passes + 1) / (trials + 2)</code>. The alternate starts when its score leads by at least 0.15. The other model remains available for one retry.</p>
+<p>For example, two passes in two trials score 0.75. One pass in two trials scores 0.50. The difference is 0.25. Inspect a choice without running the command or calling a model.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>kaos factory route "Fix admissions.py" --cwd . --model local --fallback alternate --acceptance "python3 acceptance_test.py"</code></pre></div><p>Only applied successes and qualifying exit-code-1 misses count. A model gets at most one observation per build. Scores describe the local history of a command. Changes to the test behind the same command can affect that comparison.</p></section>
+<section id="recovery"><p class="label">05 &nbsp; / &nbsp; Guide</p><h2>Pause and resume</h2><p>Choose <strong>Pause</strong> to finish active workers and hold the rest. Open the saved build and choose <strong>Resume build</strong>. From the CLI, list builds in another terminal using the same database.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>kaos factory list
+kaos factory pause RUN_ID
+kaos factory show RUN_ID</code></pre></div><p>Wait for <code>paused</code>. After an unexpected exit, inspect the project and look for a resumable <code>interrupted</code> build. Review saved work and commands before approving.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>kaos factory resume RUN_ID --approve</code></pre></div><p>Kaos restores finished patches, restarts unfinished workers in fresh copies and repeats verification. Previous recorded usage counts. Restore the original settings or start a new build if the project, models, permissions, test command or checks changed. Stop cancels a build. An interrupted apply requires manual inspection.</p></section>
+<section id="team"><p class="label">06 &nbsp; / &nbsp; Guide</p><h2>Share a check with your team</h2><p>Keep the test in your repository. Use the project’s shared check settings to publish the rule and commit the change with its test. A teammate needs the matching file and test command. Local model scores and unfinished builds stay on the originating machine.</p><p><a href="./#team">Watch a team fix</a> · <a href="https://github.com/canivel/kaos/blob/desktop-v3.7.0/docs/project-checks.md#sharing-a-regression-test-with-a-teammate">Team setup ↗</a></p></section>
+<section id="troubleshooting"><p class="label">07 &nbsp; / &nbsp; Guide</p><h2>Troubleshoot a blocked build</h2><p><strong>Tests cannot start.</strong> Check that the runner is on PATH. Ignored dependencies such as <code>.venv</code> and <code>node_modules</code> are absent from project copies. macOS uses sandbox-exec, Linux needs bubblewrap and Windows uses AppContainer for verification.</p>
+<p><strong>Changes overlap.</strong> Assign each file to one worker. Put dependent changes in a separate assignment. Changes to protected files and existing tests can block a build.</p>
+<p><strong>No new check.</strong> Verify that learning is enabled, the project command discovers the new test and the assertion has a unique failure message such as <code>KAOS_EXPECT:duplicate_ack</code>. A passing suite alone cannot establish a new check.</p>
+<p><strong>Privacy.</strong> Run trusted projects. Offline command isolation limits writes and networking. Workers can still read files and send context to your configured model provider.</p><p><a href="https://github.com/canivel/kaos/tree/desktop-v3.7.0/docs">All reference guides ↗</a></p></section></div>
+</div>
+</main>
+<footer>
+  <div class="wrap">
+    <a class="brand" href="./"><img alt="Kaos" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
+    <a class="license" href="https://github.com/canivel/kaos/blob/main/LICENSE">MIT License</a>
+    <a href="https://github.com/canivel/kaos">GitHub</a>
+    <a href="https://www.youtube.com/@kaosharness">YouTube</a>
+    <a href="developers.html">Developers</a>
+    <a href="docs.html">Docs</a>
+    <a href="download.html">Install</a>
+  </div>
+</footer>
+<script src="site.js" defer></script>
+<script src="guides.js" defer></script>
+</body>
+</html>

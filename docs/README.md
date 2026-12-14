@@ -2,6 +2,16 @@
 
 [**Get the app**](app.md#install)　·　[**Watch a session**](https://www.kaosharness.com/#how)　·　[**Run the example**](../examples/arena/README.md)　·　[**Command reference**](cli-reference.md)
 
+## Kaos 3.7
+
+[Search the guides](https://www.kaosharness.com/docs) · [Create a plan in your browser](https://www.kaosharness.com/developers#plan) · [CLI](cli-reference.md#kaos-factory) · [MCP](mcp-integration.md#coding-harness-11)
+
+1. [Add another regression case](project-checks.md#extend-a-factory-check) while keeping the original test.
+2. [Choose between two models](app.md#choose-a-model-from-past-results) using past acceptance results for the project.
+3. [Resume a build](app.md#pause-and-resume) from completed patches and verify the combined result again.
+
+The [3.7 regression run](../benchmarks/factory/README.md#factory-regression-run) passed 15 of 16 projects and identified 30 of 32 returning bugs. See the per-project results, the missed delay cap and the follow-up acceptance test.
+
 ## Bug fixes and regression tests
 
 We asked Kaos and OpenCode to fix 49 small Python and JavaScript bugs using the same local Qwen3-Coder 30B model. Each request identified the file and described the expected behavior.

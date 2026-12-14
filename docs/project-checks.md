@@ -50,6 +50,16 @@ The comparison needs a known project test command and uses one slot in the rolli
 
 Retirement stops Kaos from selecting this check locally. It leaves teammates’ decisions alone. Test runners can still discover a retired check’s test file. Change the test through normal code review if the expected behavior has changed.
 
+## Extend a factory check
+
+Suppose a gateway starts returning HTTP 425 and your client needs to retry it. You already have a proven test for the other retry codes. Assign “Fix retryable.py. The new gateway can retry HTTP 425. Preserve the existing behavior for other codes.”
+
+A focused factory repair can infer a new test path when a recognized sibling such as `test_retryable.py` is an unchanged active regression for the project command. In this example Kaos proposes `test_retryable_regression.py`. Existing files and ambiguous instructions can prevent this shortcut. Broader tasks still use the regular agent tools.
+
+A coverage revision requires evidence from a local proof for the same implementation and command. Kaos replays the original failure twice and the original correction twice. The current suite without the new test must pass twice. The new labeled assertion must fail twice before the fix and pass twice afterward. This verifies an additional example. It cannot establish that the underlying requirement is correct.
+
+Inspect the proposed link in the factory review. Applying follows your learning setting. Each check keeps its own evidence, status and retirement history. If the original proof is unavailable, a valid independent test can qualify on its own. If the new requirement contradicts an existing check, review that requirement and update the test deliberately before proceeding.
+
 ## Sharing a regression test with a teammate
 
 In the [whiteboard example](../examples/team-board/README.md#replay-automatic-sync), Mia corrects Undo. Leo asks for a different history adapter. Kaos imports Mia’s check and detects the regression without adding her conversation to Leo’s prompt.

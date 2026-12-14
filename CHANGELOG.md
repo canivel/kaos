@@ -4,6 +4,14 @@ All notable changes to KAOS are documented here.
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-14
+
+- Pause local factory builds and resume completed patches after reopening Kaos. Recheck project inputs and permissions before continuing.
+- Optionally select between two worker models using project acceptance history. Inspect the decision with `kaos factory route`.
+- Link a new regression case to a proven check after replaying both proofs. Each test remains independent.
+- Added `kaos factory pause` and `kaos factory resume`. The read-only `harness_factory_show` MCP tool reports routing, recovery and coverage extensions.
+- Added [developer examples](https://www.kaosharness.com/developers), [searchable guides](https://www.kaosharness.com/docs) and a [matched regression run](benchmarks/factory/README.md#factory-regression-run).
+
 ## [3.6.0] - 2026-12-14
 
 - Added Software factory to desktop and `kaos factory`. Schedule up to four workers, select prerequisites and allow one fresh attempt after a failed assignment.

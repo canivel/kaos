@@ -71,6 +71,18 @@ kaos factory apply RUN_ID --approve
 
 Replace `local` with a configured model. A plan contains `cwd`, `goal`, `verify` and one to four `assignments`. A relative project path resolves from the shell's working directory. Each assignment has a `task`, a `model` and optional fields `after` (one-based worker numbers), `fallback` (one replacement) and `acceptance` (a test command). Top-level `acceptance` checks the combined result. [See the festival plan](../examples/festival/plan.json).
 
+In a second terminal, use the same database and configuration. Pause waits for active workers to finish. Inspect the state before approving recovery. The route preview reads history without running the command.
+
+```sh
+kaos factory list
+kaos factory pause RUN_ID
+kaos factory show RUN_ID
+kaos factory resume RUN_ID --approve
+kaos factory route "Fix admissions.py" --cwd . --model local --fallback alternate --acceptance "python3 acceptance_test.py"
+```
+
+Set `"auto_route": true` on an assignment with two distinct models and a worker acceptance command to use [past results](app.md#choose-a-model-from-past-results). Replace both names with available models. [Build an example plan](https://www.kaosharness.com/developers#plan). Resume requires a saved checkpoint, matching inputs, the original learning mode and an equal or tighter budget. A paused run returns a successful exit code. Inspect `state` for `review` before applying.
+
 Run executes approved commands in temporary copies and waits for review. It exits nonzero if the build fails. Apply separately approves writing to the original folder and saving eligible checks under the configured learning mode. Keep JSON output private because it can contain local code and test logs.
 
 ## `kaos chat`

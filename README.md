@@ -10,12 +10,12 @@
   <a href="https://www.kaosharness.com/#factory">Watch Software factory</a> ·
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
-  <a href="docs/README.md">Documentation</a>　·　
+  <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
   <a href="#bug-fixes-and-regression-tests">Benchmarks</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.6.0" src="https://img.shields.io/badge/version-3.6.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.7.0" src="https://img.shields.io/badge/version-3.7.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -42,7 +42,7 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 [Compare each task and recompute the scores](benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](docs/project-checks.md#small-bug-fixes)
 
-## Software factory in Kaos 3.6
+## Software factory in Kaos 3.7
 
 Two festival gates sync three scans. A17, B42, A17. The first fix still counts three guests because it only filters consecutive duplicates. Your acceptance test expects two.
 
@@ -54,7 +54,26 @@ Two festival gates sync three scans. A17, B42, A17. The first fix still counts t
 
 [Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](examples/festival) · [Desktop guide](docs/app.md#software-factory) · [CLI](docs/cli-reference.md#kaos-factory) · [MCP](docs/mcp-integration.md#coding-harness-11) · [Desktop updates](docs/app.md#software-updates)
 
-### Factory benchmark
+### What happens on the next build?
+
+- **A second edge case.** A gateway adds HTTP 425 to the list of retryable responses. Kaos can add a separate test for 425, verify the original check again and show the new evidence alongside it. The earlier test stays intact.
+- **A different model.** Enable routing for a worker and select two models. Kaos compares their results on your acceptance command for similar work in this project. You can inspect the counts before you run.
+- **A restart.** Pause a build and reopen it later. Kaos reuses completed patches, checks the project and permissions, finishes remaining assignments and repeats verification before you apply.
+
+[Configure an example plan](https://www.kaosharness.com/developers#plan) · [How routing works](docs/app.md#choose-a-model-from-past-results) · [Resume from a checkpoint](docs/app.md#pause-and-resume)
+
+### Factory regression run
+
+We reran both releases on 16 small Python projects with the same local Qwen3.8 27B model. Each project has two bugs. A project passes when its tests and separate examples for both functions pass. We then bring back each bug separately with the generated tests removed.
+
+| Factory | Projects passed | Returning bugs identified | Total tokens | Median time per project |
+| --- | ---: | ---: | ---: | ---: |
+| Kaos 3.6.0 | 87.5% | 87.5% | 115,515 | 30.44 s |
+| Kaos 3.7.0 | 93.75% | 93.75% | 99,598 | 43.47 s |
+
+Kaos 3.7 passed 15 projects and identified 30 of 32 returning bugs. The missed project applied the cap to an exponent instead of the delay. This is one run per version on known tasks, with a single model and concurrent local workloads. It cannot establish a speed or routing advantage. [Inspect the runs and follow-up tests](benchmarks/factory/README.md#factory-regression-run).
+
+### Earlier factory vs. single-agent benchmark
 
 We ran 16 small Python projects with two bugs each on the same local Qwen3.8 27B model. Six projects came from the preview and ten were new. A project had to pass its own tests and separate examples for both bugs. We then removed the generated tests and brought back one bug at a time.
 

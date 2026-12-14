@@ -1,0 +1,52 @@
+.guide{padding-bottom:110px}
+.guide em{color:var(--accent);font-style:normal}
+.dev-hero,.library,.editor,.inputs{display:grid;align-items:center}
+.dev-hero{grid-template-columns:1fr 1fr;gap:7%;padding:clamp(52px,7vw,112px) 0}
+.guide h1{font-size:clamp(44px,5vw,78px)}
+.guide h1+p{font-size:clamp(18px,1.5vw,22px);max-width:38em;line-height:1.5;margin:22px 0}
+.dev-hero .cta{margin:32px 0 0;gap:12px;flex-wrap:wrap}
+.job{background:radial-gradient(ellipse at bottom,#6c3cbf40,transparent 67%),radial-gradient(#413751 1px,transparent 1px) 0 0/16px 16px,#101015;box-shadow:0 30px 120px #7841f521,inset 0 0 60px #08080b;border:1px solid #443b56;border-radius:24px;padding:clamp(20px,3.5vw,54px)}
+.job figcaption,.job small,.guide aside label{font:500 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.job figcaption{margin:0 0 28px;background:#101015;width:fit-content;color:var(--text)}
+.inputs{grid-template-columns:1fr 1fr;gap:4%}
+.inputs div,.result{display:grid;gap:4px;background:#181620;border:1px solid #4a415e;border-radius:13px;padding:clamp(12px,1.4vw,22px);box-shadow:0 6px 24px #0b0911}
+.job small{color:var(--accent)}
+.job b{font-size:clamp(20px,1.9vw,30px);font-weight:520;color:var(--text);letter-spacing:-.04em}
+.job span{font-size:14px}
+.job svg{display:block;width:100%;height:58px;fill:none;stroke:var(--accent);stroke-width:1.4}
+.job circle{fill:#edebff;filter:drop-shadow(0 0 4px var(--accent))}
+.result{max-width:18em;margin:auto;text-align:center;background:linear-gradient(135deg,#302345,#211b33);border-color:#8065bb}
+.result small{color:#b8fadd}
+.docs-hero{padding:72px 0 36px}
+.library{grid-template-columns:clamp(220px,24vw,310px) minmax(0,1fr);gap:7%;align-items:start}
+.guide aside{position:sticky;top:28px;max-height:calc(100vh - 54px);overflow:auto;padding:8px}
+.guide aside label{color:var(--accent)}
+.guide input:not([type=checkbox]){display:block;width:100%;min-width:0;border-radius:9px;border:1px solid #383545;background:#131217;color:var(--text);font:15px/1.4 Geist,sans-serif;padding:13px 14px;margin-top:9px}
+.topics{margin:22px 0;border-left:1px solid #383545}
+.topics a{display:flex;gap:13px;margin-left:-1px;padding:11px 12px;border-left:1px solid transparent;font-size:15px;line-height:1.4}
+.topics a[hidden]{display:none}
+.topics span{font:12px/1.8 var(--mono);color:#a08adb}
+.topics a:hover,.topics a[aria-current]{color:#f6f2ff;border-color:var(--accent);background:linear-gradient(90deg,#a783ff21,transparent)}
+.devlink,#matches{font-size:14px;color:var(--accent)}
+#matches:not(:empty){padding-top:10px}
+.guide .manual{max-width:810px;margin:auto;min-width:0}
+.library .manual{width:100%;margin:0}
+.manual section{padding:46px 0 58px;border-top:1px solid #302d39}
+.manual h2{font-size:clamp(31px,3vw,44px);letter-spacing:-.045em}
+.manual p:not(.label){font-size:17px;line-height:1.75;overflow-wrap:anywhere}
+.manual .label{font-size:12px;margin-bottom:14px}
+.manual a{color:#c6b2ff;text-underline-offset:4px}
+.manual a:hover{text-decoration:underline}
+.manual p code{font: .88em var(--mono);color:#e4daff;background:#211c2e;padding:.09em .26em;border-radius:4px}
+.guide .command{margin:24px 0;box-shadow:none}
+.command .bar{padding:11px 18px;background:#17151f;font:13px var(--mono)}
+.command pre{max-height:490px;overflow:auto;padding:22px;white-space:pre-wrap;overflow-wrap:anywhere;color:#e8dfff;line-height:1.75}
+.command pre code{font:14px/1.75 var(--mono)}
+.editor{grid-template-columns:1fr 1fr;gap:18px;margin:24px 0 0}
+.editor label{min-width:0;font-size:15px;color:var(--text)}
+.editor .toggle,.editor #hint{grid-column:1/-1;margin:0}
+.editor #hint{font-size:14px;margin-top:-8px}
+.editor .toggle{display:flex;gap:9px;align-items:center}
+.toggle input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+@media(max-width:920px){.dev-hero{grid-template-columns:1fr;gap:44px}.job{width:min(100%,560px)}.library{gap:4%}.library .manual p:not(.label){font-size:16px}}
+@media(max-width:760px){.library{display:block}.guide aside{position:static;max-height:none;margin-bottom:28px;overflow:visible}.docs-hero{padding:50px 0 10px}.guide h1{font-size:clamp(34px,9.4vw,56px)}.manual section{padding:34px 0}.manual .command pre{padding:14px}.command pre code{font-size:13px}.guide{padding-bottom:40px}.topics a{padding:9px 12px}.job{padding:20px 14px}.job small{font-size:10px}.job span{font-size:12px}.inputs div{padding:12px 8px}.job b{font-size:17px}.editor{grid-template-columns:1fr}.dev-hero .btn{padding:14px 16px;font-size:15px}.job svg{height:42px}}
