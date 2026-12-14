@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.730
+Open the proposed ticket test. Check that the assertion fails on the original code and passes on the corrected version.
+
+00:00:08.950 --> 00:00:18.630
+Apply the reviewed patch. Automatic learning activates qualifying checks. In review mode, open Learning and enable the proposed test.
+
+00:00:18.850 --> 00:00:27.830
+Start a new build in the same project and ask for a simpler implementation of ticket counting. Leave the rule out of the instructions.
+
+00:00:28.050 --> 00:00:37.030
+Look for the earlier test in the build evidence. If a draft counts every scan, inspect the failed assertion and the repaired patch.

@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.430
+Try the smallest safe example that still fails. Note the operating system, the agent and the exact steps you took.
+
+00:00:08.650 --> 00:00:17.330
+Choose Report a bug from Settings or beside a failed reply. Kaos opens a GitHub draft with your version filled in.
+
+00:00:17.550 --> 00:00:25.230
+Compare the version in the draft with the installed version. Describe what you expected and what happened instead.
+
+00:00:25.450 --> 00:00:34.230
+Remove credentials, customer information and private paths. Review any screenshots before submitting the issue on GitHub.

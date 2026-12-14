@@ -1,5 +1,7 @@
 # KAOS CLI Reference
 
+[Illustrated tutorial](tutorials/local.md) · [Watch with captions](https://www.kaosharness.com/learn/local) · [All tutorials](tutorials/README.md)
+
 Every command of the `kaos` program, as `kaos --help` lists it. The first part covers the coding harness (the desktop app, the terminal client, models, teams). The second part covers the runtime underneath (agents, files, checkpoints, the MCP server, evals).
 
 ```bash

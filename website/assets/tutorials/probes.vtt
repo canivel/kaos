@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.930
+Choose the baseline, feature and failure thresholds before running the evaluation. Inspect the available probe operations.
+
+00:00:09.150 --> 00:00:18.330
+Run the sample. First check that substituting the baseline for the feature produces a rejection. Then read the actual verdict.
+
+00:00:18.550 --> 00:00:27.330
+Look at the confidence interval and the second comparison. For your own probe, run the self test before the binding evaluation.
+
+00:00:27.550 --> 00:00:36.230
+Recompute the verdict from the saved result and the same gate code. Investigate any discrepancy before sharing numbers.

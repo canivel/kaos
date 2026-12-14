@@ -1,5 +1,7 @@
 # Falsifiable Eval — the kill-switch primitive
 
+[Illustrated tutorial](tutorials/probes.md) · [Watch with captions](https://www.kaosharness.com/learn/probes) · [All tutorials](tutorials/README.md)
+
 > How KAOS gates its own development: no mechanism ships without passing a probe it could fail. This doc covers the discipline, the `kaos.eval.harness` API, the CLI/MCP surfaces, and the experiments journal.
 
 **The problem.** Harness engineering's open critique is that changes get shipped on the demo that worked — there's no verification that a change *actually helped* ([Böckeler, martinfowler.com](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering-memo.html)). Post-hoc evals don't fix this: if the gates are written after the results are seen, the gates move.

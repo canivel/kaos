@@ -50,3 +50,8 @@
 .toggle input{width:18px;height:18px;accent-color:var(--accent);flex:none}
 @media(max-width:920px){.dev-hero{grid-template-columns:1fr;gap:44px}.job{width:min(100%,560px)}.library{gap:4%}.library .manual p:not(.label){font-size:16px}}
 @media(max-width:760px){.library{display:block}.guide aside{position:static;max-height:none;margin-bottom:28px;overflow:visible}.docs-hero{padding:50px 0 10px}.guide h1{font-size:clamp(34px,9.4vw,56px)}.manual section{padding:34px 0}.manual .command pre{padding:14px}.command pre code{font-size:13px}.guide{padding-bottom:40px}.topics a{padding:9px 12px}.job{padding:20px 14px}.job small{font-size:10px}.job span{font-size:12px}.inputs div{padding:12px 8px}.job b{font-size:17px}.editor{grid-template-columns:1fr}.dev-hero .btn{padding:14px 16px;font-size:15px}.job svg{height:42px}}
+.watch-guides{display:grid;grid-template-columns:1fr minmax(280px,33%);align-items:center;gap:5%;padding:24px 3.5%;border:1px solid #403853;border-radius:18px;background:radial-gradient(ellipse at top right,#332750,#15121d 62%)}
+.watch-guides:hover{border-color:var(--accent)}
+.watch-guides strong{display:block;font-size:clamp(26px,3vw,41px);letter-spacing:-.045em;line-height:1.15;margin:12px 0}
+.watch-guides img{display:block;width:100%;height:auto;border:1px solid #534974;border-radius:10px}
+@media(max-width:720px){.watch-guides{display:flex;align-items:flex-start;flex-direction:column;gap:18px;padding:20px}.watch-guides img{max-width:390px}}

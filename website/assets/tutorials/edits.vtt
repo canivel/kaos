@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:07.530
+In Ask mode, request that each ticket count once across all gates. Name the file so the scope is clear.
+
+00:00:07.750 --> 00:00:15.530
+Inspect the proposed write and its path. Choose Allow for this one edit, or Deny if the request is wrong.
+
+00:00:15.750 --> 00:00:24.130
+Open Changes. Counting every scan would count a second visit twice. The new code counts distinct ticket IDs.
+
+00:00:24.350 --> 00:00:33.230
+Enter the acceptance command and choose Run tests. Check that a second scan at another gate leaves the guest count unchanged.

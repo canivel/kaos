@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:06.730
+Write a short ticket rule into the gate agent. Check the path and file version in the response.
+
+00:00:06.950 --> 00:00:12.730
+List the root of the agent filesystem. Find the file and check its byte count.
+
+00:00:12.950 --> 00:00:18.230
+Read the file through Kaos. Make sure it says to count each ticket once.
+
+00:00:18.450 --> 00:00:25.230
+Copy the rule into a local text file. Open the copy with your editor and compare the text.

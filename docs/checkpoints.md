@@ -1,5 +1,7 @@
 # Checkpoints, Restore & Diff
 
+[Illustrated tutorial](tutorials/checkpoints.md) · [Watch with captions](https://www.kaosharness.com/learn/checkpoints) · [All tutorials](tutorials/README.md)
+
 KAOS snapshots an agent's complete state — files, KV state, and metadata — at any point. You can restore to any snapshot and diff two snapshots to see exactly what changed.
 
 ![Checkpoints — snapshot, diff, surgical restore](demos/kaos_02_checkpoints.gif)

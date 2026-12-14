@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:07.030
+Export the gate agent to a new database file. Review the row counts before moving the file.
+
+00:00:07.250 --> 00:00:14.530
+Import into a separate database. List the new database to confirm that the gate agent arrived.
+
+00:00:14.750 --> 00:00:24.130
+Export the original database to a fresh vault. Open that directory in Obsidian to inspect the agent, memory and checkpoints.
+
+00:00:24.350 --> 00:00:32.430
+Run garbage collection in preview mode. Inspect what Kaos could free before deciding whether to apply cleanup.

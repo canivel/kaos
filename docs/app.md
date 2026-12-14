@@ -2,6 +2,8 @@
 
 # Get started with Kaos Desktop
 
+[Illustrated tutorial](tutorials/install.md) · [Watch with captions](https://www.kaosharness.com/learn/install) · [All tutorials](tutorials/README.md)
+
 Open a project, choose an agent and describe the change you want. The Changes panel shows the diff and runs your tests. The Learning panel shows project checks and the files where they caught a mistake.
 
 [![Kaos Desktop showing a correction in the Learning panel](../website/assets/digest.png)](https://www.kaosharness.com/#how)

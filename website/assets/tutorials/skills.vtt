@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:06.630
+Save a recount skill. Give it a searchable description and leave the file name as a parameter.
+
+00:00:06.850 --> 00:00:13.330
+Search for ticket. Match the description and template before copying the skill identifier.
+
+00:00:13.550 --> 00:00:21.130
+Pass the scans file as a parameter. Read the rendered instruction and check that the placeholder was replaced.
+
+00:00:21.350 --> 00:00:29.630
+After verifying the count, record success and quality. For a failed attempt, record failure and the observed score.

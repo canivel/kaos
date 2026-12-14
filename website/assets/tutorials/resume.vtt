@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:07.830
+Choose Pause during execution. Active workers can finish their approved attempts while new assignments wait.
+
+00:00:08.050 --> 00:00:17.130
+Open the paused build and inspect its completed patches. Check the folder, models, budget and permissions before continuing.
+
+00:00:17.350 --> 00:00:24.930
+Choose Resume build and approve the commands again. Wait for combined verification and inspect the patch.
+
+00:00:25.150 --> 00:00:33.930
+Select Apply only after you have inspected the changed files and the tests. Review the local changes before making a commit.

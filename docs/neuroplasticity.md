@@ -1,5 +1,7 @@
 # Neuroplasticity — the library self-organizes as it's used
 
+[Illustrated tutorial](tutorials/review.md) · [Watch with captions](https://www.kaosharness.com/learn/review) · [All tutorials](tutorials/README.md)
+
 KAOS implements plasticity the same way brains do: small, fast, inline
 updates on every event (synaptic plasticity), plus heavier threshold-
 triggered reorganization (sleep consolidation). No daemon to start. No

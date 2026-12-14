@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.630
+Open the project with learning on. Ask Kaos to always pass timeout to requests dot get and to use five seconds.
+
+00:00:08.850 --> 00:00:16.530
+Open Changes and confirm the call now includes an explicit timeout argument. Leave the call in place.
+
+00:00:16.750 --> 00:00:24.330
+Open Project checks in Learning. Confirm the active rule names the function and the required keyword.
+
+00:00:24.550 --> 00:00:32.830
+Remove the keyword in a practice edit and run Check session changes. Restore the keyword and verify the check passes.

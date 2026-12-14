@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.830
+Ask for cloud fallback only on public prompts. For a private timeout, require that the cloud provider receives no call.
+
+00:00:09.050 --> 00:00:17.130
+Ask for a second local attempt. Read the failed check if the new adapter also sends the private prompt to the cloud.
+
+00:00:17.350 --> 00:00:25.330
+Confirm the repair preserves two local attempts and allows only the public request to reach the mock provider.
+
+00:00:25.550 --> 00:00:33.230
+Run the saved examples locally. Compare the call counts before and after the repair for both kinds of prompts.

@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:07.730
+For the first worker, add the acceptance command. It checks a ticket scanned twice with a different ticket in between.
+
+00:00:07.950 --> 00:00:16.330
+Open the first attempt. It only removed adjacent duplicates, so the independent test still counted three guests.
+
+00:00:16.550 --> 00:00:23.830
+The approved replacement starts from a fresh copy with the same prerequisites. It can make one new attempt.
+
+00:00:24.050 --> 00:00:33.230
+Expand the final output. With eight hundred places and two distinct guests, the board must show seven hundred ninety-eight places left.

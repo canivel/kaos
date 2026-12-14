@@ -1,5 +1,7 @@
 # KAOS Dashboard
 
+[Illustrated tutorial](tutorials/dashboard.md) · [Watch with captions](https://www.kaosharness.com/learn/dashboard) · [All tutorials](tutorials/README.md)
+
 The KAOS web dashboard gives you a live view of every agent run — what they're doing, how long they've been running, which ones failed, and a complete timeline of events.
 
 ```bash
