@@ -13,7 +13,6 @@
     }
   ],
   "redirects": [
-    { "source": "/docs", "destination": "https://github.com/canivel/kaos/blob/main/docs/README.md", "permanent": false },
     { "source": "/github", "destination": "https://github.com/canivel/kaos", "permanent": false },
     { "source": "/releases", "destination": "https://github.com/canivel/kaos/releases/latest", "permanent": false }
   ]

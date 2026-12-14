@@ -28,7 +28,7 @@ TOOLS: list[dict[str, Any]] = [
      "description": "List recent software factory builds for a project. Read only.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD}}},
     {"name": "harness_factory_show",
-     "description": "Read worker progress, acceptance results and check counts. No patch or command output.",
+     "description": "Read worker checkpoints, model routing, acceptance results and check extensions. No patch or command output.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD, "run_id":{"type":"string"}},
                       "required":["run_id"]}},
     {"name": "harness_lessons",
@@ -126,7 +126,11 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             raise ValueError("Unknown build.")
         return json.dumps(dict(
             id=record["id"], state=record["state"], usage=record["usage"],
+            resumable=bool(record.get("resumable") and record["state"] in ("interrupted","paused")),
+            resumes=record.get("resumes",0),
+            extensions=sum(bool(c["proof"].get("extension")) for c in record["candidates"]),
             workers=[dict(number=i, state=w["state"], after=w.get("after", []),
+                          checkpoint="checkpoint" in w, route=w.get("route"),
                           attempts=len(w.get("attempts", [])), checked=w["checked"], hits=w["hits"])
                      for i, w in enumerate(record["workers"], 1)],
             acceptance=[dict(worker=g["worker"], passed=g["passed"]) for g in record.get("gates", [])],

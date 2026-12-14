@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kaos · Developers</title>
+  <meta name="description" content="Build a Kaos factory plan, run the CLI example and inspect worker checkpoints over MCP.">
+  <meta property="og:title" content="Kaos · Developers">
+  <meta property="og:description" content="Build a Kaos factory plan, run the CLI example and inspect worker checkpoints over MCP.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="canonical" href="https://www.kaosharness.com/developers">
+  <meta name="theme-color" content="#08080b">
+  <meta property="og:url" content="https://www.kaosharness.com/developers">
+  <meta property="og:image" content="https://www.kaosharness.com/assets/social.jpg">
+  <meta property="og:image:alt" content="Kaos · Developers">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="guides.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap top">
+    <a class="brand" href="./"><img alt="Kaos" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
+    <nav id="nav" aria-label="Main">
+      <a href="./#benchmarks">Benchmarks</a>
+      <a href="./#factory">Factory</a>
+      <a href="./#features">Features</a>
+      <a aria-current="page" href="developers.html">Developers</a>
+      <a href="docs.html">Docs</a>
+    </nav>
+    <div class="actions">
+      <a class="github" aria-label="Kaos on GitHub" href="https://github.com/canivel/kaos"><img src="assets/github.svg" width="22" height="22" alt=""></a>
+      <a class="btn small" href="download.html">Get started <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+<main id="main" class="guide wrap">
+<div class="dev-hero">
+  <div><p class="label">Developers &nbsp; / &nbsp; Kaos 3.7</p>
+    <h1>Build with the<br><em>Kaos factory.</em></h1>
+    <p>Run three workers on a ticketing app. Give each one a test, inspect the combined patch and see which checks Kaos can reuse.</p>
+    <div class="cta"><a class="btn" href="#setup">Run the example ↓</a><a class="btn ghost" href="docs.html">Read the docs</a></div>
+  </div>
+  <figure class="job" aria-label="Example dependency graph">
+    <figcaption>Festival &nbsp; / &nbsp; Example plan</figcaption>
+    <div class="inputs"><div><small>01 &nbsp; Admissions</small><b>2 guests</b><span>A17 · B42 · A17</span></div>
+    <div><small>02 &nbsp; Capacity</small><b>800 places</b><span>Limit &nbsp; ≥ &nbsp; 0</span></div></div>
+    <svg viewBox="0 0 400 64" preserveAspectRatio="none" aria-hidden="true"><path d="M96 0 V16 Q96 32 112 32 H288 Q304 32 304 16 V0 M200 32 V64"/><circle r="4" cx="200" cy="32"/></svg>
+    <div class="result"><small>03 &nbsp; Board</small><b>798 spaces left</b><span>Runs after both patches pass</span></div>
+  </figure>
+</div>
+<div class="manual"><section id="setup"><p class="label">01 &nbsp; / &nbsp; Setup</p><h2>Reproduce the bug</h2>
+<p>Use Python 3.11 or newer in a virtual environment. Run these commands from a scratch directory. The last command should fail. The app counts the same ticket twice when another scan comes between the two reads.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>python3 -m pip install "kaos-harness[router,mcp]==3.7.0"
+kaos models ls
+git clone --depth 1 --branch desktop-v3.7.0 https://github.com/canivel/kaos.git source
+cp -R source/examples/festival festival
+cd festival
+python3 -m unittest discover
+python3 acceptance_test.py</code></pre></div><p>Choose a configured model for the built-in agent. See <a href="docs.html#install">installation and model setup</a> if the list is empty.</p></section><section id="plan"><p class="label">02 &nbsp; / &nbsp; Assignments</p><h2>Configure the workers</h2>
+<p>Enter your Kaos model names. The first two workers can start together. Worker 3 waits for both. Save the JSON as <code>plan.json</code> in the festival folder, replacing the bundled example. This editor runs entirely in your browser.</p>
+<div class="editor">
+<label>Primary model<input id="primary" value="local" maxlength="200" autocomplete="off" spellcheck="false"></label>
+<label>Retry model<input id="alternate" value="alternate" maxlength="200" autocomplete="off" spellcheck="false"></label>
+<label class="toggle"><input id="route" type="checkbox" checked>Use past acceptance results for worker 1</label>
+<p role="status" id="hint">Kaos needs two different models for routing. You can turn it off and leave the retry model blank.</p>
+</div><div class="command"><div class="bar">plan.json<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>{
+  "cwd": ".",
+  "goal": "Show how many people can still enter the festival",
+  "verify": "python3 -m unittest discover",
+  "acceptance": "python3 board_test.py",
+  "assignments": [
+    {
+      "model": "local",
+      "fallback": "alternate",
+      "task": "Fix admissions.py. Count each ticket ID once across all gates. Add a unittest in test_admissions.py.",
+      "acceptance": "python3 acceptance_test.py",
+      "auto_route": true
+    },
+    {
+      "model": "local",
+      "task": "Fix capacity.py. Remaining capacity must never be negative. Add a unittest in test_capacity.py."
+    },
+    {
+      "model": "local",
+      "after": [
+        1,
+        2
+      ],
+      "task": "Create board.py. Implement spaces(limit, scans) using admissions.guests and capacity.remaining."
+    }
+  ]
+}</code></pre></div><p><a href="docs.html#routing">How model selection works →</a></p></section><section id="run"><p class="label">03 &nbsp; / &nbsp; Review</p><h2>Check the result before applying</h2>
+<p>Review every command and use a trusted project. Approval allows edits and shell commands in temporary copies. Run the build in the foreground. Replace <code>RUN_ID</code> with the returned ID.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>kaos factory run plan.json --approve
+kaos factory show RUN_ID</code></pre></div><p>Look for <code>review</code>. Inspect the patch, worker tests, final acceptance and proposed checks. Only apply a result you accept. Then verify that scans A17, B42, A17 leave 798 spaces.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>kaos factory apply RUN_ID --approve
+python3 acceptance_test.py
+python3 board_test.py</code></pre></div><p><a href="docs.html#recovery">Pause or resume a build</a> · <a href="./#factory">Watch the walkthrough</a></p></section><section id="mcp"><p class="label">04 &nbsp; / &nbsp; Integrations</p><h2>Inspect a build over MCP</h2>
+<p>Use <code>kaos serve</code> as the stdio command in a trusted MCP client. Use the same Kaos home and database as the build. The two factory tools are read-only. Other tools on this server can run code and change files.</p><div class="command"><div class="bar">harness_factory_runs<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>{"cwd": "/absolute/path/to/festival"}</code></pre></div><div class="command"><div class="bar">harness_factory_show<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>{"cwd": "/absolute/path/to/festival", "run_id": "RUN_ID"}</code></pre></div><p>Inspect model choices, checkpoints, acceptance results, usage and check extensions. The factory tools omit patches and raw command output.</p>
+<p><a href="https://github.com/canivel/kaos/blob/desktop-v3.7.0/docs/mcp-integration.md">MCP setup ↗</a> · <a href="https://github.com/canivel/kaos/blob/desktop-v3.7.0/docs/cli-reference.md">CLI reference ↗</a> · <a href="https://github.com/canivel/kaos/tree/desktop-v3.7.0/benchmarks/factory">Benchmark source ↗</a></p></section></div>
+</main>
+<footer>
+  <div class="wrap">
+    <a class="brand" href="./"><img alt="Kaos" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
+    <a class="license" href="https://github.com/canivel/kaos/blob/main/LICENSE">MIT License</a>
+    <a href="https://github.com/canivel/kaos">GitHub</a>
+    <a href="https://www.youtube.com/@kaosharness">YouTube</a>
+    <a href="developers.html">Developers</a>
+    <a href="docs.html">Docs</a>
+    <a href="download.html">Install</a>
+  </div>
+</footer>
+<script src="site.js" defer></script>
+<script src="guides.js" defer></script>
+</body>
+</html>

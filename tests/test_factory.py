@@ -447,3 +447,133 @@ async def test_reject_assertion_in_implementation(setup):
     run = await build(root, factory, "a")
     assert run["state"] == "failed" and "labels in tests" in run["error"]
     assert not run["candidates"] and not (root / "test_resume.py").exists()
+
+
+async def paused_setup(setup):
+    root, factory, agents = setup
+
+    class PauseAfterEdit(Editor):
+        async def prompt(self, text):
+            status = await super().prompt(text)
+            Factory(factory.afs, None).pause(factory.current["id"])
+            return status
+
+    agents["a"] = PauseAfterEdit({"stage.py": "value = 42\n"})
+    agents["b"] = Editor({"client.py": "from stage import value\n"})
+    specs = [dict(model="a", task="Add stage."), dict(model="b", task="Use stage.", after=[1])]
+    run = factory.start(str(root), "Add client", specs, VERIFY, "auto")
+    await factory.wait(run["id"])
+    assert run["state"] == "paused", run["error"]
+    assert run["workers"][0]["checkpoint"] and not agents["b"].prompts
+    assert not (root / "stage.py").exists()
+    return run, Factory(factory.afs, agents.__getitem__)
+
+
+async def test_resume_reuses_worker_and_rechecks_combined_result(setup):
+    import json
+    from kaos.harness.mcp_tools import dispatch
+
+    root, factory, agents = setup
+    run, restarted = await paused_setup(setup)
+    rid = run["id"]
+    with pytest.raises(ValueError, match="original learning"):
+        restarted.resume(rid, "off")
+    stale = factory.get(rid)
+    restored = restarted.resume(rid, "auto")
+    with pytest.raises(ValueError, match="changed"):
+        factory._claim(stale, "preparing")
+    await restarted.wait(rid)
+    assert restored["state"] == "review", restored["error"]
+    assert len(agents["a"].prompts) == len(agents["b"].prompts) == 1
+    assert set(restored["files"]) == {"stage.py", "client.py"}
+    data = json.loads(
+        dispatch(factory.afs, "harness_factory_show", dict(cwd=str(root), run_id=rid))
+    )
+    assert data["resumes"] == 1 and all(w["checkpoint"] is True for w in data["workers"])
+    assert "value = 42" not in json.dumps(data)
+    assert not (root / "stage.py").exists()
+    await restarted.apply(rid, "auto")
+    assert (root / "stage.py").read_text().strip() == "value = 42"
+
+
+@pytest.mark.parametrize("change", ["project", "policy", "patch", "provider", "budget"])
+async def test_changed_resume_inputs(setup, change):
+    from kaos.harness.permissions import RuleStore
+
+    root, factory, agents = setup
+    run, restarted = await paused_setup(setup)
+    if change == "budget":
+        run["limits"]["conversation"] = {"tokens": 100}
+        factory._save(run)
+        with pytest.raises(ValueError, match="budget"):
+            restarted.resume(run["id"], "auto")
+    elif change == "patch":
+        run["workers"][0]["checkpoint"] += "tamper"
+        factory._save(run)
+        with pytest.raises(ValueError, match="Stored patch"):
+            restarted.resume(run["id"], "auto")
+    else:
+        if change == "provider":
+            restarted.config = {"models": {"b": {"endpoint": "https://example.org"}}}
+        elif change == "policy":
+            RuleStore().add(run["scope"], "deny", "bash:*")
+        else:
+            (root / "view.py").write_text("pass\n")
+        restored = restarted.resume(run["id"], "auto")
+        await restarted.wait(run["id"])
+        assert restored["state"] == "failed" and "changed" in restored["error"]
+    assert not agents["b"].prompts and not (root / "stage.py").exists()
+
+
+async def test_extend_existing_regression_automatically(setup):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    root, factory, _ = setup
+    run = await build(root, factory, "a")
+    await factory.apply(run["id"], "auto")
+    test = (
+        FIX["test_resume.py"]
+        .replace("3,3),3", "-3,-1),0")
+        .replace("duplicate_ack", "nonnegative_offset")
+    )
+    answer = "```python\n" + test + "```\n```python\ndef advance(a,b): return max(0,a,b)\n```"
+    factory.backend = lambda model: NativeBackend(ScriptedRouter([reply(answer)]), model=model)
+    spec = dict(model="a", task="Fix resume.py. Negative offsets must start at zero.")
+    second = factory.start(str(root), "Improve uploads", [spec], VERIFY, "auto")
+    await factory.wait(second["id"])
+    assert second["state"] == "review", second["workers"]
+    assert second["usage"]["calls"] == 1
+    assert "test_resume_regression.py" in second["files"]
+    extension = second["candidates"][0]["proof"]["extension"]
+    assert extension["test"] == "test_resume.py" and extension["revision"] == 2
+    assert extension["baseline_passes"] == 2
+    await factory.apply(second["id"], "auto")
+    assert len(list(checks.entries(factory.bank, run["scope"]))) == 2
+    assert (root / "test_resume.py").read_text() == FIX["test_resume.py"]
+
+
+async def test_route_real_receipts_and_avoid_unreviewed_bias(setup):
+    root, factory, agents = setup
+    gate = f'"{sys.executable}" -c "import view; assert view.ok"'
+    spec = dict(
+        model="bad", fallback="good", task="Implement view.", acceptance=gate, auto_route=True
+    )
+    agents["bad"] = Editor(*[{"view.py": "ok = False\n"} for _ in range(2)])
+    agents["good"] = Editor(*[{"view.py": f"ok = True\nversion = {n}\n"} for n in range(3)])
+    for n in range(3):
+        run = factory.start(str(root), "Improve view", [spec], VERIFY, "auto")
+        await factory.wait(run["id"])
+        assert run["state"] == "review", run["error"]
+        worker = run["workers"][0]
+        assert worker["model"] == ("good" if n == 2 else "bad")
+        route = factory.route(run["scope"], "Implement view.", "bad", "good", gate)
+        assert route["scores"]["good"]["passed"] == n
+        await factory.apply(run["id"], "auto")
+    assert len(agents["bad"].prompts) == 2
+    for scope, task, command in [
+        (run["scope"], "Write tests", gate),
+        ("other", "Implement", gate),
+        (run["scope"], "Implement", "other"),
+    ]:
+        assert factory.route(scope, task, "bad", "good", command)["selected"] == "bad"

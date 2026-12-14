@@ -589,3 +589,14 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
   .fixes tbody th{grid-column:span 2;font-size:19px}
   .fixes td:before{content:attr(data-label);display:block;font:450 13px/1.4 Geist,Arial,sans-serif;color:#bdb8ce;margin-bottom:4px}
 }
+
+/* Factory guides */
+nav [aria-current=page]{color:var(--accent)}
+.factory-start{display:grid;grid-template-columns:1fr 1.25fr;gap:9%;padding:84px 0;border-top:1px solid var(--line)}
+.factory-start h2{font-size:clamp(36px,3.7vw,54px);margin-bottom:24px}
+.factory-start div+div a{display:grid;gap:4px;padding:20px 32px 20px 0;border-top:1px solid var(--line);position:relative}
+.factory-start div+div a:after{content:'→';position:absolute;right:4px;top:18px;color:var(--accent);font-size:20px}
+.factory-start div+div a:hover strong{color:var(--accent)}
+.factory-start strong{font-size:20px;font-weight:530;letter-spacing:-.035em}
+@media(min-width:761px) and (max-width:1080px){.top nav{margin:0;gap:15px;font-size:14px}.top{width:93%}.top .actions{gap:16px}.top .brand img{width:94px}.top .github{display:none}}
+@media(max-width:800px){.factory-start{grid-template-columns:1fr;gap:32px;padding:48px 0}}

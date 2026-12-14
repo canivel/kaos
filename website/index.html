@@ -25,10 +25,10 @@
     <a class="brand" href="./"><img alt="Kaos" src="assets/kaos-wordmark.svg" width="115" height="30"></a>
     <nav id="nav" aria-label="Main">
       <a href="./#benchmarks">Benchmarks</a>
-      <a href="./#how">How it works</a>
-      <a href="./#factory">Software factory</a>
+      <a href="./#factory">Factory</a>
       <a href="./#features">Features</a>
-      <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+      <a href="developers.html">Developers</a>
+      <a href="docs.html">Docs</a>
     </nav>
     <div class="actions">
       <a class="github" aria-label="Kaos on GitHub" href="https://github.com/canivel/kaos"><img src="assets/github.svg" width="22" height="22" alt=""></a>
@@ -41,7 +41,7 @@
   <section class="hero">
     <div class="wrap hero-main">
       <div class="intro">
-        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.6.0"><i></i>Kaos Desktop 3.6.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
+        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.7.0"><i></i>Kaos Desktop 3.7.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
         <h1>A <em>self-improving</em><br>coding harness.</h1>
         <p>Kaos learns deterministic checks and runs them across models and teams. It uses your project tests to rank checks and lessons and retire those that repeatedly cause failures.</p>
         <div class="cta">
@@ -139,7 +139,19 @@
         <p>Open Software factory. Choose a trusted project and a test command. Give workers separate files and select which changes they need first. Choose a retry model and add an acceptance test for the behavior you care about.</p>
         <p>Inspect the combined diff and test results. Applying the patch saves eligible checks according to your learning settings. A later worker gets the failing example when a check finds a problem.</p>
       </details>
-      <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.6.0/examples/festival">Try the festival example ↗</a>
+      <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.7.0/examples/festival">Try the festival example ↗</a>
+    </div>
+  </section>
+  <section class="wrap factory-start" id="factory-start">
+    <div>
+      <p class="label">New in Kaos 3.7</p>
+      <h2>What changes on the next build?</h2>
+      <a class="link" href="developers.html#plan">Build your first plan →</a>
+    </div>
+    <div>
+      <a href="docs.html#checks"><strong>Test another edge case</strong><span>Keep the original test and prove what the new one catches.</span></a>
+      <a href="docs.html#routing"><strong>Choose a model from past results</strong><span>Let Kaos compare two models on an acceptance test you choose.</span></a>
+      <a href="docs.html#recovery"><strong>Resume a paused build</strong><span>Reuse finished patches, run the remaining workers and verify the result again.</span></a>
     </div>
   </section>
   <section class="wrap fixes" id="factory-results" aria-labelledby="factory-results-title">
@@ -155,7 +167,9 @@
       </tbody>
     </table>
     <p class="method">Projects had to pass verification and hidden examples for both bugs. A replay counted only when a saved check identified the specific fault. We supplied the assignments and ran four projects at once on one Mac. One run per workflow, six familiar projects and ten new ones. Times exclude planning and human review.</p>
-    <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.6.0/benchmarks/factory">Inspect all 32 runs and the scoring rules ↗</a>
+    <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.7.0/benchmarks/factory">Inspect the earlier comparison ↗</a>
+    <p class="scope"><strong>3.7 regression run.</strong> In a separate rerun, the 3.7 factory passed 93.75% of projects and identified 93.75% of returning bugs. The 3.6 factory scored 87.5% on both. Median project time increased from 30.44 to 43.47 seconds.</p>
+    <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.7.0/benchmarks/factory#factory-regression-run">See the missed case and full results ↗</a>
   </section>
   <section class="block" id="how">
     <div class="wrap reveal" id="rules">
@@ -261,7 +275,7 @@
         <p>Open a Git project and save a test command in Advanced → Changes. Select Parallel agents below the message box and choose two to six workers. You can choose a model more than once. Each worker uses provider quota.</p>
         <p>Type your request or click the microphone to dictate it locally. Review the transcript before sending. Choose Simple to follow chat and worker progress, or Advanced to inspect tools and diffs.</p>
       </details>
-      <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.6.0/benchmarks/parallel_agents">Run the dashboard example ↗</a>
+      <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.7.0/benchmarks/parallel_agents">Run the dashboard example ↗</a>
     </div>
   </section>
   <section class="block" id="team">
@@ -424,7 +438,7 @@
     <div class="wrap reveal">
       <img src="assets/kaos.svg" width="68" height="62" alt="">
       <h2>Try Kaos in your project</h2>
-      <div class="cta"><a class="btn" href="download.html">Download Kaos <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.6.0/docs/app.md">Read the app guide ↗</a></div>
+      <div class="cta"><a class="btn" href="download.html">Download Kaos <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.7.0/docs/app.md">Read the app guide ↗</a></div>
     </div>
   </section>
 </main>
@@ -434,7 +448,8 @@
     <a class="license" href="https://github.com/canivel/kaos/blob/main/LICENSE">MIT License</a>
     <a href="https://github.com/canivel/kaos">GitHub</a>
     <a href="https://www.youtube.com/@kaosharness">YouTube</a>
-    <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs</a>
+    <a href="developers.html">Developers</a>
+    <a href="docs.html">Docs</a>
     <a href="download.html">Install</a>
   </div>
 </footer>

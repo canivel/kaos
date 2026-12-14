@@ -134,3 +134,31 @@ sh benchmarks/factory/paired.sh
 The native arm imports the unchanged package from `bb3e183090a495c08888028f12d6af30f168c368`. To reproduce the preview, use the factory at `2553ff7`. The factory arm imports the current checkout. Both use the same warmed server, a fresh workspace and a new Kaos database per task. Native runs first. Factory runs in reverse project order. Reads, writes and command tools differ because the factory restricts its temporary copies. The commands run offline. The model endpoint runs locally. The protocol does not measure cloud pricing, pull requests, dependent changes, or the performance of an autonomous planner.
 
 Use the results as a small diagnostic. The prompts differ in orchestration and regression-test guidance. There is one attempt per condition, no randomization and no control over other local workloads. The development test suite ran during part of the experiment. We fixed Desktop startup when no database is attached and preserved inactive check statuses in temporary copies during this run. The benchmark used a real database and an empty bank for each build. Neither change altered the model prompts, scoring or inputs. Do not infer a general speed, cost or quality ranking.
+
+## Factory regression run
+
+We reran the factory in 3.6.0 and 3.7.0 on December 14, 2026. Each version got one run on the same 16 projects, two assignments per project, with local Qwen3.8 27B and four projects in flight. Both versions received the same task descriptions and suite commands. The separate examples were withheld. We replayed each bug after removing generated tests.
+
+| Factory | Functions correct | Projects passed | Returning bugs identified | Median project time | Total tokens |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 3.6.0 | 93.75% | 87.5% | 87.5% | 30.44 s | 115,515 |
+| 3.7.0 | 96.88% | 93.75% | 93.75% | 43.47 s | 99,598 |
+
+The denominator is 32 for functions and returning bugs, 16 for projects. Both versions passed all supplied suites. A project also had to pass the hidden examples for both functions before either returning bug counted. All 14 and 15 eligible clean controls respectively passed with checks running. The 3.6.0 run missed interval overlap and filename extension. The 3.7.0 run applied a cap to the exponent instead of the delay. The project suite and generated test agreed on the wrong answer.
+
+The 3.7.0 run used 13.8% fewer tokens and took longer at the median. These are known tasks with variable model responses and other local tests running. This run checks for regressions. It cannot isolate a speed improvement, a routing effect or a change in model quality. The older comparison with the single agent above used a separate run.
+
+[All rows and scores](v37-results.json) · [Scoring code](compare_versions.py). Run the factory batch and audit described above from each version in separate directories, then collect the audited results from 3.7.0.
+
+```sh
+KAOS_FACTORY_EXPANDED=1 PYTHONPATH="$PWD" python benchmarks/factory/compare_versions.py /path/to/3.6-run /path/to/3.7-run
+```
+
+### Separate feature checks
+
+- **Acceptance.** Replaying the missed delay patch with an independent command that requires `delay(5, 7) == 7` and `delay(3, 0) == 0` rejected it. A scripted replacement passed. The original score stays unchanged.
+- **Coverage.** We asked the local model to support HTTP 425 in the accepted retry function. It proposed a new sibling test in one call (311 input and 221 output tokens). The original proof replayed, the previous suite passed twice, and the new assertion failed twice before the change and passed twice afterward. This follow-up stopped at review.
+- **Recovery.** A controlled process exit during the second of two dependent assignments started workers A, B, A, B on 3.6.0 after a fresh run. On 3.7.0 resuming started A, B, B. Both final patches passed the same acceptance command before review. This counts worker starts, not money or tokens saved.
+- **Routing.** In a controlled test with two scripted editors and a real acceptance command, two applied runs each needed the replacement. The third started with the replacement and passed on its first attempt. This tests the selection logic. It does not rank providers.
+
+[Integration tests](../../tests/test_factory.py) · [Client and routing tests](../../tests/test_factory_clients.py)

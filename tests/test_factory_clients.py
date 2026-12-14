@@ -13,7 +13,7 @@ def test_approval_required(tmp_path):
     args = ["--db", str(tmp_path / "app.db")]
     spec = tmp_path / "plan.json"
     spec.write_text("{}")
-    for operation in (["run", str(spec)], ["apply", "id"]):
+    for operation in (["run", str(spec)], ["apply", "id"], ["resume", "id"]):
         result = CliRunner().invoke(factory, args + operation)
         assert result.exit_code == 2 and "--approve" in result.output
 
@@ -94,3 +94,45 @@ def test_named_assignment_requires_two_unambiguous_paths(tmp_path, source, test)
         assert not assigned_target(ws, prompt + " Also change other.py.")
         (tmp_path / test).write_text("existing")
         assert not assigned_target(ws, prompt)
+
+
+def test_routing_ignores_mixed_incomplete_and_unrelated_evidence(tmp_path, monkeypatch):
+    from kaos.harness.factory_evidence import choose
+
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path))
+    args = [
+        "--db",
+        str(tmp_path / "test.db"),
+        "route",
+        "Fix a bug",
+        "--model",
+        "a",
+        "--fallback",
+        "b",
+        "--acceptance",
+        "python gate.py",
+        "--cwd",
+        str(tmp_path),
+    ]
+    result = CliRunner().invoke(factory, args)
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["selected"] == "a"
+    attempts = [
+        dict(model="a", acceptance=dict(passed=False, exit=1)),
+        dict(model="b", acceptance=dict(passed=True, exit=0), passed=True),
+    ]
+    worker = dict(task="Fix panel", acceptance="test", attempts=attempts)
+    run = dict(state="applied", mode="auto", workers=[worker, worker])
+
+    def route(rows):
+        return choose(rows, "Fix model", "a", "b", "test")
+
+    assert route([run])["selected"] == "a"
+    assert route([run, run])["selected"] == "b"
+    for data in (dict(mixed=True), dict(interrupted=True), dict(served="c"), dict(acceptance=None)):
+        extra = dict(run, workers=[dict(worker, attempts=[attempts[0], dict(attempts[1], **data)])])
+        assert route([run, extra])["selected"] == "a"
+    for data in (dict(state="review"), dict(mode="off"), dict(state="stopped")):
+        assert route([run, dict(run, **data)])["selected"] == "a"
+    with pytest.raises(ValueError):
+        choose([], "Fix", "a", "a", "test")

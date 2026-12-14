@@ -45,3 +45,9 @@ The [team recording](../examples/team-board/README.md) runs for 2 minutes 36 sec
 The hero opens `#factory`. The 98.5-second local recording has a fast-start MP4, captions, a poster and five chapters. Keep `preload="none"` and verify that loading the page requests no MP4. The walkthrough uses scripted worker edits with real test execution. [Run the example](../examples/festival/README.md) with your own model.
 
 Run `node --test website/tests/player.test.cjs` from the repository root. Test the chapter at 01:18 with captions, playback speed and a narrow viewport.
+
+## Developers and documentation
+
+`/developers` generates a three-worker plan in the browser. Its default tasks, commands and dependencies must match [the festival example](../examples/festival/plan.json). `/docs` is a searchable local guide. Both pages use `guides.js`, `guides.css` and the shared navigation and copy buttons. Vercel serves both HTML files through clean URLs. Preserve the anchors when linking from GitHub.
+
+Run `node --test website/tests/*.test.cjs` from the repository root. Verify the plan with two distinct names, one model with selection off and duplicate names with selection on. Check the mobile menu, keyboard guide search, deep links and copy buttons before deploying.
