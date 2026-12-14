@@ -176,6 +176,49 @@ def decode(text):
     return cls(**data)
 
 
+def canonical(rule):
+    data = asdict(rule)
+    if "directory" in data:
+        data["directory"] = str(PurePosixPath(rule.directory))
+    if isinstance(rule, Setting):
+        data["path"] = str(PurePosixPath(rule.path))
+    return json.dumps(data, sort_keys=True)
+
+
+def conflicts(bank, scope, rule, skip=None):
+    def clashes(other):
+        if type(other) is not type(rule) or other.kind != rule.kind:
+            return False
+        if isinstance(rule, Setting):
+            return (PurePosixPath(rule.path) == PurePosixPath(other.path) and rule.key == other.key
+                    and canonical(rule) != canonical(other))
+        if isinstance(rule, Regression):
+            return rule.test == other.test and (rule.content_hash, rule.command_hash) != (
+                other.content_hash, other.command_hash)
+        if rule.kind not in ("literal", "call") or getattr(rule, "suffix", "") != getattr(other, "suffix", ""):
+            return False
+        a, b = PurePosixPath(rule.directory), PurePosixPath(other.directory)
+        return (a.is_relative_to(b) or b.is_relative_to(a)) and (
+            (rule.target == other.target and rule.replacement != other.replacement)
+            or rule.target == other.replacement or rule.replacement == other.target)
+
+    return [entry["entry_id"] for other, entry in entries(bank, scope)
+            if entry["entry_id"] != skip and clashes(other)]
+
+
+def reuse(bank, source, target, eid):
+    """A user can propose a data-only rule in another project. Never copy test code or evidence."""
+    item = bank.get(eid)
+    if (source == target or not item or item["scope"] != source or item["kind"] != "check"
+            or item["status"] != "active" or isinstance(decode(item["text"]), Regression)):
+        raise ValueError("Select an active source or settings check in another project.")
+    result = bank.apply(target, dict(operation="ADD", layer="record", kind="check",
+        subject=item["subject"], text=item["text"], status="pending", copied_from=eid))
+    if not result.accepted:
+        raise ValueError(result.reason)
+    return describe(decode(item["text"]), bank.get(result.entry_id))
+
+
 def _literal_candidates(text):
     for m in _TEXT.finditer(re.sub(r"```.*?(?:```|$)", "", text, flags=re.S)):
         yield m[2] or m[3] or m[5], m[1] or m[4] or ""
@@ -327,12 +370,14 @@ def scan(session, paths):
     return {"checked": checked, "problems": problems, "hits": hits}
 
 
-def timeline(afs, scope):
+def timeline(afs, scope, cwd=None):
     """Recent observed recurrences for the Learning panel, by rule id."""
     import collections
 
     from kaos.harness.plasticity import check_verdicts
     bank = MemoryBank(afs._get_conn)
+    from kaos.harness import shared
+    team = shared.evidence(shared.home(cwd)) if cwd else {}
     verdicts = check_verdicts(bank, scope)
     found = collections.defaultdict(list)
     for payload, at in afs.conn.execute(
@@ -344,16 +389,19 @@ def timeline(afs, scope):
             found[hit["entry_id"]].append(dict(file=hit["path"], line=hit["line"],
                                                fixed=hit["fixed"], at=at, impact=report.get("impact")))
 
-    def author(item):
+    def origin(item):
         row = afs.conn.execute("SELECT payload FROM memory_bank_ops WHERE op_id = ?",
                                (item["created_op"],)).fetchone()
-        return json.loads(row[0]).get("team", {}).get("author") if row else None
+        return json.loads(row[0]) if row else {}
 
     result = []
     for rule, item in entries(bank, scope, ("active", "pending", "rejected")):
         verdict = verdicts.get(item["entry_id"], {})
-        result.append(dict(describe(rule, item), author=author(item),
-                           recent=found[item["entry_id"]][:3],
+        src = origin(item)
+        result.append(dict(describe(rule, item), author=src.get("team",{}).get("author"),
+                           team=team.get(item["entry_id"]), copied=bool(src.get("copied_from")),
+                           recent=found[item["entry_id"]][:8],
+                           conflicts=conflicts(bank, scope, rule, item["entry_id"]) if item["status"] == "pending" else [],
                            pairs=item["credit_n"], improved=item["wins"],
                            worse=item["wins"] - round((item["credit"] or 0) * item["credit_n"]),
                            reason=verdict.get("reason"), retired=verdict.get("retired", False)))

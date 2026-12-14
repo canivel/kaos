@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:09.130
+Open GitHub issues and load the latest reports. Turn on refresh to check for changes every minute while this plan is open.
+
+00:00:09.350 --> 00:00:19.630
+The customer says a repeated acknowledgement counts the same chunk twice. Describe the fix yourself and enter an independent acceptance command.
+
+00:00:19.850 --> 00:00:30.130
+Open Original failure. Kaos ran the acceptance command twice on fresh copies before starting work. Both attempts reproduced the failure.
+
+00:00:30.350 --> 00:00:39.430
+Inspect every changed file. Open draft pull request only when you want to send those files and the test results to GitHub.

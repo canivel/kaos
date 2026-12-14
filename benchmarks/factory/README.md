@@ -162,3 +162,30 @@ KAOS_FACTORY_EXPANDED=1 PYTHONPATH="$PWD" python benchmarks/factory/compare_vers
 - **Routing.** In a controlled test with two scripted editors and a real acceptance command, two applied runs each needed the replacement. The third started with the replacement and passed on its first attempt. This tests the selection logic. It does not rank providers.
 
 [Integration tests](../../tests/test_factory.py) · [Client and routing tests](../../tests/test_factory_clients.py)
+
+## Kaos 3.8 proof timing
+
+On this Apple silicon Mac, the median for four offline test executions fell from 1.0734 seconds in series to 0.6055 seconds with each old and new pair running concurrently. All 40 pairs produced the expected labeled failure on the old code and passed on the new code twice. [Raw timings](proof-38.jsonl) include every pair.
+
+This microbenchmark uses one generated assertion and a constant result fixture per request. It measures sandbox startup and proof execution. It excludes the model, planning and ordinary build time. Other workloads, including local inference, were running. The order of serial and parallel trials varies by task. AppContainer stays serial.
+
+~~~sh
+KAOS_HOME="$(mktemp -d)" PYTHONPATH=. python benchmarks/factory/proof_speed.py --out timing.jsonl
+~~~
+
+## Feature matrix
+
+[Forty requests](features.py) span eight small generated Python repositories. Each request starts with three different stub return values. The 120 variants per arm are related observations. A setup pilot exercised the timestamp request. Treat this as a development workload.
+
+The four arms are a single session, Swarm, Factory with learning off and Factory with automatic learning. Each gets the same task, model, eight model calls and a 480-second ceiling. Swarm spends part of that allowance on planning. A success requires project verification, an exact two-file change and correct results on independent examples outside the project. Errors and timeouts count as failures. Report successful-run timing and token medians separately from coverage. Local model contention affects elapsed times.
+
+Start the MLX server described above. Set LOCAL_URL to its base URL and OPENAI_API_KEY to local. Use an empty output directory and set PYTHONPATH to the selected Kaos checkout. Run the scoring tools with 3.8.
+
+~~~sh
+JOBS=3 python benchmarks/factory/matrix.py "$RUN" single swarm
+JOBS=2 python benchmarks/factory/matrix.py "$RUN" without factory
+python benchmarks/factory/score_matrix.py "$RUN"
+python benchmarks/factory/transfer.py "$RUN" > transfer.jsonl
+~~~
+
+The transfer probe uses only passing Factory variants with saved checks. It commits their test and rule into a temporary Git repository and compares new local memories with and without team import in the same clean clone. It restores the original stub and records detection and clean controls. It measures automatic replay, not the developer's ability to find a bug by running the suite manually. It is separate from the registered team-memory study.

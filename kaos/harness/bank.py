@@ -118,6 +118,11 @@ class MemoryBank:
             if operation == "STATUS":
                 if op.get("status") not in STATUSES:
                     return f"invalid status {op.get('status')!r}"
+                if not trusted and row[3] == "check" and op["status"] == "active":
+                    from kaos.harness.checks import conflicts, decode
+                    check = decode(self.get(target)["text"])
+                    if conflicts(self, scope, check, target):
+                        return "Disable the conflicting active check first."
                 return None
         if operation in ("ADD", "UPDATE"):
             text = (op.get("text") or "").strip()
@@ -137,7 +142,10 @@ class MemoryBank:
                 if op["layer"] != "record":
                     return "project checks belong in the record layer"
                 try:
-                    decode(text)
+                    from kaos.harness.checks import canonical, conflicts
+                    rule = decode(text)
+                    if not trusted and conflicts(self, scope, rule):
+                        op["status"] = "pending"
                 except (AttributeError, TypeError, ValueError):
                     return "invalid project check"
             if not trusted:
@@ -151,9 +159,13 @@ class MemoryBank:
                         "SELECT entry_id, text, status FROM memory_bank WHERE scope = ? "
                         "AND layer = ? AND status IN ('active','pending','rejected','deleted')",
                         (scope, op["layer"])).fetchall():
-                    if op.get("kind") == "check" and text != op["text"]:
-                        continue
-                    if _norm(text) != mine:
+                    if op.get("kind") == "check":
+                        try:
+                            if canonical(decode(text)) != canonical(rule):
+                                continue
+                        except (TypeError, ValueError, AttributeError):
+                            continue
+                    elif _norm(text) != mine:
                         continue
                     if status in ("active", "pending"):
                         return f"duplicate of {eid}"
@@ -178,6 +190,7 @@ class MemoryBank:
         """Validate and execute one operation. Rejected ops are logged too."""
         operation = str(op.get("operation", "")).upper()
         op_id = _op_id or new_ulid()
+        op = dict(op)
         reason = self._validate(scope, op, _trusted)
         if not reason and operation == "EVALUATE" and not _trusted:
             if not session_id or not self.conn.execute(
@@ -324,16 +337,17 @@ class MemoryBank:
         return self.entries(scope, kind="lesson", status=status)
 
     def search(self, scope: str, query: str, limit: int = 8) -> list[dict]:
-        """Rank active entries by term overlap with the query. Deliberately
-        simple and deterministic — the read path stays fixed so the learning
-        loop cannot improve its score by changing how it is measured."""
-        terms = {t for t in re.findall(r"[a-zA-Z0-9_]{3,}", query.lower())}
+        """Match terms and common development synonyms within this project."""
+        from kaos.recall import aliases, tokens
+        terms = tokens(query)
+        related = aliases(terms)
         scored = []
         for e in self.entries(scope, status="active", limit=2000):
             if e["kind"] == "check":
                 continue  # Executable rules never enter model context.
             hay = f"{e['subject']} {e['text']}".lower()
-            score = sum(1 for t in terms if t in hay)
+            words = tokens(hay)
+            score = len(terms & words) + 0.5 * len(related & words)
             if score:
                 scored.append((score, e["created_at"], e))
         scored.sort(key=lambda x: (x[0], x[1]), reverse=True)

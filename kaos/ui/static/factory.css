@@ -189,3 +189,10 @@
 @media(prefers-reduced-motion:reduce) {
   .fx-orbit i,.fx-sweep::before,.fx-planner .fx-identity strong::after,.fx-planning #fx-trail .now i { animation:none; }
 }
+.fx-stack {display:grid;gap:10px;min-width:0}
+.fx-stack:empty {display:none}
+.fx-stack pre {white-space:pre-wrap;overflow-wrap:anywhere}
+.fx-stack textarea {font:12px/1.6 ui-monospace,monospace;min-height:120px}
+.fx-frame {width:100%;border-radius:12px;aspect-ratio:1.6;object-fit:contain;background:#15151f}
+#factory .btn.chosen {border-color:#a18afb;color:#b2a0ff;background:#8662ed20}
+#factory .fx-stack .fx-rule {overflow-wrap:anywhere}

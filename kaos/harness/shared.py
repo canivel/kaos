@@ -630,6 +630,8 @@ def sync(bank: MemoryBank, scope: str, root: Path | str, *, check_mode: str = "a
             bank.conn.rollback()
             continue
         if res.accepted:
+            if is_check and op["operation"]=="ADD":
+                pending = bank.get(res.entry_id)["status"] == "pending"
             out["held" if pending else "imported"] += 1
     for gid in gone(root, reviewed):
         e = bank.get(gid)

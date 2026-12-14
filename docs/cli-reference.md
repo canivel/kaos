@@ -63,6 +63,21 @@ Run `/model` in the chat to list the model IDs the adapter offers. Type `/model 
 
 ## `kaos factory`
 
+[Run the browser and issue walkthrough](factory-38.md) for complete example plans. Browser installation uses npm. Only run checks on trusted static projects. Review every changed file before publishing a draft.
+
+~~~sh
+kaos factory browser-install --approve
+kaos factory browser-test /path/to/scenario.json --cwd . --approve
+kaos factory scenarios --cwd .
+kaos factory scenarios --enable RUN_ID
+kaos factory scenarios --retire RUN_ID
+kaos factory issues --cwd .
+kaos factory draft RUN_ID --approve
+kaos factory evidence --cwd .
+kaos factory reuse ENTRY_ID --source /path/to/original --cwd .
+~~~
+
+
 Plan and run a [local software factory build](app.md#software-factory). Commands print JSON. Use `kaos factory --db PATH --config FILE` before the subcommand to select a database and model configuration. Use the same settings for run and apply.
 
 ```sh
@@ -1208,7 +1223,7 @@ kaos journal append --agent claude-code --session abc123 --event session_start
 
 ### `kaos serve`
 
-Start the MCP server (70 tools) for Claude Code and other MCP clients. `--agent-scope` limits the server to one agent and the agents it spawns; without it every agent in the database is reachable. See the [MCP integration guide](mcp-integration.md).
+Start the MCP server (71 tools) for Claude Code and other MCP clients. `--agent-scope` limits the server to one agent and the agents it spawns; without it every agent in the database is reachable. See the [MCP integration guide](mcp-integration.md).
 
 ```
 kaos serve [OPTIONS]

@@ -9,7 +9,7 @@ KAOS meets the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) 
 
 Both need the `mcp` extra: `pip install "kaos-harness[mcp]"` (or `[all]`).
 
-![MCP server: 70 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
+![MCP server: 71 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
 
 ## Reviewing issue fixes
 
@@ -43,7 +43,7 @@ Use `harness_factory_show` with the local run ID to inspect worker checkpoints a
 
 # Part 1: KAOS as an MCP server
 
-The server is `kaos/mcp/server.py`, written against the `mcp` Python package. It wraps one `Kaos` database and one agent runner and exposes **70 tools**. The harness tools among them are defined in `kaos/harness/mcp_tools.py`. Installed plugins can add their own tools (entry-point group `kaos.plugins`); those are listed after the built-in ones and are not part of the count. `scripts/doc_facts.py` computes the count from the code, and a test compares this file against it.
+The server is `kaos/mcp/server.py`, written against the `mcp` Python package. It wraps one `Kaos` database and one agent runner and exposes **71 tools**. The harness tools among them are defined in `kaos/harness/mcp_tools.py`. Installed plugins can add their own tools (entry-point group `kaos.plugins`); those are listed after the built-in ones and are not part of the count. `scripts/doc_facts.py` computes the count from the code, and a test compares this file against it.
 
 ## Start the server
 
@@ -138,7 +138,7 @@ From a source checkout, without installing:
 }
 ```
 
-Restart Claude Code and ask it which KAOS tools it has. It should list all 70 tools, plus any that an installed plugin adds.
+Restart Claude Code and ask it which KAOS tools it has. It should list all 71 tools, plus any that an installed plugin adds.
 
 ## Connect another client
 
@@ -295,7 +295,7 @@ Every tool returns text, usually JSON. A tool that fails returns `Error: <type>:
 
 A probe is named as `module:Class`, for example `demo_action_realization_bench.probe_adapter:ActionRealizationProbe`. See `docs/falsifiable-eval.md`.
 
-### Coding harness (11)
+### Coding harness (12)
 
 These read what the coding harness (`docs/harness.md`) knows. `cwd` is the project folder; it defaults to the folder the server runs in.
 
@@ -303,8 +303,9 @@ These read what the coding harness (`docs/harness.md`) knows. `cwd` is the proje
 |---|---|
 | `harness_lessons` | What KAOS learned for a project: lessons and facts, with uses and wins. `status`: `active` (default), `pending` or `all`. `query` ranks by relevance to a task. |
 | `harness_lesson_propose` | Store `text` as a **pending** lesson or fact for a project. A person accepts it with `kaos lessons accept`, in the app, or with `/accept`. |
+| `harness_factory_evidence` | Pass `cwd` for active browser scenario count and check IDs, conflict IDs, evaluation counts, retirements and aggregate team results. Read only. |
 | `harness_factory_runs` | List recent build IDs, states and update times in the project at `cwd`. |
-| `harness_factory_show` | Pass `cwd` and `run_id` for worker states, prerequisites, attempts, usage, acceptance results, check counts, `resumable`, `resumes` and `extensions`. Each worker includes a `checkpoint` boolean and an optional `route` with model names, trial counts and the selection reason. |
+| `harness_factory_show` | Pass `cwd` and `run_id` for worker states, prerequisites, attempts, usage, acceptance results, check counts, `resumable`, `resumes` and `extensions`. The response includes issue reproduction and draft flags and browser pass, replay and qualification outcomes. Screenshots, steps, command output and patches stay local. Each worker includes a `checkpoint` boolean and an optional `route` with model names, trial counts and the selection reason. |
 | `harness_sessions` | Recent coding sessions (agent, turns, tool calls, outcome) and the pass rate with and without memory. |
 | `harness_session_show` | One session's transcript, by id or the short id `kaos sessions` prints. |
 | `harness_models` | The models the KAOS agent can use on this machine and the order a person chose. |

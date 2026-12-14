@@ -43,7 +43,7 @@ Here's the architecture:
           ▼
 ┌──────────────────────────────┐
 │       KAOS MCP Server        │  ← Orchestration layer
-│  70 tools: spawn, read,      │
+│  71 tools: spawn, read,      │
 │  write, checkpoint, query,   │
 │  pause, resume, mh_search... │
 └─────────┬────────────────────┘

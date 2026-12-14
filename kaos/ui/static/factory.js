@@ -9,8 +9,8 @@
   const field = (name, ...kids) => el('label', {}, el('span', {text:name}), ...kids);
   const line = (...kids) => node('line', ...kids);
   const error = e => { $('fx-error').textContent = e?.message || e || ''; };
-  const live = r => ['building','preparing','verifying','applying'].includes(r.state);
-  const states = {paused:'Paused', preparing:'Preparing', building:'Building', verifying:'Verifying', review:'Ready for review',
+  const live = r => ['building','preparing','verifying','applying','publishing'].includes(r.state);
+  const states = {publishing:'Publishing draft',paused:'Paused', preparing:'Preparing', building:'Building', verifying:'Verifying', review:'Ready for review',
     applied:'Applied', applying:'Applying', failed:'Blocked', stopped:'Stopped', interrupted:'Interrupted',
     blocked:'Blocked', retrying:'Reassigned', running:'Working', waiting:'Queued', finished:'Finished'};
   const chip = state => el('span', {class:'fx-state ' + state, text:states[state]});
@@ -75,12 +75,64 @@
       placeholder:'e.g. npm test', spellcheck:false});
     const acceptance = el('input', {value:plan.acceptance || '',maxlength:300,spellcheck:false,
       placeholder:'Optional independent test command'});
+    const scenario = el('textarea',{rows:6,spellcheck:false,'aria-label':'Browser scenario JSON',
+      placeholder:'Paste your scenario JSON here'},plan.scenarioText || (plan.scenario ? JSON.stringify(plan.scenario,null,2) : ''));
+    const sample = button('Use photo example',()=>{
+      scenario.value=JSON.stringify({name:'One photo after a lost response',page:'index.html',dropFirstUpload:true,
+        steps:[{click:'#publish'},{uploads:1},{expect:'#result',text:'1 photo saved'}]},null,2);
+      remember();
+    });
+    const install=button('Install browser runner',async()=>{
+      if (!confirm('Install Playwright Core 1.66.0 with npm in your Kaos data folder? This requires Node and Chrome.')) return;
+      install.disabled=true;
+      try { await request('install_browser',{approved:true});install.textContent='Runner installed'; }
+      catch(e) { error(e);install.disabled=false; }
+    });
+    const scenarios=node('stack');
+    const browserOptions=details('Browser checks',node('stack',
+      small('Test a trusted static site in Chrome. Use sample data only. Kaos keeps screenshots locally and simulates requests to /uploads.'),
+      scenarios,field('New scenario · optional',scenario),line(sample,install),
+      small('For a saved scenario, leave the new scenario field empty. Active checks run automatically.')),!!scenario.value);
+    let issue=plan.issue || null, issueTimer, issueFetch=0;
+    const inbox=node('stack'), watch=el('input',{type:'checkbox'});
+    const selectedIssue=node('stack');
+    function describeIssue(){
+      selectedIssue.replaceChildren();
+      if(issue) selectedIssue.append(node('route',node('cap','Linked issue'),line(el('b',{text:issue.repo+' #'+issue.number}),
+        button('Unlink',()=>{issue=null;describeIssue();remember();})),
+        small('Describe the fix in your own words. Supply an independent acceptance command that exits 1 before the fix. Kaos checks it twice before work starts.')));
+    }
+    describeIssue();
+    async function refreshIssues() {
+      clearTimeout(issueTimer);
+      if(epoch!==ticket || !modal.getClientRects().length) return;
+      const path=cwd.value.trim(), fetchId=++issueFetch;
+      inbox.replaceChildren(small('Checking GitHub…'));
+      try {
+        const {items}=await request('issues',{cwd:path});
+        if(epoch!==ticket || path!==cwd.value.trim() || fetchId!==issueFetch) return;
+        if(issue && !items.some(x=>x.repo===issue.repo && x.number===issue.number && x.revision===issue.revision)) {
+          approval.checked=false;
+          error('The linked issue changed or left the recent list. Check GitHub before continuing.');
+        }
+        inbox.replaceChildren(...items.map(item=>node('rule',el('strong',{text:'#'+item.number+'  '+item.title}),
+          button('Link issue',()=>{issue=item;describeIssue();remember();}))));
+        if(!items.length) inbox.append(small('No open issues in the latest 50 entries.'));
+      } catch(e) {inbox.replaceChildren(small(e.message));}
+      if(watch.checked && epoch===ticket && fetchId===issueFetch) issueTimer=setTimeout(refreshIssues,60000);
+    }
+    watch.onchange=()=>{clearTimeout(issueTimer);if(watch.checked)refreshIssues();};
+    cwd.addEventListener('input',()=>{issue=null;describeIssue();watch.checked=false;clearTimeout(issueTimer);inbox.replaceChildren();});
+    const issueOptions=details('GitHub issues',node('stack',
+      small('Use a clean checkout of the default branch and sign in with GitHub CLI. Only your instructions go to the workers.'),
+      line(button('Load issues',refreshIssues),el('label',{class:'fx-consent'},watch,'Refresh every minute while planning')),
+      inbox),!!issue);
     const assignments = node('assignments');
     const memory = node('memory');
     const planning = node('hint');
     const fields = [];
     const read = () => ({cwd:cwd.value.trim(), goal:goal.value.trim(), verify:command.value.trim(),
-      acceptance:acceptance.value.trim(),
+      acceptance:acceptance.value.trim(),scenarioText:scenario.value,issue,
       workers:fields.map(f => ({task:f.task.value.trim(),model:f.model.value,
         auto_route:f.auto.checked, fallback:f.retry.value, acceptance:f.gate.value.trim(),
         after:fields.flatMap((other,i) => f.needs.has(other) ? [i+1] : [])}))});
@@ -88,7 +140,7 @@
     const choose = button('Browse', async () => {
       try {
         const result = await api('pick-folder', {});
-        if (result.path) { cwd.value = result.path; command.value = ''; remember(); inspect(); }
+        if (result.path) { cwd.value = result.path; cwd.dispatchEvent(new Event('input')); command.value = ''; remember(); inspect(); }
       } catch { cwd.focus(); error('Type or paste the project path.'); }
     });
     const approval = el('input', {type:'checkbox', required:true});
@@ -143,6 +195,13 @@
       try {
         const data = await request('inspect', {cwd:path});
         if (epoch !== ticket || id !== inspector || path !== cwd.value.trim()) return;
+        scenarios.replaceChildren(...(data.scenarios||[]).map(item=>node('rule',
+          el('strong',{text:item.spec.name}),small(item.status),details('View steps',el('pre',{text:JSON.stringify(item.spec,null,2)})),
+          button(item.status==='active'?'Retire':'Enable',async()=>{
+            try {await request('scenario',{id:item.id,cwd:path,status:item.status==='active'?'retired':'active',approved:true});
+              remember();inspect();}catch(e){error(e);}
+          }))));
+        if(data.scenarios?.length)browserOptions.open=true;
         memory.replaceChildren(rules({...data, mode:S.prefs.learning}));
         if (!command.value && data.verify) { command.value = data.verify; approval.checked = false; }
       } catch (e) { memory.replaceChildren(small(e.message)); }
@@ -186,7 +245,7 @@
       });
       const panel = node('planner', line(emblem, node('identity',heading,small(modelLabel(model) + ' · Read only')),clock),
         hint, line(activity,stop), node('sweep'));
-      const locked = [cwd,goal,choose,add,approval,start,suggest,$('fx-new'),
+      const locked = [cwd,goal,choose,add,approval,start,suggest,scenario,install,sample,watch,$('fx-new'),
         ...assignments.querySelectorAll('button,input,textarea,select')].filter(n=>!n.disabled);
       locked.forEach(n=>n.disabled=true);
       history.inert = true;
@@ -268,12 +327,12 @@
     start.disabled = !!disabled;
     suggest.disabled = !models.length || unsupported;
     const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval) remember(); }},
-      node('work', field('Project folder', line(cwd, choose)), field('Build goal',goal),
+      node('work', field('Project folder', line(cwd, choose)), issueOptions,selectedIssue,field('Build goal',goal),
         line(title('Assignments'),suggest,add), planning,
         small('Workers start together unless you select a prerequisite. Each worker owns different files. Choose a model for one automatic retry in a fresh copy.'),
         assignments),
       node('aside', node('box', title('Verification'), field('Test command',command),
-        field('Final acceptance test',acceptance),
+        field('Final acceptance test',acceptance),browserOptions,
         small('Kaos runs your acceptance tests offline and leaves the commands out of worker prompts. Each worker test runs again on the combined patch.'),
         line(title('Learning'), node('tag', modes[S.prefs.learning])), memory,
         small('A new regression test must fail twice on the original code and pass twice on the combined change.')),
@@ -288,7 +347,8 @@
       if (data.workers.some(w => !w.task)) return error('Fill in each assignment or remove unused workers.');
       start.disabled = true;
       try {
-        const {workers, ...spec} = data;
+        const {workers,scenarioText, ...spec} = data;
+        if(scenarioText.trim()) spec.scenario=JSON.parse(scenarioText);
         const r = await request('start', {...spec, assignments:workers, approved:approval.checked});
         draft = null;
         if (epoch === ticket) openRun(r.id, r);
@@ -300,6 +360,45 @@
 
   function details(label, content, open=false) {
     return el('details', {open}, el('summary',{text:label}),content);
+  }
+  function replayCard(e,r) {
+    const picture=el('img',{alt:e.name+' browser step',class:'fx-frame'});
+    const info=small(''), screen=node('stack',picture,info);
+    const choices=[];
+    const rows=[];
+    for (const [label,result] of [['Original',e.before],['Combined',e.after]]) {
+      if(!result) continue;
+      const controls=line();
+      for (const [idx,step] of result.steps.entries()) {
+        const select=()=>{
+          choices.forEach(b=>b.classList.remove('chosen'));
+          b.classList.add('chosen');
+          picture.hidden=!step.image;
+          if(step.image) picture.src='data:image/jpeg;base64,'+step.image;
+          info.textContent=label+' · '+(step.action==='uploads'?'Expected '+step.target+' saved':step.action+' '+step.target)+(step.requests?' · '+step.requests+' requests · '+step.saved+' saved':'');
+        };
+        const b=button((step.passed?'✓ ':'× ')+(idx+1)+' '+step.action,select);
+        choices.push(b); controls.append(b);
+      }
+      rows.push(line(title(label),node(result.passed?'green':'red',result.passed?'Passed':'Failed')),controls);
+    }
+    choices.at(-1)?.click();
+    return node('box',node('cap',e.replay?'Saved browser check':'Browser check'),title(e.name),screen,...rows,
+      small(e.replay?'Selected automatically for this project.':!e.qualified?'No repeatable change in the original failure.':
+        r.mode==='off'?'Learning is off.':r.savedScenario?'Scenario '+r.savedScenario+'.':'Two failures before and two passes after. Apply to save this scenario.'));
+  }
+  function issueCard(r){
+    const t=r.issue;
+    const send=button('Open draft PR',async()=>{
+      if(!confirm('Publish the full reviewed files to a new branch on '+t.repo+' and open a draft pull request?\n\n'+r.files.join('\n')))return;
+      send.disabled=true;
+      try {const {url}=await request('draft',{id:r.id,approved:true});r.draft=url;view(r);}
+      catch(e){send.disabled=false;error(e);}
+    });
+    return node('box',line(title(t.repo+' #'+t.number),node('tag',r.reproduced?'Reproduced twice':'Checking issue')),
+      r.baseline && details('Original failure',el('pre',{text:r.baseline})),
+      r.draft ? el('a',{href:r.draft,text:'View draft on GitHub ↗',target:'_blank',rel:'noopener'}) :
+        r.state==='review' && line(send,small('Publishes changed files and test verdicts. Images and logs stay local. Open the draft before applying locally.')));
   }
   function view(r) {
     steps(r);
@@ -380,7 +479,7 @@
           text.startsWith('diff ') || text.startsWith('@@') ? 'hunk':''}));
       }
     }
-    const passed = !(r.gates || []).some(g=>!g.passed) && r.exit === 0 && !r.report?.problems.length;
+    const passed = !(r.browser||[]).some(b=>!b.after.passed) && !(r.gates || []).some(g=>!g.passed) && r.exit === 0 && !r.report?.problems.length;
     const learned = node('box',line(title('Learning'),node('tag',modes[r.mode])),
       rules(r), ...r.candidates.map(c => {
         const saved = r.learned?.find(l=>l.file === c.proof.path && l.title === c.title);
@@ -391,7 +490,7 @@
             small('The previous check still catches its original bug. It passed twice before this fix. Both tests stay in the project.')), c.proof.before_failures ?
             line(node('red','2 failed before'),node('green','2 passed after')) :
             small('Violation found before the edit and absent afterward.'));
-      }), !r.candidates.length && r.mode !== 'off' && small(live(r) ?
+      }), !r.candidates.length && !r.browser?.some(b=>b.qualified) && r.mode !== 'off' && small(live(r) ?
         'New checks require evidence from the combined changes.' : 'No new check qualified.'),
       r.candidates.length > 0 && reviewing && small(r.mode === 'review' ?
         'Applying sends these checks to Learning for approval.' : 'Applying saves these checks and the test command for future builds.'));
@@ -402,7 +501,7 @@
       flow, ...(resumable ? [node('route',title('Resume from saved work'),
         small(w.filter(x=>x.checkpoint).length + ' of ' + w.length + ' patches saved. Resume approves running unfinished work and tests with the same models and commands.'),
         el('code',{text:[r.verify,r.acceptance,...w.map(x=>x.acceptance)].filter(Boolean).join(' · ')}))] : []),
-      ...(warning ? [warning] : []), node('grid',node('work',r.error && node('block',r.error), title('Workers'), ...workers,
+      ...(warning ? [warning] : []), node('grid',node('work',r.error && node('block',r.error), r.issue && issueCard(r),...(r.browser||[]).map(e=>replayCard(e,r)),title('Workers'), ...workers,
         r.patch && details('Combined patch · ' + plural(count,'file'),patch,!live(r))),
       node('aside',node('box',line(title('Verification'),r.report && node(!passed?'red':r.state==='verifying'?'tag':'green', !passed?'Failed':r.state==='verifying'?'Running':verified?'Passed':'Incomplete')),
         el('code',{text:r.verify}), !r.report ? small(live(r)?'Waiting for the combined patch.':'Verification did not complete.') :

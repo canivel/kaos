@@ -718,7 +718,7 @@ class Desk:
                 "lessons": bank.lessons(scope),
                 "facts": bank.entries(scope, layer="state", kind="fact"),
                 "procedures": _procedures(self.afs, scope),
-                "checks": checks.timeline(self.afs, scope),
+                "checks": checks.timeline(self.afs, scope, cwd),
                 "pending": [e for e in bank.entries(scope, status="pending")
                             if e["kind"] != "check"],
                 "summary": curve["summary"],
@@ -1511,9 +1511,21 @@ async def api_factory(request: Request) -> JSONResponse:
             raise ValueError("Kaos is closing.")
         if action == "pause":
             return JSONResponse(f.pause(rid))
-        if action in ("start", "apply","resume"):
+        from kaos.harness import browser, checks, intake
+        if action == "issues":
+            return JSONResponse({"items":await asyncio.to_thread(intake.issues,cwd)})
+        if action in ("start", "apply","resume","draft","install_browser","scenario","reuse"):
+
             if prefs["mode"] not in ("auto", "ask") or data.get("approved") is not True:
                 raise ValueError("Allow changes and approve this action first.")
+        if action == "draft":
+            return JSONResponse({"url":await asyncio.to_thread(intake.draft,f,rid)})
+        if action == "install_browser":
+            return JSONResponse(await asyncio.to_thread(browser.install))
+        if action == "scenario":
+            return JSONResponse(browser.status(d.afs,scope_key(cwd),rid,data["status"]))
+        if action == "reuse":
+            return JSONResponse(checks.reuse(f.bank,scope_key(data["source"]),scope_key(cwd),data["entry"]))
         if action == "apply":
             return JSONResponse(await f.apply(rid, mode))
         models = {m["name"] for m in d.models()}
@@ -1542,7 +1554,7 @@ async def api_factory(request: Request) -> JSONResponse:
                     and (not a.get("fallback") or a["fallback"] in models) for a in assignments):
                 raise ValueError("Choose an available Kaos model for each assignment.")
             run = f.start(cwd, data.get("goal"), assignments, data.get("verify"), mode, prefs["budget"],
-                          acceptance=data.get("acceptance", ""))
+                          acceptance=data.get("acceptance", ""),scenario=data.get("scenario"),issue=data.get("issue"))
             return JSONResponse(run)
         raise ValueError("Choose an available Kaos model and a valid factory action.")
     except Exception as exc:

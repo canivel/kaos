@@ -10,6 +10,12 @@ Open a project, choose an agent and describe the change you want. The Changes pa
 
 **[Download a build](https://github.com/canivel/kaos/releases/latest)**　·　[Try the AI gateway](../examples/gateway/README.md)　·　[Terminal commands](cli-reference.md)
 
+## Verify a customer workflow
+
+In **Software factory**, choose **Browser checks** to replay a trusted local static page in Chrome. Open **GitHub issues** to link a report, reproduce it with your own command and review a draft before sending files. [Follow both workflows](factory-38.md).
+
+In **Learning**, review conflicting checks, see recent repairs and select **Copy to project** to propose a source or settings check elsewhere. [Review the scope](project-checks.md#resolve-conflicting-checks).
+
 ## Add a custom MCP server
 
 1. Open **+ → Connectors → Add custom MCP** at the top of the panel.

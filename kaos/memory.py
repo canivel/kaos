@@ -178,6 +178,13 @@ class MemoryStore:
         ).fetchall()
         entries = [MemoryEntry.from_row(r) for r in rows]
 
+        # Fall back only for simple queries with no literal hits. Keep filters,
+        # ranking and hit attribution, and leave explicit FTS queries alone.
+        if not rows:
+            from kaos.recall import expand
+            alternate = expand(query)
+            if alternate:
+                return self.search(alternate, limit, type, agent_id, rank, record_hits, requesting_agent_id)
         if rank == "weighted":
             from kaos.dream.signals import weighted_score
             hits_by_id, last_hit_by_id = _memory_hits_map(

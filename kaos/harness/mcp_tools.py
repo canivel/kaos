@@ -24,11 +24,14 @@ _CWD = {"type": "string",
         "description": "The project folder (absolute path). Default: the server's folder."}
 
 TOOLS: list[dict[str, Any]] = [
+    {"name": "harness_factory_evidence",
+     "description": "Project check outcomes, conflicts and browser coverage. Counts only, no code, prompts or screenshots.",
+     "input_schema": {"type":"object","properties":{"cwd":_CWD}}},
     {"name": "harness_factory_runs",
      "description": "List recent software factory builds for a project. Read only.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD}}},
     {"name": "harness_factory_show",
-     "description": "Read worker checkpoints, model routing, acceptance results and check extensions. No patch or command output.",
+     "description": "Read worker checkpoints, routing, acceptance, issue reproduction and browser verdicts. No patch or command output.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD, "run_id":{"type":"string"}},
                       "required":["run_id"]}},
     {"name": "harness_lessons",
@@ -111,6 +114,12 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
     """Run one harness tool. Returns JSON text."""
     from kaos.harness.bank import MemoryBank
     args = args or {}
+    if name == "harness_factory_evidence":
+        from kaos.harness import browser, checks
+        scope = _scope(args.get("cwd"))
+        rows = checks.timeline(afs, scope, args.get("cwd") or ".")
+        return json.dumps(dict(checks=[{k:r[k] for k in ("entry_id","kind","status","pairs","improved",
+            "worse","conflicts","team","retired")} for r in rows],scenarios=len(browser.library(afs,scope))))
     if name == "harness_factory_runs":
         from kaos.harness.factory import Factory
         service = Factory(afs, None)
@@ -134,6 +143,9 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
                           attempts=len(w.get("attempts", [])), checked=w["checked"], hits=w["hits"])
                      for i, w in enumerate(record["workers"], 1)],
             acceptance=[dict(worker=g["worker"], passed=g["passed"]) for g in record.get("gates", [])],
+            browser=[dict(passed=b["after"]["passed"],steps=len(b["after"]["steps"]),
+                          qualified=b["qualified"], replay=b.get("replay",False)) for b in record.get("browser",[])],
+            reproduced=bool(record.get("reproduced")),draft=bool(record.get("draft")),
             proposed=len(record["candidates"]), saved=len(record.get("learned", []))))
     if name == "harness_lessons":
         bank, scope = MemoryBank(afs._get_conn), _scope(args.get("cwd"))
