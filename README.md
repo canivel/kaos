@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.5.0" src="https://img.shields.io/badge/version-3.5.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.6.0" src="https://img.shields.io/badge/version-3.6.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -204,6 +204,6 @@ The [three-task Sonnet study](benchmarks/terminal_bench/dev/speed-2026-12-12.md)
 
 ## Build with Kaos
 
-The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 68 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
+The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 70 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
 
 [Developer reference](docs/README.md#developer-reference) · [Architecture](docs/architecture.md) · [Examples](examples/) · [Credits and citations](docs/credits.md) · [MIT license](LICENSE)

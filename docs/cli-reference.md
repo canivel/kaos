@@ -1172,7 +1172,7 @@ kaos journal append --agent claude-code --session abc123 --event session_start
 
 ### `kaos serve`
 
-Start the MCP server (68 tools) for Claude Code and other MCP clients. `--agent-scope` limits the server to one agent and the agents it spawns; without it every agent in the database is reachable. See the [MCP integration guide](mcp-integration.md).
+Start the MCP server (70 tools) for Claude Code and other MCP clients. `--agent-scope` limits the server to one agent and the agents it spawns; without it every agent in the database is reachable. See the [MCP integration guide](mcp-integration.md).
 
 ```
 kaos serve [OPTIONS]

@@ -331,3 +331,102 @@ async def test_policy_denial_precedes_model_call(setup):
     with pytest.raises(ValueError, match="permissions"):
         await build(root, factory, "a", cmd="make test")
     assert not agents["a"].prompts
+
+
+async def test_dependency_gate_and_fresh_reassignment(setup):
+    root, factory, agents = setup
+    agents["first"] = Editor({"resume.py": "def advance(a,b): return 0\n", "discard.py": "bad"})
+    agents["last"] = Editor({"client.py": "from resume import advance\n"})
+    gate = f'"{sys.executable}" -c "import resume; assert resume.advance(3,3)==3"'
+    final = f'"{sys.executable}" -c "import client; assert client.advance(2,4)==4"'
+    specs = [
+        dict(task="Fix duplicate acknowledgements.", model="first", fallback="a", acceptance=gate),
+        dict(task="Update the client.", model="last", after=[1], acceptance=final),
+    ]
+    run = factory.start(str(root), "Improve uploads", specs, VERIFY, "auto", acceptance=final)
+    await factory.wait(run["id"])
+    assert run["state"] == "review", run["error"]
+    first, second = run["workers"]
+    assert [a["passed"] for a in first["attempts"]] == [False, True]
+    assert second["attempts"][0]["started"] >= first["attempts"][-1]["finished"]
+    assert [g["worker"] for g in run["gates"]] == [1, 2, 0]
+    assert all(gate not in p and final not in p for a in agents.values() for p in a.prompts)
+    assert "discard.py" not in run["patch"]
+    assert len(run["candidates"]) == 1
+    assert not (root / "client.py").exists()
+
+
+async def test_failed_gate_blocks_dependents_and_promotion(setup):
+    root, factory, agents = setup
+    reject = f'"{sys.executable}" -c "raise SystemExit(1)"'
+    specs = [
+        dict(task="Fix delivery", model="a", acceptance=reject),
+        dict(task="Build client", model="b", after=[1]),
+    ]
+    run = factory.start(str(root), "Uploads", specs, VERIFY, "auto")
+    await factory.wait(run["id"])
+    assert run["state"] == "failed" and run["workers"][1]["state"] == "blocked"
+    assert not agents["b"].prompts
+    agents["a"] = Editor(FIX)
+    run = factory.start(
+        str(root),
+        "Uploads",
+        [dict(task="Fix duplicate acknowledgements.", model="a")],
+        VERIFY,
+        "auto",
+        acceptance=reject,
+    )
+    await factory.wait(run["id"])
+    assert run["state"] == "failed" and run["exit"] == 0 and not run["gates"][0]["passed"]
+    assert not run["candidates"] and not list(checks.entries(factory.bank, run["scope"]))
+    with pytest.raises(ValueError):
+        await factory.apply(run["id"], "auto")
+
+
+@pytest.mark.parametrize("after", [[1], [2], [True], "1", [-1]])
+async def test_reject_dependencies_before_work(setup, after):
+    root, factory, agents = setup
+    with pytest.raises(ValueError):
+        factory.start(
+            str(root),
+            "Uploads",
+            [dict(task="Fix delivery", model="a", after=after)],
+            VERIFY,
+            "auto",
+        )
+    assert not agents["a"].prompts
+
+
+async def test_explicit_assignment_uses_single_verified_proposal(setup):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    root, factory, _ = setup
+    answer = "```python\n" + FIX["test_resume.py"] + "```\n```python\n" + FIX["resume.py"] + "```"
+    factory.backend = lambda model: NativeBackend(ScriptedRouter([reply(answer)]), model=model)
+    spec = dict(
+        model="one",
+        task="Fix resume.py. Duplicate acknowledgements must count once. Add a unittest in test_resume.py.",
+    )
+    run = factory.start(str(root), "Improve uploads", [spec], VERIFY, "auto")
+    await factory.wait(run["id"])
+    assert run["state"] == "review", run["workers"]
+    assert run["usage"]["calls"] == 1 and len(run["candidates"]) == 1
+
+
+async def test_readonly_factory_tools_are_scoped(setup):
+    import json
+    from kaos.harness.mcp_tools import dispatch
+
+    root, factory, agents = setup
+    run = await build(root, factory, "a")
+    args = dict(cwd=str(root), run_id=run["id"])
+    rows = json.loads(dispatch(factory.afs, "harness_factory_runs", args))
+    assert rows["runs"][0]["id"] == run["id"]
+    data = json.loads(dispatch(factory.afs, "harness_factory_show", args))
+    assert data["proposed"] == 1 and data["saved"] == 0
+    assert not {"patch", "verify", "output", "goal", "cwd"}.intersection(data)
+    args["cwd"] = str(root.parent)
+    assert json.loads(dispatch(factory.afs, "harness_factory_runs", args)) == {"runs": []}
+    with pytest.raises(ValueError, match="Unknown build"):
+        dispatch(factory.afs, "harness_factory_show", args)

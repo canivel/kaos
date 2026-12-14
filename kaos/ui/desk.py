@@ -1437,9 +1437,11 @@ async def api_factory(request: Request) -> JSONResponse:
         if action == "start":
             assignments = data.get("assignments")
             if not isinstance(assignments, list) or not all(
-                    isinstance(a, dict) and a.get("model") in models for a in assignments):
+                    isinstance(a, dict) and a.get("model") in models
+                    and (not a.get("fallback") or a["fallback"] in models) for a in assignments):
                 raise ValueError("Choose an available Kaos model for each assignment.")
-            run = f.start(cwd, data.get("goal"), assignments, data.get("verify"), mode, prefs["budget"])
+            run = f.start(cwd, data.get("goal"), assignments, data.get("verify"), mode, prefs["budget"],
+                          acceptance=data.get("acceptance", ""))
             return JSONResponse(run)
         raise ValueError("Choose an available Kaos model and a valid factory action.")
     except Exception as exc:

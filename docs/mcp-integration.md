@@ -7,7 +7,7 @@ KAOS meets the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) 
 
 Both need the `mcp` extra: `pip install "kaos-harness[mcp]"` (or `[all]`).
 
-![MCP server: 68 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
+![MCP server: 70 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
 
 ## Contents
 
@@ -37,7 +37,7 @@ Both need the `mcp` extra: `pip install "kaos-harness[mcp]"` (or `[all]`).
 
 # Part 1: KAOS as an MCP server
 
-The server is `kaos/mcp/server.py`, written against the `mcp` Python package. It wraps one `Kaos` database and one agent runner and exposes **68 tools**. The harness tools among them are defined in `kaos/harness/mcp_tools.py`. Installed plugins can add their own tools (entry-point group `kaos.plugins`); those are listed after the built-in ones and are not part of the count. `scripts/doc_facts.py` computes the count from the code, and a test compares this file against it.
+The server is `kaos/mcp/server.py`, written against the `mcp` Python package. It wraps one `Kaos` database and one agent runner and exposes **70 tools**. The harness tools among them are defined in `kaos/harness/mcp_tools.py`. Installed plugins can add their own tools (entry-point group `kaos.plugins`); those are listed after the built-in ones and are not part of the count. `scripts/doc_facts.py` computes the count from the code, and a test compares this file against it.
 
 ## Start the server
 
@@ -132,7 +132,7 @@ From a source checkout, without installing:
 }
 ```
 
-Restart Claude Code and ask it which KAOS tools it has. It should list all 68 tools, plus any that an installed plugin adds.
+Restart Claude Code and ask it which KAOS tools it has. It should list all 70 tools, plus any that an installed plugin adds.
 
 ## Connect another client
 

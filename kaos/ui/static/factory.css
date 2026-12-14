@@ -131,3 +131,10 @@
 #factory .fx-file { color:#ccbaff; background:#14121f; border:1px solid #3c324f; border-radius:8px;
   text-align:left; font:12px/1.6 var(--mono); overflow-wrap:anywhere; white-space:normal; padding:5px 10px; }
 #factory .fx-file:hover { color:var(--text); border-color:var(--accent); }
+.fx-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); gap:12px }
+.fx-options label { min-width:0 }
+#factory .fx-link { display:inline-flex; flex-direction:row; align-items:center; gap:6px; padding:5px 9px; border:1px solid #8885; border-radius:8px; font-size:12px; cursor:pointer }
+#factory .fx-link:has(:checked) { color:#c7adff; border-color:#ab80ff80; background:#ab80ff12 }
+#factory .fx-link input { width:auto; margin:0; accent-color:#9971ef }
+#factory .fx-state.retrying { color:#f6c26d }
+#factory .fx-state.blocked { color:#ff968b }

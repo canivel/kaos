@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import tempfile
 import time
@@ -16,7 +17,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from kaos import Kaos
-from kaos.harness import autopilot, budget, checks, hooks, regression, shared
+from kaos.harness import autopilot, budget, checks, hooks, hostos, regression, shared
 from kaos.harness.bank import MemoryBank
 from kaos.harness.permissions import denied
 from kaos.harness.session import Backend, NativeBackend, Permissions, Session
@@ -39,6 +40,8 @@ class BuildCopy(Workspace):
         return [str(self.root), str(self.root.parent / "tmp")]
 
     def _execute(self, argv, command, timeout, workdir, full_env, sandbox):
+        if sandbox not in ("seatbelt", "bwrap"):
+            raise ValueError("Worker shell unavailable. Run tests through the offline verifier.")
         env = {k: full_env[k] for k in ("LANG", "PATH", "LC_ALL") if k in full_env}
         env.update(
             HOME=str(self.root.parent / "tmp"),
@@ -100,6 +103,42 @@ def _check_paths(ws, before, after, paths, permissions):
                 raise ValueError(f"Only regular file changes are supported: {path}")
             if rev == before and TEST.search(path):
                 raise ValueError(f"Keep existing tests unchanged: {path}")
+
+
+class RetryAssignment(ValueError):
+    """The patch failed a worker gate. Another worker may try the same brief."""
+
+
+def _dependencies(assignments):
+    """Public worker numbers start at 1. Calculate the transitive inputs once."""
+    graph = {}
+    for n, spec in enumerate(assignments, 1):
+        refs = spec.get("after", [])
+        if not isinstance(refs, list) or any(
+            type(i) is not int or not 1 <= i <= len(assignments) for i in refs
+        ):
+            raise ValueError("Dependencies must reference existing worker numbers.")
+        graph[n] = set(refs)
+    ordered = []
+    inputs = {}
+    while len(ordered) < len(graph):
+        ready = [n for n in graph if n not in ordered and graph[n].issubset(ordered)]
+        if not ready:
+            raise ValueError("Circular dependencies. Remove a dependency to continue.")
+        for n in ready:
+            needed = graph[n].union(*(inputs[i] for i in graph[n]))
+            inputs[n] = [i for i in ordered if i in needed]
+            ordered.append(n)
+    return inputs
+
+
+def _command(value):
+    if not value:
+        return ""
+    cmd = _valid_text(value, "an acceptance command", 300)
+    if "\n" in cmd or "\r" in cmd:
+        raise ValueError("Use a single-line acceptance command.")
+    return cmd
 
 
 class BuildSession(Session):
@@ -172,7 +211,7 @@ def _copy(source, snapshot, rules):
         root = base / "project"
         root.mkdir()
         source._checkout_snapshot(snapshot, root)
-        with BuildCopy(root, strict=True, network=False) as ws:
+        with BuildCopy(root, strict=not hostos.is_windows(), network=False) as ws:
             ws.scope = source.scope
             db = Kaos(str(base / "worker.db"))
             try:
@@ -217,16 +256,18 @@ class Factory:
         run = self.afs.get_state_or(rid, KEY)
         if not run or run.get("id") != rid:
             raise ValueError("Unknown build.")
-        if run["state"] in LIVE:
+        if run["state"] in LIVE and not hostos.pid_alive(run.get("pid")):
             run.update(
                 state="interrupted", error="Build interrupted. Inspect the folder before retrying."
             )
         return run
 
-    def history(self):
+    def history(self, *, scope=None):
         rows = self.afs.conn.execute(
-            "SELECT agent_id FROM state WHERE key=? ORDER BY updated_at DESC, agent_id DESC LIMIT 40",
-            (KEY,),
+            "SELECT agent_id FROM state WHERE key=? "
+            "AND (? IS NULL OR json_extract(value, '$.scope')=?) "
+            "ORDER BY updated_at DESC, agent_id DESC LIMIT 40",
+            (KEY, scope, scope),
         )
         return [
             {key: r[key] for key in ("id", "goal", "cwd", "state", "updated")}
@@ -240,7 +281,7 @@ class Factory:
                 checks=[checks.describe(r, i) for r, i in checks.entries(self.bank, ws.scope)]
                 if mode != "off"
                 else [],
-                sandbox=ws.sandbox,
+                sandbox=ws.check_sandbox,
             )
 
     async def plan(self, cwd, goal, model, mode, ceiling=None):
@@ -258,7 +299,9 @@ class Factory:
         goal = _valid_text(goal, "a goal", 4000)
         limits = budget.from_config(self.config, ceiling or None)
         with Workspace(
-            _valid_text(cwd, "a project folder", 4096), strict=True, network=False
+            _valid_text(cwd, "a project folder", 4096),
+            strict=not hostos.is_windows(),
+            network=False,
         ) as source:
             self._validate_root(source)
             rules = list(checks.entries(self.bank, source.scope)) if mode != "off" else []
@@ -281,7 +324,9 @@ class Factory:
                 )
                 try:
                     with budget.within(ledger):
-                        units = await asyncio.wait_for(planner.split(goal, model, 4, rid), 180)
+                        units = await asyncio.wait_for(
+                            planner.split(goal, model, 4, rid, dependencies=True), 180
+                        )
                 finally:
                     self.afs.set_status(rid, "completed")
                 if not units:
@@ -292,6 +337,7 @@ class Factory:
                     assignments=[
                         dict(
                             model=model,
+                            after=u.after,
                             task=u.brief + ("\nFiles: " + ", ".join(u.files) if u.files else ""),
                         )
                         for u in units
@@ -316,7 +362,7 @@ class Factory:
         ):
             raise ValueError("Finish or stop the running build first.")
 
-    def start(self, cwd, goal, assignments, verify, mode, ceiling=None):
+    def start(self, cwd, goal, assignments, verify, mode, ceiling=None, *, acceptance=""):
         self._idle()
         goal = _valid_text(goal, "a goal", 4000)
         verify = _valid_text(verify, "a test command", 300)
@@ -327,9 +373,19 @@ class Factory:
             or not 1 <= len(assignments) <= 4
             or not all(isinstance(a, dict) for a in assignments)
         ):
-            raise ValueError("Plan one to four independent assignments.")
+            raise ValueError("Plan one to four assignments.")
+        inputs = _dependencies(assignments)
+        acceptance = _command(acceptance)
         workers = [
             dict(
+                number=n,
+                after=sorted(set(a.get("after", []))),
+                inputs=inputs[n],
+                fallback=_valid_text(a["fallback"], "a fallback model", 200)
+                if a.get("fallback")
+                else "",
+                acceptance=_command(a.get("acceptance")),
+                attempts=[],
                 task=_valid_text(a.get("task"), "an assignment", 3000),
                 model=_valid_text(a.get("model"), "a model", 200),
                 state="waiting",
@@ -338,15 +394,24 @@ class Factory:
                 hits=0,
                 notes=[],
             )
-            for a in assignments
+            for n, a in enumerate(assignments, 1)
         ]
         limits = budget.from_config(self.config, ceiling or None)
         with Workspace(
-            _valid_text(cwd, "a project folder", 4096), strict=True, network=False
+            _valid_text(cwd, "a project folder", 4096),
+            strict=not hostos.is_windows(),
+            network=False,
         ) as ws:
             self._validate_root(ws)
             if denied("bash", verify, _permissions(ws).rules()["deny"]):
                 raise ValueError("Project permissions prohibit this test command.")
+            for command in (acceptance, *(w["acceptance"] for w in workers)):
+                if command and (
+                    command == verify or denied("bash", command, _permissions(ws).rules()["deny"])
+                ):
+                    raise ValueError(
+                        "Choose a separate acceptance command allowed by project policy."
+                    )
             known = autopilot.known_verify(self.afs, ws.scope, self.config)
             if mode != "off" and known and known != verify:
                 raise ValueError("Use the project test command or update it in the project first.")
@@ -357,6 +422,7 @@ class Factory:
             )
             run = dict(
                 id=rid,
+                pid=os.getpid(),
                 cwd=str(ws.root),
                 goal=goal,
                 scope=ws.scope,
@@ -364,6 +430,8 @@ class Factory:
                 state="preparing",
                 started=time.time(),
                 verify=verify,
+                acceptance=acceptance,
+                gates=[],
                 mode=mode,
                 usage=budget.empty(),
                 measured=[],
@@ -418,19 +486,73 @@ class Factory:
             return
         self._save(run)
 
-    async def _worker(self, run, source, rules, worker):
-        worker["state"] = "running"
+    async def _accept(self, session, snapshot, command):
+        # The command belongs to the owner, never to a model response.
+        if not await regression._permit(session, command, "Independent acceptance"):
+            raise ValueError("Project policy blocked acceptance.")
+        self._checkpoint()
+        result = await asyncio.to_thread(regression._run, session.workspace, snapshot, command)
+        self._checkpoint()
+        return dict(
+            passed=result.returncode == 0, exit=result.returncode, output=result.output[-2000:]
+        )
+
+    async def _worker(self, run, source, rules, worker, inherited):
+        # A replacement starts from the same prerequisites, never the failed patch.
+        for attempt, model in enumerate((worker["model"], worker["fallback"]), 1):
+            if not model:
+                break
+            self._checkpoint()
+            worker.update(
+                state="running" if attempt == 1 else "retrying",
+                current=model,
+                activity="",
+                files=[],
+                error="",
+                actual="",
+                reply="",
+                usage=budget.empty(),
+            )
+            receipt = dict(model=model, started=time.time())
+            worker["attempts"].append(receipt)
+            try:
+                patch = await self._attempt(run, source, rules, worker, inherited, model)
+                receipt.update(passed=True)
+                return patch
+            except Exception as exc:
+                receipt.update(passed=False, error=str(exc))
+                if (
+                    self.stopping
+                    or attempt == 2
+                    or not worker["fallback"]
+                    or not isinstance(exc, RetryAssignment)
+                ):
+                    raise
+                worker["notes"].append("Reassigned after " + str(exc)[:240])
+            finally:
+                receipt.update(finished=time.time(), usage=worker.get("usage", {}))
+                self._save(run)
+        raise ValueError("Missing worker model.")
+
+    async def _attempt(self, run, source, rules, worker, inherited, model):
         self._save(run)
         try:
             with _copy(source, run["base"], rules) as (ws, db):
-                agent = self.backend(worker["model"])
+                if inherited:
+                    ws.apply_patch(inherited)
+                agent = self.backend(model)
                 if isinstance(agent, NativeBackend):
                     registry = build_registry(db, ws)
                     for name in list(registry._tools):
-                        if name.startswith(("web_", "git_")):
+                        if name.startswith(("web_", "git_", "todo_", "bash_")) or (
+                            ws.check_sandbox == "appcontainer" and name == "bash"
+                        ):
                             del registry._tools[name]
                     agent._tools_override = registry
-                    agent.max_iterations = min(30, agent.max_iterations)
+                    spent = sum(a.get("usage", {}).get("calls", 0) for a in worker["attempts"])
+                    agent.max_iterations = min(30 - spent, agent.max_iterations)
+                    if agent.max_iterations < 1:
+                        raise ValueError("Worker step budget exhausted.")
                 config = {
                     **self.config,
                     "harness": {**self.config.get("harness", {}), "verify": run["verify"]},
@@ -447,13 +569,14 @@ class Factory:
                     on_event=lambda e: self._worker_event(run, worker, e),
                 )
                 session.connect(self, run, source)
+                session.factory_assignment = worker["task"]
                 session.check_mode = run["mode"]
                 self.sessions.append(session)
                 try:
                     async with session:
                         self._checkpoint()
                         prompt = (
-                            f"Project goal: {run['goal']}\nYour independent assignment: {worker['task']}\n"
+                            f"Project goal: {run['goal']}\nYour assignment: {worker['task']}\n"
                             "Other workers handle the rest. Stay within your assignment. Keep edits, tests and replies concise. "
                             "Keep existing tests intact. Verify with " + run["verify"]
                         )
@@ -462,20 +585,60 @@ class Factory:
                                 "\nNew behavior must have a focused test when applicable. "
                                 "Use one new file named for your component. Keep assertions brief."
                             )
-                        result = await session.prompt(prompt)
+                        if inherited:
+                            prompt += "\nYour prerequisites are already integrated. Leave their files unchanged."
+                        if len(worker["attempts"]) > 1:
+                            prompt += "\nA previous attempt failed. Start fresh. Recheck edge cases and use valid inputs for the failing example."
+                        try:
+                            result = await session.prompt(prompt)
+                        except Exception as exc:
+                            if session.permissions.last_refusal or session._budget_gate():
+                                raise
+                            raise RetryAssignment(
+                                f"Worker could not complete the assignment: {type(exc).__name__}"
+                            ) from exc
+                        finally:
+                            worker["usage"] = session.usage_total
                         self._checkpoint()
                         worker.update(reply=result.text[:1800], usage=session.usage_total)
                         if result.stop_reason not in ("end_turn", "completed", "stop"):
-                            raise ValueError("Worker stopped: " + result.stop_reason)
+                            if (
+                                result.stop_reason in ("budget", "cancelled")
+                                or session.permissions.last_refusal
+                            ):
+                                raise ValueError("Worker stopped: " + result.stop_reason)
+                            raise RetryAssignment("Worker stopped: " + result.stop_reason)
+                        if worker["acceptance"]:
+                            evidence = await self._accept(
+                                session, ws.snapshot("worker acceptance"), worker["acceptance"]
+                            )
+                            worker["attempts"][-1]["acceptance"] = evidence
+                            if not evidence["passed"]:
+                                raise RetryAssignment("Independent acceptance failed.")
                     after = ws.snapshot("assignment")
                     before = session.start_snapshot
                     paths = _paths(ws, before, after)
+                    if not paths:
+                        raise RetryAssignment("No changes to review.")
                     await asyncio.to_thread(
                         _check_paths, ws, before, after, paths, _permissions(source)
                     )
                     patch = ws.diff(before, after, binary=True)
                     if len(patch) > 250000 or "GIT binary patch" in patch:
                         raise ValueError("Review requires a text patch under 250 KB per worker.")
+                    if run["mode"] != "off":
+                        # An assertion label is test data. A change that adds it to
+                        # an existing implementation cannot earn a valid proof.
+                        for path in paths:
+                            if TEST.search(path):
+                                continue
+                            original = ws._shadow("show", f"{before}:{path}", check=False)
+                            if set(regression._MARK.findall(regression._read(ws.root, path))) - set(
+                                regression._MARK.findall(original.stdout.encode())
+                            ):
+                                raise RetryAssignment(
+                                    "Keep assertion labels in tests, outside implementation code."
+                                )
                     worker.update(state="finished", files=paths)
                     return patch
                 finally:
@@ -486,13 +649,61 @@ class Factory:
         finally:
             self._save(run)
 
+    async def _schedule(self, run, source, rules):
+        workers = {w["number"]: w for w in run["workers"]}
+        pending = set(workers)
+        running, patches, errors = {}, {}, {}
+        occupied = set()
+        try:
+            while pending or running:
+                self._checkpoint()
+                for n in sorted(pending):
+                    w = workers[n]
+                    if any(i in errors for i in w["inputs"]):
+                        w.update(state="blocked", error="A prerequisite failed.")
+                        pending.remove(n)
+                        continue
+                    if all(i in patches for i in w["inputs"]):
+                        inherited = "".join(patches[i] for i in w["inputs"])
+                        job = asyncio.create_task(self._worker(run, source, rules, w, inherited))
+                        running[job] = n
+                        pending.remove(n)
+                if not running:
+                    break
+                done, _ = await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+                for job in done:
+                    n = running.pop(job)
+                    w = workers[n]
+                    try:
+                        patch = job.result()
+                        overlap = occupied.intersection(w["files"])
+                        if overlap:
+                            raise ValueError(
+                                "Workers changed the same file: " + ", ".join(sorted(overlap))
+                            )
+                        occupied.update(w["files"])
+                        patches[n] = patch
+                    except Exception as exc:
+                        errors[n] = exc
+                        w.update(state="stopped" if self.stopping else "failed", error=str(exc))
+                self._save(run)
+            self._checkpoint()
+            if errors:
+                raise next(iter(errors.values()))
+            return list(patches.values())
+        finally:
+            for job in running:
+                job.cancel()
+            if running:
+                await asyncio.gather(*running, return_exceptions=True)
+
     async def _build(self, run, limits):
         rid = run["id"]
         self.afs.set_status(rid, "running")
         ledger = RunLedger(self.afs, rid, conversation=limits["conversation"], day=limits["day"])
         run["usage"] = ledger.spent
         try:
-            with Workspace(run["cwd"], strict=True, network=False) as source:
+            with Workspace(run["cwd"], strict=not hostos.is_windows(), network=False) as source:
                 if run["mode"] != "off":
                     await asyncio.to_thread(
                         shared.sync,
@@ -515,22 +726,10 @@ class Factory:
                     checks=[checks.describe(r, i) for r, i in rules if i["status"] == "active"],
                 )
                 with budget.within(ledger):
-                    patches = await asyncio.gather(
-                        *(self._worker(run, source, rules, w) for w in run["workers"]),
-                        return_exceptions=True,
-                    )
+                    patches = await self._schedule(run, source, rules)
                 self._checkpoint()
-                files = set()
-                for patch, worker in zip(patches, run["workers"]):
-                    if isinstance(patch, BaseException):
-                        raise patch
-                    overlap = files.intersection(worker["files"])
-                    if overlap:
-                        raise ValueError(
-                            "Workers changed the same file: " + ", ".join(sorted(overlap))
-                        )
-                    files.update(worker["files"])
-                self._save(run, state="verifying", files=sorted(files), patch="".join(patches))
+                files = sorted(path for worker in run["workers"] for path in worker["files"])
+                self._save(run, state="verifying", files=files, patch="".join(patches))
                 await self._verify(run, source, rules)
                 self._checkpoint()
                 self._save(run, state="review")
@@ -594,6 +793,17 @@ class Factory:
                 self._save(run, output=result.output[-4000:], exit=result.returncode, report=report)
                 if result.returncode or report["problems"]:
                     raise ValueError("Combined changes failed verification.")
+                for n, command in [(w["number"], w["acceptance"]) for w in run["workers"]] + [
+                    (0, run["acceptance"])
+                ]:
+                    if command:
+                        evidence = await self._accept(gate, after, command)
+                        run["gates"].append(dict(worker=n, **evidence))
+                        self._save(run)
+                        if not evidence["passed"]:
+                            raise ValueError(
+                                "Independent acceptance failed on the combined change."
+                            )
                 if run["mode"] == "off":
                     return
                 # Relearn on the combined tree. A test proved against a single
@@ -624,9 +834,9 @@ class Factory:
         if run["state"] != "review" or mode != run["mode"]:
             raise ValueError("Review a verified build with the original learning settings first.")
         self.current = run
-        self._save(run, state="applying")
+        self._save(run, state="applying", pid=os.getpid())
         try:
-            with Workspace(run["cwd"], strict=True, network=False) as ws:
+            with Workspace(run["cwd"], strict=not hostos.is_windows(), network=False) as ws:
                 self._validate_root(ws)
                 current = await asyncio.to_thread(ws.snapshot, "before factory apply")
                 if ws.scope != run["scope"] or ws.diff(run["base"], current, stat=True):

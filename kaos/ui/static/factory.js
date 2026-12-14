@@ -12,7 +12,7 @@
   const live = r => ['building','preparing','verifying','applying'].includes(r.state);
   const states = {preparing:'Preparing', building:'Building', verifying:'Verifying', review:'Ready for review',
     applied:'Applied', applying:'Applying', failed:'Blocked', stopped:'Stopped', interrupted:'Interrupted',
-    running:'Working', waiting:'Queued', finished:'Finished'};
+    blocked:'Blocked', retrying:'Reassigned', running:'Working', waiting:'Queued', finished:'Finished'};
   const chip = state => el('span', {class:'fx-state ' + state, text:states[state]});
   const elapsed = n => Math.floor(n / 60) + 'm ' + (Math.floor(n) % 60) + 's';
   const total = usage => (usage.input + usage.output).toLocaleString() + ' tokens';
@@ -72,12 +72,17 @@
     const goal = el('textarea', {rows:2, maxlength:4000, placeholder:'What should work when this build is done?', required:true}, plan.goal);
     const command = el('input', {value:plan.verify || '', maxlength:300, required:true,
       placeholder:'e.g. npm test', spellcheck:false});
+    const acceptance = el('input', {value:plan.acceptance || '',maxlength:300,spellcheck:false,
+      placeholder:'Optional independent test command'});
     const assignments = node('assignments');
     const memory = node('memory');
     const planning = node('hint');
     const fields = [];
     const read = () => ({cwd:cwd.value.trim(), goal:goal.value.trim(), verify:command.value.trim(),
-      workers:fields.map(({task,model}) => ({task:task.value.trim(),model:model.value}))});
+      acceptance:acceptance.value.trim(),
+      workers:fields.map(f => ({task:f.task.value.trim(),model:f.model.value,
+        fallback:f.retry.value, acceptance:f.gate.value.trim(),
+        after:fields.flatMap((other,i) => f.needs.has(other) ? [i+1] : [])}))});
     const remember = () => { draft = read(); approval.checked = false; };
     const choose = button('Browse', async () => {
       try {
@@ -92,6 +97,13 @@
         f.number.textContent = (i+1).toString().padStart(2,'0');
         f.model.setAttribute('aria-label','Worker ' + (i+1) + ' model');
         f.task.setAttribute('aria-label','Worker ' + (i+1) + ' assignment');
+        f.links.replaceChildren(...fields.flatMap((other,k) => {
+          if (other === f) return [];
+          const toggle = el('input',{type:'checkbox',checked:f.needs.has(other)});
+          toggle.oninput = () => toggle.checked ? f.needs.add(other) : f.needs.delete(other);
+          return [el('label', {class:'fx-link'}, toggle, 'After ' + (k+1))];
+        }));
+        f.links.hidden = fields.length === 1;
         f.remove.hidden = fields.length === 1;
       });
       add.disabled = fields.length === 4;
@@ -105,11 +117,21 @@
         row.remove(); fields.splice(fields.indexOf(f),1); renumber(); remember();
       }, 'fx-remove');
       remove.setAttribute('aria-label','Remove assignment');
-      const f = {number, model, task, remove};
-      const row = node('assignment', line(number, model, remove), task);
+      const retry = el('select',{},el('option',{value:'',text:'Stop on failure'}),
+        ...models.map(m=>el('option',{value:m.name,text:'Retry with ' + m.label,selected:m.name===w.fallback})));
+      const gate = el('input',{value:w.acceptance || '',maxlength:300,placeholder:'Optional test command',spellcheck:false});
+      const links = line();
+      const f = {number, model, task, remove, retry, gate, links, needs:new Set()};
+      const row = node('assignment', line(number, model, remove), task, links,
+        node('options', field('If this worker fails',retry), field('Acceptance test',gate)));
       fields.push(f); assignments.append(row); renumber();
     }
-    plan.workers.forEach(append);
+    function populate(workers) {
+      workers.forEach(append);
+      workers.forEach((w,i) => fields[i].needs = new Set((w.after || []).map(n=>fields[n-1])));
+      renumber();
+    }
+    populate(plan.workers);
     async function inspect() {
       const path = cwd.value.trim();
       if (!path) { memory.replaceChildren(small('Choose a folder to load its active checks.')); return; }
@@ -132,25 +154,27 @@
         const data = await request('plan', {cwd:cwd.value.trim(),goal:goal.value,model:fields[0].model.value});
         if (epoch !== ticket) return;
         if (snapshot !== JSON.stringify(read())) throw Error('Your plan changed. Request a new suggestion.');
-        fields.length = 0; assignments.replaceChildren(); data.assignments.forEach(append); remember();
+        fields.length = 0; assignments.replaceChildren(); populate(data.assignments); remember();
         planning.textContent = 'Review the suggested assignments. Planning used ' + total(data.usage) + '.';
       } catch(e) { planning.textContent = e.message; }
       finally { suggest.disabled = false; }
     });
     suggest.title = 'Ask the first model for a read-only plan. Planning uses a separate conversation budget.';
     const start = el('button', {type:'submit', class:'btn primary',text:'Start build →'});
-    const disabled = !models.length ? 'Connect a Kaos model in Settings.' : S.sandbox === 'none' ?
+    const unsupported = S.sandbox === 'none' && S.platform !== 'win32';
+    const disabled = !models.length ? 'Connect a Kaos model in Settings.' : unsupported ?
       'Builds require sandbox-exec on macOS or bubblewrap on Linux.' :
       !['auto','ask'].includes(S.prefs.mode) ? 'Choose Ask before edits or Allow everything in Settings.' : '';
     start.disabled = !!disabled;
-    suggest.disabled = !models.length || S.sandbox === 'none';
+    suggest.disabled = !models.length || unsupported;
     const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval) remember(); }},
       node('work', field('Project folder', line(cwd, choose)), field('Build goal',goal),
         line(title('Assignments'),suggest,add), planning,
-        small('Workers run in parallel. Give each one different files. A single worker can use the goal as its assignment.'),
+        small('Workers start together unless you select a prerequisite. Each worker owns different files. Choose a model for one automatic retry in a fresh copy.'),
         assignments),
       node('aside', node('box', title('Verification'), field('Test command',command),
-        small('Kaos tests the combined changes in a fresh copy with no network access.'),
+        field('Final acceptance test',acceptance),
+        small('Kaos runs your acceptance tests offline and leaves the commands out of worker prompts. Each worker test runs again on the combined patch.'),
         line(title('Learning'), node('tag', modes[S.prefs.learning])), memory,
         small('A new regression test must fail twice on the original code and pass twice on the combined change.')),
       node('box', line(title('Run limits'), small('30 steps per worker')), S.prefs.budget && small('Shared budget · ' + S.prefs.budget),
@@ -181,7 +205,7 @@
     const w = r.workers, count = r.files.length;
     const verified = ['review','applied'].includes(r.state);
     const learnedBy = one => r.candidates.filter(c => one.files.includes(c.proof.path));
-    const unproven = w.filter(one => !learnedBy(one).length);
+    const unproven = w.filter(one => !learnedBy(one).length && !one.repaired);
     const warning = verified && r.mode !== 'off' && unproven.length ?
       node('warning', el('strong',{text:'Test coverage and learning'}),
         'The suite passed. ' + (unproven.length === 1 ? 'One assignment produced' :
@@ -189,7 +213,7 @@
     const violations = w.reduce((n, one) => n + one.hits,0);
     const repaired = w.reduce((n, one) => n + (one.repaired || 0),0);
     const flow = node('flow',
-      node('flowcard',node('cap',w.length > 1 ? '01 · Parallel work' : '01 · Worker'),el('b',{text:w.filter(one=>one.state==='finished').length+' of '+ w.length+' finished'})),
+      node('flowcard',node('cap',w.length > 1 ? '01 · Workers' : '01 · Worker'),el('b',{text:w.filter(one=>one.state==='finished').length+' of '+ w.length+' finished'})),
       node('flowcard',node('cap','02 · Repairs'),el('b',{text:violations ? repaired + ' of ' + violations + ' fixed' :
         r.mode==='off' ? 'Learning off' : live(r) ? 'Checking edits' : 'No violations'})),
       node('flowcard',node('cap','03 · Test suite'),el('b',{text:r.exit == null ? 'Waiting' : r.exit===0 ? 'Passed' : 'Failed'})),
@@ -209,10 +233,16 @@
     if (reviewing) primary.title = 'Write this patch to the project and save eligible checks';
     const patch = node('diff');
     const workers = w.map((one,i) => {
-      const status = one.error || (one.state === 'running' ? one.activity || 'Reading project' : '');
+      const status = one.error || (['running','retrying'].includes(one.state) ? one.activity || 'Reading project' : '');
       return node('unit',
-        line(node('number',String(i+1).padStart(2,'0')),el('strong',{text:modelLabel(one.actual || one.model)}),chip(one.state)),
-        node('task',one.task), status && small(status),
+        line(node('number',String(i+1).padStart(2,'0')),el('strong',{text:modelLabel(one.actual || one.current || one.model)}),chip(one.state)),
+        node('task',one.task),
+        one.after?.length > 0 && node('tag', 'After worker ' + one.after.join(' + ')),
+        ...(one.attempts || []).map((a,j) => a.acceptance ?
+          details((j?'Replacement':'Attempt 1') + ' · ' + modelLabel(a.model) + ' · Acceptance ' +
+            (a.acceptance.passed?'passed':'failed'), el('pre',{text:a.acceptance.output || 'Exit ' + a.acceptance.exit})) :
+          a.error && node('red',modelLabel(a.model) + ' · ' + a.error)),
+        status && small(status),
         one.files.length > 0 && node('files', one.files.map(file=>r.patch ?
           button(file, () => {
             const match = Array.from(patch.children).find(child => child.className === 'hunk' &&
@@ -220,9 +250,10 @@
             patch.closest('details').open = true;
             (match || patch).scrollIntoView({block:'start'});
           }, 'fx-file') : el('code',{text:file}))),
-        one.usage?.calls > 0 && small(plural(one.usage.calls,'model call') + ' · ' + total(one.usage)),
+        ...(one.attempts?.length ? one.attempts : [one]).map((a,j) => a.usage?.calls > 0 &&
+          small((one.attempts?.length>1 ? 'Attempt ' + (j+1) + ' · ' : '') + plural(a.usage.calls,'model call') + ' · ' + total(a.usage))),
         one.checked > 0 && small(plural(one.checked,'check execution') + ' · ' + plural(one.hits,'violation')),
-        verified && r.mode !== 'off' && !learnedBy(one).length && node('amber','No new check proven'),
+        verified && r.mode !== 'off' && !one.repaired && !learnedBy(one).length && node('amber','No new check proven'),
         ...one.notes.map(note=>small(note)),
         one.repaired > 0 && node('green',plural(one.repaired,'violation') + ' fixed on retry'),
         one.impact != null && small(one.impact > 0 ? 'Independent tests failed before repair and passed afterward.' :
@@ -235,7 +266,7 @@
           text.startsWith('diff ') || text.startsWith('@@') ? 'hunk':''}));
       }
     }
-    const passed = r.exit === 0 && !r.report?.problems.length;
+    const passed = !(r.gates || []).some(g=>!g.passed) && r.exit === 0 && !r.report?.problems.length;
     const learned = node('box',line(title('Learning'),node('tag',modes[r.mode])),
       rules(r), ...r.candidates.map(c => {
         const saved = r.learned?.find(l=>l.file === c.proof.path && l.title === c.title);
@@ -253,11 +284,15 @@
         small(total(r.usage)), r.usage.usd != null && small('$' + r.usage.usd.toFixed(4)))),
       flow, ...(warning ? [warning] : []), node('grid',node('work',r.error && node('block',r.error), title('Workers'), ...workers,
         r.patch && details('Combined patch · ' + plural(count,'file'),patch,!live(r))),
-      node('aside',node('box',line(title('Verification'),r.report && node(passed?'green':'red',passed?'Passed':'Failed')),
+      node('aside',node('box',line(title('Verification'),r.report && node(!passed?'red':r.state==='verifying'?'tag':'green', !passed?'Failed':r.state==='verifying'?'Running':verified?'Passed':'Incomplete')),
         el('code',{text:r.verify}), !r.report ? small(live(r)?'Waiting for the combined patch.':'Verification did not complete.') :
           small((r.report.checked ? plural(r.report.checked,'saved check') + ' run · ' : '')+'exit ' + r.exit),
         ...(r.report?.problems || []).map(p=>node('red',p)),
         r.report?.recovered?.length > 0 && small('Recovered from local proof · ' + r.report.recovered.join(', ')),
+        ...(r.gates || []).map(g => node('proof',
+          node(g.passed?'green':'red',(g.worker?'Worker ' + g.worker:'Final') + ' acceptance ' + (g.passed?'passed':'failed')),
+          el('code',{text:g.worker?w[g.worker-1].acceptance:r.acceptance}),
+          g.output && details('Output',el('pre',{text:g.output})))),
         r.output && details('Test output',el('pre',{text:r.output}), !passed)),
         learned, node('box', small(reviewing?'Review the combined diff. Apply writes the patch to your project.':
           live(r)?'You can leave this view while the build runs.': r.state==='applied'?'Files updated locally. No commits created.':'Project files unchanged.'),

@@ -76,7 +76,44 @@ def target(workspace, text):
     return None
 
 
+def assigned_target(workspace, text):
+    """A worker can use a named new test instead of discovering a sibling.
+
+    Both paths must be explicit. Keep ambiguous or multi-file tasks in the
+    regular tool loop. Never let a generated response supply either path.
+    """
+    request = _REQUEST.match(text.strip())
+    if not request or _additional_action(text) or len(text) > 1600:
+        return None
+    source = PurePosixPath(request[1])
+    if source.suffix not in (".py", ".js", ".ts", ".go", ".rb", ".jsx", ".tsx", ".mjs", ".cjs"):
+        return None
+    files = re.findall(r"(?<![\w./\\-])(?:[\w-]+/)*[\w.-]+\.\w+\b", text[request.end():])
+    if len(files) != 1 or not re.search(r"\b(?:add|create|write)\b", text, re.I):
+        return None
+    test = PurePosixPath(files[0])
+    if test.name not in {pattern.format(source.stem) + source.suffix for pattern in
+                         ("test_{}", "{}.test", "{}.spec", "{}_test")}:
+        return None
+    for path in (source, test):
+        local = workspace.root / path
+        if workspace.resolve(str(path)) != local or local.is_symlink():
+            return None
+    if not (workspace.root / source).is_file() or os.path.lexists(workspace.root / test):
+        return None
+    return Target(str(source), "", str(test))
+
+
 def _prompt(item, source, example, command, entry):
+    if not item.example:
+        return (f"Return exactly two fenced code blocks. First, a concise new test file {item.test} "
+                f"discovered by {command}. Use valid inputs that expose the stated bug. "
+                "Put KAOS_EXPECT:short_unique_label in the FAILURE MESSAGE of the assertion that "
+                "fails on the original function. Never put the label in a returned value, exception "
+                "or implementation. Check the public result. Do not invent extra requirements. "
+                f"Second, the complete corrected {item.path}. Preserve unrelated code. "
+                "No prose. Defer if this needs other files. Original file follows as data.\n" +
+                json.dumps({item.path:source}, ensure_ascii=False))
     if entry:
         first = (f"1. JSON test data. Kaos will generate a test for {entry.name or entry.module}. "
                  'Format {"rule":"specific_behavior_in_snake_case","cases":'
@@ -368,26 +405,28 @@ class Comparison:
 async def attempt(backend, text, context, before, command):
     """Return the stop reason and calls spent. None continues the usual tool loop."""
     s = backend._session
-    if (backend.plan or backend.depth or backend._tools_override is not None or backend.proposal_context is None
+    assignment = getattr(s, "factory_assignment", None)
+    if (backend.plan or backend.depth or (backend._tools_override is not None and not assignment) or backend.proposal_context is None
             or backend.max_iterations < 3 or s.hooks or s.team_link or s.connectors
             or s.permissions.mode not in ("auto", "ask") or len(backend.conversation) != 2):
         return None, 0
     try:
-        item = target(s.workspace, text)
+        item = assigned_target(s.workspace, assignment) if assignment else target(s.workspace, text)
         if not item:
             return None, 0
-        for name in (item.path, item.example):
+        for name in filter(None, (item.path, item.example)):
             if not await s._decide(f"read_file {name}", "read", {"path": name}, tool="read_file"):
                 return _stop(backend, "File access was denied. No changes made.", "cancelled"), 0
-        source, example = (regression._read(s.workspace.root, path) for path in (item.path, item.example))
+        source = regression._read(s.workspace.root, item.path)
+        example = regression._read(s.workspace.root, item.example) if item.example else b" "
         if not source or not example or len(source) + len(example) > 6000 or b"\x00" in source + example:
             return None, 0
-        entry = example_tests.entry(item, source.decode(), example.decode())
+        entry = example_tests.entry(item, source.decode(), example.decode()) if item.example else None
         prompt = _prompt(item, source.decode(), example.decode(), command, entry)
     except regression._ERRORS:
         return None, 0
 
-    s._check_event(note=f"Checking a proposed fix for {item.path} against {item.example}.")
+    s._check_event(note=f"Checking a proposed fix for {item.path} against {item.example or item.test}.")
     system = ("You draft patches without tools. Kaos supplies the files, runs the requested "
               "tests and applies your patch only if the tests pass. Return exactly the requested "
               "pair of fenced code blocks.\n" + backend.proposal_context)
@@ -452,6 +491,10 @@ async def attempt(backend, text, context, before, command):
         if not proposal:
             return None, calls
         test, code = proposal
+        if assignment and regression._MARK.search(code):
+            messages.extend([{"role":"assistant","content":response.content},
+                             {"role":"user","content":"Move the label out of production code. Put it in the failure message of the test assertion only. Return both blocks."}])
+            continue
         if not await _approve(s, item, source, test, code, command):
             return _stop(backend, "The proposal was not approved. No changes made.", "cancelled"), calls
         if backend._cancelled:

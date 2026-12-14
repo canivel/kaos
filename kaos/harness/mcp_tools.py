@@ -24,6 +24,13 @@ _CWD = {"type": "string",
         "description": "The project folder (absolute path). Default: the server's folder."}
 
 TOOLS: list[dict[str, Any]] = [
+    {"name": "harness_factory_runs",
+     "description": "List recent software factory builds for a project. Read only.",
+     "input_schema": {"type":"object", "properties":{"cwd":_CWD}}},
+    {"name": "harness_factory_show",
+     "description": "Read worker progress, acceptance results and check counts. No patch or command output.",
+     "input_schema": {"type":"object", "properties":{"cwd":_CWD, "run_id":{"type":"string"}},
+                      "required":["run_id"]}},
     {"name": "harness_lessons",
      "description": "What KAOS has learned for a project: lessons and project facts, with "
                     "how often each was used and how often the work then passed its tests.",
@@ -104,6 +111,26 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
     """Run one harness tool. Returns JSON text."""
     from kaos.harness.bank import MemoryBank
     args = args or {}
+    if name == "harness_factory_runs":
+        from kaos.harness.factory import Factory
+        service = Factory(afs, None)
+        scope = _scope(args.get("cwd"))
+        return json.dumps({"runs": [{k: row[k] for k in ("id", "state", "updated")}
+                                     for row in service.history(scope=scope)]})
+    if name == "harness_factory_show":
+        from kaos.harness.factory import Factory
+        service = Factory(afs, None)
+        scope = _scope(args.get("cwd"))
+        record = service.get(args.get("run_id"))
+        if record["scope"] != scope:
+            raise ValueError("Unknown build.")
+        return json.dumps(dict(
+            id=record["id"], state=record["state"], usage=record["usage"],
+            workers=[dict(number=i, state=w["state"], after=w.get("after", []),
+                          attempts=len(w.get("attempts", [])), checked=w["checked"], hits=w["hits"])
+                     for i, w in enumerate(record["workers"], 1)],
+            acceptance=[dict(worker=g["worker"], passed=g["passed"]) for g in record.get("gates", [])],
+            proposed=len(record["candidates"]), saved=len(record.get("learned", []))))
     if name == "harness_lessons":
         bank, scope = MemoryBank(afs._get_conn), _scope(args.get("cwd"))
         limit = max(1, min(int(args.get("limit") or 40), 200))

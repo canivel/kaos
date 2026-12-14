@@ -117,6 +117,10 @@ CASES = {
         ),
     ],
 }
+if os.environ.get("KAOS_FACTORY_EXPANDED") == "1":
+    from expanded import EXTRA
+    CASES.update(EXTRA)
+
 VERIFY = "python3 -m unittest discover"
 GOAL = "Fix the two independent bugs described in the assignments. Preserve public signatures."
 
