@@ -20,7 +20,7 @@ A fix had to pass the project tests and unseen examples. The regression test als
 ### Desktop and roadmap
 
 - [Manage desktop updates](app.md#software-updates). Kaos downloads compatible app updates in the background and applies them on the next launch.
-- [Software factory preview](app.md#software-factory). Plan parallel changes, inspect the combined patch and see which checks Kaos can reuse. [Read the full proposal](roadmap/software-factory.md).
+- [Software factory](app.md#software-factory). Connect tasks, reassign a failed change and verify the result. [Watch a ticket scanner fail and recover](https://www.kaosharness.com/#factory) or [compare against the single agent](../benchmarks/factory/README.md). [Read the full proposal](roadmap/software-factory.md).
 
 ## Can a new session recover the fix?
 

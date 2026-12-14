@@ -8,11 +8,15 @@ name: release
 # release.yml, environment pypi). No API token needed after that.
 
 on:
+  # Publish the Python package from an existing desktop release without
+  # creating a second GitHub release that would break the desktop updater.
+  workflow_dispatch:
   push:
     tags: ["v*"]
 
 jobs:
   test:
+    if: github.event_name == 'push' || startsWith(github.ref, 'refs/tags/desktop-v')
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -57,10 +61,20 @@ jobs:
       - name: Check tag matches package version
         run: |
           PKG=$(uv run python -c "import kaos; print(kaos.__version__)")
-          TAG="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            TAG="${GITHUB_REF_NAME#desktop-v}"
+          else
+            TAG="${GITHUB_REF_NAME#v}"
+          fi
           if [ "$PKG" != "$TAG" ]; then
             echo "tag v$TAG != kaos.__version__ $PKG" >&2; exit 1
           fi
+      - name: Require the matching published desktop release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease' | grep -qx false
       - run: uv build
       - name: Publish to PyPI
         run: |
@@ -88,6 +102,7 @@ jobs:
           print(urllib.request.urlopen(req).status)
           PY
       - name: GitHub Release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true

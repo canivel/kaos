@@ -90,25 +90,24 @@ The **Agents** tab shows the model, file assignment and status for each worker. 
 
 ## Software factory
 
-The development build can run one to four independent assignments in temporary project copies. Choose **Software factory** in the sidebar or on the Simple home screen. Start with a trusted local project whose tests run offline.
+Kaos 3.6 can run up to four assignments in separate copies of a trusted local project. Independent workers start together. A worker that depends on earlier work gets those patches before it starts.
 
-1. Choose a folder and describe the result. Enter the command you would normally use to test the whole change. Kaos fills it in when the project already has one.
-2. Write the assignments or choose **Suggest plan**. The first model reads the project and proposes a split. Review each assignment, select its model and make sure workers own different files. Use one worker for changes that depend on each other.
-3. Approve commands in temporary copies and choose **Start build**. The build shares your conversation budget across workers. Each worker has a 30-step limit. Planning has a separate conversation budget. The daily limit applies to both.
-4. Inspect each worker and the combined test output. **Stop build** cancels agent work. A verification command already running can take up to 30 seconds to finish. Closing the view leaves the build running while Kaos stays open.
-5. Read the combined patch and proposed checks. **Apply** writes the patch to your local folder. Kaos leaves commits, pull requests and deployment to you. If the project or active checks have changed since the build started, run it again.
+[Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](../examples/festival/README.md) · [Use the CLI](cli-reference.md#kaos-factory)
 
-![Kaos Software factory showing two workers, the combined test result and two proven regression checks](images/local-factory.png)
+1. Open **Software factory** in the sidebar or on the Simple home screen. Choose a folder, describe the result and enter your project test command.
+2. Write the assignments or choose **Suggest plan**. Review each assignment and select a model. Give each worker separate files. Select **After 1** and **After 2** on worker 3 if it needs both patches.
+3. Under **If this worker fails**, select a model to allow one automatic retry. Kaos uses a fresh copy with the same prerequisites. You can use the same model, a different model or leave **Stop on failure** selected.
+4. Add an optional **Acceptance test** for a worker. Kaos leaves the command out of the worker prompt. If it fails, the replacement can try again. A **Final acceptance test** can check a feature that requires all the changes. Kaos runs it and each worker test on the combined patch after the project suite passes. A failed combined test blocks Apply.
+5. Approve commands and choose **Start build**. Workers share the conversation budget. Each assignment has a 30-step limit across attempts. Planning has a separate conversation budget. The daily limit applies to both.
+6. Open an attempt for its test output. Review the combined patch and proposed checks. **Apply** writes the patch locally. You decide when to commit, open a pull request or deploy. If the project or active checks have changed, rerun the plan.
 
-In this local benchmark, both workers used the same model. One fixed batching and the other fixed deduplication. The combined suite passed. On a copy without the new tests, Kaos later identified both bugs when we reintroduced them separately.
+![Festival build with a failed acceptance test, a successful replacement and two saved checks](images/festival-factory.png)
 
-### Try it with two independent bugs
+### What the festival example verifies
 
-In a project that already uses Python unittest, give Kaos this goal.
+Two gates sync scans for A17, B42 and A17. The first patch ignores adjacent duplicates. It still counts three guests. The acceptance test expects two. Kaos rejects that patch and gives a replacement worker the original code. With the corrected count, the board shows 798 spaces left in an 800-person venue.
 
-> Fix upload recovery when the browser retries a chunk after losing the server response.
-
-Give the first worker the upload ledger and its tests. Ask it to make the second acknowledgement of the same offset a no-op. Give the second worker the client and separate tests. Ask it to preserve the original workspace on reconnect. Use the project’s normal test command, such as `python3 -m unittest discover`.
+The walkthrough uses scripted worker edits so you can see the failure and retry. The scheduler, offline commands, proof and later repair run in Kaos. In the [model benchmark](../benchmarks/factory/README.md), a local model writes the edits.
 
 Kaos checks changed files against active project rules. When a check fails, the worker gets the failing example and can repair the edit. After combining the patches, Kaos reruns the suite in a fresh offline copy. It checks each eligible new regression test against the original and combined versions. The same labeled assertion must fail twice before the fix and pass twice afterward. A passing test alone cannot establish a new rule.
 
@@ -116,10 +115,10 @@ Kaos checks changed files against active project rules. When a check fails, the 
 
 ### Current limits
 
-- macOS needs sandbox-exec. Linux needs a working bubblewrap installation. The factory currently requires a native Kaos model. External agent programs and Windows builds cannot run these workers.
+- macOS needs sandbox-exec. Linux needs a working bubblewrap installation. On Windows, workers use file tools and the verifier runs in AppContainer. Select a model available to the built-in Kaos agent. External agent programs cannot act as factory workers.
 - Kaos uses local snapshot copies. Ignored dependencies such as `node_modules` and `.venv` are absent. Choose a test runner available on PATH. The sandbox restricts command writes and networking. It does not isolate all file reads. Model requests still go to the provider you selected. Use trusted repositories and review the command.
-- Each build runs one group of independent workers. Overlapping patches, edits to recognized existing test paths, binary patches and failed checks block delivery. Edit the plan and retry. The test command determines what the suite covers.
-- Reviewable builds survive a restart. Interrupted work requires a new run. Recent builds contain local patches and test output. No cloud workers, background scheduling or automatic publishing are included.
+- The plan must have no circular dependencies. If a prerequisite fails, its dependents stay blocked. Permission denials, cancellation and exhausted budgets stop work without reassignment. Overlapping patches, edits to recognized existing test paths, binary patches and failed checks block delivery. Edit the plan and retry. Acceptance commands run in separate copies. Test files in the project are visible to workers. Keep independent assertions in existing test paths and review changes to the runner.
+- **Stop build** cancels agent work. An offline test already running can take up to 30 seconds to finish. Reviewable builds survive a restart. Interrupted work requires a new run. Recent builds contain local patches and test output. No cloud workers, background scheduling or automatic publishing are included.
 
 [Factory design and remaining work](roadmap/software-factory.md) · [Local benchmark protocol](../benchmarks/factory/README.md)
 

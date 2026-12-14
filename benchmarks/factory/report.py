@@ -45,6 +45,11 @@ def metrics(rows):
     hits = sorted(key for key, status in faults.items() if status == "hit")
     controls = [r["replay"]["clean"] for r in builds]
     return dict(
+        **(
+            {"correct_functions": sum(sum(r["functions"].values()) for r in rows)}
+            if all("functions" in r for r in rows)
+            else {}
+        ),
         projects=len(rows),
         passed=len(builds),
         proven_checks=sum(r["checks"] for r in builds),

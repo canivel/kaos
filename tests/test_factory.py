@@ -430,3 +430,20 @@ async def test_readonly_factory_tools_are_scoped(setup):
     assert json.loads(dispatch(factory.afs, "harness_factory_runs", args)) == {"runs": []}
     with pytest.raises(ValueError, match="Unknown build"):
         dispatch(factory.afs, "harness_factory_show", args)
+
+
+async def test_reject_assertion_in_implementation(setup):
+    root, factory, agents = setup
+    agents["a"] = Editor(
+        {
+            **FIX,
+            "resume.py": (
+                "def advance(a,b):\n"
+                "    if a < 0: raise ValueError('KAOS_EXPECT:duplicate_ack')\n"
+                "    return max(a,b)\n"
+            ),
+        }
+    )
+    run = await build(root, factory, "a")
+    assert run["state"] == "failed" and "labels in tests" in run["error"]
+    assert not run["candidates"] and not (root / "test_resume.py").exists()

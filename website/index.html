@@ -26,7 +26,7 @@
     <nav id="nav" aria-label="Main">
       <a href="./#benchmarks">Benchmarks</a>
       <a href="./#how">How it works</a>
-      <a href="./#agents">Parallel agents</a>
+      <a href="./#factory">Software factory</a>
       <a href="./#features">Features</a>
       <a href="https://github.com/canivel/kaos/blob/main/docs/README.md">Docs <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
     </nav>
@@ -41,17 +41,17 @@
   <section class="hero">
     <div class="wrap hero-main">
       <div class="intro">
-        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.5.0"><i></i>Kaos Desktop 3.5.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
+        <a class="version" href="https://github.com/canivel/kaos/releases/tag/desktop-v3.6.0"><i></i>Kaos Desktop 3.6.0 <span></span> Release notes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a>
         <h1>A <em>self-improving</em><br>coding harness.</h1>
         <p>Kaos learns deterministic checks and runs them across models and teams. It uses your project tests to rank checks and lessons and retire those that repeatedly cause failures.</p>
         <div class="cta">
           <a class="btn" href="download.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Get Kaos</a>
-          <a class="btn ghost" href="#how" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch · 2:35</a>
+          <a class="btn ghost" href="#factory" data-watch><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>Watch · 1:39</a>
         </div>
         <div class="platforms">Open source <b>·</b> macOS <b>·</b> Windows <b>·</b> Linux</div>
       </div>
-      <a href="#how" class="desk-shot" data-watch aria-label="Watch GPT and local Qwen in Kaos Desktop with sound">
-        <img width="1920" height="1080" alt="" src="assets/arena.jpg" fetchpriority="high">
+      <a href="#factory" class="desk-shot" data-watch aria-label="Watch Kaos catch a duplicate ticket scan with sound">
+        <img width="1920" height="1080" alt="" src="assets/factory.jpg" fetchpriority="high">
         <span class="watch-badge" aria-hidden="true">▶ &nbsp; Watch demo</span>
       </a>
       <div class="scene">
@@ -103,6 +103,43 @@
       <span><img alt="" src="assets/githubcopilot.svg">Copilot</span>
       <span><img alt="" src="assets/opencode.svg">opencode</span>
       <span><img alt="" src="assets/openhands.svg">OpenHands</span>
+    </div>
+  </section>
+  <section class="block" id="factory">
+    <div class="wrap reveal">
+      <p class="label">Kaos Desktop 3.6 · 1 min 39 sec · Software factory</p>
+      <h2>Three ticket scans. Two guests.</h2>
+      <p class="lead">Two gates scan the same ticket. Watch Kaos reject a fix that still counts three guests, reassign the work and test the capacity board. When a later refactor brings the bug back, a saved check catches it.</p>
+      <div class="chapters" role="group" aria-label="Software factory chapters">
+        <button data-time="0" aria-pressed="true"><span>00:00</span>The double count</button>
+        <button data-time="19" aria-pressed="false"><span>00:19</span>Connect workers</button>
+        <button data-time="38.5" aria-pressed="false"><span>00:38</span>Reject and retry</button>
+        <button data-time="65.5" aria-pressed="false"><span>01:05</span>Prove the check</button>
+        <button data-time="78" aria-pressed="false"><span>01:18</span>Catch it again</button>
+      </div>
+      <figure class="recording" data-demo="factory">
+        <div class="screen">
+          <video controls playsinline preload="none" poster="assets/factory.jpg" width="1920" height="1080" aria-label="Kaos software factory fixes duplicate festival admissions">
+            <source src="assets/factory.mp4" type="video/mp4">
+            <track kind="captions" src="assets/factory.vtt" srclang="en" label="English">
+            <a href="assets/factory.mp4">Download the recording</a>
+          </video>
+        </div>
+        <div class="transport" hidden>
+          <button data-move="-5" aria-label="↶ 5s back">↶ 5s</button>
+          <button data-move="5" aria-label="5s ↷ forward">5s ↷</button>
+          <button class="moment" data-move="chapter">Replay chapter</button>
+          <button class="speed" aria-label="1× playback speed">1×</button>
+          <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
+        </div>
+        <figcaption>Kaos Desktop with scripted worker edits, real test runs and synthetic narration. Waits shortened. <a class="link" href="assets/factory.mp4" download>Save video ↓</a></figcaption>
+      </figure>
+      <details class="session-notes">
+        <summary>How can I test my own project?</summary>
+        <p>Open Software factory. Choose a trusted project and a test command. Give workers separate files and select which changes they need first. Choose a retry model and add an acceptance test for the behavior you care about.</p>
+        <p>Inspect the combined diff and test results. Applying the patch saves eligible checks according to your learning settings. A later worker gets the failing example when a check finds a problem.</p>
+      </details>
+      <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.6.0/examples/festival">Try the festival example ↗</a>
     </div>
   </section>
   <section class="block" id="how">
@@ -209,7 +246,7 @@
         <p>Open a Git project and save a test command in Advanced → Changes. Select Parallel agents below the message box and choose two to six workers. You can choose a model more than once. Each worker uses provider quota.</p>
         <p>Type your request or click the microphone to dictate it locally. Review the transcript before sending. Choose Simple to follow chat and worker progress, or Advanced to inspect tools and diffs.</p>
       </details>
-      <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.5.0/benchmarks/parallel_agents">Run the dashboard example ↗</a>
+      <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.6.0/benchmarks/parallel_agents">Run the dashboard example ↗</a>
     </div>
   </section>
   <section class="block" id="team">
@@ -372,7 +409,7 @@
     <div class="wrap reveal">
       <img src="assets/kaos.svg" width="68" height="62" alt="">
       <h2>Try Kaos in your project</h2>
-      <div class="cta"><a class="btn" href="download.html">Download Kaos <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.5.0/docs/app.md">Read the app guide ↗</a></div>
+      <div class="cta"><a class="btn" href="download.html">Download Kaos <span>→</span></a><a class="btn ghost" href="https://github.com/canivel/kaos/blob/desktop-v3.6.0/docs/app.md">Read the app guide ↗</a></div>
     </div>
   </section>
 </main>

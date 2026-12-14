@@ -1,0 +1,112 @@
+WEBVTT
+
+00:00:00.220 --> 00:00:01.067
+Three scans.
+
+00:00:01.067 --> 00:00:01.849
+Two people.
+
+00:00:01.849 --> 00:00:05.370
+Why does our festival app think three people came in?
+
+00:00:06.220 --> 00:00:08.149
+Look at the ticket numbers.
+
+00:00:08.149 --> 00:00:11.870
+A17 was scanned twice, with another guest in between.
+
+00:00:12.720 --> 00:00:15.475
+Let's fix the live capacity board in Kaos.
+
+00:00:15.475 --> 00:00:18.295
+I'll split the work into three assignments.
+
+00:00:19.220 --> 00:00:21.104
+Two workers start together.
+
+00:00:21.104 --> 00:00:22.382
+One counts guests.
+
+00:00:22.382 --> 00:00:25.544
+The other calculates how many spaces are left.
+
+00:00:26.220 --> 00:00:28.294
+The board needs both changes.
+
+00:00:28.294 --> 00:00:31.545
+I select after one and after two, so it waits.
+
+00:00:32.220 --> 00:00:34.267
+Here's the test I care about.
+
+00:00:34.267 --> 00:00:36.314
+Scan A, then B, then A again.
+
+00:00:36.314 --> 00:00:38.019
+The count has to be two.
+
+00:00:38.720 --> 00:00:42.022
+The first fix only handles consecutive scans.
+
+00:00:42.022 --> 00:00:44.894
+My acceptance test catches the mistake.
+
+00:00:45.720 --> 00:00:47.389
+Kaos discards that patch
+
+00:00:47.389 --> 00:00:51.995
+and sends the same assignment to the recovery worker in a fresh copy.
+
+00:00:52.720 --> 00:00:54.185
+This time it passes.
+
+00:00:54.185 --> 00:00:56.592
+The board worker gets both fixes,
+
+00:00:56.592 --> 00:00:59.070
+and Kaos tests the combined change.
+
+00:00:59.720 --> 00:01:02.070
+Eight hundred places.
+
+00:01:02.070 --> 00:01:03.353
+Two guests.
+
+00:01:03.353 --> 00:01:05.170
+798 spaces left.
+
+00:01:05.720 --> 00:01:08.158
+Before I apply, look at the evidence.
+
+00:01:08.158 --> 00:01:10.896
+The new test failed twice before the fix,
+
+00:01:10.896 --> 00:01:12.395
+and passed twice after.
+
+00:01:13.220 --> 00:01:14.580
+I apply the patch.
+
+00:01:14.580 --> 00:01:17.445
+Kaos saves two checks for this project.
+
+00:01:18.220 --> 00:01:20.020
+Now I ask for a refactor.
+
+00:01:20.020 --> 00:01:22.720
+I say nothing about duplicate tickets.
+
+00:01:23.720 --> 00:01:25.839
+The worker brings the bug back.
+
+00:01:25.839 --> 00:01:27.649
+Kaos runs the saved check,
+
+00:01:27.649 --> 00:01:31.270
+shows the worker what failed, and verifies the repair.
+
+00:01:32.220 --> 00:01:34.421
+That's how the next build benefits
+
+00:01:34.421 --> 00:01:36.245
+from a decision I made today.

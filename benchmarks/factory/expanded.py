@@ -143,7 +143,7 @@ EXTRA = {
             "value",
             "value",
             "Return the first nonblank line trimmed, empty string when all lines are blank.",
-            [("  \\n ab  \\nc", "ab"), ("   ", ""), ("x\\r\\ny", "x")],
+            [("  \n ab  \nc", "ab"), ("   ", ""), ("x\r\ny", "x")],
         ),
         (
             "snippet",

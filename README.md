@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/canivel/kaos/releases/latest"><strong>Download Kaos</strong></a>　·　
+  <a href="https://www.kaosharness.com/#factory">Watch Software factory</a> ·
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
   <a href="docs/README.md">Documentation</a>　·　
@@ -41,7 +42,17 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 [Compare each task and recompute the scores](benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](docs/project-checks.md#small-bug-fixes)
 
-[Desktop updates](docs/app.md#software-updates) · [Software factory preview](docs/app.md#software-factory)
+## Software factory in Kaos 3.6
+
+Two festival gates sync three scans. A17, B42, A17. The first fix still counts three guests because it only filters consecutive duplicates. Your acceptance test expects two.
+
+[![Kaos runs two assignments in parallel](website/assets/factory.jpg)](https://www.kaosharness.com/#factory)
+
+1. **Run independent work together.** One worker counts tickets and another calculates remaining capacity. The board worker waits for both patches.
+2. **Reject a bad patch.** Kaos runs your acceptance test. If it fails, the retry model you selected gets a fresh copy. Kaos tests the combined result before you can apply it.
+3. **Keep the check.** A new regression test has to fail twice before the fix and pass twice after. When a later refactor counts scans again, the worker gets the failing example automatically.
+
+[Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](examples/festival) · [Desktop guide](docs/app.md#software-factory) · [CLI](docs/cli-reference.md#kaos-factory) · [MCP](docs/mcp-integration.md#coding-harness-11) · [Desktop updates](docs/app.md#software-updates)
 
 ## Can a new session recover the fix?
 

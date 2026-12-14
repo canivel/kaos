@@ -57,3 +57,40 @@ def test_run_review_apply(tmp_path, monkeypatch):
     assert "item.py" in call("show", run["id"])["patch"]
     assert call("apply", run["id"], "--approve")["state"] == "applied"
     assert "True" in (root / "item.py").read_text()
+
+
+def test_transitive_inputs_and_cycle():
+    from kaos.harness.factory import _dependencies
+
+    assert _dependencies([dict(after=[2, 3]), dict(after=[4]), dict(after=[4]), {}]) == {
+        1: [4, 2, 3],
+        2: [4],
+        3: [4],
+        4: [],
+    }
+    with pytest.raises(ValueError, match="Circular"):
+        _dependencies([dict(after=[2]), dict(after=[1])])
+
+
+@pytest.mark.parametrize(
+    "source,test",
+    [
+        ("lib/count.js", "lib/count.test.js"),
+        ("clock.go", "clock_test.go"),
+        ("model.rb", "test_model.rb"),
+        ("packs.py", "test_packs.py"),
+    ],
+)
+def test_named_assignment_requires_two_unambiguous_paths(tmp_path, source, test):
+    from kaos.harness.focused import assigned_target
+    from kaos.harness.workspace import Workspace
+
+    (tmp_path / source).parent.mkdir(exist_ok=True)
+    (tmp_path / source).write_text("old")
+    with Workspace(str(tmp_path)) as ws:
+        prompt = f"Fix {source}. Add tests in {test}."
+        assert assigned_target(ws, prompt).test == test
+        assert not assigned_target(ws, prompt + " Review first.")
+        assert not assigned_target(ws, prompt + " Also change other.py.")
+        (tmp_path / test).write_text("existing")
+        assert not assigned_target(ws, prompt)

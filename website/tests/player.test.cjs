@@ -7,7 +7,7 @@ test('initial page contains no eager media or third-party players',()=>{
   const home=read('index.html');
   assert.doesNotMatch(home,/<iframe|<video[^>]*autoplay|<link[^>]+as="video"|<script[^>]+https:/i);
   const videos = home.match(/<video\b[^>]*>/g);
-  assert.equal(videos.length,3);
+  assert.equal(videos.length,4);
   for(const video of videos)assert.match(video,/preload="none"/);
   assert.doesNotMatch(read('weave.js'),/\.play\(/);
 });
@@ -19,7 +19,7 @@ test('Arena and Team keep two downloadable formats, captions and chapter navigat
       assert.ok(home.includes('assets/'+name+ext));
     }
   }
-  assert.equal(home.match(/<button data-time=/g).length,15);
+  assert.equal(home.match(/<button data-time=/g).length,20);
 });
 test('all published demos use the same IDs for outbound links and on-demand embeds',()=>{
   const player=read('site.js'), home=read('index.html');
@@ -122,4 +122,15 @@ test('every retention percentage links to the corresponding same-model submissio
     assert.equal(parts.length,arm==='kaos-qwen'?3:2,key);
     for (const part of parts.slice(1)) assert.equal(part.split('>')[1].split('<')[0],Number((n/24*100).toFixed(1))+'%',key);
   }
+});
+
+test('the software factory demo has captions and a chapter for the later refactor',()=>{
+  const section=read('index.html').split('id="factory"')[1].split('</section>')[0];
+  for(const ext of ['.mp4','.jpg','.vtt']){
+    assert.ok(section.includes('assets/factory'+ext));
+    assert.ok(fs.statSync(path.join(__dirname,'../assets/factory'+ext)).size>0);
+  }
+  assert.match(section,/data-time="78"/);
+  assert.match(read('assets/factory.vtt'),/refactor/);
+  assert.match(section,/scripted worker edits/);
 });

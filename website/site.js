@@ -77,7 +77,8 @@ for (const video of recordings) {
   function switchSource() {
     video.hidden = useYouTube;
     bar.hidden = useYouTube;
-    cover.hidden = !useYouTube;
+    if (cover) cover.hidden = !useYouTube;
+    if (!source) return;
     source.hidden = !id;
     source.textContent = useYouTube ? 'Use the local player' : 'Use YouTube';
   }
@@ -110,8 +111,8 @@ for (const video of recordings) {
   video.addEventListener('timeupdate', () => {
     if (!useYouTube) highlight(video.currentTime);
   });
-  cover.addEventListener('click', () => watch(start).focus({ preventScroll: true }));
-  source.addEventListener('click', () => {
+  cover?.addEventListener('click', () => watch(start).focus({ preventScroll: true }));
+  source?.addEventListener('click', () => {
     if (!useYouTube) start = video.currentTime;
     stop();
     useYouTube = !useYouTube;
