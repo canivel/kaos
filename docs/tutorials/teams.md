@@ -2,9 +2,11 @@
 
 # Share a check with a teammate
 
+One developer fixes Undo so it removes only their own card. A teammate changes the history adapter in a different checkout. The shared test should catch a regression there too.
+
 [![Share a check with a teammate](../../website/assets/tutorials/teams.webp)](https://www.kaosharness.com/learn/teams)
 
-**[Watch the narrated tutorial (0:36)](https://www.kaosharness.com/learn/teams)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/team-board)
+**[Watch the narrated tutorial (0:36)](https://youtu.be/AMWPqHhV3Hw?t=188)** · [Read online](https://www.kaosharness.com/guides/teams) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/team-board)
 
 ## Before you start
 
@@ -41,3 +43,5 @@ python examples/team-board/sync.py
 ## Check your result
 
 Mia’s undo leaves Leo’s card on the board, even after the refactor. In review mode, enable the incoming check before testing it.
+
+Commit the test and its team record together. A fingerprint on its own cannot recreate the missing test in a new checkout.

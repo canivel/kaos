@@ -38,10 +38,13 @@
 <h1>Record external sessions and team decisions</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/journal.webp" aria-label="Record external sessions and team decisions" src="../assets/tutorials/journal.mp4">
-    <track kind="captions" src="../assets/tutorials/journal.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:36 · English captions</span><a href="../assets/tutorials/journal.webp">Full-size image ↗</a><a href="../assets/tutorials/journal.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="bRwTiRc-vfs" data-start="76" data-end="114">
+    <button type="button" class="video-cover" aria-label="Play Record external sessions and team decisions on YouTube" hidden>
+      <img src="../assets/tutorials/journal.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:36</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/bRwTiRc-vfs?t=76">YouTube · English captions ↗</a><a href="../assets/tutorials/journal.webp">Full-size image ↗</a><a href="../guides/journal.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/shared-log.md">Reference guide ↗</a><a href="https://github.com/canivel/kaos/blob/main/examples/shared_log_coordination.py">Example files ↗</a></div>
 </div>
 <article>
@@ -50,27 +53,27 @@
   <ol class="instructions">
     <li>
       <h3>1. Record a start event</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Record a start event">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="78" aria-label="Play step 1, Record a start event">▶ 0:00</button>
       <p>Assign a stable session identifier to the external tool. Write a start event and keep the returned agent identifier.</p>
       <pre><code>kaos journal append --agent workshop --session demo --event session_start</code></pre>
     </li>
     <li>
       <h3>2. Close the same session</h3>
-      <button type="button" class="jump" hidden data-time="8.8" aria-label="Play step 2, Close the same session">▶ 0:08</button>
+      <button type="button" class="jump" hidden data-time="86" aria-label="Play step 2, Close the same session">▶ 0:08</button>
       <p>Use the same agent family and session identifier for the end event. Verify that both events belong to the same agent.</p>
       <p>Use kaos logs AGENT_ID with the actual returned ID. Avoid sending private prompts and credentials in payloads.</p>
       <pre><code>kaos journal append --agent workshop --session demo --event session_end</code></pre>
     </li>
     <li>
       <h3>3. Run a coordination example</h3>
-      <button type="button" class="jump" hidden data-time="18.2" aria-label="Play step 3, Run a coordination example">▶ 0:18</button>
+      <button type="button" class="jump" hidden data-time="96" aria-label="Play step 3, Run a coordination example">▶ 0:18</button>
       <p>Run the shared log sample. Follow one proposed action through the peer votes and the recorded decision.</p>
       <p>The sample runs in a temporary database. It demonstrates how a program can use the SharedLog API for coordination.</p>
       <pre><code>python examples/shared_log_coordination.py</code></pre>
     </li>
     <li>
       <h3>4. Check the correct log</h3>
-      <button type="button" class="jump" hidden data-time="25.8" aria-label="Play step 4, Check the correct log">▶ 0:25</button>
+      <button type="button" class="jump" hidden data-time="103" aria-label="Play step 4, Check the correct log">▶ 0:25</button>
       <p>Inspect the statistics and tail of the current database. An empty log is expected if you only recorded external session events.</p>
       <pre><code>kaos log ls
 kaos log tail -n 5</code></pre>

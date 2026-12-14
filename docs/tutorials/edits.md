@@ -2,9 +2,11 @@
 
 # Approve an edit and check the diff
 
+A proposed change may solve the right problem in the wrong file. Compare the proposed edit with the actual diff before you accept the result.
+
 [![Approve an edit and check the diff](../../website/assets/tutorials/edits.webp)](https://www.kaosharness.com/learn/edits)
 
-**[Watch the narrated tutorial (0:33)](https://www.kaosharness.com/learn/edits)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/-pLA_oJlpKA?t=103)** · [Read online](https://www.kaosharness.com/guides/edits) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival)
 
 ## Before you start
 
@@ -39,3 +41,5 @@ python3 acceptance_test.py
 ## Check your result
 
 The acceptance test passes and the diff changes admissions.py. Check the project path and Python installation if the command fails to start.
+
+Check for deleted assertions and changes outside the requested component. Run the original tests as well as any new ones.

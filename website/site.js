@@ -39,132 +39,55 @@ if (!motion.matches && 'IntersectionObserver' in window) {
   });
 }
 
-const youtubeIds = {
-  arena: 'KfhjTX3Y_Ws',
-  team: 'sM1pOnIu4K8',
-  agents: 'jOm61-NxBro'
-};
+// Keep the website free of video requests until a visitor selects playback.
 let stopRecording;
-const recordings = document.querySelectorAll('.recording video');
-for (const video of recordings) {
-  const section = video.closest('section');
-  const figure = video.closest('figure');
-  const cover = figure.querySelector('.video-cover');
-  const source = figure.querySelector('.video-source');
-  const id = youtubeIds[figure.dataset.demo];
-  const chapters = [...section.querySelectorAll('.chapters button')];
-  const bar = section.querySelector('.transport');
-  let useYouTube = Boolean(id);
-  let start = 0;
-  let frame;
+function playChapter(screen, seconds) {
+  if (stopRecording) stopRecording();
+  const cover = screen.querySelector('.video-cover');
+  const frame = document.createElement('iframe');
+  frame.title = cover.getAttribute('aria-label');
+  frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  frame.allowFullscreen = true;
+  const url = new URL('https://www.youtube-nocookie.com/embed/' + screen.dataset.youtube);
+  url.searchParams.set('start', Math.floor(seconds));
+  if (screen.dataset.end) url.searchParams.set('end', screen.dataset.end);
+  url.searchParams.set('autoplay', '1');
+  url.searchParams.set('rel', '0');
+  frame.src = url;
+  cover.hidden = true;
+  screen.appendChild(frame);
+  stopRecording = () => {
+    frame.remove();
+    cover.hidden = false;
+  };
+  frame.focus({preventScroll:true});
+  return frame;
+}
 
-  function highlight(time) {
-    const current = chapters.filter(b => +b.dataset.time <= time).pop();
-    for (const b of chapters) b.setAttribute('aria-pressed', String(b === current));
+for (const figure of document.querySelectorAll('.recording')) {
+  const section = figure.closest('section');
+  const screen = figure.querySelector('.screen');
+  const cover = screen.querySelector('.video-cover');
+  const link = figure.querySelector('.youtube-link');
+  screen.dataset.youtube = new URL(link.href).pathname.slice(1);
+  const chapters = [...section.querySelectorAll('.chapters button')];
+  function watch(button) {
+    const time = Math.floor(button.dataset.time);
+    for (const chapter of chapters) chapter.setAttribute('aria-pressed', String(button === chapter));
+    link.search = '?t=' + time;
+    playChapter(screen, time).scrollIntoView({block:'center'});
   }
-  function stop() {
-    video.pause();
-    if (frame) {
-      frame.remove();
-      frame = null;
-      cover.hidden = false;
-    }
-  }
-  function select() {
-    if (stopRecording !== stop) stopRecording?.();
-    stopRecording = stop;
-  }
-  function switchSource() {
-    video.hidden = useYouTube;
-    bar.hidden = useYouTube;
-    if (cover) cover.hidden = !useYouTube;
-    if (!source) return;
-    source.hidden = !id;
-    source.textContent = useYouTube ? 'Use the local player' : 'Use YouTube';
-  }
-  function watch(time) {
-    select();
-    start = time;
-    highlight(start);
-    if (!useYouTube) {
-      video.currentTime = start;
-      video.play().catch(() => { /* Native controls remain available. */ });
-      return video;
-    }
-    // The embed stays isolated in its own frame. No third-party script runs on this page.
-    if (!frame) {
-      frame = document.createElement('iframe');
-      frame.title = video.getAttribute('aria-label');
-      frame.referrerPolicy = 'strict-origin-when-cross-origin';
-      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      frame.allowFullscreen = true;
-      cover.hidden = true;
-      cover.after(frame);
-    }
-    const url = new URL('https://www.youtube-nocookie.com/embed/' + id);
-    url.search = new URLSearchParams({ autoplay: 1, playsinline: 1, start: Math.floor(start), rel: 0 });
-    frame.src = url;
-    return frame;
-  }
-  switchSource();
-  video.addEventListener('play', select);
-  video.addEventListener('timeupdate', () => {
-    if (!useYouTube) highlight(video.currentTime);
-  });
-  cover?.addEventListener('click', () => watch(start).focus({ preventScroll: true }));
-  source?.addEventListener('click', () => {
-    if (!useYouTube) start = video.currentTime;
-    stop();
-    useYouTube = !useYouTube;
-    switchSource();
-    watch(start).focus({ preventScroll: true });
-  });
-  function selectFormat() {
-    const portrait = video.querySelector('source[media]') && matchMedia('(max-width: 640px)').matches;
-    const file = 'assets/' + figure.dataset.demo + (portrait ? '-mobile' : '');
-    video.poster = file + '.jpg';
-    video.width = portrait ? 1080 : 1920;
-    video.height = portrait ? 1350 : 1080;
-    section.querySelector('a[download]').href = file + '.mp4';
-  }
-  selectFormat();
-  chapters.forEach(button => button.addEventListener('click', () => watch(+button.dataset.time)));
-  document.querySelectorAll(`[data-watch][href="#${section.id}"]`).forEach(link => link.addEventListener('click', e => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    const player = watch(0);
-    player.scrollIntoView({ block: 'center' });
-    player.focus({ preventScroll: true });
-  }));
-  const speed = bar.querySelector('.speed');
-  const cc = bar.querySelector('.subtitles');
-  const captions = video.querySelector('track').track;
-  const speeds = [1, 0.85, 0.75, 1.25, 1.5, 2];
-  function move(amount) {
-    video.currentTime = Math.max(0, Math.min(video.duration || Infinity, video.currentTime + amount));
-  }
-  bar.querySelectorAll('[data-move]').forEach(button => {
-    button.addEventListener('click', () => {
-      if (button.dataset.move === 'chapter') {
-        section.querySelector('.chapters [aria-pressed=true]').click();
-      } else move(Number(button.dataset.move));
+  cover.hidden = false;
+  cover.addEventListener('click', () => watch(chapters[0]));
+  chapters.forEach(button => button.addEventListener('click', () => watch(button)));
+  for (const link of document.querySelectorAll('[data-watch]')) {
+    if (link.hash !== '#' + section.id) continue;
+    link.addEventListener('click', e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      watch(chapters[0]);
     });
-  });
-  speed.addEventListener('click', () => {
-    video.playbackRate = speeds[(speeds.indexOf(video.playbackRate) + 1) % speeds.length];
-  });
-  video.addEventListener('ratechange', () => {
-    speed.textContent = video.playbackRate + '×';
-    speed.setAttribute('aria-label', video.playbackRate + '× playback speed');
-  });
-  cc.addEventListener('click', () => {
-    const show = captions.mode !== 'showing';
-    for (const track of video.textTracks) track.mode = 'disabled';
-    captions.mode = show ? 'showing' : 'disabled';
-  });
-  video.textTracks.addEventListener('change', () => {
-    cc.setAttribute('aria-pressed', String([...video.textTracks].some(track => track.mode === 'showing')));
-  });
+  }
 }
 
 const gateway = document.querySelector('.gateway');

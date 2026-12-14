@@ -2,9 +2,11 @@
 
 # Expose Kaos tools to an MCP client
 
+An editor can inspect Kaos sessions through MCP without opening the desktop app. Start with a read-only query to confirm which project and database it sees.
+
 [![Expose Kaos tools to an MCP client](../../website/assets/tutorials/mcp.webp)](https://www.kaosharness.com/learn/mcp)
 
-**[Watch the narrated tutorial (0:35)](https://www.kaosharness.com/learn/mcp)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/mcp-integration.md)
+**[Watch the narrated tutorial (0:35)](https://youtu.be/bRwTiRc-vfs?t=0)** · [Read online](https://www.kaosharness.com/guides/mcp) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/mcp-integration.md)
 
 ## Before you start
 
@@ -53,3 +55,5 @@ agent_spawn_only {"name": "gate"}
 ## Check your result
 
 The new agent has initialized status and needs no model call. For missing tools check the executable path, database and installed extras.
+
+Check the working directory and the database path if the client connects but the expected runs are missing.

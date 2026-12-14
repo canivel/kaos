@@ -6,25 +6,17 @@ const read = file => fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 test('initial page contains no eager media or third-party players',()=>{
   const home=read('index.html');
   assert.doesNotMatch(home,/<iframe|<video[^>]*autoplay|<link[^>]+as="video"|<script[^>]+https:/i);
-  const videos = home.match(/<video\b[^>]*>/g);
-  assert.equal(videos.length,4);
-  for(const video of videos)assert.match(video,/preload="none"/);
+  assert.doesNotMatch(home,/<video|\.mp4|Use the local player/);
+  assert.equal(home.match(/class="video-cover"/g).length,4);
   assert.doesNotMatch(read('weave.js'),/\.play\(/);
-});
-test('Arena and Team keep two downloadable formats, captions and chapter navigation',()=>{
-  const home=read('index.html');
-  for(const name of ['arena','team']){
-    assert.ok(home.includes('data-demo="'+name+'"'));
-    for(const ext of ['.mp4','-mobile.mp4','.vtt','.jpg']){
-      assert.ok(home.includes('assets/'+name+ext));
-    }
-  }
+  assert.match(read('vercel.json'),/media-src 'none'/);
+  assert(!fs.readdirSync(path.join(__dirname,'..'),{recursive:true}).some(name=>/\.(mp4|webm|mov)$/i.test(name)));
   assert.equal(home.match(/<button data-time=/g).length,20);
 });
 test('all published demos use the same IDs for outbound links and on-demand embeds',()=>{
   const player=read('site.js'), home=read('index.html');
-  for(const [demo,id] of [['arena','KfhjTX3Y_Ws'],['team','sM1pOnIu4K8'],['agents','jOm61-NxBro']]){
-    assert.ok(player.includes(demo+": '"+id+"'"));
+  for(const [demo,id] of [['factory','0xy1PuGa4o8'],['arena','KfhjTX3Y_Ws'],['team','sM1pOnIu4K8'],['agents','jOm61-NxBro']]){
+    assert.ok(home.split('data-demo="'+demo+'"')[1].split("</figure>")[0].includes("https://youtu.be/"+id));
     assert.ok(home.includes('href="https://youtu.be/'+id+'"'));
   }
   assert.ok(player.includes('https://www.youtube-nocookie.com/embed/'));
@@ -33,8 +25,8 @@ test('all published demos use the same IDs for outbound links and on-demand embe
 
 test('the parallel agents demo and benchmark copies match their sources',()=>{
   for(const ext of ['.mp4','.vtt','.jpg']) {
-    assert.ok(read('index.html').includes('assets/agents'+ext));
-    assert.ok(fs.statSync(path.join(__dirname,'../assets/agents'+ext)).size>0);
+    if(ext==='.jpg') assert.ok(read('index.html').includes('assets/agents'+ext));
+    assert.ok(fs.statSync(path.join(__dirname,(ext==='.mp4'?'../../media/':'../assets/')+'agents'+ext)).size>0);
   }
   for(const name of ['fixtures','results','fresh','followup','gpt','extended']){
     assert.deepEqual(JSON.parse(read('assets/retention-'+name+'.json')),
@@ -127,8 +119,8 @@ test('every retention percentage links to the corresponding same-model submissio
 test('the software factory demo has captions and a chapter for the later refactor',()=>{
   const section=read('index.html').split('id="factory"')[1].split('</section>')[0];
   for(const ext of ['.mp4','.jpg','.vtt']){
-    assert.ok(section.includes('assets/factory'+ext));
-    assert.ok(fs.statSync(path.join(__dirname,'../assets/factory'+ext)).size>0);
+    if(ext==='.jpg') assert.ok(section.includes('assets/factory'+ext));
+    assert.ok(fs.statSync(path.join(__dirname,(ext==='.mp4'?'../../media/':'../assets/')+'factory'+ext)).size>0);
   }
   assert.match(section,/data-time="78"/);
   assert.match(read('assets/factory.vtt'),/refactor/);

@@ -10,7 +10,7 @@
   <a href="https://www.kaosharness.com/#factory">Watch Software factory</a> ·
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
-  <a href="docs/tutorials/README.md"><strong>50 video tutorials</strong></a> · <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
+  <a href="docs/tutorials/README.md"><strong>50 written and video tutorials</strong></a> · <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
   <a href="#bug-fixes-and-regression-tests">Benchmarks</a> · <a href="https://github.com/canivel/kaos/issues/new/choose">Report a bug or suggest a feature</a>
 </p>
 
@@ -80,10 +80,10 @@ We reran both releases on 16 small Python projects with the same local Qwen3.8 2
 
 | Factory | Projects passed | Returning bugs identified | Total tokens | Median time per project |
 | --- | ---: | ---: | ---: | ---: |
-| Kaos 3.6.0 | 87.5% | 87.5% | 115,515 | 30.44 s |
-| Kaos 3.7.0 | 93.75% | 93.75% | 99,598 | 43.47 s |
+| Kaos 3.7.1 | 81.25% | 81.25% | 124,684 | 124.37 s |
+| Kaos 3.8.0 | 93.75% | 93.75% | 39,932 | 87.06 s |
 
-Kaos 3.7 passed 15 projects and identified 30 of 32 returning bugs. The missed project applied the cap to an exponent instead of the delay. This is one run per version on known tasks, with a single model and concurrent local workloads. It cannot establish a speed or routing advantage. [Inspect the runs and follow-up tests](benchmarks/factory/README.md#factory-regression-run).
+Kaos 3.8 passed 15 projects and identified 30 of 32 returning bugs. Both versions applied a cap to an exponent instead of the final delay. These are familiar tasks with one run per version. Other jobs shared the local model, so timings do not isolate the effect of the changes. [Inspect the runs and missed case](benchmarks/factory/README.md#kaos-38-regression-run).
 
 ### Earlier factory vs. single-agent benchmark
 

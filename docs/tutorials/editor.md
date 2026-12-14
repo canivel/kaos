@@ -2,9 +2,11 @@
 
 # Connect an editor and review hooks
 
+An editor hook can carry context between your coding session and Kaos. Inspect what the hook runs before you rely on it in a real project.
+
 [![Connect an editor and review hooks](../../website/assets/tutorials/editor.webp)](https://www.kaosharness.com/learn/editor)
 
-**[Watch the narrated tutorial (0:35)](https://www.kaosharness.com/learn/editor)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
+**[Watch the narrated tutorial (0:35)](https://youtu.be/bRwTiRc-vfs?t=39)** · [Read online](https://www.kaosharness.com/guides/editor) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
 
 ## Before you start
 
@@ -49,3 +51,5 @@ Merge the entry into your own  /.kaos/hooks.json after reviewing the command and
 ## Check your result
 
 The editor returns a plan without editing files. In a separate built-in agent chat, lint feedback follows the matching edit. Remove the sample hook after practice.
+
+Check that a single edit produces the expected event. Duplicate hooks can record the same action twice.

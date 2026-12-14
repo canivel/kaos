@@ -2,9 +2,11 @@
 
 # Turn a goal into a build plan
 
+Two entrances share a guest list. To show remaining capacity, one worker needs to count guests and another needs to know the venue limit. The board depends on both results.
+
 [![Turn a goal into a build plan](../../website/assets/tutorials/planning.webp)](https://www.kaosharness.com/learn/planning)
 
-**[Watch the narrated tutorial (0:33)](https://www.kaosharness.com/learn/planning)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/MHv93mlw5cQ?t=37)** · [Read online](https://www.kaosharness.com/guides/planning) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival)
 
 ## Before you start
 
@@ -42,3 +44,5 @@ python3 board_test.py
 ## Check your result
 
 The two independent tasks can start together. The board depends on both, and no worker has run before approval.
+
+Check which files each worker owns. If two assignments change the same component, combine them or define a dependency before starting.

@@ -38,10 +38,13 @@
 <h1>Search for a better harness</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/search-harness.webp" aria-label="Search for a better harness" src="../assets/tutorials/search-harness.mp4">
-    <track kind="captions" src="../assets/tutorials/search-harness.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:34 · English captions</span><a href="../assets/tutorials/search-harness.webp">Full-size image ↗</a><a href="../assets/tutorials/search-harness.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="2xiTj8Rql1Q" data-start="242" data-end="278">
+    <button type="button" class="video-cover" aria-label="Play Search for a better harness on YouTube" hidden>
+      <img src="../assets/tutorials/search-harness.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:34</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/2xiTj8Rql1Q?t=242">YouTube · English captions ↗</a><a href="../assets/tutorials/search-harness.webp">Full-size image ↗</a><a href="../guides/search-harness.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/meta-harness.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,28 +53,28 @@
   <ol class="instructions">
     <li>
       <h3>1. Bound the search</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Bound the search">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="244" aria-label="Play step 1, Bound the search">▶ 0:00</button>
       <p>Choose a benchmark and start with one iteration and two candidates. Save the search agent ID from the background job.</p>
       <p>Run the following command only when you are ready to spend provider credits.</p>
       <pre><code>kaos mh search -b text_classify -n 1 -k 2 --background</code></pre>
     </li>
     <li>
       <h3>2. Watch progress</h3>
-      <button type="button" class="jump" hidden data-time="8.7" aria-label="Play step 2, Watch progress">▶ 0:08</button>
+      <button type="button" class="jump" hidden data-time="252" aria-label="Play step 2, Watch progress">▶ 0:08</button>
       <p>Replace the placeholder with the search identifier and inspect progress. Resume interrupted work with the same benchmark.</p>
       <p>Use kaos mh resume SEARCH_ID -b text_classify only if the earlier run stopped.</p>
       <pre><code>kaos mh status SEARCH_ID</code></pre>
     </li>
     <li>
       <h3>3. Inspect the candidates</h3>
-      <button type="button" class="jump" hidden data-time="17.4" aria-label="Play step 3, Inspect the candidates">▶ 0:17</button>
+      <button type="button" class="jump" hidden data-time="261" aria-label="Play step 3, Inspect the candidates">▶ 0:17</button>
       <p>Read the tradeoffs on the frontier. Choose a candidate identifier and inspect its source and trace before using it.</p>
       <pre><code>kaos mh frontier SEARCH_ID
 kaos mh inspect SEARCH_ID HARNESS_ID</code></pre>
     </li>
     <li>
       <h3>4. Validate the archive</h3>
-      <button type="button" class="jump" hidden data-time="25.8" aria-label="Play step 4, Validate the archive">▶ 0:25</button>
+      <button type="button" class="jump" hidden data-time="269" aria-label="Play step 4, Validate the archive">▶ 0:25</button>
       <p>Run lint and inspect the bootstrap statistics. Check uncertainty before drawing a conclusion from a short run.</p>
       <p>The displayed tests exercise the local search implementation. They do not establish that any particular candidate is better.</p>
       <pre><code>kaos mh lint SEARCH_ID

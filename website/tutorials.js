@@ -26,22 +26,21 @@ if (finder) {
   filterLessons();
 }
 
-const player = document.querySelector('.viewer video');
+const player = document.querySelector('.viewer .screen');
 if (player) {
   const jumps = [...document.querySelectorAll('.jump')];
+  const cover = player.querySelector('.video-cover');
+  cover.hidden = false;
+  function start(step) {
+    const time = step ? step.dataset.time : player.dataset.start;
+    const frame = playChapter(player, time);
+    for (const jump of jumps) jump.setAttribute('aria-current', String(jump === step));
+    const bounds = frame.getBoundingClientRect();
+    if (bounds.top < 0 || bounds.bottom > window.innerHeight) frame.scrollIntoView({block:'center'});
+  }
+  cover.addEventListener('click', () => start());
   for (const jump of jumps) {
     jump.hidden = false;
-    jump.addEventListener('click', () => {
-      player.currentTime = Number(jump.dataset.time);
-      player.play().catch(() => player.focus());
-      const bounds = player.getBoundingClientRect();
-      if (bounds.top < 0 || bounds.bottom > window.innerHeight) {
-        player.scrollIntoView({block: 'center'});
-      }
-    });
+    jump.addEventListener('click', () => start(jump));
   }
-  player.addEventListener('timeupdate', () => {
-    const current = jumps.filter(j => Number(j.dataset.time) <= player.currentTime).pop();
-    for (const jump of jumps) jump.setAttribute('aria-current', String(jump === current));
-  });
 }

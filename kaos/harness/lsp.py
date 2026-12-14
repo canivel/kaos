@@ -429,6 +429,7 @@ class Diagnostics:
         self._servers = servers                    # tests name their own
         self._specs: dict[str, ServerSpec | None] = {}
         self._clients: dict[str, _Client] = {}
+        self._retiring: list[threading.Thread] = []
         self._failures: dict[str, int] = {}
         self._off: dict[str, str] = {}             # language -> why it was switched off
         self._announced: set[str] = set()
@@ -449,7 +450,15 @@ class Diagnostics:
             self._off[language] = why
         if client is not None and (client.dead or n >= MAX_FAILURES):
             self._clients.pop(language, None)
-            client.close()
+            # A failed server may ignore shutdown. Release the edit immediately
+            # and join the cleanup before closing its workspace.
+            worker = threading.Thread(target=client.close, name="kaos-lsp-stop", daemon=True)
+            try:
+                worker.start()
+            except RuntimeError:
+                client.close()
+            else:
+                self._retiring = [t for t in self._retiring if t.is_alive()] + [worker]
         return why
 
     def check(self, path: str) -> tuple[list | None, str, str]:
@@ -545,6 +554,9 @@ class Diagnostics:
         with self._lock:
             self._closed = True
             clients, self._clients = list(self._clients.values()), {}
+            retiring, self._retiring = self._retiring, []
+        for worker in retiring:
+            worker.join()
         for client in clients:
             try:
                 client.close()

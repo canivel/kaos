@@ -2,9 +2,11 @@
 
 # Choose workers from past results
 
+The model you usually select may struggle on one kind of assignment. With a stable acceptance test, you can compare its results with a second model on similar work.
+
 [![Choose workers from past results](../../website/assets/tutorials/routing.webp)](https://www.kaosharness.com/learn/routing)
 
-**[Watch the narrated tutorial (0:35)](https://www.kaosharness.com/learn/routing)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival)
+**[Watch the narrated tutorial (0:35)](https://youtu.be/MHv93mlw5cQ?t=109)** · [Read online](https://www.kaosharness.com/guides/routing) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival)
 
 ## Before you start
 
@@ -43,3 +45,5 @@ kaos factory route "Fix admissions.py" --cwd . --model local --fallback alternat
 ## Check your result
 
 With too little data the first model stays selected. Count only comparable attempts when investigating a surprising decision.
+
+Keep the acceptance command consistent. If there are too few comparable runs, Kaos keeps your initial selection.

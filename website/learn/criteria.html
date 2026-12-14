@@ -38,10 +38,13 @@
 <h1>Define success before a task</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/criteria.webp" aria-label="Define success before a task" src="../assets/tutorials/criteria.mp4">
-    <track kind="captions" src="../assets/tutorials/criteria.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:31 · English captions</span><a href="../assets/tutorials/criteria.webp">Full-size image ↗</a><a href="../assets/tutorials/criteria.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="2xiTj8Rql1Q" data-start="99" data-end="133">
+    <button type="button" class="video-cover" aria-label="Play Define success before a task on YouTube" hidden>
+      <img src="../assets/tutorials/criteria.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:31</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/2xiTj8Rql1Q?t=99">YouTube · English captions ↗</a><a href="../assets/tutorials/criteria.webp">Full-size image ↗</a><a href="../guides/criteria.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/concepts.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,26 +53,26 @@
   <ol class="instructions">
     <li>
       <h3>1. Write one testable criterion</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Write one testable criterion">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="101" aria-label="Play step 1, Write one testable criterion">▶ 0:00</button>
       <p>Create a goal owned by the full agent ID. State what must be true about the saved ticket rule.</p>
       <p>Repeat the criterion option to track additional independent requirements.</p>
       <pre><code>kaos ideal-state create &quot;Admission&quot; --agent AGENT_ID -c &quot;Rule states each ticket counts once&quot;</code></pre>
     </li>
     <li>
       <h3>2. Read the pending item</h3>
-      <button type="button" class="jump" hidden data-time="7.1" aria-label="Play step 2, Read the pending item">▶ 0:07</button>
+      <button type="button" class="jump" hidden data-time="108" aria-label="Play step 2, Read the pending item">▶ 0:07</button>
       <p>Inspect the artifact and locate the individual criterion identifier. The two identifiers can differ.</p>
       <pre><code>kaos ideal-state show 1</code></pre>
     </li>
     <li>
       <h3>3. Check the evidence</h3>
-      <button type="button" class="jump" hidden data-time="15.2" aria-label="Play step 3, Check the evidence">▶ 0:15</button>
+      <button type="button" class="jump" hidden data-time="116" aria-label="Play step 3, Check the evidence">▶ 0:15</button>
       <p>Read the actual rule. Compare its wording to the criterion and preserve the result for review.</p>
       <pre><code>kaos read gate /rule.txt</code></pre>
     </li>
     <li>
       <h3>4. Record the decision</h3>
-      <button type="button" class="jump" hidden data-time="22.5" aria-label="Play step 4, Record the decision">▶ 0:22</button>
+      <button type="button" class="jump" hidden data-time="123" aria-label="Play step 4, Record the decision">▶ 0:22</button>
       <p>Mark the criterion passed only if the evidence supports it. Include a short reason and inspect the artifact again.</p>
       <pre><code>kaos ideal-state mark 1 --passed --reason &quot;Verified in rule.txt&quot;
 kaos ideal-state show 1</code></pre>

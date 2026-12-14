@@ -1,0 +1,302 @@
+{
+  "install": {
+    "youtube": "-pLA_oJlpKA",
+    "start": 0,
+    "video": 3,
+    "end": 36
+  },
+  "views": {
+    "youtube": "-pLA_oJlpKA",
+    "start": 36,
+    "video": 38,
+    "end": 70
+  },
+  "dictate": {
+    "youtube": "-pLA_oJlpKA",
+    "start": 70,
+    "video": 72,
+    "end": 103
+  },
+  "edits": {
+    "youtube": "-pLA_oJlpKA",
+    "start": 103,
+    "video": 105,
+    "end": 139
+  },
+  "commands": {
+    "youtube": "-pLA_oJlpKA",
+    "start": 139,
+    "video": 141,
+    "end": 175
+  },
+  "models": {
+    "youtube": "-pLA_oJlpKA",
+    "start": 175,
+    "video": 177,
+    "end": 210
+  },
+  "updates": {
+    "youtube": "-pLA_oJlpKA",
+    "start": 210,
+    "video": 212,
+    "end": 243
+  },
+  "report": {
+    "youtube": "-pLA_oJlpKA",
+    "start": 243,
+    "video": 245,
+    "end": 280
+  },
+  "connectors": {
+    "youtube": "-pLA_oJlpKA",
+    "start": 280,
+    "video": 282,
+    "end": 314
+  },
+  "parallel": {
+    "youtube": "MHv93mlw5cQ",
+    "start": 0,
+    "video": 3,
+    "end": 37
+  },
+  "planning": {
+    "youtube": "MHv93mlw5cQ",
+    "start": 37,
+    "video": 39,
+    "end": 73
+  },
+  "acceptance": {
+    "youtube": "MHv93mlw5cQ",
+    "start": 73,
+    "video": 75,
+    "end": 109
+  },
+  "routing": {
+    "youtube": "MHv93mlw5cQ",
+    "start": 109,
+    "video": 111,
+    "end": 147
+  },
+  "resume": {
+    "youtube": "MHv93mlw5cQ",
+    "start": 147,
+    "video": 149,
+    "end": 183
+  },
+  "factory-checks": {
+    "youtube": "MHv93mlw5cQ",
+    "start": 183,
+    "video": 185,
+    "end": 223
+  },
+  "browser-checks": {
+    "youtube": "MHv93mlw5cQ",
+    "start": 223,
+    "video": 225,
+    "end": 264
+  },
+  "browser-replay": {
+    "youtube": "MHv93mlw5cQ",
+    "start": 264,
+    "video": 266,
+    "end": 304
+  },
+  "issue-drafts": {
+    "youtube": "MHv93mlw5cQ",
+    "start": 304,
+    "video": 306,
+    "end": 346
+  },
+  "behavior": {
+    "youtube": "AMWPqHhV3Hw",
+    "start": 0,
+    "video": 3,
+    "end": 42
+  },
+  "cross-model": {
+    "youtube": "AMWPqHhV3Hw",
+    "start": 42,
+    "video": 44,
+    "end": 76
+  },
+  "fields": {
+    "youtube": "AMWPqHhV3Hw",
+    "start": 76,
+    "video": 78,
+    "end": 111
+  },
+  "text": {
+    "youtube": "AMWPqHhV3Hw",
+    "start": 111,
+    "video": 113,
+    "end": 148
+  },
+  "retire": {
+    "youtube": "AMWPqHhV3Hw",
+    "start": 148,
+    "video": 150,
+    "end": 188
+  },
+  "teams": {
+    "youtube": "AMWPqHhV3Hw",
+    "start": 188,
+    "video": 190,
+    "end": 227
+  },
+  "syntax": {
+    "youtube": "AMWPqHhV3Hw",
+    "start": 227,
+    "video": 229,
+    "end": 262
+  },
+  "gateway": {
+    "youtube": "AMWPqHhV3Hw",
+    "start": 262,
+    "video": 264,
+    "end": 298
+  },
+  "coverage": {
+    "youtube": "AMWPqHhV3Hw",
+    "start": 298,
+    "video": 300,
+    "end": 336
+  },
+  "rule-review": {
+    "youtube": "AMWPqHhV3Hw",
+    "start": 336,
+    "video": 338,
+    "end": 373
+  },
+  "runtime": {
+    "youtube": "3_MW8PBnXk0",
+    "start": 0,
+    "video": 3,
+    "end": 36
+  },
+  "files": {
+    "youtube": "3_MW8PBnXk0",
+    "start": 36,
+    "video": 38,
+    "end": 64
+  },
+  "search": {
+    "youtube": "3_MW8PBnXk0",
+    "start": 64,
+    "video": 66,
+    "end": 94
+  },
+  "checkpoints": {
+    "youtube": "3_MW8PBnXk0",
+    "start": 94,
+    "video": 96,
+    "end": 126
+  },
+  "backup": {
+    "youtube": "3_MW8PBnXk0",
+    "start": 126,
+    "video": 128,
+    "end": 161
+  },
+  "budget": {
+    "youtube": "3_MW8PBnXk0",
+    "start": 161,
+    "video": 163,
+    "end": 194
+  },
+  "dashboard": {
+    "youtube": "3_MW8PBnXk0",
+    "start": 194,
+    "video": 196,
+    "end": 230
+  },
+  "local": {
+    "youtube": "3_MW8PBnXk0",
+    "start": 230,
+    "video": 232,
+    "end": 264
+  },
+  "consensus": {
+    "youtube": "3_MW8PBnXk0",
+    "start": 264,
+    "video": 266,
+    "end": 301
+  },
+  "delegation": {
+    "youtube": "3_MW8PBnXk0",
+    "start": 301,
+    "video": 303,
+    "end": 337
+  },
+  "memory": {
+    "youtube": "2xiTj8Rql1Q",
+    "start": 0,
+    "video": 3,
+    "end": 33
+  },
+  "skills": {
+    "youtube": "2xiTj8Rql1Q",
+    "start": 33,
+    "video": 35,
+    "end": 65
+  },
+  "review": {
+    "youtube": "2xiTj8Rql1Q",
+    "start": 65,
+    "video": 67,
+    "end": 99
+  },
+  "criteria": {
+    "youtube": "2xiTj8Rql1Q",
+    "start": 99,
+    "video": 101,
+    "end": 133
+  },
+  "experiments": {
+    "youtube": "2xiTj8Rql1Q",
+    "start": 133,
+    "video": 135,
+    "end": 167
+  },
+  "bench": {
+    "youtube": "2xiTj8Rql1Q",
+    "start": 167,
+    "video": 169,
+    "end": 203
+  },
+  "probes": {
+    "youtube": "2xiTj8Rql1Q",
+    "start": 203,
+    "video": 205,
+    "end": 242
+  },
+  "search-harness": {
+    "youtube": "2xiTj8Rql1Q",
+    "start": 242,
+    "video": 244,
+    "end": 278
+  },
+  "mcp": {
+    "youtube": "bRwTiRc-vfs",
+    "start": 0,
+    "video": 3,
+    "end": 39
+  },
+  "editor": {
+    "youtube": "bRwTiRc-vfs",
+    "start": 39,
+    "video": 41,
+    "end": 76
+  },
+  "journal": {
+    "youtube": "bRwTiRc-vfs",
+    "start": 76,
+    "video": 78,
+    "end": 114
+  },
+  "python": {
+    "youtube": "bRwTiRc-vfs",
+    "start": 114,
+    "video": 116,
+    "end": 150
+  }
+}

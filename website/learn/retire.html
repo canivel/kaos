@@ -38,10 +38,13 @@
 <h1>Evaluate, retire and restore checks</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/retire.webp" aria-label="Evaluate, retire and restore checks" src="../assets/tutorials/retire.mp4">
-    <track kind="captions" src="../assets/tutorials/retire.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:37 · English captions</span><a href="../assets/tutorials/retire.webp">Full-size image ↗</a><a href="../assets/tutorials/retire.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="AMWPqHhV3Hw" data-start="148" data-end="188">
+    <button type="button" class="video-cover" aria-label="Play Evaluate, retire and restore checks on YouTube" hidden>
+      <img src="../assets/tutorials/retire.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:37</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/AMWPqHhV3Hw?t=148">YouTube · English captions ↗</a><a href="../assets/tutorials/retire.webp">Full-size image ↗</a><a href="../guides/retire.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,24 +53,24 @@
   <ol class="instructions">
     <li>
       <h3>1. Open Learning</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Open Learning">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="150" aria-label="Play step 1, Open Learning">▶ 0:00</button>
       <p>Find the check and read its original evidence. Select Ask me first if you want to decide when to retire a rule.</p>
     </li>
     <li>
       <h3>2. Read the comparison</h3>
-      <button type="button" class="jump" hidden data-time="8.3" aria-label="Play step 2, Read the comparison">▶ 0:08</button>
+      <button type="button" class="jump" hidden data-time="158" aria-label="Play step 2, Read the comparison">▶ 0:08</button>
       <p>Kaos can run the same independent tests before and after a repair. Passing before and failing after counts as a regression.</p>
       <p>A failure followed by a pass counts as an improvement. Two passes are neutral. Two failures are skipped. Kaos records at most one result per conversation for a check.</p>
     </li>
     <li>
       <h3>3. Decide whether to retire</h3>
-      <button type="button" class="jump" hidden data-time="17.7" aria-label="Play step 3, Decide whether to retire">▶ 0:17</button>
+      <button type="button" class="jump" hidden data-time="167" aria-label="Play step 3, Decide whether to retire">▶ 0:17</button>
       <p>Three consecutive measured regressions in separate conversations trigger retirement in Automatic mode. In review mode choose Keep or Retire.</p>
       <p>Inspect or undo any bad edit yourself. Retirement stops local selection. A project test runner can still discover a test file on disk.</p>
     </li>
     <li>
       <h3>4. Review the history</h3>
-      <button type="button" class="jump" hidden data-time="28.2" aria-label="Play step 4, Review the history">▶ 0:28</button>
+      <button type="button" class="jump" hidden data-time="178" aria-label="Play step 4, Review the history">▶ 0:28</button>
       <p>Use Restore when the rule is valid again. The new evaluation period starts fresh and previous results remain in history.</p>
       <p>Replace CHECK_ID with the identifier shown by the first command. If results are missing, check the replay budget, sandbox and runner.</p>
       <pre><code>kaos lessons

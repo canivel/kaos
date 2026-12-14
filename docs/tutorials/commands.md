@@ -2,9 +2,11 @@
 
 # Plan, review and publish from chat
 
+A plan, a code review and a publication request carry different permissions. Use chat commands to make each decision explicit.
+
 [![Plan, review and publish from chat](../../website/assets/tutorials/commands.webp)](https://www.kaosharness.com/learn/commands)
 
-**[Watch the narrated tutorial (0:33)](https://www.kaosharness.com/learn/commands)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/-pLA_oJlpKA?t=139)** · [Read online](https://www.kaosharness.com/guides/commands) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
 
 ## Before you start
 
@@ -54,3 +56,5 @@ Check the branch and destination first. The pull request command can create a br
 ## Check your result
 
 The local commit contains only intended files. For a published change, open the returned pull request and verify its base branch and checks.
+
+Before publishing anything, check the repository, branch and complete diff. A successful test does not tell you which remote will receive a change.

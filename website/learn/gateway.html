@@ -38,10 +38,13 @@
 <h1>Test what a fallback actually sends</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/gateway.webp" aria-label="Test what a fallback actually sends" src="../assets/tutorials/gateway.mp4">
-    <track kind="captions" src="../assets/tutorials/gateway.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:33 · English captions</span><a href="../assets/tutorials/gateway.webp">Full-size image ↗</a><a href="../assets/tutorials/gateway.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="AMWPqHhV3Hw" data-start="262" data-end="298">
+    <button type="button" class="video-cover" aria-label="Play Test what a fallback actually sends on YouTube" hidden>
+      <img src="../assets/tutorials/gateway.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:33</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/AMWPqHhV3Hw?t=262">YouTube · English captions ↗</a><a href="../assets/tutorials/gateway.webp">Full-size image ↗</a><a href="../guides/gateway.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Reference guide ↗</a><a href="https://github.com/canivel/kaos/tree/main/examples/gateway">Example files ↗</a></div>
 </div>
 <article>
@@ -50,23 +53,23 @@
   <ol class="instructions">
     <li>
       <h3>1. Specify both cases</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Specify both cases">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="264" aria-label="Play step 1, Specify both cases">▶ 0:00</button>
       <p>Ask for cloud fallback only on public prompts. For a private timeout, require that the cloud provider receives no call.</p>
       <p>Ask the agent to test both the returned value and the recorded calls. Otherwise a fallback could look correct while still sending data.</p>
     </li>
     <li>
       <h3>2. Change retry behavior</h3>
-      <button type="button" class="jump" hidden data-time="8.9" aria-label="Play step 2, Change retry behavior">▶ 0:08</button>
+      <button type="button" class="jump" hidden data-time="272" aria-label="Play step 2, Change retry behavior">▶ 0:08</button>
       <p>Ask for a second local attempt. Read the failed check if the new adapter also sends the private prompt to the cloud.</p>
     </li>
     <li>
       <h3>3. Inspect the repair</h3>
-      <button type="button" class="jump" hidden data-time="17.2" aria-label="Play step 3, Inspect the repair">▶ 0:17</button>
+      <button type="button" class="jump" hidden data-time="281" aria-label="Play step 3, Inspect the repair">▶ 0:17</button>
       <p>Confirm the repair preserves two local attempts and allows only the public request to reach the mock provider.</p>
     </li>
     <li>
       <h3>4. Replay the four versions</h3>
-      <button type="button" class="jump" hidden data-time="25.4" aria-label="Play step 4, Replay the four versions">▶ 0:25</button>
+      <button type="button" class="jump" hidden data-time="289" aria-label="Play step 4, Replay the four versions">▶ 0:25</button>
       <p>Run the saved examples locally. Compare the call counts before and after the repair for both kinds of prompts.</p>
       <p>Run from the repository root. The replay uses saved code, so it needs no cloud credentials.</p>
       <pre><code>node examples/gateway/replay.js</code></pre>

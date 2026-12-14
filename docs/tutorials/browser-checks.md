@@ -2,9 +2,11 @@
 
 # Catch a duplicate photo upload
 
+One click sends two upload requests. The server saved the first photo, but its reply never reached the browser. A retry should recover the result without creating another copy.
+
 [![Catch a duplicate photo upload](../../website/assets/tutorials/browser-checks.webp)](https://www.kaosharness.com/learn/browser-checks)
 
-**[Watch the narrated tutorial (0:39)](https://www.kaosharness.com/learn/browser-checks)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/factory-38.md)
+**[Watch the narrated tutorial (0:39)](https://youtu.be/MHv93mlw5cQ?t=223)** · [Read online](https://www.kaosharness.com/guides/browser-checks) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/factory-38.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/photo-retry)
 
 ## Before you start
 
@@ -41,3 +43,5 @@ Review first keeps it pending. With learning off, the scenario runs once for thi
 ## Check your result
 
 The build shows Applied and the browser check appears in the next plan.
+
+Generate the upload key once per photo. Reusing a single key across different photos would introduce a separate bug.

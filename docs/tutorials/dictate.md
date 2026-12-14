@@ -2,9 +2,11 @@
 
 # Dictate and review a request
 
+Dictation works well for a long explanation of a bug. File paths, version numbers and words like “never” deserve a second look before you send it.
+
 [![Dictate and review a request](../../website/assets/tutorials/dictate.webp)](https://www.kaosharness.com/learn/dictate)
 
-**[Watch the narrated tutorial (0:30)](https://www.kaosharness.com/learn/dictate)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md)
+**[Watch the narrated tutorial (0:30)](https://youtu.be/-pLA_oJlpKA?t=70)** · [Read online](https://www.kaosharness.com/guides/dictate) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md)
 
 ## Before you start
 
@@ -33,3 +35,5 @@ If the microphone is unavailable, check the operating system and browser permiss
 ## Check your result
 
 You can edit the transcript like any other draft. Nothing is sent to the coding agent until you choose Send.
+
+Read back identifiers in the draft. A single incorrect character in a filename can send a worker to a different component.

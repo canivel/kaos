@@ -38,10 +38,13 @@
 <h1>Keep a working test across builds</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/factory-checks.webp" aria-label="Keep a working test across builds" src="../assets/tutorials/factory-checks.mp4">
-    <track kind="captions" src="../assets/tutorials/factory-checks.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:37 · English captions</span><a href="../assets/tutorials/factory-checks.webp">Full-size image ↗</a><a href="../assets/tutorials/factory-checks.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="MHv93mlw5cQ" data-start="183" data-end="223">
+    <button type="button" class="video-cover" aria-label="Play Keep a working test across builds on YouTube" hidden>
+      <img src="../assets/tutorials/factory-checks.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:37</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/MHv93mlw5cQ?t=183">YouTube · English captions ↗</a><a href="../assets/tutorials/factory-checks.webp">Full-size image ↗</a><a href="../guides/factory-checks.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Reference guide ↗</a><a href="https://github.com/canivel/kaos/tree/main/examples/festival">Example files ↗</a></div>
 </div>
 <article>
@@ -50,24 +53,24 @@
   <ol class="instructions">
     <li>
       <h3>1. Examine the evidence</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Examine the evidence">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="185" aria-label="Play step 1, Examine the evidence">▶ 0:00</button>
       <p>Open the proposed ticket test. Check that the assertion fails on the original code and passes on the corrected version.</p>
       <p>The original failure must identify the expected assertion. Unrelated setup failures do not establish a regression.</p>
     </li>
     <li>
       <h3>2. Keep the check</h3>
-      <button type="button" class="jump" hidden data-time="8.8" aria-label="Play step 2, Keep the check">▶ 0:08</button>
+      <button type="button" class="jump" hidden data-time="193" aria-label="Play step 2, Keep the check">▶ 0:08</button>
       <p>Apply the reviewed patch. Automatic learning activates qualifying checks. In review mode, open Learning and enable the proposed test.</p>
       <p>Keep the project command and generated file unchanged. Commit the test with the implementation if other developers need it.</p>
     </li>
     <li>
       <h3>3. Request a refactor</h3>
-      <button type="button" class="jump" hidden data-time="18.7" aria-label="Play step 3, Request a refactor">▶ 0:18</button>
+      <button type="button" class="jump" hidden data-time="203" aria-label="Play step 3, Request a refactor">▶ 0:18</button>
       <p>Start a new build in the same project and ask for a simpler implementation of ticket counting. Leave the rule out of the instructions.</p>
     </li>
     <li>
       <h3>4. Inspect the repair</h3>
-      <button type="button" class="jump" hidden data-time="27.9" aria-label="Play step 4, Inspect the repair">▶ 0:27</button>
+      <button type="button" class="jump" hidden data-time="212" aria-label="Play step 4, Inspect the repair">▶ 0:27</button>
       <p>Look for the earlier test in the build evidence. If a draft counts every scan, inspect the failed assertion and the repaired patch.</p>
       <p>To extend coverage, ask for a separate test of a new case against the same implementation. Inspect the proposed link to the original proof. Each accepted check has its own history.</p>
     </li>

@@ -23,7 +23,7 @@ Written memory works separately. Kaos can choose relevant notes for a prompt. Th
 | A deprecated endpoint appears in a file | [Exact text](#exact-text) | Matching extensions in the original directory and its subdirectories |
 | A Python call is missing a keyword | [Syntax check](#python-syntax) | Changed Python files in that directory and its subdirectories |
 
-[Watch the earlier release notes example](https://www.kaosharness.com/assets/weekly.mp4) or [run its three behavior tests](../examples/changelog/README.md).
+[Watch the earlier release notes example](https://youtu.be/Ybt6CL5sMM4?t=0) or [run its three behavior tests](../examples/changelog/README.md).
 
 ### Windows regression checks
 

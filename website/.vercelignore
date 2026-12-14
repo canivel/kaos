@@ -5,3 +5,7 @@ evidence.html
 retention.html
 retention.js
 assets/retention-*.json
+
+**/*.mp4
+**/*.webm
+**/*.mov

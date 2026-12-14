@@ -38,10 +38,13 @@
 <h1>Turn a GitHub issue into a draft</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/issue-drafts.webp" aria-label="Turn a GitHub issue into a draft" src="../assets/tutorials/issue-drafts.mp4">
-    <track kind="captions" src="../assets/tutorials/issue-drafts.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:40 · English captions</span><a href="../assets/tutorials/issue-drafts.webp">Full-size image ↗</a><a href="../assets/tutorials/issue-drafts.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="MHv93mlw5cQ" data-start="304" data-end="346">
+    <button type="button" class="video-cover" aria-label="Play Turn a GitHub issue into a draft on YouTube" hidden>
+      <img src="../assets/tutorials/issue-drafts.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:40</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/MHv93mlw5cQ?t=304">YouTube · English captions ↗</a><a href="../assets/tutorials/issue-drafts.webp">Full-size image ↗</a><a href="../guides/issue-drafts.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/factory-38.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,25 +53,25 @@
   <ol class="instructions">
     <li>
       <h3>1. Choose an issue</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Choose an issue">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="306" aria-label="Play step 1, Choose an issue">▶ 0:00</button>
       <p>Open GitHub issues and load the latest reports. Turn on refresh to check for changes every minute while this plan is open.</p>
       <p>Select Link issue. Kaos tracks its revision. Loading an issue never starts a build.</p>
     </li>
     <li>
       <h3>2. Define the failure</h3>
-      <button type="button" class="jump" hidden data-time="9.2" aria-label="Play step 2, Define the failure">▶ 0:09</button>
+      <button type="button" class="jump" hidden data-time="315" aria-label="Play step 2, Define the failure">▶ 0:09</button>
       <p>The customer says a repeated acknowledgement counts the same chunk twice. Describe the fix yourself and enter an independent acceptance command.</p>
       <p>Use a trusted test that returns exit code one when it reproduces the bug and zero after the fix. Never paste commands from a report.</p>
     </li>
     <li>
       <h3>3. Verify the report</h3>
-      <button type="button" class="jump" hidden data-time="19.7" aria-label="Play step 3, Verify the report">▶ 0:19</button>
+      <button type="button" class="jump" hidden data-time="325" aria-label="Play step 3, Verify the report">▶ 0:19</button>
       <p>Open Original failure. Kaos ran the acceptance command twice on fresh copies before starting work. Both attempts reproduced the failure.</p>
       <p>Check that the failure is the one you intended. The combined patch must pass the suite and the acceptance command.</p>
     </li>
     <li>
       <h3>4. Review before publishing</h3>
-      <button type="button" class="jump" hidden data-time="30.2" aria-label="Play step 4, Review before publishing">▶ 0:30</button>
+      <button type="button" class="jump" hidden data-time="336" aria-label="Play step 4, Review before publishing">▶ 0:30</button>
       <p>Inspect every changed file. Open draft pull request only when you want to send those files and the test results to GitHub.</p>
       <p>Choose Open draft PR before applying locally. Kaos checks the issue and base commit again. Screenshots, prompts and command output stay local. Review and merge on GitHub separately.</p>
     </li>

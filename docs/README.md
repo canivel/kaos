@@ -6,7 +6,7 @@
 
 [![Kaos planning a software factory build](../website/assets/tutorials/planning.webp)](https://www.kaosharness.com/learn/planning)
 
-**[Browse 50 illustrated tutorials](tutorials/README.md)** · [Search by command or task](https://www.kaosharness.com/tutorials)
+**[Browse 50 illustrated tutorials](tutorials/README.md)** · [Read by topic](https://www.kaosharness.com/docs#articles) · [Search the video lessons](https://www.kaosharness.com/tutorials)
 
 Start with [your first project](tutorials/install.md), [a supervised edit](tutorials/edits.md) or [a check that follows you across models](tutorials/cross-model.md). Each guide includes a narrated video, English captions and a result you can verify.
 
@@ -25,7 +25,7 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 2. [Choose between two models](app.md#choose-a-model-from-past-results) using past acceptance results for the project.
 3. [Resume a build](app.md#pause-and-resume) from completed patches and verify the combined result again.
 
-The [3.7 regression run](../benchmarks/factory/README.md#factory-regression-run) passed 15 of 16 projects and identified 30 of 32 returning bugs. See the per-project results, the missed delay cap and the follow-up acceptance test.
+The [3.8 regression run](../benchmarks/factory/README.md#kaos-38-regression-run) passed 15 of 16 projects and identified 30 of 32 returning bugs. See the per-project results, the missed delay cap and the follow-up acceptance test.
 
 ## Bug fixes and regression tests
 

@@ -2,9 +2,11 @@
 
 # Protect individual configuration fields
 
+An application can keep every setting except the one that matters. A field check targets the exact file, key and value while allowing unrelated configuration changes.
+
 [![Protect individual configuration fields](../../website/assets/tutorials/fields.webp)](https://www.kaosharness.com/learn/fields)
 
-**[Watch the narrated tutorial (0:33)](https://www.kaosharness.com/learn/fields)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/AMWPqHhV3Hw?t=76)** · [Read online](https://www.kaosharness.com/guides/fields) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md)
 
 ## Before you start
 
@@ -37,3 +39,5 @@ Changing key order should leave both checks passing. A string containing false i
 ## Check your result
 
 Only drafts fails in the experiment. If neither check appears, verify that both values actually changed during the original correction.
+
+A Boolean and a number can look equivalent in some languages. Confirm the file stores the type the application expects.

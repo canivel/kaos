@@ -2,9 +2,11 @@
 
 # Grow a regression suite over three changes
 
+The first regression test protects one input. Later requirements can introduce a second and third boundary. Keep the original example while adding the missing cases.
+
 [![Grow a regression suite over three changes](../../website/assets/tutorials/coverage.webp)](https://www.kaosharness.com/learn/coverage)
 
-**[Watch the narrated tutorial (0:35)](https://www.kaosharness.com/learn/coverage)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/changelog)
+**[Watch the narrated tutorial (0:35)](https://youtu.be/AMWPqHhV3Hw?t=298)** · [Read online](https://www.kaosharness.com/guides/coverage) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/changelog)
 
 ## Before you start
 
@@ -33,3 +35,5 @@ node examples/changelog/replay.js
 ## Check your result
 
 All three tests pass on the corrected implementation. The customer sees Offline maps and Faster search once each.
+
+Rerun the earlier checks after each extension. A larger suite is useful only if it preserves the earlier behavior.

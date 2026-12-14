@@ -2,9 +2,11 @@
 
 # Run a local model and parallel jobs
 
+A local model can serve multiple jobs, but requests can spend time waiting for each other. Start with one job before you increase concurrency.
+
 [![Run a local model and parallel jobs](../../website/assets/tutorials/local.webp)](https://www.kaosharness.com/learn/local)
 
-**[Watch the narrated tutorial (0:32)](https://www.kaosharness.com/learn/local)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/tutorial-local-agents.md)
+**[Watch the narrated tutorial (0:32)](https://youtu.be/3_MW8PBnXk0?t=230)** · [Read online](https://www.kaosharness.com/guides/local) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/tutorial-local-agents.md)
 
 ## Before you start
 
@@ -56,3 +58,5 @@ kaos kill AGENT_ID
 ## Check your result
 
 Both named agents finish with two distinct ticket IDs. If the server rejects a request, verify the model identifier and endpoint before retrying.
+
+Record queue time and completion time separately when you can. A timeout under load can come from contention rather than the task.

@@ -38,10 +38,13 @@
 <h1>Validate candidates before sharing</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/bench.webp" aria-label="Validate candidates before sharing" src="../assets/tutorials/bench.mp4">
-    <track kind="captions" src="../assets/tutorials/bench.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:34 · English captions</span><a href="../assets/tutorials/bench.webp">Full-size image ↗</a><a href="../assets/tutorials/bench.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="2xiTj8Rql1Q" data-start="167" data-end="203">
+    <button type="button" class="video-cover" aria-label="Play Validate candidates before sharing on YouTube" hidden>
+      <img src="../assets/tutorials/bench.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:34</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/2xiTj8Rql1Q?t=167">YouTube · English captions ↗</a><a href="../assets/tutorials/bench.webp">Full-size image ↗</a><a href="../guides/bench.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/cli-reference.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,26 +53,26 @@
   <ol class="instructions">
     <li>
       <h3>1. Check the destination</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Check the destination">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="169" aria-label="Play step 1, Check the destination">▶ 0:00</button>
       <p>Read the mode, workspace and publishing scope. Confirm local operation before practicing with example data.</p>
       <pre><code>kaos bench status</code></pre>
     </li>
     <li>
       <h3>2. Collect candidates</h3>
-      <button type="button" class="jump" hidden data-time="8.5" aria-label="Play step 2, Collect candidates">▶ 0:08</button>
+      <button type="button" class="jump" hidden data-time="177" aria-label="Play step 2, Collect candidates">▶ 0:08</button>
       <p>Harvest eligible records from the database. Compare the number of records seen with the number collected.</p>
       <pre><code>kaos bench harvest</code></pre>
     </li>
     <li>
       <h3>3. Validate without a model</h3>
-      <button type="button" class="jump" hidden data-time="16.1" aria-label="Play step 3, Validate without a model">▶ 0:16</button>
+      <button type="button" class="jump" hidden data-time="185" aria-label="Play step 3, Validate without a model">▶ 0:16</button>
       <p>Run the no-model option to process eligible mechanism evaluations. Skills that need a model stay pending.</p>
       <p>Inspect kaos bench rejections to investigate excluded records. Model-backed validation requires configured providers.</p>
       <pre><code>kaos bench validate --no-model</code></pre>
     </li>
     <li>
       <h3>4. Test retrieval</h3>
-      <button type="button" class="jump" hidden data-time="24.7" aria-label="Play step 4, Test retrieval">▶ 0:24</button>
+      <button type="button" class="jump" hidden data-time="193" aria-label="Play step 4, Test retrieval">▶ 0:24</button>
       <p>Ask which validated records match a new ticket task. An empty list is valid when no eligible record matches.</p>
       <p>Use kaos bench push only for a configured destination you are authorized to share with. Inspect candidate contents and team scope first.</p>
       <pre><code>kaos bench pull &quot;Count ticket scans&quot;</code></pre>

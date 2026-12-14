@@ -38,11 +38,14 @@
 <h1>Block a returning upload bug</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/browser-replay.webp" aria-label="Block a returning upload bug" src="../assets/tutorials/browser-replay.mp4">
-    <track kind="captions" src="../assets/tutorials/browser-replay.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:38 · English captions</span><a href="../assets/tutorials/browser-replay.webp">Full-size image ↗</a><a href="../assets/tutorials/browser-replay.mp4" download>Download video ↓</a></div>
-  <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/factory-38.md">Reference guide ↗</a></div>
+  <div class="screen" data-youtube="MHv93mlw5cQ" data-start="264" data-end="304">
+    <button type="button" class="video-cover" aria-label="Play Block a returning upload bug on YouTube" hidden>
+      <img src="../assets/tutorials/browser-replay.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:38</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/MHv93mlw5cQ?t=264">YouTube · English captions ↗</a><a href="../assets/tutorials/browser-replay.webp">Full-size image ↗</a><a href="../guides/browser-replay.html">Read the article →</a></div>
+  <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/factory-38.md">Reference guide ↗</a><a href="https://github.com/canivel/kaos/tree/main/examples/photo-retry">Example files ↗</a></div>
 </div>
 <article>
   <h2>Before you start</h2>
@@ -50,25 +53,25 @@
   <ol class="instructions">
     <li>
       <h3>1. Start from a verified fix</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Start from a verified fix">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="266" aria-label="Play step 1, Start from a verified fix">▶ 0:00</button>
       <p>Your first fix is in the project. The next developer wants to simplify the upload handler. They don&#x27;t mention retries.</p>
       <p>Choose New build and select the same project. You can change the worker model.</p>
     </li>
     <li>
       <h3>2. Look for the saved scenario</h3>
-      <button type="button" class="jump" hidden data-time="8.3" aria-label="Play step 2, Look for the saved scenario">▶ 0:08</button>
+      <button type="button" class="jump" hidden data-time="274" aria-label="Play step 2, Look for the saved scenario">▶ 0:08</button>
       <p>Open Browser checks. The photo scenario is active. Leave the new scenario field empty. Kaos selects the saved check automatically.</p>
       <p>Use the same project test command. Start the build without adding any scenario JSON.</p>
     </li>
     <li>
       <h3>3. See why it stopped</h3>
-      <button type="button" class="jump" hidden data-time="18.7" aria-label="Play step 3, See why it stopped">▶ 0:18</button>
+      <button type="button" class="jump" hidden data-time="284" aria-label="Play step 3, See why it stopped">▶ 0:18</button>
       <p>The ordinary smoke test passed. But the revised handler saved two photos again, so Kaos blocked the patch before it reached the project.</p>
       <p>Inspect the failed step and the combined diff. Your project still contains the earlier working version.</p>
     </li>
     <li>
       <h3>4. Verify another repair</h3>
-      <button type="button" class="jump" hidden data-time="28.6" aria-label="Play step 4, Verify another repair">▶ 0:28</button>
+      <button type="button" class="jump" hidden data-time="294" aria-label="Play step 4, Verify another repair">▶ 0:28</button>
       <p>Restore the stable upload key in a new build. Check that the retry produces one saved photo before you apply the patch.</p>
       <p>Retire the scenario only if the requirement has changed. You can enable a retired scenario again from the project plan.</p>
       <pre><code>kaos factory scenarios</code></pre>

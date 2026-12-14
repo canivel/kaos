@@ -2,9 +2,11 @@
 
 # Turn a GitHub issue into a draft
 
+A customer reports that resuming a transfer counts the last chunk twice. Before a worker touches the code, turn that report into a failure you can reproduce offline.
+
 [![Turn a GitHub issue into a draft](../../website/assets/tutorials/issue-drafts.webp)](https://www.kaosharness.com/learn/issue-drafts)
 
-**[Watch the narrated tutorial (0:40)](https://www.kaosharness.com/learn/issue-drafts)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/factory-38.md)
+**[Watch the narrated tutorial (0:40)](https://youtu.be/MHv93mlw5cQ?t=304)** · [Read online](https://www.kaosharness.com/guides/issue-drafts) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/factory-38.md)
 
 ## Before you start
 
@@ -37,3 +39,5 @@ Choose Open draft PR before applying locally. Kaos checks the issue and base com
 ## Check your result
 
 You can inspect the reproduced failure and the passing patch before deciding whether to publish a draft.
+
+Read the original failure carefully. An exit code of one can also mean a broken test environment. Only publish files you have reviewed.

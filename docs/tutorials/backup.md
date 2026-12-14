@@ -2,9 +2,11 @@
 
 # Move an agent to another database
 
+Moving one agent is useful when you want to inspect an experiment in another database without touching the original run.
+
 [![Move an agent to another database](../../website/assets/tutorials/backup.webp)](https://www.kaosharness.com/learn/backup)
 
-**[Watch the narrated tutorial (0:32)](https://www.kaosharness.com/learn/backup)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/runtime.md)
+**[Watch the narrated tutorial (0:32)](https://youtu.be/3_MW8PBnXk0?t=126)** · [Read online](https://www.kaosharness.com/guides/backup) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/runtime.md)
 
 ## Before you start
 
@@ -52,3 +54,5 @@ kaos gc
 ## Check your result
 
 The separate database lists gate and the vault contains Markdown files. Keep the database backup for restoration.
+
+Check important files and identifiers in the destination before you rely on the copy. Keep the source database until that check passes.

@@ -2,9 +2,11 @@
 
 # Define success before a task
 
+Before a worker edits the project, decide how another developer could tell whether the change succeeded. Express that decision as an observable result.
+
 [![Define success before a task](../../website/assets/tutorials/criteria.webp)](https://www.kaosharness.com/learn/criteria)
 
-**[Watch the narrated tutorial (0:31)](https://www.kaosharness.com/learn/criteria)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/concepts.md)
+**[Watch the narrated tutorial (0:31)](https://youtu.be/2xiTj8Rql1Q?t=99)** · [Read online](https://www.kaosharness.com/guides/criteria) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/concepts.md)
 
 ## Before you start
 
@@ -48,3 +50,5 @@ kaos ideal-state show 1
 ## Check your result
 
 The item moves from pending to passed. Use --failed or --skipped for an unmet or unevaluated criterion.
+
+Give the criterion a negative example. If both the broken and corrected versions pass, it cannot distinguish the change.

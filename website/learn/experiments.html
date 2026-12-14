@@ -38,10 +38,13 @@
 <h1>Compare two recorded experiments</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/experiments.webp" aria-label="Compare two recorded experiments" src="../assets/tutorials/experiments.mp4">
-    <track kind="captions" src="../assets/tutorials/experiments.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:31 · English captions</span><a href="../assets/tutorials/experiments.webp">Full-size image ↗</a><a href="../assets/tutorials/experiments.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="2xiTj8Rql1Q" data-start="133" data-end="167">
+    <button type="button" class="video-cover" aria-label="Play Compare two recorded experiments on YouTube" hidden>
+      <img src="../assets/tutorials/experiments.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:31</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/2xiTj8Rql1Q?t=133">YouTube · English captions ↗</a><a href="../assets/tutorials/experiments.webp">Full-size image ↗</a><a href="../guides/experiments.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/falsifiable-eval.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,25 +53,25 @@
   <ol class="instructions">
     <li>
       <h3>1. Register a baseline</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Register a baseline">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="135" aria-label="Play step 1, Register a baseline">▶ 0:00</button>
       <p>Log the first experiment under a clear name. Save its identifier and mark missing evidence explicitly.</p>
       <pre><code>kaos experiment log --name gate-baseline --family benchmark --verdict VOID</code></pre>
     </li>
     <li>
       <h3>2. Register a repeat</h3>
-      <button type="button" class="jump" hidden data-time="7.9" aria-label="Play step 2, Register a repeat">▶ 0:07</button>
+      <button type="button" class="jump" hidden data-time="142" aria-label="Play step 2, Register a repeat">▶ 0:07</button>
       <p>Log a second run under the same family. Keep the baseline unchanged so the comparison is traceable.</p>
       <pre><code>kaos experiment log --name gate-repeat --family benchmark --verdict VOID</code></pre>
     </li>
     <li>
       <h3>3. Find both rows</h3>
-      <button type="button" class="jump" hidden data-time="15.8" aria-label="Play step 3, Find both rows">▶ 0:15</button>
+      <button type="button" class="jump" hidden data-time="150" aria-label="Play step 3, Find both rows">▶ 0:15</button>
       <p>List experiments and confirm the names and identifiers. Inspect individual records before comparing.</p>
       <pre><code>kaos experiment list</code></pre>
     </li>
     <li>
       <h3>4. Read the differences</h3>
-      <button type="button" class="jump" hidden data-time="23.8" aria-label="Play step 4, Read the differences">▶ 0:23</button>
+      <button type="button" class="jump" hidden data-time="158" aria-label="Play step 4, Read the differences">▶ 0:23</button>
       <p>Compare the two identifiers. Separate differences in metadata from differences in measured results.</p>
       <p>For a measured run, include the actual gate outcomes and arm aggregates when logging. Use kaos experiment log --help for accepted file options.</p>
       <pre><code>kaos experiment compare 1 2</code></pre>

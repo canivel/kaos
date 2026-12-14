@@ -2,9 +2,11 @@
 
 # Select a model and recover a failed turn
 
+A failed turn can leave useful edits on disk. Check the last action before switching models so the replacement can continue without repeating a write.
+
 [![Select a model and recover a failed turn](../../website/assets/tutorials/models.webp)](https://www.kaosharness.com/learn/models)
 
-**[Watch the narrated tutorial (0:33)](https://www.kaosharness.com/learn/models)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/-pLA_oJlpKA?t=175)** · [Read online](https://www.kaosharness.com/guides/models) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
 
 ## Before you start
 
@@ -43,3 +45,5 @@ Replace MODEL_ID with an item from the list. If the adapter has no picker, chang
 ## Check your result
 
 The selected model answers a small read-only question. An error after a write or permission prompt needs your review before retrying.
+
+Look for the last successful tool result and inspect the working tree. Retry only the unfinished work.

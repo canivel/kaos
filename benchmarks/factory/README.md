@@ -189,3 +189,18 @@ python benchmarks/factory/transfer.py "$RUN" > transfer.jsonl
 ~~~
 
 The transfer probe uses only passing Factory variants with saved checks. It commits their test and rule into a temporary Git repository and compares new local memories with and without team import in the same clean clone. It restores the original stub and records detection and clean controls. It measures automatic replay, not the developer's ability to find a bug by running the suite manually. It is separate from the registered team-memory study.
+
+## Kaos 3.8 regression run
+
+We ran the same 16 projects again on one Mac with local Qwen3.8 27B. Each version had one attempt per project. We audited the saved implementations against separate examples. For a returning bug to count, the project had to pass both assignments and the saved check had to identify that specific bug after the generated tests were removed.
+
+| Factory | Projects passed | Returning bugs identified | Model calls | Tokens across all attempts | Median elapsed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 3.7.1 | 81.25% | 81.25% | 88 | 124,684 | 124.37 s |
+| 3.8.0 | 93.75% | 93.75% | 41 | 39,932 | 87.06 s |
+
+3.8 passed scheduling and text handling, which failed on 3.7.1. Checks identified 30 of 32 reintroduced faults, with no false alarms on the 15 passing projects. 3.7.1 identified 26, with no false alarms on its 13 passing projects. The model shared the machine with other jobs. These runs measure familiar tasks under different loads. Use the [paired timing test](#kaos-38-proof-timing) for the cost of running proof commands.
+
+Both runs capped the exponent. With attempt 5 and cap 7, the implementation returns 32. Its own tests pass. The requirement caps the delay at 7. A separate acceptance command [rejects this patch](#separate-feature-checks). Replaying a generated test reliably cannot establish that the model chose the right requirement.
+
+[Per-project scores and replay results](v38-results.json) · [Recheck implementations](audit.py) · [Scoring rules](report.py)

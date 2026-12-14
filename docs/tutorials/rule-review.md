@@ -2,9 +2,11 @@
 
 # Resolve conflicting project checks
 
+An earlier decision required retaining original photos. The project now needs to delete them after import. Two opposite rules on the same setting would block every edit.
+
 [![Resolve conflicting project checks](../../website/assets/tutorials/rule-review.webp)](https://www.kaosharness.com/learn/rule-review)
 
-**[Watch the narrated tutorial (0:35)](https://www.kaosharness.com/learn/rule-review)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md)
+**[Watch the narrated tutorial (0:35)](https://youtu.be/AMWPqHhV3Hw?t=336)** · [Read online](https://www.kaosharness.com/guides/rule-review) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md)
 
 ## Before you start
 
@@ -41,3 +43,5 @@ kaos factory evidence
 ## Check your result
 
 Only the intended setting is active. A copied rule stays pending in the destination.
+
+Make the replacement active only after you confirm the new requirement. Copying a rule to another project creates a separate decision there.

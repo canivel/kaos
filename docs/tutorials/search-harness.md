@@ -2,9 +2,11 @@
 
 # Search for a better harness
 
+A harness search compares changes to how an agent works. Give the search a fixed evaluation target and keep final test data separate.
+
 [![Search for a better harness](../../website/assets/tutorials/search-harness.webp)](https://www.kaosharness.com/learn/search-harness)
 
-**[Watch the narrated tutorial (0:34)](https://www.kaosharness.com/learn/search-harness)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/meta-harness.md)
+**[Watch the narrated tutorial (0:34)](https://youtu.be/2xiTj8Rql1Q?t=242)** · [Read online](https://www.kaosharness.com/guides/search-harness) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/meta-harness.md)
 
 ## Before you start
 
@@ -53,3 +55,5 @@ kaos mh stats SEARCH_ID
 ## Check your result
 
 The archive contains candidates you can inspect. If the comparison has little evidence, report that uncertainty and keep the incumbent.
+
+Record which examples influenced the search. A result on those same examples measures development progress.

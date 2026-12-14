@@ -2,9 +2,11 @@
 
 # Find files and query agent records
 
+A filename tells you where an artifact lives. A journal entry tells you which run produced it. Use both when you need to reconstruct an unfamiliar result.
+
 [![Find files and query agent records](../../website/assets/tutorials/search.webp)](https://www.kaosharness.com/learn/search)
 
-**[Watch the narrated tutorial (0:28)](https://www.kaosharness.com/learn/search)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/schema.md)
+**[Watch the narrated tutorial (0:28)](https://youtu.be/3_MW8PBnXk0?t=64)** · [Read online](https://www.kaosharness.com/guides/search) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/schema.md)
 
 ## Before you start
 
@@ -47,3 +49,5 @@ kaos read gate /rule.txt
 ## Check your result
 
 The search, index and file lookup point to the same rule. If the query is empty, check that you opened the right database.
+
+Narrow the query to the intended agent before interpreting the results. Similar names can appear across separate runs.

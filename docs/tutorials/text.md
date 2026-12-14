@@ -2,9 +2,11 @@
 
 # Share a design decision across apps
 
+Your first app uses the right label. A second app introduces the spelling you had already ruled out. A scoped text check lets you catch that change directly.
+
 [![Share a design decision across apps](../../website/assets/tutorials/text.webp)](https://www.kaosharness.com/learn/text)
 
-**[Watch the narrated tutorial (0:35)](https://www.kaosharness.com/learn/text)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/two-apps)
+**[Watch the narrated tutorial (0:35)](https://youtu.be/AMWPqHhV3Hw?t=111)** · [Read online](https://www.kaosharness.com/guides/text) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/two-apps)
 
 ## Before you start
 
@@ -48,3 +50,5 @@ uv run python examples/two-apps/replay.py
 ## Check your result
 
 The repaired HTML contains neither domain. Verify network behavior separately with browser developer tools in offline mode.
+
+Inspect the directory and file extension. A literal rule can also match examples, comments or fixtures inside that scope.

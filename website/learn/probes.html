@@ -38,10 +38,13 @@
 <h1>Test whether an evaluation can fail</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/probes.webp" aria-label="Test whether an evaluation can fail" src="../assets/tutorials/probes.mp4">
-    <track kind="captions" src="../assets/tutorials/probes.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:36 · English captions</span><a href="../assets/tutorials/probes.webp">Full-size image ↗</a><a href="../assets/tutorials/probes.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="2xiTj8Rql1Q" data-start="203" data-end="242">
+    <button type="button" class="video-cover" aria-label="Play Test whether an evaluation can fail on YouTube" hidden>
+      <img src="../assets/tutorials/probes.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:36</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/2xiTj8Rql1Q?t=203">YouTube · English captions ↗</a><a href="../assets/tutorials/probes.webp">Full-size image ↗</a><a href="../guides/probes.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/falsifiable-eval.md">Reference guide ↗</a><a href="https://github.com/canivel/kaos/blob/main/examples/falsifiable_probe.py">Example files ↗</a></div>
 </div>
 <article>
@@ -50,20 +53,20 @@
   <ol class="instructions">
     <li>
       <h3>1. Define the gates</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Define the gates">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="205" aria-label="Play step 1, Define the gates">▶ 0:00</button>
       <p>Choose the baseline, feature and failure thresholds before running the evaluation. Inspect the available probe operations.</p>
       <pre><code>kaos eval probe --help</code></pre>
     </li>
     <li>
       <h3>2. Run the example</h3>
-      <button type="button" class="jump" hidden data-time="9.0" aria-label="Play step 2, Run the example">▶ 0:09</button>
+      <button type="button" class="jump" hidden data-time="214" aria-label="Play step 2, Run the example">▶ 0:09</button>
       <p>Run the sample. First check that substituting the baseline for the feature produces a rejection. Then read the actual verdict.</p>
       <p>The sample locks the thresholds with a hash. A passing synthetic example demonstrates the procedure and says nothing about a production model.</p>
       <pre><code>python examples/falsifiable_probe.py</code></pre>
     </li>
     <li>
       <h3>3. Inspect both gates</h3>
-      <button type="button" class="jump" hidden data-time="18.4" aria-label="Play step 3, Inspect both gates">▶ 0:18</button>
+      <button type="button" class="jump" hidden data-time="223" aria-label="Play step 3, Inspect both gates">▶ 0:18</button>
       <p>Look at the confidence interval and the second comparison. For your own probe, run the self test before the binding evaluation.</p>
       <p>Replace pkg.module:MyProbe with the import path of your own implementation. Keep the locked manifest and output directory.</p>
       <pre><code>kaos eval probe falsify --probe pkg.module:MyProbe
@@ -71,7 +74,7 @@ kaos eval probe run --probe pkg.module:MyProbe --out-dir out</code></pre>
     </li>
     <li>
       <h3>4. Verify the saved result</h3>
-      <button type="button" class="jump" hidden data-time="27.4" aria-label="Play step 4, Verify the saved result">▶ 0:27</button>
+      <button type="button" class="jump" hidden data-time="232" aria-label="Play step 4, Verify the saved result">▶ 0:27</button>
       <p>Recompute the verdict from the saved result and the same gate code. Investigate any discrepancy before sharing numbers.</p>
       <pre><code>kaos eval probe verify --probe pkg.module:MyProbe --results out/results.json</code></pre>
     </li>

@@ -22,7 +22,6 @@
 .lesson-card:is(:hover,:focus-visible) h3 { color:var(--accent) }
 .lesson-layout { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr); align-items:start; gap:5%; margin-top:42px }
 .viewer { position:sticky; top:22px; min-width:0 }
-.viewer video { display:block; width:100%; height:auto; aspect-ratio:5/3; border-radius:14px; background:var(--paper); border:1px solid #40384e }
 .media-links,.support-links { display:flex; flex-wrap:wrap; gap:10px 17px; margin-top:18px }
 .media-links span { margin-right:auto }
 .support-links { padding-top:19px; border-top:1px solid var(--line); font-weight:510 }
@@ -55,3 +54,20 @@
   .instructions h3 { font-size:21px }
 }
 @media(max-height:670px) { .viewer { position:static } }
+.reader { max-width:1080px; margin-inline:auto }
+.reader .article-intro { font-size:clamp(19px,1.65vw,24px); line-height:1.52; max-width:60ch; margin:24px 0 }
+.reader .media-links,.viewer .media-links a { color:var(--accent) }
+.reading-layout { display:grid; gap:7%; grid-template-columns:minmax(0,3fr) minmax(210px,1fr); align-items:start; margin-top:38px }
+.reading-layout aside { display:grid; gap:14px; position:sticky; top:40px; font-size:15px; line-height:1.4; padding-left:24px; border-left:1px solid var(--line); color:var(--muted) }
+.reading-layout aside a:last-child { color:var(--accent); margin-top:12px }
+.article-image img { display:block; width:100%; height:auto; border-radius:14px; border:1px solid #40384e }
+.academy .reading-layout article>h2 { margin-top:42px; font-size:clamp(24px,2.2vw,30px); scroll-margin-top:40px }
+.reading-layout article p { font-size:18px; line-height:1.72; color:#cdcbd6 }
+.reading-layout .result-note { margin:36px 0 24px; scroll-margin-top:32px }
+.reading-layout pre { white-space:pre-wrap; overflow-wrap:anywhere; padding:18px; margin-top:18px; border-radius:12px; border:1px solid #3e384f; background:var(--paper); color:#ede5ff; font:14px/1.6 var(--mono) }
+.reading-layout .advice { border-left:2px solid var(--accent); padding-left:18px; margin-bottom:36px }
+@media(max-width:850px){
+  .reading-layout { display:block }
+  .reading-layout aside { position:static; margin-top:36px }
+  .reading-layout article p { font-size:17px }
+}

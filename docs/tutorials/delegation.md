@@ -2,9 +2,11 @@
 
 # Choose swarm, teamwork or boost
 
+Splitting a feature, reviewing one implementation and comparing several alternatives call for different kinds of coordination. Match the workflow to the files and decisions involved.
+
 [![Choose swarm, teamwork or boost](../../website/assets/tutorials/delegation.webp)](https://www.kaosharness.com/learn/delegation)
 
-**[Watch the narrated tutorial (0:34)](https://www.kaosharness.com/learn/delegation)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
+**[Watch the narrated tutorial (0:34)](https://youtu.be/3_MW8PBnXk0?t=301)** · [Read online](https://www.kaosharness.com/guides/delegation) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
 
 ## Before you start
 
@@ -49,3 +51,5 @@ Workers and reviewers in these modes have no connectors or hooks. Verify the com
 ## Check your result
 
 Inspect the transcript and final test run. A blocked milestone should remain unresolved until its prerequisite passes.
+
+Use independent workspaces for competing solutions. Decide how you will choose among them before the workers start.

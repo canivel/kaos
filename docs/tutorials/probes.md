@@ -2,9 +2,11 @@
 
 # Test whether an evaluation can fail
 
+A benchmark that always reports success cannot detect a bad change. Try a deliberately ineffective candidate and inspect why the evaluator rejects it.
+
 [![Test whether an evaluation can fail](../../website/assets/tutorials/probes.webp)](https://www.kaosharness.com/learn/probes)
 
-**[Watch the narrated tutorial (0:36)](https://www.kaosharness.com/learn/probes)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/falsifiable-eval.md) · [Example files](https://github.com/canivel/kaos/blob/main/examples/falsifiable_probe.py)
+**[Watch the narrated tutorial (0:36)](https://youtu.be/2xiTj8Rql1Q?t=203)** · [Read online](https://www.kaosharness.com/guides/probes) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/falsifiable-eval.md) · [Example files](https://github.com/canivel/kaos/blob/main/examples/falsifiable_probe.py)
 
 ## Before you start
 
@@ -50,3 +52,5 @@ kaos eval probe verify --probe pkg.module:MyProbe --results out/results.json
 ## Check your result
 
 The synthetic control is rejected and the sample feature is accepted. A probe that cannot reject its control cannot support a comparison.
+
+Keep the negative control in future runs. A change in the evaluator can silently remove the ability to distinguish two candidates.

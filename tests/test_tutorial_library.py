@@ -16,7 +16,8 @@ def test_tutorial_coverage():
     for lesson in lessons:
         assert (ROOT / "docs" / lesson["ref"]).is_file()
         for ext in ("mp4", "webp", "vtt"):
-            assert (ROOT / "website/assets/tutorials" / f"{lesson['id']}.{ext}").is_file()
+            base = "media/tutorials" if ext == "mp4" else "website/assets/tutorials"
+            assert (ROOT / base / f"{lesson['id']}.{ext}").is_file()
 
 
 def test_tutorial_pages_are_current():

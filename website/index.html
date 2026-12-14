@@ -119,20 +119,12 @@
       </div>
       <figure class="recording" data-demo="factory">
         <div class="screen">
-          <video controls playsinline preload="none" poster="assets/factory.jpg" width="1920" height="1080" aria-label="Kaos software factory fixes duplicate festival admissions">
-            <source src="assets/factory.mp4" type="video/mp4">
-            <track kind="captions" src="assets/factory.vtt" srclang="en" label="English">
-            <a href="assets/factory.mp4">Download the recording</a>
-          </video>
+          <button type="button" class="video-cover" aria-label="Play the Kaos Software Factory demo on YouTube" hidden>
+            <img loading="lazy" src="assets/factory.jpg" width="1920" height="1080" alt="">
+            <span class="watch-badge">▶ &nbsp; Play on YouTube · 1:39</span>
+          </button>
         </div>
-        <div class="transport" hidden>
-          <button data-move="-5" aria-label="↶ 5s back">↶ 5s</button>
-          <button data-move="5" aria-label="5s ↷ forward">5s ↷</button>
-          <button class="moment" data-move="chapter">Replay chapter</button>
-          <button class="speed" aria-label="1× playback speed">1×</button>
-          <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
-        </div>
-        <figcaption>Kaos Desktop with scripted worker edits, real test runs and synthetic narration. Waits shortened. <a class="link" href="assets/factory.mp4" download>Save video ↓</a></figcaption>
+        <figcaption>Kaos Desktop with scripted worker edits, real test runs and synthetic narration. Waits shortened. <a class="link youtube-link" href="https://youtu.be/0xy1PuGa4o8">Watch on YouTube ↗</a></figcaption>
       </figure>
       <details class="session-notes">
         <summary>How can I test my own project?</summary>
@@ -168,8 +160,8 @@
     </table>
     <p class="method">Projects had to pass verification and hidden examples for both bugs. A replay counted only when a saved check identified the specific fault. We supplied the assignments and ran four projects at once on one Mac. One run per workflow, six familiar projects and ten new ones. Times exclude planning and human review.</p>
     <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.8.0/benchmarks/factory">Inspect the earlier comparison ↗</a>
-    <p class="scope"><strong>3.7 regression run.</strong> In a separate rerun, the 3.7 factory passed 93.75% of projects and identified 93.75% of returning bugs. The 3.6 factory scored 87.5% on both. Median project time increased from 30.44 to 43.47 seconds.</p>
-    <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.8.0/benchmarks/factory#factory-regression-run">See the missed case and full results ↗</a>
+    <p class="scope"><strong>Kaos 3.8 regression run.</strong> On the same 16 familiar projects, 3.8 passed 93.75% and identified 93.75% of returning bugs. In this rerun 3.7.1 scored 81.25% on both. Each version ran once per project. Both missed a delay cap.</p>
+    <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v3.8.0/benchmarks/factory#kaos-38-regression-run">See the missed case and full results ↗</a>
   </section>
   <section class="block" id="how">
     <div class="wrap reveal" id="rules">
@@ -189,21 +181,8 @@
             <img loading="lazy" src="assets/arena.jpg" width="1920" height="1080" alt="">
             <span class="watch-badge">▶ &nbsp; Play on YouTube · 2:35</span>
           </button>
-          <video controls playsinline preload="none" poster="assets/arena.jpg" width="1920" height="1080" aria-label="How Kaos uses two tests learned with GPT to check a local Qwen edit" aria-describedby="recording-details">
-            <source media="(max-width: 640px)" src="assets/arena-mobile.mp4" type="video/mp4">
-            <source src="assets/arena.mp4" type="video/mp4">
-            <track kind="captions" src="assets/arena.vtt" srclang="en" label="English">
-            <a href="assets/arena.mp4">Download the recording</a>
-          </video>
         </div>
-        <div class="transport" hidden>
-          <button data-move="-5" aria-label="↶ 5s back">↶ 5s</button>
-          <button data-move="5" aria-label="5s ↷ forward">5s ↷</button>
-          <button class="moment" data-move="chapter">Replay chapter</button>
-          <button class="speed" aria-label="1× playback speed">1×</button>
-          <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
-        </div>
-        <figcaption id="recording-details">Kaos Desktop with GPT-6.1 Terra and local Qwen3.8 27B. The scoreboard uses the recorded code and sample plays. Narration uses a synthetic voice. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link youtube-link" href="https://youtu.be/KfhjTX3Y_Ws">Watch on YouTube ↗</a> <a class="link" href="assets/arena.mp4" download>Save video ↓</a></figcaption>
+        <figcaption id="recording-details">Kaos Desktop with GPT-6.1 Terra and local Qwen3.8 27B. The scoreboard uses the recorded code and sample plays. Narration uses a synthetic voice. <a class="link youtube-link" href="https://youtu.be/KfhjTX3Y_Ws">Watch on YouTube ↗</a></figcaption>
       </figure>
       <details class="session-notes">
         <summary>Read the prompts and see how Kaos selected the checks</summary>
@@ -255,20 +234,8 @@
             <img loading="lazy" src="assets/agents.jpg" width="1920" height="1080" alt="">
             <span class="watch-badge">▶ &nbsp; Play on YouTube · 1:47</span>
           </button>
-          <video controls playsinline preload="none" poster="assets/agents.jpg" width="1920" height="1080" aria-label="How two GPT workers and Claude build an incident dashboard" aria-describedby="agents-details">
-            <source src="assets/agents.mp4" type="video/mp4">
-            <track kind="captions" src="assets/agents.vtt" srclang="en" label="English">
-            <a href="assets/agents.mp4">Download the recording</a>
-          </video>
         </div>
-        <div class="transport" hidden>
-          <button data-move="-5" aria-label="↶ 5s back">↶ 5s</button>
-          <button data-move="5" aria-label="5s ↷ forward">5s ↷</button>
-          <button class="moment" data-move="chapter">Replay chapter</button>
-          <button class="speed" aria-label="1× playback speed">1×</button>
-          <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
-        </div>
-        <figcaption id="agents-details">Replay of a Kaos run with shorter waits, sample incidents and synthetic narration. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link youtube-link" href="https://youtu.be/jOm61-NxBro">Watch on YouTube ↗</a> <a class="link" href="assets/agents.mp4" download>Save video ↓</a></figcaption>
+        <figcaption id="agents-details">Replay of a Kaos run with shorter waits, sample incidents and synthetic narration. <a class="link youtube-link" href="https://youtu.be/jOm61-NxBro">Watch on YouTube ↗</a></figcaption>
       </figure>
       <details class="session-notes">
         <summary>How do I try this on my own project?</summary>
@@ -296,21 +263,8 @@
             <img loading="lazy" src="assets/team.jpg" width="1920" height="1080" alt="">
             <span class="watch-badge">▶ &nbsp; Play on YouTube · 2:36</span>
           </button>
-          <video controls playsinline preload="none" poster="assets/team.jpg" width="1920" height="1080" aria-label="How Mia shares the Undo regression test with Leo through Git" aria-describedby="team-details">
-            <source media="(max-width: 640px)" src="assets/team-mobile.mp4" type="video/mp4">
-            <source src="assets/team.mp4" type="video/mp4">
-            <track kind="captions" src="assets/team.vtt" srclang="en" label="English">
-            <a href="assets/team.mp4">Download the recording</a>
-          </video>
         </div>
-        <div class="transport" hidden>
-          <button data-move="-5" aria-label="↶ 5s back">↶ 5s</button>
-          <button data-move="5" aria-label="5s ↷ forward">5s ↷</button>
-          <button class="moment" data-move="chapter">Replay chapter</button>
-          <button class="speed" aria-label="1× playback speed">1×</button>
-          <button class="subtitles" aria-label="CC English captions" aria-pressed="false">CC</button>
-        </div>
-        <figcaption id="team-details">Two Kaos Desktop sessions with separate local databases and Git checkouts. The animated board uses the recorded code. Mia and Leo are example teammates. The voice is synthetic. <button class="link video-source" type="button" hidden>Use the local player</button> <a class="link youtube-link" href="https://youtu.be/sM1pOnIu4K8">Watch on YouTube ↗</a> <a class="link" href="assets/team.mp4" download>Save video ↓</a></figcaption>
+        <figcaption id="team-details">Two Kaos Desktop sessions with separate local databases and Git checkouts. The animated board uses the recorded code. Mia and Leo are example teammates. The voice is synthetic. <a class="link youtube-link" href="https://youtu.be/sM1pOnIu4K8">Watch on YouTube ↗</a></figcaption>
       </figure>
       <details class="session-notes">
         <summary>What did Leo get when he pulled Mia’s change?</summary>

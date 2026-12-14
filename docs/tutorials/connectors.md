@@ -2,9 +2,11 @@
 
 # Connect a custom MCP server
 
+A custom MCP server can be reachable only on your company network. Check that connection first, then authorize access and test one read-only tool.
+
 [![Connect a custom MCP server](../../website/assets/tutorials/connectors.webp)](https://www.kaosharness.com/learn/connectors)
 
-**[Watch the narrated tutorial (0:31)](https://www.kaosharness.com/learn/connectors)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md)
+**[Watch the narrated tutorial (0:31)](https://youtu.be/-pLA_oJlpKA?t=280)** · [Read online](https://www.kaosharness.com/guides/connectors) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md)
 
 ## Before you start
 
@@ -39,3 +41,5 @@ Ask for a harmless read first. In this demo the identity tool confirms a signed-
 ## Check your result
 
 The connector reports its tools and the new session can use them. Check the selected agent if the tool appears only in Settings.
+
+If the browser never opens, confirm the VPN and server address before retrying. A connection timeout can happen before sign-in starts.

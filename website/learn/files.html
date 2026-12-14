@@ -38,10 +38,13 @@
 <h1>Write, inspect and copy agent files</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/files.webp" aria-label="Write, inspect and copy agent files" src="../assets/tutorials/files.mp4">
-    <track kind="captions" src="../assets/tutorials/files.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:25 · English captions</span><a href="../assets/tutorials/files.webp">Full-size image ↗</a><a href="../assets/tutorials/files.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="3_MW8PBnXk0" data-start="36" data-end="64">
+    <button type="button" class="video-cover" aria-label="Play Write, inspect and copy agent files on YouTube" hidden>
+      <img src="../assets/tutorials/files.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:25</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/3_MW8PBnXk0?t=36">YouTube · English captions ↗</a><a href="../assets/tutorials/files.webp">Full-size image ↗</a><a href="../guides/files.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/runtime.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,25 +53,25 @@
   <ol class="instructions">
     <li>
       <h3>1. Save a rule</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Save a rule">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="38" aria-label="Play step 1, Save a rule">▶ 0:00</button>
       <p>Write a short ticket rule into the gate agent. Check the path and file version in the response.</p>
       <pre><code>kaos write gate /rule.txt &quot;count each ticket once&quot;</code></pre>
     </li>
     <li>
       <h3>2. Browse its files</h3>
-      <button type="button" class="jump" hidden data-time="6.8" aria-label="Play step 2, Browse its files">▶ 0:06</button>
+      <button type="button" class="jump" hidden data-time="44" aria-label="Play step 2, Browse its files">▶ 0:06</button>
       <p>List the root of the agent filesystem. Find the file and check its byte count.</p>
       <pre><code>kaos files gate /</code></pre>
     </li>
     <li>
       <h3>3. Read the contents</h3>
-      <button type="button" class="jump" hidden data-time="12.8" aria-label="Play step 3, Read the contents">▶ 0:12</button>
+      <button type="button" class="jump" hidden data-time="50" aria-label="Play step 3, Read the contents">▶ 0:12</button>
       <p>Read the file through Kaos. Make sure it says to count each ticket once.</p>
       <pre><code>kaos read gate /rule.txt</code></pre>
     </li>
     <li>
       <h3>4. Export one file</h3>
-      <button type="button" class="jump" hidden data-time="18.3" aria-label="Play step 4, Export one file">▶ 0:18</button>
+      <button type="button" class="jump" hidden data-time="56" aria-label="Play step 4, Export one file">▶ 0:18</button>
       <p>Copy the rule into a local text file. Open the copy with your editor and compare the text.</p>
       <p>To copy back, reverse the arguments and choose a new agent path. Avoid overwriting files you still need.</p>
       <pre><code>kaos cp gate:/rule.txt ./rule.txt</code></pre>

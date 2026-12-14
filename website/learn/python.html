@@ -38,10 +38,13 @@
 <h1>Use Kaos from Python</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/python.webp" aria-label="Use Kaos from Python" src="../assets/tutorials/python.mp4">
-    <track kind="captions" src="../assets/tutorials/python.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:34 · English captions</span><a href="../assets/tutorials/python.webp">Full-size image ↗</a><a href="../assets/tutorials/python.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="bRwTiRc-vfs" data-start="114" data-end="150">
+    <button type="button" class="video-cover" aria-label="Play Use Kaos from Python on YouTube" hidden>
+      <img src="../assets/tutorials/python.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:34</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/bRwTiRc-vfs?t=114">YouTube · English captions ↗</a><a href="../assets/tutorials/python.webp">Full-size image ↗</a><a href="../guides/python.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/runtime.md">Reference guide ↗</a><a href="https://github.com/canivel/kaos/blob/main/examples/library_basics.py">Example files ↗</a></div>
 </div>
 <article>
@@ -50,13 +53,13 @@
   <ol class="instructions">
     <li>
       <h3>1. Try the library example</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Try the library example">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="116" aria-label="Play step 1, Try the library example">▶ 0:00</button>
       <p>Run the example to compare two agents with separate file spaces. Notice that the same path holds different data for each agent.</p>
       <pre><code>python examples/library_basics.py</code></pre>
     </li>
     <li>
       <h3>2. Open your own database</h3>
-      <button type="button" class="jump" hidden data-time="9.4" aria-label="Play step 2, Open your own database">▶ 0:09</button>
+      <button type="button" class="jump" hidden data-time="125" aria-label="Play step 2, Open your own database">▶ 0:09</button>
       <p>Create a new database and store the identifier returned by spawn. The terminal view shows the equivalent operation.</p>
       <pre><code>from kaos import Kaos
 db = Kaos(&quot;practice.db&quot;)
@@ -64,13 +67,13 @@ gate = db.spawn(&quot;gate&quot;)</code></pre>
     </li>
     <li>
       <h3>3. Write bytes</h3>
-      <button type="button" class="jump" hidden data-time="18.4" aria-label="Play step 3, Write bytes">▶ 0:18</button>
+      <button type="button" class="jump" hidden data-time="134" aria-label="Play step 3, Write bytes">▶ 0:18</button>
       <p>Write the ticket rule under the agent identifier. The first argument identifies the owner of the file.</p>
       <pre><code>db.write(gate, &quot;/rule.txt&quot;, b&quot;count each ticket once&quot;)</code></pre>
     </li>
     <li>
       <h3>4. Assert and close</h3>
-      <button type="button" class="jump" hidden data-time="26.3" aria-label="Play step 4, Assert and close">▶ 0:26</button>
+      <button type="button" class="jump" hidden data-time="142" aria-label="Play step 4, Assert and close">▶ 0:26</button>
       <p>Read the file, check its bytes and close the database. Reopen the same path when you want to continue.</p>
       <pre><code>assert db.read(gate, &quot;/rule.txt&quot;) == b&quot;count each ticket once&quot;
 db.close()</code></pre>

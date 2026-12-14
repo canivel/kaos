@@ -2,9 +2,11 @@
 
 # Review learning depth and recurring failures
 
+Repeated failures can reveal a gap between what the agent learned and what the next task requires. Start with the evidence from the relevant sessions.
+
 [![Review learning depth and recurring failures](../../website/assets/tutorials/review.webp)](https://www.kaosharness.com/learn/review)
 
-**[Watch the narrated tutorial (0:31)](https://www.kaosharness.com/learn/review)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/neuroplasticity.md)
+**[Watch the narrated tutorial (0:31)](https://youtu.be/2xiTj8Rql1Q?t=65)** · [Read online](https://www.kaosharness.com/guides/review) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/neuroplasticity.md)
 
 ## Before you start
 
@@ -53,3 +55,5 @@ kaos dream merges
 ## Check your result
 
 You can distinguish an empty proposal list from a failed cycle by inspecting the run record and episode counts.
+
+Compare failures with similar inputs. A new requirement may need its own check rather than a change to an earlier rule.

@@ -2,9 +2,11 @@
 
 # Test what a fallback actually sends
 
+A local timeout can cause a private request to reach a cloud provider. Count the calls the gateway actually makes while keeping a public fallback case as a control.
+
 [![Test what a fallback actually sends](../../website/assets/tutorials/gateway.webp)](https://www.kaosharness.com/learn/gateway)
 
-**[Watch the narrated tutorial (0:33)](https://www.kaosharness.com/learn/gateway)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/gateway)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/AMWPqHhV3Hw?t=262)** · [Read online](https://www.kaosharness.com/guides/gateway) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/gateway)
 
 ## Before you start
 
@@ -37,3 +39,5 @@ node examples/gateway/replay.js
 ## Check your result
 
 The repaired adapter makes zero cloud calls for the private timeout and one for the public case.
+
+Check both paths. Disabling every fallback would pass the privacy case and break the public one.
