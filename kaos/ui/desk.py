@@ -189,6 +189,9 @@ class Desk:
         self.factory = Factory(afs, lambda model: self._backend("native:" + model), self.config)
         self.token = token or secrets.token_urlsafe(24)
         self.conversations: dict[str, Conversation] = {}
+        self.plan_request: tuple[str, asyncio.Task] | None = None
+        self.connecting: dict[str, asyncio.Task] = {}
+        self.authorizations: dict[str, str] = {}
         self.window = None                    # set by the native launcher
         self._background: set[asyncio.Task] = set()
         self._janitor: asyncio.Task | None = None
@@ -492,6 +495,7 @@ class Desk:
     async def _turn(self, conv: Conversation, text: str) -> None:
         prefs = self.prefs()
         s = conv.session
+        start = len(conv.events)
         try:
             reviewer = prefs["second_agent"] if prefs["consensus"] else None
             if conv.cmds is not None and conv.cmds.reviewer:       # /second, for one prompt
@@ -513,8 +517,13 @@ class Desk:
                 await s.prompt(text)
         except asyncio.CancelledError:
             conv.emit("note", {"text": "stopped"})
-        except Exception as e:  # noqa: BLE001 — the session already journaled it
-            conv.emit("error", {"message": f"{type(e).__name__}: {e}"})
+        except Exception as e:  # noqa: BLE001
+            # Session.prompt emits before raising. Errors outside it still need a row.
+            data = {"message": f"{type(e).__name__}: {e}"}
+            shown = _clip(data)
+            if not any(event["type"] == "error" and event["data"] == shown
+                       for event in conv.events[start:]):
+                conv.emit("error", data)
         finally:
             conv.busy = False
             conv.last_active = time.time()
@@ -644,6 +653,10 @@ class Desk:
 
     async def shutdown(self) -> None:
         self.stopping = True
+        if self.plan_request:
+            self.plan_request[1].cancel()
+        for task in list(self.connecting.values()):
+            task.cancel()
         current = self.factory.current
         if current and self.factory.task and not self.factory.task.done():
             if current["state"] in ("preparing", "building", "verifying"):
@@ -1105,6 +1118,59 @@ def _connector_list(cwd: str | None) -> dict:
                            if f["connector"].name not in have]}
 
 
+async def _connect_interactive(desk: Desk, c: connectors.Connector, *, login=False) -> dict:
+    """Only a user action can launch a browser. A chat still uses the short timeout."""
+    import webbrowser
+
+    def authorize(url):
+        desk.authorizations[c.name] = url
+        # A failed OS handoff leaves the link available in this desktop session.
+        async def launch():
+            try:
+                await asyncio.to_thread(webbrowser.open, url)
+            except Exception:  # noqa: BLE001
+                pass
+        task = asyncio.create_task(launch())
+        desk._background.add(task)
+        task.add_done_callback(desk._background.discard)
+
+    async def connect():
+        if c.transport == "stdio" and not login:
+            # Local launchers may download a package and handle their own login.
+            return await connectors.test(c, timeout=connectors.LOGIN_TIMEOUT)
+        if not login and (c.headers or connectors.signed_in(c)):
+            return await connectors.test(c)
+
+        # An unreachable private endpoint should fail promptly. Give the user
+        # the longer deadline only once the server has requested authorization.
+        try:
+            async with asyncio.timeout(connectors.CONNECT_TIMEOUT) as deadline:
+                def handoff(url):
+                    deadline.reschedule(None)
+                    authorize(url)
+
+                info = await connectors.login(c, open_url=handoff)
+                if c.name in desk.authorizations and info.get("error", "").startswith("did not answer"):
+                    info.update(error="Sign-in timed out.", hint="Choose Sign in to try again.")
+                return info
+        except TimeoutError:
+            return dict(name=c.name, ok=False, tools=[], error="The MCP server did not respond.",
+                        hint=connectors.NETWORK_HINT)
+
+    if c.name in desk.connecting:
+        raise connectors.ConnectorError("This connector is already starting.")
+    task = desk.connecting[c.name] = asyncio.create_task(connect())
+    try:
+        return await task
+    except asyncio.CancelledError:
+        if asyncio.current_task().cancelling():
+            raise
+        return dict(name=c.name, ok=False, tools=[], error="Connection cancelled.")
+    finally:
+        desk.connecting.pop(c.name, None)
+        desk.authorizations.pop(c.name, None)
+
+
 async def api_connectors(request: Request) -> JSONResponse:
     """List connectors, or change one. Every change here is a person's click."""
     if (bad := _guard(request)):
@@ -1115,6 +1181,16 @@ async def api_connectors(request: Request) -> JSONResponse:
     op, name, cwd = body.get("op"), str(body.get("name") or ""), body.get("cwd") or None
     root = cwd if cwd and Path(cwd).is_dir() else None
     out: dict = {}
+    desk = _desk(request)
+    if op == "authorization":
+        return JSONResponse({"url": desk.authorizations.get(name)}, headers={"Cache-Control": "no-store"})
+    if op == "cancel":
+        task = desk.connecting.get(name)
+        if task:
+            task.cancel()
+        return JSONResponse({"cancelled": bool(task)})
+    if name in desk.connecting:
+        return _fail(ValueError("Cancel the current connection attempt first."))
     try:
         if op == "add":
             pairs = lambda v: {str(k): str(x) for k, x in (v or {}).items()}  # noqa: E731
@@ -1125,12 +1201,12 @@ async def api_connectors(request: Request) -> JSONResponse:
                 env=pairs(body.get("env")), url=str(body.get("url") or ""),
                 headers=pairs(body.get("headers"))))
             if body.get("check"):                # say at once whether it works
-                out["test"] = await connectors.test(c)
+                out["test"] = await _connect_interactive(desk, c)
         elif op == "add_catalog":
             c = connectors.add(connector_catalog.build(
                 str(body.get("id") or ""), body.get("values") or {}))
             if body.get("check"):
-                out["test"] = await connectors.test(c)
+                out["test"] = await _connect_interactive(desk, c)
         elif op == "import":
             wanted = set(body.get("names") or [])
             have = {c.name for c in connectors.load(None)}
@@ -1151,10 +1227,10 @@ async def api_connectors(request: Request) -> JSONResponse:
                 raise connectors.ConnectorError("open the project folder first")
             connectors.approve(name, root, op == "approve")
         elif op == "test":
-            out["test"] = await connectors.test(connectors.find(name, root))
+            out["test"] = await _connect_interactive(desk, connectors.find(name, root))
         elif op == "login":
             # Opens the person's browser on this computer and waits for them.
-            out["test"] = await connectors.login(connectors.find(name, root))
+            out["test"] = await _connect_interactive(desk, connectors.find(name, root), login=True)
         elif op == "logout":
             connectors.logout(connectors.find(name, root))
         else:
@@ -1415,6 +1491,13 @@ async def api_factory(request: Request) -> JSONResponse:
     rid = data.get("id")
     cwd = data.get("cwd")
     try:
+        if action in ("plan_status", "cancel_plan"):
+            if not rid or not d.plan_request or rid != d.plan_request[0]:
+                return JSONResponse({"phase": "idle"})
+            if action == "cancel_plan":
+                d.plan_request[1].cancel()
+                return JSONResponse({"phase": "stopping"})
+            return JSONResponse(f.plan_progress)
         if action == "history":
             return JSONResponse({"runs": f.history()})
         if action == "inspect":
@@ -1440,7 +1523,18 @@ async def api_factory(request: Request) -> JSONResponse:
                 raise ValueError("Reconnect the approved models before resuming.")
             return JSONResponse(f.resume(rid,mode,prefs["budget"]))
         if action == "plan" and data.get("model") in models:
-            return JSONResponse(await f.plan(cwd, data.get("goal"), data["model"], mode, prefs["budget"]))
+            if d.plan_request:
+                raise ValueError("A planner is already running.")
+            task = asyncio.create_task(f.plan(cwd, data.get("goal"), data["model"], mode, prefs["budget"]))
+            d.plan_request = (str(rid or ""), task)
+            try:
+                return JSONResponse(await task)
+            except asyncio.CancelledError:
+                if asyncio.current_task().cancelling():
+                    raise
+                return JSONResponse({"cancelled": True})
+            finally:
+                d.plan_request = None
         if action == "start":
             assignments = data.get("assignments")
             if not isinstance(assignments, list) or not all(

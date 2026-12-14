@@ -577,3 +577,49 @@ async def test_route_real_receipts_and_avoid_unreviewed_bias(setup):
         (run["scope"], "Implement", "other"),
     ]:
         assert factory.route(scope, task, "bad", "good", command)["selected"] == "bad"
+
+
+async def test_live_plan_status_and_cancel_are_scoped_to_request(setup, monkeypatch):
+    httpx = pytest.importorskip("httpx")
+    pytest.importorskip("starlette")
+    from kaos.harness.session import NativeBackend
+    from kaos.ui.desk import Desk, create_app
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    root, factory, _ = setup
+    entered = asyncio.Event()
+
+    class WaitingRouter(ScriptedRouter):
+        async def route(self, *args, **kwargs):
+            if not self.replies:
+                entered.set()
+                await asyncio.sleep(30)
+            return await super().route(*args, **kwargs)
+
+    desk = Desk(factory.afs, config={"models": {"b": {}}}, token="test")
+    router = WaitingRouter([reply(calls=[("read_file", {"path": "view.py"})])])
+    desk.backend_factory = lambda _: NativeBackend(router, model="b")
+    path = "/api/desk/factory"
+    transport = httpx.ASGITransport(app=create_app(desk))
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1",
+                                 headers={"X-Kaos-Token": "test"}) as client:
+        async def action(name, rid="mine", **params):
+            r = await client.post(path, json=dict(action=name, id=rid, **params))
+            assert r.status_code == 200, r.text
+            return r.json()
+
+        plan = asyncio.create_task(action("plan", model="b", cwd=str(root), goal="Private goal"))
+        try:
+            await asyncio.wait_for(entered.wait(), 10)
+            assert (await action("cancel_plan", "stale"))["phase"] == "idle"
+            progress = await action("plan_status")
+            assert progress["phase"] == "model"
+            assert progress["lookups"] == ["read_file"]
+            assert progress["usage"]["calls"] == 1
+            assert "Private goal" not in str(progress) and "view.py" not in str(progress)
+        finally:
+            await action("cancel_plan")
+        assert (await asyncio.wait_for(plan, 5))["cancelled"]
+        assert not desk.factory.planning and not desk.factory.plan_progress
+        assert (await action("plan_status"))["phase"] == "idle"
+        assert not desk.factory.history()

@@ -9,6 +9,10 @@ Both need the `mcp` extra: `pip install "kaos-harness[mcp]"` (or `[all]`).
 
 ![MCP server: 70 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
 
+## Reviewing issue fixes
+
+Use `harness_factory_show` with the local run ID to inspect worker checkpoints and acceptance results for a reported bug. Use `kaos factory show RUN_ID` locally to review the patch and command output. Keep GitHub issue text out of approved commands. The tool only reads a run. [Report a problem](https://github.com/canivel/kaos/issues/new/choose) or [follow the verification guide](../CONTRIBUTING.md#verify-a-bug-with-software-factory).
+
 ## Contents
 
 - [Part 1: KAOS as an MCP server](#part-1-kaos-as-an-mcp-server)
@@ -535,7 +539,11 @@ kaos connectors approve NAME --revoke   # stop allowing it
 
 ## Sign-in to a remote connector
 
-Some remote connectors use OAuth. The sign-in is started only by a person:
+Choose **Add custom MCP** at the top of Connectors. Enter the server’s MCP URL and choose **Add and connect**. For OAuth, leave the headers blank. Kaos can open the sign-in page on the first challenge. **Open sign-in page** lets you continue manually if the browser did not open. The link expires when the attempt ends. You can cancel and retry from the saved connector.
+
+If a private server times out, check your VPN and choose **test** again. The desktop allows 20 seconds to reach a remote server and up to five minutes for interactive setup. Local commands handle their own authorization. Ordinary chat startup keeps its shorter timeout. After a successful test, start a new chat.
+
+To sign in from the terminal, run the following commands.
 
 ```bash
 kaos connectors login NAME

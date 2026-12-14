@@ -67,9 +67,16 @@ class BuildCopy(Workspace):
 
 
 class RunLedger(budget.Ledger):
+    planning_activity = None
+
     def record(self, agent_id, response):
         # Worker ids live in temporary databases. Bill the durable coordinator.
         super().record(self.owner, response)
+        if self.planning_activity is not None:
+            for tool in getattr(response, "tool_calls", None) or []:
+                name = getattr(tool, "name", None)
+                if name in ("read_file", "glob", "grep"):
+                    self.planning_activity.append(name)
 
 
 def _permissions(ws):
@@ -282,6 +289,7 @@ class Factory:
         self.sessions = []
         self.stopping = False
         self.planning = False
+        self.plan_progress = {}
 
     def _save(self, run, **fields):
         run.update(fields)
@@ -433,10 +441,12 @@ class Factory:
         """Use the existing Team planner, with no write or network tools."""
         self._idle()
         self.planning = True
+        self.plan_progress = {"phase": "snapshot"}
         try:
             return await self._plan(cwd, goal, model, mode, ceiling)
         finally:
             self.planning = False
+            self.plan_progress = {}
 
     async def _plan(self, cwd, goal, model, mode, ceiling):
         from kaos.harness.team import Team
@@ -467,13 +477,24 @@ class Factory:
                 ledger = RunLedger(
                     self.afs, rid, conversation=limits["conversation"], day=limits["day"]
                 )
+                ledger.planning_activity = []
+                self.plan_progress = dict(phase="model", checks=len(rules), usage=ledger.spent,
+                                          lookups=ledger.planning_activity)
+                status = "failed"
                 try:
                     with budget.within(ledger):
                         units = await asyncio.wait_for(
                             planner.split(goal, model, 4, rid, dependencies=True), 180
                         )
+                    if units:
+                        status = "completed"
+                except asyncio.CancelledError:
+                    status = "killed"
+                    raise
+                except TimeoutError as exc:
+                    raise ValueError("Planning timed out. Try a smaller goal or another model.") from exc
                 finally:
-                    self.afs.set_status(rid, "completed")
+                    self.afs.set_status(rid, status)
                 if not units:
                     raise ValueError(
                         "The planner could not separate the work. Edit the assignments manually."

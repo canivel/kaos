@@ -8,6 +8,25 @@ Open a project, choose an agent and describe the change you want. The Changes pa
 
 **[Download a build](https://github.com/canivel/kaos/releases/latest)**　·　[Try the AI gateway](../examples/gateway/README.md)　·　[Terminal commands](cli-reference.md)
 
+## Add a custom MCP server
+
+1. Open **+ → Connectors → Add custom MCP** at the top of the panel.
+2. For a private server, connect to its VPN first. Enter a name and the service’s MCP URL or local command. Choose **Add and connect**.
+3. For a remote OAuth server, approve access in your browser. If the browser did not open, select **Open sign-in page** in Kaos. You have five minutes. Choose **Cancel** to stop, or **test** on the saved connector to try again.
+4. Check the tool count and start a new chat. Type `/connectors` to see which tools the conversation can use.
+
+For a local command, its own program handles sign-in. The built-in Kaos agent reuses saved remote credentials. Agents connected through ACP sign in independently. [Connector details](mcp-integration.md#sign-in-to-a-remote-connector).
+
+## Report a bug
+
+Select **Report a bug** in Settings or beside a chat error. In simple mode, open **Updates**. Kaos opens a GitHub draft with your version and leaves out your chat, logs and files. Describe the steps, expected result and error, then review the public report before submitting. You can also [file a report from a browser](https://github.com/canivel/kaos/issues/new/choose).
+
+## If Claude rejects a model
+
+When Claude rejects a model ending in `[1m]`, Kaos can retry once with the same model’s standard ID. It checks the choices advertised by the agent first. It stops if the agent has already started work or requested permission.
+
+Type `/model` to see the IDs available in this chat. Use `/model ID` to choose one, then send your request again. If the adapter provides no choices, change the model in Claude Code and start a new chat. A model listed by the adapter may still require access on your account.
+
 ## Install
 
 **Download.** One file per system, with Python and every dependency inside:
@@ -97,7 +116,7 @@ Kaos 3.7 can run up to four assignments in separate copies of a trusted local pr
 [Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](../examples/festival/README.md) · [Use the CLI](cli-reference.md#kaos-factory)
 
 1. Open **Software factory** in the sidebar or on the Simple home screen. Choose a folder, describe the result and enter your project test command.
-2. Write the assignments or choose **Suggest plan**. Review each assignment and select a model. Give each worker separate files. Select **After 1** and **After 2** on worker 3 if it needs both patches.
+2. Write the assignments or choose **Suggest plan**. The planner shows the model and elapsed time. Expand **Live activity** for read requests and token counts. You can close Factory and return while the planner works, or choose **Stop** to keep your draft. Review each assignment and select a model. Give each worker separate files. Select **After 1** and **After 2** on worker 3 if it needs both patches.
 3. Under **If this worker fails**, select a model to allow one automatic retry. Kaos uses a fresh copy with the same prerequisites. You can use the same model, a different model or leave **Stop on failure** selected.
 4. Add an optional **Acceptance test** for a worker. Kaos leaves the command out of the worker prompt. If it fails, the replacement can try again. A **Final acceptance test** can check a feature that requires all the changes. Kaos runs it and each worker test on the combined patch after the project suite passes. A failed combined test blocks Apply.
 5. Approve commands and choose **Start build**. Workers share the conversation budget. Each assignment has a 30-step limit across attempts. Planning has a separate conversation budget. The daily limit applies to both.

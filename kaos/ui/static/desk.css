@@ -228,6 +228,10 @@ select.pill { appearance: auto; min-width: 0; padding-inline: 5px; }
 #update-status { font-size:14px; margin-top:20px; line-height:1.55; }
 #update-time { margin-top:5px; font-size:12px; }
 #update-dialog .update-actions { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:22px; }
+.report-bug { display:inline-block; color:var(--accent); font-size:13px; text-decoration:none; }
+.report-bug:hover,.report-bug:focus-visible { text-decoration:underline; }
+#update-open + .report-bug { margin-left:16px; }
+.note.err .report-bug { display:block; width:fit-content; margin-top:6px; }
 #update-link { color:var(--accent); font-size:13px; }
 #update-open { margin:0 0 16px; }
 .update-badge, .foot button.update-badge { background:#2d2246; border:1px solid #58457d; color:#dccbff; border-radius:10px; padding:8px 10px; font-size:13px; }

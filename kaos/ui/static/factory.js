@@ -17,6 +17,7 @@
   const elapsed = n => Math.floor(n / 60) + 'm ' + (Math.floor(n) % 60) + 's';
   const total = usage => (usage.input + usage.output).toLocaleString() + ' tokens';
   const modes = {auto:'Automatic', review:'Review first', off:'Off'};
+  let planningId = '', preserved = false;
   let timer, epoch = 0, selected = '', draft, latest = [], inspector;
   const native = () => S.agents.find(a => a.name === 'native');
   const modelLabel = name => native()?.models.find(m => m.name === name)?.label || name;
@@ -141,7 +142,7 @@
       const id = ++inspector;
       try {
         const data = await request('inspect', {cwd:path});
-        if (id !== inspector || path !== cwd.value.trim()) return;
+        if (epoch !== ticket || id !== inspector || path !== cwd.value.trim()) return;
         memory.replaceChildren(rules({...data, mode:S.prefs.learning}));
         if (!command.value && data.verify) { command.value = data.verify; approval.checked = false; }
       } catch (e) { memory.replaceChildren(small(e.message)); }
@@ -149,18 +150,114 @@
     inspector = 0;
     cwd.addEventListener('change', () => { command.value = ''; inspect(); });
     const suggest = button('Suggest plan', async () => {
-      if (!cwd.reportValidity() || !goal.reportValidity()) return;
-      const snapshot = JSON.stringify(read());
-      suggest.disabled = true;
-      planning.textContent = 'Reading the project with ' + modelLabel(fields[0].model.value) + '…';
+      if (planningId || !cwd.reportValidity() || !goal.reportValidity()) return;
+      const model = fields[0].model.value;
+      const id = planningId = crypto.randomUUID();
+      const began = performance.now();
+      const seconds = () => Math.floor((performance.now() - began) / 1000);
+      const clock = el('time', {text:'00:00', 'aria-hidden':'true'});
+      const heading = el('strong', {text:'Preparing project copy', role:'status'});
+      const hint = small('The planner can read this copy. Your files stay unchanged.');
+      const emblem = node('orbit', el('i'), el('i'), el('i'), el('img', {src:'/static/kaos.svg',alt:''}));
+      const activity = el('details', {class:'fx-activity'}, el('summary', {text:'Live activity'}));
+      const feed = node('feed');
+      activity.append(feed);
+      activity.ontoggle = () => {
+        if (activity.open && modal.open) panel.scrollIntoView({block:'nearest'});
+      };
+      const log = (icon, text) => {
+        feed.append(line(el('i',{text:icon,'aria-hidden':'true'}),small(text)));
+        feed.scrollTop = feed.scrollHeight;
+        if (activity.open && modal.open) panel.scrollIntoView({block:'nearest'});
+      };
+      log('↳', 'Requested a plan from ' + modelLabel(model));
+      let stopped = false, copied = false, seen = 0, calls = 0, poll;
+      const stop = button('Stop', async () => {
+        stopped = true;
+        stop.disabled = true;
+        heading.textContent = 'Stopping planner';
+        try {
+          const r = await request('cancel_plan',{id});
+          if (r.phase === 'idle' && planningId === id) throw Error('Still connecting. Try Stop again.');
+        } catch (e) {
+          stopped = false; stop.disabled = false; heading.textContent = 'Planning'; hint.textContent = e.message;
+          clearTimeout(poll); poll = setTimeout(update,900);
+        }
+      });
+      const panel = node('planner', line(emblem, node('identity',heading,small(modelLabel(model) + ' · Read only')),clock),
+        hint, line(activity,stop), node('sweep'));
+      const locked = [cwd,goal,choose,add,approval,start,suggest,$('fx-new'),
+        ...assignments.querySelectorAll('button,input,textarea,select')].filter(n=>!n.disabled);
+      locked.forEach(n=>n.disabled=true);
+      history.inert = true;
+      approval.checked = false;
+      assignments.setAttribute('aria-busy','true');
+      modal.classList.add('fx-planning');
+      suggest.textContent = 'Planning…';
+      planning.replaceChildren(panel);
+      planning.scrollIntoView({block:'nearest'});
+      const tips = [
+        'The planner is deciding which changes can run together and which need to wait.',
+        'You can edit the test commands now. They stay out of the planner’s prompt.',
+        'When the plan is ready, you can choose a different model for each assignment.',
+        'You can close Factory and return while Kaos plans. No workers will start until you approve the build.'
+      ];
+      const tick = setInterval(()=>{
+        clock.textContent = [Math.floor(seconds()/60),seconds()%60].map(n=>String(n).padStart(2,'0')).join(':');
+        if (!stopped && copied && seconds() % 8 === 0) {
+          hint.textContent = tips[Math.floor(seconds()/8) % tips.length];
+        }
+      },500);
+      async function update() {
+        if (planningId !== id || stopped) return;
+        const p = await request('plan_status',{id}).catch(()=>null);
+        if (planningId !== id || stopped) return;
+        if (!p) hint.textContent = 'Waiting for a status update from Kaos…';
+        if (p?.phase === 'model') {
+          if (!copied) {
+            copied = true;
+            log('✓','Project copy ready · ' + plural(p.checks,'active check'));
+            heading.textContent = 'Drafting assignments';
+            hint.textContent = tips[0];
+          }
+          const names = {read_file:'Read a file',glob:'List matching files',grep:'Search project text'};
+          for (const tool of p.lookups.slice(seen)) log('⌕', 'Requested · ' + names[tool]);
+          seen = p.lookups.length;
+          if (p.usage.calls > calls) {
+            calls = p.usage.calls;
+            hint.textContent = plural(calls,'model response') + ' · ' + plural(seen,'project lookup') + ' requested';
+            log('↳', plural(calls,'model response') + ' · ' + p.usage.tokens.toLocaleString() + ' tokens so far');
+          }
+        }
+        poll = setTimeout(update,900);
+      }
+      poll = setTimeout(update,300);
+      const result = (kind, icon, message, detail) => planning.replaceChildren(
+        el('div',{class:'fx-outcome ' + kind,role:'status'},el('i',{text:icon,'aria-hidden':'true'}),
+          el('div',{},el('strong',{text:message}),small(detail))));
       try {
-        const data = await request('plan', {cwd:cwd.value.trim(),goal:goal.value,model:fields[0].model.value});
+        const data = await request('plan', {id,cwd:cwd.value.trim(),goal:goal.value,model});
         if (epoch !== ticket) return;
-        if (snapshot !== JSON.stringify(read())) throw Error('Your plan changed. Request a new suggestion.');
+        if (stopped || data.cancelled) {
+          result('stopped','■','Planning stopped','Your original assignments are unchanged.');
+          return;
+        }
         fields.length = 0; assignments.replaceChildren(); populate(data.assignments); remember();
-        planning.textContent = 'Review the suggested assignments. Planning used ' + total(data.usage) + '.';
-      } catch(e) { planning.textContent = e.message; }
-      finally { suggest.disabled = false; }
+        result('ready','✓','Plan ready · ' + plural(fields.length,'assignment'),
+          elapsed(seconds()) + ' · ' + (data.usage.tokens || 0).toLocaleString() + ' tokens. Review the assignments below.');
+      } catch(e) {
+        result('problem','!', 'Couldn’t finish the plan', e.message || 'Try again or edit assignments below.');
+      } finally {
+        clearInterval(tick); clearTimeout(poll);
+        planningId = '';
+        locked.forEach(n=>n.disabled=false);
+        renumber();
+        history.inert = false;
+        assignments.removeAttribute('aria-busy');
+        modal.classList.remove('fx-planning');
+        suggest.textContent = 'Suggest plan';
+        if (modal.open) suggest.focus({preventScroll:true});
+      }
     });
     suggest.title = 'Ask the first model for a read-only plan. Planning uses a separate conversation budget.';
     const start = el('button', {type:'submit', class:'btn primary',text:'Start build →'});
@@ -185,6 +282,7 @@
         start, small(disabled || 'You review the patch before Kaos changes your files.'))));
     form.onsubmit = async e => {
       e.preventDefault();
+      if (planningId) return;
       const data = read();
       if (data.workers.length === 1 && !data.workers[0].task) data.workers[0].task = data.goal;
       if (data.workers.some(w => !w.task)) return error('Fill in each assignment or remove unused workers.');
@@ -338,6 +436,7 @@
   async function show() {
     if (!S) return;
     modal.showModal();
+    if (planningId || preserved) { preserved = false; return; }
     const requested = new URLSearchParams(location.hash.slice(1)).get('run');
     try {
       latest = (await request('history')).runs;
@@ -348,5 +447,8 @@
   for (const id of ['factory-head','factory-home','factory-side']) $(id).onclick = show;
   $('fx-new').onclick = () => {draft = null; edit();};
   $('fx-close').onclick = () => modal.close();
-  modal.onclose = () => {epoch++;clearTimeout(timer);};
+  modal.onclose = () => {
+    if (planningId) { preserved = true; return; }
+    epoch++; clearTimeout(timer);
+  };
 })();

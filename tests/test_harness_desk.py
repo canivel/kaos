@@ -792,3 +792,143 @@ def test_three_workers_through_desktop_with_consent(client, desk, repo):
     assert all((repo / f"{i}.txt").read_text() == "ok" for i in range(3))
     assert desk.conversations[cid].session.undo()
     assert not any((repo / f"{i}.txt").exists() for i in range(3))
+
+
+@pytest.mark.parametrize("detail", ["model unavailable", "x" * 6500], ids=["short", "clipped"])
+def test_one_error_per_failed_turn(client, repo, monkeypatch, detail):
+    from kaos.harness.acp import ACPError
+
+    async def unavailable(self, text):
+        raise ACPError(detail)
+
+    monkeypatch.setattr(ACPBackend, "prompt", unavailable)
+    client.post("/api/desk/prefs", json={"agent": "fake"})
+    cid = client.post("/api/desk/conversations",
+                      json={"cwd": str(repo), "text": "hello"}).json()["id"]
+    for count in (1, 2):
+        if count == 2:
+            client.post(f"/api/desk/conversations/{cid}/prompt", json={"text": "again"})
+        snap = wait(client, cid, lambda s: idle(s) and
+                    sum(e["type"] == "idle" for e in s["events"]) >= count)
+        errors = [e["data"]["message"] for e in snap["events"] if e["type"] == "error"]
+        assert len(errors) == count
+        assert all(message.startswith("ACPError: " + detail[:30]) for message in errors)
+
+
+def test_bug_report_uses_the_public_form_without_chat_data(client):
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    html = client.get("/desk").text
+    helper = html.split("function reportBug() {")[1].split("\n}")[0]
+    assert "https://github.com/canivel/kaos/issues/new" in helper
+    assert "noopener noreferrer" in helper
+    assert helper.count("searchParams.set(") == 2
+    assert "'version', S.build.version" in helper
+    assert "'template', 'bug_report.yml'" in helper
+    assert "text: d.message }, reportBug()" in html
+    form = yaml.safe_load((root / ".github/ISSUE_TEMPLATE/bug_report.yml").read_text())
+    assert {field.get("id") for field in form["body"]} >= {"version", "steps", "expected", "actual"}
+
+
+def test_custom_mcp_authorization_and_retry(client, monkeypatch):
+    """Add, cancel the pending browser handoff, retry and use a tool in a new chat."""
+    import asyncio
+    import concurrent.futures
+    import threading
+    import webbrowser
+
+    httpx = pytest.importorskip("httpx")
+    pytest.importorskip("mcp")
+    pytest.importorskip("uvicorn")
+    from kaos.harness import connectors as c
+    from tests.fixtures.oauth_mcp_server import OAuthServer
+
+    handoff = threading.Event()
+    urls = []
+
+    def browser(url):
+        urls.append(url)
+        handoff.set()
+        return False  # user follows the fallback link
+
+    monkeypatch.setattr(webbrowser, "open", browser)
+    path = "/api/desk/connectors"
+
+    def post(op, **extra):
+        response = client.post(path, json=dict(op=op, name="custom", **extra))
+        assert response.status_code == 200
+        return response.json()
+
+    async def use():
+        hub = c.ConnectorHub([c.find("custom")])
+        try:
+            assert (await hub.connect())[0]["ok"]
+            assert "signed in" in await hub.call("custom", "whoami", {})
+        finally:
+            await hub.close()
+
+    html = client.get("/desk").text
+    assert html.index("add-custom-mcp") < html.index("Your connectors ·")
+    with OAuthServer().running() as server, concurrent.futures.ThreadPoolExecutor(1) as pool:
+        adding = pool.submit(post, "add", transport="http", url=server.url, check=True)
+        try:
+            assert handoff.wait(12)
+            assert post("authorization")["url"] == urls[0]
+        finally:
+            post("cancel")
+        assert "cancelled" in adding.result(timeout=10)["test"]["error"]
+        assert not post("authorization")["url"]
+        assert not c.signed_in(c.find("custom"))
+        handoff.clear()
+        retry = pool.submit(post, "test")
+        try:
+            assert handoff.wait(12)
+            link = post("authorization")["url"]
+            assert link == urls[-1] and link != urls[0]
+            with httpx.Client(follow_redirects=True) as http:
+                assert "Return to Kaos" in http.get(link).text
+            assert retry.result(timeout=15)["test"]["tools"] == ["whoami"]
+        finally:
+            if not retry.done():
+                post("cancel")
+        assert not post("authorization")["url"]
+        assert c.signed_in(c.find("custom"))
+        asyncio.run(use())
+        assert len(urls) == 2
+
+
+def test_unreachable_custom_mcp_gives_vpn_help_before_login(client, monkeypatch):
+    import asyncio
+    from kaos.harness import connectors
+
+    async def unreachable(*args, **kwargs):
+        await asyncio.sleep(8)
+        raise AssertionError("The connection deadline did not fire")
+
+    monkeypatch.setattr(connectors, "CONNECT_TIMEOUT", 0.05)
+    monkeypatch.setattr(connectors, "login", unreachable)
+    result = client.post("/api/desk/connectors", json={
+        "op": "add", "name": "private", "transport": "http",
+        "url": "https://private.example/mcp", "check": True}).json()["test"]
+    assert not result["ok"] and "VPN" in result["hint"]
+    assert "download" not in result["hint"]
+
+
+async def test_authorization_extends_only_the_interactive_deadline(desk, monkeypatch):
+    import asyncio
+    import webbrowser
+    from kaos.harness import connectors
+    from kaos.ui.desk import _connect_interactive
+
+    async def slow_user(c, open_url):
+        open_url("https://example.org/authorize")
+        await asyncio.sleep(0.1)
+        return {"ok": True}
+
+    monkeypatch.setattr(webbrowser, "open", lambda _: False)
+    monkeypatch.setattr(connectors, "CONNECT_TIMEOUT", 0.03)
+    monkeypatch.setattr(connectors, "login", slow_user)
+    c = connectors.Connector(name="remote", transport="http", url="https://example.org/mcp")
+    assert (await _connect_interactive(desk, c))["ok"]
+    assert not desk.authorizations
