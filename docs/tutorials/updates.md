@@ -6,7 +6,7 @@ When another machine has a newer build, compare the installed version and the la
 
 [![Check for a desktop update](../../website/assets/tutorials/updates.webp)](https://www.kaosharness.com/learn/updates)
 
-**[Watch the narrated tutorial (0:30)](https://youtu.be/-pLA_oJlpKA?t=210)** · [Read online](https://www.kaosharness.com/guides/updates) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Download Kaos](https://www.kaosharness.com/download)
+**[Watch the narrated tutorial (0:30)](https://youtu.be/PYU2wTi6sEw?t=210)** · [Read online](https://www.kaosharness.com/guides/updates) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Download Kaos](https://www.kaosharness.com/download)
 
 ## Before you start
 

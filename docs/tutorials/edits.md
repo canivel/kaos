@@ -6,7 +6,7 @@ A proposed change may solve the right problem in the wrong file. Compare the pro
 
 [![Approve an edit and check the diff](../../website/assets/tutorials/edits.webp)](https://www.kaosharness.com/learn/edits)
 
-**[Watch the narrated tutorial (0:33)](https://youtu.be/-pLA_oJlpKA?t=103)** · [Read online](https://www.kaosharness.com/guides/edits) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/PYU2wTi6sEw?t=103)** · [Read online](https://www.kaosharness.com/guides/edits) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival)
 
 ## Before you start
 

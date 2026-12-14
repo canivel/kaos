@@ -6,7 +6,7 @@ A plan, a code review and a publication request carry different permissions. Use
 
 [![Plan, review and publish from chat](../../website/assets/tutorials/commands.webp)](https://www.kaosharness.com/learn/commands)
 
-**[Watch the narrated tutorial (0:33)](https://youtu.be/-pLA_oJlpKA?t=139)** · [Read online](https://www.kaosharness.com/guides/commands) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/PYU2wTi6sEw?t=139)** · [Read online](https://www.kaosharness.com/guides/commands) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
 
 ## Before you start
 

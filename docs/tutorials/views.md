@@ -6,7 +6,7 @@ A short chat is easier to follow while you work. When you need to explain an edi
 
 [![Switch views and attach context](../../website/assets/tutorials/views.webp)](https://www.kaosharness.com/learn/views)
 
-**[Watch the narrated tutorial (0:31)](https://youtu.be/-pLA_oJlpKA?t=36)** · [Read online](https://www.kaosharness.com/guides/views) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md)
+**[Watch the narrated tutorial (0:31)](https://youtu.be/PYU2wTi6sEw?t=36)** · [Read online](https://www.kaosharness.com/guides/views) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md)
 
 ## Before you start
 

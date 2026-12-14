@@ -10,7 +10,7 @@
   <a href="https://www.kaosharness.com/#factory">Watch Software factory</a> ·
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
-  <a href="docs/tutorials/README.md"><strong>50 written and video tutorials</strong></a> · <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
+  <a href="docs/tutorials/README.md"><strong>52 written and video tutorials</strong></a> · <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
   <a href="#bug-fixes-and-regression-tests">Benchmarks</a> · <a href="https://github.com/canivel/kaos/issues/new/choose">Report a bug or suggest a feature</a>
 </p>
 
@@ -41,6 +41,10 @@ We asked Kaos and OpenCode to fix 49 small Python and JavaScript bugs using the 
 A fix had to pass the project tests and unseen examples. The regression test also had to accept the correct implementation. Both percentages use all 49 tasks. Time and estimated token cost include failed attempts. We ran the model locally and applied the same token prices to both harnesses.
 
 [Compare each task and recompute the scores](benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](docs/project-checks.md#small-bug-fixes)
+
+## Conversations in Kaos 3.8
+
+[Paste a screenshot and a request log](docs/tutorials/paste.md) to investigate a duplicate upload. [Edit your question or fork a reply](docs/tutorials/chat-actions.md) to try another approach. The original chat stays available. Both conversations use the same project files.
 
 ## Software factory in Kaos 3.8
 

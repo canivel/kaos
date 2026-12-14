@@ -10,6 +10,16 @@ Open a project, choose an agent and describe the change you want. The Changes pa
 
 **[Download a build](https://github.com/canivel/kaos/releases/latest)**　·　[Try the AI gateway](../examples/gateway/README.md)　·　[Terminal commands](cli-reference.md)
 
+## Work with a message
+
+Select text in either side of the chat. **Copy** keeps the full Markdown. **Copy code** copies one block. **Quote** adds the selection or whole message to your draft. **Share** lets you review and redact the message before copying, saving Markdown or opening a system share sheet where available.
+
+Choose **Edit** on your own message to revise it in a new conversation. Choose **Fork** to include the selected message. Sending starts the separate chat. Cancel restores the previous draft. The fork uses up to 20 recent messages and 24,000 characters, without copying tools, permissions or attachment data. Both chats use the current project files. Use a separate checkout for isolated file changes.
+
+Paste, drop or choose up to six UTF-8 text files and PNG, JPEG or WebP images. Use at most 6 MiB total and 48,000 text characters. Select a single agent, finish the current turn and send an ordinary message. Use a vision-capable model for images. Support depends on the model and its adapter. The Gemini CLI and Claude Agent SDK adapters currently take text only. Kaos sends the files with the turn and keeps the filenames in the transcript. Replies, provider history and logs may contain information from those files. Review the contents before sending.
+
+[Try the message actions](tutorials/chat-actions.md) · [Attach a log and screenshot](tutorials/paste.md)
+
 ## Verify a customer workflow
 
 In **Software factory**, choose **Browser checks** to replay a trusted local static page in Chrome. Open **GitHub issues** to link a report, reproduce it with your own command and review a draft before sending files. [Follow both workflows](factory-38.md).

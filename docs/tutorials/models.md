@@ -6,7 +6,7 @@ A failed turn can leave useful edits on disk. Check the last action before switc
 
 [![Select a model and recover a failed turn](../../website/assets/tutorials/models.webp)](https://www.kaosharness.com/learn/models)
 
-**[Watch the narrated tutorial (0:33)](https://youtu.be/-pLA_oJlpKA?t=175)** · [Read online](https://www.kaosharness.com/guides/models) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/PYU2wTi6sEw?t=175)** · [Read online](https://www.kaosharness.com/guides/models) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
 
 ## Before you start
 

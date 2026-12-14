@@ -50,6 +50,9 @@ class AgentSDKProvider(LLMProvider):
         tools: list[dict] | None = None,
         tool_choice: str | None = None,
     ) -> LLMResponse:
+        from kaos.harness.attachments import split_images
+        if split_images(messages)[1]:
+            raise ValueError("Use the Claude CLI or a vision model for image inputs.")
         try:
             from claude_agent_sdk import query, ClaudeAgentOptions, ResultMessage
         except ImportError:

@@ -6,7 +6,7 @@ A custom MCP server can be reachable only on your company network. Check that co
 
 [![Connect a custom MCP server](../../website/assets/tutorials/connectors.webp)](https://www.kaosharness.com/learn/connectors)
 
-**[Watch the narrated tutorial (0:31)](https://youtu.be/-pLA_oJlpKA?t=280)** · [Read online](https://www.kaosharness.com/guides/connectors) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md)
+**[Watch the narrated tutorial (0:31)](https://youtu.be/PYU2wTi6sEw?t=280)** · [Read online](https://www.kaosharness.com/guides/connectors) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md)
 
 ## Before you start
 

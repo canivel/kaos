@@ -6,7 +6,7 @@
 
 [![Kaos planning a software factory build](../website/assets/tutorials/planning.webp)](https://www.kaosharness.com/learn/planning)
 
-**[Browse 50 illustrated tutorials](tutorials/README.md)** · [Read by topic](https://www.kaosharness.com/docs#articles) · [Search the video lessons](https://www.kaosharness.com/tutorials)
+**[Browse 52 illustrated tutorials](tutorials/README.md)** · [Read by topic](https://www.kaosharness.com/docs#articles) · [Search the video lessons](https://www.kaosharness.com/tutorials)
 
 Start with [your first project](tutorials/install.md), [a supervised edit](tutorials/edits.md) or [a check that follows you across models](tutorials/cross-model.md). Each guide includes a narrated video, English captions and a result you can verify.
 

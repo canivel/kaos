@@ -725,8 +725,6 @@ function show(view) {
 function goHome() { if (cur && cur.es) cur.es.close(); cur = null; show('home'); refresh(); $('first').focus(); }
 function atBottom() { const l = $('log'); return l.scrollHeight - l.scrollTop - l.clientHeight < 80; }
 function add(node) { const stick = atBottom(); $('stream').append(node); if (stick) $('log').scrollTop = $('log').scrollHeight; return node; }
-const userMsg = (text) => el('div', { class: 'msg user' }, el('div', { class: 'who', text: 'you' }), el('div', { class: 'b', text }));
-
 function setInfo(info) {
   cur.info = info;
   $('h-title').textContent = info.title || 'New conversation';
@@ -767,19 +765,21 @@ function handle(ev) {
   const d = ev.data || {};
   switch (ev.type) {
     case 'agent_status': routes.receive(d); break;
-    case 'user': closeChoice(); add(userMsg(routes.message(d.text))); cur.text = null; break;
+    case 'user':
+      closeChoice(); add(chat.message(d.text,true,ev.seq,d.files).node); cur.text = null; break;
     case 'history':
-      if (d.role === 'user') add(userMsg(d.text));
-      else if (d.text) add(el('div', { class: 'msg' }, md(d.text)));
+      if (d.text) add(chat.message(d.text,d.role==='user',ev.seq,d.files).node);
       break;
     case 'turn_start': cur.text = null; if (!cur.busy) setBusy(true); break;
     case 'text': {
-      if (!cur.text) cur.text = { raw: '', node: add(el('div', { class: 'msg' })) };
-      const t = cur.text; t.raw += d.text || '';
-      if (!t.pending) { t.pending = true; requestAnimationFrame(() => { t.pending = false; const stick = atBottom(); t.node.replaceChildren(md(t.raw)); if (stick) $('log').scrollTop = $('log').scrollHeight; }); }
+      if (!cur.text) {
+        cur.text = chat.message('',false,ev.seq,[],true);
+        add(cur.text.node);
+      }
+      cur.text.update(cur.text.raw + (d.text || ''), ev.seq);
       break; }
     case 'text_discard':
-      if (cur.text) { cur.text.raw = ''; cur.text.node.replaceChildren(); }
+      if (cur.text) { cur.text.node.remove(); cur.text = null; }
       break;
     case 'tool_call': {
       let t = cur.tools.get(String(d.id));
@@ -904,6 +904,7 @@ async function openConv(id) {
   voice.cancel();
   const snap = await api('conversations/' + id);
   cur = { id, tools: new Map(), asks: new Map(), text: null, busy: false, info: snap.info };
+  chat.reset($('input')); $('input').value = ''; grow($('input'));
   show('conv'); $('stream').replaceChildren();
   $('app').classList.toggle('nopanel', false);
   cur.replay = true; for (const ev of snap.events) handle(ev); cur.replay = false;
@@ -924,10 +925,12 @@ async function startConv(text) {
   if (!text.trim()) { $('home-err').textContent = 'describe the task first'; return; }
   if (voice.busy()) return;
   text = routes.prepare(text);
-  $('go').disabled = true;
-  try { const info = await api('conversations', { cwd, text }); $('first').value = ''; grow($('first')); await openConv(info.id); }
+  const extra = chat.payload($('first')); if (!extra) return;
+  const d = chat.draft($('first')); d.sending = true;
+  $('go').disabled = true; $('first').readOnly = true;
+  try { const info = await api('conversations', { cwd, text, ...extra }); chat.reset($('first')); $('first').value = ''; grow($('first')); await openConv(info.id); }
   catch (e) { $('home-err').textContent = e.message; }
-  finally { $('go').disabled = false; }
+  finally { d.sending = false; $('go').disabled = false; $('first').readOnly = false; }
 }
 // ── the + button beside the message box ──────────────────────────
 // One menu for everything you can add to a message or switch on for the
@@ -964,6 +967,7 @@ function openPlus(btn, home) {
   const item = (name, hint, run) => el('button', { class: 'item', onclick: run }, el('b', { text: name }), el('span', { text: hint }));
   const folder = home ? $('cwd').value.trim() : (cur && cur.info.cwd);
   const kids = [el('h5', { text: 'Add to the message' }),
+    item('Upload files or images', 'Paste, drop or choose text files and screenshots', () => { closePlus(); chat.choose(home ? $('first') : $('input')); }),
     item('File or folder', folder ? 'from this project: type to find it' : 'choose the project folder first', () => folder ? plusFiles(btn, home, folder) : (closePlus(), $('cwd').focus()))];
   if (home) kids.push(item('Project folder', 'where the agent works', () => { closePlus(); $('pick').click(); }));
   kids.push(el('h5', { text: 'Give the agent more' }),
@@ -1063,20 +1067,27 @@ async function send() {
   // anything else waits for it (the server decides). Stop is the button with
   // nothing typed, or Escape.
   if (voice.busy()) return;
-  const draft = $('input').value.trim(); if (!draft) return;
+  const input = $('input'), owner = cur, d = chat.draft(input);
+  const draft = input.value.trim();
+  if (!draft) return chat.toast('Add a message first.');
+  const extra = chat.payload(input);
+  if (!extra) return;
   const text = routes.prepare(draft);
   closeChoice();
-  $('input').value = ''; grow($('input'));
+  d.sending = true; input.readOnly = true;
   try {
-    if (!cur.info.live) {
-      // reopening takes a moment (the agent and its connectors start): show the message at once
-      add(userMsg(text)); const wait = add(el('div', { class: 'note', text: 'reopening this conversation…' })); setBusy(true);
-      try { const info = await api('conversations', { resume: cur.id, cwd: cur.info.cwd, text }); await openConv(info.id); }
-      catch (e) { wait.remove(); setBusy(false); throw e; }
+    if (extra.fork || !owner.info.live) {
+      const source = extra.fork ? {} : {resume:owner.id,cwd:owner.info.cwd};
+      const info = await api('conversations',{...source,text,...extra});
+      if (cur===owner) await openConv(info.id);
+    } else {
+      await api('conversations/' + owner.id + '/prompt', {text,...extra});
+      if (cur===owner) { chat.reset(input); input.value = ''; grow(input); }
     }
-    else await api('conversations/' + cur.id + '/prompt', { text });
-    routes.reset();
-  } catch (e) { $('input').value = draft; add(el('div', { class: 'note err', text: e.message })); }
+    if (cur===owner) routes.reset();
+  } catch (e) {
+    if (cur===owner) add(el('div',{class:'note err',text:e.message}));
+  } finally { d.sending = false; input.readOnly = false; if (cur===owner) input.focus(); }
 }
 function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(220, t.scrollHeight) + 'px'; }
 
@@ -1668,7 +1679,7 @@ $('first').addEventListener('input', () => grow($('first')));
 $('first').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); startConv($('first').value); } });
 $('plus').onclick = (e) => openPlus(e.currentTarget, false);
 $('plus-home').onclick = (e) => openPlus(e.currentTarget, true);
-$('sendbtn').onclick = () => { if (cur && cur.busy && !$('input').value.trim()) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); else send(); };
+$('sendbtn').onclick = () => { if (cur && cur.busy && !$('input').value.trim() && !chat.draft($('input')).files.length) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); else send(); };
 // slash commands: the same set the terminal client has (kaos.harness.commands)
 async function slashMenu() {
   const box = $('slashmenu'), v = $('input').value;
@@ -1698,6 +1709,7 @@ SUGGESTIONS.forEach(([title, desc, prompt], i) => $('suggs').append(el('button',
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('factory').open && cur && cur.busy) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); });
 
 </script>
+<script src="/static/conversation.js"></script>
 <script src="/static/routes.js"></script>
 <script src="/static/voice.js"></script>
 <script src="/static/updates.js"></script>
@@ -1718,7 +1730,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('fact
 <script>
 (async () => {
   try { await refresh(); } catch (e) { document.body.replaceChildren(el('p', { style: 'padding:40px', text: 'Kaos could not start: ' + e.message })); return; }
-  routes.init(); voice.init(); updates.init();
+  routes.init(); voice.init(); chat.init(); updates.init();
   drawSetup();
   show('home');
   const link = new URLSearchParams(location.hash.slice(1));     // #c=<conversation>&tab=learning

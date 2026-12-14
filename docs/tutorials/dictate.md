@@ -6,7 +6,7 @@ Dictation works well for a long explanation of a bug. File paths, version number
 
 [![Dictate and review a request](../../website/assets/tutorials/dictate.webp)](https://www.kaosharness.com/learn/dictate)
 
-**[Watch the narrated tutorial (0:30)](https://youtu.be/-pLA_oJlpKA?t=70)** · [Read online](https://www.kaosharness.com/guides/dictate) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md)
+**[Watch the narrated tutorial (0:30)](https://youtu.be/PYU2wTi6sEw?t=70)** · [Read online](https://www.kaosharness.com/guides/dictate) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md)
 
 ## Before you start
 

@@ -266,9 +266,12 @@ class AnthropicProvider(LLMProvider):
                     })
                 anthropic_messages.append({"role": "assistant", "content": content})
             else:
+                from kaos.harness.attachments import split_images
+                plain, images = split_images([msg])
+                content = plain[0].get("content", "")
                 anthropic_messages.append({
                     "role": msg.get("role", "user"),
-                    "content": msg.get("content", ""),
+                    "content": [{"type": "text", "text": content}, *images] if images else content,
                 })
 
         payload: dict[str, Any] = {
@@ -891,6 +894,17 @@ class ClaudeCodeProvider(LLMProvider):
         effective_model = model or self.model_id
         # Strip CLAUDECODE so nested claude --print doesn't refuse to start.
         env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
+        from kaos.harness.attachments import split_images
+        messages, images = split_images(messages)
+        if images:
+            import tempfile
+            if not self._structured() or "--input-format" not in self._help():
+                raise ValueError("This Claude CLI cannot accept images. Update it or use a vision model.")
+            system = self._system_text(messages, tools)
+            with tempfile.TemporaryDirectory(prefix="kaos-model-") as workdir:
+                out = await self._run_cli(effective_model, system, tools, env, on_delta,
+                                          self._turns_text(messages), workdir, images=images)
+            return self._parse_stream(out, bool(tools))
         if self._structured():
             return await self._chat_structured(effective_model, messages, tools, env,
                                                on_delta=on_delta)
@@ -1063,7 +1077,7 @@ class ClaudeCodeProvider(LLMProvider):
         return response
 
     async def _run_cli(self, model: str, system: str, tools: list[dict] | None, env: dict,
-                       on_delta, text: str, workdir: str, session=None) -> str:
+                       on_delta, text: str, workdir: str, session=None, images=()) -> str:
         sp = os.path.join(workdir, "system.txt")
         with open(sp, "w", encoding="utf-8") as f:
             f.write(system)
@@ -1073,6 +1087,10 @@ class ClaudeCodeProvider(LLMProvider):
         if model:
             cmd += ["--model", model]
         cmd += ["--output-format", "stream-json", "--verbose"]
+        if images:
+            cmd += ["--input-format", "stream-json"]
+            text = json.dumps({"type": "user", "message": {"role": "user", "content": [
+                {"type": "text", "text": text}, *images]}}) + "\n"
         if session is not None:
             cmd += ["--resume" if session.sent else "--session-id", session.sid]
         watch = None

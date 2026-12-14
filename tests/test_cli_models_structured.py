@@ -358,3 +358,17 @@ def test_an_older_gemini_keeps_the_text_protocol(tmp_path):
     seen = _seen(tmp_path)
     assert "--policy" not in seen["argv"] and "plan" not in seen["argv"]
     assert "--output-format" not in seen["argv"] and "[AVAILABLE TOOLS]" in seen["stdin"]
+
+
+def test_image_is_sent_to_codex_as_a_temporary_file(tmp_path, monkeypatch):
+    p = _codex(tmp_path, monkeypatch, help=CODEX_HELP + "\n--image\n", last="Image received",
+               stdout=_events({"type":"item.completed", "item":{
+                   "type":"agent_message","text":"Image received"}}))
+    msg = {"role":"user", "content":[{"type":"text","text":"Check screen"},
+           {"type":"image_url","image_url":{"url":"data:image/png;base64,iVBORw0KGgo="}}]}
+    asyncio.run(p.chat("m", [msg]))
+    seen = _seen(tmp_path)
+    args = seen["argv"]
+    image = args[args.index("--image") + 1]
+    assert image.endswith(".png") and not os.path.exists(image)
+    assert "Check screen" in seen["stdin"] and "base64" not in seen["stdin"]

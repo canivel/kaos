@@ -2055,5 +2055,81 @@
     ],
     "check": "Only the intended setting is active. A copied rule stays pending in the destination.",
     "duration": 34.9
+  },
+  {
+    "id": "paste",
+    "title": "Paste screenshots and files into chat",
+    "ref": "app.md",
+    "commands": [
+      "app"
+    ],
+    "prep": "Choose one vision-capable model and turn off second opinion for this turn. Use a sample screenshot and a short UTF-8 log. This demonstration uses a scripted reply.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Attach context",
+        "text": "A retry saved two copies of one photo. Paste a screenshot and the request log into the message box before you ask why.",
+        "detail": "Use Command V on Mac or Control V on Windows and Linux. You can also drag files onto either message box or choose Upload files or images from the plus menu.",
+        "time": 0.0
+      },
+      {
+        "label": "Review the files",
+        "text": "Check the names before sending. Click a preview to copy the image or the contents of a text file. Use the cross to remove it.",
+        "detail": "Use up to six files totaling 6 MiB. Text files may contain up to 48,000 characters in total. Images can be PNG, JPEG or WebP. Clipboard image copying depends on your system.",
+        "time": 9.0
+      },
+      {
+        "label": "Remove a file",
+        "text": "We only need the screenshot for this follow-up. Remove the log. It stays on your computer when you send this message.",
+        "detail": "Use a normal single-agent prompt. If the agent is busy, wait for its reply. A pasted file goes to the selected model on Send. Remove private information first.",
+        "time": 17.8
+      },
+      {
+        "label": "Check what was sent",
+        "text": "The first request lists both files. The follow-up lists just the screenshot. Reattach the original file if another turn needs it.",
+        "detail": "The chat records filenames. An agent or provider can retain content or repeat it in a reply. Attachments never create files in the project by themselves.",
+        "time": 25.8
+      }
+    ],
+    "check": "Only the files you chose appear beneath each request. The project folder is unchanged.",
+    "duration": 35.2
+  },
+  {
+    "id": "chat-actions",
+    "title": "Edit, fork and share a conversation",
+    "ref": "app.md",
+    "commands": [
+      "app"
+    ],
+    "prep": "Open a conversation with a finished reply. This example uses a scripted answer about duplicate uploads. The original project stays open throughout.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Copy a message",
+        "text": "Select any text in the conversation. Use Copy for the full message, or Copy code for a single code block.",
+        "detail": "Copy keeps the original Markdown. Select part of a reply and choose Quote to add it to your draft. With nothing selected, Quote includes the entire message.",
+        "time": 0.0
+      },
+      {
+        "label": "Revise your question",
+        "text": "Choose Edit on your own post. Change the request before sending it. Cancel restores your previous draft.",
+        "detail": "Sending the edit starts a new chat with the text before that message. The original request and its later replies stay in the first conversation.",
+        "time": 8.1
+      },
+      {
+        "label": "Try another approach",
+        "text": "To keep the answer, choose Fork under the reply. Ask for a replay test in the new conversation.",
+        "detail": "Fork includes the selected message and up to 19 earlier messages within 24,000 characters. It does not undo file edits, rerun tools or pass on attachments. Both chats use the current project folder.",
+        "time": 15.8
+      },
+      {
+        "label": "Review before sharing",
+        "text": "Choose Share to preview one message. Remove any private details, then copy the text or use the system share menu if available.",
+        "detail": "You can also save Markdown where downloads are supported. Kaos does not publish a public link. Check the text for anything the agent quoted from your project.",
+        "time": 23.1
+      }
+    ],
+    "check": "Open both conversations from the sidebar. The original still has its later replies and the fork shows the new request separately.",
+    "duration": 32.5
   }
 ]

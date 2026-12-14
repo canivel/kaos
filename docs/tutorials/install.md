@@ -6,7 +6,7 @@ Start with a project you can change safely. A small request in a disposable fold
 
 [![Set up your first project](../../website/assets/tutorials/install.webp)](https://www.kaosharness.com/learn/install)
 
-**[Watch the narrated tutorial (0:33)](https://youtu.be/-pLA_oJlpKA?t=0)** · [Read online](https://www.kaosharness.com/guides/install) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival) · [Download Kaos](https://www.kaosharness.com/download)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/PYU2wTi6sEw?t=0)** · [Read online](https://www.kaosharness.com/guides/install) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival) · [Download Kaos](https://www.kaosharness.com/download)
 
 ## Before you start
 

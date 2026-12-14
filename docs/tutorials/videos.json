@@ -1,54 +1,54 @@
 {
   "install": {
-    "youtube": "-pLA_oJlpKA",
+    "youtube": "PYU2wTi6sEw",
     "start": 0,
     "video": 3,
     "end": 36
   },
   "views": {
-    "youtube": "-pLA_oJlpKA",
+    "youtube": "PYU2wTi6sEw",
     "start": 36,
     "video": 38,
     "end": 70
   },
   "dictate": {
-    "youtube": "-pLA_oJlpKA",
+    "youtube": "PYU2wTi6sEw",
     "start": 70,
     "video": 72,
     "end": 103
   },
   "edits": {
-    "youtube": "-pLA_oJlpKA",
+    "youtube": "PYU2wTi6sEw",
     "start": 103,
     "video": 105,
     "end": 139
   },
   "commands": {
-    "youtube": "-pLA_oJlpKA",
+    "youtube": "PYU2wTi6sEw",
     "start": 139,
     "video": 141,
     "end": 175
   },
   "models": {
-    "youtube": "-pLA_oJlpKA",
+    "youtube": "PYU2wTi6sEw",
     "start": 175,
     "video": 177,
     "end": 210
   },
   "updates": {
-    "youtube": "-pLA_oJlpKA",
+    "youtube": "PYU2wTi6sEw",
     "start": 210,
     "video": 212,
     "end": 243
   },
   "report": {
-    "youtube": "-pLA_oJlpKA",
+    "youtube": "PYU2wTi6sEw",
     "start": 243,
     "video": 245,
     "end": 280
   },
   "connectors": {
-    "youtube": "-pLA_oJlpKA",
+    "youtube": "PYU2wTi6sEw",
     "start": 280,
     "video": 282,
     "end": 314
@@ -298,5 +298,17 @@
     "start": 114,
     "video": 116,
     "end": 150
+  },
+  "paste": {
+    "youtube": "PYU2wTi6sEw",
+    "start": 314,
+    "video": 316,
+    "end": 352
+  },
+  "chat-actions": {
+    "youtube": "PYU2wTi6sEw",
+    "start": 352,
+    "video": 354,
+    "end": 387
   }
 }

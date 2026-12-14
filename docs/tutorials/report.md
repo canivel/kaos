@@ -6,7 +6,7 @@ A useful bug report gives another developer a way to reproduce the failure. Star
 
 [![Send a reproducible bug report](../../website/assets/tutorials/report.webp)](https://www.kaosharness.com/learn/report)
 
-**[Watch the narrated tutorial (0:34)](https://youtu.be/-pLA_oJlpKA?t=243)** · [Read online](https://www.kaosharness.com/guides/report) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Issue forms](https://github.com/canivel/kaos/issues/new/choose)
+**[Watch the narrated tutorial (0:34)](https://youtu.be/PYU2wTi6sEw?t=243)** · [Read online](https://www.kaosharness.com/guides/report) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Issue forms](https://github.com/canivel/kaos/issues/new/choose)
 
 ## Before you start
 

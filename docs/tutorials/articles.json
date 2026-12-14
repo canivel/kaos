@@ -198,5 +198,13 @@
   "rule-review": {
     "intro": "An earlier decision required retaining original photos. The project now needs to delete them after import. Two opposite rules on the same setting would block every edit.",
     "tip": "Make the replacement active only after you confirm the new requirement. Copying a rule to another project creates a separate decision there."
+  },
+  "chat-actions": {
+    "intro": "You have a useful answer about a duplicate upload. You want to try a different fix and send one paragraph to a colleague. Keep the first discussion open while you try the alternative.",
+    "tip": "For an alternative answer to the same question, edit your original request. To build on a particular answer, fork from that reply."
+  },
+  "paste": {
+    "intro": "A screenshot shows the same photo twice, and a log shows two requests. Give the model both pieces of evidence in one message without adding a file to the repository.",
+    "tip": "If the attachment is rejected, check the format, size and model. On a system that only pastes a file path, drop the file into the composer or use the plus menu."
   }
 }

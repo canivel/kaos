@@ -266,12 +266,28 @@ class _CLIModel(LLMProvider):
             workdir, files = os.path.join(root, "cwd"), os.path.join(root, "files")
             os.mkdir(workdir)
             os.mkdir(files)
+            from kaos.harness.attachments import split_images
+            messages, images = split_images(messages)
+            flags = []
+            if images:
+                import base64
+                if self.binary != "codex" or not self._structured() or "--image" not in self._help():
+                    raise ValueError("This CLI cannot accept images. Choose a vision model.")
+                for n, image in enumerate(images):
+                    source = image["source"]
+                    suffix = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
+                    path = os.path.join(files, f"image-{n}." + suffix[source["media_type"]])
+                    with open(path, "xb") as f:
+                        f.write(base64.b64decode(source["data"], validate=True))
+                    flags.extend(["--image", path])
             if self._structured():
                 system = system_text(messages, tools, self.arguments_as)
                 turns = ClaudeCodeProvider._turns_text(messages)
                 for _ in range(2):
                     cmd, extra = self._structured_command(wanted, workdir, files, system,
                                                           bool(tools))
+                    if flags:
+                        cmd[2:2] = flags
                     rc, out, err = await self._run(
                         cmd, turns, workdir, {**os.environ, **extra} if extra else None)
                     if not self._rejected_options(rc, out, err):

@@ -4,7 +4,7 @@ This folder is outside the Vercel project. The source cuts and alternate sizes s
 
 | Topic | YouTube | Cover |
 | --- | --- | --- |
-| Desktop | [9 chapters](https://youtu.be/-pLA_oJlpKA) | [JPG](covers/desktop-cover.jpg) |
+| Desktop | [11 chapters](https://youtu.be/PYU2wTi6sEw) | [JPG](covers/desktop-cover.jpg) |
 | Software factory | [9 chapters](https://youtu.be/MHv93mlw5cQ) | [JPG](covers/factory-cover.jpg) |
 | Deterministic learning | [10 chapters](https://youtu.be/AMWPqHhV3Hw) | [JPG](covers/learning-cover.jpg) |
 | Agent runtime | [10 chapters](https://youtu.be/3_MW8PBnXk0) | [JPG](covers/runtime-cover.jpg) |
