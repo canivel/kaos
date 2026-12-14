@@ -429,7 +429,7 @@ wheels = [
 
 [[package]]
 name = "kaos-harness"
-version = "3.4.3"
+version = "3.5.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
@@ -444,6 +444,7 @@ agent-sdk = [
 ]
 all = [
     { name = "claude-agent-sdk" },
+    { name = "cryptography" },
     { name = "httpx" },
     { name = "mcp" },
     { name = "starlette" },
@@ -454,6 +455,7 @@ benchmarks = [
     { name = "numpy" },
 ]
 desktop = [
+    { name = "cryptography" },
     { name = "httpx" },
     { name = "pywebview" },
     { name = "starlette" },
@@ -462,6 +464,7 @@ desktop = [
 ]
 dev = [
     { name = "claude-agent-sdk" },
+    { name = "cryptography" },
     { name = "httpx" },
     { name = "mcp" },
     { name = "pytest" },
@@ -479,6 +482,7 @@ router = [
     { name = "httpx" },
 ]
 ui = [
+    { name = "cryptography" },
     { name = "httpx" },
     { name = "starlette" },
     { name = "textual" },
@@ -489,6 +493,7 @@ ui = [
 requires-dist = [
     { name = "claude-agent-sdk", marker = "extra == 'agent-sdk'", specifier = ">=0.2" },
     { name = "click", specifier = ">=8.1" },
+    { name = "cryptography", marker = "extra == 'ui'", specifier = ">=43" },
     { name = "httpx", marker = "extra == 'router'", specifier = ">=0.27" },
     { name = "kaos-harness", extras = ["all"], marker = "extra == 'dev'" },
     { name = "kaos-harness", extras = ["mcp", "router", "ui", "eval", "agent-sdk"], marker = "extra == 'all'" },

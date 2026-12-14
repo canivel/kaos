@@ -210,3 +210,28 @@ select.pill { appearance: auto; min-width: 0; padding-inline: 5px; }
 .simple .run-result ~ .note.run-summary { display: none; }
 .agent-card details .md { font-size: 13px; padding-top: 8px; }
 .agent-card .md pre { white-space: pre-wrap; }
+
+/* Application updates */
+#update-dialog { width:min(446px,90vw); border:1px solid #423a57; background:#131219; color:var(--text);
+  border-radius:19px; padding:26px; box-shadow:0 18px 80px #0009; margin:auto; }
+#update-dialog::backdrop { background:#050409aa; backdrop-filter:blur(5px); }
+#update-dialog h2 { font-size:23px; letter-spacing:-.04em; font-weight:560; }
+#update-close { float:right; font-size:21px; color:var(--dim); width:32px; height:32px; }
+#update-version,#update-time,#update-preference small { display:block; color:var(--dim); font-size:13px; line-height:1.5; }
+#update-version { margin:5px 0 22px; }
+#update-preference:not([hidden]) { display:flex; align-items:flex-start; cursor:pointer; gap:20px; padding:17px 0; border-block:1px solid var(--line); }
+#update-preference small { margin-top:5px; }
+#update-auto { appearance:none; background:#44404e; border-radius:18px; flex:none; width:38px; height:22px; cursor:pointer; margin:1px 0; padding:3px; }
+#update-auto::before { content:''; display:block; width:16px; height:16px; background:white; border-radius:50%; }
+#update-auto:checked { background:#9271df; }
+#update-auto:checked::before { transform:translateX(16px); }
+#update-status { font-size:14px; margin-top:20px; line-height:1.55; }
+#update-time { margin-top:5px; font-size:12px; }
+#update-dialog .update-actions { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:22px; }
+#update-link { color:var(--accent); font-size:13px; }
+#update-open { margin:0 0 16px; }
+.update-badge, .foot button.update-badge { background:#2d2246; border:1px solid #58457d; color:#dccbff; border-radius:10px; padding:8px 10px; font-size:13px; }
+.update-badge::before { content:'↑'; margin-right:6px; }
+.update-badge[hidden],#update-install[hidden],#update-simple,.update-simple-badge { display:none!important; }
+.simple #update-simple,.simple .update-simple-badge:not([hidden]) {display:inline-flex!important;}
+.simple #update-simple {margin-left:8px;}

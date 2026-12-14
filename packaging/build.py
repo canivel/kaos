@@ -40,10 +40,11 @@ def stamp_build() -> Path:
     (kaos/buildinfo.py). The commit and its date only: nothing of this machine."""
     import json
     sys.path.insert(0, str(ROOT))
+    from update_package import runtime_id
     from kaos import buildinfo
     found = buildinfo.from_checkout()
     buildinfo.BUILD_FILE.write_text(json.dumps(
-        {"commit": found.get("commit", ""), "date": found.get("date", ""),
+        {"runtime": runtime_id(), "commit": found.get("commit", ""), "date": found.get("date", ""),
          "changed": bool(found.get("changed"))}), encoding="utf-8")
     return buildinfo.BUILD_FILE
 

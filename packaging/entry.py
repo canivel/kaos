@@ -26,6 +26,10 @@ def _quiet_streams() -> None:
 def main() -> None:
     _quiet_streams()
     argv = sys.argv[1:]
+    if getattr(sys, "frozen", False):
+        args = [arg for arg in argv if not arg.startswith("-psn_")]
+        gui = os.path.basename(sys.executable).lower().startswith("kaos-app")
+        sys._kaos_desk_launch = (not args and gui) or args[:1] == ["app"]
     if len(argv) >= 2 and argv[0] == "-m":
         import runpy
         sys.argv = [argv[1], *argv[2:]]

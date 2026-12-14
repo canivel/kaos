@@ -1,6 +1,6 @@
 [project]
 name = "kaos-harness"
-version = "3.4.3"
+version = "3.5.0"
 description = "KAOS — Kernel for Agent Orchestration & Sandboxing. Isolated, auditable, portable agent runtimes backed by SQLite."
 readme = "README.md"
 license = "MIT"
@@ -34,6 +34,7 @@ agent-sdk = [
     "claude-agent-sdk>=0.2",
 ]
 ui = [
+    "cryptography>=43",
     # `kaos chat` and `kaos app` default to the built-in KAOS agent, whose
     # model providers speak raw httpx: without it the agent has no model
     "kaos-harness[router]",
