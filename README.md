@@ -197,6 +197,8 @@ Automatic regression validation requires an offline test suite that runs in a cl
 
 Bring Git and a signed-in coding agent, API key or local model. Python is included. Both Mac installers are signed with Developer ID and notarized by Apple. The [download page](https://www.kaosharness.com/download) recommends a build when it can identify your Mac. On M-series Macs, choose Apple silicon. If macOS blocked an earlier 3.7.0 copy, [download the updated installer](https://www.kaosharness.com/download) and replace Kaos in Applications. The Windows installer is unsigned, and ordinary Windows shell commands run without a sandbox. [Installation and limitations](docs/app.md#install) · [Release checksums](https://github.com/canivel/kaos/releases/latest)
 
+[Connect a custom MCP server](docs/app.md#add-a-custom-mcp-server) from the top of the Connectors panel. Authorize in your browser, check the available tools and start a new chat.
+
 <details>
 <summary><strong>Run from source, use the terminal or connect an editor</strong></summary>
 

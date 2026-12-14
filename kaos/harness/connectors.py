@@ -365,7 +365,7 @@ def logout(c: Connector) -> bool:
 _DONE_PAGE = (b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
               b"Connection: close\r\n\r\n<!doctype html><title>KAOS</title>"
               b"<body style='font:16px system-ui;margin:4em auto;max-width:28em'>"
-              b"<h2>Signed in</h2><p>You can close this tab and go back to KAOS.</p>")
+              b"<h2>Return to Kaos</h2><p>Check the connection result in Kaos. You can close this tab.</p>")
 
 
 class _Callback:
@@ -430,6 +430,13 @@ def _oauth(c: Connector, *, callback: _Callback | None = None, open_url=None):
     async def redirect(url: str) -> None:
         if callback is None:
             raise NeedsLogin("sign-in needed")
+        from urllib.parse import urlsplit
+        target = urlsplit(url)
+        if not target.hostname or target.username is not None or not (
+            target.scheme == "https" or
+            (target.scheme == "http" and target.hostname in ("127.0.0.1", "::1", "localhost"))
+        ):
+            raise ConnectorError("The server supplied an unsafe sign-in address.")
         if open_url is not None:
             open_url(url)
 
@@ -659,7 +666,12 @@ class _Link:
             await asyncio.wait_for(self._ready.wait(), timeout)
         except asyncio.TimeoutError:
             self.error = f"did not answer within {timeout:.0f}s"
+            self._task.cancel()
             await self.close()
+        except asyncio.CancelledError:
+            self._task.cancel()
+            await self.close()
+            raise
 
     async def close(self) -> None:
         self._stop.set()
@@ -845,7 +857,11 @@ async def test(connector: Connector, *, timeout: float = CONNECT_TIMEOUT,
             {"name": t.name, "description": " ".join((t.description or "").split())[:200]}
             for t in link.tools] if info["ok"] else []
         info["prompt_details"] = hub.prompts()
-        info["hint"] = hint(info)
+        if not info["ok"] and probe.transport == "http" and info["error"].startswith("did not answer"):
+            info["hint"] = ("Check the MCP endpoint and your connection. If the service requires "
+                            "authorization, choose Sign in and finish in your browser.")
+        else:
+            info["hint"] = hint(info)
         return info
     finally:
         await hub.close()

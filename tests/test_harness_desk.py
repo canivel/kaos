@@ -829,3 +829,70 @@ def test_bug_report_uses_the_public_form_without_chat_data(client):
     assert "text: d.message }, reportBug()" in html
     form = yaml.safe_load((root / ".github/ISSUE_TEMPLATE/bug_report.yml").read_text())
     assert {field.get("id") for field in form["body"]} >= {"version", "steps", "expected", "actual"}
+
+
+def test_custom_mcp_authorization_and_retry(client, monkeypatch):
+    """Add, cancel the pending browser handoff, retry and use a tool in a new chat."""
+    import asyncio
+    import concurrent.futures
+    import threading
+    import webbrowser
+
+    httpx = pytest.importorskip("httpx")
+    pytest.importorskip("mcp")
+    pytest.importorskip("uvicorn")
+    from kaos.harness import connectors as c
+    from tests.fixtures.oauth_mcp_server import OAuthServer
+
+    handoff = threading.Event()
+    urls = []
+
+    def browser(url):
+        urls.append(url)
+        handoff.set()
+        return False  # user follows the fallback link
+
+    monkeypatch.setattr(webbrowser, "open", browser)
+    path = "/api/desk/connectors"
+
+    def post(op, **extra):
+        response = client.post(path, json=dict(op=op, name="custom", **extra))
+        assert response.status_code == 200
+        return response.json()
+
+    async def use():
+        hub = c.ConnectorHub([c.find("custom")])
+        try:
+            assert (await hub.connect())[0]["ok"]
+            assert "signed in" in await hub.call("custom", "whoami", {})
+        finally:
+            await hub.close()
+
+    html = client.get("/desk").text
+    assert html.index("add-custom-mcp") < html.index("Your connectors ·")
+    with OAuthServer().running() as server, concurrent.futures.ThreadPoolExecutor(1) as pool:
+        adding = pool.submit(post, "add", transport="http", url=server.url, check=True)
+        try:
+            assert handoff.wait(12)
+            assert post("authorization")["url"] == urls[0]
+        finally:
+            post("cancel")
+        assert "cancelled" in adding.result(timeout=10)["test"]["error"]
+        assert not post("authorization")["url"]
+        assert not c.signed_in(c.find("custom"))
+        handoff.clear()
+        retry = pool.submit(post, "test")
+        try:
+            assert handoff.wait(12)
+            link = post("authorization")["url"]
+            assert link == urls[-1] and link != urls[0]
+            with httpx.Client(follow_redirects=True) as http:
+                assert "Return to Kaos" in http.get(link).text
+            assert retry.result(timeout=15)["test"]["tools"] == ["whoami"]
+        finally:
+            if not retry.done():
+                post("cancel")
+        assert not post("authorization")["url"]
+        assert c.signed_in(c.find("custom"))
+        asyncio.run(use())
+        assert len(urls) == 2

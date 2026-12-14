@@ -1088,16 +1088,34 @@ async function drawConnectors(pane, cwd, live, stillHere) {
   const C = await api('connectors?cwd=' + encodeURIComponent(cwd || '')).catch(() => null);
   if (!stillHere()) return;
   if (!C) { pane.replaceChildren(el('div', { class: 'empty', text: 'Could not read connectors.' })); return; }
-  const results = connUI.results, redraw = () => drawConnectors(pane, cwd, live, stillHere);
+  const results = connUI.results, redraw = () => { if (stillHere()) drawConnectors(pane, cwd, live, stillHere); };
   const act = async (op, name, extra) => {
-    connUI.busy = op === 'login' ? 'Finish signing in to ' + name + ' in your browser. This page continues when you are done.' : '';
-    if (['test', 'login'].includes(op)) { results[name] = { pending: op }; redraw(); }
-    let r = null;
-    try { r = await api('connectors', { op, name, cwd, check: true, ...(extra || {}) }); if (r.test) results[r.test.name] = r.test; }
-    catch (e) { results[name] = { ok: false, error: e.message, tools: [] }; }
-    connUI.busy = '';
-    // A service that wants a sign-in: the person just asked to add it, so go straight there.
-    if (r && r.test && r.test.needs_login && ['add', 'add_catalog'].includes(op)) return act('login', r.test.name);
+    const checking = ['test', 'login', 'add', 'add_catalog'].includes(op);
+    if (checking && connUI.busy) return;
+    let polling, r = null;
+    if (checking) {
+      connUI.error = '';
+      connUI.busy = name;
+      connUI.authorize = '';
+      results[name] = { pending: op };
+      redraw();
+      polling = setInterval(async () => {
+        const status = await api('connectors', {op:'authorization', name}).catch(() => null);
+        if (connUI.busy === name && status?.url && !connUI.authorize) {
+          connUI.authorize = status.url;
+          redraw();
+        }
+      }, 850);
+    }
+    try {
+      r = await api('connectors', { op, name, cwd, check: true, ...(extra || {}) });
+      if (r.test) results[r.test.name] = r.test;
+    } catch (e) {
+      results[name] = { ok: false, error: e.message, tools: [] };
+      if (op === 'add' || op === 'add_catalog') connUI.error = e.message;
+    } finally {
+      if (checking) { clearInterval(polling); connUI.busy = ''; connUI.authorize = ''; }
+    }
     if (r && ['remove', 'logout'].includes(op)) delete results[name];
     redraw();
     return r;
@@ -1105,7 +1123,17 @@ async function drawConnectors(pane, cwd, live, stillHere) {
   const insert = (command) => { const box = cur ? $('input') : $('first'); box.value = command + ' '; box.focus(); };
   const liveBy = {}; for (const st of live) liveBy[st.name] = st;
   const kids = [el('div', { class: 'note', text: 'Connectors give the agent your tools, data and services. A change applies to the next conversation you start.' })];
-  if (connUI.busy) kids.push(el('div', { class: 'note wait', text: connUI.busy }));
+  if (connUI.error) kids.push(el('div', { class: 'note err', text: connUI.error }));
+  if (connUI.busy) {
+    const url = connUI.authorize;
+    kids.push(el('div', { class: 'conn', role:'status' },
+      el('b', {text: url ? 'Authorize ' + connUI.busy : 'Connecting to ' + connUI.busy + '…'}),
+      el('div', {class:'note', text: url ? 'Finish in your browser. If it didn’t open, use the link below.' :
+        'If a browser opens, approve the connection there. You have up to five minutes.'}),
+      el('div', {class:'row'},
+        url ? el('a',{class:'btn primary',target:'_blank',rel:'noopener noreferrer',href:url,text:'Open sign-in page ↗'}) : null,
+        el('button',{class:'btn',id:'cancel-mcp',text:'Cancel',onclick:()=>api('connectors',{op:'cancel',name:connUI.busy}).catch(()=>{})}))));
+  }
 
   const card = (c) => {
     const r = results[c.name], st = liveBy[c.name];
@@ -1116,7 +1144,7 @@ async function drawConnectors(pane, cwd, live, stillHere) {
     const buttons = [];
     if (!c.approved) buttons.push(el('button', { class: 'btn primary', text: 'allow this command', onclick: () => act('approve', c.name) }));
     else {
-      if (wantsLogin) buttons.push(el('button', { class: 'btn primary', text: 'sign in', onclick: () => act('login', c.name) }));
+      if (wantsLogin || (c.transport === 'http' && !c.signed_in && !c.headers.length)) buttons.push(el('button', { class: 'btn primary', text: 'sign in', onclick: () => act('login', c.name) }));
       buttons.push(el('button', { class: 'btn', text: c.enabled ? 'turn off' : 'turn on', onclick: () => act(c.enabled ? 'disable' : 'enable', c.name) }));
       buttons.push(el('button', { class: 'btn', text: 'test', onclick: () => act('test', c.name) }));
       if (c.signed_in) buttons.push(el('button', { class: 'btn', text: 'sign out', onclick: () => act('logout', c.name) }));
@@ -1135,6 +1163,23 @@ async function drawConnectors(pane, cwd, live, stillHere) {
       lines.length ? el('div', { class: 'res' + (r && r.ok === false && !r.pending ? ' bad' : ''), text: lines.join('\n') }) : null,
       prompts.length ? el('div', { class: 'row prompts' }, el('span', { class: 'res', text: 'ready-made prompts:' }), ...prompts.slice(0, 12).map(p => el('button', { class: 'chip', text: p, title: 'Put this in the message box', onclick: () => insert(p) }))) : null);
   };
+  const f = { name: el('input', { placeholder: 'name, e.g. tracker', spellcheck: 'false' }), target: el('input', { placeholder: 'command (npx -y some-mcp-server) or URL (https://…)', spellcheck: 'false' }), secret: el('input', { type:'password', autocomplete:'off', placeholder: 'optional secrets: TOKEN=${MY_TOKEN} OTHER=value', spellcheck: 'false' }) };
+  const err = el('div', { class: 'note err' });
+  const addNew = async () => {
+    const target = f.target.value.trim(), pairs = {}, name = f.name.value.trim();
+    if (!name || !target) { err.textContent = 'Give it a name and a command or URL.'; return; }
+    for (const part of f.secret.value.trim().split(/\s+/).filter(Boolean)) { const i = part.indexOf('='); if (i > 0) pairs[part.slice(0, i)] = part.slice(i + 1); }
+    const isUrl = /^https?:\/\//i.test(target), words = target.split(/\s+/).filter(Boolean);
+    const body = isUrl ? { transport: 'http', url: target, headers: pairs } : { transport: 'stdio', command: words[0] || '', args: words.slice(1), env: pairs };
+    connUI.custom = false; results[name] = { pending: 'test' };
+    act('add', name, body);
+  };
+  kids.push(connUI.custom
+    ? el('div', { class: 'connform' }, el('label', { text: 'Add custom MCP' }), f.name, f.target, f.secret,
+        el('div', { class: 'note', text: 'Write a secret as ${NAME} to read it from your environment instead of saving it. For a URL, secrets are sent as headers; for a command, as environment variables. A URL that needs a sign-in will ask you after you add it.' }),
+        el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Add and connect', onclick: addNew }), el('button', { class: 'btn', text: 'cancel', onclick: () => { connUI.custom = false; redraw(); } })), err)
+    : el('button', { class: 'btn primary', id: 'add-custom-mcp', text: 'Add custom MCP', onclick: () => { connUI.custom = true; pane.scrollTop = 0; redraw(); } }));
+
   kids.push(el('h3', { text: 'Your connectors · ' + C.connectors.length }));
   if (!C.connectors.length) kids.push(el('div', { class: 'empty', text: 'None yet. Pick one below.' }));
   for (const c of C.connectors) kids.push(card(c));
@@ -1168,23 +1213,10 @@ async function drawConnectors(pane, cwd, live, stillHere) {
     }
   }
 
-  const f = { name: el('input', { placeholder: 'name, e.g. tracker', spellcheck: 'false' }), target: el('input', { placeholder: 'command (npx -y some-mcp-server) or URL (https://…)', spellcheck: 'false' }), secret: el('input', { placeholder: 'optional secrets: TOKEN=${MY_TOKEN} OTHER=value', spellcheck: 'false' }) };
-  const err = el('div', { class: 'note err' });
-  const addNew = async () => {
-    const target = f.target.value.trim(), pairs = {}, name = f.name.value.trim();
-    if (!name || !target) { err.textContent = 'Give it a name and a command or URL.'; return; }
-    for (const part of f.secret.value.trim().split(/\s+/).filter(Boolean)) { const i = part.indexOf('='); if (i > 0) pairs[part.slice(0, i)] = part.slice(i + 1); }
-    const isUrl = /^https?:\/\//.test(target), words = target.split(/\s+/).filter(Boolean);
-    const body = isUrl ? { transport: 'http', url: target, headers: pairs } : { transport: 'stdio', command: words[0] || '', args: words.slice(1), env: pairs };
-    connUI.custom = false; results[name] = { pending: 'test' };
-    act('add', name, body);
-  };
-  kids.push(connUI.custom
-    ? el('div', { class: 'connform' }, el('label', { text: 'Something else: any MCP server, by command or URL' }), f.name, f.target, f.secret,
-        el('div', { class: 'note', text: 'Write a secret as ${NAME} to read it from your environment instead of saving it. For a URL, secrets are sent as headers; for a command, as environment variables. A URL that needs a sign-in will ask you after you add it.' }),
-        el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'add', onclick: addNew }), el('button', { class: 'btn', text: 'cancel', onclick: () => { connUI.custom = false; redraw(); } })), err)
-    : el('button', { class: 'btn', text: 'something else: a command or URL…', onclick: () => { connUI.custom = true; redraw(); } }));
-  const y = pane.scrollTop; pane.replaceChildren(...kids); pane.scrollTop = y;
+  const y = pane.scrollTop; pane.replaceChildren(...kids); pane.scrollTop = connUI.busy ? 0 : y;
+  if (connUI.busy) for (const b of pane.querySelectorAll('button')) {
+    if (b.id !== 'cancel-mcp') b.disabled = true;
+  }
 }
 // ── team ─────────────────────────────────────────────────────────
 // Everything a teammate wrote (names, lessons, branch and file names) goes in

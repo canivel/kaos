@@ -8,6 +8,15 @@ Open a project, choose an agent and describe the change you want. The Changes pa
 
 **[Download a build](https://github.com/canivel/kaos/releases/latest)**　·　[Try the AI gateway](../examples/gateway/README.md)　·　[Terminal commands](cli-reference.md)
 
+## Add a custom MCP server
+
+1. Open **+ → Connectors → Add custom MCP** at the top of the panel.
+2. Enter a name and the service’s MCP URL or local command. Choose **Add and connect**.
+3. For a remote OAuth server, approve access in your browser. If the browser did not open, select **Open sign-in page** in Kaos. You have five minutes. Choose **Cancel** to stop, or **test** on the saved connector to try again.
+4. Check the tool count and start a new chat. Type `/connectors` to see which tools the conversation can use.
+
+For a local command, its own program handles sign-in. The built-in Kaos agent reuses saved remote credentials. Agents connected through ACP sign in independently. [Connector details](mcp-integration.md#sign-in-to-a-remote-connector).
+
 ## Report a bug
 
 Select **Report a bug** in Settings or beside a chat error. In simple mode, open **Updates**. Kaos opens a GitHub draft with your version and leaves out your chat, logs and files. Describe the steps, expected result and error, then review the public report before submitting. You can also [file a report from a browser](https://github.com/canivel/kaos/issues/new/choose).

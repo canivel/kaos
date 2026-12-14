@@ -539,7 +539,11 @@ kaos connectors approve NAME --revoke   # stop allowing it
 
 ## Sign-in to a remote connector
 
-Some remote connectors use OAuth. The sign-in is started only by a person:
+Choose **Add custom MCP** at the top of Connectors. Enter the server’s MCP URL and choose **Add and connect**. For OAuth, leave the headers blank. Kaos can open the sign-in page on the first challenge. **Open sign-in page** lets you continue manually if the browser did not open. The link expires when the attempt ends. You can cancel and retry from the saved connector.
+
+The desktop allows five minutes for interactive setup. Local commands handle their own authorization. Ordinary chat startup keeps its shorter timeout. After a successful test, start a new chat.
+
+To sign in from the terminal, run the following commands.
 
 ```bash
 kaos connectors login NAME
