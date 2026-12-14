@@ -896,3 +896,39 @@ def test_custom_mcp_authorization_and_retry(client, monkeypatch):
         assert c.signed_in(c.find("custom"))
         asyncio.run(use())
         assert len(urls) == 2
+
+
+def test_unreachable_custom_mcp_gives_vpn_help_before_login(client, monkeypatch):
+    import asyncio
+    from kaos.harness import connectors
+
+    async def unreachable(*args, **kwargs):
+        await asyncio.sleep(8)
+        raise AssertionError("The connection deadline did not fire")
+
+    monkeypatch.setattr(connectors, "CONNECT_TIMEOUT", 0.05)
+    monkeypatch.setattr(connectors, "login", unreachable)
+    result = client.post("/api/desk/connectors", json={
+        "op": "add", "name": "private", "transport": "http",
+        "url": "https://private.example/mcp", "check": True}).json()["test"]
+    assert not result["ok"] and "VPN" in result["hint"]
+    assert "download" not in result["hint"]
+
+
+async def test_authorization_extends_only_the_interactive_deadline(desk, monkeypatch):
+    import asyncio
+    import webbrowser
+    from kaos.harness import connectors
+    from kaos.ui.desk import _connect_interactive
+
+    async def slow_user(c, open_url):
+        open_url("https://example.org/authorize")
+        await asyncio.sleep(0.1)
+        return {"ok": True}
+
+    monkeypatch.setattr(webbrowser, "open", lambda _: False)
+    monkeypatch.setattr(connectors, "CONNECT_TIMEOUT", 0.03)
+    monkeypatch.setattr(connectors, "login", slow_user)
+    c = connectors.Connector(name="remote", transport="http", url="https://example.org/mcp")
+    assert (await _connect_interactive(desk, c))["ok"]
+    assert not desk.authorizations

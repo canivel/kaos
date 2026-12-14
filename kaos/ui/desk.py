@@ -1132,11 +1132,27 @@ async def _connect_interactive(desk: Desk, c: connectors.Connector, *, login=Fal
         task.add_done_callback(desk._background.discard)
 
     async def connect():
-        if login or (c.transport == "http" and not c.headers and not connectors.signed_in(c)):
-            # Handle the first OAuth challenge during initialization. Waiting for a
-            # separate unauthenticated tools/list probe can stall some servers.
-            return await connectors.login(c, open_url=authorize)
-        return await connectors.test(c, timeout=connectors.LOGIN_TIMEOUT)
+        if c.transport == "stdio" and not login:
+            # Local launchers may download a package and handle their own login.
+            return await connectors.test(c, timeout=connectors.LOGIN_TIMEOUT)
+        if not login and (c.headers or connectors.signed_in(c)):
+            return await connectors.test(c)
+
+        # An unreachable private endpoint should fail promptly. Give the user
+        # the longer deadline only once the server has requested authorization.
+        try:
+            async with asyncio.timeout(connectors.CONNECT_TIMEOUT) as deadline:
+                def handoff(url):
+                    deadline.reschedule(None)
+                    authorize(url)
+
+                info = await connectors.login(c, open_url=handoff)
+                if c.name in desk.authorizations and info.get("error", "").startswith("did not answer"):
+                    info.update(error="Sign-in timed out.", hint="Choose Sign in to try again.")
+                return info
+        except TimeoutError:
+            return dict(name=c.name, ok=False, tools=[], error="The MCP server did not respond.",
+                        hint=connectors.NETWORK_HINT)
 
     if c.name in desk.connecting:
         raise connectors.ConnectorError("This connector is already starting.")

@@ -1128,8 +1128,8 @@ async function drawConnectors(pane, cwd, live, stillHere) {
     const url = connUI.authorize;
     kids.push(el('div', { class: 'conn', role:'status' },
       el('b', {text: url ? 'Authorize ' + connUI.busy : 'Connecting to ' + connUI.busy + '…'}),
-      el('div', {class:'note', text: url ? 'Finish in your browser. If it didn’t open, use the link below.' :
-        'If a browser opens, approve the connection there. You have up to five minutes.'}),
+      el('div', {class:'note', text: url ? 'Finish in your browser within five minutes. If it didn’t open, use the link below.' :
+        'For a private server, connect to its VPN first. If a browser opens, approve the connection there.'}),
       el('div', {class:'row'},
         url ? el('a',{class:'btn primary',target:'_blank',rel:'noopener noreferrer',href:url,text:'Open sign-in page ↗'}) : null,
         el('button',{class:'btn',id:'cancel-mcp',text:'Cancel',onclick:()=>api('connectors',{op:'cancel',name:connUI.busy}).catch(()=>{})}))));

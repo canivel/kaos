@@ -51,6 +51,8 @@ TOOL_PREFIX = "mcp__"
 LOGIN_TIMEOUT = 300.0
 MAX_LISTED = 200                      # resources / prompts listed per connector
 CONNECT_TIMEOUT = 20.0
+NETWORK_HINT = ("Check the MCP URL and your network. If the server is private, "
+                "connect to its VPN and choose Test again.")
 CALL_TIMEOUT = 120
 MAX_OUTPUT_CHARS = 20_000
 MAX_DESCRIPTION_CHARS = 1_000
@@ -857,9 +859,9 @@ async def test(connector: Connector, *, timeout: float = CONNECT_TIMEOUT,
             {"name": t.name, "description": " ".join((t.description or "").split())[:200]}
             for t in link.tools] if info["ok"] else []
         info["prompt_details"] = hub.prompts()
-        if not info["ok"] and probe.transport == "http" and info["error"].startswith("did not answer"):
-            info["hint"] = ("Check the MCP endpoint and your connection. If the service requires "
-                            "authorization, choose Sign in and finish in your browser.")
+        if not info["ok"] and probe.transport == "http" and info["error"].startswith(
+                ("did not answer", "could not reach", "ReadTimeout:", "WriteTimeout:")):
+            info["hint"] = NETWORK_HINT
         else:
             info["hint"] = hint(info)
         return info

@@ -11,7 +11,7 @@ Open a project, choose an agent and describe the change you want. The Changes pa
 ## Add a custom MCP server
 
 1. Open **+ → Connectors → Add custom MCP** at the top of the panel.
-2. Enter a name and the service’s MCP URL or local command. Choose **Add and connect**.
+2. For a private server, connect to its VPN first. Enter a name and the service’s MCP URL or local command. Choose **Add and connect**.
 3. For a remote OAuth server, approve access in your browser. If the browser did not open, select **Open sign-in page** in Kaos. You have five minutes. Choose **Cancel** to stop, or **test** on the saved connector to try again.
 4. Check the tool count and start a new chat. Type `/connectors` to see which tools the conversation can use.
 
