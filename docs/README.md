@@ -12,6 +12,8 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 
 ## Factory development preview
 
+[Read the 240-run development benchmark and team replay results](../benchmarks/factory/preview.md)
+
 [See what works locally and what still needs validation for 3.9 through 4.1](roadmap/releases-39-41.md)
 
 [Turn repeated fixes into a check](../examples/photo-library) · [Run a self-hosted team queue](team-pool.md) · [Try the mobile companions](../mobile/README.md)

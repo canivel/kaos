@@ -86,3 +86,25 @@ def test_transfer_requires_clean_and_returning_measurements(scoring):
         score(attempts, rows + [rows[1]])
     with pytest.raises(ValueError, match="eligibility"):
         score(attempts, rows[1:] + [dict(rows[0], eligible=False)])
+
+
+def test_saved_development_scores_match_each_attempt(scoring, monkeypatch, capsys):
+    import json
+
+    root = Path(scoring["__file__"]).parent
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "paired.py",
+            str(root / "factory-preview.jsonl"),
+            "--transfer",
+            str(root / "factory-preview-transfer.jsonl"),
+            "--followup",
+            str(root / "focused-followup.jsonl"),
+            "--redraft",
+            str(root / "focused-redraft.jsonl"),
+        ],
+    )
+    scoring["main"]()
+    actual = json.loads(capsys.readouterr().out)
+    assert actual == json.loads((root / "preview-summary.json").read_text())

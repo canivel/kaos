@@ -12,6 +12,8 @@ The work below is in development. The numbered versions describe release targets
 
 ## Scope of the current evidence
 
+- The [240-run comparison](../../benchmarks/factory/preview.md) reused small Python features. Swarm passed 78.3% of variants. Factory passed 71.7%, below the earlier 73.3%. Team checks identified the original fault in 62.5% of all Factory attempts. We still need unseen tasks and a simultaneous baseline.
+- The [scheduler cancellation test](../../tests/test_factory39.py) interrupts an active build. It checks that the worker exits before the queue releases the job, the original files stay intact and the incomplete patch cannot be applied.
 - The [Devin review](../devin-comparison.md) compares documentation. It contains no paid sessions, performance ranking or estimates of Devin quality.
 - The issue tests use simulated GitHub and Linear responses. The [photo retry](../../examples/photo-retry) runs in Chrome with a disposable SQLite service. The desktop preview serves selected static file types on loopback. No production service was changed.
 - The [repeated correction](../../media/repeat.mp4) is a scripted example. A second successful build proposes a rule. A person decides whether it applies throughout that folder. The next matching edit is checked automatically.

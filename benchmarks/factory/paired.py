@@ -151,6 +151,7 @@ def main():
     parser.add_argument(
         "--followup", type=Path, help="Separate exploratory retest of all cases for three tasks"
     )
+    parser.add_argument("--redraft", type=Path, help="Second diagnostic run with a fresh draft")
     args = parser.parse_args()
     raw = args.runs
     rows = (
@@ -164,18 +165,20 @@ def main():
         report["transfer"] = transfer(
             index(rows, "factory"), [json.loads(s) for s in args.transfer.read_text().splitlines()]
         )
-    if args.followup:
+    for label, path in (("followup", args.followup), ("redraft", args.redraft)):
+        if not path:
+            continue
         cases = {k for k in plan() if k[1] in {"points", "wait", "skip"}}
-        compare = [json.loads(s) for s in args.followup.read_text().splitlines()]
+        compare = [json.loads(s) for s in path.read_text().splitlines()]
         if len(compare) != 2 * len(cases):
             raise ValueError("Incomplete follow-up")
-        report["followup"] = {}
+        report[label] = {}
         for arm in ("swarm", "factory"):
             first = index(rows, arm)
             second = {key(r): r for r in compare if r["arm"] == arm}
             if set(second) != cases:
                 raise ValueError("Mismatched follow-up")
-            report["followup"][arm] = dict(
+            report[label][arm] = dict(
                 attempts=len(cases),
                 original=sum(strict(first[k]) for k in cases),
                 retest=sum(strict(second[k]) for k in cases),
