@@ -20,6 +20,11 @@ async function run(url) {
     await page.locator('#new').click();
     await page.locator('.conv .ask-status:visible').first().click();
     await panel.getByText('1 of 2 requests').waitFor();
+    await page.getByText('Review this request',{exact:true}).filter({visible:true}).click();
+    await panel.getByText('2 of 2 requests').waitFor();
+    await panel.getByText('model.py',{exact:true}).waitFor();
+    await page.getByText('Review this request',{exact:true}).filter({visible:true}).click();
+    await panel.getByText('1 of 2 requests').waitFor();
     await page.locator('#input').fill('Keep this draft');
     await page.evaluate(()=>{
       const log=document.getElementById('log');

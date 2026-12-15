@@ -764,13 +764,16 @@ function diffLine(line) {
   return el('div', { class: c, text: line || ' ' });
 }
 // The decision stays next to the composer even while the user reads older messages.
-function showPermission() {
+function showPermission(selected=cur?.permission) {
   const dock = $('permission-dock');
-  const item = cur?.asks.values().next().value;
+  cur.permission = cur.asks.has(selected) ? selected : cur.asks.keys().next().value;
+  const item = cur.asks.get(cur.permission);
   if (!item) dock.replaceChildren();
   else {
     if (matchMedia('(max-width:1000px)').matches) $('app').classList.add('nopanel');
-    item.count.textContent = cur.asks.size > 1 ? '1 of ' + cur.asks.size + ' requests' : '';
+    const position = [...cur.asks.keys()].indexOf(cur.permission) + 1;
+    item.count.textContent = cur.asks.size > 1 ? position + ' of ' + cur.asks.size + ' requests' : '';
+    for (const entry of cur.asks.values()) entry.summary.hidden = entry === item;
     if (dock.firstChild !== item.card) dock.replaceChildren(item.card);
   }
   if (cur && !cur.replay) {
@@ -820,9 +823,10 @@ function requestPermission(d) {
     el('pre',{class:'permission-action',tabindex:'0',text:d.kind==='edit'?toolSummary(d.title):d.title}),
     d.kind==='parallel run' && el('div',{class:'permission-disclosure',text:d.preview}),
     el('div',{class:'permission-buttons'},once,deny),failure,d.kind!=='parallel run' && details);
-  const link=el('button',{class:'btn',text:'Review pending requests',onclick:()=>{
-    const first=owner.asks.values().next().value;
-    first?.card.focus();
+  const link=el('button',{class:'btn',text:'Review this request',onclick:()=>{
+    if (cur !== owner || !owner.asks.has(d.id)) return;
+    showPermission(d.id);
+    card.focus();
   }});
   summary.append(link);
   add(el('div',{class:'cardx ask'},el('h4',{text:'Permission · '+action}),
@@ -836,6 +840,7 @@ function finishPermission(d) {
   const item=cur.asks.get(d.id);
   if (!item) return;
   const label={deny:'Denied',allow:'Allowed once',always:'Allowed',cancelled:'Cancelled'}[d.decision] || 'Resolved';
+  item.summary.hidden=false;
   item.summary.replaceChildren(el('span',{class:'note',text:label}));
   cur.asks.delete(d.id);
   if (!cur.replay) showPermission();
