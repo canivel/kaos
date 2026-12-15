@@ -28,8 +28,8 @@ TOOLS: list[dict[str, Any]] = [
      "description": "Project check outcomes, conflicts and browser coverage. Counts only, no code, prompts or screenshots.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD}}},
     {"name": "harness_factory_runs",
-     "description": "List recent software factory builds for a project. Read only.",
-     "input_schema": {"type":"object", "properties":{"cwd":_CWD}}},
+     "description": "List recent builds. Set scheduled to true for the project queue without goals, prompts or commands.",
+     "input_schema": {"type":"object", "properties":{"cwd":_CWD,"scheduled":{"type":"boolean"}}}},
     {"name": "harness_factory_show",
      "description": "Read worker checkpoints, routing, acceptance, issue reproduction and browser verdicts. No patch or command output.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD, "run_id":{"type":"string"}},
@@ -124,6 +124,10 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         from kaos.harness.factory import Factory
         service = Factory(afs, None)
         scope = _scope(args.get("cwd"))
+        if args.get("scheduled") is True:
+            from kaos.harness.factory_queue import Queue
+            return json.dumps({"schedules": [{k: row[k] for k in
+                ("id","state","due","remaining","interval","owner","runs")} for row in Queue(service).list(scope)]})
         return json.dumps({"runs": [{k: row[k] for k in ("id", "state", "updated")}
                                      for row in service.history(scope=scope)]})
     if name == "harness_factory_show":

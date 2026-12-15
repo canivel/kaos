@@ -85,8 +85,12 @@ def _ticket(repo, item):
     )
 
 
-def issues(root):
+def issues(root, team=None):
     repo = repository(root)
+    if team is not None:
+        from kaos.harness import linear
+
+        return linear.issues(repo, team)
     items = _gh(f"repos/{repo}/issues?state=open&sort=updated&per_page=50")
     return [
         dict(_ticket(repo, i), title=i["title"][:180]) for i in items if "pull_request" not in i
@@ -95,6 +99,16 @@ def issues(root):
 
 def verify(root, issue):
     repo = repository(root)
+    if isinstance(issue, dict) and issue.get("provider") == "linear":
+        from kaos.harness import linear
+
+        ticket = linear.verify(repo, issue)
+        head = _git(root, "rev-parse", "HEAD")
+        if issue.get("head", head) != head or _git(
+            root, "status", "--porcelain", "--untracked-files=all"
+        ):
+            raise ValueError("Linear requires a clean checkout at the reviewed revision.")
+        return dict(ticket, head=head)
     if (
         not isinstance(issue, dict)
         or issue.get("repo") != repo
@@ -173,6 +187,7 @@ def draft(service, rid):
     if (
         run["state"] != "review"
         or not run.get("issue")
+        or run["issue"].get("provider") == "linear"
         or not run.get("reproduced")
         or run.get("exit") != 0
     ):

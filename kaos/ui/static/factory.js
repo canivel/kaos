@@ -42,6 +42,53 @@
         .toLocaleDateString(undefined, {month:'short', day:'numeric'}))));
     });
     if (!latest.length) history.append(small('Builds you start here stay on this computer.'));
+    history.prepend(button('◷  Build queue', showQueue, 'fx-queue-open'));
+  }
+
+  async function showQueue() {
+    const ticket = reset();
+    const list = node('stack');
+    const filter = el('input',{placeholder:'Filter by project or goal', 'aria-label':'Filter schedules'});
+    const owners = el('select',{'aria-label':'Runner'},...['All runners','Desktop','CLI'].map(text=>el('option',{text})));
+    const summary = small('Loading schedules…');
+    body.replaceChildren(node('intro',node('cap','Software factory'),el('h2',{text:'Build queue'})),
+      line(filter,owners,button('New build',()=>edit())),summary,list);
+    let jobs=[];
+    function render(){
+      const visible=jobs.filter(j=>(!owners.selectedIndex||j.owner===owners.value.toLowerCase())
+        && (j.goal+' '+j.cwd).toLowerCase().includes(filter.value.toLowerCase()));
+      summary.textContent=jobs.length ? visible.length+' of '+jobs.length+' schedules · Times are local. Every patch waits for review.' :
+        'No schedules yet. Choose Schedule in a new build to run it later.';
+      list.replaceChildren(...visible.map(j=>{
+        const controls=line();
+        if(['waiting','paused'].includes(j.state)){
+          for(const change of [j.state==='paused'?'resume':'pause','cancel']){
+            controls.append(button(change==='cancel'?'Cancel schedule':change==='resume'?'Resume':'Pause', async()=>{
+              if(change==='cancel'&&!confirm('Cancel future runs of this plan?'))return;
+              try { await request('schedule_change',{id:j.id,change,approved:true});await refresh(); }
+              catch(e){ error(e); }
+            }));
+          }
+        }
+        for(const [i,id] of j.runs.entries())controls.append(button('Build '+(i+1),()=>openRun(id)));
+        const active=['waiting','paused','running'].includes(j.state);
+        return node('box',line(node('tag',j.state),small(j.owner==='cli'?'CLI runner':'Desktop'),small(j.mode)),
+          title(j.goal),small(j.cwd),
+          active && small(new Date(j.due*1000).toLocaleString()+' · '+j.remaining+' remaining'+(j.interval?' · every '+j.interval+' min':'')+(j.ceiling?' · '+j.ceiling:'')),
+          j.error && node('hint',j.error),controls);
+      }));
+    }
+    filter.oninput=render; owners.onchange=render;
+    async function refresh(){
+      clearTimeout(timer);
+      try {
+        const data=await request('queue');
+        if(ticket!==epoch)return;
+        jobs=data.jobs;render();
+      } catch(e) {if(ticket===epoch)error(e);}
+      if(ticket===epoch)timer=setTimeout(refresh,5000);
+    }
+    await refresh();
   }
 
   function reset(id = '') {
@@ -95,6 +142,8 @@
       small('For a saved scenario, leave the new scenario field empty. Active checks run automatically.')),!!scenario.value);
     let issue=plan.issue || null, issueTimer, issueFetch=0;
     const inbox=node('stack'), watch=el('input',{type:'checkbox'});
+    const teamKey=el('input',{placeholder:'Leave blank for GitHub',value:issue?.provider==='linear'?issue.number.split('-')[0]:''});
+    teamKey.oninput=()=>{clearTimeout(issueTimer);issueFetch++;watch.checked=false;inbox.replaceChildren();};
     const selectedIssue=node('stack');
     function describeIssue(){
       selectedIssue.replaceChildren();
@@ -107,13 +156,13 @@
       clearTimeout(issueTimer);
       if(epoch!==ticket || !modal.getClientRects().length) return;
       const path=cwd.value.trim(), fetchId=++issueFetch;
-      inbox.replaceChildren(small('Checking GitHub…'));
+      inbox.replaceChildren(small(teamKey.value.trim()?'Checking Linear…':'Checking GitHub…'));
       try {
-        const {items}=await request('issues',{cwd:path});
+        const {items}=await request('issues',{cwd:path,linear:teamKey.value.trim().toUpperCase()||null});
         if(epoch!==ticket || path!==cwd.value.trim() || fetchId!==issueFetch) return;
         if(issue && !items.some(x=>x.repo===issue.repo && x.number===issue.number && x.revision===issue.revision)) {
           approval.checked=false;
-          error('The linked issue changed or left the recent list. Check GitHub before continuing.');
+          error('The linked issue changed or left the recent list. Review it before continuing.');
         }
         inbox.replaceChildren(...items.map(item=>node('rule',el('strong',{text:'#'+item.number+'  '+item.title}),
           button('Link issue',()=>{issue=item;describeIssue();remember();}))));
@@ -123,7 +172,8 @@
     }
     watch.onchange=()=>{clearTimeout(issueTimer);if(watch.checked)refreshIssues();};
     cwd.addEventListener('input',()=>{issue=null;describeIssue();watch.checked=false;clearTimeout(issueTimer);inbox.replaceChildren();});
-    const issueOptions=details('GitHub issues',node('stack',
+    const issueOptions=details('GitHub issues and Linear',node('stack',
+      field('Linear team key',teamKey),small('Linear uses LINEAR_API_KEY and a clean GitHub checkout. Review the change locally.'),
       small('Use a clean checkout of the default branch and sign in with GitHub CLI. Only your instructions go to the workers.'),
       line(button('Load issues',refreshIssues),el('label',{class:'fx-consent'},watch,'Refresh every minute while planning')),
       inbox),!!issue);
@@ -320,6 +370,19 @@
     });
     suggest.title = 'Ask the first model for a read-only plan. Planning uses a separate conversation budget.';
     const start = el('button', {type:'submit', class:'btn primary',text:'Start build →'});
+    const timing=el('select',{'aria-label':'When to run'},el('option',{text:'Start now'}),el('option',{text:'Schedule'}));
+    const number=(value,min,max)=>el('input',{type:'number',value,min,max,step:1,required:true});
+    const delay=number(5,0,43200), interval=number(60,5,43200), count=number(1,1,30);
+    const clock=node('stack',line(field('Start in minutes',delay),field('Runs',count)),field('Minutes between runs',interval),
+      small('Desktop must be open. Repeats need a per-build budget. A changed checkout or failed build stops the schedule.'));
+    const adjust=()=>{
+      clock.hidden=!timing.selectedIndex;
+      delay.disabled=count.disabled=clock.hidden;
+      interval.disabled=clock.hidden||Number(count.value)<=1;
+      start.textContent=clock.hidden?'Start build →':'Schedule build →';
+      approval.checked=false;
+    };
+    timing.onchange=count.oninput=adjust;adjust();
     const unsupported = S.sandbox === 'none' && S.platform !== 'win32';
     const disabled = !models.length ? 'Connect a Kaos model in Settings.' : unsupported ?
       'Builds require sandbox-exec on macOS or bubblewrap on Linux.' :
@@ -337,6 +400,7 @@
         line(title('Learning'), node('tag', modes[S.prefs.learning])), memory,
         small('A new regression test must fail twice on the original code and pass twice on the combined change.')),
       node('box', line(title('Run limits'), small('30 steps per worker')), S.prefs.budget && small('Shared budget · ' + S.prefs.budget),
+        field('When to run',timing),clock,
         el('label',{class:'fx-consent'},approval,'Allow automatic edits and shell commands in temporary copies of this trusted project.'),
         start, small(disabled || 'You review the patch before Kaos changes your files.'))));
     form.onsubmit = async e => {
@@ -349,6 +413,13 @@
       try {
         const {workers,scenarioText, ...spec} = data;
         if(scenarioText.trim()) spec.scenario=JSON.parse(scenarioText);
+        if(timing.selectedIndex){
+          await request('schedule',{...spec,assignments:workers,approved:approval.checked,
+            delay:Number(delay.value),interval:interval.disabled?0:Number(interval.value),count:Number(count.value)});
+          draft=null;
+          if(epoch===ticket)await showQueue();
+          return;
+        }
         const r = await request('start', {...spec, assignments:workers, approved:approval.checked});
         draft = null;
         if (epoch === ticket) openRun(r.id, r);
@@ -398,7 +469,7 @@
     return node('box',line(title(t.repo+' #'+t.number),node('tag',r.reproduced?'Reproduced twice':'Checking issue')),
       r.baseline && details('Original failure',el('pre',{text:r.baseline})),
       r.draft ? el('a',{href:r.draft,text:'View draft on GitHub ↗',target:'_blank',rel:'noopener'}) :
-        r.state==='review' && line(send,small('Publishes changed files and test verdicts. Images and logs stay local. Open the draft before applying locally.')));
+        !t.provider && r.state==='review' && line(send,small('Publishes changed files and test verdicts. Images and logs stay local. Open the draft before applying locally.')));
   }
   function view(r) {
     steps(r);
@@ -442,6 +513,12 @@
     const patch = node('diff');
     const workers = w.map((one,i) => {
       const status = one.error || (['running','retrying'].includes(one.state) ? one.activity || 'Reading project' : '');
+      const attempt=one.attempts?.at(-1);
+      async function intervene(change){
+        if(!confirm(change==='cancel'?'Discard this worker’s edits? Other independent workers can finish. The build will require a new plan.':'Discard this attempt and start over with '+one.fallback+' using the remaining budget?'))return;
+        try {await request('worker_control',{id:r.id,number:i+1,change,token:attempt.active});}
+        catch(e){error(e);}
+      }
       return node('unit',
         line(node('number',String(i+1).padStart(2,'0')),el('strong',{text:modelLabel(one.actual || one.current || one.model)}),chip(one.state)),
         node('task',one.task),
@@ -456,6 +533,8 @@
             (a.acceptance.passed?'passed':'failed'), el('pre',{text:a.acceptance.output || 'Exit ' + a.acceptance.exit})) :
           a.error && node('red',modelLabel(a.model) + ' · ' + a.error)),
         status && small(status),
+        attempt?.active && r.state==='building' && line(button('Cancel assignment',()=>intervene('cancel')),
+          one.fallback && attempt.slot===1 && button('Reassign to '+modelLabel(one.fallback),()=>intervene('reassign'))),
         one.files.length > 0 && node('files', one.files.map(file=>r.patch ?
           button(file, () => {
             const match = Array.from(patch.children).find(child => child.className === 'hunk' &&
@@ -495,7 +574,12 @@
       r.candidates.length > 0 && reviewing && small(r.mode === 'review' ?
         'Applying sends these checks to Learning for approval.' : 'Applying saves these checks and the test command for future builds.'));
     const expanded = [...body.querySelectorAll('details')].map(d=>d.open);
-    body.replaceChildren(node('intro', line(chip(r.state),small(r.cwd),pause,primary),el('h2',{text:r.goal}),
+    const again=reviewing&&!r.issue&&button('Recheck on current files',async()=>{
+      if(!confirm('Run the saved patch and test commands in a fresh copy of the current project? Review the result before applying.'))return;
+      try{const next=await request('recheck',{id:r.id,approved:true});openRun(next.id,next);}
+      catch(err){error(err);}
+    });
+    body.replaceChildren(node('intro', line(chip(r.state),small(r.cwd),pause,again,primary),r.reconciled&&small('Independent edits to the same file were combined. Review the merged diff.'),r.recheck_of&&small('Rechecked from '+r.recheck_of),el('h2',{text:r.goal}),
       line(small(elapsed((r.finished || Date.now()/1000) - r.started)), small(plural(r.usage.calls,'model call')),
         small(total(r.usage)), r.usage.usd != null && small('$' + r.usage.usd.toFixed(4)))),
       flow, ...(resumable ? [node('route',title('Resume from saved work'),

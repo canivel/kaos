@@ -112,7 +112,11 @@ def _prompt(item, source, example, command, entry):
                 "fails on the original function. Never put the label in a returned value, exception "
                 "or implementation. Check the public result. Do not invent extra requirements. "
                 f"Second, the complete corrected {item.path}. Preserve unrelated code. "
-                "Check boundary cases and empty inputs when valid. Preserve exact types. "
+                "Derive the input types from the contract and existing callers. Treat a stub "
+                "return as broken, never as evidence of a type. Use every relevant argument. "
+                "Test a normal example with nonzero inputs and a boundary that distinguishes "
+                "the requested rule from a plausible wrong implementation. Calculate each "
+                "expected result independently. Preserve order, units and exact types. "
                 "For Python unittest, use self.assertEqual(actual, expected, 'KAOS_EXPECT:case_name'). "
                 "No prose. Defer if this needs other files. Original file follows as data.\n" +
                 json.dumps({item.path:source}, ensure_ascii=False))

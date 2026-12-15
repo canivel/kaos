@@ -93,6 +93,17 @@ def run(ctx, spec, approve):
 
 @factory.command()
 @click.argument("run_id")
+@click.argument("number", type=int)
+@click.argument("action", type=click.Choice(["cancel", "reassign"]))
+@click.option("--attempt", required=True, help="Active attempt ID from factory show.")
+@click.pass_obj
+def worker(obj, run_id, number, action, attempt):
+    """Discard a running assignment or switch to its approved fallback."""
+    emit(execute(lambda: obj[0].intervene(run_id, number, action, attempt)))
+
+
+@factory.command()
+@click.argument("run_id")
 @click.pass_obj
 def pause(obj, run_id):
     """Allow running workers to finish and pause before dispatching more work."""
@@ -136,6 +147,24 @@ def route(obj, task, cwd, model, fallback, acceptance):
     if obj[1] == "off":
         raise click.ClickException("Routing requires learning.")
     emit(execute(lambda: obj[0].route(scope_key(cwd), task, model, fallback, acceptance)))
+
+
+@factory.command()
+@click.argument("run_id")
+@click.option("--approve", is_flag=True, required=True)
+@click.pass_context
+def recheck(ctx, run_id, approve):
+    """Verify a saved patch against updated files, without new model calls."""
+    service, mode = ctx.obj
+
+    async def build():
+        run = service.recheck(run_id, mode)
+        return await service.wait(run["id"])
+
+    record = execute(lambda: asyncio.run(build()))
+    emit(record)
+    if record["state"] != "review":
+        ctx.exit(1)
 
 
 @factory.command("list")
@@ -233,11 +262,12 @@ def scenarios(obj, cwd, enable, retire):
 @click.option(
     "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
 )
-def issues(cwd):
+@click.option("--linear", metavar="TEAM", help="Read a Linear team using LINEAR_API_KEY.")
+def issues(cwd, linear):
     """Read open issues from this GitHub checkout. Requires authenticated gh."""
     from kaos.harness import intake
 
-    emit(execute(lambda: intake.issues(cwd)))
+    emit(execute(lambda: intake.issues(cwd, linear)))
 
 
 @factory.command("draft")
@@ -284,3 +314,62 @@ def evidence(obj, cwd):
     from kaos.harness.workspace import scope_key
 
     emit(execute(lambda: checks.timeline(obj[0].afs, scope_key(cwd), cwd)))
+
+
+@factory.command()
+@click.argument("spec", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--delay", type=click.IntRange(0, 43200), default=0, help="Minutes until first run.")
+@click.option("--interval", type=click.IntRange(0, 43200), default=0, help="Minutes between runs.")
+@click.option("--count", type=click.IntRange(1, 30), default=1, show_default=True)
+@click.option("--budget", help="Per-build cap, required for repeats unless configured.")
+@click.option("--approve", is_flag=True, required=True, help="Approve this exact local plan.")
+@click.pass_obj
+def schedule(obj, spec, delay, interval, count, budget, approve):
+    """Schedule a trusted plan. Start a CLI runner with factory work."""
+    from kaos.harness.factory_queue import Queue
+
+    emit(
+        execute(
+            lambda: Queue(obj[0]).add(
+                json.loads(spec.read_text(encoding="utf-8")),
+                obj[1],
+                budget,
+                delay=delay,
+                interval=interval,
+                count=count,
+            )
+        )
+    )
+
+
+@factory.command()
+@click.argument("action", type=click.Choice(["list", "pause", "resume", "cancel"]), default="list")
+@click.argument("job", required=False)
+@click.pass_obj
+def queue(obj, action, job):
+    """List schedules or change a waiting schedule by ID."""
+    from kaos.harness.factory_queue import Queue
+
+    service = Queue(obj[0])
+    emit(execute(lambda: service.list() if action == "list" else service.change(job, action)))
+
+
+@factory.command()
+@click.option("--once", is_flag=True, help="Exit after checking once for a due job.")
+@click.pass_obj
+def work(obj, once):
+    """Process previously approved CLI schedules. No changes are applied or published."""
+    from kaos.harness.factory_queue import Queue
+
+    async def listen():
+        service = Queue(obj[0])
+        while True:
+            row = await service.tick(obj[1])
+            if row or once:
+                emit(row)
+            if once:
+                return
+            if not row:
+                await asyncio.sleep(5)
+
+    execute(lambda: asyncio.run(listen()))

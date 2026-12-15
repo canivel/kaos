@@ -1550,6 +1550,13 @@ async def api_factory(request: Request) -> JSONResponse:
                 d.plan_request[1].cancel()
                 return JSONResponse({"phase": "stopping"})
             return JSONResponse(f.plan_progress)
+        from kaos.harness.factory_queue import Queue
+        if action == "queue":
+            return JSONResponse({"jobs":Queue(f).list()})
+        if action == "schedule_change":
+            if data.get("approved") is not True:
+                raise ValueError("Review the schedule change first.")
+            return JSONResponse(Queue(f).change(rid, data.get("change")))
         if action == "history":
             return JSONResponse({"runs": f.history()})
         if action == "inspect":
@@ -1561,12 +1568,14 @@ async def api_factory(request: Request) -> JSONResponse:
             return JSONResponse(f.get(rid))
         if d.stopping:
             raise ValueError("Kaos is closing.")
+        if action == "worker_control":
+            return JSONResponse(f.intervene(rid,data["number"],data["change"],data["token"]))
         if action == "pause":
             return JSONResponse(f.pause(rid))
         from kaos.harness import browser, checks, intake
         if action == "issues":
-            return JSONResponse({"items":await asyncio.to_thread(intake.issues,cwd)})
-        if action in ("start", "apply","resume","draft","install_browser","scenario","reuse"):
+            return JSONResponse({"items":await asyncio.to_thread(intake.issues,cwd,data.get("linear"))})
+        if action in ("start", "schedule", "apply","recheck","resume","draft","install_browser","scenario","reuse"):
 
             if prefs["mode"] not in ("auto", "ask") or data.get("approved") is not True:
                 raise ValueError("Allow changes and approve this action first.")
@@ -1581,6 +1590,8 @@ async def api_factory(request: Request) -> JSONResponse:
         if action == "apply":
             return JSONResponse(await f.apply(rid, mode))
         models = {m["name"] for m in d.models()}
+        if action == "recheck":
+            return JSONResponse(f.recheck(rid,mode,prefs["budget"]))
         if action == "resume":
             if any(w["model"] not in models or (w["fallback"] and w["fallback"] not in models)
                    for w in f.get(rid)["workers"]):
@@ -1599,12 +1610,15 @@ async def api_factory(request: Request) -> JSONResponse:
                 return JSONResponse({"cancelled": True})
             finally:
                 d.plan_request = None
-        if action == "start":
+        if action in ("start", "schedule"):
             assignments = data.get("assignments")
             if not isinstance(assignments, list) or not all(
                     isinstance(a, dict) and a.get("model") in models
                     and (not a.get("fallback") or a["fallback"] in models) for a in assignments):
                 raise ValueError("Choose an available Kaos model for each assignment.")
+            if action == "schedule":
+                return JSONResponse(Queue(f).add(data,mode,prefs["budget"],owner="desktop",
+                    delay=data["delay"], interval=data["interval"],count=data["count"]))
             run = f.start(cwd, data.get("goal"), assignments, data.get("verify"), mode, prefs["budget"],
                           acceptance=data.get("acceptance", ""),scenario=data.get("scenario"),issue=data.get("issue"))
             return JSONResponse(run)
@@ -1651,12 +1665,16 @@ def create_app(desk: Desk):
 
     @asynccontextmanager
     async def lifespan(app):
+        from kaos.harness.factory_queue import schedule
+        scheduler = asyncio.create_task(schedule(desk))
         timer = asyncio.create_task(desk.updates.schedule())
         try:
             yield
         finally:
             await desk.updates.close(timer)
             await desk.shutdown()
+            scheduler.cancel()
+            await asyncio.gather(scheduler, return_exceptions=True)
 
     async def root(request: Request):
         return RedirectResponse("/desk")

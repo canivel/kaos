@@ -1,6 +1,8 @@
 """Owner-supplied interaction tests for trusted static applications."""
 
+from contextlib import nullcontext
 import json
+from kaos.harness import fixture_server
 import os
 from pathlib import Path
 import re
@@ -15,8 +17,16 @@ KEY = "factory.browser.v1"
 
 
 def validate(spec):
-    if not isinstance(spec, dict) or set(spec) - {"name", "page", "steps", "dropFirstUpload"}:
+    if not isinstance(spec, dict) or set(spec) - {
+        "name",
+        "page",
+        "steps",
+        "dropFirstUpload",
+        "services",
+    }:
         raise ValueError("Supply a browser scenario with name, page and steps.")
+    if "services" in spec:
+        fixture_server.services(spec["services"])
     name, page, steps = (spec.get(k) for k in ("name", "page", "steps"))
     if not isinstance(name, str) or not name.isprintable() or not 1 <= len(name.strip()) <= 80:
         raise ValueError("Choose a scenario name up to 80 characters.")
@@ -164,7 +174,13 @@ def run(ws, snapshot, spec):
     script = (Path(__file__).parents[1] / "ui" / "static" / "scenario.cjs").read_text(
         encoding="utf-8"
     )
-    with tempfile.TemporaryDirectory() as tmp:
+    server = (
+        fixture_server.serve(data.pop("assets"), spec)
+        if "services" in spec
+        else nullcontext((None, None))
+    )
+    with tempfile.TemporaryDirectory() as tmp, server as (live, metrics):
+        data["live"] = live
         try:
             result = subprocess.run(
                 [str(node), "-e", script, str(pkg)],
@@ -175,7 +191,12 @@ def run(ws, snapshot, spec):
                 cwd=tmp,
                 check=True,
             )
-            return json.loads(result.stdout)
+            report = json.loads(result.stdout)
+            if metrics is not None:
+                report["service"] = metrics.copy()
+                if report["steps"] and report["steps"][-1]["action"] == "uploads":
+                    report["passed"] &= metrics["saved"] == report["steps"][-1]["target"]
+            return report
         except (subprocess.SubprocessError, ValueError) as exc:
             raise ValueError(
                 "Browser check could not run. Check Google Chrome, Node and the scenario."
