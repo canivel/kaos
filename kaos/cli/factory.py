@@ -583,3 +583,26 @@ def specialists_plan(goal, cwd, model, verify, acceptance):
     from kaos.harness.specialists import plan as specialist_plan
 
     emit(execute(lambda: specialist_plan(cwd, goal, model, verify, acceptance)))
+
+
+@factory.command()
+@click.argument("destination")
+@click.option("--port", type=click.IntRange(1024, 65535), required=True)
+def connect(destination, port):
+    """Forward one Factory review over a trusted SSH account. Keep this open."""
+    from kaos.harness.companion_link import link
+
+    click.echo("Once SSH connects, open http://127.0.0.1:48731/ in a private window.")
+    execute(lambda: link(destination, port))
+
+
+@factory.command()
+@click.argument("run_id")
+@click.pass_obj
+def audit(obj, run_id):
+    """Read up to 100 recent remote review actions. No device secrets or notes."""
+    from kaos.harness.companion_link import history
+
+    service, _ = obj
+    execute(lambda: service.get(run_id))
+    emit(history(service.afs, run_id))

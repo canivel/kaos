@@ -1,0 +1,85 @@
+{
+  "platform": "Darwin",
+  "arch": "arm64",
+  "python": "3.12.14",
+  "cryptography": "51.0.1",
+  "asyncssh": "2.24.2",
+  "method": "Signed status. One synthetic worker. 10 warmups per path. Alternate order. Local SSH fixture.",
+  "attempts": [
+    {
+      "direct": {
+        "samples": 200,
+        "median_ms": 0.946,
+        "p95_ms": 1.444
+      },
+      "forwarded": {
+        "samples": 200,
+        "median_ms": 1.222,
+        "p95_ms": 1.868
+      },
+      "host_key_mismatch": "rejected",
+      "missed_events_recovered": 3,
+      "revoked": true
+    },
+    {
+      "direct": {
+        "samples": 200,
+        "median_ms": 0.97,
+        "p95_ms": 1.381
+      },
+      "forwarded": {
+        "samples": 200,
+        "median_ms": 1.256,
+        "p95_ms": 1.857
+      },
+      "host_key_mismatch": "rejected",
+      "missed_events_recovered": 3,
+      "revoked": true
+    },
+    {
+      "direct": {
+        "samples": 200,
+        "median_ms": 0.953,
+        "p95_ms": 1.382
+      },
+      "forwarded": {
+        "samples": 200,
+        "median_ms": 1.237,
+        "p95_ms": 1.853
+      },
+      "host_key_mismatch": "rejected",
+      "missed_events_recovered": 3,
+      "revoked": true
+    },
+    {
+      "direct": {
+        "samples": 200,
+        "median_ms": 0.998,
+        "p95_ms": 1.407
+      },
+      "forwarded": {
+        "samples": 200,
+        "median_ms": 1.286,
+        "p95_ms": 1.779
+      },
+      "host_key_mismatch": "rejected",
+      "missed_events_recovered": 3,
+      "revoked": true
+    },
+    {
+      "direct": {
+        "samples": 200,
+        "median_ms": 1.143,
+        "p95_ms": 1.851
+      },
+      "forwarded": {
+        "samples": 200,
+        "median_ms": 1.521,
+        "p95_ms": 2.47
+      },
+      "host_key_mismatch": "rejected",
+      "missed_events_recovered": 3,
+      "revoked": true
+    }
+  ]
+}

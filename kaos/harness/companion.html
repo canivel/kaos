@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Factory review · Kaos</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:800px;background:#0d0c13;color:#f7f5ff;padding:clamp(20px,5vw,48px);font:16px/1.5 system-ui;overflow-wrap:anywhere}
+h1{margin:0 0 12px;font-size:clamp(27px,5vw,40px);letter-spacing:-.04em}
+h2,summary{font-size:17px;color:#c9b6ff;font-weight:600}
+header{font-weight:700;letter-spacing:.1em;color:#beabff;margin-bottom:32px}
+section,details{padding:20px;border:1px solid #363443;background:#181721;border-radius:16px;margin:16px 0}
+label,small,p{display:block;color:#c0bdcf}
+input,button{font:inherit;padding:10px 14px;border:1px solid #46425a;border-radius:10px;background:#121019;color:inherit}
+input{display:block;width:100%;margin:6px 0 16px}
+button{cursor:pointer;background:#282337;margin:4px 8px 4px 0}
+button[type=submit]{background:#bea8ff;color:#131020;font-weight:600}
+summary{cursor:pointer}
+img{max-width:100%}
+pre{white-space:pre-wrap;font:13px/1.6 monospace}
+code{color:#b7f2db;user-select:all}
+#notice{color:#c3f5da}
+</style>
+<header>KAOS &nbsp; / &nbsp; SOFTWARE FACTORY</header>
+<h1 id="heading">Pair with one build</h1>
+<div id="notice" role="status"></div>
+<form id="join" autocomplete="off">
+<section>
+<label>Device name<input id="name" maxlength="32" required value="Reviewer" pattern="[a-zA-Z0-9 ._\-]{1,32}"></label>
+<label>One-time code<input id="code" autocomplete="off" spellcheck="false" autocapitalize="off" required maxlength="43"></label>
+<button type="submit">Request access</button>
+<p>Compare the full device ID with the host before confirming access. Reloading this page clears the local pairing.</p>
+</section>
+</form>
+<div id="session" hidden>
+<code id="identity"></code>
+<div id="summary"></div>
+<div id="timeline"></div>
+<div id="proof"></div>
+<div id="actions"></div>
+<div id="notes"></div>
+<form id="comment" hidden>
+<label>Visible to the host, reviewers and controllers<input maxlength="480" id="message" autocomplete="off" required></label>
+<button type="submit">Send note</button>
+</form>
+<button id="leave">Leave review</button>
+</div>
+<script nonce="REPLACE">
+'use strict';
+const byId=id=>document.getElementById(id);
+const element=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
+let peer=null,timer,lastProof='',serial=0,offlineSince=0,cursor=0,events=[],gap=false;
+const hex=value=>Array.from(new Uint8Array(value),x=>x.toString(16).padStart(2,'0')).join('');
+function leave(message){
+  serial++;clearTimeout(timer);peer=null;lastProof='';offlineSince=0;cursor=0;events=[];gap=false;
+  for(const id of ['summary','timeline','proof','actions','notes','identity'])byId(id).replaceChildren();
+  byId('message').value='';byId('code').value='';
+  byId('heading').textContent='Pair with one build';
+  byId('session').hidden=true;byId('join').hidden=false;byId('comment').hidden=true;
+  byId('notice').textContent=message;
+}
+window.addEventListener('pagehide',()=>leave('Pair again to continue.'));
+function redact(){
+  for(const id of ['summary','timeline','proof','notes','actions'])byId(id).replaceChildren();
+  byId('heading').textContent='Factory review';
+  byId('comment').hidden=true;lastProof='';
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!peer)return;
+  if(document.hidden){
+    ++serial;clearTimeout(timer);redact();
+    byId('notice').textContent='Review hidden';
+  }else refresh();
+});
+async function api(key,payload){
+  const pair=payload.action==='pair';
+  const body=JSON.stringify(pair?payload:{...payload,sequence:++key.sequence});
+  const authorization=pair?'Bearer '+key:'Device '+hex(await crypto.subtle.sign(
+    {name:'ECDSA',hash:'SHA-256'},key.privateKey,new TextEncoder().encode(body)));
+  const response=await fetch('/v1/build',{method:'POST',redirect:'error',cache:'no-store',credentials:'omit',
+    headers:{Authorization:authorization,'Content-Type':'application/json'},body,
+    signal:AbortSignal.timeout(5000)});
+  if(!response.ok)throw new Error('Pairing or action expired, changed or revoked. Request a new invitation.');
+  return response.json();
+}
+function render(view){
+  if(view.state==='pending'){
+    byId('heading').textContent='Waiting for the host';
+    byId('notice').textContent='Check this device ID on both screens.';
+    return;
+  }
+  byId('heading').textContent=view.verified?'Verification passed':'Build · '+view.state;
+  byId('notice').textContent=view.role+' access · '+view.run;
+  const box=element('section','');
+  const u=view.usage;
+  box.append(element('strong',(u.calls??0)+' calls · '+(u.tokens??0).toLocaleString()+' tokens'+
+    (u.usd!=null?' · $'+u.usd.toFixed(4):' · Cost unavailable')));
+  for(const w of view.workers)box.append(element('p','Worker '+w.number+' · '+w.state+' · Attempts '+w.attempts+' · Violations '+w.violations));
+  for(const t of view.tests)box.append(element('p',(t.worker?'Worker '+t.worker:'Final')+' acceptance · '+(t.passed?'Passed':'Failed')));
+  for(const b of view.browser)box.append(element('p','Browser · '+b.steps+' steps · '+(b.passed?'Passed':'Failed')));
+  box.append(element('small','Updated '+new Date(view.updated*1000).toLocaleString()));
+  byId('summary').replaceChildren(box);
+  const history=byId('timeline'),t=view.timeline;
+  if(t.gap)gap=true;
+  events=events.concat(t.events.filter(e=>e.cursor>cursor)).slice(-128);
+  cursor=t.cursor;
+  if(events.length){
+    const list=element('details','');
+    list.open=history.firstChild?.open??false;
+    list.append(element('summary','Recent activity · '+events.length));
+    if(gap)list.append(element('p','Earlier activity expired. Showing the latest updates.'));
+    for(const e of events.slice().reverse()){
+      const workers=e.workers.map((w,i)=>'Worker '+(i+1)+' '+w);
+      list.append(element('p',[new Date(e.at*1000).toLocaleTimeString(),e.state,...workers].join(' · ')));
+    }
+    history.replaceChildren(list);
+  }
+  const proof=JSON.stringify([view.patch,view.frames]);
+  if(proof!==lastProof){
+    byId('proof').replaceChildren();lastProof=proof;
+    if(view.patch){
+      const details=element('details','');
+      details.append(element('summary','Review changes · '+view.files.length+' files'),element('pre',view.patch));
+      for(const frame of view.frames||[]){
+        const image=document.createElement('img');image.src='data:image/jpeg;base64,'+frame.image;image.alt=frame.stage;
+        details.append(element('h2',frame.stage),image);
+      }
+      byId('proof').append(details);
+    }
+  }
+  byId('actions').replaceChildren();
+  if(view.endorsed)byId('actions').append(element('p','Diff endorsed. Only the host can apply changes.'));
+  for(const action of view.actions){
+    const label={cancel:'Cancel this build',pause:'Pause after active workers finish',endorse:'Endorse diff · no changes applied'}[action];
+    const button=element('button',label);
+    button.onclick=()=>{if(confirm(label+'?'))refresh(action,view.ticket);};
+    byId('actions').append(button);
+  }
+  byId('notes').replaceChildren(...(view.notes||[]).map(n=>element('p',n.author+' · '+n.text)));
+  byId('comment').hidden=!view.notes;
+  byId('comment').onsubmit=e=>{e.preventDefault();refresh('note',view.ticket,byId('message').value);};
+}
+async function refresh(action='status',ticket,text){
+  clearTimeout(timer);const id=++serial;
+  try{
+    const data=await api(peer,{device:peer.device,action,ticket,text,after:cursor});
+    if(serial!==id)return;
+    if(data.accepted){
+      if(action==='note')byId('message').value='';
+      return refresh();
+    }
+    offlineSince=0;render(data);
+    timer=setTimeout(()=>refresh(),2000);
+  }catch(e){
+    if(serial!==id)return;
+    if(e instanceof TypeError||e.name==='TimeoutError'){
+      offlineSince=offlineSince||Date.now();
+      if(Date.now()-offlineSince>=30000)return leave('Connection lost. Request a new invitation.');
+      byId('notice').textContent='Disconnected. Retrying the latest status…';
+      redact();
+      timer=setTimeout(()=>refresh(),3000);
+    }else leave(e.message);
+  }
+}
+byId('join').onsubmit=async e=>{
+  e.preventDefault();
+  const code=byId('code').value.trim();byId('code').value='';
+  const id=++serial;
+  try{
+    const key=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+    const point=hex(await crypto.subtle.exportKey('raw',key.publicKey));
+    const connection=await api(code,{action:'pair',name:byId('name').value.trim(),public:point});
+    if(serial!==id)return;
+    peer={...connection,privateKey:key.privateKey,sequence:0};byId('identity').textContent=peer.device;
+    byId('join').hidden=true;byId('session').hidden=false;
+    refresh();
+  }catch(e){leave('Unable to pair. Check the code and connection.');}
+};
+byId('leave').onclick=()=>{
+  if(peer)api(peer,{action:'leave',device:peer.device}).catch(()=>{});
+  leave('Local pairing cleared. The host can revoke access at any time.');
+};
+</script>
+</html>

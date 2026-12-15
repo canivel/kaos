@@ -242,3 +242,12 @@
 #factory .fx-chain .stage:hover {border-color:var(--accent)}
 #factory .fx-chain .stage strong {font-weight:550;line-height:1.25}
 #factory .fx-chain .stage small {font-size:12px;color:#99dec7}
+
+.fx-review { margin:auto; width:min(530px,92vw); max-height:90vh; color:var(--text); background:var(--panel); border:1px solid var(--line2); border-radius:18px; padding:24px; overflow:auto; overflow-wrap:anywhere; }
+.fx-review[open] { display:flex; flex-direction:column; gap:12px; }
+.fx-review::backdrop { background:#070610b8; }
+.fx-review .fx-line { justify-content:space-between; }
+.fx-review input { min-width:0; width:100%; }
+.fx-review [hidden] { display:none !important; }
+.fx-review code, .fx-review input[readonly] { font:13px var(--mono); color:var(--accent); user-select:text; }
+.fx-review [role=alert] { color:#ff9999; }

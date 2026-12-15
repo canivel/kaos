@@ -415,12 +415,19 @@ class Factory:
         self.sessions = []
         self.stopping = False
         self.planning = False
+        self.on_progress = None
         self.plan_progress = {}
 
     def _save(self, run, **fields):
         run.update(fields)
         run["updated"] = time.time()
         self.afs.set_state(run["id"], KEY, run)
+        if self.on_progress is not None:
+            # Capturing the review timeline must never interrupt a build.
+            try:
+                self.on_progress(run)
+            except Exception:
+                self.on_progress = None
 
     def get(self, rid):
         if self.current and self.current["id"] == rid and self.current["state"] in LIVE:
@@ -922,6 +929,12 @@ class Factory:
         try:
             while True:
                 await asyncio.wait([job], timeout=0.45)
+                if self._stop_requested(run):
+                    self.stopping = True
+                    if not job.done():
+                        session.workspace.interrupt()
+                        await session.cancel()
+                    raise InterruptedError("Stopped by the paired controller.")
                 action = self.afs.get_state_or(run["id"], ticket)
                 if action:
                     receipt["intervention"] = action
@@ -944,7 +957,15 @@ class Factory:
                 job.cancel()
             await asyncio.gather(job, return_exceptions=True)
 
+    def _stop_requested(self, run):
+        return bool(
+            run and run.get("generation")
+            and self.afs.get_state_or(run["id"], "factory.stop.v1") == run["generation"]
+        )
+
     def _checkpoint(self):
+        if self._stop_requested(self.current):
+            self.stopping = True
         if self.stopping:
             raise InterruptedError("Stopped by user.")
 

@@ -206,6 +206,8 @@ class Desk:
         self._background: set[asyncio.Task] = set()
         self._janitor: asyncio.Task | None = None
         self.backend_factory = None           # tests substitute a scripted agent
+        from kaos.harness.companion import Review
+        self.review = Review(self.factory, lambda: (self.token, id(self.afs), id(self.factory)))
         self.stopping = False                 # set when the app is quitting
 
     # ── preferences ──────────────────────────────────────────────────
@@ -694,6 +696,7 @@ class Desk:
 
     async def shutdown(self) -> None:
         self.stopping = True
+        await self.review.close()
         if self.plan_request:
             self.plan_request[1].cancel()
         for task in list(self.connecting.values()):
@@ -1608,6 +1611,8 @@ async def api_factory(request: Request) -> JSONResponse:
             return JSONResponse(f.get(rid))
         if d.stopping:
             raise ValueError("Kaos is closing.")
+        if action == "remote_review":
+            return JSONResponse(await d.review.command(rid, data))
         if action == "worker_control":
             return JSONResponse(f.intervene(rid,data["number"],data["change"],data["token"]))
         if action == "pause":
