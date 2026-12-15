@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.12.1" src="https://img.shields.io/badge/version-3.12.1-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.12.2" src="https://img.shields.io/badge/version-3.12.2-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -65,6 +65,12 @@ A phone retries an upload. Two importers save duplicate photos. After you verify
 Open **Software Factory → Simple**. Describe what should work and choose **Plan and build**. Kaos uses your configured model, checks for a matching pattern, plans assignments and runs the build in temporary copies. Review the patch before applying it. **Advanced** lets you choose the models, assignments, checks and schedule yourself.
 
 [Try the tip calculator](https://kaosharness.com/docs#simple-build) · [Watch it run](https://youtu.be/X90bRnZjMTo)
+
+### Try the game before you apply
+
+The smoke test skipped the multiplayer server. Factory shows that warning above the game. Start a second player in another tab and check that both names appear. Review the files and choose **Apply** to save them.
+
+[Watch the 54-second replay](https://youtu.be/fOZNjpPtehA) · [Follow the steps and check preview support](docs/factory-results.md)
 
 ## Reuse a plan in another project
 

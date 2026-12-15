@@ -195,10 +195,16 @@ def history(obj):
 
 @factory.command()
 @click.argument("run_id")
+@click.option("--summary", is_flag=True, help="Show outputs and verification without the patch or logs.")
 @click.pass_obj
-def show(obj, run_id):
+def show(obj, run_id, summary):
     """Read a build, including the patch, test output and evidence."""
-    emit(execute(lambda: obj[0].get(run_id)))
+    run = execute(lambda: obj[0].get(run_id))
+    if summary:
+        keys = ("id", "state", "cwd", "files", "result", "verify", "exit", "error", "unconfirmed")
+        emit({k: run[k] for k in keys if k in run})
+    else:
+        emit(run)
 
 
 @factory.command()

@@ -889,8 +889,13 @@ class Workspace:
         # Text stdin inserts CRs on Windows, including on Git's final
         # no-newline marker. Send the original UTF-8 patch bytes unchanged.
         data = patch.encode("utf-8")
+        # Diffs are relative to this workspace. If Git discovers an enclosing
+        # repository it can silently skip *every* file outside the nested prefix.
+        env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(self.root.parent))
+        for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
+            env.pop(key, None)
         r = subprocess.run(["git", "-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", "-"],
-                           cwd=str(self.root), input=data, capture_output=True, timeout=120)
+                           cwd=str(self.root), env=env, input=data, capture_output=True, timeout=120)
         if r.returncode != 0:
             detail = r.stderr.decode("utf-8", errors="replace").strip()
             raise WorkspaceError(f"patch did not apply: {detail}")

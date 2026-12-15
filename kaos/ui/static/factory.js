@@ -17,6 +17,7 @@
   const elapsed = n => Math.floor(n / 60) + 'm ' + (Math.floor(n) % 60) + 's';
   const total = usage => (usage.input + usage.output).toLocaleString() + ' tokens';
   const modes = {auto:'Automatic', review:'Review first', off:'Off'};
+  let previewTimer, previewOnReview = '';
   let planningId = '', preserved = false;
   let timer, epoch = 0, selected = '', draft, latest = [], inspector;
   const native = () => S.agents.find(a => a.name === 'native');
@@ -92,7 +93,8 @@
   }
 
   function reset(id = '') {
-    clearTimeout(timer);
+    clearTimeout(timer); clearTimeout(previewTimer);
+    if(id!==previewOnReview)previewOnReview='';
     selected = id;
     epoch++;
     error('');
@@ -258,6 +260,11 @@
     if(!simpleMode||draft)return edit();
     simpleBuild(cur?.info?.cwd||$('cwd').value,$('first').value);
   }
+  function previewOption(enabled) {
+    return el('label',{class:'fx-consent'},el('input',{type:'checkbox',checked:enabled}),
+      'Preview supported web projects after verification.'+(S.platform==='darwin'?' This can run generated Node code and download a verified copy of ws from npm.':''));
+  }
+
   function simpleBuild(path='',text=''){
     const ticket=reset();
     steps();
@@ -299,12 +306,13 @@
       simpleMode=false;
       edit({...(draft?.cwd===path?draft:{workers:[{task:''}]}),cwd:path,goal:prompt.value});
     });
+    const autoPreview=previewOption(true);
     const launch=button('Plan and build →',async()=>{
       if(planningId||disabled||!prompt.reportValidity())return;
       if(!prompt.value.trim()){prompt.focus();return;}
       error('');
       const id=planningId=crypto.randomUUID(),began=performance.now();
-      const controls=[launch,project,fresh,prompt,$('fx-new'),...options.querySelectorAll('button')];
+      const controls=[launch,project,fresh,prompt,autoPreview,$('fx-new'),...options.querySelectorAll('button')];
       controls.forEach(n=>n.disabled=true);
       history.inert=true;
       const label=title('Reading the project'),clock=small('0m 00s');
@@ -312,13 +320,25 @@
         stop.disabled=true;
         try{const r=await request('cancel_plan',{id});if(r.phase==='idle')stop.disabled=false;}catch(e){error(e);stop.disabled=false;}
       });
+      const stats=node('line'), files=node('files'), hint=small('Kaos is preparing a read-only copy of your project.');
       progress.replaceChildren(node('planner',line(node('orbit',el('i'),el('i'),el('i'),el('img',{src:'/static/kaos.svg',alt:''})),
-        label,clock,stop),node('sweep')));
+        label,clock,stop),node('sweep'),stats,files,hint));
+      progress.scrollIntoView({block:'center'});
       const poll=setInterval(async()=>{
         clock.textContent=elapsed(Math.floor((performance.now()-began)/1000));
         try{
           const data=await request('plan_status',{id});
-          if(data.phase==='model')label.textContent='Planning assignments with '+model.label;
+          if(data.phase==='model'){
+            label.textContent='Planning assignments with '+model.label;
+            const calls=data.usage?.calls||0, lookups=data.lookups||[];
+            stats.replaceChildren(...[plural(data.inventory||0,'project file'),plural(data.checks||0,'active check'),
+              plural(lookups.length,'lookup'),plural(calls,'model response')].map(v=>node('tag',v)));
+            files.replaceChildren(...(data.categories||[]).map(text=>el('code',{text})));
+            const latest={read_file:'Read a project file',glob:'List matching files',grep:'Search project text'}[lookups.at(-1)];
+            hint.textContent=latest?'Last request · '+latest:
+              calls?'Organizing assignments and deciding which tasks must run first.':
+              'Waiting for the planner’s first response. The plan will include assignments, file ownership and dependencies.';
+          }
           if(data.phase==='stopping')label.textContent='Stopping…';
         }catch{/* The build request reports failures. */}
       },1000);
@@ -327,7 +347,7 @@
         if(ticket!==epoch)return;
         if(run.cancelled){progress.replaceChildren(small('Planning stopped. No build started.'));return;}
         draft=null;
-        if(modal.open)openRun(run.id,run);
+        if(modal.open){if(autoPreview.querySelector('input').checked)previewOnReview=run.id;openRun(run.id,run);}
         else preserved=false;
       }catch(e){
         if(ticket===epoch)progress.replaceChildren(node('box',title('Build could not start'),small(e.message),
@@ -345,6 +365,7 @@
     body.replaceChildren(node('intro',line(node('cap','New build'),options)),
       node('simple',el('h2',{text:'What should we build?'}),
         line(location,project,fresh),prompt,explain,
+        autoPreview,
         line(small(model?.label||'No model connected'),launch),
         small(disabled||'Use a trusted folder. This sends context and matching pattern instructions to your model and allows edits and shell commands in temporary copies. Review the patch before applying it.'),
         progress));
@@ -438,7 +459,7 @@
     }));
     const read = () => ({cwd:cwd.value.trim(), goal:goal.value.trim(), verify:command.value.trim(), schedule:snapshot(),
       acceptance:acceptance.value.trim(),scenarioText:scenario.value,issue,
-      catalog,workers:fields.map(f => ({task:f.task.value.trim(),model:f.model.value,
+      catalog,workers:fields.map(f => ({task:f.task.value.trim(),...(f.label?{label:f.label}:{}),model:f.model.value,
         ...(f.evolution?{evolution:f.evolution}:{}),
         ...(f.role?{role:f.role.id,procedure:f.role.procedure,
           outputs:f.outputs.value.split(',').map(p=>p.trim()).filter(Boolean)}:{}),
@@ -527,7 +548,7 @@
         procedure:w.procedure,description:'One owned source file. Kaos verifies the draft in a temporary copy.'}:
         catalog.find(role=>role.id===w.role&&role.procedure===w.procedure);
       const outputs=el('input',{value:(w.outputs||[]).join(', '),required:true,spellcheck:false});
-      const f = {number, model, task, remove, retry, gate, auto, links, role,outputs,evolution:w.evolution,needs:new Set()};
+      const f = {label:w.label, number, model, task, remove, retry, gate, auto, links, role,outputs,evolution:w.evolution,needs:new Set()};
       const row = node('assignment',role&&line(title(role.title),node('tag',role.procedure)),
         role&&small(role.description),line(number, model, remove), task,
         role&&field('Required outputs · comma separated',outputs),links,
@@ -647,7 +668,8 @@
           if (!copied) {
             copied = true;
             log('✓','Project copy ready · ' + plural(p.checks,'active check'));
-            heading.textContent = 'Drafting assignments';
+            if(p.categories?.length)log('↳', 'In this project · '+p.categories.join(', '));
+            heading.textContent = 'Drafting assignments · '+plural(p.inventory||0,'project file');
             hint.textContent = tips[0];
           }
           const names = {read_file:'Read a file',glob:'List matching files',grep:'Search project text'};
@@ -696,12 +718,14 @@
     });
     suggest.title = 'Ask the first model for a read-only plan. Planning uses a separate conversation budget.';
     const start = el('button', {type:'submit', class:'btn primary',text:'Start build →'});
+    const autoPreview=previewOption(false);
     const timing=el('select',{'aria-label':'When to run'},el('option',{text:'Start now'}),el('option',{text:'Schedule'}));
     const number=(value,min,max)=>el('input',{type:'number',value,min,max,step:1,required:true});
     const delay=number(5,0,43200), interval=number(60,5,43200), count=number(1,1,30);
     const clock=node('stack',line(field('Start in minutes',delay),field('Runs',count)),field('Minutes between runs',interval),
       small('Desktop must be open. Repeats need a per-build budget. A changed checkout or failed build stops the schedule.'));
     const adjust=()=>{
+      autoPreview.style.display=timing.selectedIndex?'none':'';
       clock.hidden=!timing.selectedIndex;
       delay.disabled=count.disabled=clock.hidden;
       interval.disabled=clock.hidden||Number(count.value)<=1;
@@ -949,7 +973,7 @@
         line(title('Learning'), node('tag', modes[S.prefs.learning])), memory,
         small('A new regression test must fail twice on the original code and pass twice on the combined change.')),
       node('box', line(title('Run limits'), small('30 steps per worker')), S.prefs.budget && small('Shared budget · ' + S.prefs.budget),
-        el('label',{class:'fx-consent'},approval,'Allow automatic edits and shell commands in temporary copies of this trusted project.'),
+        autoPreview,el('label',{class:'fx-consent'},approval,'Allow automatic edits and shell commands in temporary copies of this trusted project.'),
         start, small(disabled || 'You review the patch before Kaos changes your files.'))));
     form.onsubmit = async e => {
       e.preventDefault();
@@ -972,7 +996,7 @@
         }
         const r = await request('start', {...spec, assignments:workers, approved:approval.checked});
         draft = null;
-        if (epoch === ticket) openRun(r.id, r);
+        if (epoch === ticket) {if(autoPreview.querySelector('input').checked)previewOnReview=r.id;openRun(r.id, r);}
       } catch(e) { error(e); start.disabled = false; }
     };
     // Only open the library on request. Discovery cannot change the current build.
@@ -1333,6 +1357,117 @@
     modal.append(dialog);dialog.showModal();send();
   }
 
+  function assignment(w) {
+    return w.label || w.title || w.task.split(/[.\n]/)[0].slice(0,82) || 'Worker '+w.number;
+  }
+
+  function activity(r) {
+    const done=r.workers.filter(w=>w.state==='finished').length;
+    const phase={preparing:'Preparing project copies',building:'Building your project',
+      verifying:'Running checks on the combined changes',applying:'Saving and comparing files',publishing:'Creating a draft pull request'};
+    return node('planner',line(node('orbit',el('i'),el('i'),el('i'),el('img',{src:'/static/kaos.svg',alt:''})),
+      title(phase[r.state]),small(done+' of '+r.workers.length+' assignments finished')),
+      node('sweep'),...r.workers.map(w=>{
+        const age=Math.max(0,Date.now()/1000-w.last_action);
+        const since=age<5?'just now':elapsed(age)+' ago';
+        const note=w.state==='finished'?plural(w.files.length,'file')+' · '+w.files.slice(0,4).join(', '):
+          w.state==='waiting'?(w.after?.length?'Waiting for '+w.after.map(i=>assignment(r.workers[i-1])).join(', '):'Waiting to start'):
+          w.error || (w.actions?plural(w.actions,'action')+' · Last request '+since+' · '+w.activity:'Waiting for the first model response');
+        return node('track',chip(w.state),node('progressname',el('strong',{text:assignment(w)}),small(note)),small(modelLabel(w.actual||w.current||w.model)));
+      }), r.state==='verifying'&&el('code',{text:r.verify}));
+  }
+
+  function launchPanel(r) {
+    const {runtime,game}=r.result;
+    const panel=node('stage'),ticket=epoch, id=r.id;
+    const server=runtime!=='static', startText=game?'Play game':'Run preview';
+    const current=()=>ticket===epoch && modal.open && selected===id;
+    const note=server?'Runs generated Node code on this Mac in a temporary copy. Requires Node 26+.'+
+      (runtime==='node-ws'?' Downloads and verifies ws 8.23.2 from npm.':''):'Runs the generated page from a temporary copy on this computer.';
+    const message=el('div',{role:'status',class:'fx-tag',text:'Checking preview…'});
+    panel.append(message);
+    function idle(reason){
+      panel.replaceChildren(line(title(game?'Play locally':'Local preview'),button(startText,()=>update('preview_start'),'primary')),
+        reason&&node('block',reason),small(note+' Starting a preview stops any previous one.'));
+    }
+    async function update(action){
+      if(!current())return;
+      clearTimeout(previewTimer);
+      if(action!=='preview_status'){
+        message.textContent=action==='preview_stop'?'Stopping preview…':server?'Preparing files and waiting for the server to return a page…':'Opening the verified page…';
+        panel.replaceChildren(message,node('sweep'));
+      }
+      try {
+        const {url}=await request(action,{id,runtime,approved:true});
+        if(!current())return;
+        if(!url)return idle('');
+        if(!/^http:\/\/127\.0\.0\.1:\d+\//.test(url))throw Error('Invalid local address.');
+        const frame=el('iframe',{src:url,title:'Project preview',sandbox:'allow-scripts allow-same-origin',referrerpolicy:'no-referrer'});
+        const link=el('a',{class:'btn',href:url,target:'_blank',rel:'noopener noreferrer',text:game?'Play in new tab ↗':'Open in new tab ↗'});
+        panel.replaceChildren(line(node('green',server?'●  Server responded':'●  Local preview'),link,
+          frame.requestFullscreen&&button('Full screen',()=>frame.requestFullscreen().catch(error)),
+          button('Stop preview',()=>update('preview_stop'))),frame,
+          small('Temporary copy · Stops in one hour or when Kaos exits. '+(game?'Click inside the game to use the keyboard.':'')));
+        if(action==='preview_start' && panel.isConnected)panel.scrollIntoView({block:'center'});
+        async function check(){
+          if(!current())return;
+          try {
+            const reply=await request('preview_status',{id});
+            if(!current())return;
+            if(reply.url!==url)return idle('The preview stopped. You can start it again.');
+            previewTimer=setTimeout(check,5000);
+          }catch(err){if(current())idle(err.message);}
+        }
+        previewTimer=setTimeout(check,5000);
+      }catch(err){if(current())idle('Preview unavailable. '+err.message);}
+    }
+    const auto=previewOnReview===id;
+    previewOnReview='';
+    update(auto?'preview_start':'preview_status');
+    return panel;
+  }
+
+  function outcome(r,verified) {
+    const info=r.result||{}, skipped=info.skipped||[], saved=r.state==='applied';
+    const location=saved?'Saved in '+r.cwd:verified?'This build is in a temporary copy. Apply the files to save it in '+r.cwd:
+      r.write_attempted?'Check which files are in '+r.cwd+' before continuing.':'Your project has not been updated.';
+    const test=(r.simple?.generated_test?'Worker smoke test':'Test command')+
+      (r.exit==null?' did not finish':r.exit!==0?' failed':skipped.length?' skipped part of the run':' passed');
+    const gates=r.gates||[];
+    const acceptance=gates.some(g=>!g.worker&&g.passed)?'Final acceptance passed':
+      r.acceptance?'Final acceptance did not pass':'No independent final acceptance test';
+    const changes=r.workers.filter(w=>w.files.length).map(w=>{
+      const paths=w.files.filter(p=>r.files.includes(p));
+      if(!paths.length)return null;
+      const label=w.label||w.title||(paths.some(p=>p.endsWith('index.html'))?'Browser interface':
+        paths.some(p=>p.startsWith('server/'))?'Server':paths.some(p=>p.startsWith('shared/'))?'Shared logic':'Assignment '+w.number);
+      const summary=(w.reply||'').replace(/[*#`]/g,'').split(/\n\s*\n/)[0].trim();
+      return {label,paths,summary:summary.length>300?summary.slice(0,297)+'…':summary};
+    }).filter(Boolean);
+    const how=!verified?'Resolve the issue above and verify the project before running it.':info.has_start?'Review package.json and install the required dependencies before running npm start.':
+      info.runtime==='static'?'Open the local preview to serve '+info.entry+' on this computer.':
+      'No supported browser entry point was found. Review the changed files and test output below.';
+    const heading=info.title || (verified?(r.workers.length===1&&(r.workers[0].label||r.workers[0].title)||plural(r.files.length,'file')+' changed'):'Build needs attention');
+    const controls=info.controls||[];
+    const text=[heading,info.description,location,r.error,test,acceptance,...skipped,r.verify,
+      ...changes.map(c=>[c.label,c.summary,c.paths.join(', ')].join('\n')),how,...controls.map(row=>row.join(' · '))].filter(Boolean).join('\n\n');
+    const copy=button('Copy summary',async()=>{
+      try{await navigator.clipboard.writeText(text);copy.textContent='Copied';}
+      catch{panel.append(el('textarea',{readonly:true,rows:8},text));copy.disabled=true;}
+    });
+    const panel=node('delivery',line(node('cap',saved?'Saved build':verified?'Review build':'Build interrupted'),copy),
+      el('h2',{text:heading}),info.description&&node('description',info.description),small(location),
+      r.error&&node('block',r.error),line(node(verified&&!skipped.length?'green':'tag',test),small(acceptance)),
+      ...skipped.map(msg=>node('skip',msg)),
+      verified&&!r.error&&info.runtime&&info.runtime!=='none'&&launchPanel(r),
+      controls.length>0&&node('controls',...controls.map(([action,key,touch])=>node('key',el('strong',{text:action}),small(key),touch&&small(touch)))),
+      verified&&node('route',title('How to run it'),how,info.readme&&small('See README.md in the project for instructions.')),
+      changes.length>0&&node('changes',title(verified?'What changed':'Changes prepared'),...changes.map(c=>
+        node('change',el('strong',{text:c.label}),c.summary&&small(c.summary),node('files',...c.paths.map(p=>el('code',{text:p})))))),
+      details('Original request',node('task',r.goal)));
+    return panel;
+  }
+
   function view(r) {
     steps(r);
     const w = r.workers, count = r.files.length;
@@ -1350,18 +1485,13 @@
       return (r.state==='applied'?'Applied results count toward future selections.':'Apply the reviewed patch to save evidence for future selections.')+
         ' A verified contribution alone cannot activate a new rule.';
     }
-    const unproven = w.filter(one => !learnedBy(one).length && !one.repaired);
-    const warning = !assessed.length && verified && r.mode !== 'off' && unproven.length ?
-      node('warning', el('strong',{text:'Test coverage and learning'}),
-        'The suite passed. ' + (unproven.length === 1 ? 'One assignment produced' :
-          unproven.length + ' assignments produced') + ' no new reusable check. Review the evidence before relying on future detection.') : null;
     const violations = w.reduce((n, one) => n + one.hits,0);
     const repaired = w.reduce((n, one) => n + (one.repaired || 0),0);
     const flow = node('flow',
       node('flowcard',node('cap',w.length > 1 ? '01 · Workers' : '01 · Worker'),el('b',{text:w.filter(one=>one.state==='finished').length+' of '+ w.length+' finished'})),
       node('flowcard',node('cap','02 · Repairs'),el('b',{text:violations ? repaired + ' of ' + violations + ' fixed' :
         r.mode==='off' ? 'Learning off' : live(r) ? 'Checking edits' : 'No violations'})),
-      node('flowcard',node('cap','03 · Test suite'),el('b',{text:r.exit == null ? 'Waiting' : r.exit===0 ? 'Passed' : 'Failed'})),
+      node('flowcard',node('cap','03 · Test suite'),el('b',{text:r.exit == null ? 'Waiting' : r.exit===0 ? r.result?.skipped?.length?'Some checks skipped':'Passed' : 'Failed'})),
       node('flowcard',node('cap','04 · Learning'),el('b',{text:r.learned ? plural(r.learned.length, 'check') + ' saved' :
         live(r) ? 'Evaluating' : plural(r.candidates.length,'new check')})));
     flow.classList.toggle('active',live(r));
@@ -1398,7 +1528,7 @@
         one.role&&line(node('cap',one.title||one.role),node('tag',one.procedure)),
         one.role&&small('Owns '+one.outputs.join(', ')),
         one.artifacts&&small('Output digest · '+one.artifacts.digest.slice(0,16)),
-        node('task',one.task),
+        details('Assignment',node('task',one.task)),
         one.checkpoint && node('green','✓ Checkpoint saved'),
         one.route && node('route', node('cap','Model selection · ' + one.route.category),
           el('strong',{text:modelLabel(one.route.selected) + ' · ' + one.route.reason}),
@@ -1454,20 +1584,21 @@
       r.candidates.length > 0 && reviewing && small(r.mode === 'review' ?
         'Applying sends these checks to Learning for approval.' : 'Applying saves these checks and the test command for future builds.'));
     const expanded = [...body.querySelectorAll('details')].map(d=>d.open);
-    const again=reviewing&&!r.issue&&button('Recheck on current files',async()=>{
+    const again=(reviewing||r.unconfirmed)&&!r.issue&&button('Recheck on current files',async()=>{
       if(!confirm('Run the saved patch and test commands in a fresh copy of the current project? Review the result before applying.'))return;
       try{const next=await request('recheck',{id:r.id,approved:true});openRun(next.id,next);}
       catch(err){error(err);}
     });
-    body.replaceChildren(node('intro', line(chip(r.state),small(r.cwd),pause,again,primary),r.reconciled&&small('Independent edits to the same file were combined. Review the merged diff.'),r.recheck_of&&small('Rechecked from '+r.recheck_of),el('h2',{text:r.goal}),
-      line(small(elapsed((r.finished || Date.now()/1000) - r.started)), small(plural(r.usage.calls,'model call')),
-        button('Pair a device',()=>remoteReview(r)), small(total(r.usage)), r.usage.usd != null && small('$' + r.usage.usd.toFixed(4)))),
-      flow, ...(resumable ? [node('route',title('Resume from saved work'),
+    const finished=verified||r.state==='failed';
+    const intro=node('intro', line(chip(r.state),!finished&&small(r.cwd),pause,again,primary),r.reconciled&&small('Independent edits to the same file were combined. Review the merged diff.'),r.recheck_of&&small('Rechecked from '+r.recheck_of),!finished&&node('summary',r.goal),
+      line(small(elapsed((r.finished || Date.now()/1000) - r.started)), r.usage.calls>0&&small(plural(r.usage.calls,'model call')),
+        button('Pair a device',()=>remoteReview(r)), r.usage.calls>0&&small(total(r.usage)), r.usage.usd != null && small('$' + r.usage.usd.toFixed(4))));
+    const evidence=node('evidence', flow, ...(resumable ? [node('route',title('Resume from saved work'),
         small(w.filter(x=>x.checkpoint).length + ' of ' + w.length + ' patches saved. Resume approves running unfinished work and tests with the same models and commands.'),
         el('code',{text:[r.verify,r.acceptance,...w.map(x=>x.acceptance)].filter(Boolean).join(' · ')}))] : []),
-      ...(contributions?[contributions]:[]),...(warning ? [warning] : []), node('grid',node('work',r.error && node('block',r.error), r.issue && issueCard(r),...(r.browser||[]).map(e=>replayCard(e,r)),title('Workers'), ...workers,
+      ...(contributions?[contributions]:[]),node('grid',node('work',!finished&&r.error && node('block',r.error), r.issue && issueCard(r),...(r.browser||[]).map(e=>replayCard(e,r)),title('Workers'), ...workers,
         r.patch && details('Combined patch · ' + plural(count,'file'),patch,!live(r))),
-      node('aside',node('box',line(title('Verification'),r.report && node(!passed?'red':r.state==='verifying'?'tag':'green', !passed?'Failed':r.state==='verifying'?'Running':verified?'Passed':'Incomplete')),
+      node('aside',node('box',line(title('Verification'),r.report && node(!passed?'red':r.state==='verifying'?'tag':'green', !passed?'Failed':r.state==='verifying'?'Running':verified?r.result?.skipped?.length?'Skips':'Passed':'Incomplete')),
         r.simple?.pattern&&small('Planned with '+r.simple.pattern),
         r.simple?.generated_test&&small('Worker-written smoke test.'+(r.acceptance?'':' This build has no independent acceptance test.')),
         el('code',{text:r.verify}), !r.report ? small(live(r)?'Waiting for the combined patch.':'Verification did not complete.') :
@@ -1481,8 +1612,10 @@
         r.output && details('Test output',el('pre',{text:r.output}), !passed)),
         ...((r.state==='applied' && r.browser?.length && !r.error) ? [preview(r)] : []),
         learned, node('box', small(reviewing?'Review the combined diff. Apply writes the patch to your project.':
-          live(r)?'You can leave this view while the build runs.': r.state==='applied'?'Files updated locally. No commits created.':'Project files unchanged.'),
+          live(r)?'You can leave this view while the build runs.': r.state==='applied'?'Files updated locally. No commits created.' :r.write_attempted?'Inspect the project before retrying.':'Project files unchanged.'),
           reviewing && button('Edit plan',()=>edit(r))))));
+    body.replaceChildren(intro,...(finished?[outcome(r,verified),details('Build details · workers, patch and tests',evidence,!verified || !!r.issue)]:
+      live(r)?[activity(r),evidence]:[evidence]));
     if (live(r)) body.querySelectorAll('details').forEach((d,i)=>{d.open=!!expanded[i];});
   }
   async function openRun(id, first) {
@@ -1538,6 +1671,6 @@
   modal.onclose = () => {
     if (modal.open) return;
     if (planningId) { preserved = true; return; }
-    epoch++; clearTimeout(timer);
+    epoch++; clearTimeout(timer); clearTimeout(previewTimer); previewOnReview='';
   };
 })();

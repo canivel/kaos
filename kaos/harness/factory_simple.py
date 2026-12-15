@@ -95,6 +95,7 @@ async def start(factory, cwd, goal, model, mode, ceiling=None, *, approved=False
     jobs = [
         dict(
             task=_valid_text(job["task"], "an assignment", 3000),
+            **({"label": job["label"]} if job.get("label") else {}),
             model=model,
             after=list(job.get("after", [])),
         )

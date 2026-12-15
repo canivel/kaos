@@ -30,6 +30,7 @@ async function run(url) {
     await page.evaluate(()=>document.getElementById('factory-home').click());
     await show('What should we build?');
     const request=body.getByLabel('Project request');
+    assert(await body.getByLabel(/Preview supported web/).isChecked());
     await request.fill('Build a recipe book');
     await click('Advanced');
     assert.equal(await body.getByPlaceholder('What should work when this build is done?').inputValue(),'Build a recipe book');
@@ -40,7 +41,8 @@ async function run(url) {
     await draft('');
     await show('npm test');
     await show('npm run test:integration');
-    const approve=body.locator('.fx-aside .fx-consent input[type=checkbox]').last();
+    assert(!await body.getByLabel(/Preview supported web/).isChecked());
+    const approve=body.getByLabel(/Allow automatic edits and shell commands/);
     await approve.check();
     await send('run in 30 minutes');
     await show('In 30 min after approval');

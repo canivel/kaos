@@ -2,6 +2,8 @@
 
 [Watch the 63-second walkthrough](https://youtu.be/sJ1xIsUcIjI) · [Captions](../media/patterns.vtt)
 
+After planning, [follow the live assignments and try the result](factory-results.md).
+
 A payment provider may send the same event twice. Your customer should receive one credit. Another project has the same problem with subscription renewals. Both need a way to record event IDs before the handler decides whether to apply the change.
 
 ## Turn the first plan into a pattern

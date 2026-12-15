@@ -147,6 +147,8 @@ The **Agents** tab shows the model, file assignment and status for each worker. 
 
 **New build** starts in Simple on first open. Type a goal and choose **Plan and build**. This authorizes edits and commands in temporary copies of the displayed folder. **New folder** starts an empty project under `~/Kaos Projects`. The planner and workers use your configured model and the existing budget settings. Review results before applying changes. [Try the calculator](https://kaosharness.com/docs#simple-build).
 
+[Preview a browser game](factory-results.md) while reviewing the build. Simple previews supported projects automatically while the build is open. Clear **Preview supported web projects** before starting to skip execution. Review any skipped checks, try the app and open **Build details** for the patch.
+
 Switch to **Advanced** for manual controls and Auto-detect. Choose **Patterns → Create pattern** or **Suggest plan → Save plan as pattern**. [Reuse the steps in another project](factory-patterns.md). The forecast examples live under **Patterns → Data Science**.
 
 Kaos 3.7 can run up to four assignments in separate copies of a trusted local project. Independent workers start together. A worker that depends on earlier work gets those patches before it starts.
