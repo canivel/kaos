@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.10.0" src="https://img.shields.io/badge/version-3.10.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.11.0" src="https://img.shields.io/badge/version-3.11.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -41,6 +41,10 @@ We asked Kaos and OpenCode to fix 49 small Python and JavaScript bugs using the 
 A fix had to pass the project tests and unseen examples. The regression test also had to accept the correct implementation. Both percentages use all 49 tasks. Time and estimated token cost include failed attempts. We ran the model locally and applied the same token prices to both harnesses.
 
 [Compare each task and recompute the scores](benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](docs/project-checks.md#small-bug-fixes)
+
+## Review one Factory build in the 3.11 remote review preview
+
+[Pair a reviewer](docs/factory-remote-review.md) to inspect a verified diff, discuss the change and revoke access. The [narrated walkthrough](media/remote-review.mp4) uses two windows on one computer. In [five local SSH trials](docs/factory-remote-review.md#ssh-trial-on-one-computer), the viewer recovered all three missed status changes after reconnection in every trial. Testing across physical devices is pending.
 
 ## What Kaos 3.10 learns from two fixes
 
@@ -259,7 +263,7 @@ Automatic regression validation requires an offline test suite that runs in a cl
 | --- | --- | --- | --- |
 | Drag Kaos to Applications | Drag Kaos to Applications | Make the file executable and run it with `app` | Run the installer |
 
-Upgrading from 3.9 or earlier requires the full 3.10 installer once. Bring Git and a signed-in coding agent, API key or local model. Python is included. Both Mac installers are signed with Developer ID and notarized by Apple. The [download page](https://www.kaosharness.com/download) recommends a build when it can identify your Mac. On M-series Macs, choose Apple silicon. If macOS blocked an earlier 3.7.0 copy, [download the updated installer](https://www.kaosharness.com/download) and replace Kaos in Applications. The Windows installer is unsigned, and ordinary Windows shell commands run without a sandbox. [Installation and limitations](docs/app.md#install) · [Release checksums](https://github.com/canivel/kaos/releases/latest)
+Upgrading from 3.9 or earlier requires the latest full installer once. Bring Git and a signed-in coding agent, API key or local model. Python is included. Both Mac installers are signed with Developer ID and notarized by Apple. The [download page](https://www.kaosharness.com/download) recommends a build when it can identify your Mac. On M-series Macs, choose Apple silicon. If macOS blocked an earlier 3.7.0 copy, [download the updated installer](https://www.kaosharness.com/download) and replace Kaos in Applications. The Windows installer is unsigned, and ordinary Windows shell commands run without a sandbox. [Installation and limitations](docs/app.md#install) · [Release checksums](https://github.com/canivel/kaos/releases/latest)
 
 [Connect a custom MCP server](docs/app.md#add-a-custom-mcp-server) from the top of the Connectors panel. Authorize in your browser, check the available tools and start a new chat.
 

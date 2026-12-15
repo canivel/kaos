@@ -136,6 +136,11 @@ def test_conversation_permission_changes_and_automatic_learning(client, desk, re
     snap = wait(client, cid, lambda s: any(e["type"] == "ask" for e in s["events"]))
     assert (repo / "a.txt").read_text() == "one\n"
     ask = next(e for e in snap["events"] if e["type"] == "ask")["data"]
+    assert snap["info"]["pending_permissions"] == 1
+    assert desk.recent()[0]["id"] == cid and desk.recent()[0]["pending_permissions"] == 1
+    url = f"/api/desk/conversations/{cid}/permission"
+    assert client.post(url, json={"id": ask["id"], "decision": "unknown"}).status_code == 400
+    assert desk.conversations[cid].info()["pending_permissions"] == 1
     # sending while the agent works never stops it: a quick command runs beside the
     # turn, anything else waits for it
     assert client.post(f"/api/desk/conversations/{cid}/prompt",
@@ -149,6 +154,10 @@ def test_conversation_permission_changes_and_automatic_learning(client, desk, re
                 json={"id": ask["id"], "decision": "allow"})
     snap = wait(client, cid, idle)
     types = [e["type"] for e in snap["events"]]
+    assert not snap["info"]["pending_permissions"]
+    assert next(e["data"] for e in snap["events"] if e["type"] == "ask_done") == {
+        "id": ask["id"], "decision": "allow"}
+    assert client.post(url, json={"id": ask["id"], "decision": "deny"}).status_code == 409
     assert types[:4] == ["info", "info_note", "note", "user"] and "text" in types
     assert "New project: repo" in snap["events"][1]["data"]["text"]
     assert "tool_call" in types

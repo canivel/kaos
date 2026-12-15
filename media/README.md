@@ -1,5 +1,7 @@
 # Kaos recordings
 
+- [Review a chat permission and retry a failed response](permission.mp4) · [Captions](permission.vtt) · [Cover](covers/permission-cover.jpg)
+
 This folder is outside the Vercel project. The source cuts and alternate sizes stay here for editing. All playback uses YouTube. See the [website guide](../website/README.md#tutorials) for updating timestamps, images and captions.
 
 | Topic | YouTube | Cover |
@@ -11,6 +13,12 @@ This folder is outside the Vercel project. The source cuts and alternate sizes s
 | Memory and evaluation | [8 chapters](https://youtu.be/2xiTj8Rql1Q) | [JPG](covers/memory-cover.jpg) |
 | Integrations | [4 chapters](https://youtu.be/bRwTiRc-vfs) | [JPG](covers/integrations-cover.jpg) |
 | Festival demo | [5 chapters](https://youtu.be/0xy1PuGa4o8) | [JPG](covers/festival-cover.jpg) |
+
+## Factory review preview
+
+[Local video](remote-review.mp4) · [Captions](remote-review.vtt) · [Cover](covers/remote-review-cover.jpg) · [Written guide](../docs/factory-remote-review.md)
+
+A scripted worker fixes a duplicate acknowledgement. The video uses screenshots of a real host and viewer on one computer, with synthetic narration. Cross-device validation and YouTube publication are pending.
 
 ## Kaos 3.10
 

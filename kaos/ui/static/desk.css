@@ -279,3 +279,27 @@ select.pill { appearance: auto; min-width: 0; padding-inline: 5px; }
 .turn-review .turn-path {overflow-wrap:anywhere; font:12px/1.6 var(--mono); padding-left:13px}
 .turn-review .btn {color:var(--accent); font-size:12px}
 .simple .tabs button[data-tab=changes].on {display:block}
+
+/* Pending permission stays visible independently of the transcript scroll position. */
+.ask-status { color:var(--warn); font:550 12px/1.6 var(--sans) }
+#permission-dock:not(:empty) { margin-bottom:10px }
+.permission-card {
+  border:1px solid #875932; border-left:3px solid var(--warn); border-radius:14px;
+  background:linear-gradient(115deg,#29211f,#191820); padding:12px 15px;
+  box-shadow:0 6px 22px #0003; max-height:40vh; overflow:auto; overflow-wrap:anywhere;
+}
+.permission-title,.permission-buttons { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.permission-title { color:var(--warn); font-size:15px; justify-content:space-between }
+.permission-kind { margin:6px 0 3px; font-size:13px; color:var(--dim) }
+.permission-action,.permission-more .cmd { white-space:pre-wrap; overflow-wrap:anywhere; font:13px/1.45 var(--mono); user-select:text; -webkit-user-select:text }
+.permission-action { max-height:10vh; overflow:auto; margin:0 0 10px; color:var(--text) }
+.permission-card :focus-visible,.permission-card:focus-visible { outline:2px solid var(--warn); outline-offset:2px }
+.permission-more { font-size:13px; margin-top:8px }
+.permission-more summary { cursor:pointer; color:var(--accent) }
+.permission-more[open] summary,.permission-more .cmd { margin-bottom:9px }
+.permission-more .preview { overflow:auto; max-height:18vh; margin-bottom:10px }
+.permission-error { color:var(--bad); font-size:13px }
+.permission-error:not(:empty) { margin-top:7px }
+.permission-card[aria-busy] button { opacity:.6; cursor:wait }
+.permission-disclosure { margin-bottom:10px; color:var(--warn); white-space:pre-wrap; font-size:13px }
+.cardx.ask .row[hidden] { display:none }

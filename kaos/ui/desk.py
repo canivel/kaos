@@ -167,12 +167,16 @@ class Conversation:
         try:
             return await fut
         finally:
+            decision = "cancelled" if fut.cancelled() or not fut.done() else (
+                "always" if fut.result() == "always" else "allow" if fut.result() else "deny"
+            )
             self.asks.pop(rid, None)
-            self.emit("ask_done", {"id": rid})
+            self.emit("ask_done", {"id": rid, "decision": decision})
 
     def info(self) -> dict:
         s = self.session
         return {"id": self.id, "title": self.title, "cwd": self.cwd, "agent": self.agent,
+                "pending_permissions": sum(not f.done() for f in self.asks.values()),
                 "busy": self.busy, "closed": self.closed, "live": not self.closed,
                 "turns": s.turns, "tool_calls": s.tool_calls, "tool_errors": s.tool_errors,
                 "outcome": s.outcome, "mode": s.permissions.mode, "sandbox": s.workspace.sandbox,
@@ -202,6 +206,8 @@ class Desk:
         self._background: set[asyncio.Task] = set()
         self._janitor: asyncio.Task | None = None
         self.backend_factory = None           # tests substitute a scripted agent
+        from kaos.harness.companion import Review
+        self.review = Review(self.factory, lambda: (self.token, id(self.afs), id(self.factory)))
         self.stopping = False                 # set when the app is quitting
 
     # ── preferences ──────────────────────────────────────────────────
@@ -690,6 +696,7 @@ class Desk:
 
     async def shutdown(self) -> None:
         self.stopping = True
+        await self.review.close()
         if self.plan_request:
             self.plan_request[1].cancel()
         for task in list(self.connecting.values()):
@@ -723,7 +730,17 @@ class Desk:
             used = _budget.usage_by_agent(self.afs)
         except Exception:  # noqa: BLE001 — the list still shows without it
             used = {}
+        # First-turn requests can predate the first persisted turn.
+        for conv in self.conversations.values():
+            pending = sum(not f.done() for f in conv.asks.values())
+            if pending and not conv.closed:
+                out.append(dict(id=conv.id, title=conv.title or "New conversation", cwd=conv.cwd,
+                                agent=conv.agent, turns=conv.session.turns, outcome=None, live=True,
+                                busy=True, pending_permissions=pending, usage=used.get(conv.id)))
+        waiting = {r["id"] for r in out}
         for r in rows:
+            if r[0] in waiting or len(out) >= limit:
+                continue
             try:
                 meta, cfg = json.loads(r[6] or "{}"), json.loads(r[7] or "{}")
             except json.JSONDecodeError:
@@ -1090,9 +1107,12 @@ async def api_action(request: Request) -> JSONResponse:
             d.prompt(conv, text, context=conversation.context(body, text))
         elif action == "permission":
             fut = conv.asks.get(str(body.get("id")))
-            if fut and not fut.done():
-                fut.set_result({"allow": True, "always": "always"}.get(body.get("decision"),
-                                                                       False))
+            if not fut or fut.done():
+                return _fail(ValueError("This request is no longer waiting."), 409)
+            decision = body.get("decision")
+            if decision not in ("allow", "always", "deny"):
+                raise ValueError("Choose whether to allow or deny this request.")
+            fut.set_result({"allow": True, "always": "always", "deny": False}[decision])
         elif action == "cancel":
             conv.stopped = True
             await conv.session.cancel()
@@ -1579,6 +1599,8 @@ async def api_factory(request: Request) -> JSONResponse:
             return JSONResponse(f.get(rid))
         if d.stopping:
             raise ValueError("Kaos is closing.")
+        if action == "remote_review":
+            return JSONResponse(await d.review.command(rid, data))
         if action == "worker_control":
             return JSONResponse(f.intervene(rid,data["number"],data["change"],data["token"]))
         if action == "pause":

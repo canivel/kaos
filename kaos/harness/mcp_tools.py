@@ -37,8 +37,8 @@ TOOLS: list[dict[str, Any]] = [
      "description": "List recent builds. Set scheduled to true for the project queue without goals, prompts or commands.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD,"scheduled":{"type":"boolean"}}}},
     {"name": "harness_factory_show",
-     "description": "Read worker checkpoints, routing, acceptance, issue reproduction and browser verdicts. No patch or command output.",
-     "input_schema": {"type":"object", "properties":{"cwd":_CWD, "run_id":{"type":"string"}},
+     "description": "Read worker checkpoints, routing, acceptance, issue reproduction and browser verdicts. Set remote_audit for recent review action names and times. No secrets or patches.",
+     "input_schema": {"type":"object", "properties":{"cwd":_CWD, "run_id":{"type":"string"}, "remote_audit":{"type":"boolean"}},
                       "required":["run_id"]}},
     {"name": "harness_lessons",
      "description": "What KAOS has learned for a project: lessons and project facts, with "
@@ -149,8 +149,12 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         record = service.get(args.get("run_id"))
         if record["scope"] != scope:
             raise ValueError("Unknown build.")
+        extra = {}
+        if args.get("remote_audit") is True:
+            from kaos.harness.companion_link import history
+            extra["remote_audit"] = history(afs, record["id"])
         return json.dumps(dict(
-            id=record["id"], state=record["state"], usage=record["usage"],
+            **extra, id=record["id"], state=record["state"], usage=record["usage"],
             resumable=bool(record.get("resumable") and record["state"] in ("interrupted","paused")),
             resumes=record.get("resumes",0),
             extensions=sum(bool(c["proof"].get("extension")) for c in record["candidates"]),
