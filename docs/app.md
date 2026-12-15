@@ -10,6 +10,14 @@ Open a project, choose an agent and describe the change you want. The Changes pa
 
 **[Download a build](https://github.com/canivel/kaos/releases/latest)**　·　[Try the AI gateway](../examples/gateway/README.md)　·　[Terminal commands](cli-reference.md)
 
+## Answer a permission request
+
+In the development preview, **Waiting for your permission** stays above the message box in Simple and Advanced. Review the command or file. Expand **Review details** to inspect the inputs and any proposed diff. **Allow once** approves the current request. **Deny** refuses it. For operations that offer **Always allow**, read the scope before you choose it. An automatic parallel run can cover multiple actions.
+
+Multiple requests appear in order. You can scroll through the conversation or keep typing while you decide. If sending a decision fails, the prompt stays available. Reopen the conversation from **Permission needed** in the Advanced sidebar to check whether the request is still pending.
+
+![A pending file edit above an unsent message in Simple view](../website/assets/permission.webp)
+
 ## Work with a message
 
 Select text in either side of the chat. **Copy** keeps the full Markdown. **Copy code** copies one block. **Quote** adds the selection or whole message to your draft. **Share** lets you review and redact the message before copying, saving Markdown or opening a system share sheet where available.
