@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from statistics import mean, median
 
-DATA = Path(__file__).with_name("demand")
+DATA = Path(__file__).parents[1] / "ui/static/demand"
 PINS = {
     "history": "c2ef9bd53d5f6b9841da976d9bd47e77113add62cd7c604b60d96a9622b9e0e0",
     "holdout": "cdb34c353fdeca3a74b7e9c4600d2fcc2fa4ca2c8b5ff3a5745142b8d11550fd",

@@ -401,7 +401,9 @@ class Host:
             if not check(request):
                 return reject()
             nonce = secrets.token_urlsafe(24)
-            html = Path(__file__).with_name("companion.html").read_text(encoding="utf-8")
+            html = (Path(__file__).parents[1] / "ui/static/companion.html").read_text(
+                encoding="utf-8"
+            )
             return HTMLResponse(
                 html.replace("REPLACE", nonce),
                 headers={k: v.replace("REPLACE", nonce) for k, v in headers.items()},
