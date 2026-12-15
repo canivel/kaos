@@ -151,6 +151,22 @@ The primary score is the percentage of assignments passing **every** required sc
 
 Before an unattended pilot, require zero duplicate publications, authorization violations or lost user edits in the failure-injection suite. Require fewer repeated defects than the no-memory control without reducing complete feature delivery. Publish failures and uncertainty alongside any improvement. If the results are inconclusive, keep approval mandatory and expand the independent sample.
 
+## Compare Devin and Kaos Software Factory
+
+**Planned.** Before prioritizing the next Factory features, compare how a developer takes the same issue from assignment to a reviewed pull request in both products.
+
+| Workflow | What to compare |
+| --- | --- |
+| Intake and planning | Import an issue, clarify requirements, edit the plan and assign dependencies. |
+| Parallel work | Choose models, watch workers, resolve conflicting edits and recover an interrupted run. |
+| Verification and delivery | Reproduce a bug in a browser, inspect evidence, review the patch and approve a draft PR. |
+| Team operations | Schedule work, hand off a run, limit spending and trace who approved each change. |
+| Learning across sessions | See what each product saves, how it selects relevant checks, and how teammates review, improve or retire them. |
+
+Use the [duplicate upload example](../../examples/photo-retry) for the first walkthrough. Correct the duplicate once. In a fresh clone, have a teammate refactor the uploader without mentioning retries. Reintroduce the fault and check whether the system catches it automatically. Repeat with a different model where supported. Also upload two distinct photos to check for false alarms. Record whether a saved test ran, the agent received a reminder, or a person had to intervene.
+
+**Deliverable.** Create a side-by-side table with one row per capability. Link dated product documentation and mark what we verified directly, what required manual work and what remains untested. Use the [evaluation protocol](#evaluation-before-release) for measured results. Rank confirmed Kaos gaps by developer impact and implementation effort. Give each proposed change a reproducible acceptance test.
+
 ## Investigations after the local factory
 
 These are design questions and proposed milestones. No remote service, mobile application, pricing or language migration is part of Desktop 3.5.0.
