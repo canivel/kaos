@@ -6,6 +6,7 @@ The ordinary tool loop handles exploration and anything we cannot validate.
 """
 from __future__ import annotations
 
+import ast
 import asyncio
 from dataclasses import dataclass
 import json
@@ -102,6 +103,37 @@ def assigned_target(workspace, text):
     if not (workspace.root / source).is_file() or os.path.lexists(workspace.root / test):
         return None
     return Target(str(source), "", str(test))
+
+
+def _unused_inputs(source, code):
+    """Suggest a second look at a small stub. Never reject an intentional omission."""
+    try:
+        original = ast.parse(source.decode("utf-8"))
+        if len(original.body) != 1 or not isinstance(original.body[0], ast.FunctionDef):
+            return ()
+        fn = original.body[0]
+        if fn.decorator_list or len(fn.body) != 1:
+            return ()
+        stmt = fn.body[0]
+        if not isinstance(stmt, ast.Pass):
+            if not isinstance(stmt, ast.Return):
+                return ()
+            if stmt.value is not None and not isinstance(stmt.value, ast.Constant):
+                if not isinstance(stmt.value, (ast.List, ast.Tuple)) or stmt.value.elts:
+                    return ()
+        proposed = ast.parse(code.decode("utf-8"))
+    except (ValueError, SyntaxError, RecursionError):
+        return ()
+    matches = [n for n in proposed.body if isinstance(n, ast.FunctionDef) and n.name == fn.name]
+    if len(matches) != 1 or matches[0].decorator_list:
+        return ()
+    args = fn.args.posonlyargs + fn.args.args
+    required = args[:len(args) - len(fn.args.defaults)]
+    required += [a for a, default in zip(fn.args.kwonlyargs, fn.args.kw_defaults) if default is None]
+    reads = {n.id for stmt in matches[0].body for n in ast.walk(stmt)
+             if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+    return tuple(a.arg for a in required
+                 if a.arg not in reads and a.arg not in ("self", "cls") and not a.arg.startswith("_"))
 
 
 def _prompt(item, source, example, command, entry):
@@ -517,6 +549,14 @@ async def attempt(backend, text, context, before, command):
         if assignment and regression._MARK.search(code):
             messages.extend([{"role":"assistant","content":response.content},
                              {"role":"user","content":"Move the label out of production code. Put it in the failure message of the test assertion only. Return both blocks."}])
+            continue
+        if assignment and calls == 1 and item.path.endswith(".py") and (unused := _unused_inputs(source, code)):
+            messages.extend([{"role": "assistant", "content": response.content},
+                             {"role": "user", "content": "The draft does not read these required inputs: "
+                              + ", ".join(unused) + ". Recheck the contract. If an input matters, "
+                              "add a case varying only that input and correct the implementation. "
+                              "Keep intentionally ignored inputs unused. Preserve the signature, "
+                              "all valid cases and assertion labels. Return both blocks."}])
             continue
         if not await _approve(s, item, source, test, code, command):
             return _stop(backend, "The proposal was not approved. No changes made.", "cancelled"), calls
