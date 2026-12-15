@@ -171,13 +171,11 @@ def _files_overlap(units: list[Unit]) -> bool:
 
 def _paired_change(workspace, task):
     """A single explicitly named fix and its new test are one deliverable."""
-    from kaos.harness.focused import assigned_target
+    from kaos.harness.focused import _REQUEST, _instructions, assigned_target
     from kaos.harness.workspace import WorkspaceError
 
     lines = [line.strip() for line in task.splitlines() if line.strip()]
-    if not lines or len(task) > 1600 or re.search(
-        r"\b(?:split|parallel|delegate|separate workers|review|approve|plan|wait)\b", task, re.I
-    ):
+    if not lines or len(task) > 1600:
         return None
     # Only a request with two unambiguous filenames qualifies. Leave extra
     # requirements in the prompt even when they have no file references.
@@ -190,6 +188,10 @@ def _paired_change(workspace, task):
         except (WorkspaceError, OSError, ValueError):
             return None
         if item and names == [item.path, item.test]:
+            instructions = task.replace(line, _instructions(line, _REQUEST.match(line)), 1)
+            if re.search(r"\b(?:split|parallel|delegate|separate workers|review|approve|plan|wait)\b",
+                         instructions, re.I):
+                return None
             return Unit("implementation-and-test", task, names), line
     return None
 

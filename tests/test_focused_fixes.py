@@ -630,3 +630,19 @@ async def test_factory_reconsiders_ignored_argument_before_approval(project, int
         assert router.tools_seen == [[], []]
         assert "required inputs: step" in router.seen[1][-1]["content"]
         assert ws.read_text("counter.py").endswith("start + " + fixed + "\n")
+
+
+@pytest.mark.parametrize("name", ["wait", "skip", "review", "plan", "commit", "approve"])
+def test_worker_distinguishes_filenames_from_actions(project, name):
+    from kaos.harness.team import _paired_change
+
+    ws = project[1]
+    ws.write_text(name + ".py", SOURCE)
+    task = f"Fix {name}.py. Preserve order. Add a test in test_{name}.py."
+    assert focused.assigned_target(ws, "  " + task).path == name + ".py"
+    assert _paired_change(ws, "Preserve the signature.\n" + task)[1] == task
+    for limit in ("Wait for review.", "Skip edits.", "Do not edit.", "Commit the result."):
+        assert not focused.assigned_target(ws, task + " " + limit)
+        assert not _paired_change(ws, task + " " + limit)
+    assert not _paired_change(ws, "Wait for review.\n" + task)
+    assert not _paired_change(ws, task + "\nUse separate workers.")

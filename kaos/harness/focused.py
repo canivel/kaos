@@ -50,9 +50,16 @@ def _additional_action(text):
     return _EXTRA.search(text)
 
 
+def _instructions(text, request):
+    # Only the source span parsed by the fix grammar is a known file name.
+    # Keep every other word, including repeated mentions, for scope checks.
+    return text[:request.start(1)] + "source_file" + text[request.end(1):]
+
+
 def target(workspace, text):
-    request = _REQUEST.match(text.strip())
-    if not request or len(text) > 1600 or _additional_action(text):
+    text = text.strip()
+    request = _REQUEST.match(text)
+    if not request or len(text) > 1600 or _additional_action(_instructions(text, request)):
         return None
     name = request[1]
     path = PurePosixPath(name)
@@ -83,8 +90,9 @@ def assigned_target(workspace, text):
     Both paths must be explicit. Keep ambiguous or multi-file tasks in the
     regular tool loop. Never let a generated response supply either path.
     """
-    request = _REQUEST.match(text.strip())
-    if not request or _additional_action(text) or len(text) > 1600:
+    text = text.strip()
+    request = _REQUEST.match(text)
+    if not request or _additional_action(_instructions(text, request)) or len(text) > 1600:
         return None
     source = PurePosixPath(request[1])
     if source.suffix not in (".py", ".js", ".ts", ".go", ".rb", ".jsx", ".tsx", ".mjs", ".cjs"):
