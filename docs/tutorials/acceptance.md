@@ -2,9 +2,11 @@
 
 # Reject a patch that passes weak tests
 
+A festival scanner sees A17, B42 and A17 again. A test that checks only adjacent duplicates will pass the wrong fix. A separate acceptance case can expose the mistake.
+
 [![Reject a patch that passes weak tests](../../website/assets/tutorials/acceptance.webp)](https://www.kaosharness.com/learn/acceptance)
 
-**[Watch the narrated tutorial (0:33)](https://www.kaosharness.com/learn/acceptance)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/MHv93mlw5cQ?t=73)** · [Read online](https://www.kaosharness.com/guides/acceptance) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival)
 
 ## Before you start
 
@@ -41,3 +43,5 @@ Verify both the suite and board acceptance results before applying. Leave a fail
 ## Check your result
 
 The worker acceptance and combined tests pass. The source directory remains unchanged until you choose Apply.
+
+Give the test a sequence the implementation has to handle correctly. A second copy of the same weak assertion adds little evidence.

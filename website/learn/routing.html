@@ -38,10 +38,13 @@
 <h1>Choose workers from past results</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/routing.webp" aria-label="Choose workers from past results" src="../assets/tutorials/routing.mp4">
-    <track kind="captions" src="../assets/tutorials/routing.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:35 · English captions</span><a href="../assets/tutorials/routing.webp">Full-size image ↗</a><a href="../assets/tutorials/routing.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="MHv93mlw5cQ" data-start="109" data-end="147">
+    <button type="button" class="video-cover" aria-label="Play Choose workers from past results on YouTube" hidden>
+      <img src="../assets/tutorials/routing.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:35</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/MHv93mlw5cQ?t=109">YouTube · English captions ↗</a><a href="../assets/tutorials/routing.webp">Full-size image ↗</a><a href="../guides/routing.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/app.md">Reference guide ↗</a><a href="https://github.com/canivel/kaos/tree/main/examples/festival">Example files ↗</a></div>
 </div>
 <article>
@@ -50,25 +53,25 @@
   <ol class="instructions">
     <li>
       <h3>1. Choose a pair</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Choose a pair">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="111" aria-label="Play step 1, Choose a pair">▶ 0:00</button>
       <p>Select the first model and a different recovery model for the same assignment. Keep the task category consistent.</p>
     </li>
     <li>
       <h3>2. Enable automatic choice</h3>
-      <button type="button" class="jump" hidden data-time="8.1" aria-label="Play step 2, Enable automatic choice">▶ 0:08</button>
+      <button type="button" class="jump" hidden data-time="119" aria-label="Play step 2, Enable automatic choice">▶ 0:08</button>
       <p>Enter the acceptance command and enable selection using past acceptance results. Leave it off to keep the order fixed.</p>
       <p>Kaos groups observations by project, exact acceptance command and category. Use a new command name if you change what the test measures.</p>
       <pre><code>python3 acceptance_test.py</code></pre>
     </li>
     <li>
       <h3>3. Read the evidence</h3>
-      <button type="button" class="jump" hidden data-time="16.8" aria-label="Play step 3, Read the evidence">▶ 0:16</button>
+      <button type="button" class="jump" hidden data-time="127" aria-label="Play step 3, Read the evidence">▶ 0:16</button>
       <p>Inspect each attempt. A passing attempt needs an applied build to count as a success. A broken test command can count as a miss.</p>
       <p>Kaos considers up to 100 recent applied or failed builds. It excludes interruptions and failures without an acceptance result.</p>
     </li>
     <li>
       <h3>4. Inspect the next choice</h3>
-      <button type="button" class="jump" hidden data-time="26.8" aria-label="Play step 4, Inspect the next choice">▶ 0:26</button>
+      <button type="button" class="jump" hidden data-time="137" aria-label="Play step 4, Inspect the next choice">▶ 0:26</button>
       <p>Review the suggested first model before the next build. Each model needs at least two trials before Kaos can switch.</p>
       <p>The score is (passes + 1) / (trials + 2). The alternate must lead by at least 0.15. Preview the decision from the Festival folder after replacing both model names.</p>
       <pre><code>kaos factory route &quot;Fix admissions.py&quot; --cwd . --model local --fallback alternate --acceptance &quot;python3 acceptance_test.py&quot;</code></pre>

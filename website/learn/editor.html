@@ -38,10 +38,13 @@
 <h1>Connect an editor and review hooks</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/editor.webp" aria-label="Connect an editor and review hooks" src="../assets/tutorials/editor.mp4">
-    <track kind="captions" src="../assets/tutorials/editor.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:35 · English captions</span><a href="../assets/tutorials/editor.webp">Full-size image ↗</a><a href="../assets/tutorials/editor.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="bRwTiRc-vfs" data-start="39" data-end="76">
+    <button type="button" class="video-cover" aria-label="Play Connect an editor and review hooks on YouTube" hidden>
+      <img src="../assets/tutorials/editor.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:35</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/bRwTiRc-vfs?t=39">YouTube · English captions ↗</a><a href="../assets/tutorials/editor.webp">Full-size image ↗</a><a href="../guides/editor.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/harness.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,26 +53,26 @@
   <ol class="instructions">
     <li>
       <h3>1. Register the command</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Register the command">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="41" aria-label="Play step 1, Register the command">▶ 0:00</button>
       <p>Configure your editor to launch Kaos over standard input and output. Choose the agent you already use.</p>
       <p>This example uses the Zed settings format. Use the absolute path to kaos if the editor cannot find it.</p>
       <pre><code>{&quot;agent_servers&quot;:{&quot;Kaos&quot;:{&quot;command&quot;:&quot;kaos&quot;,&quot;args&quot;:[&quot;acp&quot;,&quot;-a&quot;,&quot;claude&quot;]}}}</code></pre>
     </li>
     <li>
       <h3>2. Check the session</h3>
-      <button type="button" class="jump" hidden data-time="7.8" aria-label="Play step 2, Check the session">▶ 0:07</button>
+      <button type="button" class="jump" hidden data-time="48" aria-label="Play step 2, Check the session">▶ 0:07</button>
       <p>Open a project in the editor, start a Kaos session and request a plan. Review the advertised commands and permission prompts.</p>
       <pre><code>/plan Explain the tests for this project without changing files</code></pre>
     </li>
     <li>
       <h3>3. Inspect extensions</h3>
-      <button type="button" class="jump" hidden data-time="16.9" aria-label="Play step 3, Inspect extensions">▶ 0:16</button>
+      <button type="button" class="jump" hidden data-time="57" aria-label="Play step 3, Inspect extensions">▶ 0:16</button>
       <p>List loaded plugins and their errors in the same environment. Confirm the expected providers and tools are available.</p>
       <pre><code>kaos plugins</code></pre>
     </li>
     <li>
       <h3>4. Test a local hook</h3>
-      <button type="button" class="jump" hidden data-time="25.8" aria-label="Play step 4, Test a local hook">▶ 0:25</button>
+      <button type="button" class="jump" hidden data-time="66" aria-label="Play step 4, Test a local hook">▶ 0:25</button>
       <p>For the built-in agent, add a trusted post tool hook to your user configuration. Make a practice edit and read the lint output.</p>
       <p>Merge the entry into your own  /.kaos/hooks.json after reviewing the command and installing Ruff. A pre_tool hook can block an action with exit code 2. Vendor agents use their own tool hooks.</p>
       <pre><code>{&quot;post_tool&quot;:[{&quot;match&quot;:&quot;edit_file|write_file&quot;,&quot;command&quot;:&quot;ruff check --quiet .&quot;}]}</code></pre>

@@ -2,9 +2,11 @@
 
 # Save and score a reusable skill
 
+A recurring sequence of steps may be worth saving as a skill. Record the task it addresses and the result you will use to evaluate it.
+
 [![Save and score a reusable skill](../../website/assets/tutorials/skills.webp)](https://www.kaosharness.com/learn/skills)
 
-**[Watch the narrated tutorial (0:30)](https://www.kaosharness.com/learn/skills)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/skills.md)
+**[Watch the narrated tutorial (0:30)](https://youtu.be/2xiTj8Rql1Q?t=33)** · [Read online](https://www.kaosharness.com/guides/skills) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/skills.md)
 
 ## Before you start
 
@@ -49,3 +51,5 @@ kaos skills outcome 1 --success --quality 1
 ## Check your result
 
 The rendered text refers to scans.json and the library reflects the recorded outcome. Missing parameters need a value for every template field.
+
+Try the skill on a different input. A single successful example gives little information about how it transfers.

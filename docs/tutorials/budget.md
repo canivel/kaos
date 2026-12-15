@@ -2,9 +2,11 @@
 
 # Control usage and inspect agent history
 
+A cheap first response can be followed by many tool calls. Set a limit for the work and inspect where the agent spent it.
+
 [![Control usage and inspect agent history](../../website/assets/tutorials/budget.webp)](https://www.kaosharness.com/learn/budget)
 
-**[Watch the narrated tutorial (0:31)](https://www.kaosharness.com/learn/budget)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
+**[Watch the narrated tutorial (0:31)](https://youtu.be/3_MW8PBnXk0?t=161)** · [Read online](https://www.kaosharness.com/guides/budget) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
 
 ## Before you start
 
@@ -51,3 +53,5 @@ kaos usage --days 7
 ## Check your result
 
 The budget is present even before any model call. Investigate the database and provider reporting if you expected a nonzero total.
+
+Some providers do not report prices. A missing cost is unknown and should never be interpreted as zero.

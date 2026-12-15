@@ -425,3 +425,30 @@ def test_doctor_says_whether_a_server_is_found(monkeypatch, tmp_path):
     check = {c["name"]: c for c in _doctor_checks(str(tmp_path / "no.db"), "no.yaml")}
     assert check["diagnostics"]["status"] == "ok" and "fake (python)" in \
         check["diagnostics"]["detail"]
+
+
+def test_retiring_an_unresponsive_server_does_not_hold_the_edit(tools):
+    import threading
+    from types import SimpleNamespace
+
+    diagnostics = tools().lsp
+    release = threading.Event()
+    entered = threading.Event()
+    finished = threading.Event()
+
+    def close():
+        entered.set()
+        release.wait(5)
+        finished.set()
+
+    diagnostics._clients["python"] = SimpleNamespace(dead=False, close=close)
+    diagnostics._failures["python"] = lsp.MAX_FAILURES - 1
+    try:
+        diagnostics._fail("python", "timeout")
+        assert entered.wait(2)
+        assert not finished.is_set()
+        assert "python" in diagnostics._off
+    finally:
+        release.set()
+        diagnostics.close()
+    assert finished.is_set()

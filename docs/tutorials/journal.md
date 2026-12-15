@@ -2,9 +2,11 @@
 
 # Record external sessions and team decisions
 
+An external coding session may end with a decision the rest of the team needs. Record the decision with enough evidence to understand it later.
+
 [![Record external sessions and team decisions](../../website/assets/tutorials/journal.webp)](https://www.kaosharness.com/learn/journal)
 
-**[Watch the narrated tutorial (0:36)](https://www.kaosharness.com/learn/journal)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/shared-log.md) · [Example files](https://github.com/canivel/kaos/blob/main/examples/shared_log_coordination.py)
+**[Watch the narrated tutorial (0:36)](https://youtu.be/bRwTiRc-vfs?t=76)** · [Read online](https://www.kaosharness.com/guides/journal) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/shared-log.md) · [Example files](https://github.com/canivel/kaos/blob/main/examples/shared_log_coordination.py)
 
 ## Before you start
 
@@ -50,3 +52,5 @@ kaos log tail -n 5
 ## Check your result
 
 Both journal records share the same agent ID. The separate temporary example prints its votes and decision without changing the practice log.
+
+Review entries for private data before sharing them. Keep the original evidence accessible to the people who will evaluate the decision.

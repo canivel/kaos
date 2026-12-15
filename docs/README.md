@@ -6,19 +6,26 @@
 
 [![Kaos planning a software factory build](../website/assets/tutorials/planning.webp)](https://www.kaosharness.com/learn/planning)
 
-**[Browse 46 illustrated tutorials](tutorials/README.md)** · [Search by command or task](https://www.kaosharness.com/tutorials)
+**[Browse 52 illustrated tutorials](tutorials/README.md)** · [Read by topic](https://www.kaosharness.com/docs#articles) · [Search the video lessons](https://www.kaosharness.com/tutorials)
 
 Start with [your first project](tutorials/install.md), [a supervised edit](tutorials/edits.md) or [a check that follows you across models](tutorials/cross-model.md). Each guide includes a narrated video, English captions and a result you can verify.
 
-## Kaos 3.7
+## Kaos 3.8
 
-[Search the guides](https://www.kaosharness.com/docs) · [Create a plan in your browser](https://www.kaosharness.com/developers#plan) · [CLI](cli-reference.md#kaos-factory) · [MCP](mcp-integration.md#coding-harness-11)
+- [Reproduce a lost upload response in Chrome](factory-38.md) and compare the original with the proposed change.
+- [Watch a saved browser check stop a regression](tutorials/browser-replay.md).
+- [Resolve conflicting checks and copy one to another project](tutorials/rule-review.md).
+- [Link a GitHub issue and publish a tested draft](factory-38.md#from-github-issue-to-draft).
+
+### Factory controls
+
+[Search the guides](https://www.kaosharness.com/docs) · [Create a plan in your browser](https://www.kaosharness.com/developers#plan) · [CLI](cli-reference.md#kaos-factory) · [MCP](mcp-integration.md#coding-harness-12)
 
 1. [Add another regression case](project-checks.md#extend-a-factory-check) while keeping the original test.
 2. [Choose between two models](app.md#choose-a-model-from-past-results) using past acceptance results for the project.
 3. [Resume a build](app.md#pause-and-resume) from completed patches and verify the combined result again.
 
-The [3.7 regression run](../benchmarks/factory/README.md#factory-regression-run) passed 15 of 16 projects and identified 30 of 32 returning bugs. See the per-project results, the missed delay cap and the follow-up acceptance test.
+The [3.8 regression run](../benchmarks/factory/README.md#kaos-38-regression-run) passed 15 of 16 projects and identified 30 of 32 returning bugs. See the per-project results, the missed delay cap and the follow-up acceptance test.
 
 ## Bug fixes and regression tests
 
@@ -118,7 +125,7 @@ Time and estimated cost per fix include failed attempts. We divided each total b
 | Operations | [Dashboard](dashboard.md) · [Deployment](deployment.md) · [Meta-Harness](meta-harness.md) |
 | Tutorials | [Local models](tutorial-local-agents.md) · [Autoresearch](tutorial-autoresearch.md) · [Use cases](use-cases.md) · [Code examples](../examples/) |
 
-The base runtime runs on 4 dependencies. The router supports **7 providers**. The MCP server exposes 70 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
+The base runtime runs on 4 dependencies. The router supports **7 providers**. The MCP server exposes 71 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
 
 ## Evidence and research
 

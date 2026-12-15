@@ -38,10 +38,13 @@
 <h1>Approve an edit and check the diff</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/edits.webp" aria-label="Approve an edit and check the diff" src="../assets/tutorials/edits.mp4">
-    <track kind="captions" src="../assets/tutorials/edits.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:33 · English captions</span><a href="../assets/tutorials/edits.webp">Full-size image ↗</a><a href="../assets/tutorials/edits.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="PYU2wTi6sEw" data-start="103" data-end="139">
+    <button type="button" class="video-cover" aria-label="Play Approve an edit and check the diff on YouTube" hidden>
+      <img src="../assets/tutorials/edits.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:33</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/PYU2wTi6sEw?t=103">YouTube · English captions ↗</a><a href="../assets/tutorials/edits.webp">Full-size image ↗</a><a href="../guides/edits.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/app.md">Reference guide ↗</a><a href="https://github.com/canivel/kaos/tree/main/examples/festival">Example files ↗</a></div>
 </div>
 <article>
@@ -50,24 +53,24 @@
   <ol class="instructions">
     <li>
       <h3>1. Describe one change</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Describe one change">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="105" aria-label="Play step 1, Describe one change">▶ 0:00</button>
       <p>In Ask mode, request that each ticket count once across all gates. Name the file so the scope is clear.</p>
       <p>Use “Count each ticket ID once across all gates in admissions.py.” Leave the test files unchanged.</p>
     </li>
     <li>
       <h3>2. Review the request</h3>
-      <button type="button" class="jump" hidden data-time="7.6" aria-label="Play step 2, Review the request">▶ 0:07</button>
+      <button type="button" class="jump" hidden data-time="112" aria-label="Play step 2, Review the request">▶ 0:07</button>
       <p>Inspect the proposed write and its path. Choose Allow for this one edit, or Deny if the request is wrong.</p>
       <p>Always saves a project rule. Stop or press Escape if you need to interrupt the turn.</p>
     </li>
     <li>
       <h3>3. Compare the lines</h3>
-      <button type="button" class="jump" hidden data-time="15.6" aria-label="Play step 3, Compare the lines">▶ 0:15</button>
+      <button type="button" class="jump" hidden data-time="120" aria-label="Play step 3, Compare the lines">▶ 0:15</button>
       <p>Open Changes. Counting every scan would count a second visit twice. The new code counts distinct ticket IDs.</p>
     </li>
     <li>
       <h3>4. Run the acceptance test</h3>
-      <button type="button" class="jump" hidden data-time="24.2" aria-label="Play step 4, Run the acceptance test">▶ 0:24</button>
+      <button type="button" class="jump" hidden data-time="129" aria-label="Play step 4, Run the acceptance test">▶ 0:24</button>
       <p>Enter the acceptance command and choose Run tests. Check that a second scan at another gate leaves the guest count unchanged.</p>
       <p>Run this in the Festival directory. You can use Undo turn to reverse the last edit. Review the diff again after undoing a turn.</p>
       <pre><code>python3 acceptance_test.py</code></pre>

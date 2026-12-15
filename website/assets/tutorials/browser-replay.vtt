@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:08.230
+Your first fix is in the project. The next developer wants to simplify the upload handler. They don't mention retries.
+
+00:00:08.450 --> 00:00:18.630
+Open Browser checks. The photo scenario is active. Leave the new scenario field empty. Kaos selects the saved check automatically.
+
+00:00:18.850 --> 00:00:28.530
+The ordinary smoke test passed. But the revised handler saved two photos again, so Kaos blocked the patch before it reached the project.
+
+00:00:28.750 --> 00:00:37.530
+Restore the stable upload key in a new build. Check that the retry produces one saved photo before you apply the patch.

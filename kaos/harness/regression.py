@@ -290,14 +290,25 @@ def _validate(workspace, before, after, command, rule, data):
     for match in _MARK.finditer(data):
         labels.setdefault(match[1].decode(), match.start())
     for _ in range(2):
-        old = _run(workspace, before, command, (rule.test, data))
+        if getattr(workspace, "parallel_proofs", False) and workspace.check_sandbox != "appcontainer":
+            # Independent checkouts, private writable roots, no database access.
+            # Still repeat the pair sequentially to detect changing outcomes.
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(2) as pool:
+                future = pool.submit(_run, workspace, after, command)
+                old = _run(workspace, before, command, (rule.test, data))
+                new = future.result()
+        else:
+            old = _run(workspace, before, command, (rule.test, data))
+            new = None
         if not 0 < old.returncode < 124:
             return None
         failed = {m[1].decode() for m in _MARK.finditer(old.output.encode())}
         labels = {label: pos for label, pos in labels.items() if label in failed}
         if not labels:
             return None
-        new = _run(workspace, after, command)
+        if new is None:
+            new = _run(workspace, after, command)
         if new.returncode:
             return None
         labels = {label: pos for label, pos in labels.items()

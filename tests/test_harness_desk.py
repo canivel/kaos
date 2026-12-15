@@ -932,3 +932,106 @@ async def test_authorization_extends_only_the_interactive_deadline(desk, monkeyp
     c = connectors.Connector(name="remote", transport="http", url="https://example.org/mcp")
     assert (await _connect_interactive(desk, c))["ok"]
     assert not desk.authorizations
+
+
+def test_desktop_fork_and_edit_keep_independent_context(client, desk, repo):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+    router = ScriptedRouter([reply("First answer"), reply("Later answer"),
+                             reply("Forked answer"), reply("Revised answer")])
+    desk.backend_factory = lambda agent: NativeBackend(router)
+    desk.save_prefs({"learning": "off", "mode": "readonly"})
+    base = "/api/desk/conversations"
+    original = "First question" + "!" * 6050
+    cid = client.post(base, json={"cwd": str(repo), "agent": "native", "text": original}).json()["id"]
+    first = wait(client, cid, idle)
+    assert next(e["data"]["text"] for e in first["events"] if e["type"] == "user") == original
+    seq = max(e["seq"] for e in first["events"] if e["type"] == "text")
+    client.post(f"{base}/{cid}/prompt", json={"text": "Later question"})
+    snap = wait(client, cid, lambda s: idle(s) and s["info"]["turns"] == 2)
+    source = {"id": cid, "seq": seq, "original": "First answer"}
+    for change in ({"seq": -1}, {"edit": True}, {"original": "Forged"}):
+        assert client.post(base, json={"text": "New", "fork": {**source, **change}}).status_code == 400
+    fork = client.post(base, json={"text": "Follow up", "fork": source}).json()
+    assert fork["id"] != cid and fork["mode"] == "readonly"
+    branch = wait(client, fork["id"], idle)
+    assert branch["info"]["turns"] == 1
+    prompt = router.seen[-1][-1]["content"]
+    assert original in prompt and "First answer" in prompt and "Later" not in prompt
+    assert "Follow up" in prompt
+    assert client.get(f"{base}/{cid}").json()["events"] == snap["events"]
+    assert client.post(f"{base}/{cid}/finish", json={}).status_code == 200
+    from kaos.ui.conversation import branch as split
+    assert split(desk, source)[2]["messages"][-1]["text"] == "First answer"
+    desk.conversations.pop(cid)
+    desk.save_prefs({"mode": "auto"})
+    saved = client.get(f"{base}/{cid}").json()
+    msg = saved["events"][2]
+    assert msg["data"]["text"] == "Later question"
+    edited = client.post(base, json={"text": "Revised question", "fork": {
+        "id": cid, "seq": msg["seq"], "edit": True, "original": "Later question"}}).json()
+    assert edited["mode"] == "readonly"
+    wait(client, edited["id"], idle)
+    prompt = router.seen[-1][-1]["content"]
+    assert "First answer" in prompt and "Later" not in prompt and "Revised question" in prompt
+    assert len(desk.afs.get_state_or(cid, "transcript", [])) == 4
+    assert (repo / "a.txt").read_text() == "one\n"
+
+
+def test_files_are_explicit_turn_only_context(client, desk, repo):
+    import base64
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+    router = ScriptedRouter([reply("Checked"), reply("Next")])
+    desk.backend_factory = lambda agent: NativeBackend(router)
+    desk.save_prefs({"learning": "off"})
+    base = "/api/desk/conversations"
+    png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    data = {"name": "request.log", "data": base64.b64encode(b"demo-payload @a.txt").decode()}
+    for bad in ([data] * 7, [dict(data, name="../a.txt")], [dict(data, data="%%%")],
+                [dict(data, data="AA==")], [{"path": "a.txt"}],
+                [dict(data, data=base64.b64encode(b"x" * 48001).decode())]):
+        assert client.post(base, json={"cwd": str(repo), "agent": "native", "text": "Look",
+                                       "files": bad}).status_code == 400
+    cid = client.post(base, json={"cwd": str(repo), "agent": "native", "text": "Review",
+                                 "files": [data, {"name": "shot.png", "data": png}]}).json()["id"]
+    snap = wait(client, cid, idle)
+    blocks = router.seen[0][-1]["content"]
+    assert "demo-payload @a.txt" in blocks[0]["text"] and "one\n" not in blocks[0]["text"]
+    assert blocks[1]["image_url"]["url"] == "data:image/png;base64," + png
+    assert not (repo / "shot.png").exists()
+    assert next(e["data"]["files"] for e in snap["events"] if e["type"] == "user") == [
+        "request.log", "shot.png"]
+    assert client.post(f"{base}/{cid}/prompt",json={"text": "/undo", "files": [data]}).status_code == 400
+    client.post(f"{base}/{cid}/prompt",json={"text": "Continue"})
+    wait(client, cid, lambda s: idle(s) and s["info"]["turns"] == 2)
+    for obj in [snap, router.seen[-1], desk.afs.get_state_or(cid, "native_conversation"),
+                desk.afs.get_state_or(cid, "transcript")]:
+        assert png not in json.dumps(obj) and "demo-payload" not in json.dumps(obj)
+
+
+def test_incompatible_agent_declines_image_before_turn(client, desk, repo):
+    desk.save_prefs({"learning": "off"})
+    result = client.post("/api/desk/conversations", json={"cwd":str(repo), "agent":"fake",
+                         "text":"Describe", "files":[{"name":"a.png","data":"iVBORw0KGgo="}]})
+    assert result.status_code == 400 and "vision model" in result.json()["error"]
+    assert (repo / "a.txt").read_text() == "one\n"
+
+
+def test_fork_after_tool_preserves_reply_boundaries(client, desk, repo):
+    from kaos.ui.conversation import branch
+
+    cid = client.post("/api/desk/conversations", json={"cwd": str(repo), "agent": "fake"}).json()["id"]
+    conv = desk.conversations[cid]
+    conv.emit("user", {"text": "Explain the change"})
+    conv.emit("text", {"text": "Checking"})
+    conv.emit("tool_call", {"id": "read", "input": "private"})
+    conv.emit("tool_update", {"id": "read", "output": "private"})
+    conv.emit("text", {"text": "Discard this"})
+    conv.emit("text_discard")
+    conv.emit("text", {"text": "All "})
+    conv.emit("text", {"text": "done"})
+    seq = len(conv.events) - 1
+    conv.emit("text", {"text": " later"})
+    fork = branch(desk, {"id": cid, "original": "All done", "seq": seq})[2]
+    assert [m["text"] for m in fork["messages"]] == ["Explain the change", "Checking", "All done"]

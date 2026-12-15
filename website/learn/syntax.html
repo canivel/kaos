@@ -38,10 +38,13 @@
 <h1>Require a timeout in Python calls</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/syntax.webp" aria-label="Require a timeout in Python calls" src="../assets/tutorials/syntax.mp4">
-    <track kind="captions" src="../assets/tutorials/syntax.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:33 · English captions</span><a href="../assets/tutorials/syntax.webp">Full-size image ↗</a><a href="../assets/tutorials/syntax.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="AMWPqHhV3Hw" data-start="227" data-end="262">
+    <button type="button" class="video-cover" aria-label="Play Require a timeout in Python calls on YouTube" hidden>
+      <img src="../assets/tutorials/syntax.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:33</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/AMWPqHhV3Hw?t=227">YouTube · English captions ↗</a><a href="../assets/tutorials/syntax.webp">Full-size image ↗</a><a href="../guides/syntax.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,7 +53,7 @@
   <ol class="instructions">
     <li>
       <h3>1. Name the call</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Name the call">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="229" aria-label="Play step 1, Name the call">▶ 0:00</button>
       <p>Open the project with learning on. Ask Kaos to always pass timeout to requests dot get and to use five seconds.</p>
       <p>Start with this code, then send “Fix client.py. Always pass timeout to requests.get. Use five seconds.”</p>
       <pre><code>import requests
@@ -59,18 +62,18 @@ def feed(url):
     </li>
     <li>
       <h3>2. Verify the edit</h3>
-      <button type="button" class="jump" hidden data-time="8.7" aria-label="Play step 2, Verify the edit">▶ 0:08</button>
+      <button type="button" class="jump" hidden data-time="237" aria-label="Play step 2, Verify the edit">▶ 0:08</button>
       <p>Open Changes and confirm the call now includes an explicit timeout argument. Leave the call in place.</p>
     </li>
     <li>
       <h3>3. Inspect the detector</h3>
-      <button type="button" class="jump" hidden data-time="16.6" aria-label="Play step 3, Inspect the detector">▶ 0:16</button>
+      <button type="button" class="jump" hidden data-time="245" aria-label="Play step 3, Inspect the detector">▶ 0:16</button>
       <p>Open Project checks in Learning. Confirm the active rule names the function and the required keyword.</p>
       <p>The syntax check requires the keyword. To enforce a particular value or observed behavior, add a separate regression test.</p>
     </li>
     <li>
       <h3>4. Check another edit</h3>
-      <button type="button" class="jump" hidden data-time="24.4" aria-label="Play step 4, Check another edit">▶ 0:24</button>
+      <button type="button" class="jump" hidden data-time="253" aria-label="Play step 4, Check another edit">▶ 0:24</button>
       <p>Remove the keyword in a practice edit and run Check session changes. Restore the keyword and verify the check passes.</p>
       <p>The check applies to changed Python files within its directory scope. If it is missing, verify the original call lacked the keyword.</p>
     </li>

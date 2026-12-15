@@ -1,6 +1,6 @@
 # Kaos tutorials
 
-[Search all 46 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
+[Search all 52 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
 
 Select a lesson to open the written steps and screenshot. Each lesson links to a narrated video with English captions.
 
@@ -19,6 +19,8 @@ Start a conversation, control access and keep Kaos updated.
 | [Check for a desktop update](updates.md) | [▶ 0:30](https://www.kaosharness.com/learn/updates) |
 | [Send a reproducible bug report](report.md) | [▶ 0:34](https://www.kaosharness.com/learn/report) |
 | [Connect a custom MCP server](connectors.md) | [▶ 0:31](https://www.kaosharness.com/learn/connectors) |
+| [Paste screenshots and files into chat](paste.md) | [▶ 0:35](https://www.kaosharness.com/learn/paste) |
+| [Edit, fork and share a conversation](chat-actions.md) | [▶ 0:32](https://www.kaosharness.com/learn/chat-actions) |
 
 ## Software factory
 
@@ -32,6 +34,9 @@ Plan a build, test each assignment and review the combined patch.
 | [Choose workers from past results](routing.md) | [▶ 0:35](https://www.kaosharness.com/learn/routing) |
 | [Pause, resume and apply safely](resume.md) | [▶ 0:34](https://www.kaosharness.com/learn/resume) |
 | [Keep a working test across builds](factory-checks.md) | [▶ 0:37](https://www.kaosharness.com/learn/factory-checks) |
+| [Catch a duplicate photo upload](browser-checks.md) | [▶ 0:39](https://www.kaosharness.com/learn/browser-checks) |
+| [Block a returning upload bug](browser-replay.md) | [▶ 0:38](https://www.kaosharness.com/learn/browser-replay) |
+| [Turn a GitHub issue into a draft](issue-drafts.md) | [▶ 0:40](https://www.kaosharness.com/learn/issue-drafts) |
 
 ## Deterministic learning
 
@@ -48,6 +53,7 @@ Reproduce a failure and verify what Kaos remembers on the next edit.
 | [Require a timeout in Python calls](syntax.md) | [▶ 0:33](https://www.kaosharness.com/learn/syntax) |
 | [Test what a fallback actually sends](gateway.md) | [▶ 0:33](https://www.kaosharness.com/learn/gateway) |
 | [Grow a regression suite over three changes](coverage.md) | [▶ 0:35](https://www.kaosharness.com/learn/coverage) |
+| [Resolve conflicting project checks](rule-review.md) | [▶ 0:35](https://www.kaosharness.com/learn/rule-review) |
 
 ## Agent runtime
 

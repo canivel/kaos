@@ -38,10 +38,13 @@
 <h1>Control usage and inspect agent history</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/budget.webp" aria-label="Control usage and inspect agent history" src="../assets/tutorials/budget.mp4">
-    <track kind="captions" src="../assets/tutorials/budget.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:31 · English captions</span><a href="../assets/tutorials/budget.webp">Full-size image ↗</a><a href="../assets/tutorials/budget.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="3_MW8PBnXk0" data-start="161" data-end="194">
+    <button type="button" class="video-cover" aria-label="Play Control usage and inspect agent history on YouTube" hidden>
+      <img src="../assets/tutorials/budget.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:31</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/3_MW8PBnXk0?t=161">YouTube · English captions ↗</a><a href="../assets/tutorials/budget.webp">Full-size image ↗</a><a href="../guides/budget.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/harness.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,27 +53,27 @@
   <ol class="instructions">
     <li>
       <h3>1. Set a call limit</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Set a call limit">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="163" aria-label="Play step 1, Set a call limit">▶ 0:00</button>
       <p>Set a ceiling of ten model calls on the practice agent. The ceiling includes work started by that agent.</p>
       <p>Use kaos budget gate to inspect the ceiling. For a conversation use /budget or start kaos chat with a budget.</p>
       <pre><code>kaos budget gate &quot;10 calls&quot;</code></pre>
     </li>
     <li>
       <h3>2. Inspect recent events</h3>
-      <button type="button" class="jump" hidden data-time="7.6" aria-label="Play step 2, Inspect recent events">▶ 0:07</button>
+      <button type="button" class="jump" hidden data-time="170" aria-label="Play step 2, Inspect recent events">▶ 0:07</button>
       <p>Pass the full agent ID to logs. Compare model turns with the events the agent has recorded.</p>
       <pre><code>kaos logs AGENT_ID --tail 10</code></pre>
     </li>
     <li>
       <h3>3. Locate conversations</h3>
-      <button type="button" class="jump" hidden data-time="15.0" aria-label="Play step 3, Locate conversations">▶ 0:15</button>
+      <button type="button" class="jump" hidden data-time="178" aria-label="Play step 3, Locate conversations">▶ 0:15</button>
       <p>List previous chat sessions across projects. Check the project before resuming a conversation.</p>
       <p>In the matching project run kaos chat --continue to reopen the latest conversation or kaos chat --resume SESSION_ID for a specific one.</p>
       <pre><code>kaos sessions --all</code></pre>
     </li>
     <li>
       <h3>4. Review totals</h3>
-      <button type="button" class="jump" hidden data-time="22.2" aria-label="Play step 4, Review totals">▶ 0:22</button>
+      <button type="button" class="jump" hidden data-time="185" aria-label="Play step 4, Review totals">▶ 0:22</button>
       <p>Review the last seven days by model and project. A missing dollar amount means the provider supplied no price.</p>
       <p>A token or call ceiling works when a provider does not supply dollar costs. A usage warning appears before the next call at 80 percent of the budget.</p>
       <pre><code>kaos usage --days 7</code></pre>

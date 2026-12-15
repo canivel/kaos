@@ -1,0 +1,10 @@
+{
+  "name": "One photo after a lost response",
+  "page": "index.html",
+  "dropFirstUpload": true,
+  "steps": [
+    {"click": "#publish"},
+    {"uploads": 1},
+    {"expect": "#result", "text": "1 photo saved"}
+  ]
+}

@@ -2,9 +2,11 @@
 
 # Require a timeout in Python calls
 
+A network call without a timeout can leave a worker waiting indefinitely. Check the call itself so formatting changes do not hide a missing argument.
+
 [![Require a timeout in Python calls](../../website/assets/tutorials/syntax.webp)](https://www.kaosharness.com/learn/syntax)
 
-**[Watch the narrated tutorial (0:33)](https://www.kaosharness.com/learn/syntax)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/AMWPqHhV3Hw?t=227)** · [Read online](https://www.kaosharness.com/guides/syntax) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md)
 
 ## Before you start
 
@@ -41,3 +43,5 @@ The check applies to changed Python files within its directory scope. If it is m
 ## Check your result
 
 The active check catches a missing timeout. A different explicit timeout value still satisfies this syntax rule.
+
+A keyword check verifies that the argument is supplied. Add a behavior test if the value also needs a particular limit.

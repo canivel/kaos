@@ -1,0 +1,210 @@
+{
+  "install": {
+    "intro": "Start with a project you can change safely. A small request in a disposable folder lets you check the model, permissions and test runner before you open a working repository.",
+    "tip": "If the agent can answer a question but cannot make a change, check the selected permission mode and project path separately."
+  },
+  "views": {
+    "intro": "A short chat is easier to follow while you work. When you need to explain an edit, the sequence of tool calls matters. You can switch views during the same task.",
+    "tip": "Hiding tool calls does not change permissions. Review the permission setting before you let the agent edit files."
+  },
+  "dictate": {
+    "intro": "Dictation works well for a long explanation of a bug. File paths, version numbers and words like “never” deserve a second look before you send it.",
+    "tip": "Read back identifiers in the draft. A single incorrect character in a filename can send a worker to a different component."
+  },
+  "edits": {
+    "intro": "A proposed change may solve the right problem in the wrong file. Compare the proposed edit with the actual diff before you accept the result.",
+    "tip": "Check for deleted assertions and changes outside the requested component. Run the original tests as well as any new ones."
+  },
+  "commands": {
+    "intro": "A plan, a code review and a publication request carry different permissions. Use chat commands to make each decision explicit.",
+    "tip": "Before publishing anything, check the repository, branch and complete diff. A successful test does not tell you which remote will receive a change."
+  },
+  "models": {
+    "intro": "A failed turn can leave useful edits on disk. Check the last action before switching models so the replacement can continue without repeating a write.",
+    "tip": "Look for the last successful tool result and inspect the working tree. Retry only the unfinished work."
+  },
+  "updates": {
+    "intro": "When another machine has a newer build, compare the installed version and the last update check. These tell you whether the current installation has seen the release.",
+    "tip": "If you installed a version that predates the updater, download a current installer once. On a Mac, check the processor type first."
+  },
+  "report": {
+    "intro": "A useful bug report gives another developer a way to reproduce the failure. Start with a small example and include the exact outcome you expected.",
+    "tip": "Review any logs or screenshots for private paths, tokens and customer data before you submit the GitHub form."
+  },
+  "connectors": {
+    "intro": "A custom MCP server can be reachable only on your company network. Check that connection first, then authorize access and test one read-only tool.",
+    "tip": "If the browser never opens, confirm the VPN and server address before retrying. A connection timeout can happen before sign-in starts."
+  },
+  "parallel": {
+    "intro": "When several agents work on the same request, you need to see which one owns each part. Follow their assignments and compare the results before choosing what to keep.",
+    "tip": "Separate tasks by file when possible. Decide who owns any shared interface before workers start editing it."
+  },
+  "planning": {
+    "intro": "Two entrances share a guest list. To show remaining capacity, one worker needs to count guests and another needs to know the venue limit. The board depends on both results.",
+    "tip": "Check which files each worker owns. If two assignments change the same component, combine them or define a dependency before starting."
+  },
+  "acceptance": {
+    "intro": "A festival scanner sees A17, B42 and A17 again. A test that checks only adjacent duplicates will pass the wrong fix. A separate acceptance case can expose the mistake.",
+    "tip": "Give the test a sequence the implementation has to handle correctly. A second copy of the same weak assertion adds little evidence."
+  },
+  "routing": {
+    "intro": "The model you usually select may struggle on one kind of assignment. With a stable acceptance test, you can compare its results with a second model on similar work.",
+    "tip": "Keep the acceptance command consistent. If there are too few comparable runs, Kaos keeps your initial selection."
+  },
+  "resume": {
+    "intro": "If you need to stop a build midway, completed patches can still be useful. Review what finished and what changed in your project before resuming.",
+    "tip": "A changed working tree or permission policy can invalidate a saved build. Start a new plan if Kaos cannot verify the original inputs."
+  },
+  "factory-checks": {
+    "intro": "The festival board looks correct after a repair. The real question is what happens when another worker changes how the app counts guests next week.",
+    "tip": "Check that the saved test identifies the original failure. A passing build alone cannot establish that the test would catch the regression."
+  },
+  "behavior": {
+    "intro": "A bug report describes an outcome. A regression test makes that outcome observable every time the code changes. Start by identifying the smallest input that exposes the failure.",
+    "tip": "Keep the expected output independent of the function under test. Otherwise both can change together and continue to agree."
+  },
+  "cross-model": {
+    "intro": "A local model can change code that a hosted model wrote earlier. The project can still test the same behavior without putting the entire earlier conversation into the new prompt.",
+    "tip": "Open the same project and keep its test command available. Changing the model does not move the project memory to another checkout."
+  },
+  "fields": {
+    "intro": "An application can keep every setting except the one that matters. A field check targets the exact file, key and value while allowing unrelated configuration changes.",
+    "tip": "A Boolean and a number can look equivalent in some languages. Confirm the file stores the type the application expects."
+  },
+  "text": {
+    "intro": "Your first app uses the right label. A second app introduces the spelling you had already ruled out. A scoped text check lets you catch that change directly.",
+    "tip": "Inspect the directory and file extension. A literal rule can also match examples, comments or fixtures inside that scope."
+  },
+  "retire": {
+    "intro": "A rule that helped earlier can start causing failed repairs as your project changes. Use the independent test results to decide whether to keep it.",
+    "tip": "A check with no recent hits may simply be preventing a rare failure. Review actual reversals before retiring it."
+  },
+  "teams": {
+    "intro": "One developer fixes Undo so it removes only their own card. A teammate changes the history adapter in a different checkout. The shared test should catch a regression there too.",
+    "tip": "Commit the test and its team record together. A fingerprint on its own cannot recreate the missing test in a new checkout."
+  },
+  "runtime": {
+    "intro": "You can inspect how Kaos records agents without calling a model. A small local agent gives you a stable ID for files, checkpoints and later queries.",
+    "tip": "Keep the database path and agent ID together. An ID from one database will not identify an agent in another."
+  },
+  "files": {
+    "intro": "Two workers can use the same filename and still hold different content. Inspect the source agent before copying a result into another workspace.",
+    "tip": "Read the destination after copying. An earlier version in the source may have the same name and a different result."
+  },
+  "search": {
+    "intro": "A filename tells you where an artifact lives. A journal entry tells you which run produced it. Use both when you need to reconstruct an unfamiliar result.",
+    "tip": "Narrow the query to the intended agent before interpreting the results. Similar names can appear across separate runs."
+  },
+  "checkpoints": {
+    "intro": "A later edit breaks a working result. Compare checkpoints to see exactly what changed before you decide which state to restore.",
+    "tip": "Preserve the current state before restoring an earlier one. Check the restored files against a known result."
+  },
+  "backup": {
+    "intro": "Moving one agent is useful when you want to inspect an experiment in another database without touching the original run.",
+    "tip": "Check important files and identifiers in the destination before you rely on the copy. Keep the source database until that check passes."
+  },
+  "budget": {
+    "intro": "A cheap first response can be followed by many tool calls. Set a limit for the work and inspect where the agent spent it.",
+    "tip": "Some providers do not report prices. A missing cost is unknown and should never be interpreted as zero."
+  },
+  "dashboard": {
+    "intro": "A run can look idle while a worker is waiting for a tool or approval. Follow the agent history to find the last completed action.",
+    "tip": "Match the dashboard to the database used by the run. If the expected agent is missing, check that path first."
+  },
+  "memory": {
+    "intro": "A fact describes something true about a project. A lesson records an approach that helped on an earlier task. Choosing the right form affects where it appears later.",
+    "tip": "If the requirement can be tested directly, consider a deterministic check. A written reminder alone cannot establish whether the edit passed."
+  },
+  "skills": {
+    "intro": "A recurring sequence of steps may be worth saving as a skill. Record the task it addresses and the result you will use to evaluate it.",
+    "tip": "Try the skill on a different input. A single successful example gives little information about how it transfers."
+  },
+  "review": {
+    "intro": "Repeated failures can reveal a gap between what the agent learned and what the next task requires. Start with the evidence from the relevant sessions.",
+    "tip": "Compare failures with similar inputs. A new requirement may need its own check rather than a change to an earlier rule."
+  },
+  "criteria": {
+    "intro": "Before a worker edits the project, decide how another developer could tell whether the change succeeded. Express that decision as an observable result.",
+    "tip": "Give the criterion a negative example. If both the broken and corrected versions pass, it cannot distinguish the change."
+  },
+  "experiments": {
+    "intro": "A new setup may appear faster simply because it handled an easier task. Compare recorded runs with matching inputs and an unchanged evaluator.",
+    "tip": "Review failures alongside timing. A run that exits early can appear fast while leaving the task incomplete."
+  },
+  "bench": {
+    "intro": "A promising change needs a repeatable comparison before it is shared. Record the baseline, candidate and evaluation conditions together.",
+    "tip": "Keep held-out cases separate from the examples used to develop the candidate. Report the size of the evaluation set."
+  },
+  "syntax": {
+    "intro": "A network call without a timeout can leave a worker waiting indefinitely. Check the call itself so formatting changes do not hide a missing argument.",
+    "tip": "A keyword check verifies that the argument is supplied. Add a behavior test if the value also needs a particular limit."
+  },
+  "gateway": {
+    "intro": "A local timeout can cause a private request to reach a cloud provider. Count the calls the gateway actually makes while keeping a public fallback case as a control.",
+    "tip": "Check both paths. Disabling every fallback would pass the privacy case and break the public one."
+  },
+  "coverage": {
+    "intro": "The first regression test protects one input. Later requirements can introduce a second and third boundary. Keep the original example while adding the missing cases.",
+    "tip": "Rerun the earlier checks after each extension. A larger suite is useful only if it preserves the earlier behavior."
+  },
+  "local": {
+    "intro": "A local model can serve multiple jobs, but requests can spend time waiting for each other. Start with one job before you increase concurrency.",
+    "tip": "Record queue time and completion time separately when you can. A timeout under load can come from contention rather than the task."
+  },
+  "consensus": {
+    "intro": "Two plausible patches can disagree on an edge case. Run the same independent test against both before you choose which change to keep.",
+    "tip": "Inspect the diff as well as the verdict. A candidate that weakens the test is not a valid solution."
+  },
+  "delegation": {
+    "intro": "Splitting a feature, reviewing one implementation and comparing several alternatives call for different kinds of coordination. Match the workflow to the files and decisions involved.",
+    "tip": "Use independent workspaces for competing solutions. Decide how you will choose among them before the workers start."
+  },
+  "mcp": {
+    "intro": "An editor can inspect Kaos sessions through MCP without opening the desktop app. Start with a read-only query to confirm which project and database it sees.",
+    "tip": "Check the working directory and the database path if the client connects but the expected runs are missing."
+  },
+  "editor": {
+    "intro": "An editor hook can carry context between your coding session and Kaos. Inspect what the hook runs before you rely on it in a real project.",
+    "tip": "Check that a single edit produces the expected event. Duplicate hooks can record the same action twice."
+  },
+  "journal": {
+    "intro": "An external coding session may end with a decision the rest of the team needs. Record the decision with enough evidence to understand it later.",
+    "tip": "Review entries for private data before sharing them. Keep the original evidence accessible to the people who will evaluate the decision."
+  },
+  "python": {
+    "intro": "A Python script can create an agent and inspect its state without a desktop session. Use a temporary database to see exactly which operations persist.",
+    "tip": "Close the database when the script finishes. Reopen the same path to verify which records survived."
+  },
+  "probes": {
+    "intro": "A benchmark that always reports success cannot detect a bad change. Try a deliberately ineffective candidate and inspect why the evaluator rejects it.",
+    "tip": "Keep the negative control in future runs. A change in the evaluator can silently remove the ability to distinguish two candidates."
+  },
+  "search-harness": {
+    "intro": "A harness search compares changes to how an agent works. Give the search a fixed evaluation target and keep final test data separate.",
+    "tip": "Record which examples influenced the search. A result on those same examples measures development progress."
+  },
+  "browser-checks": {
+    "intro": "One click sends two upload requests. The server saved the first photo, but its reply never reached the browser. A retry should recover the result without creating another copy.",
+    "tip": "Generate the upload key once per photo. Reusing a single key across different photos would introduce a separate bug."
+  },
+  "browser-replay": {
+    "intro": "A worker simplifies a handler and accidentally moves the upload key inside the retry loop. Nobody mentioned duplicate photos in the new request. The saved browser check still runs.",
+    "tip": "If the scenario is missing, check the selected project and learning mode. Pending scenarios need approval before automatic replay."
+  },
+  "issue-drafts": {
+    "intro": "A customer reports that resuming a transfer counts the last chunk twice. Before a worker touches the code, turn that report into a failure you can reproduce offline.",
+    "tip": "Read the original failure carefully. An exit code of one can also mean a broken test environment. Only publish files you have reviewed."
+  },
+  "rule-review": {
+    "intro": "An earlier decision required retaining original photos. The project now needs to delete them after import. Two opposite rules on the same setting would block every edit.",
+    "tip": "Make the replacement active only after you confirm the new requirement. Copying a rule to another project creates a separate decision there."
+  },
+  "chat-actions": {
+    "intro": "You have a useful answer about a duplicate upload. You want to try a different fix and send one paragraph to a colleague. Keep the first discussion open while you try the alternative.",
+    "tip": "For an alternative answer to the same question, edit your original request. To build on a particular answer, fork from that reply."
+  },
+  "paste": {
+    "intro": "A screenshot shows the same photo twice, and a log shows two requests. Give the model both pieces of evidence in one message without adding a file to the repository.",
+    "tip": "If the attachment is rejected, check the format, size and model. On a system that only pastes a file path, drop the file into the composer or use the plus menu."
+  }
+}

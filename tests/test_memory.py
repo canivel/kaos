@@ -237,3 +237,13 @@ class TestMemoryToDict:
         mem._conn.commit()
         hits = mem.search("updated")
         assert any(h.memory_id == mid for h in hits)
+
+
+def test_alias_recall_preserves_filters_and_explicit_fts(mem, afs, agent_id):
+    second = afs.spawn("other")
+    mem.write(agent_id=agent_id, content="fix authentication timeout")
+    mem.write(agent_id=second, content="login timeout")
+    assert [e.agent_id for e in mem.search("login timeout")] == [second]
+    assert mem.search("login timeout", agent_id=agent_id)[0].agent_id == agent_id
+    assert not mem.search('"login timeout"', agent_id=agent_id)
+    assert not mem.search("login OR redirect", agent_id=agent_id)

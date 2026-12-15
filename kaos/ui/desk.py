@@ -32,6 +32,7 @@ from starlette.responses import HTMLResponse, JSONResponse, StreamingResponse
 from starlette.routing import Route
 
 from kaos import buildinfo
+from kaos.ui import conversation
 from kaos.harness import autopilot, connector_catalog, connectors
 from kaos.harness.bank import MemoryBank
 from kaos.harness import hooks as _hooks
@@ -133,8 +134,11 @@ class Conversation:
         return self.session.agent_id
 
     def emit(self, type_: str, data: dict | None = None) -> None:
+        payload = _clip(data or {})
+        if type_ in ("user", "text", "history") and data and "text" in data:
+            payload["text"] = data["text"]  # copying and editing require the complete message
         self.events.append({"seq": len(self.events), "type": type_, "at": time.time(),
-                            "data": _clip(data or {})})
+                            "data": payload})
         self.changed.set()
 
     def on_event(self, ev: Event) -> None:
@@ -325,8 +329,8 @@ class Desk:
 
     # ── conversations ────────────────────────────────────────────────
 
-    async def open(self, cwd: str, agent: str | None = None, resume: str | None = None
-                   ) -> Conversation:
+    async def open(self, cwd: str, agent: str | None = None, resume: str | None = None,
+                   *, fork=None) -> Conversation:
         prefs = self.prefs()
         resume_token = None
         if resume:
@@ -365,9 +369,16 @@ class Desk:
         session.check_mode = prefs["learning"]
         conv = Conversation(self, session, agent, str(ws.root))
         session.on_event = conv.on_event
-        session.permissions = Permissions(prefs["mode"], ask=conv.ask)
+        mode = prefs["mode"]
+        if fork:
+            source = fork["mode"]
+            if source in ("readonly", "plan"):
+                mode = source
+            elif mode == "auto":
+                mode = "ask"
+        session.permissions = Permissions(mode, ask=conv.ask)
         if hasattr(session.backend, "plan"):
-            session.backend.plan = prefs["mode"] == "plan"
+            session.backend.plan = mode == "plan"
         await session.start()
         from kaos.harness.commands import Commands
         async def confirm_swarm(names, workers):
@@ -398,15 +409,24 @@ class Desk:
             if settled is not None:
                 conv.verify_cmd = settled["command"] or conv.verify_cmd
                 conv.emit("note", {"text": autopilot.verify_note(settled), "style": "dim"})
+        if fork:
+            self.afs.set_state(conv.id, "desk_fork", fork)
+        conv.fork = fork or self.afs.get_state_or(conv.id, "desk_fork", {})
+        if conv.fork:
+            for row in conv.fork["messages"]:
+                conv.emit("history", row)
+            count = conv.fork["omitted"]
+            conv.emit("note", {"text": "Fork · same project files" +
+                       (f" · {count} earlier messages omitted" if count else "")})
         if session.transcript:
             conv.title = session.transcript[0].get("text", "")[:80]
             for m in session.transcript:
-                conv.emit("history", {"role": m.get("role"), "text": m.get("text", "")})
+                conv.emit("history", conversation.message(m))
         # a new conversation in the same project ends the idle ones there, so
         # their outcome and lessons are settled without anyone pressing "end"
         for other in list(self.conversations.values()):
             if not other.closed and not other.busy and other.id != conv.id \
-                    and other.session.scope == session.scope:
+                    and other.session.scope == session.scope and not fork:
                 t = asyncio.create_task(self.finish(other))
                 self._background.add(t)
                 t.add_done_callback(self._background.discard)
@@ -426,11 +446,23 @@ class Desk:
         return [{"name": "/" + c.name, "usage": c.usage, "help": c.help, "group": c.group}
                 for c in COMMANDS if native or not c.native]
 
-    def prompt(self, conv: Conversation, text: str) -> None:
+    def prompt(self, conv: Conversation, text: str, *, context=None) -> None:
         if conv.closed:
             raise ValueError("this conversation is finished")
         from kaos.harness import commands as _commands
-        if conv.cmds is not None:
+        if context is not None:
+            if conv.busy:
+                raise ValueError("Wait for the current reply before sending attachments.")
+            if self.prefs()["consensus"] or (conv.cmds and conv.cmds.reviewer):
+                raise ValueError("Turn off second opinion before sending an attachment or fork.")
+            if context.images:
+                from kaos.harness.session import ACPBackend
+                backend = conv.session.backend
+                if isinstance(backend, ACPBackend) and not (
+                    backend.client.agent_capabilities.get("promptCapabilities") or {}
+                ).get("image"):
+                    raise ValueError("This agent does not accept images. Choose a vision model.")
+        elif conv.cmds is not None:
             text = conv.cmds.answer(text) or text
         is_command = text.startswith("/") and conv.cmds is not None \
             and _commands.parse(text)[0] is not None \
@@ -451,9 +483,9 @@ class Desk:
         if not conv.title and (not is_command or text.startswith("/swarm ")):
             prompt = text.split(" ", 3)[-1] if is_command else text
             conv.title = prompt.strip().splitlines()[0][:80] if prompt.strip() else "Parallel run"
-        conv.emit("user", {"text": text})
+        conv.emit("user", {"text": text, **({"files": context.names} if context and context.names else {})})
         conv.task = asyncio.create_task(
-            self._command(conv, text) if is_command else self._turn(conv, text))
+            self._command(conv, text) if is_command else self._turn(conv, text, context=context))
 
     async def _beside(self, conv: Conversation, line: str) -> None:
         """A quick command while the agent works: the turn is not touched."""
@@ -492,13 +524,15 @@ class Desk:
             conv.emit("idle", {"info": conv.info()})
             self._next(conv)
 
-    async def _turn(self, conv: Conversation, text: str) -> None:
+    async def _turn(self, conv: Conversation, text: str, *, context=None) -> None:
         prefs = self.prefs()
         s = conv.session
         start = len(conv.events)
         try:
             reviewer = prefs["second_agent"] if prefs["consensus"] else None
-            if conv.cmds is not None and conv.cmds.reviewer:       # /second, for one prompt
+            if context is not None:
+                await s.prompt(text, context=context)
+            elif conv.cmds is not None and conv.cmds.reviewer:       # /second, for one prompt
                 await conv.cmds._turn(text)
             elif reviewer and reviewer != conv.agent:
                 from kaos.harness.consensus import ConsensusBuilder
@@ -608,6 +642,7 @@ class Desk:
             except Exception:  # noqa: BLE001
                 conv.task.cancel()
         await self.learn(conv)
+        self.afs.set_state(conv.id, "desk_mode", conv.session.permissions.mode)
         conv.closed = True
         for fut in list(conv.asks.values()):
             if not fut.done():
@@ -718,7 +753,7 @@ class Desk:
                 "lessons": bank.lessons(scope),
                 "facts": bank.entries(scope, layer="state", kind="fact"),
                 "procedures": _procedures(self.afs, scope),
-                "checks": checks.timeline(self.afs, scope),
+                "checks": checks.timeline(self.afs, scope, cwd),
                 "pending": [e for e in bank.entries(scope, status="pending")
                             if e["kind"] != "check"],
                 "summary": curve["summary"],
@@ -953,9 +988,24 @@ async def api_open(request: Request) -> JSONResponse:
         return bad
     d, body = _desk(request), await _body(request)
     try:
-        conv = await d.open(str(body.get("cwd") or ""), body.get("agent"), body.get("resume"))
-        if body.get("text"):
-            d.prompt(conv, str(body["text"]))
+        text = str(body.get("text") or "")
+        context = conversation.context(body, text)
+        cwd, agent, fork = str(body.get("cwd") or ""), body.get("agent"), None
+        if "fork" in body:
+            if body.get("resume"):
+                raise ValueError("Start a separate conversation for a fork.")
+            cwd, agent, fork = conversation.branch(d, body["fork"])
+            context.history = fork["messages"]
+        if context and d.prefs()["consensus"]:
+            raise ValueError("Turn off second opinion before sending an attachment or fork.")
+        conv = await d.open(cwd, agent, body.get("resume"), fork=fork)
+        if text:
+            try:
+                d.prompt(conv, text, context=context)
+            except ValueError:
+                if not body.get("resume"):
+                    await d.finish(conv)
+                raise
         return JSONResponse(conv.info())
     except Exception as e:  # noqa: BLE001
         return _fail(e)
@@ -975,9 +1025,11 @@ async def api_conversation(request: Request) -> JSONResponse:
         return _fail(KeyError("no such conversation"), 404)
     transcript = d.afs.get_state_or(cid, "transcript", [])
     cwd = (d.afs.status(cid).get("config") or {}).get("cwd", "")
-    events = [{"seq": i, "type": "history", "at": 0,
-               "data": {"role": m.get("role"), "text": m.get("text", "")}}
-              for i, m in enumerate(transcript)]
+    fork = d.afs.get_state_or(cid, "desk_fork", {})
+    events = conversation.history(fork.get("messages", []) + transcript)
+    if fork:
+        events.insert(len(fork["messages"]), {"type": "note", "at": 0, "seq": -1,
+                      "data": {"text": "Fork · same project files"}})
     return JSONResponse({"info": {
         "id": cid, "title": (transcript[0].get("text", "") if transcript else "")[:80],
         "cwd": cwd, "agent": row[0].split(":", 1)[-1], "busy": False, "closed": True,
@@ -1032,7 +1084,7 @@ async def api_action(request: Request) -> JSONResponse:
             text = str(body.get("text") or "").strip()
             if not text:
                 raise ValueError("empty message")
-            d.prompt(conv, text)
+            d.prompt(conv, text, context=conversation.context(body, text))
         elif action == "permission":
             fut = conv.asks.get(str(body.get("id")))
             if fut and not fut.done():
@@ -1511,9 +1563,21 @@ async def api_factory(request: Request) -> JSONResponse:
             raise ValueError("Kaos is closing.")
         if action == "pause":
             return JSONResponse(f.pause(rid))
-        if action in ("start", "apply","resume"):
+        from kaos.harness import browser, checks, intake
+        if action == "issues":
+            return JSONResponse({"items":await asyncio.to_thread(intake.issues,cwd)})
+        if action in ("start", "apply","resume","draft","install_browser","scenario","reuse"):
+
             if prefs["mode"] not in ("auto", "ask") or data.get("approved") is not True:
                 raise ValueError("Allow changes and approve this action first.")
+        if action == "draft":
+            return JSONResponse({"url":await asyncio.to_thread(intake.draft,f,rid)})
+        if action == "install_browser":
+            return JSONResponse(await asyncio.to_thread(browser.install))
+        if action == "scenario":
+            return JSONResponse(browser.status(d.afs,scope_key(cwd),rid,data["status"]))
+        if action == "reuse":
+            return JSONResponse(checks.reuse(f.bank,scope_key(data["source"]),scope_key(cwd),data["entry"]))
         if action == "apply":
             return JSONResponse(await f.apply(rid, mode))
         models = {m["name"] for m in d.models()}
@@ -1542,7 +1606,7 @@ async def api_factory(request: Request) -> JSONResponse:
                     and (not a.get("fallback") or a["fallback"] in models) for a in assignments):
                 raise ValueError("Choose an available Kaos model for each assignment.")
             run = f.start(cwd, data.get("goal"), assignments, data.get("verify"), mode, prefs["budget"],
-                          acceptance=data.get("acceptance", ""))
+                          acceptance=data.get("acceptance", ""),scenario=data.get("scenario"),issue=data.get("issue"))
             return JSONResponse(run)
         raise ValueError("Choose an available Kaos model and a valid factory action.")
     except Exception as exc:

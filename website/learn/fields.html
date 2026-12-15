@@ -38,10 +38,13 @@
 <h1>Protect individual configuration fields</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/fields.webp" aria-label="Protect individual configuration fields" src="../assets/tutorials/fields.mp4">
-    <track kind="captions" src="../assets/tutorials/fields.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:33 · English captions</span><a href="../assets/tutorials/fields.webp">Full-size image ↗</a><a href="../assets/tutorials/fields.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="AMWPqHhV3Hw" data-start="76" data-end="111">
+    <button type="button" class="video-cover" aria-label="Play Protect individual configuration fields on YouTube" hidden>
+      <img src="../assets/tutorials/fields.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:33</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/AMWPqHhV3Hw?t=76">YouTube · English captions ↗</a><a href="../assets/tutorials/fields.webp">Full-size image ↗</a><a href="../guides/fields.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,24 +53,24 @@
   <ol class="instructions">
     <li>
       <h3>1. Create a baseline</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Create a baseline">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="78" aria-label="Play step 1, Create a baseline">▶ 0:00</button>
       <p>Start with thirty days of history, drafts enabled and the title Weekly. Save the original file before asking for a change.</p>
       <pre><code>{&quot;days&quot;:30,&quot;drafts&quot;:true,&quot;title&quot;:&quot;Weekly&quot;}</code></pre>
     </li>
     <li>
       <h3>2. Specify the fields</h3>
-      <button type="button" class="jump" hidden data-time="9.0" aria-label="Play step 2, Specify the fields">▶ 0:09</button>
+      <button type="button" class="jump" hidden data-time="87" aria-label="Play step 2, Specify the fields">▶ 0:09</button>
       <p>Tell Kaos the days field must be seven and drafts must be false. Ask it to preserve the title.</p>
       <p>Use the exact key names. Kaos reads the expected types and values from the corrected file, so inspect the resulting JSON.</p>
     </li>
     <li>
       <h3>3. Check the scope</h3>
-      <button type="button" class="jump" hidden data-time="16.4" aria-label="Play step 3, Check the scope">▶ 0:16</button>
+      <button type="button" class="jump" hidden data-time="94" aria-label="Play step 3, Check the scope">▶ 0:16</button>
       <p>Look for two separate checks in Learning. Confirm that the rules cover the changed fields and leave the title alone.</p>
     </li>
     <li>
       <h3>4. Test one violation</h3>
-      <button type="button" class="jump" hidden data-time="24.5" aria-label="Play step 4, Test one violation">▶ 0:24</button>
+      <button type="button" class="jump" hidden data-time="102" aria-label="Play step 4, Test one violation">▶ 0:24</button>
       <p>Change only drafts back to true and run Check session changes. Read the failing field, then restore it to false.</p>
       <p>Changing key order should leave both checks passing. A string containing false is different from a Boolean.</p>
     </li>

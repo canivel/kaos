@@ -269,3 +269,16 @@ def test_only_so_many_conversations_are_kept(tmp_path, monkeypatch):
     assert sum(os.path.exists(c["cwd"]) for c in _calls(tmp_path)) == 2
     assert all(os.path.exists(w) for w in kept)
     asyncio.run(p.close())
+
+
+def test_image_sent_in_claude_stream_input(tmp_path, monkeypatch):
+    exe = _fake_cli(tmp_path, [{"type":"result","is_error":False,"result":"Confirmed"}])
+    p = _provider(monkeypatch, exe)
+    monkeypatch.setattr(p, "_help", lambda: HELP + "\n--input-format\n")
+    msg = {"role":"user","content":[{"type":"text","text":"Check screen"},
+           {"type":"image_url","image_url":{"url":"data:image/png;base64,iVBORw0KGgo="}}]}
+    asyncio.run(p.chat("m", [msg]))
+    seen = json.loads((tmp_path/"seen.json").read_text())
+    assert "--input-format" in seen["argv"]
+    parts = json.loads(seen["stdin"])["message"]["content"]
+    assert "Check screen" in parts[0]["text"] and parts[1]["source"]["media_type"] == "image/png"

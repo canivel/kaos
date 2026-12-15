@@ -78,8 +78,10 @@ def run(db: str, config: dict | None = None, *, browser: bool = False, port: int
                 echo("Native window needs the desktop extra: pip install 'kaos-harness[desktop]'. "
                      "Opening in your browser instead.")
         if webview is not None:
+            # Share uses a download link to open the native Save Markdown dialog.
+            webview.settings["ALLOW_DOWNLOADS"] = True
             desk.window = webview.create_window(
-                "KAOS", url, width=1360, height=880, min_size=(980, 640),
+                "Kaos", url, text_select=True, width=1360, height=880, min_size=(980, 640),
                 background_color="#06070a")
             _set_app_icon()
             webview.start()                      # returns when the window is closed

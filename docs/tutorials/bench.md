@@ -2,9 +2,11 @@
 
 # Validate candidates before sharing
 
+A promising change needs a repeatable comparison before it is shared. Record the baseline, candidate and evaluation conditions together.
+
 [![Validate candidates before sharing](../../website/assets/tutorials/bench.webp)](https://www.kaosharness.com/learn/bench)
 
-**[Watch the narrated tutorial (0:34)](https://www.kaosharness.com/learn/bench)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/cli-reference.md)
+**[Watch the narrated tutorial (0:34)](https://youtu.be/2xiTj8Rql1Q?t=167)** · [Read online](https://www.kaosharness.com/guides/bench) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/cli-reference.md)
 
 ## Before you start
 
@@ -49,3 +51,5 @@ kaos bench pull "Count ticket scans"
 ## Check your result
 
 The returned items are the records eligible for that task. Harvest counts alone do not establish a validation pass.
+
+Keep held-out cases separate from the examples used to develop the candidate. Report the size of the evaluation set.

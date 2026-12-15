@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:09.730
+A customer uploads one photo. The server saves it, but the reply never arrives. In Browser checks, choose Use photo example.
+
+00:00:09.950 --> 00:00:20.130
+Select the failed upload step. The browser retried the request. Two copies were saved because the app generated a different key on every attempt.
+
+00:00:20.350 --> 00:00:28.930
+Select the final step under Combined. Both attempts now use the same key. Two requests produced one saved photo.
+
+00:00:29.150 --> 00:00:38.730
+After two failures on the original and two passes on the patch, apply the fix. Kaos saves the scenario for later builds in this project.

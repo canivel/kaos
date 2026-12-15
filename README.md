@@ -10,12 +10,12 @@
   <a href="https://www.kaosharness.com/#factory">Watch Software factory</a> ·
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
-  <a href="docs/tutorials/README.md"><strong>46 video tutorials</strong></a> · <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
+  <a href="docs/tutorials/README.md"><strong>52 written and video tutorials</strong></a> · <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
   <a href="#bug-fixes-and-regression-tests">Benchmarks</a> · <a href="https://github.com/canivel/kaos/issues/new/choose">Report a bug or suggest a feature</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.7.1" src="https://img.shields.io/badge/version-3.7.1-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.8.0" src="https://img.shields.io/badge/version-3.8.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -42,7 +42,23 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 [Compare each task and recompute the scores](benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](docs/project-checks.md#small-bug-fixes)
 
-## Software factory in Kaos 3.7
+## Conversations in Kaos 3.8
+
+[Paste a screenshot and a request log](docs/tutorials/paste.md) to investigate a duplicate upload. [Edit your question or fork a reply](docs/tutorials/chat-actions.md) to try another approach. The original chat stays available. Both conversations use the same project files.
+
+## Software factory in Kaos 3.8
+
+A photographer uploads one photo. The server stores it, the response gets lost and the retry creates a duplicate. The smoke test passes. **Kaos counts the saved photos in Chrome and blocks the patch.**
+
+[![Compare the original and corrected upload in the Factory review](website/assets/tutorials/browser-checks.webp)](https://www.kaosharness.com/learn/browser-checks)
+
+Move the upload key outside the retry loop. Now two requests create one photo. Kaos verifies the failure twice, checks the fix twice and saves the scenario when you apply with Automatic learning. The next build in that project runs it again, even with another model.
+
+[Run the photo example](docs/factory-38.md) · [Watch a later regression](https://www.kaosharness.com/learn/browser-replay) · [Resolve conflicting checks](docs/tutorials/rule-review.md)
+
+**Working from GitHub?** Link an open issue, write a trusted acceptance test and review the failing and passing results. A separate approval publishes the reviewed files to a draft pull request. [Follow the issue workflow](docs/factory-38.md#from-github-issue-to-draft).
+
+### Run several workers
 
 Two festival gates sync three scans. A17, B42, A17. The first fix still counts three guests because it only filters consecutive duplicates. Your acceptance test expects two.
 
@@ -52,7 +68,7 @@ Two festival gates sync three scans. A17, B42, A17. The first fix still counts t
 2. **Reject a bad patch.** Kaos runs your acceptance test. If it fails, the retry model you selected gets a fresh copy. Kaos tests the combined result before you can apply it.
 3. **Keep the check.** A new regression test has to fail twice before the fix and pass twice after. When a later refactor counts scans again, the worker gets the failing example automatically.
 
-[Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](examples/festival) · [Desktop guide](docs/app.md#software-factory) · [CLI](docs/cli-reference.md#kaos-factory) · [MCP](docs/mcp-integration.md#coding-harness-11) · [Desktop updates](docs/app.md#software-updates)
+[Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](examples/festival) · [Desktop guide](docs/app.md#software-factory) · [CLI](docs/cli-reference.md#kaos-factory) · [MCP](docs/mcp-integration.md#coding-harness-12) · [Desktop updates](docs/app.md#software-updates)
 
 ### What happens on the next build?
 
@@ -62,16 +78,31 @@ Two festival gates sync three scans. A17, B42, A17. The first fix still counts t
 
 [Configure an example plan](https://www.kaosharness.com/developers#plan) · [How routing works](docs/app.md#choose-a-model-from-past-results) · [Resume from a checkpoint](docs/app.md#pause-and-resume)
 
+### Factory on 40 feature requests
+
+We tried each request with three different starting implementations. Each workflow ran the same 120 variants with local Qwen3.8 27B. **Correct** means the project tests and independent examples passed. **Exact scope** also requires changes to just the requested source and test files. Time covers all attempts, including failures.
+
+| Kaos workflow | Correct | Correct with exact scope | Median time |
+| --- | ---: | ---: | ---: |
+| 3.7.1 single agent | 70.8% | 18.3% | 266.3 s |
+| 3.7.1 Swarm | 5% | 5% | 154.4 s |
+| 3.8 Factory, learning off | 85% | 85% | 127.2 s |
+| 3.8 Factory, automatic learning | 77.5% | 73.3% | 63.3 s |
+
+Factory with learning off passed the most tasks. Automatic learning was faster and saved checks on 77 of its 88 exact passes. We imported those checks into fresh clones. All 77 caught the original fault when we restored it. None flagged the working code.
+
+These are small generated Python projects. Each run had eight model calls, including Swarm planning. Local jobs shared one Mac. [Inspect the attempts and replay results](benchmarks/factory/README.md#feature-matrix).
+
 ### Factory regression run
 
 We reran both releases on 16 small Python projects with the same local Qwen3.8 27B model. Each project has two bugs. A project passes when its tests and separate examples for both functions pass. We then bring back each bug separately with the generated tests removed.
 
 | Factory | Projects passed | Returning bugs identified | Total tokens | Median time per project |
 | --- | ---: | ---: | ---: | ---: |
-| Kaos 3.6.0 | 87.5% | 87.5% | 115,515 | 30.44 s |
-| Kaos 3.7.0 | 93.75% | 93.75% | 99,598 | 43.47 s |
+| Kaos 3.7.1 | 81.25% | 81.25% | 124,684 | 124.37 s |
+| Kaos 3.8.0 | 93.75% | 93.75% | 39,932 | 87.06 s |
 
-Kaos 3.7 passed 15 projects and identified 30 of 32 returning bugs. The missed project applied the cap to an exponent instead of the delay. This is one run per version on known tasks, with a single model and concurrent local workloads. It cannot establish a speed or routing advantage. [Inspect the runs and follow-up tests](benchmarks/factory/README.md#factory-regression-run).
+Kaos 3.8 passed 15 projects and identified 30 of 32 returning bugs. Both versions applied a cap to an exponent instead of the final delay. These are familiar tasks with one run per version. Other jobs shared the local model, so timings do not isolate the effect of the changes. [Inspect the runs and missed case](benchmarks/factory/README.md#kaos-38-regression-run).
 
 ### Earlier factory vs. single-agent benchmark
 
@@ -249,6 +280,6 @@ The [three-task Sonnet study](benchmarks/terminal_bench/dev/speed-2026-12-12.md)
 
 ## Build with Kaos
 
-The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 70 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
+The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 71 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
 
 [Developer reference](docs/README.md#developer-reference) · [Architecture](docs/architecture.md) · [Examples](examples/) · [Credits and citations](docs/credits.md) · [MIT license](LICENSE)

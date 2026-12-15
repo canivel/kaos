@@ -21,10 +21,12 @@ from kaos import Kaos
 from kaos.harness import (
     autopilot,
     budget,
+    browser,
     checks,
     factory_evidence,
     hooks,
     hostos,
+    intake,
     regression,
     shared,
 )
@@ -42,6 +44,8 @@ TEST = re.compile(r"(^|[/_.-])(tests?|specs?|__tests__)([/_.-]|$)", re.I)
 
 class BuildCopy(Workspace):
     """Keep the private Git index and memory outside the writable tree."""
+
+    parallel_proofs = True
 
     @property
     def _shadow_dir(self):
@@ -306,6 +310,11 @@ class Factory:
         run = self.afs.get_state_or(rid, KEY)
         if not run or run.get("id") != rid:
             raise ValueError("Unknown build.")
+        if run["state"] == "publishing" and not hostos.pid_alive(run.get("pid")):
+            run.update(
+                state="review",
+                error="Draft publication was interrupted. Check GitHub before retrying.",
+            )
         if run["state"] in LIVE and not hostos.pid_alive(run.get("pid")):
             if run["state"] == "applying":
                 run.pop("resumable", None)
@@ -328,7 +337,15 @@ class Factory:
         if (
             previous["updated"] != run["updated"]
             or previous.get("generation") != run.get("generation")
-            or (previous["state"] != run["state"] and run["state"] != "interrupted")
+            or (
+                previous["state"] != run["state"]
+                and run["state"] != "interrupted"
+                and not (
+                    previous["state"] == "publishing"
+                    and run["state"] == "review"
+                    and not hostos.pid_alive(previous.get("pid"))
+                )
+            )
         ):
             raise ValueError("Build has changed. Refresh before continuing.")
         run.update(state=state, pid=os.getpid(), generation=uuid4().hex, updated=time.time())
@@ -398,6 +415,7 @@ class Factory:
             candidates=[],
             gates=[],
             limits=limits,
+            browser=[],
             resumes=run.get("resumes", 0) + 1,
         )
         self.current, self.stopping = run, False
@@ -434,6 +452,7 @@ class Factory:
                 checks=[checks.describe(r, i) for r, i in checks.entries(self.bank, ws.scope)]
                 if mode != "off"
                 else [],
+                scenarios=browser.library(self.afs, ws.scope, False) if mode != "off" else [],
                 sandbox=ws.check_sandbox,
             )
 
@@ -478,8 +497,12 @@ class Factory:
                     self.afs, rid, conversation=limits["conversation"], day=limits["day"]
                 )
                 ledger.planning_activity = []
-                self.plan_progress = dict(phase="model", checks=len(rules), usage=ledger.spent,
-                                          lookups=ledger.planning_activity)
+                self.plan_progress = dict(
+                    phase="model",
+                    checks=len(rules),
+                    usage=ledger.spent,
+                    lookups=ledger.planning_activity,
+                )
                 status = "failed"
                 try:
                     with budget.within(ledger):
@@ -492,7 +515,9 @@ class Factory:
                     status = "killed"
                     raise
                 except TimeoutError as exc:
-                    raise ValueError("Planning timed out. Try a smaller goal or another model.") from exc
+                    raise ValueError(
+                        "Planning timed out. Try a smaller goal or another model."
+                    ) from exc
                 finally:
                     self.afs.set_status(rid, status)
                 if not units:
@@ -528,7 +553,19 @@ class Factory:
         ):
             raise ValueError("Finish or stop the running build first.")
 
-    def start(self, cwd, goal, assignments, verify, mode, ceiling=None, *, acceptance=""):
+    def start(
+        self,
+        cwd,
+        goal,
+        assignments,
+        verify,
+        mode,
+        ceiling=None,
+        *,
+        acceptance="",
+        scenario=None,
+        issue=None,
+    ):
         self._idle()
         goal = _valid_text(goal, "a goal", 4000)
         verify = _valid_text(verify, "a test command", 300)
@@ -592,6 +629,25 @@ class Factory:
                     w["route"] = route
                     if route["selected"] != w["model"]:
                         w["model"], w["fallback"] = w["fallback"], w["model"]
+            if issue is not None:
+                if not acceptance:
+                    raise ValueError(
+                        "Supply an independent failing acceptance command for this issue."
+                    )
+                issue = intake.verify(ws.root, issue)
+                if self.afs.conn.execute(
+                    "SELECT 1 FROM state WHERE key=? AND json_extract(value,'$.issue.repo')=? "
+                    "AND json_extract(value,'$.issue.revision')=? AND json_extract(value,'$.state') NOT IN ('failed','stopped')",
+                    (KEY, issue["repo"], issue["revision"]),
+                ).fetchone():
+                    raise ValueError("This issue revision already has a build. Open Recent builds.")
+            saved = browser.library(self.afs, ws.scope) if mode != "off" else []
+            if scenario is not None:
+                scenario = browser.validate(scenario)
+                if any(r["spec"]["name"] == scenario["name"] for r in saved):
+                    raise ValueError(
+                        "This scenario already runs automatically. Leave the scenario field empty."
+                    )
             rid = self.afs.spawn("factory", config={"scope": ws.scope, "cwd": str(ws.root)})
             self.afs.conn.execute(
                 "INSERT INTO harness_sessions (session_id,scope,backend,learning,metadata) VALUES (?,?,?,?,?)",
@@ -600,6 +656,10 @@ class Factory:
             run = dict(
                 id=rid,
                 generation=uuid4().hex,
+                scenario=scenario,
+                issue=issue,
+                replays=saved,
+                browser=[],
                 limits=limits,
                 policy=_policy(ws, self.config, workers),
                 pid=os.getpid(),
@@ -805,6 +865,19 @@ class Factory:
                             if not evidence["passed"]:
                                 raise RetryAssignment("Independent acceptance failed.")
                     after = ws.snapshot("assignment")
+                    if (
+                        len(run["workers"]) == 1
+                        and worker["fallback"]
+                        and len(worker["attempts"]) == 1
+                    ):
+                        for spec in self._scenarios(run):
+                            result = await asyncio.to_thread(browser.run, ws, after, spec)
+                            self._checkpoint()
+                            if not result["passed"]:
+                                worker["attempts"][-1]["browser"] = result
+                                raise RetryAssignment(
+                                    "Browser scenario failed at step " + str(len(result["steps"]))
+                                )
                     before = session.start_snapshot
                     paths = _paths(ws, before, after)
                     if not paths:
@@ -897,6 +970,18 @@ class Factory:
             if running:
                 await asyncio.gather(*running, return_exceptions=True)
 
+    @staticmethod
+    def _scenarios(run):
+        return [r["spec"] for r in run.get("replays", [])] + (
+            [run["scenario"]] if run.get("scenario") else []
+        )
+
+    def _check_scenarios(self, run):
+        if run["mode"] != "off" and browser.library(self.afs, run["scope"]) != run.get(
+            "replays", []
+        ):
+            raise ValueError("Browser checks changed. Start a new build.")
+
     async def _build(self, run, limits):
         rid = run["id"]
         self.afs.set_status(rid, "running")
@@ -925,6 +1010,7 @@ class Factory:
                     source, self.config, run["workers"]
                 ):
                     raise ValueError("Project or permissions changed. Start a new build.")
+                self._check_scenarios(run)
                 if run.get("base"):
                     known = autopilot.known_verify(self.afs, source.scope, self.config)
                     if (
@@ -942,6 +1028,29 @@ class Factory:
                     fingerprint=fingerprint,
                     checks=[checks.describe(r, i) for r, i in rules if i["status"] == "active"],
                 )
+                if run.get("issue"):
+                    await asyncio.to_thread(intake.verify, source.root, run["issue"])
+                    with _copy(source, run["base"], rules) as (ws, db):
+                        async with BuildSession(
+                            db,
+                            ws,
+                            Backend(),
+                            skills=False,
+                            permissions=_permissions(source),
+                            hooks=hooks.load(self.config),
+                            learning=False,
+                        ) as baseline:
+                            baseline.connect(self, run, source)
+                            for _ in range(2):
+                                result = await self._accept(
+                                    baseline, baseline.start_snapshot, run["acceptance"]
+                                )
+                                if result["exit"] != 1:
+                                    raise ValueError(
+                                        "Expected acceptance to reproduce the issue twice with exit 1."
+                                    )
+                                self._checkpoint()
+                            self._save(run, reproduced=True, baseline=result["output"])
                 with budget.within(ledger):
                     patches = await self._schedule(run, source, rules)
                 self._checkpoint()
@@ -949,6 +1058,9 @@ class Factory:
                 self._save(run, state="verifying", files=files, patch="".join(patches))
                 await self._verify(run, source, rules)
                 self._checkpoint()
+                if run.get("issue"):
+                    await asyncio.to_thread(intake.verify, source.root, run["issue"])
+                    self._checkpoint()
                 self._save(run, state="review", resumable=False)
         except Paused:
             self._save(run, state="paused", pausing=False)
@@ -1032,6 +1144,21 @@ class Factory:
                             raise ValueError(
                                 "Independent acceptance failed on the combined change."
                             )
+                for spec in self._scenarios(run):
+                    self._checkpoint()
+                    if spec == run.get("scenario"):
+                        evidence = await asyncio.to_thread(browser.compare, ws, before, after, spec)
+                    else:
+                        replay = await asyncio.to_thread(browser.run, ws, after, spec)
+                        evidence = dict(
+                            name=spec["name"], after=replay, qualified=False, replay=True
+                        )
+                    run["browser"].append(evidence)
+                    self._save(run)
+                    if not evidence["after"]["passed"]:
+                        raise ValueError(
+                            "Browser validation failed. Review the last recorded step."
+                        )
                 if run["mode"] == "off":
                     return
                 # Relearn on the combined tree. A test proved against a single
@@ -1108,6 +1235,9 @@ class Factory:
                         "Apply patch", "edit", {"path": path}, tool="edit_file"
                     ):
                         raise ValueError("Project permissions changed. Run the plan again.")
+                self._check_scenarios(run)
+                if run.get("issue"):
+                    await asyncio.to_thread(intake.verify, ws.root, run["issue"])
                 ws.apply_patch(run["patch"])
                 self._save(run, state="applied", applied=time.time(), learned=[])
                 corrected = ws.snapshot("accepted factory changes")
@@ -1141,6 +1271,15 @@ class Factory:
                         c["kind"] == "regression" for c in run["learned"]
                     ) and not autopilot.known_verify(self.afs, ws.scope, self.config):
                         autopilot.set_project_verify(ws.scope, run["verify"])
+                if mode != "off" and any(e["qualified"] for e in run.get("browser", [])):
+                    item = dict(
+                        id=rid,
+                        scope=ws.scope,
+                        spec=run["scenario"],
+                        status="active" if mode == "auto" else "pending",
+                    )
+                    self.afs.set_state(rid, browser.KEY, item)
+                    run["savedScenario"] = item["status"]
                 self.afs.set_status(rid, "completed")
         except Exception as exc:
             if run["state"] == "applied":

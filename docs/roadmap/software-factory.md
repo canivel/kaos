@@ -6,7 +6,9 @@
 
 **Shipped in 3.7.0.** [Local recovery and acceptance-based routing](../app.md#pause-and-resume) and [additive coverage](../project-checks.md#extend-a-factory-check) are available in the local factory. [Validation](../../benchmarks/factory/README.md#factory-regression-run) covers the original tasks, an interrupted process, model choice and an additional HTTP retry requirement.
 
-**Remaining work.** Independent browser scenarios, service replicas, unattended queues, remote team runners and pull request delivery are proposals. Local recovery restarts unfinished workers from saved prerequisites. It cannot migrate a live process to another machine.
+**Kaos 3.8.** [Interactive verification and delivery](../factory-38.md) covers a static Chrome project, a simulated upload service with a dropped response, project-scoped replay and user-approved GitHub drafts. Issue refresh runs while the plan is open.
+
+**Remaining work.** Live application servers, general service replicas, Linear intake, unattended queues and remote team runners remain open. Local recovery restarts unfinished workers from saved prerequisites. It cannot migrate a live process to another machine.
 
 A team should be able to give Kaos a product change, review the acceptance criteria once and return to a tested pull request. When a developer corrects a recurring mistake, the next run should catch it automatically, even if a different model writes the code. The developer should be able to see which check intervened, which revision it changed and whether the repair helped.
 

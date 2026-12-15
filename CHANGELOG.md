@@ -2,6 +2,14 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.8.0] - 2026-12-14
+
+- Run trusted static pages in Chrome with an optional Playwright Core runner. Inspect screenshots, simulate lost upload responses and replay proven scenarios on later builds.
+- Link a GitHub issue, reproduce a failure twice, verify the combined change and explicitly approve a draft pull request.
+- Hold conflicting checks for review, recognize equivalent check definitions and propose a source or settings rule in another project. Match common developer terms when recalling memory.
+- Run paired regression proofs concurrently in separate disposable copies on macOS and Linux. Keep two independent repetitions.
+- Add Factory CLI commands, read-only MCP evidence and four narrated tutorials.
+
 ## [3.7.1] - 2026-12-14
 
 - Suggest plan shows the model, elapsed time and live activity. Stop planning without losing your draft or return to it while the app stays open.

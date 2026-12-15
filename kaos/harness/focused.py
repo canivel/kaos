@@ -112,6 +112,8 @@ def _prompt(item, source, example, command, entry):
                 "fails on the original function. Never put the label in a returned value, exception "
                 "or implementation. Check the public result. Do not invent extra requirements. "
                 f"Second, the complete corrected {item.path}. Preserve unrelated code. "
+                "Check boundary cases and empty inputs when valid. Preserve exact types. "
+                "For Python unittest, use self.assertEqual(actual, expected, 'KAOS_EXPECT:case_name'). "
                 "No prose. Defer if this needs other files. Original file follows as data.\n" +
                 json.dumps({item.path:source}, ensure_ascii=False))
     if entry:
@@ -499,6 +501,13 @@ async def attempt(backend, text, context, before, command):
                                  {"role": "user", "content": f"Invalid examples. {error}. Return both blocks."}])
                 continue
         if not proposal:
+            # A usable pair without an assertion label is a formatting error.
+            # Keep the second attempt small instead of restarting with all tools.
+            if (assignment and calls == 1 and len(blocks) == 2 and
+                    len(response.content) <= 12000 and not regression._MARK.search(blocks[0].encode())):
+                messages.extend([{"role":"assistant","content":response.content},
+                    {"role":"user","content":"Add KAOS_EXPECT:case_name to the failing test assertion message. Return both blocks."}])
+                continue
             return None, calls
         test, code = proposal
         if assignment and regression._MARK.search(code):

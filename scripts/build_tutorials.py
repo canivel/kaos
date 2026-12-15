@@ -18,6 +18,8 @@ SOURCE = (SITE / "docs.html").read_text(encoding="utf-8")
 HEADER = SOURCE[SOURCE.index("<header>") : SOURCE.index("</header>") + 9]
 FOOTER = SOURCE[SOURCE.index("<footer>") : SOURCE.index("</footer>") + 9]
 EXAMPLES = {
+    "browser-checks": "photo-retry",
+    "browser-replay": "photo-retry",
     "planning": "festival",
     "resume": "festival",
     "edits": "festival",
@@ -113,20 +115,102 @@ def clock(seconds):
     return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
 
 
+VIDEOS = json.loads((DOCS / "videos.json").read_text(encoding="utf-8"))
+ARTICLES = json.loads((DOCS / "articles.json").read_text(encoding="utf-8"))
+
+
+def watch(slug):
+    clip = VIDEOS[slug]
+    return f"https://youtu.be/{clip['youtube']}?t={clip['start']}"
+
+
+def directory(lessons):
+    feature = next(item for item in lessons if item["id"] == "browser-checks")
+    parts = [
+        f"""<!-- guides:start -->
+<div class="reading" id="tutorials">
+  <a class="feature-story" href="guides/{feature["id"]}.html">
+    <div><span class="label">Software factory &nbsp; / &nbsp; Browser checks</span>
+    <h2>{escape(feature["title"])}</h2>
+    <p>{escape(ARTICLES[feature["id"]]["intro"])}</p><b>Read the tutorial →</b></div>
+    <img src="{ASSETS}/{feature["id"]}.webp" width="1600" height="960" alt="Kaos compares the upload before and after the fix">
+  </a>
+  <div class="reading-head" id="articles"><h2>Written tutorials</h2><a class="watch-guides" href="tutorials.html">Watch all {len(lessons)} tutorials ↗</a></div>
+  <div class="article-search" hidden><input aria-label="Search written tutorials" placeholder="Search by task or command" type="search" autocomplete="off"><span role="status"></span></div>
+  <div class="subjects">"""
+    ]
+    for topic in NOTES:
+        group = [item for item in lessons if item["topic"] == topic]
+        parts.append(f"<details><summary>{topic}<small>{len(group):02d}</small></summary>")
+        for item in group:
+            slug = item["id"]
+            terms = escape(" ".join(item["commands"] + [topic, ARTICLES[slug]["intro"]]))
+            parts.append(
+                f'<div class="story" data-terms="{terms}"><a href="guides/{slug}.html">{escape(item["title"])}</a><a href="{watch(slug)}" aria-label="Watch {escape(item["title"])} on YouTube">▶ {clock(round(item["duration"]))}</a></div>'
+            )
+        parts.append("</details>")
+    parts.append("  </div>\n</div>\n<!-- guides:end -->")
+    return re.sub(
+        r"<!-- guides:start -->.*?<!-- guides:end -->",
+        lambda _: "\n".join(parts),
+        SOURCE,
+        flags=re.S,
+    )
+
+
+def article(item, following):
+    slug = item["id"]
+    clip = VIDEOS[slug]
+    intro = ARTICLES[slug]["intro"]
+    toc = []
+    parts = []
+    for n, step in enumerate(item["steps"], 1):
+        label = escape(step["label"])
+        toc.append(f'<a href="#step-{n}">{n}. {label}</a>')
+        parts.append(f'<h2 id="step-{n}">{n}. {label}</h2><p>{escape(step["text"])}</p>')
+        if step["detail"]:
+            parts.append(f"<p>{escape(step['detail'])}</p>")
+        if step.get("code"):
+            parts.append(f"<pre><code>{escape(step['code'])}</code></pre>")
+    content = f"""<div class="reader">
+  <div class="crumbs"><a href="../docs.html#tutorials">Written tutorials</a> / {item["topic"]}</div>
+  <h1>{escape(item["title"])}</h1>
+  <p class="article-intro">{escape(intro)}</p>
+  <div class="media-links"><a href="{watch(slug)}">▶ Watch on YouTube at {clock(clip["start"])} ↗</a><a href="../learn/{slug}.html">Follow the video step by step →</a></div>
+  <div class="reading-layout">
+    <article>
+      <a class="article-image" href="../{ASSETS}/{slug}.webp"><img src="../{ASSETS}/{slug}.webp" alt="{escape(item["title"])}. Open the full screenshot." width="1600" height="960"></a>
+      <h2 id="setup">Before you start</h2><p>{escape(item["prep"])}</p>
+      {"".join(parts)}
+      <div class="result-note" id="result"><h2>Check your result</h2><p>{escape(item["check"])}</p></div>
+      <p class="advice">{escape(ARTICLES[slug]["tip"])}</p>
+      <div class="support-links">{"".join(f'<a href="{url}">{label} ↗</a>' for label, url in resources(item))}</div>
+      <a class="advance" href="{following["id"]}.html">Next · {escape(following["title"])} →</a>
+    </article>
+    <aside aria-label="On this page"><a href="#setup">Before you start</a>{"".join(toc)}<a href="#result">Check your result</a><a href="../docs.html#tutorials">All written tutorials →</a></aside>
+  </div>
+</div>"""
+    return page("guides/" + slug, item["title"], intro, content)
+
+
 def lesson_page(item, following):
     slug = item["id"]
     title = escape(item["title"])
     topic = item["topic"]
     prefix = f"../{ASSETS}/{slug}"
+    clip = VIDEOS[slug]
     parts = [
         f'''<div class="crumbs"><a href="../docs.html">Docs</a> / <a href="../tutorials.html#{key(topic)}">{topic}</a></div>
 <h1>{title}</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="{prefix}.webp" aria-label="{title}" src="{prefix}.mp4">
-    <track kind="captions" src="{prefix}.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>{clock(round(item["duration"]))} · English captions</span><a href="{prefix}.webp">Full-size image ↗</a><a href="{prefix}.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="{clip["youtube"]}" data-start="{clip["start"]}" data-end="{clip["end"]}">
+    <button type="button" class="video-cover" aria-label="Play {title} on YouTube" hidden>
+      <img src="{prefix}.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · {clock(round(item["duration"]))}</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="{watch(slug)}">YouTube · English captions ↗</a><a href="{prefix}.webp">Full-size image ↗</a><a href="../guides/{slug}.html">Read the article →</a></div>
   <div class="support-links">{"".join(f'<a href="{url}">{label} ↗</a>' for label, url in resources(item))}</div>
 </div>
 <article>
@@ -138,7 +222,7 @@ def lesson_page(item, following):
         label = escape(step["label"])
         parts.append(f'''    <li>
       <h3>{index}. {label}</h3>
-      <button type="button" class="jump" hidden data-time="{step["time"]}" aria-label="Play step {index}, {label}">▶ {clock(step["time"])}</button>
+      <button type="button" class="jump" hidden data-time="{clip["video"] + int(step["time"])}" aria-label="Play step {index}, {label}">▶ {clock(step["time"])}</button>
       <p>{escape(step["text"])}</p>''')
         if step["detail"]:
             parts.append(f"      <p>{escape(step['detail'])}</p>")
@@ -178,9 +262,11 @@ def markdown(item):
         "",
         "# " + item["title"],
         "",
+        ARTICLES[slug]["intro"],
+        "",
         f"[![{item['title']}](../../website/{ASSETS}/{slug}.webp)]({url})",
         "",
-        f"**[Watch the narrated tutorial ({clock(round(item['duration']))})]({url})** · {links}",
+        f"**[Watch the narrated tutorial ({clock(round(item['duration']))})]({watch(slug)})** · [Read online]({BASE}/guides/{slug}) · {links}",
         "",
         "## Before you start",
         "",
@@ -193,13 +279,16 @@ def markdown(item):
             lines.extend([step["detail"], ""])
         if step.get("code"):
             lines.extend(["```", step["code"], "```", ""])
-    lines.extend(["## Check your result", "", item["check"], ""])
+    lines.extend(["## Check your result", "", item["check"], "", ARTICLES[slug]["tip"], ""])
     return "\n".join(lines)
 
 
 def main():
     lessons = json.loads((DOCS / "library.json").read_text(encoding="utf-8"))
     n = len(lessons)
+    if set(VIDEOS) != set(ARTICLES) or set(VIDEOS) != {lesson["id"] for lesson in lessons}:
+        raise ValueError("Every tutorial needs an article and a YouTube chapter")
+    write(SITE / "docs.html", directory(lessons))
     index = [
         f"""<div class="crumbs"><a href="docs.html">Docs</a> / Tutorials</div>
 <h1>Kaos tutorials</h1>
@@ -231,6 +320,7 @@ def main():
                 f"| [{item['title']}]({slug}.md) | [▶ {clock(round(item['duration']))}]({BASE}/learn/{slug}) |"
             )
             write(DOCS / f"{slug}.md", markdown(item))
+            write(SITE / f"guides/{slug}.html", article(item, group[(i + 1) % len(group)]))
             write(SITE / f"learn/{slug}.html", lesson_page(item, group[(i + 1) % len(group)]))
         index.append("</div></section>")
         md.append("")
@@ -246,11 +336,13 @@ def main():
     )
     sitemap = SITE / "sitemap.xml"
     body = re.sub(
-        r"  <url><loc>https://www.kaosharness.com/(?:tutorials|learn/[^<]+)</loc></url>\n",
+        r"  <url><loc>https://www.kaosharness.com/(?:tutorials|(?:learn|guides)/[^<]+)</loc></url>\n",
         "",
         sitemap.read_text(),
     )
-    links = ["tutorials"] + [f"learn/{item['id']}" for item in lessons]
+    links = ["tutorials"] + [
+        f"{kind}/{item['id']}" for kind in ("learn", "guides") for item in lessons
+    ]
     entries = "".join(f"  <url><loc>{BASE}/{slug}</loc></url>\n" for slug in links)
     write(sitemap, body.replace("</urlset>", entries + "</urlset>"))
 

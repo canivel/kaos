@@ -190,9 +190,15 @@ class ACPBackend(Backend):
         s._emit(Event("tool_update", {"id": tcid, "ok": ok, "output": output[:4000],
                                       "title": u.get("title")}))
 
-    async def prompt(self, text: str) -> str:
+    async def prompt(self, text: str, *, context=None) -> str:
         if self._session._budget_gate():      # a vendor agent is checked between turns
             return "budget"
+        if context:
+            text = context.text(text)
+            if context.images:
+                if not (self.client.agent_capabilities.get("promptCapabilities") or {}).get("image"):
+                    raise ValueError("This agent does not accept images. Choose a vision model.")
+                return await self.client.prompt(self.session_id, text, self._on_update, images=context.images)
         return await self.client.prompt(self.session_id, text, self._on_update)
 
     async def cancel(self) -> None:
@@ -661,7 +667,7 @@ class NativeBackend(Backend):
         s._add_usage(response)
         return (response.content or "").strip()
 
-    async def prompt(self, text: str, *, test_feedback=None, proposal=None) -> str:
+    async def prompt(self, text: str, *, test_feedback=None, proposal=None, context=None) -> str:
         s = self._session
         self._cancelled = False
         hub = getattr(self, "_hub", None)
@@ -681,6 +687,10 @@ class NativeBackend(Backend):
             s._emit(Event("attached", {"files": attached}))
         if self.plan:
             text = f"{PLAN_NOTE}\n\n{text}"
+        if context and context.history:
+            from dataclasses import replace
+            text = replace(context, files=[]).text(text)
+            context = replace(context, history=[])
         self.conversation.append({"role": "user", "content": text})
         self._task_message = self.conversation[-1]
         try:
@@ -694,7 +704,7 @@ class NativeBackend(Backend):
                 if spent:
                     finish = focused.VerifiedFinish(*proposal)
                     s._check_event(note="Continuing with the usual tools. No proposal was applied.")
-            return await self._loop(feedback=test_feedback, spent=spent, finish=finish)
+            return await self._loop(feedback=test_feedback, spent=spent, finish=finish, context=context)
         except asyncio.CancelledError:
             self._repair()
             if self._cancelled:
@@ -718,7 +728,7 @@ class NativeBackend(Backend):
                 return "cancelled"
             raise
 
-    async def _loop(self, *, skip=None, feedback=None, spent=0, finish=None) -> str:
+    async def _loop(self, *, skip=None, feedback=None, spent=0, finish=None, context=None) -> str:
         s = self._session
         config = self._config()
         retried_context = False
@@ -747,6 +757,8 @@ class NativeBackend(Backend):
                 messages = self.conversation
                 if skip:
                     messages = messages[:skip[0]] + messages[skip[1]:]
+                if context:
+                    messages = context.messages(messages, self._task_message)
                 response = await self._guard(self.router.route(
                     agent_id=s.agent_id, messages=messages,
                     tools=self.tools.list_tools(), config=config, **more))
@@ -1353,7 +1365,7 @@ class Session:
             stop = "check_failed"
         return stop, changed
 
-    async def prompt(self, text: str, *, internal: bool = False) -> TurnResult:
+    async def prompt(self, text: str, *, internal: bool = False, context=None) -> TurnResult:
         """Run one user turn. ``internal`` turns (reflection, review) are
         journaled but not counted as user turns."""
         if self.agent_id is None:
@@ -1397,11 +1409,14 @@ class Session:
         changed = None
         try:
             with _budget.within(self.ledger):     # agents started in this turn draw from it
-                if feedback is not None:
+                if context:
+                    # A two-file proposal would omit pasted material. Use the regular tool loop.
+                    stop = await self.backend.prompt(sent, context=context)
+                elif feedback is not None:
                     stop = await self.backend.prompt(sent, test_feedback=feedback, proposal=proposal)
                 else:
                     stop = await self.backend.prompt(sent)
-                if (stop == "tool_loop" and feedback is not None
+                if (stop == "tool_loop" and not context and feedback is not None
                         and self.backend.can_retry_loop() and not self._budget_gate()):
                     stop = await regression.retry_loop(self, snapshot, command)
                 if not internal and self.learning and self.check_mode != "off" and stop in (
@@ -1430,7 +1445,7 @@ class Session:
         result = TurnResult(reply, stop, snapshot, changed, self._turn_tools,
                             self._turn_errors, int((time.time() - t0) * 1000))
         if not internal:
-            self._save_turn(text, reply, snapshot, changed)
+            self._save_turn(text, reply, snapshot, changed, context=context)
         self._sync_row()
         self.afs.heartbeat(self.agent_id)
         if self.team_link:
@@ -1536,10 +1551,13 @@ class Session:
 
     # ── workspace helpers ────────────────────────────────────────────
 
-    def _save_turn(self, text: str, reply: str, snapshot: str, changed: list[str]) -> None:
+    def _save_turn(self, text: str, reply: str, snapshot: str, changed: list[str], *, context=None) -> None:
         self.turns += 1
         self.turn_snapshots.append(snapshot)
-        self.transcript.append({"role": "user", "text": text})
+        user = {"role": "user", "text": text}
+        if context and context.names:
+            user["files"] = context.names
+        self.transcript.append(user)
         self.transcript.append({"role": "assistant", "text": reply,
                                 "changed_files": changed})
         self.afs.set_state(self.agent_id, "transcript", self.transcript)

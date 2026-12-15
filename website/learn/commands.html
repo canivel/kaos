@@ -38,10 +38,13 @@
 <h1>Plan, review and publish from chat</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/commands.webp" aria-label="Plan, review and publish from chat" src="../assets/tutorials/commands.mp4">
-    <track kind="captions" src="../assets/tutorials/commands.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:33 · English captions</span><a href="../assets/tutorials/commands.webp">Full-size image ↗</a><a href="../assets/tutorials/commands.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="PYU2wTi6sEw" data-start="139" data-end="175">
+    <button type="button" class="video-cover" aria-label="Play Plan, review and publish from chat on YouTube" hidden>
+      <img src="../assets/tutorials/commands.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:33</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/PYU2wTi6sEw?t=139">YouTube · English captions ↗</a><a href="../assets/tutorials/commands.webp">Full-size image ↗</a><a href="../guides/commands.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/harness.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,7 +53,7 @@
   <ol class="instructions">
     <li>
       <h3>1. Plan before edits</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Plan before edits">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="141" aria-label="Play step 1, Plan before edits">▶ 0:00</button>
       <p>Type a slash to see available commands. Ask for a plan to count unique tickets and inspect the proposed files before starting.</p>
       <p>Send the first line on its own. Use the second only when you agree with the plan.</p>
       <pre><code>/plan Count unique ticket IDs across gates
@@ -58,21 +61,21 @@
     </li>
     <li>
       <h3>2. Inspect the patch</h3>
-      <button type="button" class="jump" hidden data-time="9.4" aria-label="Play step 2, Inspect the patch">▶ 0:09</button>
+      <button type="button" class="jump" hidden data-time="150" aria-label="Play step 2, Inspect the patch">▶ 0:09</button>
       <p>Ask for the diff and check the changed files. Use undo if the last turn touched unrelated code.</p>
       <p>Use /undo to revert the last turn. Run each slash command in a separate message.</p>
       <pre><code>/diff</code></pre>
     </li>
     <li>
       <h3>3. Verify and review</h3>
-      <button type="button" class="jump" hidden data-time="16.7" aria-label="Play step 3, Verify and review">▶ 0:16</button>
+      <button type="button" class="jump" hidden data-time="157" aria-label="Play step 3, Verify and review">▶ 0:16</button>
       <p>Run the project test command, then ask for a read-only review. Address any missing test cases before committing.</p>
       <pre><code>/verify python3 acceptance_test.py
 /review</code></pre>
     </li>
     <li>
       <h3>4. Decide what to share</h3>
-      <button type="button" class="jump" hidden data-time="25.0" aria-label="Play step 4, Decide what to share">▶ 0:25</button>
+      <button type="button" class="jump" hidden data-time="166" aria-label="Play step 4, Decide what to share">▶ 0:25</button>
       <p>Commit the reviewed change locally. Use the pull request command only when you want to publish, then finish the session.</p>
       <p>Check the branch and destination first. The pull request command can create a branch and push changes. Skip it for a practice run.</p>
       <pre><code>/commit Count each festival ticket once

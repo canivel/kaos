@@ -479,14 +479,14 @@ class ACPClient:
             self._update_handlers.pop(session_id, None)
 
     async def prompt(self, session_id: str, text: str,
-                     on_update: UpdateHandler | None = None) -> str:
+                     on_update: UpdateHandler | None = None, *, images=()) -> str:
         """Send one user turn. Returns the stop reason
         (end_turn | max_tokens | max_turn_requests | refusal | cancelled)."""
         if on_update:
             self._update_handlers[session_id] = on_update
         try:
             params = {"sessionId": session_id,
-                      "prompt": [{"type": "text", "text": text}]}
+                      "prompt": [{"type": "text", "text": text}, *images]}
             self._prompting.add(session_id)
             try:
                 result = await self.request("session/prompt", params)

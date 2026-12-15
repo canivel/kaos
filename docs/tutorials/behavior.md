@@ -2,9 +2,11 @@
 
 # Turn a bug into a regression test
 
+A bug report describes an outcome. A regression test makes that outcome observable every time the code changes. Start by identifying the smallest input that exposes the failure.
+
 [![Turn a bug into a regression test](../../website/assets/tutorials/behavior.webp)](https://www.kaosharness.com/learn/behavior)
 
-**[Watch the narrated tutorial (0:38)](https://www.kaosharness.com/learn/behavior)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/digest)
+**[Watch the narrated tutorial (0:38)](https://youtu.be/AMWPqHhV3Hw?t=0)** · [Read online](https://www.kaosharness.com/guides/behavior) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/digest)
 
 ## Before you start
 
@@ -39,3 +41,5 @@ Commit the verified test with the fix. Review the agent diff if a later repair f
 ## Check your result
 
 A later edit that reintroduces an unsubscribed recipient fails the saved test. A passing edit needs no repair.
+
+Keep the expected output independent of the function under test. Otherwise both can change together and continue to agree.

@@ -2,9 +2,11 @@
 
 # Use Kaos from Python
 
+A Python script can create an agent and inspect its state without a desktop session. Use a temporary database to see exactly which operations persist.
+
 [![Use Kaos from Python](../../website/assets/tutorials/python.webp)](https://www.kaosharness.com/learn/python)
 
-**[Watch the narrated tutorial (0:34)](https://www.kaosharness.com/learn/python)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/runtime.md) · [Example files](https://github.com/canivel/kaos/blob/main/examples/library_basics.py)
+**[Watch the narrated tutorial (0:34)](https://youtu.be/bRwTiRc-vfs?t=114)** · [Read online](https://www.kaosharness.com/guides/python) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/runtime.md) · [Example files](https://github.com/canivel/kaos/blob/main/examples/library_basics.py)
 
 ## Before you start
 
@@ -48,3 +50,5 @@ db.close()
 ## Check your result
 
 The assertion succeeds. A missing file usually means the agent identifier, database or virtual path differs from the original write.
+
+Close the database when the script finishes. Reopen the same path to verify which records survived.

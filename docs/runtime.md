@@ -40,14 +40,14 @@ The base install is deliberately small — the flight recorder (isolated agent f
 |---|---|
 | `pip install kaos-harness` | core: isolation, checkpoints, audit, memory, skills, CLI |
 | `kaos-harness[router]` | model providers — Claude Code, Anthropic, OpenAI-compatible, local vLLM |
-| `kaos-harness[mcp]` | the 70-tool MCP server for Claude Code / Cursor |
+| `kaos-harness[mcp]` | the 71-tool MCP server for Claude Code / Cursor |
 | `kaos-harness[agent-sdk]` | in-process Claude Agent SDK provider — no CLI quota contention alongside an active session |
 | `kaos-harness[ui]` | dashboards — web (Gantt timeline, `kaos ui`/`kaos demo`) and terminal TUI |
 | `kaos-harness[all]` | everything above |
 
 Any command that needs a missing extra tells you the exact install line. Third parties extend KAOS through the `kaos.plugins` entry-point group (providers, benchmarks, MCP tool packs — see `kaos plugins`).
 
-**From an MCP assistant instead:** open Claude Code (or Cursor) in your project and say `use github.com/canivel/kaos on this project` — it installs KAOS, runs `kaos setup`, and registers the MCP server (70 tools). Your next prompt can just be *"with kaos, review this module with three agents in parallel."*
+**From an MCP assistant instead:** open Claude Code (or Cursor) in your project and say `use github.com/canivel/kaos on this project` — it installs KAOS, runs `kaos setup`, and registers the MCP server (71 tools). Your next prompt can just be *"with kaos, review this module with three agents in parallel."*
 
 <details>
 <summary>Developing KAOS itself?</summary>
@@ -511,7 +511,7 @@ kaos serve                         # stdio (default — for Claude Code / Cursor
 kaos serve --transport sse --port 8788   # SSE over HTTP
 ```
 
-Exposes **70 tools** to any MCP client: agent lifecycle, files, checkpoints, SQL query and parallel runs (`agent_spawn` can run in the background, with `agent_result` to follow or resume it); skills; cross-agent memory; shared log; meta-harness (including CORAL co-evolution and skill distillation); neuroplasticity (`dream_run`, `dream_related`, `failure_lookup`, `failure_list`, `dream_consolidate`, `failure_diagnose`, `failure_fix_outcome`, `systemic_alerts`); ideal-state; and doctor / eval / experiment. `kaos serve --agent-scope NAME` limits a server to one agent and the agents it spawns. See [`docs/mcp-integration.md`](mcp-integration.md).
+Exposes **71 tools** to any MCP client: agent lifecycle, files, checkpoints, SQL query and parallel runs (`agent_spawn` can run in the background, with `agent_result` to follow or resume it); skills; cross-agent memory; shared log; meta-harness (including CORAL co-evolution and skill distillation); neuroplasticity (`dream_run`, `dream_related`, `failure_lookup`, `failure_list`, `dream_consolidate`, `failure_diagnose`, `failure_fix_outcome`, `systemic_alerts`); ideal-state; and doctor / eval / experiment. `kaos serve --agent-scope NAME` limits a server to one agent and the agents it spawns. See [`docs/mcp-integration.md`](mcp-integration.md).
 
 ---
 
@@ -588,7 +588,7 @@ results = asyncio.run(ccr.run_parallel([
 | [Checkpoints](checkpoints.md) | Snapshot, restore, diff — with examples |
 | [CLI Reference](cli-reference.md) | Every command and flag — including `kaos eval`, `kaos experiment`, `kaos doctor` (v0.9) |
 | [Falsifiable Eval](falsifiable-eval.md) | The kill-switch primitive: probe lifecycle, lock discipline, stats, CI gating, the ledger |
-| [MCP Integration](mcp-integration.md) | Claude Code / Cursor setup, all 70 tools |
+| [MCP Integration](mcp-integration.md) | Claude Code / Cursor setup, all 71 tools |
 | [Neuroplasticity](neuroplasticity.md) | Inline plasticity, failure intelligence, measured gains + overhead |
 | [Meta-Harness](meta-harness.md) | Automated harness optimization, CORAL co-evolution |
 | [Cross-Agent Memory](memory.md) | FTS5 searchable memory across agents and sessions |

@@ -2,9 +2,11 @@
 
 # Compare competing patches with tests
 
+Two plausible patches can disagree on an edge case. Run the same independent test against both before you choose which change to keep.
+
 [![Compare competing patches with tests](../../website/assets/tutorials/consensus.webp)](https://www.kaosharness.com/learn/consensus)
 
-**[Watch the narrated tutorial (0:35)](https://www.kaosharness.com/learn/consensus)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
+**[Watch the narrated tutorial (0:35)](https://youtu.be/3_MW8PBnXk0?t=264)** · [Read online](https://www.kaosharness.com/guides/consensus) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/harness.md)
 
 ## Before you start
 
@@ -47,3 +49,5 @@ Preview leaves your project unchanged. Inspect the candidate diff in its session
 ## Check your result
 
 The preview reports the candidate and leaves the working tree unchanged. A later applied fix must pass your own tests.
+
+Inspect the diff as well as the verdict. A candidate that weakens the test is not a valid solution.

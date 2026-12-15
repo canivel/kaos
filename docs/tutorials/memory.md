@@ -2,9 +2,11 @@
 
 # Separate a fact from a project lesson
 
+A fact describes something true about a project. A lesson records an approach that helped on an earlier task. Choosing the right form affects where it appears later.
+
 [![Separate a fact from a project lesson](../../website/assets/tutorials/memory.webp)](https://www.kaosharness.com/learn/memory)
 
-**[Watch the narrated tutorial (0:30)](https://www.kaosharness.com/learn/memory)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/memory.md)
+**[Watch the narrated tutorial (0:30)](https://youtu.be/2xiTj8Rql1Q?t=0)** · [Read online](https://www.kaosharness.com/guides/memory) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/memory.md)
 
 ## Before you start
 
@@ -47,3 +49,5 @@ kaos lessons
 ## Check your result
 
 The insight is searchable and the reminder appears in the project lesson list. Neither action alone creates an executable check.
+
+If the requirement can be tested directly, consider a deterministic check. A written reminder alone cannot establish whether the edit passed.

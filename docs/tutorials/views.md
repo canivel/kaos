@@ -2,9 +2,11 @@
 
 # Switch views and attach context
 
+A short chat is easier to follow while you work. When you need to explain an edit, the sequence of tool calls matters. You can switch views during the same task.
+
 [![Switch views and attach context](../../website/assets/tutorials/views.webp)](https://www.kaosharness.com/learn/views)
 
-**[Watch the narrated tutorial (0:31)](https://www.kaosharness.com/learn/views)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md)
+**[Watch the narrated tutorial (0:31)](https://youtu.be/PYU2wTi6sEw?t=36)** · [Read online](https://www.kaosharness.com/guides/views) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md)
 
 ## Before you start
 
@@ -35,3 +37,5 @@ If the panel is closed, use Panel. In this scripted ticket example the new line 
 ## Check your result
 
 The conversation survives the view switch. If you cannot see Changes, choose Advanced and open Panel.
+
+Hiding tool calls does not change permissions. Review the permission setting before you let the agent edit files.

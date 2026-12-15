@@ -23,7 +23,7 @@ Written memory works separately. Kaos can choose relevant notes for a prompt. Th
 | A deprecated endpoint appears in a file | [Exact text](#exact-text) | Matching extensions in the original directory and its subdirectories |
 | A Python call is missing a keyword | [Syntax check](#python-syntax) | Changed Python files in that directory and its subdirectories |
 
-[Watch the earlier release notes example](https://www.kaosharness.com/assets/weekly.mp4) or [run its three behavior tests](../examples/changelog/README.md).
+[Watch the earlier release notes example](https://youtu.be/Ybt6CL5sMM4?t=0) or [run its three behavior tests](../examples/changelog/README.md).
 
 ### Windows regression checks
 
@@ -226,3 +226,20 @@ A Python syntax rule covers Python files under the corrected file’s directory,
 - A conversation that learns a check or triggers a matching violation skips the usual end-of-session reflection. Other conversations can still add written lessons and facts. The project check itself stays out of the memory preface.
 
 [Run the gateway example →](../examples/gateway/README.md)　·　[Learning reference](harness.md#learning-you-can-see)　·　[Results and limitations](../benchmarks/project_checks/README.md)
+
+## Resolve conflicting checks
+
+[Watch the review](https://www.kaosharness.com/learn/rule-review) · [Browser scenarios](factory-38.md)
+
+If one check requires retaining original photos and another requires deleting them, applying both to the same setting would make every edit fail. Kaos holds the new check for review. Open **Learning** and compare the file, key and values. Reject the proposal or disable the earlier check first, then enable the replacement.
+
+Kaos compares typed settings, competing literal or call replacements in overlapping directory scopes, and regression tests with different content or commands at the same path. It normalizes equivalent JSON rule definitions. It cannot infer arbitrary logical contradictions in code. Equivalent rejected entries stay rejected. The timeline separates reported team evidence from local evaluations.
+
+Use **Copy to project** for an active source or settings rule. The destination gets a pending copy with its original relative scope. Confirm that the paths and conventions match before enabling it. Code, browser inputs, evidence and regression tests stay in the original project. To share a regression with teammates, commit its test and the team record together.
+
+~~~sh
+kaos factory evidence --cwd /first/project
+kaos factory reuse ENTRY_ID --source /first/project --cwd /second/project
+~~~
+
+Project search recognizes a limited vocabulary of related terms such as login and authentication. The memory store tries a literal full-text query first. Explicit operators, phrases and prefix queries keep their usual meaning. Check definitions stay out of prompt recall.

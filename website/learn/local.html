@@ -38,10 +38,13 @@
 <h1>Run a local model and parallel jobs</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/local.webp" aria-label="Run a local model and parallel jobs" src="../assets/tutorials/local.mp4">
-    <track kind="captions" src="../assets/tutorials/local.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:32 · English captions</span><a href="../assets/tutorials/local.webp">Full-size image ↗</a><a href="../assets/tutorials/local.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="3_MW8PBnXk0" data-start="230" data-end="264">
+    <button type="button" class="video-cover" aria-label="Play Run a local model and parallel jobs on YouTube" hidden>
+      <img src="../assets/tutorials/local.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:32</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/3_MW8PBnXk0?t=230">YouTube · English captions ↗</a><a href="../assets/tutorials/local.webp">Full-size image ↗</a><a href="../guides/local.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/tutorial-local-agents.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,7 +53,7 @@
   <ol class="instructions">
     <li>
       <h3>1. Configure your endpoint</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Configure your endpoint">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="232" aria-label="Play step 1, Configure your endpoint">▶ 0:00</button>
       <p>Run setup, choose a local preset and enter your server address and exact model identifier. Check the generated configuration.</p>
       <p>Use the base URL ending in /v1. Replace practice below with a model your server actually offers. The second command sends a small real model request.</p>
       <pre><code>kaos setup
@@ -58,21 +61,21 @@ kaos doctor proposer --wall-timeout 30 --idle-timeout 10</code></pre>
     </li>
     <li>
       <h3>2. Try one bounded task</h3>
-      <button type="button" class="jump" hidden data-time="9.6" aria-label="Play step 2, Try one bounded task">▶ 0:09</button>
+      <button type="button" class="jump" hidden data-time="241" aria-label="Play step 2, Try one bounded task">▶ 0:09</button>
       <p>Give the agent a name and a small call budget. Confirm that three scans yield two unique IDs.</p>
       <p>The practice model name is local to this demonstration. Add --ask to review intake questions for a larger task.</p>
       <pre><code>kaos run &quot;Count unique ticket IDs in A17 B42 A17&quot; --name count --model practice --budget &quot;3 calls&quot;</code></pre>
     </li>
     <li>
       <h3>3. Run independent jobs</h3>
-      <button type="button" class="jump" hidden data-time="17.2" aria-label="Play step 3, Run independent jobs">▶ 0:17</button>
+      <button type="button" class="jump" hidden data-time="249" aria-label="Play step 3, Run independent jobs">▶ 0:17</button>
       <p>Pass two named tasks to parallel. Check both results. Each worker has its own files and history.</p>
       <p>Parallel jobs share the configured inference server. Reduce concurrency if the model server runs out of memory.</p>
       <pre><code>kaos parallel --task gate1 &quot;Count unique IDs in A17 B42 A17&quot; --task gate2 &quot;List unique IDs in A17 B42 A17&quot;</code></pre>
     </li>
     <li>
       <h3>4. Inspect or stop a run</h3>
-      <button type="button" class="jump" hidden data-time="24.8" aria-label="Play step 4, Inspect or stop a run">▶ 0:24</button>
+      <button type="button" class="jump" hidden data-time="256" aria-label="Play step 4, Inspect or stop a run">▶ 0:24</button>
       <p>List agents and inspect each status. Use kill only for an active job you intend to stop.</p>
       <p>Replace AGENT_ID with the exact ID of the unwanted run. Omit the last command when both jobs have finished.</p>
       <pre><code>kaos ls

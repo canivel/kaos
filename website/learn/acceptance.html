@@ -38,10 +38,13 @@
 <h1>Reject a patch that passes weak tests</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/acceptance.webp" aria-label="Reject a patch that passes weak tests" src="../assets/tutorials/acceptance.mp4">
-    <track kind="captions" src="../assets/tutorials/acceptance.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:33 · English captions</span><a href="../assets/tutorials/acceptance.webp">Full-size image ↗</a><a href="../assets/tutorials/acceptance.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="MHv93mlw5cQ" data-start="73" data-end="109">
+    <button type="button" class="video-cover" aria-label="Play Reject a patch that passes weak tests on YouTube" hidden>
+      <img src="../assets/tutorials/acceptance.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:33</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/MHv93mlw5cQ?t=73">YouTube · English captions ↗</a><a href="../assets/tutorials/acceptance.webp">Full-size image ↗</a><a href="../guides/acceptance.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/app.md">Reference guide ↗</a><a href="https://github.com/canivel/kaos/tree/main/examples/festival">Example files ↗</a></div>
 </div>
 <article>
@@ -50,26 +53,26 @@
   <ol class="instructions">
     <li>
       <h3>1. Set an independent test</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Set an independent test">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="75" aria-label="Play step 1, Set an independent test">▶ 0:00</button>
       <p>For the first worker, add the acceptance command. It checks a ticket scanned twice with a different ticket in between.</p>
       <p>Set If this worker fails to a recovery model. The command runs outside the worker prompt. Review all commands, approve the temporary copies and start the build.</p>
       <pre><code>python3 acceptance_test.py</code></pre>
     </li>
     <li>
       <h3>2. Inspect the rejection</h3>
-      <button type="button" class="jump" hidden data-time="7.8" aria-label="Play step 2, Inspect the rejection">▶ 0:07</button>
+      <button type="button" class="jump" hidden data-time="82" aria-label="Play step 2, Inspect the rejection">▶ 0:07</button>
       <p>Open the first attempt. It only removed adjacent duplicates, so the independent test still counted three guests.</p>
       <p>Read the assertion and exit status. A denied permission or unavailable sandbox needs attention before a retry can help.</p>
     </li>
     <li>
       <h3>3. Follow the retry</h3>
-      <button type="button" class="jump" hidden data-time="16.4" aria-label="Play step 3, Follow the retry">▶ 0:16</button>
+      <button type="button" class="jump" hidden data-time="91" aria-label="Play step 3, Follow the retry">▶ 0:16</button>
       <p>The approved replacement starts from a fresh copy with the same prerequisites. It can make one new attempt.</p>
       <p>Check that the replacement counts unique IDs across the entire list. A real model may solve this on its first attempt.</p>
     </li>
     <li>
       <h3>4. Verify the combined result</h3>
-      <button type="button" class="jump" hidden data-time="23.9" aria-label="Play step 4, Verify the combined result">▶ 0:23</button>
+      <button type="button" class="jump" hidden data-time="98" aria-label="Play step 4, Verify the combined result">▶ 0:23</button>
       <p>Expand the final output. With eight hundred places and two distinct guests, the board must show seven hundred ninety-eight places left.</p>
       <p>Verify both the suite and board acceptance results before applying. Leave a failed build unapplied and revise the task.</p>
     </li>

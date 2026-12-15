@@ -1900,5 +1900,236 @@
     ],
     "check": "The archive contains candidates you can inspect. If the comparison has little evidence, report that uncertainty and keep the incumbent.",
     "duration": 33.9
+  },
+  {
+    "id": "browser-checks",
+    "title": "Catch a duplicate photo upload",
+    "ref": "factory-38.md",
+    "commands": [
+      "factory"
+    ],
+    "prep": "Use a copy of examples/photo-retry with scenario.json kept outside the worker folder. Install Node, Chrome and the browser runner. The video uses scripted edits with real Chrome checks.",
+    "topic": "Software factory",
+    "steps": [
+      {
+        "label": "Simulate a lost response",
+        "text": "A customer uploads one photo. The server saves it, but the reply never arrives. In Browser checks, choose Use photo example.",
+        "detail": "Enter python3 -m unittest discover as the suite. Ask the worker to keep the same upload key across retries. Choose Automatic learning, review the plan and start the build.",
+        "code": "kaos factory browser-install --approve",
+        "time": 0.0
+      },
+      {
+        "label": "Inspect the original",
+        "text": "Select the failed upload step. The browser retried the request. Two copies were saved because the app generated a different key on every attempt.",
+        "detail": "The simulator accepts the first POST to /uploads and drops its response. The check counts distinct writes separately from requests.",
+        "time": 9.8
+      },
+      {
+        "label": "Check the fix",
+        "text": "Select the final step under Combined. Both attempts now use the same key. Two requests produced one saved photo.",
+        "detail": "Compare the original and combined screenshots. Inspect upload.js in the patch. Both the visible text and the stored count have to agree.",
+        "time": 20.2
+      },
+      {
+        "label": "Apply and remember",
+        "text": "After two failures on the original and two passes on the patch, apply the fix. Kaos saves the scenario for later builds in this project.",
+        "detail": "Review first keeps it pending. With learning off, the scenario runs once for this build and is never saved.",
+        "time": 29.0
+      }
+    ],
+    "check": "The build shows Applied and the browser check appears in the next plan.",
+    "duration": 38.8
+  },
+  {
+    "id": "browser-replay",
+    "title": "Block a returning upload bug",
+    "ref": "factory-38.md",
+    "commands": [
+      "factory"
+    ],
+    "prep": "Complete the photo upload tutorial with Automatic learning. The follow-up edit is scripted to reintroduce the bug.",
+    "topic": "Software factory",
+    "steps": [
+      {
+        "label": "Start from a verified fix",
+        "text": "Your first fix is in the project. The next developer wants to simplify the upload handler. They don't mention retries.",
+        "detail": "Choose New build and select the same project. You can change the worker model.",
+        "time": 0.0
+      },
+      {
+        "label": "Look for the saved scenario",
+        "text": "Open Browser checks. The photo scenario is active. Leave the new scenario field empty. Kaos selects the saved check automatically.",
+        "detail": "Use the same project test command. Start the build without adding any scenario JSON.",
+        "time": 8.3
+      },
+      {
+        "label": "See why it stopped",
+        "text": "The ordinary smoke test passed. But the revised handler saved two photos again, so Kaos blocked the patch before it reached the project.",
+        "detail": "Inspect the failed step and the combined diff. Your project still contains the earlier working version.",
+        "time": 18.7
+      },
+      {
+        "label": "Verify another repair",
+        "text": "Restore the stable upload key in a new build. Check that the retry produces one saved photo before you apply the patch.",
+        "detail": "Retire the scenario only if the requirement has changed. You can enable a retired scenario again from the project plan.",
+        "code": "kaos factory scenarios",
+        "time": 28.6
+      }
+    ],
+    "check": "The failed build leaves upload.js unchanged. Active scenarios run again on the next build.",
+    "duration": 37.6
+  },
+  {
+    "id": "issue-drafts",
+    "title": "Turn a GitHub issue into a draft",
+    "ref": "factory-38.md",
+    "commands": [
+      "factory"
+    ],
+    "prep": "Use a clean checkout of the current GitHub default branch and an authenticated GitHub CLI. The recording uses a simulated issue, scripted edits and real local tests. It stops before publication.",
+    "topic": "Software factory",
+    "steps": [
+      {
+        "label": "Choose an issue",
+        "text": "Open GitHub issues and load the latest reports. Turn on refresh to check for changes every minute while this plan is open.",
+        "detail": "Select Link issue. Kaos tracks its revision. Loading an issue never starts a build.",
+        "time": 0.0
+      },
+      {
+        "label": "Define the failure",
+        "text": "The customer says a repeated acknowledgement counts the same chunk twice. Describe the fix yourself and enter an independent acceptance command.",
+        "detail": "Use a trusted test that returns exit code one when it reproduces the bug and zero after the fix. Never paste commands from a report.",
+        "time": 9.2
+      },
+      {
+        "label": "Verify the report",
+        "text": "Open Original failure. Kaos ran the acceptance command twice on fresh copies before starting work. Both attempts reproduced the failure.",
+        "detail": "Check that the failure is the one you intended. The combined patch must pass the suite and the acceptance command.",
+        "time": 19.7
+      },
+      {
+        "label": "Review before publishing",
+        "text": "Inspect every changed file. Open draft pull request only when you want to send those files and the test results to GitHub.",
+        "detail": "Choose Open draft PR before applying locally. Kaos checks the issue and base commit again. Screenshots, prompts and command output stay local. Review and merge on GitHub separately.",
+        "time": 30.2
+      }
+    ],
+    "check": "You can inspect the reproduced failure and the passing patch before deciding whether to publish a draft.",
+    "duration": 39.5
+  },
+  {
+    "id": "rule-review",
+    "title": "Resolve conflicting project checks",
+    "ref": "project-checks.md",
+    "commands": [
+      "factory"
+    ],
+    "prep": "This demonstration uses two example settings checks in the Learning tab. Keep a copy of your project settings before changing a rule.",
+    "topic": "Deterministic learning",
+    "steps": [
+      {
+        "label": "Read both decisions",
+        "text": "One project check requires keeping original photos. A later decision requires deleting them. Open Learning to see which rule is active.",
+        "detail": "This example uses the retainOriginal field in studio.json. The two checks refer to the same file and key.",
+        "time": 0.0
+      },
+      {
+        "label": "Identify the conflict",
+        "text": "Kaos keeps the earlier rule active. The new one waits for review, even if automatic learning is on.",
+        "detail": "Read the conflict notice. If the earlier decision still applies, reject the new one.",
+        "time": 10.2
+      },
+      {
+        "label": "Disable the old rule",
+        "text": "If the requirement has changed, disable the old rule. The proposed replacement can now be enabled.",
+        "detail": "The original stays in your history. Disabling a rule never changes your project files.",
+        "time": 17.7
+      },
+      {
+        "label": "Review the new scope",
+        "text": "Enable the replacement. To propose this same setting elsewhere, choose Copy to project. The destination must approve it separately.",
+        "detail": "You can copy source or settings rules. Regression tests stay with their original project. Review team evidence separately from the local record.",
+        "code": "kaos factory evidence",
+        "time": 25.4
+      }
+    ],
+    "check": "Only the intended setting is active. A copied rule stays pending in the destination.",
+    "duration": 34.9
+  },
+  {
+    "id": "paste",
+    "title": "Paste screenshots and files into chat",
+    "ref": "app.md",
+    "commands": [
+      "app"
+    ],
+    "prep": "Choose one vision-capable model and turn off second opinion for this turn. Use a sample screenshot and a short UTF-8 log. This demonstration uses a scripted reply.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Attach context",
+        "text": "A retry saved two copies of one photo. Paste a screenshot and the request log into the message box before you ask why.",
+        "detail": "Use Command V on Mac or Control V on Windows and Linux. You can also drag files onto either message box or choose Upload files or images from the plus menu.",
+        "time": 0.0
+      },
+      {
+        "label": "Review the files",
+        "text": "Check the names before sending. Click a preview to copy the image or the contents of a text file. Use the cross to remove it.",
+        "detail": "Use up to six files totaling 6 MiB. Text files may contain up to 48,000 characters in total. Images can be PNG, JPEG or WebP. Clipboard image copying depends on your system.",
+        "time": 9.0
+      },
+      {
+        "label": "Remove a file",
+        "text": "We only need the screenshot for this follow-up. Remove the log. It stays on your computer when you send this message.",
+        "detail": "Use a normal single-agent prompt. If the agent is busy, wait for its reply. A pasted file goes to the selected model on Send. Remove private information first.",
+        "time": 17.8
+      },
+      {
+        "label": "Check what was sent",
+        "text": "The first request lists both files. The follow-up lists just the screenshot. Reattach the original file if another turn needs it.",
+        "detail": "The chat records filenames. An agent or provider can retain content or repeat it in a reply. Attachments never create files in the project by themselves.",
+        "time": 25.8
+      }
+    ],
+    "check": "Only the files you chose appear beneath each request. The project folder is unchanged.",
+    "duration": 35.2
+  },
+  {
+    "id": "chat-actions",
+    "title": "Edit, fork and share a conversation",
+    "ref": "app.md",
+    "commands": [
+      "app"
+    ],
+    "prep": "Open a conversation with a finished reply. This example uses a scripted answer about duplicate uploads. The original project stays open throughout.",
+    "topic": "Desktop",
+    "steps": [
+      {
+        "label": "Copy a message",
+        "text": "Select any text in the conversation. Use Copy for the full message, or Copy code for a single code block.",
+        "detail": "Copy keeps the original Markdown. Select part of a reply and choose Quote to add it to your draft. With nothing selected, Quote includes the entire message.",
+        "time": 0.0
+      },
+      {
+        "label": "Revise your question",
+        "text": "Choose Edit on your own post. Change the request before sending it. Cancel restores your previous draft.",
+        "detail": "Sending the edit starts a new chat with the text before that message. The original request and its later replies stay in the first conversation.",
+        "time": 8.1
+      },
+      {
+        "label": "Try another approach",
+        "text": "To keep the answer, choose Fork under the reply. Ask for a replay test in the new conversation.",
+        "detail": "Fork includes the selected message and up to 19 earlier messages within 24,000 characters. It does not undo file edits, rerun tools or pass on attachments. Both chats use the current project folder.",
+        "time": 15.8
+      },
+      {
+        "label": "Review before sharing",
+        "text": "Choose Share to preview one message. Remove any private details, then copy the text or use the system share menu if available.",
+        "detail": "You can also save Markdown where downloads are supported. Kaos does not publish a public link. Check the text for anything the agent quoted from your project.",
+        "time": 23.1
+      }
+    ],
+    "check": "Open both conversations from the sidebar. The original still has its later replies and the fork shows the new request separately.",
+    "duration": 32.5
   }
 ]

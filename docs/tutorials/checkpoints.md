@@ -2,9 +2,11 @@
 
 # Compare two checkpoints and restore one
 
+A later edit breaks a working result. Compare checkpoints to see exactly what changed before you decide which state to restore.
+
 [![Compare two checkpoints and restore one](../../website/assets/tutorials/checkpoints.webp)](https://www.kaosharness.com/learn/checkpoints)
 
-**[Watch the narrated tutorial (0:30)](https://www.kaosharness.com/learn/checkpoints)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/checkpoints.md)
+**[Watch the narrated tutorial (0:30)](https://youtu.be/3_MW8PBnXk0?t=94)** · [Read online](https://www.kaosharness.com/guides/checkpoints) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/checkpoints.md)
 
 ## Before you start
 
@@ -50,3 +52,5 @@ kaos read gate /rule.txt
 ## Check your result
 
 The agent file contains the original rule. The copy previously exported to your computer stays independent.
+
+Preserve the current state before restoring an earlier one. Check the restored files against a known result.

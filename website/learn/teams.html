@@ -38,10 +38,13 @@
 <h1>Share a check with a teammate</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/teams.webp" aria-label="Share a check with a teammate" src="../assets/tutorials/teams.mp4">
-    <track kind="captions" src="../assets/tutorials/teams.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:36 · English captions</span><a href="../assets/tutorials/teams.webp">Full-size image ↗</a><a href="../assets/tutorials/teams.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="AMWPqHhV3Hw" data-start="188" data-end="227">
+    <button type="button" class="video-cover" aria-label="Play Share a check with a teammate on YouTube" hidden>
+      <img src="../assets/tutorials/teams.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:36</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/AMWPqHhV3Hw?t=188">YouTube · English captions ↗</a><a href="../assets/tutorials/teams.webp">Full-size image ↗</a><a href="../guides/teams.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Reference guide ↗</a><a href="https://github.com/canivel/kaos/tree/main/examples/team-board">Example files ↗</a></div>
 </div>
 <article>
@@ -50,25 +53,25 @@
   <ol class="instructions">
     <li>
       <h3>1. Link the project</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Link the project">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="190" aria-label="Play step 1, Link the project">▶ 0:00</button>
       <p>Choose the project folder and open Team. Create or join a private team, link the project and invite the other developer.</p>
       <p>Accept the GitHub invitation before joining. For a repository team, run kaos team init and merge the generated team directory instead. Use team claims to announce files in progress.</p>
     </li>
     <li>
       <h3>2. Capture Mia’s correction</h3>
-      <button type="button" class="jump" hidden data-time="9.2" aria-label="Play step 2, Capture Mia’s correction">▶ 0:09</button>
+      <button type="button" class="jump" hidden data-time="199" aria-label="Play step 2, Capture Mia’s correction">▶ 0:09</button>
       <p>Ask the agent to make Undo remove only Mia’s last card. Turn on automatic learning and automatic sharing for new checks.</p>
       <p>Review definitions and literal values before sharing. Share earlier private checks manually from Team.</p>
     </li>
     <li>
       <h3>3. Commit the test</h3>
-      <button type="button" class="jump" hidden data-time="18.3" aria-label="Play step 3, Commit the test">▶ 0:18</button>
+      <button type="button" class="jump" hidden data-time="208" aria-label="Play step 3, Commit the test">▶ 0:18</button>
       <p>Commit the generated test with the fix. If using a repository team, include the new team memory files in the same review.</p>
       <p>Private team definitions sync separately. Repository teams use .kaos/team/memory/ on the default branch. Pull the code and tests on the second computer.</p>
     </li>
     <li>
       <h3>4. Verify on Leo’s machine</h3>
-      <button type="button" class="jump" hidden data-time="27.6" aria-label="Play step 4, Verify on Leo’s machine">▶ 0:27</button>
+      <button type="button" class="jump" hidden data-time="217" aria-label="Play step 4, Verify on Leo’s machine">▶ 0:27</button>
       <p>Start a fresh conversation and check Team and Learning. Try a refactor that would undo the last card regardless of its owner.</p>
       <p>Check test hashes, line endings, command and sandbox if replay is skipped. From a source checkout with Git and Node.js 22, run the local sync example.</p>
       <pre><code>python examples/team-board/sync.py</code></pre>

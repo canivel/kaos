@@ -725,8 +725,6 @@ function show(view) {
 function goHome() { if (cur && cur.es) cur.es.close(); cur = null; show('home'); refresh(); $('first').focus(); }
 function atBottom() { const l = $('log'); return l.scrollHeight - l.scrollTop - l.clientHeight < 80; }
 function add(node) { const stick = atBottom(); $('stream').append(node); if (stick) $('log').scrollTop = $('log').scrollHeight; return node; }
-const userMsg = (text) => el('div', { class: 'msg user' }, el('div', { class: 'who', text: 'you' }), el('div', { class: 'b', text }));
-
 function setInfo(info) {
   cur.info = info;
   $('h-title').textContent = info.title || 'New conversation';
@@ -767,19 +765,21 @@ function handle(ev) {
   const d = ev.data || {};
   switch (ev.type) {
     case 'agent_status': routes.receive(d); break;
-    case 'user': closeChoice(); add(userMsg(routes.message(d.text))); cur.text = null; break;
+    case 'user':
+      closeChoice(); add(chat.message(d.text,true,ev.seq,d.files).node); cur.text = null; break;
     case 'history':
-      if (d.role === 'user') add(userMsg(d.text));
-      else if (d.text) add(el('div', { class: 'msg' }, md(d.text)));
+      if (d.text) add(chat.message(d.text,d.role==='user',ev.seq,d.files).node);
       break;
     case 'turn_start': cur.text = null; if (!cur.busy) setBusy(true); break;
     case 'text': {
-      if (!cur.text) cur.text = { raw: '', node: add(el('div', { class: 'msg' })) };
-      const t = cur.text; t.raw += d.text || '';
-      if (!t.pending) { t.pending = true; requestAnimationFrame(() => { t.pending = false; const stick = atBottom(); t.node.replaceChildren(md(t.raw)); if (stick) $('log').scrollTop = $('log').scrollHeight; }); }
+      if (!cur.text) {
+        cur.text = chat.message('',false,ev.seq,[],true);
+        add(cur.text.node);
+      }
+      cur.text.update(cur.text.raw + (d.text || ''), ev.seq);
       break; }
     case 'text_discard':
-      if (cur.text) { cur.text.raw = ''; cur.text.node.replaceChildren(); }
+      if (cur.text) { cur.text.node.remove(); cur.text = null; }
       break;
     case 'tool_call': {
       let t = cur.tools.get(String(d.id));
@@ -904,6 +904,7 @@ async function openConv(id) {
   voice.cancel();
   const snap = await api('conversations/' + id);
   cur = { id, tools: new Map(), asks: new Map(), text: null, busy: false, info: snap.info };
+  chat.reset($('input')); $('input').value = ''; grow($('input'));
   show('conv'); $('stream').replaceChildren();
   $('app').classList.toggle('nopanel', false);
   cur.replay = true; for (const ev of snap.events) handle(ev); cur.replay = false;
@@ -924,10 +925,12 @@ async function startConv(text) {
   if (!text.trim()) { $('home-err').textContent = 'describe the task first'; return; }
   if (voice.busy()) return;
   text = routes.prepare(text);
-  $('go').disabled = true;
-  try { const info = await api('conversations', { cwd, text }); $('first').value = ''; grow($('first')); await openConv(info.id); }
+  const extra = chat.payload($('first')); if (!extra) return;
+  const d = chat.draft($('first')); d.sending = true;
+  $('go').disabled = true; $('first').readOnly = true;
+  try { const info = await api('conversations', { cwd, text, ...extra }); chat.reset($('first')); $('first').value = ''; grow($('first')); await openConv(info.id); }
   catch (e) { $('home-err').textContent = e.message; }
-  finally { $('go').disabled = false; }
+  finally { d.sending = false; $('go').disabled = false; $('first').readOnly = false; }
 }
 // ── the + button beside the message box ──────────────────────────
 // One menu for everything you can add to a message or switch on for the
@@ -964,6 +967,7 @@ function openPlus(btn, home) {
   const item = (name, hint, run) => el('button', { class: 'item', onclick: run }, el('b', { text: name }), el('span', { text: hint }));
   const folder = home ? $('cwd').value.trim() : (cur && cur.info.cwd);
   const kids = [el('h5', { text: 'Add to the message' }),
+    item('Upload files or images', 'Paste, drop or choose text files and screenshots', () => { closePlus(); chat.choose(home ? $('first') : $('input')); }),
     item('File or folder', folder ? 'from this project: type to find it' : 'choose the project folder first', () => folder ? plusFiles(btn, home, folder) : (closePlus(), $('cwd').focus()))];
   if (home) kids.push(item('Project folder', 'where the agent works', () => { closePlus(); $('pick').click(); }));
   kids.push(el('h5', { text: 'Give the agent more' }),
@@ -1063,20 +1067,27 @@ async function send() {
   // anything else waits for it (the server decides). Stop is the button with
   // nothing typed, or Escape.
   if (voice.busy()) return;
-  const draft = $('input').value.trim(); if (!draft) return;
+  const input = $('input'), owner = cur, d = chat.draft(input);
+  const draft = input.value.trim();
+  if (!draft) return chat.toast('Add a message first.');
+  const extra = chat.payload(input);
+  if (!extra) return;
   const text = routes.prepare(draft);
   closeChoice();
-  $('input').value = ''; grow($('input'));
+  d.sending = true; input.readOnly = true;
   try {
-    if (!cur.info.live) {
-      // reopening takes a moment (the agent and its connectors start): show the message at once
-      add(userMsg(text)); const wait = add(el('div', { class: 'note', text: 'reopening this conversation…' })); setBusy(true);
-      try { const info = await api('conversations', { resume: cur.id, cwd: cur.info.cwd, text }); await openConv(info.id); }
-      catch (e) { wait.remove(); setBusy(false); throw e; }
+    if (extra.fork || !owner.info.live) {
+      const source = extra.fork ? {} : {resume:owner.id,cwd:owner.info.cwd};
+      const info = await api('conversations',{...source,text,...extra});
+      if (cur===owner) await openConv(info.id);
+    } else {
+      await api('conversations/' + owner.id + '/prompt', {text,...extra});
+      if (cur===owner) { chat.reset(input); input.value = ''; grow(input); }
     }
-    else await api('conversations/' + cur.id + '/prompt', { text });
-    routes.reset();
-  } catch (e) { $('input').value = draft; add(el('div', { class: 'note err', text: e.message })); }
+    if (cur===owner) routes.reset();
+  } catch (e) {
+    if (cur===owner) add(el('div',{class:'note err',text:e.message}));
+  } finally { d.sending = false; input.readOnly = false; if (cur===owner) input.focus(); }
 }
 function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(220, t.scrollHeight) + 'px'; }
 
@@ -1568,6 +1579,9 @@ async function drawPane() {
         el('b', { text: c.title }),
         el('div', { class: 'check-path', text: 'Learned in ' + c.file }),
         el('div', { class: 'check-path', text: c.scope || '**/*.py' }),
+        c.conflicts?.length ? el('div',{class:'note warn', text:'Conflicts with '+L.checks.filter(x=>c.conflicts.includes(x.entry_id)).map(x=>x.title).join(', ')+'. Disable that check before enabling this one.'}):null,
+        c.team && el('div',{class:'check-path',text:'Team · '+c.team.members+' contributors · '+c.team.wins+' wins in '+c.team.uses+' uses'}),
+        c.copied ? el('div',{class:'check-path',text:'Copied for review. Original evidence stays in the source project.'}) :
         c.author ? el('div', { class: 'check-path', text: 'Shared by ' + c.author + ' · Team' }) :
         el('div', {}, el('div', { class: 'check-path', text: 'Original validation' }),
         el('div', { class: 'proof' }, el('span', { text: c.kind === 'regression' ? 'Before · Failed twice' : 'Before · Failed' }), '→', el('span', { text: c.kind === 'regression' ? 'After · Passed twice' : 'After · Passed' }))),
@@ -1576,10 +1590,18 @@ async function drawPane() {
           ...[[c.improved, 'Improved'], [c.pairs - c.improved - c.worse, 'Unchanged'], [c.worse, 'Worse']].map(
             ([n, label]) => el('div', {}, el('b', { text: String(n) }), label))) : null,
         c.reason ? el('div', { class: 'note warn', text: c.reason }) : null,
+        c.recent?.length>0 && el('div',{class:'spark','aria-label':'Latest check outcomes, oldest first'},c.recent.slice().reverse().map(h=>el('i',{class:h.fixed && !(h.impact<0)?'pass':'fail',title:h.at+' · '+h.file}))),
         ...(c.recent || []).slice(0, c.reason ? 1 : 3).map(hit => el('div', { class: 'check-path' },
           el('span', { class: hit.fixed && !(hit.impact < 0) ? 'check-pass' : '', text: hit.impact < 0 ? 'Regression after repair' : hit.fixed ? 'Passed after repair' : 'Review failure' }), ' · ' + hit.file + ':' + hit.line)),
         el('div', { class: 'meta' },
-          !active || c.reason ? el('button', { class: 'btn primary', text: active ? 'Keep' : c.retired ? 'Restore' : 'Enable', onclick: () => setStatus(c.entry_id, 'active') }) : null,
+          active && c.kind !== 'regression' && el('button',{class:'btn',text:'Copy to project',onclick:async()=>{
+            try {const target=await api('pick-folder',{});
+              if(!target.path || !confirm('Propose this check in '+target.path+' for review?')) return;
+              await api('factory',{action:'reuse',entry:c.entry_id,source:cur.info.cwd,cwd:target.path,approved:true});
+              add(el('div',{class:'note',text:'Check copied. Enable it in Learning in the destination project.'}));
+            }catch(e){add(el('div',{class:'note err',text:e.message}));}
+          }}),
+          (!active || c.reason) && !c.conflicts?.length ? el('button', { class: 'btn primary', text: active ? 'Keep' : c.retired ? 'Restore' : 'Enable', onclick: () => setStatus(c.entry_id, 'active') }) : null,
           active || pending ? el('button', { class: 'btn', text: active ? (c.reason ? 'Retire' : 'Disable') : 'Reject', onclick: () => setStatus(c.entry_id, 'rejected') }) : null)));
     }
     checks.push(el('div', { class: 'empty', text: L.mode === 'off' ? 'Checks are off for new conversations.' :
@@ -1657,7 +1679,7 @@ $('first').addEventListener('input', () => grow($('first')));
 $('first').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); startConv($('first').value); } });
 $('plus').onclick = (e) => openPlus(e.currentTarget, false);
 $('plus-home').onclick = (e) => openPlus(e.currentTarget, true);
-$('sendbtn').onclick = () => { if (cur && cur.busy && !$('input').value.trim()) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); else send(); };
+$('sendbtn').onclick = () => { if (cur && cur.busy && !$('input').value.trim() && !chat.draft($('input')).files.length) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); else send(); };
 // slash commands: the same set the terminal client has (kaos.harness.commands)
 async function slashMenu() {
   const box = $('slashmenu'), v = $('input').value;
@@ -1687,6 +1709,7 @@ SUGGESTIONS.forEach(([title, desc, prompt], i) => $('suggs').append(el('button',
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('factory').open && cur && cur.busy) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); });
 
 </script>
+<script src="/static/conversation.js"></script>
 <script src="/static/routes.js"></script>
 <script src="/static/voice.js"></script>
 <script src="/static/updates.js"></script>
@@ -1707,7 +1730,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('fact
 <script>
 (async () => {
   try { await refresh(); } catch (e) { document.body.replaceChildren(el('p', { style: 'padding:40px', text: 'Kaos could not start: ' + e.message })); return; }
-  routes.init(); voice.init(); updates.init();
+  routes.init(); voice.init(); chat.init(); updates.init();
   drawSetup();
   show('home');
   const link = new URLSearchParams(location.hash.slice(1));     // #c=<conversation>&tab=learning

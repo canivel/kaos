@@ -2,9 +2,11 @@
 
 # Write, inspect and copy agent files
 
+Two workers can use the same filename and still hold different content. Inspect the source agent before copying a result into another workspace.
+
 [![Write, inspect and copy agent files](../../website/assets/tutorials/files.webp)](https://www.kaosharness.com/learn/files)
 
-**[Watch the narrated tutorial (0:25)](https://www.kaosharness.com/learn/files)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/runtime.md)
+**[Watch the narrated tutorial (0:25)](https://youtu.be/3_MW8PBnXk0?t=36)** · [Read online](https://www.kaosharness.com/guides/files) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/runtime.md)
 
 ## Before you start
 
@@ -47,3 +49,5 @@ kaos cp gate:/rule.txt ./rule.txt
 ## Check your result
 
 The agent copy and local rule.txt contain the same sentence. If the copy is missing, check the directory from which you ran the command.
+
+Read the destination after copying. An earlier version in the source may have the same name and a different result.

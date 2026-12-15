@@ -2,9 +2,11 @@
 
 # Send a reproducible bug report
 
+A useful bug report gives another developer a way to reproduce the failure. Start with a small example and include the exact outcome you expected.
+
 [![Send a reproducible bug report](../../website/assets/tutorials/report.webp)](https://www.kaosharness.com/learn/report)
 
-**[Watch the narrated tutorial (0:34)](https://www.kaosharness.com/learn/report)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Issue forms](https://github.com/canivel/kaos/issues/new/choose)
+**[Watch the narrated tutorial (0:34)](https://youtu.be/PYU2wTi6sEw?t=243)** · [Read online](https://www.kaosharness.com/guides/report) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Issue forms](https://github.com/canivel/kaos/issues/new/choose)
 
 ## Before you start
 
@@ -39,3 +41,5 @@ Search existing issues first. For a proposal, choose the feature request form in
 ## Check your result
 
 After submission, save the public issue URL. You can also open the issue chooser directly from the resources below.
+
+Review any logs or screenshots for private paths, tokens and customer data before you submit the GitHub form.

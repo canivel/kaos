@@ -38,10 +38,13 @@
 <h1>Share a design decision across apps</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/text.webp" aria-label="Share a design decision across apps" src="../assets/tutorials/text.mp4">
-    <track kind="captions" src="../assets/tutorials/text.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:35 · English captions</span><a href="../assets/tutorials/text.webp">Full-size image ↗</a><a href="../assets/tutorials/text.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="AMWPqHhV3Hw" data-start="111" data-end="148">
+    <button type="button" class="video-cover" aria-label="Play Share a design decision across apps on YouTube" hidden>
+      <img src="../assets/tutorials/text.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:35</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/AMWPqHhV3Hw?t=111">YouTube · English captions ↗</a><a href="../assets/tutorials/text.webp">Full-size image ↗</a><a href="../guides/text.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Reference guide ↗</a><a href="https://github.com/canivel/kaos/tree/main/examples/two-apps">Example files ↗</a></div>
 </div>
 <article>
@@ -50,27 +53,27 @@
   <ol class="instructions">
     <li>
       <h3>1. Group the folders</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Group the folders">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="113" aria-label="Play step 1, Group the folders">▶ 0:00</button>
       <p>Rename the project Studio and add the invoice folder. The two apps now share project memory.</p>
       <pre><code>kaos project rename Studio
 kaos project add ../Invoices</code></pre>
     </li>
     <li>
       <h3>2. Remove external fonts</h3>
-      <button type="button" class="jump" hidden data-time="7.1" aria-label="Play step 2, Remove external fonts">▶ 0:07</button>
+      <button type="button" class="jump" hidden data-time="120" aria-label="Play step 2, Remove external fonts">▶ 0:07</button>
       <p>Ask the agent to edit the reading list and replace both external font domains with system fonts. Put each exact domain in backticks.</p>
       <p>Send this correction while the original HTML contains both domains.</p>
       <pre><code>Edit index.html to use system fonts. Never use `fonts.googleapis.com`. Never use `fonts.gstatic.com` either.</code></pre>
     </li>
     <li>
       <h3>3. Inspect the scope</h3>
-      <button type="button" class="jump" hidden data-time="16.6" aria-label="Play step 3, Inspect the scope">▶ 0:16</button>
+      <button type="button" class="jump" hidden data-time="129" aria-label="Play step 3, Inspect the scope">▶ 0:16</button>
       <p>Check Learning for two active rules. Matching is case sensitive and follows the directory and file extension.</p>
       <p>These rules check exact strings in HTML, including comments. They cannot detect every external font service or URLs assembled at runtime.</p>
     </li>
     <li>
       <h3>4. Build another app</h3>
-      <button type="button" class="jump" hidden data-time="24.7" aria-label="Play step 4, Build another app">▶ 0:24</button>
+      <button type="button" class="jump" hidden data-time="137" aria-label="Play step 4, Build another app">▶ 0:24</button>
       <p>Start a fresh conversation in Invoices and request a single page invoice tracker. If the draft adds either domain, inspect the repair.</p>
       <p>For the saved example, run this replay from the Kaos repository root. It includes an unrelated project as a control.</p>
       <pre><code>uv run python examples/two-apps/replay.py</code></pre>

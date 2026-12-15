@@ -162,3 +162,64 @@ KAOS_FACTORY_EXPANDED=1 PYTHONPATH="$PWD" python benchmarks/factory/compare_vers
 - **Routing.** In a controlled test with two scripted editors and a real acceptance command, two applied runs each needed the replacement. The third started with the replacement and passed on its first attempt. This tests the selection logic. It does not rank providers.
 
 [Integration tests](../../tests/test_factory.py) · [Client and routing tests](../../tests/test_factory_clients.py)
+
+## Kaos 3.8 proof timing
+
+On this Apple silicon Mac, the median for four offline test executions fell from 1.0734 seconds in series to 0.6055 seconds with each old and new pair running concurrently. All 40 pairs produced the expected labeled failure on the old code and passed on the new code twice. [Raw timings](proof-38.jsonl) include every pair.
+
+This microbenchmark uses one generated assertion and a constant result fixture per request. It measures sandbox startup and proof execution. It excludes the model, planning and ordinary build time. Other workloads, including local inference, were running. The order of serial and parallel trials varies by task. AppContainer stays serial.
+
+~~~sh
+KAOS_HOME="$(mktemp -d)" PYTHONPATH=. python benchmarks/factory/proof_speed.py --out timing.jsonl
+~~~
+
+## Feature matrix
+
+[Forty requests](features.py) span eight small generated Python repositories. Each request starts with three different stub return values. The 120 variants per arm are related observations. A setup pilot exercised the timestamp request. Treat this as a development workload.
+
+The four arms are a single session, Swarm, Factory with learning off and Factory with automatic learning. Each gets the same task, model, eight model calls and a 480-second ceiling. Swarm spends part of that allowance on planning. A success requires project verification, an exact two-file change and correct results on independent examples outside the project. Errors and timeouts count as failures. Report successful-run timing and token medians separately from coverage. Local model contention affects elapsed times.
+
+Start the MLX server described above. Set LOCAL_URL to its base URL and OPENAI_API_KEY to local. Use an empty output directory and set PYTHONPATH to the selected Kaos checkout. Run the scoring tools with 3.8.
+
+~~~sh
+JOBS=3 python benchmarks/factory/matrix.py "$RUN" single swarm
+JOBS=2 python benchmarks/factory/matrix.py "$RUN" without factory
+python benchmarks/factory/score_matrix.py "$RUN"
+python benchmarks/factory/transfer.py "$RUN" > transfer.jsonl
+~~~
+
+The transfer probe uses only passing Factory variants with saved checks. It commits their test and rule into a temporary Git repository and compares new local memories with and without team import in the same clean clone. It restores the original stub and records detection and clean controls. It measures automatic replay, not the developer's ability to find a bug by running the suite manually. It is separate from the registered team-memory study.
+
+### Results and team replay
+
+The 3.7.1 single agent and Swarm ran against the 3.8 Factory release candidate. The 3.8 snapshot predates the chat changes. Each workflow ran 120 variants with local Qwen3.8 27B MLX 4-bit, temperature zero and thinking disabled. We alternated workflow order. Five concurrent jobs shared one Mac initially. After a model server outage we retained 34 completed runs, discarded the outage outputs and finished the remaining 446 with four workers and a server restart every 20 runs. We counted three individual model errors as single-agent failures. Time includes contention.
+
+| Workflow | Tests and independent examples passed | Also exact files | Median seconds, all runs | Median seconds, exact passes | Median tokens, exact passes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 3.7.1 single agent | 85 (70.8%) | 22 (18.3%) | 266.3 | 200.8 | 21,983 |
+| 3.7.1 Swarm | 6 (5%) | 6 (5%) | 154.4 | 197.1 | 23,065.5 |
+| 3.8 Factory, learning off | 102 (85%) | 102 (85%) | 127.2 | 125.7 | 9,167.5 |
+| 3.8 Factory, automatic learning | 93 (77.5%) | 88 (73.3%) | 63.3 | 55.7 | 611.5 |
+
+The two-file rule accounts for 63 single-agent misses, including solutions with a differently named test. Swarm had to plan and implement within eight calls. A run could reach the call limit and still pass if the saved files worked. The time and token medians for exact passes describe different subsets. Tokens include model input and output.
+
+Learning off had the highest correctness. Automatic learning also changes how Factory generates a patch and its test. This comparison measures both changes together. For example, the automatic worker treated a ride count as a list. Its test matched that assumption. The separate fare examples used integers and exposed the mistake. Use an independent acceptance test when input types or boundaries matter.
+
+Of 88 exact automatic passes, 77 saved a check (64.2% of all 120 attempts). With team import, fresh clones caught 77 of 77 restored stubs and flagged zero working versions. Without import, the same clones had no applicable local checks and raised no automatic alerts. Both had the same tests on disk. This measures replay of the original fault. New failure modes need separate evaluation.
+
+[480 attempts](feature-results.jsonl) · [120 transfer records](transfer-results.jsonl) · [Scoring code](score_matrix.py)
+
+## Kaos 3.8 regression run
+
+We ran the same 16 projects again on one Mac with local Qwen3.8 27B. Each version had one attempt per project. We audited the saved implementations against separate examples. For a returning bug to count, the project had to pass both assignments and the saved check had to identify that specific bug after the generated tests were removed.
+
+| Factory | Projects passed | Returning bugs identified | Model calls | Tokens across all attempts | Median elapsed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 3.7.1 | 81.25% | 81.25% | 88 | 124,684 | 124.37 s |
+| 3.8.0 | 93.75% | 93.75% | 41 | 39,932 | 87.06 s |
+
+3.8 passed scheduling and text handling, which failed on 3.7.1. Checks identified 30 of 32 reintroduced faults, with no false alarms on the 15 passing projects. 3.7.1 identified 26, with no false alarms on its 13 passing projects. The model shared the machine with other jobs. These runs measure familiar tasks under different loads. Use the [paired timing test](#kaos-38-proof-timing) for the cost of running proof commands.
+
+Both runs capped the exponent. With attempt 5 and cap 7, the implementation returns 32. Its own tests pass. The requirement caps the delay at 7. A separate acceptance command [rejects this patch](#separate-feature-checks). Replaying a generated test reliably cannot establish that the model chose the right requirement.
+
+[Per-project scores and replay results](v38-results.json) · [Recheck implementations](audit.py) · [Scoring rules](report.py)

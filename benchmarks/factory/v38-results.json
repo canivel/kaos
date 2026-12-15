@@ -1,0 +1,1062 @@
+{
+  "3.7.1": {
+    "metrics": {
+      "correct_functions": 28,
+      "projects": 16,
+      "passed": 13,
+      "proven_checks": 26,
+      "matched_faults": 26,
+      "total_faults": 32,
+      "hits": [
+        "billing/refund",
+        "billing/units",
+        "calendar/leap",
+        "calendar/weekday",
+        "inventory/available",
+        "inventory/packs",
+        "orders/discounted",
+        "orders/subtotal",
+        "pagination/pages",
+        "pagination/windowed",
+        "queue/batch",
+        "queue/dedupe",
+        "reports/middle",
+        "reports/ranking",
+        "routing/headers",
+        "routing/slug",
+        "search/positions",
+        "search/prefixes",
+        "storage/extension",
+        "storage/freebytes",
+        "streams/evict",
+        "streams/moving",
+        "telemetry/changes",
+        "telemetry/runs",
+        "uploads/chunks",
+        "uploads/resume"
+      ],
+      "unattributed": 0,
+      "clean_passes": 13,
+      "median_seconds": 124.37,
+      "seconds": 2436.73,
+      "calls": 88,
+      "input": 112933,
+      "output": 11751,
+      "tokens": 124684
+    },
+    "rows": [
+      {
+        "case": "uploads",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 253.7,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 9,
+        "input": 13962,
+        "output": 1066,
+        "functions": {
+          "chunks": true,
+          "resume": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "chunks": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "resume": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "billing",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 20.56,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 584,
+        "output": 352,
+        "functions": {
+          "units": true,
+          "refund": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "units": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "refund": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "routing",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 21.44,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 587,
+        "output": 392,
+        "functions": {
+          "slug": true,
+          "headers": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "slug": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "headers": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "scheduling",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 22.41,
+        "verified": true,
+        "oracle": false,
+        "checks": 2,
+        "calls": 2,
+        "input": 587,
+        "output": 415,
+        "functions": {
+          "overlap": false,
+          "slot": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "overlap": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "slot": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "queue",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 22.93,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 586,
+        "output": 514,
+        "functions": {
+          "batch": true,
+          "dedupe": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "batch": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "dedupe": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "inventory",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 21.04,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 578,
+        "output": 328,
+        "functions": {
+          "available": true,
+          "packs": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "available": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "packs": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "pagination",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 26.7,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 592,
+        "output": 442,
+        "functions": {
+          "windowed": true,
+          "pages": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "windowed": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "pages": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "search",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 345.85,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 17,
+        "input": 27138,
+        "output": 2041,
+        "functions": {
+          "prefixes": true,
+          "positions": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "prefixes": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "positions": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "orders",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 130.86,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 606,
+        "output": 363,
+        "functions": {
+          "subtotal": true,
+          "discounted": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "subtotal": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "discounted": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "calendar",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 165.93,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 3,
+        "input": 1247,
+        "output": 491,
+        "functions": {
+          "leap": true,
+          "weekday": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "leap": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "weekday": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "telemetry",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 121.15,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 567,
+        "output": 376,
+        "functions": {
+          "runs": true,
+          "changes": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "runs": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "changes": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "backoff",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 258.39,
+        "verified": true,
+        "oracle": false,
+        "checks": 1,
+        "calls": 9,
+        "input": 13925,
+        "output": 1181,
+        "functions": {
+          "delay": false,
+          "retryable": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 1,
+            "outcome": "clear"
+          },
+          "delay": {
+            "checked": 1,
+            "outcome": "clear"
+          },
+          "retryable": {
+            "checked": 1,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "reports",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 127.59,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 588,
+        "output": 428,
+        "functions": {
+          "ranking": true,
+          "middle": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "ranking": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "middle": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "storage",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 422.46,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 18,
+        "input": 33032,
+        "output": 1801,
+        "functions": {
+          "extension": true,
+          "freebytes": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "extension": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "freebytes": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "text",
+        "arm": "factory",
+        "status": "failed",
+        "seconds": 366.89,
+        "verified": false,
+        "oracle": false,
+        "checks": 0,
+        "calls": 12,
+        "input": 17768,
+        "output": 1197,
+        "functions": {
+          "firstline": false,
+          "snippet": false
+        },
+        "replay": {
+          "clean": {
+            "checked": 0,
+            "outcome": "clear"
+          },
+          "firstline": {
+            "checked": 0,
+            "outcome": "clear"
+          },
+          "snippet": {
+            "checked": 0,
+            "outcome": "clear"
+          }
+        }
+      },
+      {
+        "case": "streams",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 108.83,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 586,
+        "output": 364,
+        "functions": {
+          "moving": true,
+          "evict": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "moving": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "evict": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      }
+    ]
+  },
+  "3.8.0": {
+    "metrics": {
+      "correct_functions": 31,
+      "projects": 16,
+      "passed": 15,
+      "proven_checks": 30,
+      "matched_faults": 30,
+      "total_faults": 32,
+      "hits": [
+        "billing/refund",
+        "billing/units",
+        "calendar/leap",
+        "calendar/weekday",
+        "inventory/available",
+        "inventory/packs",
+        "orders/discounted",
+        "orders/subtotal",
+        "pagination/pages",
+        "pagination/windowed",
+        "queue/batch",
+        "queue/dedupe",
+        "reports/middle",
+        "reports/ranking",
+        "routing/headers",
+        "routing/slug",
+        "scheduling/overlap",
+        "scheduling/slot",
+        "search/positions",
+        "search/prefixes",
+        "storage/extension",
+        "storage/freebytes",
+        "streams/evict",
+        "streams/moving",
+        "telemetry/changes",
+        "telemetry/runs",
+        "text/firstline",
+        "text/snippet",
+        "uploads/chunks",
+        "uploads/resume"
+      ],
+      "unattributed": 0,
+      "clean_passes": 15,
+      "median_seconds": 87.06,
+      "seconds": 1549.99,
+      "calls": 41,
+      "input": 31498,
+      "output": 8434,
+      "tokens": 39932
+    },
+    "rows": [
+      {
+        "case": "uploads",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 76.93,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 646,
+        "output": 399,
+        "functions": {
+          "chunks": true,
+          "resume": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "chunks": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "resume": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "billing",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 76.64,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 648,
+        "output": 384,
+        "functions": {
+          "units": true,
+          "refund": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "units": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "refund": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "routing",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 42.47,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 651,
+        "output": 455,
+        "functions": {
+          "slug": true,
+          "headers": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "slug": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "headers": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "scheduling",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 59.13,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 651,
+        "output": 505,
+        "functions": {
+          "overlap": true,
+          "slot": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "overlap": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "slot": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "queue",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 50.9,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 650,
+        "output": 510,
+        "functions": {
+          "batch": true,
+          "dedupe": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "batch": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "dedupe": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "inventory",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 49.53,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 642,
+        "output": 442,
+        "functions": {
+          "available": true,
+          "packs": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "available": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "packs": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "pagination",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 98.29,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 656,
+        "output": 452,
+        "functions": {
+          "windowed": true,
+          "pages": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "windowed": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "pages": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "search",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 98.53,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 657,
+        "output": 490,
+        "functions": {
+          "prefixes": true,
+          "positions": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "prefixes": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "positions": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "orders",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 61.46,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 670,
+        "output": 443,
+        "functions": {
+          "subtotal": true,
+          "discounted": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "subtotal": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "discounted": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "calendar",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 98.3,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 3,
+        "input": 1389,
+        "output": 591,
+        "functions": {
+          "leap": true,
+          "weekday": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "leap": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "weekday": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "telemetry",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 61.32,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 631,
+        "output": 444,
+        "functions": {
+          "runs": true,
+          "changes": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "runs": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "changes": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "backoff",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 108.94,
+        "verified": true,
+        "oracle": false,
+        "checks": 2,
+        "calls": 2,
+        "input": 670,
+        "output": 621,
+        "functions": {
+          "delay": false,
+          "retryable": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "delay": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "retryable": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "reports",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 97.95,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 652,
+        "output": 476,
+        "functions": {
+          "ranking": true,
+          "middle": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "ranking": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "middle": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "storage",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 367.51,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 10,
+        "input": 20979,
+        "output": 1248,
+        "functions": {
+          "extension": true,
+          "freebytes": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "extension": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "freebytes": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "text",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 97.2,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 656,
+        "output": 453,
+        "functions": {
+          "firstline": true,
+          "snippet": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "firstline": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "snippet": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      },
+      {
+        "case": "streams",
+        "arm": "factory",
+        "status": "applied",
+        "seconds": 104.89,
+        "verified": true,
+        "oracle": true,
+        "checks": 2,
+        "calls": 2,
+        "input": 650,
+        "output": 521,
+        "functions": {
+          "moving": true,
+          "evict": true
+        },
+        "replay": {
+          "clean": {
+            "checked": 2,
+            "outcome": "clear"
+          },
+          "moving": {
+            "checked": 2,
+            "outcome": "hit"
+          },
+          "evict": {
+            "checked": 2,
+            "outcome": "hit"
+          }
+        }
+      }
+    ]
+  }
+}

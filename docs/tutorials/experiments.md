@@ -2,9 +2,11 @@
 
 # Compare two recorded experiments
 
+A new setup may appear faster simply because it handled an easier task. Compare recorded runs with matching inputs and an unchanged evaluator.
+
 [![Compare two recorded experiments](../../website/assets/tutorials/experiments.webp)](https://www.kaosharness.com/learn/experiments)
 
-**[Watch the narrated tutorial (0:31)](https://www.kaosharness.com/learn/experiments)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/falsifiable-eval.md)
+**[Watch the narrated tutorial (0:31)](https://youtu.be/2xiTj8Rql1Q?t=133)** · [Read online](https://www.kaosharness.com/guides/experiments) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/falsifiable-eval.md)
 
 ## Before you start
 
@@ -47,3 +49,5 @@ kaos experiment compare 1 2
 ## Check your result
 
 Both entries are visible and neither establishes a performance improvement. Use the probe tutorial for a measured example.
+
+Review failures alongside timing. A run that exits early can appear fast while leaving the task incomplete.

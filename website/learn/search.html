@@ -38,10 +38,13 @@
 <h1>Find files and query agent records</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/search.webp" aria-label="Find files and query agent records" src="../assets/tutorials/search.mp4">
-    <track kind="captions" src="../assets/tutorials/search.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:28 · English captions</span><a href="../assets/tutorials/search.webp">Full-size image ↗</a><a href="../assets/tutorials/search.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="3_MW8PBnXk0" data-start="64" data-end="94">
+    <button type="button" class="video-cover" aria-label="Play Find files and query agent records on YouTube" hidden>
+      <img src="../assets/tutorials/search.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:28</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/3_MW8PBnXk0?t=64">YouTube · English captions ↗</a><a href="../assets/tutorials/search.webp">Full-size image ↗</a><a href="../guides/search.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/schema.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,26 +53,26 @@
   <ol class="instructions">
     <li>
       <h3>1. Search by content</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Search by content">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="66" aria-label="Play step 1, Search by content">▶ 0:00</button>
       <p>Search for ticket across agents. Use the matching path and agent to narrow the investigation.</p>
       <pre><code>kaos search &quot;ticket&quot;</code></pre>
     </li>
     <li>
       <h3>2. Build a file index</h3>
-      <button type="button" class="jump" hidden data-time="7.5" aria-label="Play step 2, Build a file index">▶ 0:07</button>
+      <button type="button" class="jump" hidden data-time="73" aria-label="Play step 2, Build a file index">▶ 0:07</button>
       <p>Use the full agent ID to generate an index. Look for the rule file and its size.</p>
       <pre><code>kaos index AGENT_ID</code></pre>
     </li>
     <li>
       <h3>3. Ask a read-only question</h3>
-      <button type="button" class="jump" hidden data-time="14.2" aria-label="Play step 3, Ask a read-only question">▶ 0:14</button>
+      <button type="button" class="jump" hidden data-time="80" aria-label="Play step 3, Ask a read-only question">▶ 0:14</button>
       <p>Select the names and statuses of agents. Keep the query narrow so it is easy to inspect.</p>
       <p>Use only SELECT queries. Treat the output as private because the database can contain project content.</p>
       <pre><code>kaos query &quot;SELECT name, status FROM agents&quot;</code></pre>
     </li>
     <li>
       <h3>4. Verify the match</h3>
-      <button type="button" class="jump" hidden data-time="21.1" aria-label="Play step 4, Verify the match">▶ 0:21</button>
+      <button type="button" class="jump" hidden data-time="87" aria-label="Play step 4, Verify the match">▶ 0:21</button>
       <p>Read the file again to confirm that the text you found is the rule you meant to use.</p>
       <pre><code>kaos read gate /rule.txt</code></pre>
     </li>

@@ -1,4 +1,4 @@
-"""Local software factory commands. Only run, resume and apply can execute a build."""
+"""Local software factory commands. Execution and publication require explicit approval."""
 
 import asyncio
 import json
@@ -79,6 +79,8 @@ def run(ctx, spec, approve):
             data["verify"],
             mode,
             acceptance=data.get("acceptance", ""),
+            scenario=data.get("scenario"),
+            issue=data.get("issue"),
         )
         await service.wait(record["id"])
         return record
@@ -164,3 +166,121 @@ def apply(obj, run_id, approve):
     """Apply one verified build after review."""
     service, mode = obj
     emit(execute(lambda: asyncio.run(service.apply(run_id, mode))))
+
+
+@factory.command("browser-install")
+@click.option(
+    "--approve",
+    is_flag=True,
+    required=True,
+    help="Install the pinned Playwright Core package using npm.",
+)
+def browser_install(approve):
+    """Set up the optional runner for trusted static projects. Requires Chrome."""
+    from kaos.harness import browser
+
+    emit(execute(browser.install))
+
+
+@factory.command("browser-test")
+@click.argument("scenario", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
+@click.option("--approve", is_flag=True, required=True)
+@click.pass_context
+def browser_test(ctx, scenario, cwd, approve):
+    """Replay an owner-supplied scenario in a fresh Chrome profile."""
+    from kaos.harness import browser
+    from kaos.harness.workspace import Workspace
+
+    with Workspace(cwd) as ws:
+        result = execute(
+            lambda: browser.run(
+                ws, ws.snapshot("browser test"), json.loads(scenario.read_text(encoding="utf-8"))
+            )
+        )
+    emit(result)
+    if not result["passed"]:
+        ctx.exit(1)
+
+
+@factory.command("scenarios")
+@click.option(
+    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
+@click.option("--enable", metavar="RUN_ID")
+@click.option("--retire", metavar="RUN_ID")
+@click.pass_obj
+def scenarios(obj, cwd, enable, retire):
+    """Review, enable or retire a saved scenario."""
+    from kaos.harness import browser
+    from kaos.harness.workspace import scope_key
+
+    if enable and retire:
+        raise click.UsageError("Choose one action.")
+    scope = scope_key(cwd)
+    if enable or retire:
+        execute(
+            lambda: browser.status(
+                obj[0].afs, scope, enable or retire, "active" if enable else "retired"
+            )
+        )
+    emit(browser.library(obj[0].afs, scope, False))
+
+
+@factory.command("issues")
+@click.option(
+    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
+def issues(cwd):
+    """Read open issues from this GitHub checkout. Requires authenticated gh."""
+    from kaos.harness import intake
+
+    emit(execute(lambda: intake.issues(cwd)))
+
+
+@factory.command("draft")
+@click.argument("run_id")
+@click.option(
+    "--approve",
+    is_flag=True,
+    required=True,
+    help="Publish reviewed files to a new GitHub branch and open a draft PR.",
+)
+@click.pass_obj
+def draft(obj, run_id, approve):
+    """Open a draft PR for a verified issue. Does not apply or merge."""
+    from kaos.harness import intake
+
+    emit(execute(lambda: intake.draft(obj[0], run_id)))
+
+
+@factory.command("reuse")
+@click.argument("entry_id")
+@click.option(
+    "--source", required=True, type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
+@click.option(
+    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
+@click.pass_obj
+def reuse(obj, entry_id, source, cwd):
+    """Propose a data-only source check for review in a different project."""
+    from kaos.harness import checks
+    from kaos.harness.workspace import scope_key
+
+    emit(execute(lambda: checks.reuse(obj[0].bank, scope_key(source), scope_key(cwd), entry_id)))
+
+
+@factory.command("evidence")
+@click.option(
+    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
+@click.pass_obj
+def evidence(obj, cwd):
+    """Show check history, conflicts and aggregate team evidence."""
+    from kaos.harness import checks
+    from kaos.harness.workspace import scope_key
+
+    emit(execute(lambda: checks.timeline(obj[0].afs, scope_key(cwd), cwd)))

@@ -2,9 +2,11 @@
 
 # Follow a run in the dashboard
 
+A run can look idle while a worker is waiting for a tool or approval. Follow the agent history to find the last completed action.
+
 [![Follow a run in the dashboard](../../website/assets/tutorials/dashboard.webp)](https://www.kaosharness.com/learn/dashboard)
 
-**[Watch the narrated tutorial (0:34)](https://www.kaosharness.com/learn/dashboard)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/dashboard.md)
+**[Watch the narrated tutorial (0:34)](https://youtu.be/3_MW8PBnXk0?t=194)** · [Read online](https://www.kaosharness.com/guides/dashboard) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/dashboard.md)
 
 ## Before you start
 
@@ -49,3 +51,5 @@ kaos studio
 ## Check your result
 
 The demo timeline contains multiple agents. An empty learning screen means the selected database has no matching conversations.
+
+Match the dashboard to the database used by the run. If the expected agent is missing, check that path first.

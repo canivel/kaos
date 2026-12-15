@@ -162,7 +162,7 @@ select.pill { appearance: auto; min-width: 0; padding-inline: 5px; }
 .simple #side, .simple #bar, .simple #h-mode, .simple #h-sub, .simple #finish,
 .simple #stream > .tool, .simple #stream > .todo, .simple #stream > .note:not(.err,.error,.warn,.ok,.waiting),
 .simple .tabs button[data-tab]:not([data-tab=agents]), .simple #suggs, .simple #home .col > .eyebrow,
-.simple #choose-learning, .simple .plus { display:none; }
+.simple #choose-learning { display:none; }
 .simple #head::before { content:''; width:24px; height:24px; background:url(/static/kaos.svg) center/contain no-repeat; }
 .simple .tabs { padding-inline:18px; }
 .simple .tabs button { font-size:15px; }
@@ -239,3 +239,36 @@ select.pill { appearance: auto; min-width: 0; padding-inline: 5px; }
 .update-badge[hidden],#update-install[hidden],#update-simple,.update-simple-badge { display:none!important; }
 .simple #update-simple,.simple .update-simple-badge:not([hidden]) {display:inline-flex!important;}
 .simple #update-simple {margin-left:8px;}
+
+#stream,#stream .msg,#stream .msg :is(.b,.md,.md *,pre,code),#stream .tool pre,.note {
+  -webkit-user-select:text; user-select:text; cursor:text;
+}
+#stream button,.message-actions,.code-tools { -webkit-user-select:none; user-select:none; cursor:pointer }
+.msg[hidden] { display:none }
+.message-actions,.code-tools,.share-actions,.attachment-tray,.sent-files { display:flex; gap:4px; align-items:center; flex-wrap:wrap }
+.message-actions { margin:8px 0 -5px -6px; line-height:1 }
+.message-actions button,.code-tools button,.chat-draft button { background:none; color:var(--dim); border:0; border-radius:6px; padding:6px; font:500 12px/1.3 var(--sans); }
+:is(.message-actions,.code-tools,.chat-draft) button:is(:hover,:focus-visible) { color:var(--accent); background:#b99afa18 }
+.message-actions button:first-child { color:var(--accent) }
+.code-tools { justify-content:flex-end; margin-bottom:-5px }
+.copy-source { position:fixed; left:-9999px }
+#chat-feedback:not(:empty) { position:fixed; z-index:100; left:50%; bottom:76px; transform:translateX(-50%); color:var(--text); background:#282236; box-shadow:0 8px 36px #0005; border:1px solid #534767; border-radius:10px; padding:10px 16px; font:500 14px var(--sans); pointer-events:none }
+.message-share { width:min(520px,90vw); padding:24px; margin:auto; color:var(--text); background:#17141e; border:1px solid #4a405e; border-radius:16px }
+.message-share::backdrop { background:#020107aa }
+.message-share h2 { font:580 20px var(--sans) }
+.message-share p,.fork-banner,.attachment-note,.attachment-error { color:var(--dim); font:400 13px/1.5 var(--sans); margin:8px 0 }
+.message-share textarea { padding:12px; background:#0f0d14; width:100%; height:200px; min-height:100px; max-height:50vh; overflow:auto; resize:vertical; border:1px solid var(--line); border-radius:10px; font:14px/1.5 var(--sans); color:var(--text) }
+.share-actions { justify-content:flex-end; gap:10px; margin-top:16px }
+.fork-banner,.attachment-chip,.sent-files span { display:flex; gap:8px; align-items:center; background:#211b30; border:1px solid #413659; border-radius:10px }
+.fork-banner { justify-content:space-between; padding:10px 12px }
+.fork-banner b,.fork-banner button { color:var(--accent) }
+.attachment-tray,.sent-files { gap:7px; margin-top:8px }
+.sent-files span { color:#cec1ef; font:12px var(--mono); padding:6px 9px; overflow-wrap:anywhere; max-width:100% }
+.attachment-chip { gap:0; padding:2px; max-width:100% }
+.attachment-chip button:first-child { color:var(--text); white-space:nowrap; max-width:210px; overflow:hidden; text-overflow:ellipsis }
+.attachment-chip img { vertical-align:middle; object-fit:cover; width:38px; height:38px; border-radius:6px; margin-right:8px }
+.attachment-chip button:last-child { font-size:18px }
+.attachment-note { font-size:12px }
+.attachment-error { color:#ffada9 }
+.term .chat-draft:not(:empty) { padding:0 14px }
+.chat-draft { max-height:30vh; overflow:auto }

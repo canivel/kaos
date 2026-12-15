@@ -64,3 +64,32 @@ if (builder) {
   builder.addEventListener('input',updatePlan);
   updatePlan();
 }
+
+const searchBar = document.querySelector('.article-search');
+if (searchBar) {
+  const field = searchBar.querySelector('input');
+  const status = searchBar.querySelector('[role=status]');
+  const subjects = [...document.querySelectorAll('.subjects details')];
+  const previous = new Set();
+  function findArticles() {
+    const words = field.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let total = 0;
+    for (const group of subjects) {
+      if (!status.textContent && words.length && group.open) previous.add(group);
+      let matches = 0;
+      for (const article of group.querySelectorAll('.story')) {
+        const text = (article.textContent + ' ' + article.dataset.terms).toLowerCase();
+        article.hidden = !words.every(word => text.includes(word));
+        if (!article.hidden) matches++;
+      }
+      total += matches;
+      group.hidden = !matches;
+      group.open = words.length ? !!matches : previous.has(group);
+    }
+    if (!words.length) previous.clear();
+    status.textContent = words.length ? (total ? total + (total === 1 ? ' article' : ' articles') : 'No matches') : '';
+  }
+  searchBar.hidden = false;
+  field.addEventListener('input', findArticles);
+  if (field.value) findArticles();
+}

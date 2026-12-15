@@ -38,10 +38,13 @@
 <h1>Compare two checkpoints and restore one</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/checkpoints.webp" aria-label="Compare two checkpoints and restore one" src="../assets/tutorials/checkpoints.mp4">
-    <track kind="captions" src="../assets/tutorials/checkpoints.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:30 · English captions</span><a href="../assets/tutorials/checkpoints.webp">Full-size image ↗</a><a href="../assets/tutorials/checkpoints.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="3_MW8PBnXk0" data-start="94" data-end="126">
+    <button type="button" class="video-cover" aria-label="Play Compare two checkpoints and restore one on YouTube" hidden>
+      <img src="../assets/tutorials/checkpoints.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:30</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/3_MW8PBnXk0?t=94">YouTube · English captions ↗</a><a href="../assets/tutorials/checkpoints.webp">Full-size image ↗</a><a href="../guides/checkpoints.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/checkpoints.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,13 +53,13 @@
   <ol class="instructions">
     <li>
       <h3>1. Record the baseline</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Record the baseline">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="96" aria-label="Play step 1, Record the baseline">▶ 0:00</button>
       <p>Save a checkpoint before changing the rule. Copy the checkpoint identifier and label it as your baseline.</p>
       <pre><code>kaos checkpoint AGENT_ID --label baseline</code></pre>
     </li>
     <li>
       <h3>2. Save a second state</h3>
-      <button type="button" class="jump" hidden data-time="7.8" aria-label="Play step 2, Save a second state">▶ 0:07</button>
+      <button type="button" class="jump" hidden data-time="103" aria-label="Play step 2, Save a second state">▶ 0:07</button>
       <p>Replace the rule with a deliberately wrong version, then take a second checkpoint. List both identifiers.</p>
       <pre><code>kaos write gate /rule.txt &quot;count every scan&quot;
 kaos checkpoint AGENT_ID --label revised
@@ -64,14 +67,14 @@ kaos checkpoints AGENT_ID</code></pre>
     </li>
     <li>
       <h3>3. Compare versions</h3>
-      <button type="button" class="jump" hidden data-time="15.6" aria-label="Play step 3, Compare versions">▶ 0:15</button>
+      <button type="button" class="jump" hidden data-time="111" aria-label="Play step 3, Compare versions">▶ 0:15</button>
       <p>Compare the first checkpoint with the second. The report should identify the rule file as modified.</p>
       <p>Replace FIRST_ID and SECOND_ID with checkpoint IDs. AGENT_ID identifies the agent that owns both.</p>
       <pre><code>kaos diff AGENT_ID --from FIRST_ID --to SECOND_ID</code></pre>
     </li>
     <li>
       <h3>4. Restore and verify</h3>
-      <button type="button" class="jump" hidden data-time="23.0" aria-label="Play step 4, Restore and verify">▶ 0:23</button>
+      <button type="button" class="jump" hidden data-time="119" aria-label="Play step 4, Restore and verify">▶ 0:23</button>
       <p>Restore the first checkpoint, then read the file. It should again say to count each ticket once.</p>
       <pre><code>kaos restore AGENT_ID --checkpoint FIRST_ID
 kaos read gate /rule.txt</code></pre>

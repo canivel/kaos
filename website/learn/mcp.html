@@ -38,10 +38,13 @@
 <h1>Expose Kaos tools to an MCP client</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/mcp.webp" aria-label="Expose Kaos tools to an MCP client" src="../assets/tutorials/mcp.mp4">
-    <track kind="captions" src="../assets/tutorials/mcp.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:35 · English captions</span><a href="../assets/tutorials/mcp.webp">Full-size image ↗</a><a href="../assets/tutorials/mcp.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="bRwTiRc-vfs" data-start="0" data-end="39">
+    <button type="button" class="video-cover" aria-label="Play Expose Kaos tools to an MCP client on YouTube" hidden>
+      <img src="../assets/tutorials/mcp.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:35</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/bRwTiRc-vfs?t=0">YouTube · English captions ↗</a><a href="../assets/tutorials/mcp.webp">Full-size image ↗</a><a href="../guides/mcp.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/mcp-integration.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,28 +53,28 @@
   <ol class="instructions">
     <li>
       <h3>1. Choose one integration</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Choose one integration">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="3" aria-label="Play step 1, Choose one integration">▶ 0:00</button>
       <p>For Claude Code, configure project scope in the intended folder. Inspect the generated files before accepting them.</p>
       <p>For another client, skip this step and configure the server directly. Avoid adding the same server twice.</p>
       <pre><code>kaos connect claude-code --scope project</code></pre>
     </li>
     <li>
       <h3>2. Configure the server</h3>
-      <button type="button" class="jump" hidden data-time="8.7" aria-label="Play step 2, Configure the server">▶ 0:08</button>
+      <button type="button" class="jump" hidden data-time="11" aria-label="Play step 2, Configure the server">▶ 0:08</button>
       <p>Set the command to kaos and the arguments to serve with standard input and output. Let the client launch the process.</p>
       <p>Use an absolute database path if the client starts in another directory. The following JSON is a minimal server entry.</p>
       <pre><code>{&quot;command&quot;:&quot;kaos&quot;,&quot;args&quot;:[&quot;serve&quot;,&quot;--transport&quot;,&quot;stdio&quot;]}</code></pre>
     </li>
     <li>
       <h3>3. Inspect available tools</h3>
-      <button type="button" class="jump" hidden data-time="17.2" aria-label="Play step 3, Inspect available tools">▶ 0:17</button>
+      <button type="button" class="jump" hidden data-time="20" aria-label="Play step 3, Inspect available tools">▶ 0:17</button>
       <p>Reconnect and ask the client to list its tools. Find the tool that creates an empty agent before approving any action.</p>
       <p>Use the client’s tool list. The displayed tools/list operation is part of the protocol. It is not a shell command.</p>
       <pre><code>tools/list</code></pre>
     </li>
     <li>
       <h3>4. Try an empty agent</h3>
-      <button type="button" class="jump" hidden data-time="26.0" aria-label="Play step 4, Try an empty agent">▶ 0:26</button>
+      <button type="button" class="jump" hidden data-time="29" aria-label="Play step 4, Try an empty agent">▶ 0:26</button>
       <p>Call the empty agent tool with the name gate. Copy its identifier and request agent status to confirm the connection.</p>
       <p>Give agent_status the returned agent_id. Use a disposable database when exploring write tools.</p>
       <pre><code>agent_spawn_only {&quot;name&quot;: &quot;gate&quot;}</code></pre>

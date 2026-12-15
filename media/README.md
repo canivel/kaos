@@ -1,0 +1,13 @@
+# Kaos recordings
+
+This folder is outside the Vercel project. The source cuts and alternate sizes stay here for editing. All playback uses YouTube. See the [website guide](../website/README.md#tutorials) for updating timestamps, images and captions.
+
+| Topic | YouTube | Cover |
+| --- | --- | --- |
+| Desktop | [11 chapters](https://youtu.be/PYU2wTi6sEw) | [JPG](covers/desktop-cover.jpg) |
+| Software factory | [9 chapters](https://youtu.be/MHv93mlw5cQ) | [JPG](covers/factory-cover.jpg) |
+| Deterministic learning | [10 chapters](https://youtu.be/AMWPqHhV3Hw) | [JPG](covers/learning-cover.jpg) |
+| Agent runtime | [10 chapters](https://youtu.be/3_MW8PBnXk0) | [JPG](covers/runtime-cover.jpg) |
+| Memory and evaluation | [8 chapters](https://youtu.be/2xiTj8Rql1Q) | [JPG](covers/memory-cover.jpg) |
+| Integrations | [4 chapters](https://youtu.be/bRwTiRc-vfs) | [JPG](covers/integrations-cover.jpg) |
+| Festival demo | [5 chapters](https://youtu.be/0xy1PuGa4o8) | [JPG](covers/festival-cover.jpg) |

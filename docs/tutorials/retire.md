@@ -2,9 +2,11 @@
 
 # Evaluate, retire and restore checks
 
+A rule that helped earlier can start causing failed repairs as your project changes. Use the independent test results to decide whether to keep it.
+
 [![Evaluate, retire and restore checks](../../website/assets/tutorials/retire.webp)](https://www.kaosharness.com/learn/retire)
 
-**[Watch the narrated tutorial (0:37)](https://www.kaosharness.com/learn/retire)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md)
+**[Watch the narrated tutorial (0:37)](https://youtu.be/AMWPqHhV3Hw?t=148)** · [Read online](https://www.kaosharness.com/guides/retire) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/project-checks.md)
 
 ## Before you start
 
@@ -40,3 +42,5 @@ kaos lessons show CHECK_ID
 ## Check your result
 
 The local status matches your decision. Retirement on your machine leaves each teammate’s decision unchanged.
+
+A check with no recent hits may simply be preventing a rare failure. Review actual reversals before retiring it.

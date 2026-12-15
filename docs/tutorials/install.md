@@ -2,9 +2,11 @@
 
 # Set up your first project
 
+Start with a project you can change safely. A small request in a disposable folder lets you check the model, permissions and test runner before you open a working repository.
+
 [![Set up your first project](../../website/assets/tutorials/install.webp)](https://www.kaosharness.com/learn/install)
 
-**[Watch the narrated tutorial (0:33)](https://www.kaosharness.com/learn/install)** · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival) · [Download Kaos](https://www.kaosharness.com/download)
+**[Watch the narrated tutorial (0:33)](https://youtu.be/PYU2wTi6sEw?t=0)** · [Read online](https://www.kaosharness.com/guides/install) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/app.md) · [Example files](https://github.com/canivel/kaos/tree/main/examples/festival) · [Download Kaos](https://www.kaosharness.com/download)
 
 ## Before you start
 
@@ -37,3 +39,5 @@ Try “Which tests exercise admissions.py? Explain missing cases without editing
 ## Check your result
 
 You can select an available model and ask about the selected project. If setup lists a missing agent, complete its sign-in and reopen Kaos.
+
+If the agent can answer a question but cannot make a change, check the selected permission mode and project path separately.

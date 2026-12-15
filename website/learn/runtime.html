@@ -38,10 +38,13 @@
 <h1>Create a local agent without a model</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/runtime.webp" aria-label="Create a local agent without a model" src="../assets/tutorials/runtime.mp4">
-    <track kind="captions" src="../assets/tutorials/runtime.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:33 · English captions</span><a href="../assets/tutorials/runtime.webp">Full-size image ↗</a><a href="../assets/tutorials/runtime.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="3_MW8PBnXk0" data-start="0" data-end="36">
+    <button type="button" class="video-cover" aria-label="Play Create a local agent without a model on YouTube" hidden>
+      <img src="../assets/tutorials/runtime.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:33</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/3_MW8PBnXk0?t=0">YouTube · English captions ↗</a><a href="../assets/tutorials/runtime.webp">Full-size image ↗</a><a href="../guides/runtime.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/runtime.md">Reference guide ↗</a></div>
 </div>
 <article>
@@ -50,25 +53,25 @@
   <ol class="instructions">
     <li>
       <h3>1. Initialize a database</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Initialize a database">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="3" aria-label="Play step 1, Initialize a database">▶ 0:00</button>
       <p>Create the local database in this folder. Keep the database separate from project files you intend to publish.</p>
       <pre><code>kaos init</code></pre>
     </li>
     <li>
       <h3>2. Name the agent</h3>
-      <button type="button" class="jump" hidden data-time="8.0" aria-label="Play step 2, Name the agent">▶ 0:08</button>
+      <button type="button" class="jump" hidden data-time="11" aria-label="Play step 2, Name the agent">▶ 0:08</button>
       <p>Create an empty agent named gate. Copy the full agent identifier from the response. This step makes no model calls.</p>
       <pre><code>kaos spawn gate</code></pre>
     </li>
     <li>
       <h3>3. Find it again</h3>
-      <button type="button" class="jump" hidden data-time="17.2" aria-label="Play step 3, Find it again">▶ 0:17</button>
+      <button type="button" class="jump" hidden data-time="20" aria-label="Play step 3, Find it again">▶ 0:17</button>
       <p>List agents in this folder. Locate the gate row and check its status before doing any work.</p>
       <pre><code>kaos ls</code></pre>
     </li>
     <li>
       <h3>4. Inspect one record</h3>
-      <button type="button" class="jump" hidden data-time="24.0" aria-label="Play step 4, Inspect one record">▶ 0:24</button>
+      <button type="button" class="jump" hidden data-time="27" aria-label="Play step 4, Inspect one record">▶ 0:24</button>
       <p>Pass the identifier to status. Check the name and creation time. An empty agent starts with no model usage.</p>
       <p>Replace AGENT_ID with your own full identifier in every lesson. If the list is empty, check the directory and database.</p>
       <pre><code>kaos status AGENT_ID</code></pre>

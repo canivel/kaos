@@ -11,6 +11,9 @@ test('each guide has written steps, a result, a poster and a captioned recording
   const sitemap = read('website/sitemap.xml');
   const docs = read('docs/tutorials/README.md');
   const ids = new Set();
+  const clips = JSON.parse(read("docs/tutorials/videos.json"));
+  assert.equal(new Set(Object.values(clips).map(c=>c.youtube)).size,6);
+  const ends = new Map();
   for (const {id, title, steps, check, duration, ref} of lessons) {
     assert.match(id,/^[a-z-]+$/);
     assert(!ids.has(id));
@@ -22,12 +25,23 @@ test('each guide has written steps, a result, a poster and a captioned recording
     assert(sitemap.includes('/learn/'+id+'</loc>'));
     assert(docs.includes(']('+id+'.md)'));
     assert(guide.includes(title) && guide.includes(check));
-    assert(page.includes('<video controls playsinline preload="none"'));
-    assert(page.includes('<track kind="captions"'));
+    const article = read('website/guides/'+id+'.html');
+    const {youtube,start,video,end} = clips[id];
+    assert.match(youtube,/^[A-Za-z0-9_-]{11}$/);
+    assert.equal(start,ends.get(youtube)||0);
+    assert(start<video && video<end && end-video>=duration-0.1);
+    ends.set(youtube,end);
+    assert(read('website/docs.html').includes('href="guides/'+id+'.html"'));
+    assert(sitemap.includes('/guides/'+id+'</loc>'));
+    assert(page.includes('data-youtube="'+youtube+'" data-start="'+start+'" data-end="'+end+'"'));
+    for (const text of [guide,article,page]) assert(text.includes('https://youtu.be/'+youtube+'?t='+start));
+    for (const text of [article,page]) {
+      assert.doesNotMatch(text,/<video|<iframe|\.mp4/);
+      assert(text.includes('assets/tutorials/'+id+'.webp'));
+    }
     const base = 'website/assets/tutorials/'+id;
-    for (const ext of ['.webp','.mp4','.vtt']) {
-      assert(page.includes('assets/tutorials/'+id+ext));
-      assert(fs.statSync(path.join(root,base+ext)).size > 100);
+    for (const name of [base+'.webp',base+'.vtt','media/tutorials/'+id+'.mp4']) {
+      assert(fs.statSync(path.join(root,name)).size > 100);
     }
     const cues = read(base+'.vtt').trim().split(/\n\n/);
     assert.equal(cues.shift(),'WEBVTT');
@@ -36,6 +50,8 @@ test('each guide has written steps, a result, a poster and a captioned recording
     for (const [i, step] of steps.entries()) {
       assert(cues[i].endsWith('\n'+step.text));
       assert(guide.includes(step.text));
+      assert(article.includes('id="step-'+(i+1)+'"'));
+      assert(page.includes('data-time="'+(video+Math.floor(step.time))+'"'));
       assert(step.time >= 0 && step.time < duration && (!i || step.time > steps[i-1].time));
     }
   }
@@ -43,7 +59,7 @@ test('each guide has written steps, a result, a poster and a captioned recording
 });
 
 test('tutorial links resolve locally and every recording is used', () => {
-  const pages = ['tutorials',...lessons.map(l=>'learn/'+l.id)];
+  const pages = ['tutorials',...lessons.flatMap(l=>['learn/'+l.id,'guides/'+l.id])];
   for (const p of pages) {
     const name = 'website/'+p+'.html';
     for (const [,link] of read(name).matchAll(/(?:href|src|poster)="([^"]+)"/g)) {
@@ -51,5 +67,5 @@ test('tutorial links resolve locally and every recording is used', () => {
       assert(fs.existsSync(path.resolve(root,path.dirname(name),link.split('#')[0])), name+' '+link);
     }
   }
-  assert.equal(fs.readdirSync(path.join(root,'website/assets/tutorials')).filter(n=>n.endsWith('.mp4')).length,lessons.length);
+  assert.equal(fs.readdirSync(path.join(root,'media/tutorials')).filter(n=>n.endsWith('.mp4')).length,lessons.length);
 });

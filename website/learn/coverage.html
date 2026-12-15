@@ -38,10 +38,13 @@
 <h1>Grow a regression suite over three changes</h1>
 <div class="lesson-layout">
 <div class="viewer">
-  <video controls playsinline preload="none" width="1600" height="960" poster="../assets/tutorials/coverage.webp" aria-label="Grow a regression suite over three changes" src="../assets/tutorials/coverage.mp4">
-    <track kind="captions" src="../assets/tutorials/coverage.vtt" srclang="en" label="English">
-  </video>
-  <div class="media-links"><span>0:35 · English captions</span><a href="../assets/tutorials/coverage.webp">Full-size image ↗</a><a href="../assets/tutorials/coverage.mp4" download>Download video ↓</a></div>
+  <div class="screen" data-youtube="AMWPqHhV3Hw" data-start="298" data-end="336">
+    <button type="button" class="video-cover" aria-label="Play Grow a regression suite over three changes on YouTube" hidden>
+      <img src="../assets/tutorials/coverage.webp" width="1600" height="960" alt="">
+      <span class="watch-badge">▶ &nbsp; Play lesson · 0:35</span>
+    </button>
+  </div>
+  <div class="media-links"><a href="https://youtu.be/AMWPqHhV3Hw?t=298">YouTube · English captions ↗</a><a href="../assets/tutorials/coverage.webp">Full-size image ↗</a><a href="../guides/coverage.html">Read the article →</a></div>
   <div class="support-links"><a href="https://github.com/canivel/kaos/blob/main/docs/project-checks.md">Reference guide ↗</a><a href="https://github.com/canivel/kaos/tree/main/examples/changelog">Example files ↗</a></div>
 </div>
 <article>
@@ -50,28 +53,28 @@
   <ol class="instructions">
     <li>
       <h3>1. Protect the customer preview</h3>
-      <button type="button" class="jump" hidden data-time="0.0" aria-label="Play step 1, Protect the customer preview">▶ 0:00</button>
+      <button type="button" class="jump" hidden data-time="300" aria-label="Play step 1, Protect the customer preview">▶ 0:00</button>
       <p>Ask the agent to exclude draft items. Review the test against a fixture containing a draft and a published item.</p>
     </li>
     <li>
       <h3>2. Add a second decision</h3>
-      <button type="button" class="jump" hidden data-time="8.5" aria-label="Play step 2, Add a second decision">▶ 0:08</button>
+      <button type="button" class="jump" hidden data-time="308" aria-label="Play step 2, Add a second decision">▶ 0:08</button>
       <p>Include an internal dashboard in the input. Require that only public changes appear, and keep the original draft check active.</p>
     </li>
     <li>
       <h3>3. Try an old template</h3>
-      <button type="button" class="jump" hidden data-time="17.6" aria-label="Play step 3, Try an old template">▶ 0:17</button>
+      <button type="button" class="jump" hidden data-time="317" aria-label="Play step 3, Try an old template">▶ 0:17</button>
       <p>Restore the earlier template in a scratch copy. Inspect both failures and verify that the repair passes both tests.</p>
     </li>
     <li>
       <h3>4. Add a duplicate title</h3>
-      <button type="button" class="jump" hidden data-time="26.3" aria-label="Play step 4, Add a duplicate title">▶ 0:26</button>
+      <button type="button" class="jump" hidden data-time="326" aria-label="Play step 4, Add a duplicate title">▶ 0:26</button>
       <p>Ask for only the first copy of each title. Replay the three cases together to confirm that the earlier checks still hold.</p>
       <pre><code>node examples/changelog/replay.js</code></pre>
     </li>
   </ol>
   <div class="result-note"><h2>Check your result</h2><p>All three tests pass on the corrected implementation. The customer sees Offline maps and Faster search once each.</p></div>
-  <a class="advance" href="behavior.html">Next · Turn a bug into a regression test →</a>
+  <a class="advance" href="rule-review.html">Next · Resolve conflicting project checks →</a>
   <a href="../tutorials.html">Browse all tutorials</a>
 </article>
 </div>

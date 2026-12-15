@@ -6,7 +6,7 @@ static site with no build, tracking, third-party scripts or remote fonts.
 
 Run locally from the repository root with
 `npx serve website -l 4173`. Open
-[localhost:4173](http://localhost:4173). Use a server that supports HTTP byte ranges to test chapter seeking.
+[localhost:4173](http://localhost:4173). Use an HTTP origin when testing YouTube embeds.
 Vercel serves the same pages with clean URLs and handles the short links
 `/docs`, `/github` and `/releases`.
 
@@ -36,13 +36,13 @@ From the linked `website/` folder, use `npx vercel` for a preview or
 
 The [Arena recording](../examples/arena/README.md) follows two corrections with GPT and a fresh conversation with local Qwen. The landscape and portrait cuts run for 2 minutes 35 seconds. Keep the posters, MP4s, English captions, chapter times and recording notes aligned. The gateway replay reads mock provider call counts from `assets/gateway.json`. Regenerate them with `node examples/gateway/replay.js > website/assets/gateway.json`. The scoreboard replay reads the recorded test results. Regenerate them from the repository root with `node examples/arena/replay.js > website/assets/arena.json`. The [previous two-app example](../examples/two-apps/README.md) remains available.
 
-The [team recording](../examples/team-board/README.md) runs for 2 minutes 36 seconds. It uses two checkouts and a committed test. Keep both cuts, posters, team.vtt and chapter times aligned. Each player has independent controls. Starting one pauses the other.
+The [team recording](../examples/team-board/README.md) runs for 2 minutes 36 seconds. It uses two checkouts and a committed test. Keep both cuts, posters, team.vtt and chapter times aligned. Each player has independent controls. Starting one closes the other.
 
-[Parallel agents](https://youtu.be/jOm61-NxBro) uses one 107-second landscape recording at all breakpoints. The player loads YouTube on demand and includes a local MP4, captions, speed and chapter controls. Run `node --test website/tests/player.test.cjs` from the project root. When updating the retention experiment, copy the fixtures and results from `benchmarks/branch_retention/` to `website/assets/retention-{fixtures,results,fresh,followup,gpt,extended}.json`. The tests compare the copies to their source.
+[Parallel agents](https://youtu.be/jOm61-NxBro) uses one 107-second landscape recording at all breakpoints. The player loads YouTube only after a click. Captions and speed controls are in the YouTube player. Run `node --test website/tests/player.test.cjs` from the project root. When updating the retention experiment, copy the fixtures and results from `benchmarks/branch_retention/` to `website/assets/retention-{fixtures,results,fresh,followup,gpt,extended}.json`. The tests compare the copies to their source.
 
 ## Software factory
 
-The hero opens `#factory`. The 98.5-second local recording has a fast-start MP4, captions, a poster and five chapters. Keep `preload="none"` and verify that loading the page requests no MP4. The walkthrough uses scripted worker edits with real test execution. [Run the example](../examples/festival/README.md) with your own model.
+The hero opens `#factory`. The Festival demo has English captions, a local poster and five chapters. Verify that the initial page load makes no request to YouTube. The walkthrough uses scripted worker edits with real test execution. [Run the example](../examples/festival/README.md) with your own model.
 
 Run `node --test website/tests/player.test.cjs` from the repository root. Test the chapter at 01:18 with captions, playback speed and a narrow viewport.
 
@@ -60,7 +60,9 @@ When hints are missing, JavaScript is off, or the visitor is using an iPad or an
 
 ## Tutorials
 
-The written source and playback timestamps are in `docs/tutorials/library.json`. Each lesson has a matching MP4, WebP screenshot and WebVTT captions in `website/assets/tutorials/`. Use the same narration text in the steps and caption track. Update all three assets when the recording changes. The gallery loads only images, and lesson videos wait for playback.
+The written source and playback timestamps are in `docs/tutorials/library.json`. Each lesson has a source MP4 in `media/tutorials/` and a WebP screenshot and WebVTT captions in `website/assets/tutorials/`. Use the same narration text in the steps and caption track. Update all three assets when the recording changes. The gallery loads only images, and lesson videos wait for playback.
+
+Articles on /docs use the introductions and practical advice in docs/tutorials/articles.json. The six YouTube uploads map to lessons through docs/tutorials/videos.json. Times are absolute seconds from the start of the upload. The start field includes the chapter card, video marks the start of narration and end is the next chapter boundary. Change the map if a cut or upload changes. Keep every video file outside website/. The Vercel project should only serve posters, text and code.
 
 From the repository root, regenerate the static pages and check the guide links.
 
