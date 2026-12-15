@@ -15,6 +15,7 @@ These are the release targets and the evidence required for each. Kaos 3.9 cover
 
 ## Scope of the current evidence
 
+- [Remote review preview](../factory-remote-review.md) covers local pairing, device confirmation, role-specific evidence, discussion, handoff and revocation. Physical-device trials and replay after disconnection remain open.
 - [Fresh paired evaluation](../../benchmarks/factory/december-results.md) · Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures. Team replay coverage was 79.2% across all attempts.
 - The [scheduler cancellation test](../../tests/test_factory39.py) interrupts an active build. It checks that the worker exits before the queue releases the job, the original files stay intact and the incomplete patch cannot be applied.
 - The [Devin review](../devin-comparison.md) compares documentation. It contains no paid sessions, performance ranking or estimates of Devin quality.

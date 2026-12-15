@@ -12,6 +12,12 @@ This folder is outside the Vercel project. The source cuts and alternate sizes s
 | Integrations | [4 chapters](https://youtu.be/bRwTiRc-vfs) | [JPG](covers/integrations-cover.jpg) |
 | Festival demo | [5 chapters](https://youtu.be/0xy1PuGa4o8) | [JPG](covers/festival-cover.jpg) |
 
+## Factory review preview
+
+[Local video](remote-review.mp4) · [Captions](remote-review.vtt) · [Cover](covers/remote-review-cover.jpg) · [Written guide](../docs/factory-remote-review.md)
+
+A scripted worker fixes a duplicate acknowledgement. The video uses screenshots of a real host and viewer on one computer, with synthetic narration. Cross-device validation and YouTube publication are pending.
+
 ## Kaos 3.10
 
 [Two verified fixes](https://youtu.be/mgcuNJKuRrk?t=0) · [Check an assignment](https://youtu.be/mgcuNJKuRrk?t=50) · [Captions](factory310.vtt) · [Thumbnail](covers/factory310-cover.jpg)

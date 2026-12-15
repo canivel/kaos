@@ -42,6 +42,10 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 [Compare each task and recompute the scores](benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](docs/project-checks.md#small-bug-fixes)
 
+## Review one Factory build in the 3.11 development preview
+
+[Pair a reviewer](docs/factory-remote-review.md) to inspect a verified diff, discuss the change and revoke access. The [narrated walkthrough](media/remote-review.mp4) uses two windows on one computer. Testing across physical devices is pending.
+
 ## What Kaos 3.10 learns from two fixes
 
 A phone retries an upload. Two importers save duplicate photos. After you verify and apply the same API change in both files, Kaos suggests a check. Review both builds before enabling it. When another agent adds a third importer, Kaos checks the edit locally and reports a violation with the file and line.

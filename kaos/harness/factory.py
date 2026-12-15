@@ -907,6 +907,12 @@ class Factory:
         try:
             while True:
                 await asyncio.wait([job], timeout=0.45)
+                if self._stop_requested(run):
+                    self.stopping = True
+                    if not job.done():
+                        session.workspace.interrupt()
+                        await session.cancel()
+                    raise InterruptedError("Stopped by the paired controller.")
                 action = self.afs.get_state_or(run["id"], ticket)
                 if action:
                     receipt["intervention"] = action
@@ -929,7 +935,15 @@ class Factory:
                 job.cancel()
             await asyncio.gather(job, return_exceptions=True)
 
+    def _stop_requested(self, run):
+        return bool(
+            run and run.get("generation")
+            and self.afs.get_state_or(run["id"], "factory.stop.v1") == run["generation"]
+        )
+
     def _checkpoint(self):
+        if self._stop_requested(self.current):
+            self.stopping = True
         if self.stopping:
             raise InterruptedError("Stopped by user.")
 

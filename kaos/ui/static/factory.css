@@ -201,3 +201,11 @@
 #factory .fx-preflight strong {overflow-wrap:anywhere}
 #factory .fx-preflight .btn {margin-top:10px}
 #factory .fx-preflight .fx-outcome + .fx-outcome {margin-top:8px}
+.fx-review { margin:auto; width:min(530px,92vw); max-height:90vh; color:var(--text); background:var(--panel); border:1px solid var(--line2); border-radius:18px; padding:24px; overflow:auto; overflow-wrap:anywhere; }
+.fx-review[open] { display:flex; flex-direction:column; gap:12px; }
+.fx-review::backdrop { background:#070610b8; }
+.fx-review .fx-line { justify-content:space-between; }
+.fx-review input { min-width:0; width:100%; }
+.fx-review [hidden] { display:none !important; }
+.fx-review code, .fx-review input[readonly] { font:13px var(--mono); color:var(--accent); user-select:text; }
+.fx-review [role=alert] { color:#ff9999; }

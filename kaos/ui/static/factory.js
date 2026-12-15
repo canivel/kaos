@@ -567,6 +567,103 @@
       button('Inspect staging',()=>update()));
     return box;
   }
+  // Leave a way to revoke even after the host closes the pairing panel.
+  const remoteBadge = button('Manage review',()=>remoteReview(shared));
+  remoteBadge.hidden=true;
+  $('fx-new').before(remoteBadge);
+  let shared, remoteTimer;
+  function reflectSharing(r, data){
+    clearTimeout(remoteTimer);
+    if(data?.port){
+      shared=r;
+      const n=data.devices.filter(d=>d.confirmed).length;
+      remoteBadge.textContent=data.devices.some(d=>!d.confirmed)?'Pairing request':'Review · '+n+' connected';
+      remoteBadge.hidden=false;
+    }else if(!data?.other){
+      shared=null;remoteBadge.hidden=true;
+    }
+    if(shared)remoteTimer=setTimeout(async()=>{
+      const owner=shared;
+      if(!owner)return;
+      try{
+        const status=await request('remote_review',{id:owner.id});
+        if(shared===owner)reflectSharing(owner,status);
+      }catch{
+        if(shared===owner)remoteBadge.textContent='Check review';
+      }
+    },4000);
+  }
+
+  function remoteReview(r) {
+    const dialog = el('dialog',{class:'fx-review', 'aria-label':'Pair a device'});
+    const role = el('select',{'aria-label':'Device access'},
+      ...Object.entries({observe:'Observe · progress and test results', review:'Review · add verified diff and discussion',
+        evidence:'Evidence · add browser screenshots',control:'Control · progress, discussion and optional handoff'})
+        .map(([value,text])=>el('option',{value,text})));
+    const info = node('stack'), peers = node('stack'), notes = node('stack');
+    const note = el('input', {placeholder:'Send a note to reviewers and controllers',maxlength:480});
+    const alerts = el('p',{role:'alert'});
+    const invite = button('Create invitation',()=>send('invite',{role:role.value}),'primary');
+    const stop = button('End review',()=>send('disconnect'));
+    const post = button('Send',()=>send('note',{text:note.value}));
+    const discussion = node('stack',notes,line(note,post));
+    let timer, previous='', queue=Promise.resolve(), invitation='', deadline=0;
+    function send(change='status',args={}) {
+      clearTimeout(timer);
+      queue=queue.then(()=>update(change,args));
+    }
+    async function update(change,args){
+      if(!dialog.open && change==='status')return;
+      clearTimeout(timer);
+      try {
+        const data=await request('remote_review',{id:r.id,change,approved:change!=='status',...args});
+        reflectSharing(r,data);
+        if(!dialog.open)return;
+        alerts.textContent='';
+        if(change==='disconnect'){dialog.close();return;}
+        if(change==='note')note.value='';
+        if(data.invite){invitation=data.invite;deadline=Date.now()+120000;}
+        if(!data.inviting || Date.now()>=deadline)invitation='';
+        stop.hidden=!data.port;
+        invite.disabled=!!data.other;
+        const snapshot=JSON.stringify([data.port,data.other,data.devices,data.notes,invitation]);
+        if(snapshot===previous)return;
+        previous=snapshot;
+        info.replaceChildren();peers.replaceChildren();notes.replaceChildren();
+        discussion.hidden=!data.devices?.some(d=>d.confirmed&&d.role!=='observe');
+        if(data.other){
+          info.append(small('Another build has an active review.'),button('Manage that review',()=>{
+            dialog.close();openRun(data.other);
+          }));
+        }
+        if(!data.port)return;
+        info.append(small('On the second computer, replace user@host with your trusted SSH login.'),
+          el('code',{text:'kaos factory connect user@host --port '+data.port}),
+          small('Then open http://127.0.0.1:48731/ in a private window. On this computer, use http://127.0.0.1:'+data.port+'/ directly.'),
+          small('Review ends at '+new Date(data.expires*1000).toLocaleTimeString()+'. Closing this panel keeps it active.'));
+        if(invitation)info.append(field('One-time code · expires in 2 minutes',el('input',{readonly:true,value:invitation,onclick:e=>e.target.select()})));
+        for(const d of data.devices){
+          const ask=(change,label,question)=>button(label,()=>{
+            if(confirm(question+'\n'+d.name+' · '+d.role+' · '+d.device))send(change,{device:d.device});
+          });
+          peers.append(node('box',line(title(d.name),node('tag',d.controller?'Controller':d.role)),
+            el('code',{text:d.device}),line(
+              !d.confirmed&&ask('confirm','Confirm ID','Does the full ID match the intended device? Confirm the access shown below.'),
+              d.confirmed&&d.role==='control'&&!d.controller&&ask('handoff','Give control','Allow this device to pause or cancel this build and replace any other controller?'),
+              button(d.confirmed?'Revoke':'Reject',()=>send('revoke',{device:d.device})))));
+        }
+        for(const n of data.notes)notes.append(small(n.author+' · '+n.text));
+      }catch(e){alerts.textContent=e.message;}
+      finally{if(dialog.open)timer=setTimeout(()=>send(),1500);}
+    }
+    dialog.append(line(title('Pair a device'),button('Close',()=>dialog.close())),
+      small('Only this build · '+r.id),el('strong',{text:r.goal}),
+      small('Only invite a trusted person. Diffs, images and discussion may contain sensitive information. A new code replaces the previous one.'),
+      role,line(invite,stop),info,peers,discussion,alerts);
+    dialog.onclose=()=>{clearTimeout(timer);dialog.remove();};
+    modal.append(dialog);dialog.showModal();send();
+  }
+
   function view(r) {
     steps(r);
     const w = r.workers, count = r.files.length;
@@ -682,7 +779,7 @@
     });
     body.replaceChildren(node('intro', line(chip(r.state),small(r.cwd),pause,again,primary),r.reconciled&&small('Independent edits to the same file were combined. Review the merged diff.'),r.recheck_of&&small('Rechecked from '+r.recheck_of),el('h2',{text:r.goal}),
       line(small(elapsed((r.finished || Date.now()/1000) - r.started)), small(plural(r.usage.calls,'model call')),
-        small(total(r.usage)), r.usage.usd != null && small('$' + r.usage.usd.toFixed(4)))),
+        button('Pair a device',()=>remoteReview(r)), small(total(r.usage)), r.usage.usd != null && small('$' + r.usage.usd.toFixed(4)))),
       flow, ...(resumable ? [node('route',title('Resume from saved work'),
         small(w.filter(x=>x.checkpoint).length + ' of ' + w.length + ' patches saved. Resume approves running unfinished work and tests with the same models and commands.'),
         el('code',{text:[r.verify,r.acceptance,...w.map(x=>x.acceptance)].filter(Boolean).join(' · ')}))] : []),

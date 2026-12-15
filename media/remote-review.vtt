@@ -1,0 +1,80 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.189
+In this local preview of Kaos, a Factory
+build fixes duplicate acknowledgements.
+
+00:00:05.189 --> 00:00:06.342
+Its tests passed.
+
+00:00:06.342 --> 00:00:10.250
+Before applying the patch, I want someone
+else to review it.
+
+00:00:10.833 --> 00:00:12.405
+I choose Pair a device.
+
+00:00:12.405 --> 00:00:15.287
+An observer sees progress and test
+results.
+
+00:00:15.287 --> 00:00:20.133
+I choose Review so the reviewer can see
+the verified diff and discuss it.
+
+00:00:20.750 --> 00:00:24.185
+I open a separate browser window on this
+computer.
+
+00:00:24.185 --> 00:00:26.004
+I enter the one-time code.
+
+00:00:26.004 --> 00:00:28.025
+It expires after two minutes.
+
+00:00:28.625 --> 00:00:30.686
+The reviewer sees a device ID.
+
+00:00:30.686 --> 00:00:34.275
+The patch stays private while the request
+is pending.
+
+00:00:34.875 --> 00:00:40.400
+Back in Kaos, I compare the entire ID and
+confirm access to this build.
+
+00:00:41.000 --> 00:00:42.654
+Here is the actual patch.
+
+00:00:42.654 --> 00:00:45.008
+The old code added the two counters.
+
+00:00:45.008 --> 00:00:47.044
+Now it keeps the highest value.
+
+00:00:47.044 --> 00:00:51.625
+The new test checks that acknowledging
+three twice still returns three.
+
+00:00:52.208 --> 00:00:54.724
+The reviewer asks about reconnecting.
+
+00:00:54.724 --> 00:00:56.974
+I can see their note on the host.
+
+00:00:56.974 --> 00:00:59.158
+Only the host can apply changes.
+
+00:00:59.750 --> 00:01:00.896
+I revoke access.
+
+00:01:00.896 --> 00:01:03.188
+The reviewer loses the live view.
+
+00:01:03.188 --> 00:01:06.154
+This test used two windows on one
+computer.
+
+00:01:06.154 --> 00:01:09.525
+Testing across separate devices is still
+pending.
