@@ -61,12 +61,19 @@ def fallback(workspace, snapshot, paths, final, stop, checked):
     # A terse acknowledgement can follow a long progress message. Do not
     # use a word count alone, as some languages do not use spaces.
     if not stopped and (len(final) > 32 or len(final.split()) >= 5):
-        if not re.fullmatch(
+        active = re.fullmatch(
             r"(?:i(?:'ve| have) )?(?:completed|finished|implemented|made) (?:all )?"
             r"(?:the )?(?:requested )?(?:work|task|changes)[.!]?",
             final,
             re.I,
-        ):
+        )
+        passive = re.fullmatch(
+            r"(?:all|the) (?:requested )?changes "
+            r"have been (?:completed|made|implemented)[.!]?",
+            final,
+            re.I,
+        )
+        if not active and not passive:
             return ""
     summary, remaining = _changes(workspace, snapshot, paths)
     lines = [summary]
