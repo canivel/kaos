@@ -86,6 +86,12 @@ For JavaScript, TypeScript, Kotlin, Java, Swift, Go, Ruby, Rust, C#, Dart and C+
 
 [Compare the two matchers on short code examples](../benchmarks/factory/preview.md#call-matching).
 
+## Review a passing patch that ignores an argument
+
+A generated test can agree with a mistaken implementation. For example, a worker might add points from this month’s purchases and forget the customer’s starting balance. In the worker notes, look for a message that the proposed function does not read a required input. Try the same purchases with different starting balances in a separate acceptance test. For a balance of 7 and no purchases, the result should still be 7.
+
+The warning covers small Python stubs with a named function. It does not block intentional omissions or spend another model call. Reading an argument does not prove the calculation is correct.
+
 ## Report an incorrect check
 
 A rule that worked in two files can still be wrong elsewhere. Open **Learning**, inspect the recurrence, then choose **Flag false alarm**. The check moves to pending review. A flag records your decision separately from the results of independent tests. The CLI shows the entry and event IDs in `kaos factory evidence`. Use `kaos factory false-alarm ENTRY_ID EVENT_ID --approve` to flag the latest occurrence. Enable the check again after review or reject it. The paired test log stays available when you start a fresh evaluation window.

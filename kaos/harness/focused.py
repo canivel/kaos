@@ -558,16 +558,6 @@ async def attempt(backend, text, context, before, command):
             messages.extend([{"role":"assistant","content":response.content},
                              {"role":"user","content":"Move the label out of production code. Put it in the failure message of the test assertion only. Return both blocks."}])
             continue
-        if assignment and calls == 1 and item.path.endswith(".py") and (unused := _unused_inputs(source, code)):
-            # A bad draft can anchor the next test to the same wrong behavior.
-            diagnostic = ("A previous draft omitted required inputs: " + ", ".join(unused)
-                          + ". Start independently from the request and signature. "
-                          "Assume each required input affects the result unless explicitly "
-                          "instructed otherwise. Test two cases that differ only in the "
-                          "omitted input. Calculate both expected results independently. "
-                          "Preserve the signature and return both blocks.")
-            messages = [messages[0], {"role": "user", "content": messages[1]["content"] + "\n" + diagnostic}]
-            continue
         if not await _approve(s, item, source, test, code, command):
             return _stop(backend, "The proposal was not approved. No changes made.", "cancelled"), calls
         if backend._cancelled:
@@ -603,6 +593,12 @@ async def attempt(backend, text, context, before, command):
     if s.workspace.changed_files(before) or os.path.lexists(s.workspace.root / item.test):
         return _stop(backend, "Project changed. No proposal applied.", "check_failed"), calls
     from kaos.harness.session import Event
+    if assignment and item.path.endswith(".py") and (unused := _unused_inputs(source, code)):
+        # A verified test can encode the same misunderstanding as its implementation.
+        # Show reviewers what to vary without spending another model call.
+        s._check_event(note=f"Review {item.path}. The proposed function does not read "
+                       f"required inputs: {', '.join(unused)}. Vary each in an independent "
+                       "acceptance test unless this is intentional.")
     detail = {"path": item.path, "test": item.test}
     title = f"Apply verified changes to {item.path} and {item.test}"
     call = s._tool_started("edit", title, detail)

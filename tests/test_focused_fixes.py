@@ -607,12 +607,12 @@ def test_unused_inputs_only_flags_missing_required_inputs_in_stubs():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("intentional", [False, True])
-async def test_factory_reconsiders_ignored_argument_before_approval(project, intentional):
+@pytest.mark.parametrize("unused", [False, True])
+async def test_factory_reports_unused_inputs_without_spending_another_call(project, unused, monkeypatch):
     offline(project)
     ws = project[1]
     ws.write_text("counter.py", "def next_count(start, step): return None\n")
-    assignment = ("Fix counter.py. " + ("Always advance by one." if intentional else "Advance by step.")
+    assignment = ("Fix counter.py. " + ("Always advance by one." if unused else "Advance by step.")
                   + " Add a unittest in test_counter.py.")
     def proposal(step, expected):
         return ("\x60\x60\x60python\nimport unittest\nfrom counter import next_count\n"
@@ -621,17 +621,20 @@ async def test_factory_reconsiders_ignored_argument_before_approval(project, int
                 "        self.assertEqual(next_count(2,1), 3, 'KAOS_EXPECT:basic')\n"
                 f"        self.assertEqual(next_count(2,3), {expected}, 'KAOS_EXPECT:larger')\n"
                 f"\x60\x60\x60\n\x60\x60\x60python\ndef next_count(start, step): return start + {step}\n\x60\x60\x60")
-    fixed = "1" if intentional else "step"
-    router = ScriptedRouter([reply(proposal("1", 3)), reply(proposal(fixed, 3 if intentional else 5))])
+    fixed = "1" if unused else "step"
+    router = ScriptedRouter([reply(proposal(fixed, 3 if unused else 5))])
     async with session(project, router) as s:
+        notes = []
+        record = s._check_event
+        def collect(**data):
+            notes.append(data.get("note", ""))
+            record(**data)
+        monkeypatch.setattr(s, "_check_event", collect)
         s.factory_assignment = assignment
         result = await s.prompt(assignment)
         assert result.stop_reason == "end_turn"
-        assert router.tools_seen == [[], []]
-        assert [m["role"] for m in router.seen[1]] == ["system", "user"]
-        assert router.seen[1][-1]["content"].startswith(router.seen[0][-1]["content"])
-        assert "return start + 1" not in router.seen[1][-1]["content"]
-        assert "required inputs: step" in router.seen[1][-1]["content"]
+        assert router.tools_seen == [[]]
+        assert any("required inputs: step" in text for text in notes) is unused
         assert ws.read_text("counter.py").endswith("start + " + fixed + "\n")
 
 
