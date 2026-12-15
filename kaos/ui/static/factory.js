@@ -196,7 +196,47 @@
       workers:fields.map(f => ({task:f.task.value.trim(),model:f.model.value,
         auto_route:f.auto.checked, fallback:f.retry.value, acceptance:f.gate.value.trim(),
         after:fields.flatMap((other,i) => f.needs.has(other) ? [i+1] : [])}))});
-    const remember = () => { draft = read(); approval.checked = false; };
+    const review = el('div',{class:'fx-preflight',role:'status','aria-live':'polite'});
+    let revision = 0;
+    const remember = () => {
+      draft = read(); approval.checked = false;
+      revision++; review.replaceChildren();
+    };
+    const checkPlan = button('Check assignments', async () => {
+      const {cwd:path, goal:objective, workers} = read();
+      const useGoal = workers.length === 1 && !workers[0].task;
+      if (useGoal) workers[0].task = objective;
+      if (!path || workers.some(w => !w.task)) {
+        review.replaceChildren(small('Choose a project and fill in each assignment first.'));
+        return;
+      }
+      const current = ++revision;
+      review.replaceChildren(small('Checking local test paths…'));
+      try {
+        const report = await request('preflight',{cwd:path, assignments:workers.map(({task})=>({task}))});
+        if (current !== revision || epoch !== ticket) return;
+        if (report.clear) {
+          review.replaceChildren(el('div',{class:'fx-outcome ready'},el('i',{text:'✓'}),
+            el('div',{},el('strong',{text:'No protected test edits detected'}),
+              small('Checked explicit file names only. No workers started or tests run.'))));
+          return;
+        }
+        review.replaceChildren(...report.issues.map(issue => {
+          const edit = button('Revise assignment', () => {
+            const field = useGoal ? goal : fields[issue.worker-1]?.task;
+            if (!field) return;
+            field.focus();
+            const start = field.value.replaceAll('\\','/').indexOf(issue.path);
+            if (start >= 0) field.setSelectionRange(start,start+issue.path.length);
+          });
+          return el('div',{class:'fx-outcome problem'},el('i',{text:'!'}),
+            el('div',{},el('strong',{text:'Worker ' + issue.worker + ' · ' + issue.path}),
+              small('This test already exists. Put new coverage in a separate file and include it in the test command.'),edit));
+        }));
+      } catch (e) {
+        if (current === revision && epoch === ticket) review.replaceChildren(small(e.message));
+      }
+    });
     const choose = button('Browse', async () => {
       try {
         const result = await api('pick-folder', {});
@@ -403,7 +443,7 @@
       node('work', field('Project folder', line(cwd, choose)), issueOptions,linearOptions,selectedIssue,field('Build goal',goal),
         line(title('Assignments'),suggest,add), planning,
         small('Workers start together unless you select a prerequisite. Each worker owns different files. Choose a model for one automatic retry in a fresh copy.'),
-        assignments),
+        assignments,line(checkPlan,small('Local check · no model calls')),review),
       node('aside', node('box', title('Verification'), field('Test command',command),
         field('Final acceptance test',acceptance),browserOptions,
         small('Kaos runs your acceptance tests offline and leaves the commands out of worker prompts. Each worker test runs again on the combined patch.'),

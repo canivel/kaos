@@ -96,6 +96,56 @@ def _valid_text(value, label, limit):
     return value.strip()
 
 
+def preflight(cwd, assignments):
+    """Check explicit protected test edits without executing any project or model code."""
+    from kaos.harness.plan_checks import edit_targets
+
+    if not isinstance(assignments, list) or not 1 <= len(assignments) <= 4:
+        raise ValueError("Choose one to four assignments.")
+    root = Path(
+        _valid_text(str(cwd) if isinstance(cwd, Path) else cwd, "a project folder", 4096)
+    ).expanduser()
+    if not root.is_dir():
+        raise ValueError("Choose an existing project folder.")
+    root = root.resolve()
+    issues = []
+    for number, worker in enumerate(assignments, 1):
+        if not isinstance(worker, dict):
+            raise ValueError("Invalid worker.")
+        task = _valid_text(worker.get("task"), "a task", 3000)
+        for target in edit_targets(task):
+            if not TEST.search(target) or ".." in Path(target).parts:
+                continue
+            # Only examine regular files in the project. Never follow a link
+            # into a different folder, read contents or return unrelated names.
+            path = root / target
+            if (
+                not path.is_relative_to(root)
+                or any(
+                    part.is_symlink() or (hasattr(part, "is_junction") and part.is_junction())
+                    for part in (*reversed(path.parents), path)
+                    if part.is_relative_to(root)
+                )
+                or not path.is_file()
+            ):
+                continue
+            issues.append(
+                dict(
+                    worker=number,
+                    path=target,
+                    message=f"Worker {number} would edit {target}. Existing tests are protected. "
+                    "Write the regression in a new test file and include it in the test command.",
+                )
+            )
+    return dict(clear=not issues, workers=len(assignments), issues=issues)
+
+
+def check_assignments(cwd, assignments):
+    result = preflight(cwd, assignments)
+    if result["issues"]:
+        raise ValueError(result["issues"][0]["message"])
+
+
 def _paths(ws, before, after):
     return ws._shadow("diff", "--no-renames", "--name-only", "-z", before, after).stdout.split(
         "\0"
@@ -638,6 +688,7 @@ class Factory:
         ):
             raise ValueError("Plan one to four assignments.")
         inputs = _dependencies(assignments)
+        check_assignments(cwd, assignments)
         acceptance = _command(acceptance)
         workers = [
             dict(
@@ -991,7 +1042,8 @@ class Factory:
                         prompt = (
                             f"Project goal: {run['goal']}\nYour assignment: {worker['task']}\n"
                             "Other workers handle the rest. Stay within your assignment. Keep edits, tests and replies concise. "
-                            "Keep existing tests intact. Verify with " + run["verify"]
+                            "Keep existing tests intact. Put new coverage in a separate new test file. Verify with "
+                            + run["verify"]
                         )
                         if session.learning and not regression._restricted(prompt):
                             prompt += (

@@ -196,3 +196,8 @@
 .fx-frame {width:100%;border-radius:12px;aspect-ratio:1.6;object-fit:contain;background:#15151f}
 #factory .btn.chosen {border-color:#a18afb;color:#b2a0ff;background:#8662ed20}
 #factory .fx-stack .fx-rule {overflow-wrap:anywhere}
+
+#factory .fx-preflight:empty {display:none}
+#factory .fx-preflight strong {overflow-wrap:anywhere}
+#factory .fx-preflight .btn {margin-top:10px}
+#factory .fx-preflight .fx-outcome + .fx-outcome {margin-top:8px}

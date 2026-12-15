@@ -24,6 +24,12 @@ _CWD = {"type": "string",
         "description": "The project folder (absolute path). Default: the server's folder."}
 
 TOOLS: list[dict[str, Any]] = [
+    {"name": "harness_factory_preflight",
+     "description": "Check proposed assignments for explicit edits to existing protected tests. Reads file metadata only. No workers or commands run. A clear result is not approval.",
+     "input_schema": {"type":"object","properties":{"cwd":_CWD,
+        "assignments":{"type":"array","minItems":1,"maxItems":4,"items":{
+            "type":"object","properties":{"task":{"type":"string","maxLength":3000}},
+            "required":["task"]}}},"required":["assignments"]}},
     {"name": "harness_factory_evidence",
      "description": "Project check outcomes, conflicts and browser coverage. Set patterns to true for recurring tool categories and skill IDs. No code, prompts or screenshots.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD,"patterns":{"type":"boolean"}}}},
@@ -114,6 +120,9 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
     """Run one harness tool. Returns JSON text."""
     from kaos.harness.bank import MemoryBank
     args = args or {}
+    if name == "harness_factory_preflight":
+        from kaos.harness.factory import preflight
+        return json.dumps(preflight(args.get("cwd", "."), args.get("assignments")))
     if name == "harness_factory_evidence":
         from kaos.harness import browser, checks
         scope = _scope(args.get("cwd"))

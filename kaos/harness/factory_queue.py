@@ -12,7 +12,15 @@ from pathlib import Path
 from uuid import uuid4
 
 from kaos.harness import browser, budget, checks, hostos, intake
-from kaos.harness.factory import LIVE, Factory, _dependencies, _fingerprint, _policy, _valid_text
+from kaos.harness.factory import (
+    LIVE,
+    Factory,
+    _dependencies,
+    _fingerprint,
+    _policy,
+    _valid_text,
+    check_assignments,
+)
 from kaos.harness.workspace import Workspace, _kaos_home
 
 ACTIVE = ("waiting", "running", "paused")
@@ -140,6 +148,7 @@ class Queue:
             _valid_text(w.get("model"), "a model", 200)
             _valid_text(w.get("task"), "a task", 3000)
         _dependencies(workers)
+        check_assignments(plan["cwd"], workers)
         _valid_text(plan.get("verify"), "a test command", 300)
         _valid_text(plan.get("goal"), "a goal", 4000)
         if plan.get("issue") is not None:

@@ -41,6 +41,25 @@ def execute(action):
 
 
 @factory.command()
+@click.argument("spec", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.pass_context
+def preflight(ctx, spec):
+    """Check a JSON plan for edits to protected tests. No workers or commands run."""
+    from kaos.harness.factory import preflight as inspect_assignments
+
+    def inspect():
+        data = json.loads(spec.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("Expected a JSON plan object.")
+        return inspect_assignments(data["cwd"], data["assignments"])
+
+    report = execute(inspect)
+    emit(report)
+    if not report["clear"]:
+        ctx.exit(1)
+
+
+@factory.command()
 @click.argument("goal")
 @click.option("--model", required=True)
 @click.option("--verify", required=True)
