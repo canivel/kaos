@@ -173,3 +173,17 @@ def test_scan_tokenizes_only_once_per_file(project, monkeypatch):  # noqa: F811
     assert attempts == [".ts"]
     assert report["checked"] == 2
     assert [h["line"] for h in report["hits"]] == [2, 3]
+
+
+def test_single_worker_acceptance_must_cover_applied_patch():
+    passed = dict(passed=True, acceptance=dict(passed=True))
+    worker = dict(number=1, files=["item.py"], acceptance="test", attempts=[passed])
+    run = dict(workers=[worker], gates=[dict(worker=1, passed=True)], files=["item.py"])
+    assert repeated._accepted(run)
+    assert not repeated._accepted(dict(run, gates=[]))
+    assert not repeated._accepted(dict(run, gates=[dict(worker=1, passed=False)]))
+    assert not repeated._accepted(dict(run, workers=[worker, dict(worker, number=2)]))
+    assert not repeated._accepted(dict(run, files=["item.py", "other.py"]))
+    assert not repeated._accepted(dict(run, acceptance="separate check"))
+    worker["attempts"].append(dict(passed=False))
+    assert not repeated._accepted(run)

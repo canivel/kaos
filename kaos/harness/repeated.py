@@ -61,16 +61,33 @@ def replacement(path, before, after):
     return checks.Literal("qualified", str(file.parent), file.suffix, old, new)
 
 
+def _accepted(run):
+    # A single worker's test also covers the whole patch when it passed again
+    # on the combined tree. A failed attempt or a partial plan cannot qualify.
+    if run.get("acceptance"):
+        number = 0
+    else:
+        workers = run.get("workers", [])
+        if len(workers) != 1:
+            return False
+        worker = workers[0]
+        attempts = worker.get("attempts", [])
+        if (
+            not worker.get("acceptance")
+            or not attempts
+            or not attempts[-1].get("passed")
+            or not attempts[-1].get("acceptance", {}).get("passed")
+            or set(worker["files"]) != set(run["files"])
+        ):
+            return False
+        number = worker["number"]
+    return any(g["worker"] == number and g["passed"] for g in run["gates"])
+
+
 def observe(service, run, workspace, before, after):
     from kaos.harness.factory import TEST
 
-    if (
-        run["mode"] == "off"
-        or run["state"] != "applied"
-        or run["exit"] != 0
-        or not run["acceptance"]
-        or not any(g["worker"] == 0 and g["passed"] for g in run["gates"])
-    ):
+    if run["mode"] == "off" or run["state"] != "applied" or run["exit"] != 0 or not _accepted(run):
         return []
     scope = workspace.scope
     command = regression.digest(run["verify"].encode())

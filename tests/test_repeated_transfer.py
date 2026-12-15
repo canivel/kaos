@@ -4,6 +4,8 @@ import subprocess
 import sys
 from types import SimpleNamespace
 
+import pytest
+
 from kaos import Kaos
 from kaos.harness import autopilot, checks, shared
 from kaos.harness.bank import MemoryBank
@@ -34,7 +36,8 @@ def git(root, *args):
 
 
 @sandbox
-async def test_approved_migration_replays_in_fresh_clone(project, tmp_path):  # noqa: F811
+@pytest.mark.parametrize("retry", [False, True])
+async def test_approved_migration_replays_in_fresh_clone(project, tmp_path, retry):  # noqa: F811
     root, db = project
     old = "def deliver(client, event):\n    return client.submit(event)\n"
     fixed = old.replace("client.submit(", "client.submit_once(")
@@ -54,8 +57,9 @@ async def test_approved_migration_replays_in_fresh_clone(project, tmp_path):  # 
         (root / (name + ".py")).write_text(old)
     for name in modules:
 
-        def backend(_, path=name + ".py"):
-            return Editor({path: fixed}, {})
+        def backend(model, path=name + ".py"):
+            edit = old.replace("def deliver(", "def renamed(") if model == "wrong" else fixed
+            return Editor({path: edit}, {})
 
         service = Factory(db, backend)
         code = (
@@ -65,16 +69,23 @@ async def test_approved_migration_replays_in_fresh_clone(project, tmp_path):  # 
         command = f'"{sys.executable}" -c "{code}"'
         with Workspace(root, strict=True, network=False) as ws:
             assert ws.run(command).returncode == 1
+        assignment = dict(model="scripted", task="Update " + name + ".py")
+        if retry:
+            assignment.update(model="wrong", fallback="scripted", acceptance=command)
         job = service.start(
             str(root),
             "Record each delivery once",
-            [dict(model="scripted", task="Update " + name + ".py")],
+            [assignment],
             VERIFY,
             "auto",
-            acceptance=command,
+            acceptance="" if retry else command,
         )
         await service.wait(job["id"])
         assert job["state"] == "review", job["error"]
+        if retry:
+            first, second = job["workers"][0]["attempts"]
+            assert not first["acceptance"]["passed"] and second["acceptance"]["passed"]
+            assert job["gates"][0]["worker"] == 1 and job["gates"][0]["passed"]
         await service.apply(job["id"], "auto")
         assert job["state"] == "applied"
     scope = job["scope"]

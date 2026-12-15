@@ -1,7 +1,8 @@
 """Two verified edits, one fresh clone and a controlled retirement test per project.
 
 Run with a local OpenAI-compatible model on 127.0.0.1. Use a new directory
-and a different model label for each run. No extra attempts on failure.
+and a different model label for each run. Single-model runs stop at six calls. An explicit fallback is a separate trial
+with a shared 12-call limit and acceptance evaluated for each worker.
 """
 
 import argparse
@@ -61,7 +62,7 @@ CASES = [
 ]
 
 
-async def run_case(folder, case, port, model):
+async def run_case(folder, case, port, model, fallback_port=None, fallback_model=None):
     name, modules, owner, old, preferred, goal = case
     root = folder / name
     root.mkdir()
@@ -78,6 +79,11 @@ async def run_case(folder, case, port, model):
         ),
         router=dict(fallback_model="local", max_retries=0),
     )
+    if fallback_port:
+        cfg["models"]["backup"] = {
+            **cfg["models"]["local"],
+            "endpoint": f"http://127.0.0.1:{fallback_port}/v1",
+        }
     config = folder / "home" / "config.yaml"
     config.write_text(json.dumps(cfg))
     cfg["_path"] = str(config)
@@ -109,10 +115,22 @@ async def run_case(folder, case, port, model):
         retired=False,
         restored=False,
     )
+    if fallback_port:
+        report["fallback"] = fallback_model
     try:
-        router = get_router(cfg, "native:local")
-        router.order = ["local"]
-        service = Factory(db, lambda _: make_backend("native:local", router=router), cfg)
+
+        def backend(name):
+            # Isolate the endpoints so only Factory can reassign this job.
+            one = dict(
+                cfg,
+                models={name: cfg["models"][name]},
+                router=dict(fallback_model=name, max_retries=0),
+            )
+            router = get_router(one, "native:" + name)
+            router.order = [name]
+            return make_backend("native:" + name, router=router)
+
+        service = Factory(db, backend, cfg)
         for module in modules:
             check = f"from adapter import Adapter; from {module} import handle; a=Adapter(); handle(a,3); handle(a,1); handle(a,3); assert a.items==[3,1]"
             acceptance = f'"{sys.executable}" -B -c "{check}"'
@@ -120,17 +138,26 @@ async def run_case(folder, case, port, model):
                 bad = ws.run(acceptance)
                 assert bad.returncode == 1 and "AssertionError" in bad.output
             task = f"Edit only {module}.py. Switch handle to the existing idempotent method of Adapter in adapter.py. Preserve the return, parameter names and arguments. Do not edit tests or add files."
+            assignment = dict(model="local", task=task)
+            if fallback_port:
+                assignment.update(fallback="backup", acceptance=acceptance)
             job = service.start(
                 str(root),
                 goal,
-                [dict(model="local", task=task)],
+                [assignment],
                 verifier,
                 "auto",
-                ceiling="6 calls",
-                acceptance=acceptance,
+                ceiling="12 calls" if fallback_port else "6 calls",
+                acceptance="" if fallback_port else acceptance,
             )
             await service.wait(job["id"])
             entry = dict(module=module, state=job["state"], usage=job["usage"])
+            entry["workers"] = [
+                {k: a[k] for k in ("model", "served", "slot", "passed", "usage") if k in a}
+                for a in job["workers"][0]["attempts"]
+            ]
+            if job["state"] == "failed":
+                entry["error"] = job["error"]
             report["attempts"].append(entry)
             if job["state"] != "review" or job["files"] != [module + ".py"]:
                 continue
@@ -205,13 +232,22 @@ async def main():
     p.add_argument("out", type=Path)
     p.add_argument("model")
     p.add_argument("--port", type=int, required=True)
+    p.add_argument("--fallback-port", type=int)
+    p.add_argument("--fallback-model")
     a = p.parse_args()
+    if bool(a.fallback_port) != bool(a.fallback_model) or a.fallback_port == a.port:
+        p.error("Use a distinct --fallback-port with --fallback-model")
     root = a.out.resolve()
     root.mkdir(exist_ok=False, parents=True)
     (root / "home").mkdir()
     os.environ.update(KAOS_HOME=str(root / "home"), OPENAI_API_KEY="local-only")
     for case in CASES:
-        print(json.dumps(await run_case(root, case, a.port, a.model)), flush=True)
+        print(
+            json.dumps(
+                await run_case(root, case, a.port, a.model, a.fallback_port, a.fallback_model)
+            ),
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

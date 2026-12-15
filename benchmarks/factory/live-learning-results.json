@@ -1,0 +1,542 @@
+[
+  {
+    "trial": "small",
+    "project": "warehouse",
+    "model": "Qwen--Qwen3-0.6B@c1899de289a04d12100db370d81485cdf75e47ca",
+    "attempts": [
+      {
+        "module": "arrival",
+        "state": "failed",
+        "usage": {
+          "calls": 2,
+          "input": 2289,
+          "output": 209,
+          "tokens": 2498,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "error": "No changes to review."
+      },
+      {
+        "module": "returning",
+        "state": "failed",
+        "usage": {
+          "calls": 2,
+          "input": 2244,
+          "output": 203,
+          "tokens": 2447,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "error": "Independent acceptance failed on the combined change."
+      }
+    ],
+    "proposed": false,
+    "transfer": false,
+    "retired": false,
+    "restored": false
+  },
+  {
+    "trial": "small",
+    "project": "podcast",
+    "model": "Qwen--Qwen3-0.6B@c1899de289a04d12100db370d81485cdf75e47ca",
+    "attempts": [
+      {
+        "module": "episode",
+        "state": "failed",
+        "usage": {
+          "calls": 2,
+          "input": 2196,
+          "output": 141,
+          "tokens": 2337,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "error": "Independent acceptance failed on the combined change."
+      },
+      {
+        "module": "trailer",
+        "state": "failed",
+        "usage": {
+          "calls": 3,
+          "input": 3584,
+          "output": 285,
+          "tokens": 3869,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "error": "No changes to review."
+      }
+    ],
+    "proposed": false,
+    "transfer": false,
+    "retired": false,
+    "restored": false
+  },
+  {
+    "trial": "large",
+    "project": "warehouse",
+    "model": "lmstudio-community--Qwen3.8-27B-MLX-4bit@6067b15cf581666a4aecf6af3afaba4bb5efc20c",
+    "attempts": [
+      {
+        "module": "arrival",
+        "state": "applied",
+        "usage": {
+          "calls": 6,
+          "input": 8809,
+          "output": 376,
+          "tokens": 9185,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "canonical": true
+      },
+      {
+        "module": "returning",
+        "state": "applied",
+        "usage": {
+          "calls": 4,
+          "input": 5496,
+          "output": 235,
+          "tokens": 5731,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "canonical": true
+      }
+    ],
+    "proposed": true,
+    "transfer": true,
+    "retired": true,
+    "restored": true
+  },
+  {
+    "trial": "large",
+    "project": "podcast",
+    "model": "lmstudio-community--Qwen3.8-27B-MLX-4bit@6067b15cf581666a4aecf6af3afaba4bb5efc20c",
+    "attempts": [
+      {
+        "module": "episode",
+        "state": "applied",
+        "usage": {
+          "calls": 4,
+          "input": 5491,
+          "output": 233,
+          "tokens": 5724,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "canonical": true
+      },
+      {
+        "module": "trailer",
+        "state": "applied",
+        "usage": {
+          "calls": 4,
+          "input": 5504,
+          "output": 239,
+          "tokens": 5743,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "canonical": true
+      }
+    ],
+    "proposed": true,
+    "transfer": true,
+    "retired": true,
+    "restored": true
+  },
+  {
+    "trial": "fallback_before",
+    "project": "warehouse",
+    "model": "Qwen--Qwen3-0.6B@c1899de289a04d12100db370d81485cdf75e47ca",
+    "attempts": [
+      {
+        "module": "arrival",
+        "state": "applied",
+        "usage": {
+          "calls": 7,
+          "input": 9545,
+          "output": 503,
+          "tokens": 10048,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "workers": [
+          {
+            "model": "local",
+            "served": "local",
+            "slot": 1,
+            "passed": false,
+            "usage": {
+              "input": 2292,
+              "output": 162,
+              "cost": null,
+              "calls": 2,
+              "model": "local"
+            }
+          },
+          {
+            "model": "backup",
+            "served": "backup",
+            "slot": 2,
+            "passed": true,
+            "usage": {
+              "input": 7253,
+              "output": 341,
+              "cost": null,
+              "calls": 5,
+              "model": "backup"
+            }
+          }
+        ],
+        "canonical": true
+      },
+      {
+        "module": "returning",
+        "state": "applied",
+        "usage": {
+          "calls": 7,
+          "input": 9500,
+          "output": 572,
+          "tokens": 10072,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "workers": [
+          {
+            "model": "local",
+            "served": "local",
+            "slot": 1,
+            "passed": false,
+            "usage": {
+              "input": 2235,
+              "output": 202,
+              "cost": null,
+              "calls": 2,
+              "model": "local"
+            }
+          },
+          {
+            "model": "backup",
+            "served": "backup",
+            "slot": 2,
+            "passed": true,
+            "usage": {
+              "input": 7265,
+              "output": 370,
+              "cost": null,
+              "calls": 5,
+              "model": "backup"
+            }
+          }
+        ],
+        "canonical": true
+      }
+    ],
+    "proposed": false,
+    "transfer": false,
+    "retired": false,
+    "restored": false,
+    "fallback": "lmstudio-community--Qwen3.8-27B-MLX-4bit@6067b15cf581666a4aecf6af3afaba4bb5efc20c"
+  },
+  {
+    "trial": "fallback_before",
+    "project": "podcast",
+    "model": "Qwen--Qwen3-0.6B@c1899de289a04d12100db370d81485cdf75e47ca",
+    "attempts": [
+      {
+        "module": "episode",
+        "state": "applied",
+        "usage": {
+          "calls": 7,
+          "input": 9500,
+          "output": 539,
+          "tokens": 10039,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "workers": [
+          {
+            "model": "local",
+            "served": "local",
+            "slot": 1,
+            "passed": false,
+            "usage": {
+              "input": 2237,
+              "output": 180,
+              "cost": null,
+              "calls": 2,
+              "model": "local"
+            }
+          },
+          {
+            "model": "backup",
+            "served": "backup",
+            "slot": 2,
+            "passed": true,
+            "usage": {
+              "input": 7263,
+              "output": 359,
+              "cost": null,
+              "calls": 5,
+              "model": "backup"
+            }
+          }
+        ],
+        "canonical": true
+      },
+      {
+        "module": "trailer",
+        "state": "applied",
+        "usage": {
+          "calls": 6,
+          "input": 8319,
+          "output": 442,
+          "tokens": 8761,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "workers": [
+          {
+            "model": "local",
+            "served": "local",
+            "slot": 1,
+            "passed": false,
+            "usage": {
+              "input": 1050,
+              "output": 97,
+              "cost": null,
+              "calls": 1,
+              "model": "local"
+            }
+          },
+          {
+            "model": "backup",
+            "served": "backup",
+            "slot": 2,
+            "passed": true,
+            "usage": {
+              "input": 7269,
+              "output": 345,
+              "cost": null,
+              "calls": 5,
+              "model": "backup"
+            }
+          }
+        ],
+        "canonical": true
+      }
+    ],
+    "proposed": false,
+    "transfer": false,
+    "retired": false,
+    "restored": false,
+    "fallback": "lmstudio-community--Qwen3.8-27B-MLX-4bit@6067b15cf581666a4aecf6af3afaba4bb5efc20c"
+  },
+  {
+    "trial": "fallback_retest",
+    "project": "warehouse",
+    "model": "Qwen--Qwen3-0.6B@c1899de289a04d12100db370d81485cdf75e47ca",
+    "attempts": [
+      {
+        "module": "arrival",
+        "state": "applied",
+        "usage": {
+          "calls": 8,
+          "input": 10692,
+          "output": 523,
+          "tokens": 11215,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "workers": [
+          {
+            "model": "local",
+            "served": "local",
+            "slot": 1,
+            "passed": false,
+            "usage": {
+              "input": 3449,
+              "output": 168,
+              "cost": null,
+              "calls": 3,
+              "model": "local"
+            }
+          },
+          {
+            "model": "backup",
+            "served": "backup",
+            "slot": 2,
+            "passed": true,
+            "usage": {
+              "input": 7243,
+              "output": 355,
+              "cost": null,
+              "calls": 5,
+              "model": "backup"
+            }
+          }
+        ],
+        "canonical": true
+      },
+      {
+        "module": "returning",
+        "state": "applied",
+        "usage": {
+          "calls": 7,
+          "input": 9498,
+          "output": 549,
+          "tokens": 10047,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "workers": [
+          {
+            "model": "local",
+            "served": "local",
+            "slot": 1,
+            "passed": false,
+            "usage": {
+              "input": 2244,
+              "output": 204,
+              "cost": null,
+              "calls": 2,
+              "model": "local"
+            }
+          },
+          {
+            "model": "backup",
+            "served": "backup",
+            "slot": 2,
+            "passed": true,
+            "usage": {
+              "input": 7254,
+              "output": 345,
+              "cost": null,
+              "calls": 5,
+              "model": "backup"
+            }
+          }
+        ],
+        "canonical": true
+      }
+    ],
+    "proposed": true,
+    "transfer": true,
+    "retired": true,
+    "restored": true,
+    "fallback": "lmstudio-community--Qwen3.8-27B-MLX-4bit@6067b15cf581666a4aecf6af3afaba4bb5efc20c"
+  },
+  {
+    "trial": "fallback_retest",
+    "project": "podcast",
+    "model": "Qwen--Qwen3-0.6B@c1899de289a04d12100db370d81485cdf75e47ca",
+    "attempts": [
+      {
+        "module": "episode",
+        "state": "applied",
+        "usage": {
+          "calls": 7,
+          "input": 9529,
+          "output": 529,
+          "tokens": 10058,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "workers": [
+          {
+            "model": "local",
+            "served": "local",
+            "slot": 1,
+            "passed": false,
+            "usage": {
+              "input": 2261,
+              "output": 173,
+              "cost": null,
+              "calls": 2,
+              "model": "local"
+            }
+          },
+          {
+            "model": "backup",
+            "served": "backup",
+            "slot": 2,
+            "passed": true,
+            "usage": {
+              "input": 7268,
+              "output": 356,
+              "cost": null,
+              "calls": 5,
+              "model": "backup"
+            }
+          }
+        ],
+        "canonical": true
+      },
+      {
+        "module": "trailer",
+        "state": "applied",
+        "usage": {
+          "calls": 8,
+          "input": 10748,
+          "output": 543,
+          "tokens": 11291,
+          "usd": null,
+          "plan_calls": 0,
+          "agents": 0
+        },
+        "workers": [
+          {
+            "model": "local",
+            "served": "local",
+            "slot": 1,
+            "passed": false,
+            "usage": {
+              "input": 3476,
+              "output": 171,
+              "cost": null,
+              "calls": 3,
+              "model": "local"
+            }
+          },
+          {
+            "model": "backup",
+            "served": "backup",
+            "slot": 2,
+            "passed": true,
+            "usage": {
+              "input": 7272,
+              "output": 372,
+              "cost": null,
+              "calls": 5,
+              "model": "backup"
+            }
+          }
+        ],
+        "canonical": true
+      }
+    ],
+    "proposed": true,
+    "transfer": true,
+    "retired": true,
+    "restored": true,
+    "fallback": "lmstudio-community--Qwen3.8-27B-MLX-4bit@6067b15cf581666a4aecf6af3afaba4bb5efc20c"
+  }
+]
