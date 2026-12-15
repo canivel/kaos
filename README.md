@@ -66,6 +66,14 @@ Open **Software Factory → Simple**. Describe what should work and choose **Pla
 
 [Try the tip calculator](https://kaosharness.com/docs#simple-build) · [Watch it run](https://youtu.be/X90bRnZjMTo)
 
+### Check where the project will run
+
+Ask for an iPhone and Android habit tracker. **Run plan** checks both platforms before the first model call. If a simulator is missing, you can set it up and check again, or build without a preview. Kaos keeps the platforms you asked for.
+
+[![Factory lists an iPhone Simulator and Android Emulator for the same habit tracker](website/assets/factory/phone-plan.webp)](docs/factory-results.md)
+
+[Watch the 58-second walkthrough](https://youtu.be/lDraiqO-AyM) · [Try a web app, model or simulator](docs/factory-results.md)
+
 ### Try the game before you apply
 
 The smoke test skipped the multiplayer server. Factory shows that warning above the game. Start a second player in another tab and check that both names appear. Review the files and choose **Apply** to save them.

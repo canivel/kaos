@@ -1,7 +1,6 @@
 """One trusted request, one isolated build. Only Kaos selects verification commands."""
 
 import asyncio
-import shutil
 import tempfile
 from pathlib import Path
 
@@ -18,7 +17,7 @@ def _smoke(root):
     ]
     for exe, filename, flags in choices:
         path = root / filename
-        if shutil.which(exe) and not path.exists() and not path.is_symlink():
+        if factory_environment.runner_available(exe) and not path.exists() and not path.is_symlink():
             return filename, f"{exe} {flags}{filename}"
     raise ValueError("No test target or available smoke test runner. Set a test in Advanced.")
 

@@ -108,10 +108,44 @@ def _ios_runtime():
             r["name"].startswith("iOS ")
             and r["isAvailable"]
             and int(r["version"].split(".")[0]) >= 17
+            and any(
+                t.get("name", "").startswith("iPhone") for t in r.get("supportedDeviceTypes", [])
+            )
             for r in items["runtimes"]
         )
     except (subprocess.SubprocessError, OSError, ValueError, KeyError):
         return False
+
+
+def node_runtime():
+    # Use exactly the same trusted binary for the version check and launch.
+    # Never invoke a project-supplied executable while the user types.
+    for directory in ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"):
+        path = Path(directory) / "node"
+        if path.is_file() and os.access(path, os.X_OK):
+            return path
+    return None
+
+
+def runner_available(name):
+    path = shutil.which(name)
+    if not path:
+        return False
+    # A fresh Mac can have launch stubs that open an installation prompt.
+    if platform.system() == "Darwin" and path.startswith("/usr/bin/"):
+        if name in ("javac", "keytool", "jar"):
+            return any(
+                Path("/Library/Java/JavaVirtualMachines").glob("*/Contents/Home/bin/" + name)
+            )
+        if name == "python3":
+            return any(
+                Path(p).is_file()
+                for p in (
+                    "/Library/Developer/CommandLineTools/usr/bin/python3",
+                    "/Applications/Xcode.app/Contents/Developer/usr/bin/python3",
+                )
+            )
+    return True
 
 
 def tools(kind, probe):
@@ -123,7 +157,7 @@ def tools(kind, probe):
             return ["Use a Mac with Xcode and iOS Simulator."]
         if probe and not _ios_runtime():
             return [
-                "Open Xcode Settings → Components and install an iOS 17 or newer simulator runtime."
+                "Install and select Xcode, then add an iOS 17 or newer simulator runtime in Settings → Components."
             ]
         return []
     if kind == "android":
@@ -131,7 +165,7 @@ def tools(kind, probe):
             return ["Use macOS or Linux for the Android preview."]
         sdk, images, jars, bins, java = android_paths()
         missing = []
-        if not java and not all(shutil.which(tool) for tool in ("javac", "jar", "keytool")):
+        if not java and not all(runner_available(tool) for tool in ("javac", "jar", "keytool")):
             missing.append("Install JDK 17 or set JAVA_HOME.")
         if not (
             bins
@@ -154,36 +188,42 @@ def tools(kind, probe):
     if kind == "manual":
         return ["Automatic launch is unavailable for this stack. Use the project's own runner."]
     missing = []
+    if (
+        kind in ("node", "python-web")
+        and system == "Darwin"
+        and not os.access("/usr/bin/sandbox-exec", os.X_OK)
+    ):
+        missing.append("Local server previews require the macOS sandbox. Run this server manually.")
     if kind in ("node", "python-web") and system != "Darwin":
         missing.append(
             "Kaos local server previews currently require macOS. Run this server manually on this platform."
         )
     if kind in ("python", "python-web"):
-        if not shutil.which("python3"):
+        if not runner_available("python3"):
             missing.append("Install Python 3 and make python3 available to Kaos.")
         if probe and kind == "python" and detect_sandbox() not in ("seatbelt", "bwrap"):
             missing.append("An offline sandbox is required. On Linux install bubblewrap.")
     if kind == "node":
-        # Do not run an arbitrary executable from the project or the user's PATH while typing.
-        paths = [Path(p) / "node" for p in ("/usr/local/bin", "/opt/homebrew/bin", "/usr/bin")]
-        if probe:
-            installed = next((p for p in paths if p.is_file()), None)
-            if installed:
-                try:
-                    version = subprocess.check_output(
-                        [installed, "--version"],
-                        cwd="/",
-                        env={"PATH": os.defpath},
-                        timeout=4,
-                        text=True,
-                        stderr=subprocess.DEVNULL,
-                    )
-                    if not re.match(r"^v(?:2[6-9]|[3-9][0-9])\.", version):
-                        missing.append("Update Node.js to version 26 or newer.")
-                except (subprocess.SubprocessError, OSError):
-                    missing.append("Check the local Node.js installation.")
-        if not any(p.is_file() for p in paths) and not shutil.which("node"):
-            missing.append("Install Node.js 26 or newer and restart Kaos.")
+        installed = node_runtime()
+        if not installed:
+            missing.append(
+                "Install Node.js 26 or newer in /opt/homebrew/bin or /usr/local/bin for server previews."
+            )
+        elif probe:
+            try:
+                version = subprocess.check_output(
+                    [installed, "--version"],
+                    cwd="/",
+                    env={"PATH": os.defpath},
+                    timeout=4,
+                    text=True,
+                    stderr=subprocess.DEVNULL,
+                )
+                match = re.match(r"^v(\d+)\.", version)
+                if not match or int(match[1]) < 26:
+                    missing.append("Update Node.js to version 26 or newer.")
+            except (subprocess.SubprocessError, OSError):
+                missing.append("Check the local Node.js installation.")
     return missing
 
 
@@ -216,7 +256,7 @@ def plan(cwd, goal, choice="auto", *, probe=True):
     android = wants("android")
     native = wants("mobile app|native app|mobile application")
     framework = wants(
-        r"next\.?js|vue|react|flutter|expo|kotlin|gradle|django|fastapi|rails|vite|angular|svelte|laravel|spring boot"
+        r"next\.?js|vue|react|flutter|expo|kotlin|gradle|django|flask|express(?:\.js)?|fastapi|rails|vite|angular|svelte|laravel|spring boot"
     )
     project_native = any(
         name.endswith((".xcodeproj", ".xcworkspace", ".gradle", ".gradle.kts")) for name in files
@@ -225,7 +265,7 @@ def plan(cwd, goal, choice="auto", *, probe=True):
     if choice != "auto":
         targets = [choice]
         reason = "Selected in Advanced"
-    elif framework or project_native:
+    elif framework or project_native or {"pubspec.yaml", "Podfile", "next.config.js"} & files:
         targets = ["manual"]
         reason = "Keep the existing or requested framework"
     elif ios or android:

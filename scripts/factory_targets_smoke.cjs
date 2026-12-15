@@ -16,8 +16,10 @@ const [url,target]=process.argv.slice(2);
     assert.equal(await panel.locator('.fx-block').count(),0,await panel.innerText());
     if(target==='python-web'){
       const app=panel.frameLocator('iframe');
-      await app.getByText('Refresh accounts').click();
-      await app.getByText('12 active accounts').waitFor();
+      await app.getByText('3 active accounts').waitFor();
+      await app.getByText('Activate trial').click();
+      await app.getByText('4 active accounts').waitFor();
+      await app.getByText('Activated').waitFor();
     }else if(['python','forecast'].includes(target)){
       const table=panel.locator('tbody');
       const before=await table.innerText();

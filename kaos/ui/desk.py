@@ -1573,13 +1573,12 @@ async def api_factory(request: Request) -> JSONResponse:
         if action == "preview_plan":
             plan=await asyncio.to_thread(factory_environment.plan, cwd, data.get("goal",""), data.get("target","auto"))
             from kaos.harness import verification_plan
-            import shutil
             checks_plan=verification_plan.suggestion(d.afs,Path(cwd),d.config) if cwd and Path(cwd).is_dir() else {}
             checks_list=[checks_plan.get(k) for k in ("verify","acceptance") if checks_plan.get(k)]
             if not checks_list:
                 if checks_plan.get("reason")=="Project verification is disabled":
                     checks_list=["Project tests disabled. Select a test in Advanced."]
-                elif any(shutil.which(tool) for tool in ("python3","python","node")):
+                elif any(factory_environment.runner_available(tool) for tool in ("python3","python","node")):
                     checks_list=["Generate a smoke test in the temporary project"]
                 else:
                     checks_list=["Install Python or Node, or set an available test command in Advanced."]

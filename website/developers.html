@@ -60,6 +60,11 @@
 kaos factory queue
 kaos factory work</code></pre>
 <p>Read schedules from MCP with <code>harness_factory_runs</code> and <code>{"cwd":"/path/to/project","scheduled":true}</code>. Use the same project, database and Kaos home. The response omits prompts and test commands.</p><p><a href="docs.html#schedule">Follow the desktop walkthrough →</a></p></section>
+<section id="run-plan"><p class="label">Software Factory · Preview targets</p>
+<h2>Check local requirements before planning</h2>
+<pre><code>kaos factory environment "Build a habit tracker for iOS and Android" --cwd .</code></pre>
+<p>Inspect each target and its missing tools. Use <code>--target ios</code> to check one platform. For a read-only MCP suggestion, call <code>harness_factory_workflow</code> with <code>{"goal":"Build for iOS and Android","environment":true}</code>. MCP reports <code>probed: false</code> because it never executes the tools. Confirm availability in the desktop app or CLI.</p>
+<p><a href="docs.html#run-plan">Test a server, model or mobile app →</a></p></section>
 <section id="build-result"><p class="label">Kaos 3.12.3 · Factory results</p>
 <h2>Find out which checks ran</h2>
 <p>Use <code>kaos factory show RUN_ID --summary</code> for a compact local report. The MCP tool <code>harness_factory_show</code> returns the preview type, file count, skipped check count and apply status under <code>result</code>. Neither command launches a server.</p>

@@ -1,4 +1,35 @@
-# Play a game before you save the changes
+# Plan a preview before the build
+
+[Watch the 58-second walkthrough](https://youtu.be/lDraiqO-AyM) · [Captions](../media/run-plan.vtt)
+
+Open **Software Factory → Simple**. Pick a trusted project, or choose **New folder** for a separate app. Try this request.
+
+> Build an iPhone and Android habit tracker. Show weekly progress and let me mark a habit complete.
+
+![Factory checks both mobile targets before calling the planner](../website/assets/factory/phone-plan.webp)
+
+**Run plan** uses your request, the files in the folder and local tool checks. It lists both platforms when you ask for both. A generic mobile request lets Kaos suggest one based on this computer. Switch to **Advanced** to change the target or test commands.
+
+If a required tool is missing, automatic preview pauses the build before the first model call. Install the missing tool yourself and choose **Check again**, or clear **Preview supported projects** to build without launching. A build still needs a working test command. In a new folder Simple uses Python or Node for a generated smoke test. Kaos never installs an SDK or changes a native request to a browser app.
+
+Choose **Plan and build**. Kaos gives the planner the launch requirements, rechecks the environment before starting Simple workers and looks for matching output after verification. **Planned** means Kaos found the prerequisites it checks. **Server responded** means a page loaded. You still need to exercise the requested behavior. Applying files and testing a live app are separate steps.
+
+## Try the result
+
+The walkthrough uses scripted changes to small test projects. Each preview runs the project code locally. These are the supported formats for automatic launch.
+
+| Project | What to provide | What to check |
+| --- | --- | --- |
+| Web app | On macOS, use a standard-library `kaos_web.py` that binds to `127.0.0.1` on the port in `PORT` and serves HTML at `/`. See below for Node and static sites. | Activate a trial. Confirm the server now reports four active accounts instead of three. |
+| Data science | Python 3 and an offline sandbox on macOS or Linux. Use `kaos_preview.py` and optional flat `kaos_input.json`. The script prints one JSON line with metrics and an array of prediction records. | Change a value and choose **Run again**. Compare results on the same data. The built-in hourly forecast uses synthetic inputs and reports mean absolute error. |
+| iPhone | A Mac with Xcode, an iOS 17 or newer simulator runtime and self-contained SwiftUI files with one `@main` entry point. | Mark a habit complete in Simulator. Choose **Refresh screenshot** in Factory and check the weekly count. |
+| Android | macOS or Linux, JDK 17, Android SDK platform, build and command-line tools, platform tools, emulator and a matching Google APIs image. Use a self-contained `MainActivity.java` with a package and SDK widgets. | Try the app in the Android Emulator. Stop the preview to remove the temporary device. |
+
+![Forecast with editable demand, baseline and candidate errors and hourly predictions](../website/assets/factory/forecast.webp)
+
+Kaos runs one preview at a time. For two mobile targets, try each separately. Automatic launch covers a limited set of project layouts. For Flutter, Gradle projects, full Xcode projects and frameworks like Next.js, follow the project's instructions and verify the result with its own tools. Check individual app dependencies, accounts, credentials and external services separately. A preview never proves production readiness.
+
+## Play a game before you save the changes
 
 [Watch the walkthrough](https://youtu.be/fOZNjpPtehA) · [Captions](../media/build-result.vtt)
 
@@ -10,7 +41,7 @@ Open **Software Factory → Simple**. Choose **New folder** if your current fold
 
 > Build a multiplayer browser game with endless waves, bosses and upgrades. Let me play with a friend in a second tab. Include a README with a controls table. Use a self-contained index.html or a Node server with a start script and only ws as a dependency.
 
-Leave **Preview supported web projects** checked and choose **Plan and build**. Only use trusted projects. The preview can run generated code locally. In **Advanced**, preview is opt-in for immediate builds. Scheduled builds never start a preview automatically.
+Leave **Preview supported projects** checked and choose **Plan and build**. Only use trusted projects. The preview can run generated code locally. In **Advanced**, preview is opt-in for immediate builds. Scheduled builds never start a preview automatically.
 
 ## Follow the work
 
@@ -35,7 +66,7 @@ Read the description and look for skipped checks. **Server responded** means the
 
 Kaos serves changed browser files from a temporary copy on 127.0.0.1. A static build needs a changed index.html at the root or in public, dist or web. Assets must be in the patch. The limit is 16 MB. One preview can run at a time. It stops after an hour, when replaced or when Kaos exits.
 
-On macOS, Node 26 or newer can run a changed server entry point such as `node server/index.js` with a changed package.json and browser page. The server must accept PORT and serve HTML at the root. The preview supports no runtime dependencies or a compatible ws version. Kaos downloads ws 8.23.2 from npm over HTTPS and verifies the archive digest when needed. It does not execute npm scripts. Other frameworks, dependency combinations and native apps require a manual launch. Follow the project README in a trusted folder and check that the app works before treating it as finished.
+On macOS, Node 26 or newer can run a changed server entry point such as `node server/index.js` with a changed package.json and browser page. The server must accept PORT and serve HTML at the root. The preview supports no runtime dependencies or a compatible ws version. Kaos downloads ws 8.23.2 from npm over HTTPS and verifies the archive digest when needed. It does not execute npm scripts. Other Node frameworks and dependency combinations require a manual launch. Follow the project README in a trusted folder and check that the app works before treating it as finished.
 
 ## Recover an older build
 

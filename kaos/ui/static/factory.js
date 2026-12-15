@@ -282,8 +282,8 @@
           list.replaceChildren(small(result.reason),...result.targets.map(t=>node('change',
             line(el('strong',{text:t.label}),node(t.missing.length?'tag':'green',t.missing.length?'Setup needed':'Planned')),
             small(t.check),...t.missing.map(m=>node('skip',m)))),
-            !selectable&&node('proof',node('cap','Verification'),...result.checks.map(check=>small(check))),
-            !result.ready&&small('Fix the requirements and choose Check again, or clear automatic preview to build and test without launching. Kaos won’t install tools.'));
+            ...(!selectable?[node('proof',node('cap','Verification'),...result.checks.map(check=>small(check)))]:[]),
+            ...(!result.ready?[small('Check again after setup, or turn off the preview to build without launching. Kaos won’t install tools.')]:[]));
         }catch(e){if(i===seq)list.replaceChildren(small(e.message));}
       },delay);
     }
@@ -306,7 +306,7 @@
     const disabled=!model?'Connect a model in Settings first.':
       !['ask','auto'].includes(S.prefs.mode)?'Choose Ask before edits or Allow everything in Settings.':
       S.sandbox==='none'&&S.platform!=='win32'?'Install the project sandbox to build here.':'';
-    const prompt=el('textarea',{rows:5,maxlength:4000,required:true,'aria-label':'Project request',
+    const prompt=el('textarea',{rows:3,maxlength:4000,required:true,'aria-label':'Project request',
       placeholder:'Describe the app, feature or fix you want. What should it do?'},text);
     const progress=node('hint');
     const location=small('');
@@ -392,7 +392,7 @@
       }
     },'primary');
     launch.disabled=!!disabled;
-    prompt.oninput=describe;
+    prompt.oninput=()=>{progress.replaceChildren();describe();};
     prompt.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();launch.click();}};
     progress.setAttribute('role','status');
     describe();

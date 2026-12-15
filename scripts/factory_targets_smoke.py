@@ -15,15 +15,44 @@ from tests.test_science_specialists import CHANGES
 
 WEB = '''import os
 from http.server import HTTPServer,BaseHTTPRequestHandler
+accounts = {"Tide", "Sunrise", "Foundry"}
 class Page(BaseHTTPRequestHandler):
-    def do_GET(self):
+    def respond(self,body):
         self.send_response(200)
-        self.send_header("Content-Type","text/html")
+        self.send_header("Content-Type","text/html; charset=utf-8")
         self.end_headers()
+        self.wfile.write(body.encode())
+    def do_GET(self):
         if self.path=="/count":
-            self.wfile.write(b"12 active accounts")
+            self.respond(str(len(accounts))+" active accounts")
         else:
-            self.wfile.write(b"""<h1>Workspace usage</h1><button onclick="fetch('/count').then(r=>r.text()).then(v=>document.querySelector('p').textContent=v)">Refresh accounts</button><p></p>""")
+            self.respond("""<!doctype html><title>Folio</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f5f0;color:#192e28;margin:0;padding:5%;font:16px system-ui}
+header,article{display:flex;align-items:center;justify-content:space-between;gap:15px}
+header{font-weight:640;letter-spacing:-.8px;font-size:24px;border-bottom:1px solid #ccd1c9;padding-bottom:24px}
+small{color:#536761;font-size:14px;letter-spacing:0;font-weight:460}
+h1{font-size:clamp(30px,6vw,58px);letter-spacing:-.06em;margin:30px 0 0}
+section{border-radius:18px;background:#133d33;color:white;padding:28px;display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap;margin:36px 0 20px}
+strong{font-size:32px;letter-spacing:-1px;display:block;margin-bottom:10px}
+button{border:0;border-radius:24px;color:#16372b;background:#cbf983;font-weight:600;font-size:15px;padding:14px 22px}
+button:disabled{background:#cfe8db}article{padding:18px 0;border-bottom:1px solid #ccd1c9}
+</style>
+<header>Folio<small>Workspace / Billing</small></header><h1 id="count">Accounts</h1>
+<section><div><strong>Meadow Studio</strong><span id="plan">Trial · 7 days remaining</span></div><button>Activate trial</button></section>
+<article>Tide<small>Active · Studio</small></article><article>Sunrise<small>Active · Team</small></article><article>Foundry<small>Active · Studio</small></article>
+<script>
+async function refresh(){
+const count=await (await fetch('/count')).text();
+document.querySelector('#count').textContent=count;
+if(count.startsWith('4 ')){document.querySelector('#plan').textContent='Active · Team';const button=document.querySelector('button');button.textContent='Activated';button.disabled=true;}
+}
+refresh();
+document.querySelector('button').onclick=async()=>{await fetch('/activate',{method:'POST'});await refresh()};
+</script>""")
+    def do_POST(self):
+        if self.path=="/activate":accounts.add("Meadow")
+        self.respond("ok")
 HTTPServer(("127.0.0.1",int(os.environ["PORT"])),Page).serve_forever()
 '''
 IOS = """import SwiftUI

@@ -15,7 +15,9 @@
 | Share a rule | Review the rule and sync it through a private team. | [Project checks](project-checks.md) |
 | Extend the harness | Use the CLI, connect an MCP server or inspect Factory runs and evidence from an editor. | [MCP integration](mcp-integration.md) |
 
-## Kaos 3.12.2
+## Kaos 3.12.3
+
+[Check local tools before planning](factory-results.md). Try a subscription change against a local server, edit a forecast input, or open a small native app on a disposable simulator. Advanced lets you choose a different target.
 
 [Play a local browser build](factory-results.md), follow live assignments and review skipped checks. Kaos verifies the saved project before reporting **Applied**.
 

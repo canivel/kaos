@@ -54,7 +54,14 @@ class Mobile:
             raise ValueError("Install Xcode and an iOS Simulator runtime on macOS first.")
         self.step = "Checking Xcode and iOS runtimes"
         devices = json.loads(self.run("xcrun", "simctl", "list", "runtimes", "-j"))["runtimes"]
-        runtimes = [r for r in devices if r["isAvailable"] and r["name"].startswith("iOS ")]
+        runtimes = [
+            r
+            for r in devices
+            if r["isAvailable"]
+            and r["name"].startswith("iOS ")
+            and int(r["version"].split(".")[0]) >= 17
+            and any(t["name"].startswith("iPhone") for t in r.get("supportedDeviceTypes", []))
+        ]
         if not runtimes:
             raise ValueError("Install an iOS Simulator runtime in Xcode Settings.")
         runtime = runtimes[-1]

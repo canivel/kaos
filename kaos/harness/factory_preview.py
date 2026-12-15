@@ -143,7 +143,12 @@ def _launch_server(folder, info, assets):
         )
     python = info["runtime"] == "python-web"
     tool = "python3" if python else "node"
-    executable = browser._runtime(tool)
+    from kaos.harness import factory_environment
+
+    issues = factory_environment.tools("python-web" if python else "node", True)
+    if issues:
+        raise ValueError(" ".join(issues))
+    executable = browser._runtime(tool) if python else factory_environment.node_runtime()
     root = Path(folder).resolve()
     for name, data in assets.items():
         dest = root / name

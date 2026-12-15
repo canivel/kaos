@@ -17,7 +17,9 @@ Factory can also act as an MCP client. After signing in to Linear under Connecto
 
 In the [3.11 remote review preview](factory-remote-review.md), pass `{"cwd":"/projects/studio","run_id":"RUN_ID","remote_audit":true}` to `harness_factory_show` for up to 100 review action names and timestamps. The project must match the run. Pairing, handoff and revocation stay with the host. The response omits codes, names, device IDs and discussion.
 
-The `result` object on `harness_factory_show` reports `files_changed`, `applied`, `generated_test`, `skipped_checks` (up to four detected skip messages) and `preview` (static, node, node-ws or none). Preview type describes support. This tool does not start a server or return project text. [Inspect a local result](factory-results.md).
+Call `harness_factory_workflow` with `{"cwd":"/projects/habits","goal":"Build for iOS and Android","environment":true}` to see a proposed run plan. This read-only request looks at project and tool metadata. It returns `probed: false` and never executes tools. Use the desktop **Check again** button or `kaos factory environment` for local probes before relying on availability.
+
+The `result` object on `harness_factory_show` reports `files_changed`, `applied`, `generated_test`, `skipped_checks` (up to four detected skip messages) and `preview` (static, node, node-ws, python-web, python, forecast, ios, android or none). Preview type describes support. This tool does not start a server or return project text. [Inspect a local result](factory-results.md).
 
 Use `harness_factory_show` with the local run ID to inspect worker checkpoints and acceptance results for a reported bug. Use `kaos factory show RUN_ID` locally to review the patch and command output. Keep GitHub issue text out of approved commands. The tool only reads a run. [Report a problem](https://github.com/canivel/kaos/issues/new/choose) or [follow the verification guide](../CONTRIBUTING.md#verify-a-bug-with-software-factory).
 
