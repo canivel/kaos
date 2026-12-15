@@ -66,7 +66,7 @@ Suppose the team adds the label `reproduce-upload` after triage. Prepare one tru
 kaos factory watch /tmp/upload.json --label reproduce-upload --budget "12 calls" --limit 2 --approve
 ```
 
-In a second terminal run `kaos factory work` with the same database and configuration. The watcher polls the first 50 open entries for that label each minute, oldest first. It skips PRs, locked issues and assigned issues. The example queues up to two new issue revisions, with a separate 12-call budget for each. Add `--once` for a single poll. Stop the watcher with Ctrl+C. Check the queue separately for plans that already have approval.
+In a second terminal run `kaos factory work` with the same database and configuration. The watcher reads up to five pages of 50 open entries per minute, oldest first. It continues with the next page on the following poll. After it queues a job or reaches the end, the next poll starts at the beginning. See the [GitHub issue list parameters](https://docs.github.com/en/rest/issues/issues#list-repository-issues). It skips PRs, locked issues and assigned issues. The example queues up to two new issue revisions, with a separate 12-call budget for each. Add `--once` for a single poll. Stop the watcher with Ctrl+C. Check the queue separately for plans that already have approval.
 
 Kaos uses your plan for every match. It does not send a report, comment or linked file to a model. If the issue changes, closes or the repository moves, the approved revision cannot start. The final result stays local. Review the ticket and the test output before opening a draft PR.
 

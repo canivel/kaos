@@ -1,5 +1,7 @@
 [Kaos docs](../README.md) / Product proposal · December 14, 2026
 
+[Check release status and validation requirements for 3.9 through 4.1](releases-39-41.md)
+
 # A software factory inside Kaos
 
 **Shipped in 3.6.0.** The [local factory](../app.md#software-factory) supports editable plans, dependency scheduling, isolated workers, one optional reassignment, owner-supplied acceptance commands and combined verification. Applying the patch saves eligible checks. The [festival example](../../examples/festival) shows the flow.

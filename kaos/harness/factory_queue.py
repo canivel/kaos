@@ -184,6 +184,7 @@ class Queue:
                 if any(
                     r["scope"] == row["scope"]
                     and (r["plan"].get("issue") or {}).get("repo") == issue["repo"]
+                    and (r["plan"].get("issue") or {}).get("number") == issue["number"]
                     and (r["plan"].get("issue") or {}).get("revision") == issue["revision"]
                     for r in rows.values()
                 ):

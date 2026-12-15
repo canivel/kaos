@@ -310,3 +310,45 @@ def test_compare_service_counts_at_assertion():
     before = summary(dict(steps=[click, assertion]))
     assert before == summary(dict(steps=[dict(click, requests=1, saved=1), assertion]))
     assert before != summary(dict(steps=[click, dict(assertion, requests=3)]))
+
+
+def test_watch_paginates_without_rechecking_handled_revisions(project, monkeypatch):
+    import subprocess
+    from kaos.harness.issue_queue import Watch
+    from kaos.harness import intake
+
+    root, db = project
+    head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+    item = dict(id=251, number=251, state="open", labels=[dict(name="triage")])
+    requests = []
+
+    def fake(path):
+        requests.append(path)
+        if "issues?" in path:
+            page = int(path.split("&page=")[1])
+            if page <= 5:
+                return [dict(item, id=i, number=i, assignees=[dict(id=4)]) for i in range(50)]
+            return [dict(item, pull_request={}), item]
+        if "/issues/" in path:
+            return item
+        if "/branches/" in path:
+            return dict(commit=dict(sha=head))
+        return dict(default_branch="main")
+
+    monkeypatch.setattr(intake, "_gh", fake)
+    watcher = Watch(
+        Factory(db, None),
+        dict(plan(root), acceptance="python3 acceptance.py"),
+        "triage",
+        "auto",
+        "8 calls",
+    )
+    assert not watcher.poll()
+    assert len(requests) == 5
+    assert watcher.poll()["number"] == 251
+    requests.clear()
+    assert not watcher.poll() and not watcher.poll()
+    assert len(requests) == 6 and all("issues?" in req for req in requests)
+    item["updated_at"] = "new"
+    assert not watcher.poll()
+    assert watcher.poll()["number"] == 251
