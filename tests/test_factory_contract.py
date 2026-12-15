@@ -107,6 +107,8 @@ def test_repair_reports_only_failed_indices():
     assert "distinguishing" in CONTRACT.repair(cases, "New test did not fail")
 
 
-def test_supported_identity_examples():
-    _, cases = CONTRACT.parse([GOOD, "assert total(1, 2) is None\nassert total(2, 3) is False"])
+def test_none_and_boolean_results_use_the_same_equality_grammar():
+    _, cases = CONTRACT.parse([GOOD, "assert total(1, 2) == None\nassert total(2, 3) == False"])
     assert list(cases.values()) == ["None", "False"]
+    with pytest.raises(ValueError, match="=="):
+        CONTRACT.parse([GOOD, "assert total(1, 2) is None\nassert total(2, 3) is False"])
