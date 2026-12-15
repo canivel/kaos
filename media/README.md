@@ -6,6 +6,7 @@ This folder is outside the Vercel project. The source cuts and alternate sizes s
 
 Local previews pending release validation and YouTube upload
 
+- [Build a forecast service with four agents](specialists.mp4) · [Captions](specialists.vtt) · [Cover](covers/specialists-cover.jpg)
 - [Forecast electricity demand and catch an evening regression](forecast.mp4) · [Captions](forecast.vtt) · [Cover](covers/forecast-cover.jpg)
 - [Edit verification and scheduling from chat](verification.mp4) · [Captions](verification.vtt) · [Cover](covers/verification-cover.jpg)
 

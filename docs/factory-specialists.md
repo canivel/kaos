@@ -2,6 +2,8 @@
 
 **3.12 development preview.** Use this guide when you want Factory to write Python code. If you want to evaluate a model on real electricity readings without using a coding agent, [run the local forecast](factory-demand.md).
 
+[Watch the 68-second run](../media/specialists.mp4) · [Captions](../media/specialists.vtt)
+
 ## Define the delivery rule
 
 At midnight we predict the next 24 hours of electricity demand. The current service repeats last week’s reading for each hour. We want to replace it with the median of the past seven readings for that hour. Two conditions have to hold. The average absolute error must fall and the evening error must stay the same or fall. A reading delivered after the forecast deadline must never affect a prediction.

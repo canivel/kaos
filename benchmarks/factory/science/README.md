@@ -27,3 +27,11 @@ General alone passed five of the 36 paired cases. The full procedure alone passe
 The first run used a development checkout on one Mac with four builds in flight. Local contention contributes to wall time. The single model, correlated variants and small components limit generalization. Tests were kept outside the worker prompt. The fixtures are now public regression cases. Use fresh tasks before another promotion decision. We did not estimate dollar cost or measure user acceptance.
 
 The handoff digest checks were finalized while the matrix ran. We replayed all 91 passing patches under the integrated Factory code, with the same project inputs and owner tests. All 91 matched the recorded patch and passed again. This is a verification replay with no model calls. It does not add trials to the comparison.
+
+## Separate desktop demonstration
+
+After the comparison we tested the four-agent [starter](../../../examples/demand-team) in Chrome through Desk with the same local model. We stopped one setup attempt because the browser driver mistook preparation for completion. After fixing the driver, the first end-to-end build stopped in a tool loop. The model worker used 19 calls. Serving correctly stayed blocked. That build used 31 calls and 102,106 recorded tokens.
+
+We kept the 42-call and 125,000-token budget and the same final acceptance test. We changed the draft to the role-only procedure, moved component tests into the starter and asked each agent to finish after a successful verification. The next run reached review in 93.9 seconds using 28 calls and 72,426 tokens. The model and evaluation workers ran concurrently. The assembled code passed [1,000 additional synthetic cases](check_delivery.py) in a disposable offline copy. The candidate was selected 336 times and the baseline 664 times.
+
+This is one development retest involving multiple changes. It does not establish which change helped and does not change any benchmark score. The video shows the successful run. The patch remained in review.
