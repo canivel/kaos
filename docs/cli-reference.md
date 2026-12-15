@@ -1395,3 +1395,16 @@ kaos factory stage RUN_ID --approve
 kaos factory rollout status
 kaos factory rollout serve --approve
 ```
+
+## Evaluate project specialists
+
+Use an unlinked plan with a distinct acceptance command and one output per assignment. The first command creates a draft for inspection. The second shows local evidence. Use `--mode review` or `--mode auto` to opt into repeated check suggestions or eligible activation. The default mode is `evaluate`.
+
+```sh
+kaos factory evolve --draft ../team.json > ../selected.json
+kaos factory evolve --cwd .
+kaos factory evolve --cwd . --freeze ID
+kaos factory evolve --cwd . --restore ID
+```
+
+Review the selection, commands, folder and cost limit before using `kaos factory run ../selected.json --approve`. See the [forecast walkthrough](factory-specialists.md#evaluate-each-change).

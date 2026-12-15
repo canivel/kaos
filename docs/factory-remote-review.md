@@ -2,7 +2,7 @@
 
 **3.11 remote review preview.** Remote access starts only when you invite someone. Use a disposable project for this trial. The recording uses a scripted worker, a real test command and two browser windows on the same computer.
 
-[Watch the local preview](../media/remote-review.mp4) · [Read the captions](../media/remote-review.vtt)
+[Watch the local preview on YouTube](https://youtu.be/JhCBqen_GG4) · [Read the captions](../media/remote-review.vtt)
 
 ![Verified example showing the change and test](../media/covers/remote-review-cover.jpg)
 

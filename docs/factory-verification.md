@@ -1,6 +1,6 @@
 # Change the Factory verification plan in chat
 
-**Development preview.** [Watch the example](../media/verification.mp4) · [Captions](../media/verification.vtt) · [Cart project](../examples/cart-checks)
+**Kaos 3.12.** [Watch the example](../media/verification.mp4) · [Captions](../media/verification.vtt) · [Cart project](../examples/cart-checks)
 
 A customer adds a green shirt to a guest cart. After sign-in, the saved blue shirt returns and the green one disappears. The existing unit test passes because it covers an empty guest cart. The integration test catches the lost item.
 

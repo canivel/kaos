@@ -89,7 +89,7 @@ async def test_qualified_apply_freeze_and_project_boundaries(project, tmp_path):
         ("auto", "auto", True),
         ("review", "auto", False),
         ("auto", "review", False),
-        ("evaluate", "auto", False),
+        ("evaluate", "auto", None),
     ],
 )
 async def test_learn_only_repeated_and_independently_verified(project, choice, mode, active):
@@ -102,6 +102,9 @@ async def test_learn_only_repeated_and_independently_verified(project, choice, m
         if path == "one":
             assert not run["learned"]
     entries = list(checks.entries(service.bank, scope_key(cwd), None))
+    if active is None:
+        assert not entries
+        return
     assert len(entries) == 1
     assert entries[0][1]["status"] == ("active" if active else "pending")
     assert entries[0][0].target == "calc.old"
@@ -134,3 +137,126 @@ def test_plan_is_inert_and_sealed(project):
             evolution.select(service, cwd, jobs, VERIFY, check("features"), invalid)
     with pytest.raises(ValueError):
         service.start(cwd, "Goal", auto["assignments"], VERIFY, "off", acceptance=check("features"))
+
+
+@pytest.mark.asyncio
+async def test_independent_team_credit_and_new_file(project):
+    service, cwd = project
+    agents = {
+        "local": Editor({"one.py": "def price():return 3\n"}),
+        "other": Editor({"two.py": "def price():return 3\n"}),
+        "extra": Editor({"bonus.py": "value=2\n"}),
+    }
+    service.backend = agents.__getitem__
+    jobs = [
+        job("one"),
+        dict(job("two"), model="other"),
+        dict(job("bonus"), model="extra", after=[1]),
+    ]
+    final = f'"{sys.executable}" -B -c "import one,bonus;assert one.price()==3 and bonus.value==2"'
+    draft = evolution.select(service, cwd, jobs, VERIFY, final, "review")
+    run = service.start(cwd, "Trial", draft["assignments"], VERIFY, "review", acceptance=final)
+    await service.wait(run["id"])
+    assert run["state"] == "review", run["error"]
+    assert [w["evaluation"]["verdict"] for w in run["workers"]] == [
+        "verified",
+        "inconclusive",
+        "verified",
+    ]
+    assert all("bonus.value" not in msg for agent in agents.values() for msg in agent.prompts)
+    await service.apply(run["id"], "review")
+    assert len(evolution.overview(service, cwd)) == 2
+
+
+@pytest.mark.asyncio
+async def test_frozen_draft_cannot_run_or_leak_to_mcp(project):
+    from kaos.harness.mcp_tools import dispatch
+
+    service, cwd = project
+    run = await deliver(project, "one")
+    await service.apply(run["id"], "auto")
+    plan = evolution.select(service, cwd, [job("one")], VERIFY, check("one"), "auto")
+    item = evolution.overview(service, cwd)[0]
+    evolution.freeze(service, cwd, item["id"], True)
+    with pytest.raises(ValueError, match="selection changed"):
+        service.start(cwd, "Stale", plan["assignments"], VERIFY, "auto", acceptance=check("one"))
+    data = dispatch(
+        service.afs, "harness_factory_workflow", {"goal": "review", "cwd": cwd, "evolution": True}
+    )
+    assert json.loads(data)["specialists"][0]["frozen"]
+    assert cwd not in data and "calc" not in data and "one.py" not in data
+    with pytest.raises(ValueError, match="independent final acceptance"):
+        service.start(cwd, "Invalid", plan["assignments"], VERIFY, "auto")
+
+
+@pytest.mark.asyncio
+async def test_new_draft_respects_active_rule(project):
+    from types import SimpleNamespace
+
+    service, cwd = project
+    for file in ("one", "two"):
+        run = await deliver(project, file)
+        await service.apply(run["id"], "auto")
+    session = SimpleNamespace(
+        bank=service.bank, scope=scope_key(cwd), learning=True, check_mode="auto"
+    )
+    assert evolution.conflicts(session, "three.py", "import calc\ncalc.old()")
+    assert not evolution.conflicts(session, "three.py", "import calc\ncalc.new()")
+    session.check_mode = "off"
+    assert not evolution.conflicts(session, "three.py", "import calc\ncalc.old()")
+
+
+@pytest.mark.asyncio
+async def test_two_verified_fixes_repair_third_agent_before_execution(project):
+    from tests.test_component_agents import proposal
+    from tests.test_harness_session import ScriptedRouter
+    from kaos.harness.session import NativeBackend
+
+    service, cwd = project
+    for path in ("one", "two"):
+        run = await deliver(project, path)
+        await service.apply(run["id"], "auto")
+    router = ScriptedRouter(
+        [
+            proposal("import calc\ndef price():return calc.old()\n"),
+            proposal("import calc\ndef price():return calc.new()\n"),
+        ]
+    )
+    service.backend = lambda model: NativeBackend(router)
+    plan = evolution.select(service, cwd, [job("three")], VERIFY, check("three"), "auto")
+    run = service.start(
+        cwd, "Implement third price", plan["assignments"], VERIFY, "auto", acceptance=check("three")
+    )
+    await service.wait(run["id"])
+    assert run["state"] == "review", run["error"]
+    assert len(router.seen) == run["usage"]["calls"] == 2
+    assert "Project check failed" in router.seen[1][-1]["content"]
+    assert "calc.new" in router.seen[1][-1]["content"]
+    assert "three.price()==3" not in str(router.seen)
+
+
+def test_cli_selection_and_history(project, tmp_path):
+    from kaos.cli.factory import factory
+    from click.testing import CliRunner
+
+    service, cwd = project
+    draft = tmp_path / "plan.json"
+    draft.write_text(
+        json.dumps(
+            dict(
+                cwd=cwd,
+                goal="Build",
+                assignments=[job("model")],
+                verify=VERIFY,
+                acceptance=check("model"),
+            )
+        )
+    )
+    runner = CliRunner()
+    args = ["--db", str(tmp_path / "cli.db"), "evolve"]
+    result = runner.invoke(factory, args + ["--draft", str(draft)])
+    assert result.exit_code == 0, result.output
+    selected = json.loads(result.output)
+    assert selected["selection"][0]["role"] == "model" and selected["requires_approval"]
+    assert selected["assignments"][0]["evolution"] == "evaluate"
+    assert json.loads(runner.invoke(factory, args + ["--cwd", cwd]).output) == []

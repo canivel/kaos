@@ -6,6 +6,8 @@
 | --- | --- | --- |
 | Work with a coding agent | Use local or hosted models, parallel assignments, Simple or Advanced views, voice, file attachments and editable or forked messages. After an edit, a missing final summary gets a local recap. | [Desktop](app.md) |
 | Plan and verify a change | Assign up to four workers, set dependencies, use a fallback, run separate acceptance commands and inspect the combined patch. Check explicit requests to edit existing tests locally before running. | [Check assignments](tutorials/preflight.md) |
+| Select specialists | Create file assignments, verify contributions and reuse a successful specialist or freeze it. | [Agent evolution](factory-specialists.md#evaluate-each-change) |
+| Review a build together | Confirm the device, inspect one diff, discuss changes and revoke access. | [Factory review preview](factory-remote-review.md) |
 | Schedule a reviewed plan | Queue work, track a GitHub label, link a Linear issue, cancel or reassign a worker and recheck a patch. | [Scheduling](factory-39.md) |
 | Learn a deterministic check | Review repeated API changes, inspect both builds and see the next matching failure. Accepted checks run locally across model changes in the same scope. | [Photo imports](tutorials/photo-import.md) |
 | Evaluate what Kaos learned | See the event, comparison outcome, false alarms, runtime and recurring activity. Suspend, retire or restore a rule. | [Evidence](learning-310.md) |
@@ -13,9 +15,9 @@
 | Share a rule | Review the rule and sync it through a private team. | [Project checks](project-checks.md) |
 | Extend the harness | Use the CLI, connect an MCP server or inspect Factory runs and evidence from an editor. | [MCP integration](mcp-integration.md) |
 
-## Development preview
+## Kaos 3.12
 
-[Propose and edit verification in chat](factory-verification.md) and [forecast demand locally](factory-demand.md). The preview can block serving when evening accuracy drops.
+[Propose and edit verification in chat](factory-verification.md) and [forecast demand locally](factory-demand.md). Kaos can block serving when evening accuracy drops.
 
 [Create agents from file assignments](factory-specialists.md#reuse-the-agents-on-another-project), verify drafts in isolated copies and reuse a team locally without sharing project prompts or approvals.
 

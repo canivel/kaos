@@ -77,3 +77,5 @@ After the comparison we tested the four-agent [starter](../../../examples/demand
 We kept the 42-call and 125,000-token budget and the same final acceptance test. We changed the draft to the role-only procedure, moved component tests into the starter and asked each agent to finish after a successful verification. The next run reached review in 93.9 seconds using 28 calls and 72,426 tokens. The model and evaluation workers ran concurrently. The assembled code passed [1,000 additional synthetic cases](check_delivery.py) in a disposable offline copy. The candidate was selected 336 times and the baseline 664 times.
 
 This is one development retest involving multiple changes. It does not establish which change helped and does not change any benchmark score. The video shows the successful run. The patch remained in review.
+
+[Compare three procedures on six four-file pipelines](pipelines.md)

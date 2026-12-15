@@ -342,7 +342,7 @@
     let revision = 0;
     const remember = () => {
       draft = read(); approval.checked = false;
-      revision++; review.replaceChildren();showPlan();renderHandoff();
+      revision++; review.replaceChildren();decision.replaceChildren();showPlan();renderHandoff();
     };
     const checkPlan = button('Check assignments', async () => {
       const {cwd:path, goal:objective, workers} = read();
@@ -723,6 +723,7 @@
     function useAgents(jobs){
       if(planningId)return;
       const current=read().workers;
+      evolution.value=jobs.find(w=>w.evolution)?.evolution||'off';
       catalog=jobs.map(w=>({id:w.role,procedure:w.procedure,
         title:({data:'Data engineer',model:'Model developer',evaluation:'Evaluation engineer',serving:'Serving engineer'})[w.role]||'Component developer',
         description:'Kaos supplies the assigned source and its prerequisites, then runs your check.'}));
@@ -797,6 +798,7 @@
       ...[['off','Off'],['evaluate','Evaluate contributions'],['review','Review learned checks'],['auto','Automatic checks']].map(([value,text])=>el('option',{value,text})));
     evolution.value=plan.workers.find(w=>w.evolution)?.evolution||'off';
     const decision=node('stack'), evidence=node('stack');
+    cwd.addEventListener('input',()=>evidence.replaceChildren());
     const inspectEvidence=async()=>{
       const path=cwd.value.trim();
       try{
@@ -1084,8 +1086,18 @@
     const recurring = (r.learned || []).filter(rule=>!r.candidates.some(c=>c.title===rule.title&&c.proof.path===rule.file));
     const learnedBy = one => [...r.candidates.filter(c => one.files.includes(c.proof.path)),
       ...recurring.filter(rule=>one.files.includes(rule.file))];
+    const assessed=w.filter(one=>one.evaluation);
+    const contributions=assessed.length?node('box',line(title('Independent evaluation'),node('tag',assessed.filter(x=>x.evaluation.verdict==='verified').length+' of '+assessed.length+' verified')),
+      node('chain',...assessed.map(x=>node('proof',small(x.title),node(x.evaluation.verdict==='verified'?'green':'tag',
+        ({verified:'Passed twice · failed twice without this change',failed:'Acceptance failed',unattributed:'Model changed · no credit',inconclusive:'Contribution unclear'})[x.evaluation.verdict])))),
+      small(reviewMessage())):null;
+    function reviewMessage(){
+      if(!verified)return 'Kaos records credit only for applied builds.';
+      return (r.state==='applied'?'Applied results count toward future selections.':'Apply the reviewed patch to save evidence for future selections.')+
+        ' A verified contribution alone cannot activate a new rule.';
+    }
     const unproven = w.filter(one => !learnedBy(one).length && !one.repaired);
-    const warning = verified && r.mode !== 'off' && unproven.length ?
+    const warning = !assessed.length && verified && r.mode !== 'off' && unproven.length ?
       node('warning', el('strong',{text:'Test coverage and learning'}),
         'The suite passed. ' + (unproven.length === 1 ? 'One assignment produced' :
           unproven.length + ' assignments produced') + ' no new reusable check. Review the evidence before relying on future detection.') : null;
@@ -1199,7 +1211,7 @@
       flow, ...(resumable ? [node('route',title('Resume from saved work'),
         small(w.filter(x=>x.checkpoint).length + ' of ' + w.length + ' patches saved. Resume approves running unfinished work and tests with the same models and commands.'),
         el('code',{text:[r.verify,r.acceptance,...w.map(x=>x.acceptance)].filter(Boolean).join(' · ')}))] : []),
-      ...(warning ? [warning] : []), node('grid',node('work',r.error && node('block',r.error), r.issue && issueCard(r),...(r.browser||[]).map(e=>replayCard(e,r)),title('Workers'), ...workers,
+      ...(contributions?[contributions]:[]),...(warning ? [warning] : []), node('grid',node('work',r.error && node('block',r.error), r.issue && issueCard(r),...(r.browser||[]).map(e=>replayCard(e,r)),title('Workers'), ...workers,
         r.patch && details('Combined patch · ' + plural(count,'file'),patch,!live(r))),
       node('aside',node('box',line(title('Verification'),r.report && node(!passed?'red':r.state==='verifying'?'tag':'green', !passed?'Failed':r.state==='verifying'?'Running':verified?'Passed':'Incomplete')),
         el('code',{text:r.verify}), !r.report ? small(live(r)?'Waiting for the combined patch.':'Verification did not complete.') :

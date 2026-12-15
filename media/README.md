@@ -1,10 +1,12 @@
 # Kaos recordings
 
+[Chat permissions](https://youtu.be/PGj0NBXbY2g) · [Factory review](https://youtu.be/JhCBqen_GG4)
+
 - [Review a chat permission and retry a failed response](permission.mp4) · [Captions](permission.vtt) · [Cover](covers/permission-cover.jpg)
 
 This folder is outside the Vercel project. The source cuts and alternate sizes stay here for editing. All playback uses YouTube. See the [website guide](../website/README.md#tutorials) for updating timestamps, images and captions.
 
-Local previews pending release validation and YouTube upload
+Factory tutorials
 
 - [Build a forecast service with four agents](specialists.mp4) · [Captions](specialists.vtt) · [Cover](covers/specialists-cover.jpg)
 - [Forecast electricity demand and catch an evening regression](forecast.mp4) · [Captions](forecast.vtt) · [Cover](covers/forecast-cover.jpg)
@@ -45,3 +47,5 @@ A file transfer counts the same chunk twice. Follow a sample issue from the desk
 **Test a 10% rollout and roll it back locally in Kaos Software Factory**
 
 Stage two applied browser builds, send a small share of local visitors to the second version and restore the original files. This example uses the desktop preview on a development computer. It does not change a production deployment.
+
+[Evaluate individual contributions](evolution.mp4) · [Captions](evolution.vtt) · [Cover](covers/evolution-cover.jpg)

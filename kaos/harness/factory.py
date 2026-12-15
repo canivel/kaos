@@ -743,6 +743,12 @@ class Factory:
             for n, a in enumerate(assignments, 1)
         ]
         if profiles:
+            if any(i.get("evolution") for i in profiles):
+                if not acceptance or acceptance.strip() == verify.strip():
+                    raise ValueError("Use a separate acceptance test for specialist evaluation.")
+                from kaos.harness import evolution
+
+                evolution.validate(self, cwd, assignments, verify, acceptance)
             for worker, item in zip(workers, profiles, strict=True):
                 worker.update({k: item[k] for k in ("role", "procedure", "outputs")})
                 worker["title"] = item["title"]

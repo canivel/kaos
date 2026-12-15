@@ -93,6 +93,10 @@ def observe(service, run, workspace, before, after):
     command = regression.digest(run["verify"].encode())
     saved = []
     for path in run["files"]:
+        if any(
+            w.get("evolution") == "evaluate" and path in w.get("files", []) for w in run["workers"]
+        ):
+            continue
         if TEST.search(path) or PurePosixPath(path).suffix not in _SUFFIXES:
             continue
         try:

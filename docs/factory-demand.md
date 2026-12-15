@@ -1,6 +1,6 @@
 # Try the Data Science workflow in Software Factory
 
-**3.12 development preview.** This checkout includes an eight-stage local workflow for day-ahead electricity demand. The released 3.10 app does not contain it. The stages are built-in statistical procedures. No language model, remote service, autonomous agent training or production deployment is involved.
+**Kaos 3.12.** This checkout includes an eight-stage local workflow for day-ahead electricity demand. The stages are built-in statistical procedures. No language model, remote service, autonomous agent training or production deployment is involved.
 
 [Watch the narrated run](../media/forecast.mp4) · [Captions](../media/forecast.vtt) · [Try chat-based verification](factory-verification.md)
 

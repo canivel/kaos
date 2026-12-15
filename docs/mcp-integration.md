@@ -614,3 +614,7 @@ All take `--cwd PATH` on the group (`kaos connectors --cwd PATH ls`) to name the
 | `kaos connectors remove NAME` | Remove one of yours, with its saved sign-in. A project connector is defined in `.mcp.json`; turn it off instead. |
 
 `add` tries the connector after adding it; `--no-test` skips that.
+
+## Inspect specialist evaluation
+
+Call `harness_factory_workflow` with `{"cwd":"/projects/demand","goal":"Inspect specialist results","evolution":true}`. You get project-scoped specialist IDs, roles, versions, outcome counts, latest result and freeze state. The tool excludes prompts, filenames and commands. Use `harness_factory_show` on the individual build for worker verdicts. Selection, freezing and approval remain in the desktop and CLI. [Walkthrough](factory-specialists.md#evaluate-each-change)

@@ -1,6 +1,6 @@
 # Build a demand forecasting service with four agents
 
-**3.12 development preview.** Use this guide when you want Factory to write Python code. If you want to evaluate a model on real electricity readings without using a coding agent, [run the local forecast](factory-demand.md).
+**Kaos 3.12.** Use this guide when you want Factory to write Python code. If you want to evaluate a model on real electricity readings without using a coding agent, [run the local forecast](factory-demand.md).
 
 [Watch the 68-second run](../media/specialists.mp4) · [Captions](../media/specialists.vtt)
 
@@ -35,7 +35,7 @@ The model and evaluation workers can start together after the data worker finish
 4. Open the final acceptance output. A test reading of 400 kW arrives one hour late. It must be excluded. The baseline is 9 kW and the median is 5 kW. When the candidate improves the overall score but increases evening error, the service must return 9 kW.
 5. Review the diff and the output digests. Kaos checks each worker’s file contents on the combined patch. Recheck if unrelated project files changed. Applying writes the reviewed changes to the local folder. It never deploys the service.
 
-Learning follows your existing Factory setting. Active checks still run. This workflow uses built-in, versioned role procedures. It does not promote agents or change their procedures automatically.
+Factory applies your existing learning policy. Agent evolution starts off. Turn it on for an unlinked project to evaluate contributions and reuse the results.
 
 ## Let Kaos gather files and run the check
 
@@ -57,9 +57,33 @@ This path supports Python, JavaScript, TypeScript, Rust, Go, Java, Kotlin, Swift
 4. In another project, write new assignments with matching file types in the same order. Select **Use team**. Check the dependency order, choose the models and review the destination’s tests. Starting the build requires fresh approval.
 5. **Withdraw** removes that build’s contribution to the pool. Another shared build with an identical structure can still supply the template. Existing drafts and builds keep their assignments.
 
+## Evaluate each change
+
+[Watch the narrated tutorial](../media/evolution.mp4) · [Captions](../media/evolution.vtt)
+
+An electricity meter reports its 9 a.m. reading at noon. You want the forecast made at 10 a.m. to ignore it. Put that requirement in the owner acceptance test. A syntax check alone cannot detect the mistake.
+
+1. Open a trusted copy of [demand-team](../examples/demand-team) and choose **New build → Data Science team**. Use a model you configured. Confirm the project test and final acceptance test are distinct. Use trusted, repeatable commands. Kaos runs the final test multiple times in temporary copies.
+2. Set **Agent evolution** to **Evaluate contributions**, **Review learned checks** or **Automatic checks**. You can choose a mode before **Suggest plan**. For a manual assignment start with `Edit only features.py.` and describe the task. Choose **Select specialists** after changing files, dependencies, tests or models.
+3. Inspect each selection. Kaos uses a matching project result first, then a compatible team structure you shared on this device. Otherwise it derives a role from the filename and task. Ambiguous inputs use a file-specific developer. Each specialist owns one source file. These are versioned procedures using your configured models. Selection costs no model calls.
+4. Approve the plan. Factory checks the assembled result twice and repeats the owner test twice with one change removed at a time. Each verified file must turn both passes into failures with exit code 1. A missing module can cause that failure, so review the diff and test the behavior separately. A test that still passes gives no credit. Retries and model substitutions get no individual credit.
+5. Inspect **Independent evaluation** and apply only the change you want. Select **Edit and rerun → Select specialists** to see which roles return. **View results** lets you freeze or restore a specialist. Frozen specialists and those with a recent attributed failure use the standard verified draft. A failed team test alone cannot identify one worker.
+
+![Kaos evaluates each file independently](../website/assets/factory/evaluation.webp)
+
+### From two corrections to a check
+
+Suppose two importers call `photos.insert(upload)` and save duplicates. Your fix replaces that call with `photos.upsert(upload)`. Both files must pass independent tests and appear in separate applied builds in the same folder and project, under the same verification command. The change must be an eligible single-line call substitution. With **Automatic checks** and **Automatic** project learning enabled on both builds, Kaos can activate the check. The next eligible draft using the old call gets a repair request before verification. The original owner command stays out of the prompt.
+
+**Review learned checks** keeps the repeated substitution pending. **Evaluate contributions** skips learning that substitution. Existing project checks still apply. **Off** uses normal Factory behavior. [Inspect or retire a rule](learning-310.md). Freezing a specialist affects new selections separately from saved project checks.
+
+Kaos reads up to 200 recent qualifying build records in the same project folder. The same input file and evaluator count once. Rechecks do not earn credit. A changed model configuration or acceptance command requires new evidence. Project history stays local. Sharing a team transfers only its structure.
+
+[Compare General, fixed specialists and automatic selection](../benchmarks/factory/science/pipelines.md)
+
 ## Use the CLI or MCP
 
-Run these commands from the source checkout with the preview installed. Replace `MODEL` with a configured name from `kaos models ls`. Keep the plan outside the project. Inspect it before using the approval flag.
+Run these commands from the source checkout with Kaos 3.12 installed. Replace `MODEL` with a configured name from `kaos models ls`. Keep the plan outside the project. Inspect it before using the approval flag.
 
 ```sh
 cp -R examples/demand-team /tmp/my-demand-project
@@ -88,3 +112,16 @@ Use the destination project’s own plan for `next.json`. Omit `--team` to gener
 On 12 new Python tasks with the same local Qwen3.8 27B model, verified drafts passed all 12 using 31 calls. General passed 11 using 85 calls. The four-agent forecast example took one model call per file and passed 1,000 additional synthetic cases. These are small tasks on one model. [Read the results and limitations](../benchmarks/factory/science/README.md).
 
 In [108 matched builds](../benchmarks/factory/science/README.md), General and role-only workers each completed 88.9% of tasks. Workers with full procedures completed 75.0%. General remains the default. The team draft uses the role and file contract (`science/0`). To try the longer procedure in a separate experiment, change the `procedure` values in the draft JSON to `science/1` and review the plan again.
+
+## Evaluate project specialists
+
+Use an unlinked plan with a distinct acceptance command and one output per assignment. The first command creates a draft for inspection. The second shows local evidence. Use `--mode review` or `--mode auto` to opt into repeated check suggestions or eligible activation. The default mode is `evaluate`.
+
+```sh
+kaos factory evolve --draft ../team.json > ../selected.json
+kaos factory evolve --cwd .
+kaos factory evolve --cwd . --freeze ID
+kaos factory evolve --cwd . --restore ID
+```
+
+Review the selection, commands, folder and cost limit before using `kaos factory run ../selected.json --approve`. See the [forecast walkthrough](factory-specialists.md#evaluate-each-change).

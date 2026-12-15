@@ -6,12 +6,18 @@ These are the release targets and the evidence required for each. Kaos 3.9 cover
 | --- | --- | --- |
 | 3.9 · Software Factory | [Compare workflows](../devin-comparison.md), [schedule a build](../factory-39.md), reproduce a labeled issue, combine independent edits and [test a local rollout](../factory-39.md#try-a-local-canary-and-rollback) | Run live tracker and staging trials in authorized test projects. Measure complete feature delivery, time, usage and repeated defects with fresh tasks. Confirm no changes or publications occur after cancellation. |
 | 3.10 · Learning | Suggest rules from repeated fixes, evaluate false alarms and show recurring work | Test migration, retirement and restoration on independent projects and multiple models. |
-| 3.11 · Remote review | Pair with one run, inspect evidence, hand over control and revoke access | Validate protected transport and storage, sleep, network loss and recovery on separate devices. |
-| 3.12 · Project modules | [Select the workflow and run Data Science](factory-modules.md#data-science-from-research-to-operation) from research to serving | Check plan selection, baseline comparison, data leakage, serving and rollback on new projects. |
+| 3.11 · Remote review | Pair with one run, inspect evidence, hand over control and revoke access | Loopback pairing, forwarding and recovery tested. Physical-device trials remain open for this opt-in preview. |
+| 3.12 · Project modules | [Select the workflow and run Data Science](factory-modules.md#data-science-from-research-to-operation) from research to serving. [Create and evaluate project specialists](../factory-specialists.md#evaluate-each-change) | Check plan selection, baseline comparison, data leakage, serving and rollback on new projects. |
 | 3.13 · Specialist agents | [SaaS, mobile, Three.js games and AI research](factory-modules.md#four-more-modules) | Verify each workflow and compare it with General Factory on unseen tasks. |
 | 3.14 · Agent evolution | [Opt-in automatic evaluation, human feedback, levels and demotion](factory-modules.md#automated-benchmark-protocol) | Demonstrate that consent, budget limits, negative controls, rollback and retirement work across all five workflows. |
 | 4.0 · Team runners | Shared approval, budget, check versions and audit records | Complete 3.14 first. Verify isolation, deletion, export, recovery and managed sync across organizations and runner machines. |
 | 4.1 · Mobile | Review from native iOS and Android clients | Validate secure reconnect, notifications, voice, accessibility and signed upgrades on physical devices. |
+
+## Paid cloud and mobile remote control
+
+For 4.0, plan an opt-in outbound relay for paid customers. Work stays on the original computer. Keep command data, prompts, code and credentials out of relay logs. Test device binding, expiry, encryption, tenant isolation, lost devices, cost limits and revocation. Require an independent security review before launch.
+
+For 4.1, let the owner open a short-lived link or scan a QR code to continue an active conversation on another computer or a native iOS or Android client. Show messages, active tasks and one-time permission requests. Test reconnect after sleep, airplane mode, session changes and host restarts. A stale action must never repeat a command. The 3.11 Factory viewer only shares one build.
 
 ## Scope of the current evidence
 

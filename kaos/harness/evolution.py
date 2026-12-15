@@ -133,6 +133,8 @@ def select(service, cwd, assignments, verify, acceptance, mode):
     if any(not isinstance(w.get("model"), str) or not w["model"].strip() for w in jobs):
         raise ValueError("Choose a model for each assignment.")
     for w in jobs:
+        if w.get("auto_route"):
+            raise ValueError("Select one model per specialist. Turn off model routing first.")
         w["after"] = sorted(set(w["after"]))
         w["role"] = _role(w)
     pool = agent_pool.teams(service.afs, cwd, project=False)["pool"]
@@ -178,6 +180,18 @@ def select(service, cwd, assignments, verify, acceptance, mode):
         )
     specialists.contracts(jobs)
     return dict(assignments=jobs, selection=decisions, requires_approval=True)
+
+
+def validate(service, cwd, assignments, verify, acceptance):
+    """Revalidate saved drafts, including when a scheduled run becomes due."""
+    evolving = [w for w in assignments if w.get("evolution")]
+    if not evolving:
+        return
+    expected = select(service, cwd, assignments, verify, acceptance, evolving[0]["evolution"])
+    if specialists.seal(expected["assignments"]) != specialists.seal(assignments):
+        raise ValueError(
+            "Specialist selection changed. Select specialists and approve the new draft."
+        )
 
 
 def conflicts(session, path, code):

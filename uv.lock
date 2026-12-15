@@ -429,7 +429,7 @@ wheels = [
 
 [[package]]
 name = "kaos-harness"
-version = "3.11.0"
+version = "3.12.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
