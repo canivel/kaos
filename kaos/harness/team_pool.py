@@ -26,7 +26,8 @@ def check_set(service, ws, mode, verify):
 
     rules, scenarios = [], []
     if mode != "off":
-        for rule, entry in checks.entries(service.bank, ws.scope):
+        active = checks.ConflictIndex(checks.entries(service.bank, ws.scope))
+        for rule, entry in active.rows:
             if isinstance(rule, regression.Regression):
                 contents = regression._read(ws.root, rule.test)
                 if (
@@ -37,7 +38,7 @@ def check_set(service, ws, mode, verify):
                     raise ValueError(
                         "A regression test or its verifier differs from the active check."
                     )
-            if checks.conflicts(service.bank, ws.scope, rule, entry["entry_id"]):
+            if active.find(rule, entry["entry_id"]):
                 raise ValueError("Resolve conflicting active checks before dispatch.")
             rules.append(checks.canonical(rule))
         scenarios = [_fingerprint(x["spec"]) for x in browser.library(service.afs, ws.scope)]

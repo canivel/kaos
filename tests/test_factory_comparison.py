@@ -46,6 +46,9 @@ def test_matrix_keeps_failures_and_requires_exact_pairs(scoring):
     assert result["candidate"]["runs"] == len(cases)
     assert result["regressed"] == 3 and result["candidate"]["verified_without_scope_or_oracle"] == 2
     assert result["candidate"]["total_tokens"] is None
+    assert result["candidate"]["incomplete_usage_runs"] == 1
+    rows[1].update(input=0, output=0, calls=1)
+    assert scoring["summary"](before, index(rows, "factory"))["candidate"]["total_tokens"] is None
     assert result["candidate"]["checks_on_strict_success"] == len(cases) - 3
     assert result["project_bootstrap_95_percent"][1] <= 0
 

@@ -70,3 +70,17 @@ A reviewer can run `kaos factory pool client stop --job JOB_ID --approve`. An ow
 ## What we measured
 
 [The loopback benchmark](../benchmarks/factory/pool_load.py) sent 800 competing claims for 100 jobs on one Mac. Each job had eight contenders and one winner. We saw no duplicate assignments. The median time for all eight requests was 33.00 ms and the 95th percentile was 51.12 ms. The clients reported simulated completions. These are local coordination times, with no model or network transit. Reproduce from the repository root with `PYTHONPATH=. python benchmarks/factory/pool_load.py`.
+
+### Time to check for conflicting rules
+
+When a team reviews many changes at once, Kaos now reads the active rules once per batch. It groups potential conflicts by test path, setting key or overlapping source terms. It still checks scope, direction and file type before reporting a conflict. Enabling or retiring a rule takes effect on the next review.
+
+| Active rules | Lookups | Conflicts | Separate reads | One index per review |
+| ---: | ---: | ---: | ---: | ---: |
+| 32 | 40 | 8 | 13.45 ms | 0.31 ms |
+| 128 | 160 | 32 | 282.49 ms | 1.55 ms |
+| 256 | 320 | 64 | 1,530.96 ms | 4.62 ms |
+
+Each figure is the median of five local batches on a shared Mac. Every batch returned the same ordered list of conflicts in both implementations. These synthetic TypeScript rules have distinct names. Many rules sharing one name can require more comparisons. The timings cover conflict lookup and exclude model work, verification, Git and network transfer.
+
+[Inspect the five samples](../benchmarks/factory/check-set-results.json) or run `PYTHONPATH=. python benchmarks/factory/check_set_speed.py` from the repository root.

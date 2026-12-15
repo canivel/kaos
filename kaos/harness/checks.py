@@ -187,7 +187,7 @@ def canonical(rule):
     return json.dumps(data, sort_keys=True)
 
 
-def conflicts(bank, scope, rule, skip=None):
+def _conflicts(candidates, rule, skip):
     def clashes(other):
         if type(other) is not type(rule) or other.kind != rule.kind:
             return False
@@ -204,8 +204,37 @@ def conflicts(bank, scope, rule, skip=None):
             (rule.target == other.target and rule.replacement != other.replacement)
             or rule.target == other.replacement or rule.replacement == other.target)
 
-    return [entry["entry_id"] for other, entry in entries(bank, scope)
+    return [entry["entry_id"] for other, entry in candidates
             if entry["entry_id"] != skip and clashes(other)]
+
+
+def conflicts(bank, scope, rule, skip=None):
+    return _conflicts(entries(bank, scope), rule, skip)
+
+
+def _keys(rule):
+    if isinstance(rule, Setting):
+        yield ("setting", PurePosixPath(rule.path), rule.key)
+    elif isinstance(rule, Regression):
+        yield ("regression", rule.test)
+    elif rule.kind in ("literal", "call"):
+        for token in (rule.target, rule.replacement):
+            if token:
+                yield (rule.kind, getattr(rule, "suffix", ""), token)
+
+
+class ConflictIndex:
+    """Reuse one active snapshot for a batch. Never cache across approvals."""
+    def __init__(self, active):
+        self.rows = list(active)
+        self.lookup = {}
+        for position, (rule, _) in enumerate(self.rows):
+            for key in _keys(rule):
+                self.lookup.setdefault(key, []).append(position)
+
+    def find(self, rule, skip=None):
+        candidates = {i for key in _keys(rule) for i in self.lookup.get(key, ())}
+        return _conflicts((self.rows[i] for i in sorted(candidates)), rule, skip)
 
 
 def reuse(bank, source, target, eid):
@@ -397,14 +426,16 @@ def timeline(afs, scope, cwd=None):
         return json.loads(row[0]) if row else {}
 
     result = []
-    for rule, item in entries(bank, scope, ("active", "pending", "rejected")):
+    rows = list(entries(bank, scope, ("active", "pending", "rejected")))
+    index = ConflictIndex((r, e) for r, e in rows if e["status"] == "active")
+    for rule, item in rows:
         verdict = verdicts.get(item["entry_id"], {})
         src = origin(item)
         result.append(dict(describe(rule, item), author=src.get("team",{}).get("author"),
                            observations=src.get("observations", []),
                            team=team.get(item["entry_id"]), copied=bool(src.get("copied_from")),
                            recent=found[item["entry_id"]][:8],
-                           conflicts=conflicts(bank, scope, rule, item["entry_id"]) if item["status"] == "pending" else [],
+                           conflicts=index.find(rule, item["entry_id"]) if item["status"] == "pending" else [],
                            false_alarms=verdict.get("false_alarms", 0),
                            timed_pairs=verdict.get("timed_pairs", 0),
                            evaluation_ms=verdict.get("evaluation_ms", 0),

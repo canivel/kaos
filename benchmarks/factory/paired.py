@@ -101,13 +101,21 @@ def summary(old, new):
 
     def measure(rows):
         successes = sum(map(strict, rows))
-        complete = all("input" in r and "output" in r for r in rows)
+        missing = sum(
+            "input" not in r
+            or "output" not in r
+            or bool(r.get("usage_incomplete"))
+            or (r.get("calls", 0) > 0 and r.get("input") == 0)
+            for r in rows
+        )
+        complete = missing == 0
         amount = sum(r.get("input", 0) + r.get("output", 0) for r in rows)
         return dict(
             runs=len(rows),
             strict=successes,
             percent=round(100 * successes / len(rows), 2),
             median_seconds=round(median(r["seconds"] for r in rows), 3),
+            incomplete_usage_runs=missing,
             total_tokens=amount if complete else None,
             tokens_per_strict_success=round(amount / successes, 1)
             if complete and successes

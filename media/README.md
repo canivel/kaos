@@ -25,3 +25,15 @@ A file transfer counts the same chunk twice. Follow a sample issue from the desk
 Suggested YouTube title: How Kaos learns a check from two JavaScript fixes
 
 A camera importer and an album importer both save duplicates when a delivery repeats. Watch two scripted workers make the same fix, review the rule in Learning and see a third edit fail and recover. The app runs the project tests and the deterministic checks. [Try the photo library example](../examples/photo-library).
+
+[Review a browser fix on the iPhone simulator](companion.mp4) · [Captions](companion.vtt) · [Thumbnail](covers/companion-cover.jpg)
+
+**Review a duplicate upload fix on the Kaos iPhone simulator**
+
+A lost reply saves the same photo twice. Follow a reviewer from a single-use invitation to the two browser screenshots that show what changed. A scripted worker made the edit. Chrome replayed the upload against a local SQLite database. The host revokes the simulator’s access and the screenshots disappear. This development build requires a simulator and a local host.
+
+[Try a staged release and roll it back](rollout.mp4) · [Captions](rollout.vtt) · [Thumbnail](covers/rollout-cover.jpg)
+
+**Test a local release with 10% of visitors and roll it back in Kaos**
+
+Stage two applied browser builds, send a small share of local visitors to the second version and restore the original files. This example uses the desktop preview on a development computer. It does not change a production deployment.
