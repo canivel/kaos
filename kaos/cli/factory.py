@@ -262,12 +262,11 @@ def scenarios(obj, cwd, enable, retire):
 @click.option(
     "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
 )
-@click.option("--linear", metavar="TEAM", help="Read a Linear team using LINEAR_API_KEY.")
-def issues(cwd, linear):
+def issues(cwd):
     """Read open issues from this GitHub checkout. Requires authenticated gh."""
     from kaos.harness import intake
 
-    emit(execute(lambda: intake.issues(cwd, linear)))
+    emit(execute(lambda: intake.issues(cwd)))
 
 
 @factory.command("draft")

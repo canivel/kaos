@@ -142,8 +142,6 @@
       small('For a saved scenario, leave the new scenario field empty. Active checks run automatically.')),!!scenario.value);
     let issue=plan.issue || null, issueTimer, issueFetch=0;
     const inbox=node('stack'), watch=el('input',{type:'checkbox'});
-    const teamKey=el('input',{placeholder:'Leave blank for GitHub',value:issue?.provider==='linear'?issue.number.split('-')[0]:''});
-    teamKey.oninput=()=>{clearTimeout(issueTimer);issueFetch++;watch.checked=false;inbox.replaceChildren();};
     const selectedIssue=node('stack');
     function describeIssue(){
       selectedIssue.replaceChildren();
@@ -156,9 +154,9 @@
       clearTimeout(issueTimer);
       if(epoch!==ticket || !modal.getClientRects().length) return;
       const path=cwd.value.trim(), fetchId=++issueFetch;
-      inbox.replaceChildren(small(teamKey.value.trim()?'Checking Linear…':'Checking GitHub…'));
+      inbox.replaceChildren(small('Checking GitHub…'));
       try {
-        const {items}=await request('issues',{cwd:path,linear:teamKey.value.trim().toUpperCase()||null});
+        const {items}=await request('issues',{cwd:path});
         if(epoch!==ticket || path!==cwd.value.trim() || fetchId!==issueFetch) return;
         if(issue && !items.some(x=>x.repo===issue.repo && x.number===issue.number && x.revision===issue.revision)) {
           approval.checked=false;
@@ -172,8 +170,7 @@
     }
     watch.onchange=()=>{clearTimeout(issueTimer);if(watch.checked)refreshIssues();};
     cwd.addEventListener('input',()=>{issue=null;describeIssue();watch.checked=false;clearTimeout(issueTimer);inbox.replaceChildren();});
-    const issueOptions=details('GitHub issues and Linear',node('stack',
-      field('Linear team key',teamKey),small('Linear uses LINEAR_API_KEY and a clean GitHub checkout. Review the change locally.'),
+    const issueOptions=details('GitHub issues',node('stack',
       small('Use a clean checkout of the default branch and sign in with GitHub CLI. Only your instructions go to the workers.'),
       line(button('Load issues',refreshIssues),el('label',{class:'fx-consent'},watch,'Refresh every minute while planning')),
       inbox),!!issue);

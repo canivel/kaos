@@ -66,7 +66,6 @@ Run `/model` in the chat to list the model IDs the adapter offers. Type `/model 
 [Development preview guide](factory-39.md) with the waiting queue, worker controls and rechecks. CLI schedules require a running CLI worker. Desktop schedules use the desktop app.
 
 ```sh
-kaos factory issues --cwd . --linear ENG
 kaos factory schedule /tmp/plan.json --delay 5 --count 2 --interval 60 --budget "20 calls" --approve
 kaos factory queue
 kaos factory queue pause JOB_ID

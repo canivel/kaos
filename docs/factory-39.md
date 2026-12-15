@@ -8,7 +8,7 @@ A transfer resumes after a lost acknowledgement. Your client has already stored 
 
 ## Reproduce the bug
 
-Use a clean, trusted copy of your project. In **Software factory → New build**, open **GitHub issues and Linear**. Sign in with GitHub CLI for GitHub issues. For Linear, configure a read-only personal API key in the environment of the Kaos process and enter the team key, for example `ENG`. Both flows use a checkout with a GitHub origin. Kaos reads up to 50 recent issues. While you're planning, you can refresh the list every minute. Selecting a ticket does not run it.
+Use a clean, trusted copy of your project. In **Software factory → New build**, open **GitHub issues**. Sign in with GitHub CLI. Use a clean checkout of the default branch with a GitHub origin. Kaos requests up to 50 recent entries and filters out pull requests. While you're planning, you can refresh the list every minute. Selecting a ticket does not run it.
 
 Write your own goal and assignment. Ticket descriptions and comments do not become worker instructions. For a project with a Python function named `advance` in `resume.py`, use `python3 -m unittest discover` as the project command and this separate acceptance command.
 
@@ -56,7 +56,7 @@ Only configured local routes are available. This does not launch an arbitrary ap
 
 ## Review and learn
 
-Apply the verified patch locally or separately approve a GitHub draft. Linear-linked builds support local review and apply. Kaos does not publish a GitHub draft for a Linear issue or change its status.
+Apply the verified patch locally or separately approve a GitHub draft.
 
 With automatic learning enabled, Kaos can save a check if the new test identifies the original failure twice and passes on the corrected version twice. Keep the test in the repository. A colleague who imports the check can replay it during later edits. See [team sharing](project-checks.md#sharing-a-regression-test-with-a-teammate).
 

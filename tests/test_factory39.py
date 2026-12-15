@@ -159,37 +159,6 @@ def test_live_browser_retry(project, monkeypatch):
         assert after["service"] == {"requests": 2, "saved": 1} and after["passed"]
 
 
-def test_linear_revision(project, monkeypatch):
-    from kaos.harness import linear, intake
-
-    root, _ = project
-    issue = dict(
-        id="0" * 36,
-        identifier="APP-81",
-        title="Retry",
-        updatedAt="today",
-        team={"key": "APP"},
-        state={"type": "started"},
-    )
-
-    def query(q, **v):
-        assert "description" not in q and "mutation" not in q
-        return {"issues": {"nodes": [issue]}} if "team" in v else {"issue": issue}
-
-    monkeypatch.setattr(linear, "_read", query)
-    (ticket,) = intake.issues(root, "APP")
-    verified = intake.verify(root, ticket)
-    assert "title" not in verified and verified["head"]
-    with pytest.raises(ValueError):
-        intake.issues(root, "APP }")
-    issue["updatedAt"] = "tomorrow"
-    with pytest.raises(ValueError, match="changed"):
-        intake.verify(root, verified)
-    issue["state"]["type"] = "completed"
-    with pytest.raises(ValueError, match="active"):
-        intake.verify(root, verified)
-
-
 @sandbox
 @pytest.mark.parametrize("action", ["cancel", "reassign"])
 async def test_worker_intervention(project, action):
