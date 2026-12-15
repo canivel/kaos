@@ -50,7 +50,7 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 [Schedule a fix and review the result](docs/factory-39.md) · [Compare the documented Devin and Kaos workflows](docs/devin-comparison.md)
 
-Give Kaos a trusted plan, a budget and an independent acceptance test. Schedule it for later or watch a GitHub label for a known regression. When a worker gets stuck, you can reassign its task. If someone edits an unrelated file while you review the patch, Kaos can rerun verification on the new base. Applying the patch and opening a draft PR both require your approval.
+Link a GitHub issue or [look up a Linear ticket](docs/factory-39.md#link-a-linear-issue-through-mcp) with the same MCP sign-in you use in chat. Give Kaos a trusted plan, a budget and an independent acceptance test. Schedule it for later or watch a GitHub label for a known regression. When a worker gets stuck, you can reassign its task. If someone edits an unrelated file while you review the patch, Kaos can rerun verification on the new base. Applying the patch and opening a draft PR both require your approval.
 
 A photographer uploads one photo. The server stores it, the response gets lost and the retry creates a duplicate. The smoke test passes. **Kaos counts the saved photos in Chrome and blocks the patch.**
 

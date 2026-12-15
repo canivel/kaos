@@ -13,6 +13,8 @@ Both need the `mcp` extra: `pip install "kaos-harness[mcp]"` (or `[all]`).
 
 ## Reviewing issue fixes
 
+Factory can also act as an MCP client. After signing in to Linear under Connectors, [link a single Linear ticket](factory-39.md#link-a-linear-issue-through-mcp) with `kaos factory issues --linear APP-123`. Kaos uses `get_issue` for a title and revision metadata. This lookup cannot update the ticket or grant permission to start a build.
+
 Use `harness_factory_show` with the local run ID to inspect worker checkpoints and acceptance results for a reported bug. Use `kaos factory show RUN_ID` locally to review the patch and command output. Keep GitHub issue text out of approved commands. The tool only reads a run. [Report a problem](https://github.com/canivel/kaos/issues/new/choose) or [follow the verification guide](../CONTRIBUTING.md#verify-a-bug-with-software-factory).
 
 ## Contents

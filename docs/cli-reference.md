@@ -86,6 +86,7 @@ kaos factory scenarios --cwd .
 kaos factory scenarios --enable RUN_ID
 kaos factory scenarios --retire RUN_ID
 kaos factory issues --cwd .
+kaos factory issues --linear APP-123 --cwd .  # Read one ticket via the signed-in Linear MCP connector
 kaos factory draft RUN_ID --approve
 kaos factory evidence --cwd .
 kaos factory reuse ENTRY_ID --source /path/to/original --cwd .

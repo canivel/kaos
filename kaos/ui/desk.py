@@ -1574,7 +1574,7 @@ async def api_factory(request: Request) -> JSONResponse:
             return JSONResponse(f.pause(rid))
         from kaos.harness import browser, checks, intake
         if action == "issues":
-            return JSONResponse({"items":await asyncio.to_thread(intake.issues,cwd)})
+            return JSONResponse({"items":await asyncio.to_thread(intake.issues,cwd,data.get("linear"))})
         if action in ("start", "schedule", "apply","recheck","resume","draft","install_browser","scenario","reuse","stage","delivery_change"):
 
             if prefs["mode"] not in ("auto", "ask") or data.get("approved") is not True:

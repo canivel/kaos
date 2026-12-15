@@ -12,6 +12,8 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 
 ## Software Factory in 3.9
 
+[Link one Linear ticket using your MCP connection](factory-39.md#link-a-linear-issue-through-mcp) or [watch a GitHub label](factory-39.md#watch-for-a-known-regression).
+
 [Read the 240-run development benchmark and team replay results](../benchmarks/factory/preview.md)
 
 [See what works locally and what still needs validation for 3.9 through 4.1](roadmap/releases-39-41.md)

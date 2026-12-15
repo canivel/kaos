@@ -72,6 +72,15 @@ In a second terminal run `kaos factory work` with the same database and configur
 
 Kaos uses your plan for every match. It does not send a report, comment or linked file to a model. If the issue changes, closes or the repository moves, the approved revision cannot start. The final result stays local. Review the ticket and the test output before opening a draft PR.
 
+### Link a Linear issue through MCP
+
+1. In **Connectors**, enable **Linear** and sign in to the [official Linear MCP server](https://linear.app/docs/mcp). Use the built-in connector with its default name. Kaos uses the same sign-in you use in chat.
+2. Start a build in a clean checkout with a GitHub origin. Expand **Linear issue**, enter one key such as `APP-123` and choose **Look up in Linear**. Check the title and select **Link issue**.
+3. Enter the goal in your own words and supply an independent acceptance command. Kaos reads the ticket title and revision metadata. It does not fetch comments or ask a worker to follow instructions from a ticket.
+4. Confirm that the test fails before the fix. Kaos checks the ticket again when work starts and before apply. A changed revision, a closed issue or a lost connection blocks verification. If the issue changed, review it before starting again.
+
+From the same checkout, run `kaos factory issues --linear APP-123` and use the returned object as the plan’s `issue`. The signed-in user connector must be enabled. A project-defined server cannot replace it. This integration is read-only. You review and apply the result locally. The GitHub label watcher and draft PR command are for GitHub issues only.
+
 ## What Kaos verifies before accepting a small fix
 
 When an assignment names a simple Python stub and a new matching unittest file in the repository root, Kaos can build the test from literal examples. The worker supplies a function and examples such as `assert advance(3, 3) == 3`. Kaos writes a labeled assertion for the value and a second one for its type. An example that contains another function call or a calculation as its expected value is rejected. This keeps example data separate from executable test logic.

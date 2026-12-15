@@ -1,6 +1,6 @@
 # Kaos 3.9 through 4.1
 
-These are the release targets and the evidence required for each. Kaos 3.9 covers local Factory work and GitHub intake. Linear remains in development. Each release needs a tested installer, a verified update from the previous release, a matching Python package, working help and MCP responses, and published documentation and video links for its supported features.
+These are the release targets and the evidence required for each. Kaos 3.9 covers local Factory work and GitHub intake. [Link one Linear issue](../factory-39.md#link-a-linear-issue-through-mcp) through the existing MCP sign-in. Continuous Linear polling remains planned. Each release needs a tested installer, a verified update from the previous release, a matching Python package, working help and MCP responses, and published documentation and video links for its supported features.
 
 | Target | Scope | Required before release |
 | --- | --- | --- |
@@ -15,6 +15,17 @@ These are the release targets and the evidence required for each. Kaos 3.9 cover
 - The [240-run comparison](../../benchmarks/factory/preview.md) reused small Python features. Swarm passed 78.3% of variants. Factory passed 71.7%, below the earlier 73.3%. Team checks identified the original fault in 62.5% of all Factory attempts. We still need unseen tasks and a simultaneous baseline.
 - The [scheduler cancellation test](../../tests/test_factory39.py) interrupts an active build. It checks that the worker exits before the queue releases the job, the original files stay intact and the incomplete patch cannot be applied.
 - The [Devin review](../devin-comparison.md) compares documentation. It contains no paid sessions, performance ranking or estimates of Devin quality.
-- The live GitHub check found no matching tickets and rejected a closed issue. Local fixtures cover positive matches, duplicate revisions, pagination and closing an issue before dispatch. The [photo retry](../../examples/photo-retry) runs in Chrome with a disposable SQLite service. The desktop preview serves selected static file types on loopback. No production service was changed.
+- Two polls of [GitHub issue #82](https://github.com/canivel/kaos/issues/82) produced one scheduled job. We closed the issue and ran the dispatcher. It blocked the job with zero worker runs. The checkout stayed clean. Local fixtures also cover pagination. The [photo retry](../../examples/photo-retry) runs in Chrome with a disposable SQLite service. The desktop preview serves selected static file types on loopback. No production service was changed.
 
 See the [evaluation protocol](software-factory.md#evaluation-before-release) for how to score a run. Separate development retests, independent tasks and component timing. Keep failures in the denominator and record unknown usage separately.
+
+## Linear through MCP
+
+A live test through the existing [Linear connector](https://linear.app/docs/mcp) linked an active issue and rejected it after completion. The desktop lookup and CLI both rejected a completed issue. A second API key would give users another credential to configure and revoke. A chat connection alone does not authorize unattended work.
+
+Before enabling automatic intake, test the following with a consenting workspace.
+
+1. Ask the owner to approve a team, a label, a fixed plan and a per-issue limit. Restrict the watcher to issue reads.
+2. Queue one job for one revision. Poll again and restart Kaos. Confirm the queue still contains one job.
+3. Change the assignment, label, status or issue text. Check that an old approval cannot start work. Recheck before submitting any result.
+4. Remove the connector grant, disconnect the account or change workspaces. Confirm polling stops and no existing job can run under the new identity. Require a new approval before resuming.

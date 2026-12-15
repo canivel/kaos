@@ -141,39 +141,52 @@
       scenarios,field('New scenario · optional',scenario),line(sample,install),
       small('For a saved scenario, leave the new scenario field empty. Active checks run automatically.')),!!scenario.value);
     let issue=plan.issue || null, issueTimer, issueFetch=0;
-    const inbox=node('stack'), watch=el('input',{type:'checkbox'});
+    const linearKey=el('input',{placeholder:'APP-123',value:issue?.provider==='linear'?issue.number:''});
+    const issueLabel=t=>t.provider==='linear'?'Linear · '+t.number:t.repo+' #'+t.number;
+    const githubList=node('stack'), linearList=node('stack'), watch=el('input',{type:'checkbox'});
     const selectedIssue=node('stack');
     function describeIssue(){
       selectedIssue.replaceChildren();
-      if(issue) selectedIssue.append(node('route',node('cap','Linked issue'),line(el('b',{text:issue.repo+' #'+issue.number}),
-        button('Unlink',()=>{issue=null;describeIssue();remember();})),
+      if(issue) selectedIssue.append(node('route',node('cap','Linked issue'),line(el('b',{text:issueLabel(issue)}),
+        button('Unlink',()=>{approval.checked=false;issue=null;describeIssue();remember();})),
         small('Describe the fix in your own words. Supply an independent acceptance command that exits 1 before the fix. Kaos checks it twice before work starts.')));
     }
     describeIssue();
-    async function refreshIssues() {
+    async function refreshIssues(linear=null) {
       clearTimeout(issueTimer);
       if(epoch!==ticket || !modal.getClientRects().length) return;
       const path=cwd.value.trim(), fetchId=++issueFetch;
-      inbox.replaceChildren(small('Checking GitHub…'));
+      const inbox=linear?linearList:githubList;
+      (linear?githubList:linearList).replaceChildren();
+      inbox.replaceChildren(small(linear?'Checking Linear…':'Checking GitHub…'));
       try {
-        const {items}=await request('issues',{cwd:path});
-        if(epoch!==ticket || path!==cwd.value.trim() || fetchId!==issueFetch) return;
-        if(issue && !items.some(x=>x.repo===issue.repo && x.number===issue.number && x.revision===issue.revision)) {
+        const {items}=await request('issues',{cwd:path,linear});
+        if(epoch!==ticket || path!==cwd.value.trim() || fetchId!==issueFetch || (linear&&linear!==linearKey.value.trim())) return;
+        if(issue && (issue.provider==='linear')===!!linear && !items.some(x=>x.repo===issue.repo && x.number===issue.number && x.revision===issue.revision)) {
           approval.checked=false;
           error('The linked issue changed or left the recent list. Review it before continuing.');
         }
-        inbox.replaceChildren(...items.map(item=>node('rule',el('strong',{text:'#'+item.number+'  '+item.title}),
-          button('Link issue',()=>{issue=item;describeIssue();remember();}))));
+        inbox.replaceChildren(...items.map(item=>node('rule',el('strong',{text:issueLabel(item)+'  '+item.title}),
+          button('Link issue',()=>{approval.checked=false;issue=item;describeIssue();remember();}))));
         if(!items.length) inbox.append(small('No open issues in the latest 50 entries.'));
-      } catch(e) {inbox.replaceChildren(small(e.message));}
+      } catch(e) {if(fetchId===issueFetch)inbox.replaceChildren(small(e.message));}
       if(watch.checked && epoch===ticket && fetchId===issueFetch) issueTimer=setTimeout(refreshIssues,60000);
     }
     watch.onchange=()=>{clearTimeout(issueTimer);if(watch.checked)refreshIssues();};
-    cwd.addEventListener('input',()=>{issue=null;describeIssue();watch.checked=false;clearTimeout(issueTimer);inbox.replaceChildren();});
+    cwd.addEventListener('input',()=>{issue=null;describeIssue();watch.checked=false;clearTimeout(issueTimer);issueFetch++;linearList.replaceChildren();githubList.replaceChildren();});
     const issueOptions=details('GitHub issues',node('stack',
       small('Use a clean checkout of the default branch and sign in with GitHub CLI. Only your instructions go to the workers.'),
-      line(button('Load issues',refreshIssues),el('label',{class:'fx-consent'},watch,'Refresh every minute while planning')),
-      inbox),!!issue);
+      line(button('Load issues',()=>refreshIssues()),el('label',{class:'fx-consent'},watch,'Refresh every minute while planning')),
+      githubList),!!issue&&!issue.provider);
+    const linearOptions=details('Linear issue',node('stack',
+      small('Sign in to Linear in Connectors. Use a clean GitHub checkout. Review and apply the fix locally.'),
+      field('Issue key',line(linearKey,button('Look up in Linear',()=>{
+        const key=linearKey.value.trim();
+        if(!key){error('Enter a Linear issue key.');return;}
+        watch.checked=false;refreshIssues(key);
+      }))),
+      linearList),issue?.provider==='linear');
+    linearKey.oninput=()=>{linearList.replaceChildren();};
     const assignments = node('assignments');
     const memory = node('memory');
     const planning = node('hint');
@@ -387,7 +400,7 @@
     start.disabled = !!disabled;
     suggest.disabled = !models.length || unsupported;
     const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval) remember(); }},
-      node('work', field('Project folder', line(cwd, choose)), issueOptions,selectedIssue,field('Build goal',goal),
+      node('work', field('Project folder', line(cwd, choose)), issueOptions,linearOptions,selectedIssue,field('Build goal',goal),
         line(title('Assignments'),suggest,add), planning,
         small('Workers start together unless you select a prerequisite. Each worker owns different files. Choose a model for one automatic retry in a fresh copy.'),
         assignments),
@@ -463,7 +476,7 @@
       try {const {url}=await request('draft',{id:r.id,approved:true});r.draft=url;view(r);}
       catch(e){send.disabled=false;error(e);}
     });
-    return node('box',line(title(t.repo+' #'+t.number),node('tag',r.reproduced?'Reproduced twice':'Checking issue')),
+    return node('box',line(title(t.provider==='linear'?'Linear · '+t.number:t.repo+' #'+t.number),node('tag',r.reproduced?'Reproduced twice':'Checking issue')),
       r.baseline && details('Original failure',el('pre',{text:r.baseline})),
       r.draft ? el('a',{href:r.draft,text:'View draft on GitHub ↗',target:'_blank',rel:'noopener'}) :
         !t.provider && r.state==='review' && line(send,small('Publishes changed files and test verdicts. Images and logs stay local. Open the draft before applying locally.')));

@@ -4,6 +4,7 @@ All notable changes to KAOS are documented here.
 
 ## [3.9.0] - 2026-12-15
 
+- Link one active Linear ticket with the built-in MCP connector. Recheck the revision before work and before local application.
 - Schedule a reviewed Factory plan with a call budget. Watch a GitHub label for one known regression. Review the independent failure and the proposed patch before applying it.
 - Cancel or reassign one worker. Combine separate edits to the same file when Git can reconcile them, then run the combined verification again.
 - Recheck a patch after unrelated edits. Reproduce a lost upload response with a temporary SQLite service and Chrome. Stage a verified static build locally and restore the previous version.
