@@ -106,7 +106,7 @@ def observe(service, run, workspace, before, after):
         signature = regression.digest((checks.canonical(rule) + command).encode())
         db = service.afs.conn
         previous = db.execute(
-            """SELECT e.agent_id,e.event_id FROM events e
+            """SELECT e.agent_id,e.event_id,json_extract(e.payload,'$.file') FROM events e
             JOIN harness_sessions s ON s.session_id=e.agent_id
             WHERE s.scope=? AND e.event_type=? AND e.agent_id<>?
             AND json_extract(e.payload,'$.signature')=? AND json_extract(e.payload,'$.file')<>?
@@ -134,6 +134,9 @@ def observe(service, run, workspace, before, after):
             ),
         )
         db.commit()
+        from kaos.harness.evolution import activate
+
+        automatic = activate(service, run, path, previous[0], previous[2], rule)
         result = service.bank.apply(
             scope,
             dict(
@@ -142,7 +145,7 @@ def observe(service, run, workspace, before, after):
                 kind="check",
                 text=json.dumps(asdict(rule), sort_keys=True),
                 subject=path,
-                status="pending",
+                status="active" if automatic else "pending",
                 observations=[previous[0], run["id"]],
                 source_events=[current, proof],
             ),

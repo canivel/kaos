@@ -509,8 +509,11 @@ def workflow(goal, cwd, choice):
 
 
 @factory.command()
-@click.option("--project", type=click.Path(exists=True, file_okay=False),
-              help="Read demand.csv here instead of the bundled UCI data.")
+@click.option(
+    "--project",
+    type=click.Path(exists=True, file_okay=False),
+    help="Read demand.csv here instead of the bundled UCI data.",
+)
 @click.option("--peak", is_flag=True, help="Replay the July window with worse evening accuracy.")
 @click.option("--approve", metavar="LOCK", help="Run the exact reviewed plan.")
 @click.option("--show", metavar="ID", help="Read an existing run with its evidence.")
@@ -565,7 +568,9 @@ def checks_draft(ctx, cwd, change):
     proposal = info["proposal"]
     result = dict(proposal)
     for message in change:
-        result.update(execute(lambda: revise(proposal, message, bool(info["verify"]) and mode != "off")))
+        result.update(
+            execute(lambda: revise(proposal, message, bool(info["verify"]) and mode != "off"))
+        )
     if result["verify"] and result["verify"] == result["acceptance"]:
         raise click.ClickException("Choose different main and final checks.")
     result["browser_replays"] = sum(x["status"] == "active" for x in info["scenarios"])
@@ -632,3 +637,45 @@ def agents(ctx, cwd, share, withdraw, draft, team):
         jobs = execute(lambda: agent_pool.draft(db, cwd, spec["assignments"], team))
         return emit(dict(spec, cwd=str(Path(cwd).resolve()), assignments=jobs))
     emit(execute(lambda: agent_pool.teams(db, cwd)))
+
+
+@factory.command("evolve")
+@click.option("--draft", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--mode",
+    type=click.Choice(["evaluate", "review", "auto"]),
+    default="evaluate",
+    show_default=True,
+)
+@click.option("--cwd", type=click.Path(exists=True, file_okay=False))
+@click.option("--freeze", metavar="ID")
+@click.option("--restore", metavar="ID")
+@click.pass_obj
+def evolve(obj, draft, mode, cwd, freeze, restore):
+    """Inspect project evidence or select specialists in a JSON draft. No workers run."""
+    from kaos.harness import evolution
+
+    service, learning = obj
+
+    def action():
+        if sum(map(bool, (draft, freeze, restore))) > 1:
+            raise ValueError("Choose a single action.")
+        if draft:
+            data = json.loads(draft.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or data.get("issue") or learning == "off":
+                raise ValueError("Use an unlinked plan with learning enabled.")
+            folder = Path(data["cwd"]).resolve(strict=True)
+            if not folder.is_dir() or (cwd and Path(cwd).resolve() != folder):
+                raise ValueError("Select the same folder as the plan.")
+            data.update(
+                evolution.select(
+                    service, folder, data["assignments"], data["verify"], data["acceptance"], mode
+                )
+            )
+            data["cwd"] = str(folder)
+            return data
+        if freeze or restore:
+            return evolution.freeze(service, cwd or ".", freeze or restore, bool(freeze))
+        return evolution.overview(service, cwd or ".")
+
+    emit(execute(action))

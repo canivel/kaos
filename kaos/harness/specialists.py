@@ -12,6 +12,7 @@ import re
 
 VERSION = "science/1"
 DIRECT = "science/2"
+EVOLVED = "science/3"
 ROLES = {
     "data": (
         "Data engineer",
@@ -43,17 +44,22 @@ def profile(spec):
         raise ValueError("Invalid worker.")
     role = spec.get("role")
     if not role:
-        if spec.get("procedure") or spec.get("outputs") or role not in (None, ""):
+        if (
+            spec.get("evolution")
+            or spec.get("procedure")
+            or spec.get("outputs")
+            or role not in (None, "")
+        ):
             raise ValueError("Choose a specialist for these outputs.")
         return None
     if any(k in spec for k in ("guidance", "permissions", "tools", "hooks")):
         raise ValueError("Role procedures and permissions are built into Kaos.")
     version = spec.get("procedure", DRAFT_VERSION)
-    custom = role == "component" and version == DIRECT
+    custom = role == "component" and version in (DIRECT, EVOLVED)
     if (
         not isinstance(role, str)
         or (role not in ROLES and not custom)
-        or version not in (VERSION, FROZEN, DIRECT)
+        or version not in (VERSION, FROZEN, DIRECT, EVOLVED)
     ):
         raise ValueError("Unknown specialist or procedure version.")
     outputs = spec.get("outputs")
@@ -74,6 +80,13 @@ def profile(spec):
     stated = single_target(spec.get("task") or "") if isinstance(spec.get("task"), str) else None
     if stated and outputs != [stated]:
         raise ValueError("Assignment and specialist output paths disagree.")
+    if version == EVOLVED:
+        from kaos.harness.evolution import MODES
+
+        if len(outputs) != 1 or spec.get("evolution") not in MODES:
+            raise ValueError("Choose a single output and an evolution mode.")
+    elif spec.get("evolution"):
+        raise ValueError("Only science/3 can evolve.")
     if custom:
         if len(outputs) != 1:
             raise ValueError("A component agent needs one output.")
@@ -86,6 +99,7 @@ def profile(spec):
         outputs=list(outputs),
         title=title,
         guidance=procedure if version == VERSION else "",
+        **({"evolution": spec["evolution"]} if version == EVOLVED else {}),
     )
 
 
@@ -224,6 +238,7 @@ def receipt(worker):
     return dict(
         role=worker["role"],
         procedure=worker["procedure"],
+        **({"evaluation": worker["evaluation"]["verdict"]} if worker.get("evaluation") else {}),
         output_count=len(worker["outputs"]),
         verified_files=len(worker.get("files", [])),
         evidence=worker.get("artifacts", {}).get("digest"),

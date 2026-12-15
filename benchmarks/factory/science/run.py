@@ -12,6 +12,8 @@ import time
 from pathlib import Path
 
 from cases import cases
+from pipelines import pipelines, oracle
+from kaos.harness import evolution
 from kaos import Kaos
 from kaos.cli.harness import get_router
 from kaos.harness.factory import Factory
@@ -57,9 +59,14 @@ def controls(root, case):
         assert bad.returncode == 1 and any(
             t in bad.output for t in ("AssertionError", "ModuleNotFoundError", "TypeError")
         ), bad
+        if hasattr(case, "samples"):
+            assert ws.run(oracle(case)).returncode == 1
         for p in case.parts:
             (root / p.path).write_text(p.solution + "\n")
         good = ws.run(check)
+        if hasattr(case, "samples"):
+            outcome = ws.run(oracle(case))
+            assert outcome.returncode == 0, (case.name, outcome.output)
         assert good.returncode == 0, (case.name, good.output)
 
 
@@ -94,7 +101,7 @@ async def one(folder, case, seed, arm, opts):
     for i, p in enumerate(case.parts):
         task = f"Edit only {p.path}. {p.spec} No new tests or other files. Verify once and finish."
         job = dict(task=task, model="local", after=[i] if i else [])
-        if arm != "general":
+        if arm not in ("general", "science/3"):
             job.update(role=p.role, procedure=arm, outputs=[p.path])
         jobs.append(job)
     goal = "Implement this Python data science component. " + " ".join(
@@ -141,9 +148,22 @@ async def one(folder, case, seed, arm, opts):
         contract=hashlib.sha256((goal + check + VERIFY).encode()).hexdigest(),
     )
     try:
-        run = service.start(str(root), goal, jobs, VERIFY, "off", ceiling=LIMIT, acceptance=check)
+        hard = case.kind == "pipeline"
+        if arm == "science/3":
+            selected = evolution.select(service, str(root), jobs, VERIFY, check, "auto")
+            jobs = selected["assignments"]
+            result["selection"] = [a["source"] for a in selected["selection"]]
+        run = service.start(
+            str(root),
+            goal,
+            jobs,
+            VERIFY,
+            "auto" if hard else "off",
+            ceiling="42 calls 125000 tokens" if hard else LIMIT,
+            acceptance=check,
+        )
         try:
-            await asyncio.wait_for(asyncio.shield(service.wait(run["id"])), 240)
+            await asyncio.wait_for(asyncio.shield(service.wait(run["id"])), 600 if hard else 240)
         except asyncio.TimeoutError:
             await service.stop(run["id"])
             await service.wait(run["id"])
@@ -168,6 +188,19 @@ async def one(folder, case, seed, arm, opts):
             tokens=run["usage"]["tokens"],
             error=run["error"][:180].replace(str(folder), "<run>"),
         )
+        if hard:
+            result["verified"] = sum(
+                w.get("evaluation", {}).get("verdict") == "verified" for w in run["workers"]
+            )
+            result["owner_pass"] = result["passed"]
+            result["holdout"] = False
+            if run["patch"]:
+                with Workspace(root, strict=True, network=False) as ws:
+                    ws.apply_patch(run["patch"])
+                    outcome = ws.run(oracle(case))
+                    result["holdout"] = outcome.returncode == 0
+                    (d / "audit.txt").write_text(outcome.output)
+            result["passed"] = result["owner_pass"] and result["holdout"]
         (d / "result.json").write_text(json.dumps(run, default=str))
         return result
     finally:
@@ -180,7 +213,9 @@ async def main():
     parser.add_argument("--model", required=True)
     parser.add_argument("--port", type=int, default=19974)
     parser.add_argument(
-        "--matrix", choices=("original", "regression", "fresh", "diagnosis"), default="original"
+        "--matrix",
+        choices=("original", "regression", "fresh", "diagnosis", "pipelines"),
+        default="original",
     )
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--limit", type=int, default=108)
@@ -190,7 +225,12 @@ async def main():
     folder.mkdir()
     os.environ.update(KAOS_HOME=str(folder / "home"), OPENAI_API_KEY="local-only")
     schedule = []
-    if opts.matrix == "fresh":
+    if opts.matrix == "pipelines":
+        for i, c in enumerate(pipelines()):
+            arms = ["general", "science/2", "science/3"]
+            random.Random(312 + i).shuffle(arms)
+            schedule.extend((c, 312, arm) for arm in arms)
+    elif opts.matrix == "fresh":
         from fresh import fresh
 
         for i, case in enumerate(fresh()):

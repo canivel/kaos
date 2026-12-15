@@ -333,6 +333,7 @@
     const read = () => ({cwd:cwd.value.trim(), goal:goal.value.trim(), verify:command.value.trim(), schedule:snapshot(),
       acceptance:acceptance.value.trim(),scenarioText:scenario.value,issue,
       catalog,workers:fields.map(f => ({task:f.task.value.trim(),model:f.model.value,
+        ...(f.evolution?{evolution:f.evolution}:{}),
         ...(f.role?{role:f.role.id,procedure:f.role.procedure,
           outputs:f.outputs.value.split(',').map(p=>p.trim()).filter(Boolean)}:{}),
         auto_route:f.auto.checked, fallback:f.retry.value, acceptance:f.gate.value.trim(),
@@ -420,7 +421,7 @@
         procedure:w.procedure,description:'One owned source file. Kaos verifies the draft in a temporary copy.'}:
         catalog.find(role=>role.id===w.role&&role.procedure===w.procedure);
       const outputs=el('input',{value:(w.outputs||[]).join(', '),required:true,spellcheck:false});
-      const f = {number, model, task, remove, retry, gate, auto, links, role,outputs,needs:new Set()};
+      const f = {number, model, task, remove, retry, gate, auto, links, role,outputs,evolution:w.evolution,needs:new Set()};
       const row = node('assignment',role&&line(title(role.title),node('tag',role.procedure)),
         role&&small(role.description),line(number, model, remove), task,
         role&&field('Required outputs · comma separated',outputs),links,
@@ -582,6 +583,7 @@
         assignments.removeAttribute('aria-busy');
         modal.classList.remove('fx-planning');
         suggest.textContent = 'Suggest plan';
+        if(evolution.value!=='off' && fields.some(f=>f.task.value.trim()) && !stopped)await selectAgents();
         if (modal.open) suggest.focus({preventScroll:true});
       }
     });
@@ -705,11 +707,13 @@
         fields.length=0;assignments.replaceChildren();populate(data.assignments);
         planning.replaceChildren();
         remember();recommend();
+        if(evolution.value!=='off')await selectAgents();
       }catch(e){error(e);}
       finally{team.disabled=false;}
     });
     const general=button('Use General',()=>{
-      const jobs=read().workers.map(({role,procedure,outputs,...job})=>job);
+      evolution.value='off';decision.replaceChildren();
+      const jobs=read().workers.map(({role,procedure,evolution,outputs,...job})=>job);
       fields.length=0;assignments.replaceChildren();populate(jobs);
       remember();recommend();
     });
@@ -781,7 +785,7 @@
         stages[i].append(node('cap',String(i+1).padStart(2,'0')),el('strong',{text:f.role.title}),
           small(needs.length?'After '+needs.join(' + '):'Starts first'));
       });
-      const direct=fields.every(f=>f.role.procedure==='science/2');
+      const direct=fields.every(f=>['science/2','science/3'].includes(f.role.procedure));
       handoff.replaceChildren(node('cap','Project build · '+fields[0].role.procedure),node('chain',...stages),
         small('Each specialist uses the model on its assignment. Kaos passes prerequisite files to the next worker and checks their hashes on the combined patch.'),
         small('Review the targets, final test and budget. Model calls can send project context to the selected providers. No model runs until approval.'));
@@ -789,12 +793,47 @@
       else handoff.append(line(button('Try verified drafts',()=>useAgents(read().workers.map(w=>({...w,procedure:'science/2'})))),
         small('Let Kaos gather inputs and run your check for each small source file.')));
     }
+    const evolution=el('select',{'aria-label':'Agent evolution'},
+      ...[['off','Off'],['evaluate','Evaluate contributions'],['review','Review learned checks'],['auto','Automatic checks']].map(([value,text])=>el('option',{value,text})));
+    evolution.value=plan.workers.find(w=>w.evolution)?.evolution||'off';
+    const decision=node('stack'), evidence=node('stack');
+    const inspectEvidence=async()=>{
+      const path=cwd.value.trim();
+      try{
+        const rows=await request('evidence',{cwd:path});
+        if(epoch!==ticket||path!==cwd.value.trim())return;
+        evidence.replaceChildren(...rows.map(r=>line(small(r.role+' · '+r.id.slice(0,8)+' · '+r.verified+' verified · '+r.failed+' failed'),
+          button(r.frozen?'Restore':'Freeze',async()=>{
+            if(path!==cwd.value.trim()||!confirm((r.frozen?'Restore':'Freeze')+' this project specialist for future drafts?'))return;
+            try{await request('hold_specialist',{cwd:path,key:r.id,enabled:!r.frozen,approved:true});remember();await inspectEvidence();}catch(e){error(e);}
+          }))));
+        if(!rows.length)evidence.append(small('No applied contributions or attributed failures in this folder yet.'));
+      }catch(e){error(e);}
+    };
+    async function selectAgents(){
+      if(planningId||evolution.value==='off')return;
+      const at=revision,{cwd,workers,verify,acceptance}=read();
+      decision.replaceChildren(small('Checking local results…'));
+      try{
+        if(issue)throw Error('Use an unlinked project for evolution.');
+        const data=await request('evolve',{cwd,assignments:workers,verify,acceptance,mode:evolution.value});
+        if(epoch!==ticket||at!==revision)return;
+        useAgents(data.assignments);
+        const sources={new:'Created',project:'Reused here',pool:'From local pool',rollback:'Previous check failed · standard draft',frozen:'Frozen · standard draft'};
+        decision.replaceChildren(...data.selection.map((r,i)=>line(node('tag',sources[r.source]),small((i+1)+' · '+r.role+' · '+r.procedure))));
+      }catch(e){if(at===revision)decision.replaceChildren(small(e.message));}
+    }
+    evolution.onchange=()=>{if(evolution.value==='off')general.click();else selectAgents();};
+    const evolutionBox=node('box',field('Agent evolution',evolution),
+      small('Give each agent one file. Kaos selects a role and repeats your final test with and without that file’s change.'),
+      small('Automatic checks also require Automatic learning and two applied fixes in different files. Review keeps checks pending.'),
+      line(button('Select specialists',selectAgents),button('View results',inspectEvidence)),decision,evidence);
     const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval && e.target!==message) remember(); }},
       node('work', field('Project folder', line(cwd, choose)), issueOptions,linearOptions,selectedIssue,field('Build goal',goal),
         line(title('Assignments'),team,general,suggest,add),handoff,pool,planning,
         small('Workers start together unless you select a prerequisite. Each worker owns different files. Choose a model for one automatic retry in a fresh copy.'),
         assignments,line(checkPlan,small('Local check · no model calls')),review),
-      node('aside', verification, node('box',
+      node('aside', verification, evolutionBox, node('box',
         line(title('Learning'), node('tag', modes[S.prefs.learning])), memory,
         small('A new regression test must fail twice on the original code and pass twice on the combined change.')),
       node('box', line(title('Run limits'), small('30 steps per worker')), S.prefs.budget && small('Shared budget · ' + S.prefs.budget),
@@ -804,6 +843,8 @@
       e.preventDefault();
       if (planningId || pendingEdit || waiting || missing() || disabled || start.disabled) return;
       const data = read();
+      if(evolution.value!=='off'&&data.workers.some(w=>w.evolution!==evolution.value&&w.procedure!=='science/2'))
+        return error('Select specialists again or turn off evolution.');
       if (data.workers.length === 1 && !data.workers[0].task) data.workers[0].task = data.goal;
       if (data.workers.some(w => !w.task)) return error('Fill in each assignment or remove unused workers.');
       start.disabled = true;

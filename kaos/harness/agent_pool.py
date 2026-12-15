@@ -41,7 +41,9 @@ def compile_team(assignments, graph=None):
             if Path(target).suffix != step["type"]:
                 raise ValueError(f"Assignment {i + 1} requires a {step['type']} file.")
             role, after = step["role"], step["after"]
-        jobs.append(dict(a, role=role, procedure=specialists.DIRECT, outputs=[target], after=after))
+        job = dict(a, role=role, procedure=specialists.DIRECT, outputs=[target], after=after)
+        job.pop("evolution", None)
+        jobs.append(job)
     specialists.contracts(jobs)
     _dependencies(jobs)
     return jobs
@@ -60,7 +62,7 @@ def _graph(run):
     steps = []
     for w in workers:
         if (
-            w.get("procedure") != specialists.DIRECT
+            w.get("procedure") not in (specialists.DIRECT, specialists.EVOLVED)
             or len(w["outputs"]) != 1
             or w.get("files") != w["outputs"]
             or not w.get("artifacts", {}).get("digest")
@@ -70,9 +72,7 @@ def _graph(run):
         suffix = Path(w["outputs"][0]).suffix
         if suffix not in SOURCE:
             return None
-        steps.append(
-            dict(role=w["role"], type=suffix, after=w["after"], procedure=specialists.DIRECT)
-        )
+        steps.append(dict(role=w["role"], type=suffix, after=w["after"], procedure=w["procedure"]))
     return steps
 
 
@@ -114,7 +114,11 @@ def teams(db, cwd, *, project=True):
             pool[key] = dict(id=key, steps=graph)
         if project and run["scope"] == scope and run["cwd"] == root:
             jobs = [
-                {k: w[k] for k in ("task", "outputs", "role", "procedure", "after")}
+                {
+                    k: w[k]
+                    for k in ("task", "outputs", "role", "procedure", "after", "evolution")
+                    if k in w
+                }
                 for w in run["workers"]
             ]
             local.append(dict(id=run["id"], assignments=jobs, shared=flag == "true"))

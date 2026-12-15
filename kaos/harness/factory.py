@@ -746,6 +746,12 @@ class Factory:
             for worker, item in zip(workers, profiles, strict=True):
                 worker.update({k: item[k] for k in ("role", "procedure", "outputs")})
                 worker["title"] = item["title"]
+                if "evolution" in item:
+                    if mode == "off" or issue:
+                        raise ValueError(
+                            "Specialist evaluation requires project learning and an unlinked build."
+                        )
+                    worker["evolution"] = item["evolution"]
         limits = budget.from_config(self.config, ceiling or None)
         with Workspace(
             _valid_text(cwd, "a project folder", 4096),
@@ -1107,10 +1113,11 @@ class Factory:
                         if len(worker["attempts"]) > 1:
                             prompt += "\nA previous attempt failed. Start fresh. Recheck edge cases and use valid inputs for the failing example."
                         if (
-                            worker.get("procedure") == specialists.DIRECT
+                            worker.get("procedure") in (specialists.DIRECT, specialists.EVOLVED)
                             and len(worker["outputs"]) == 1
                         ):
                             session.component = dict(
+                                evolved=bool(worker.get("evolution")),
                                 path=worker["outputs"][0],
                                 inputs=[
                                     path
@@ -1473,9 +1480,17 @@ class Factory:
                         run["gates"].append(dict(worker=n, **evidence))
                         self._save(run)
                         if not evidence["passed"]:
+                            from kaos.harness import evolution
+
+                            evolution.failed(self, run, n, evidence, ws, before)
                             raise ValueError(
                                 "Independent acceptance failed on the combined change."
                             )
+                from kaos.harness import evolution
+
+                for worker in run["workers"]:
+                    if worker.get("evolution"):
+                        await evolution.evaluate(self, run, gate, before, after, worker)
                 for spec in self._scenarios(run):
                     self._checkpoint()
                     if spec == run.get("scenario"):

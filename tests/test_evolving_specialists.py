@@ -1,0 +1,136 @@
+import json
+import sys
+import pytest
+from kaos import Kaos
+from kaos.harness import agent_pool, checks, evolution, specialists
+from kaos.harness.factory import Factory
+from kaos.harness.workspace import detect_sandbox, scope_key
+from tests.test_factory import Editor
+
+pytestmark = pytest.mark.skipif(detect_sandbox() == "none", reason="offline sandbox required")
+VERIFY = f'"{sys.executable}" -B -c "import ast,pathlib;[ast.parse(p.read_text()) for p in pathlib.Path().glob(\'*.py\')]"'
+
+
+def check(path):
+    return f'"{sys.executable}" -B -c "import {path};assert {path}.price()==3"'
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
+    root = tmp_path / "project"
+    root.mkdir()
+    db = Kaos(str(tmp_path / "db"))
+    (root / "calc.py").write_text("def old():return 0\ndef new():return 3\n")
+    for path in ("one", "two", "three"):
+        (root / f"{path}.py").write_text("import calc\ndef price():\n    return calc.old()\n")
+    try:
+        yield Factory(db, None), str(root)
+    finally:
+        db.close()
+
+
+def job(path):
+    return dict(task=f"Edit only {path}.py. Update price.", model="local")
+
+
+async def deliver(project, path, choice="auto", mode="auto", command=None, code="new"):
+    service, cwd = project
+    service.backend = lambda _: Editor(
+        {path + ".py": f"import calc\ndef price():\n    return calc.{code}()\n"}, {}
+    )
+    final = command or check(path)
+    plan = evolution.select(service, cwd, [job(path)], VERIFY, final, choice)
+    run = service.start(cwd, "Correct a price", plan["assignments"], VERIFY, mode, acceptance=final)
+    await service.wait(run["id"])
+    return run
+
+
+@pytest.mark.asyncio
+async def test_qualified_apply_freeze_and_project_boundaries(project, tmp_path):
+    service, cwd = project
+    run = await deliver(project, "one")
+    assert run["state"] == "review", run["error"]
+    ev = run["workers"][0]["evaluation"]
+    assert ev["verdict"] == "verified" and ev["without"] == [1, 1] and ev["with_output"] == [0, 0]
+    assert not evolution.overview(service, cwd)
+    await service.apply(run["id"], "auto")
+    assert not run["error"]
+    status = evolution.overview(service, cwd)
+    assert status[0]["verified"] == 1 and not status[0]["failed"]
+
+    def source():
+        return evolution.select(service, cwd, [job("one")], VERIFY, check("one"), "auto")[
+            "selection"
+        ][0]["source"]
+
+    assert source() == "project"
+    assert not evolution.overview(service, tmp_path)
+    with pytest.raises(ValueError):
+        evolution.freeze(service, tmp_path, ev["key"], True)
+    evolution.freeze(service, cwd, ev["key"], True)
+    assert source() == "frozen"
+    evolution.freeze(service, cwd, ev["key"], False)
+    assert source() == "project"
+    service.config = {"models": {"local": {"model_id": "changed"}}}
+    assert source() == "new"
+    assert "calc" not in json.dumps(status)
+    agent_pool.share(service.afs, cwd, run["id"], True)
+    decision = evolution.select(
+        service, tmp_path, [job("elsewhere")], VERIFY, check("elsewhere"), "review"
+    )
+    assert decision["selection"][0]["source"] == "pool" and "one.py" not in json.dumps(decision)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "choice,mode,active",
+    [
+        ("auto", "auto", True),
+        ("review", "auto", False),
+        ("auto", "review", False),
+        ("evaluate", "auto", False),
+    ],
+)
+async def test_learn_only_repeated_and_independently_verified(project, choice, mode, active):
+    service, cwd = project
+    for path in ("one", "two"):
+        run = await deliver(project, path, choice, mode)
+        assert run["state"] == "review", run["error"]
+        await service.apply(run["id"], mode)
+        assert not run["error"], run["error"]
+        if path == "one":
+            assert not run["learned"]
+    entries = list(checks.entries(service.bank, scope_key(cwd), None))
+    assert len(entries) == 1
+    assert entries[0][1]["status"] == ("active" if active else "pending")
+    assert entries[0][0].target == "calc.old"
+
+
+@pytest.mark.asyncio
+async def test_constant_or_failed_gate_cannot_earn_credit(project):
+    service, cwd = project
+    run = await deliver(project, "one", command=f'"{sys.executable}" -B -c "pass"')
+    assert run["workers"][0]["evaluation"]["verdict"] == "inconclusive"
+    await service.apply(run["id"], "auto")
+    assert not evolution.overview(service, cwd)
+    bad = await deliver(project, "two", command=f'"{sys.executable}" -B -c "assert False"')
+    assert bad["state"] == "failed" and evolution.overview(service, cwd)[0]["failed"] == 1
+    draft = evolution.select(service, cwd, [job("two")], VERIFY, bad["acceptance"], "auto")
+    assert draft["selection"][0]["source"] == "rollback"
+    assert draft["assignments"][0]["procedure"] == specialists.DIRECT
+
+
+def test_plan_is_inert_and_sealed(project):
+    service, cwd = project
+    jobs = [job("features"), dict(job("model"), after=[1])]
+    auto = evolution.select(service, cwd, jobs, VERIFY, check("features"), "auto")
+    review = evolution.select(service, cwd, jobs, VERIFY, check("features"), "review")
+    assert [w["role"] for w in auto["assignments"]] == ["data", "model"]
+    assert specialists.seal(auto["assignments"]) != specialists.seal(review["assignments"])
+    assert not service.history()
+    for invalid in ("off", None, "yes"):
+        with pytest.raises(ValueError):
+            evolution.select(service, cwd, jobs, VERIFY, check("features"), invalid)
+    with pytest.raises(ValueError):
+        service.start(cwd, "Goal", auto["assignments"], VERIFY, "off", acceptance=check("features"))

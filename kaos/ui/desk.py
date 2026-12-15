@@ -1566,6 +1566,20 @@ async def api_factory(request: Request) -> JSONResponse:
     rid = data.get("id")
     cwd = data.get("cwd")
     try:
+        if action in ("evolve", "evidence", "hold_specialist"):
+            from kaos.harness import evolution
+            if not isinstance(cwd, str) or not cwd.strip():
+                raise ValueError("Choose a project first.")
+            if action == "evolve":
+                if mode == "off":
+                    raise ValueError("Enable project learning first.")
+                return JSONResponse(evolution.select(f, cwd, data["assignments"], data["verify"],
+                    data["acceptance"], data["mode"]))
+            if action == "hold_specialist":
+                if data.get("approved") is not True:
+                    raise ValueError("Confirm this change first.")
+                return JSONResponse(evolution.freeze(f, cwd, data["key"], data["enabled"]))
+            return JSONResponse(evolution.overview(f, cwd))
         if action in ("teams", "share_team", "specialize"):
             from kaos.harness import agent_pool
             if not isinstance(cwd, str) or not cwd.strip():

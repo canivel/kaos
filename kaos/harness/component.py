@@ -26,7 +26,7 @@ SOURCE = {
 BLOCK = re.compile(r"```[\w.+-]*[ \t]*\r?\n(.*?)^```", re.S | re.M)
 
 
-async def attempt(backend, text, path, inputs, command, original, brief):
+async def attempt(backend, text, path, inputs, command, original, brief, evolved=False):
     """No model-selected paths, commands or tools. Return calls spent even on defer."""
     s = backend._session
     if (
@@ -74,9 +74,11 @@ async def attempt(backend, text, path, inputs, command, original, brief):
     context = "".join(f"\n\n{name}\n```\n{body}\n```" for name, body in files.items())
     # A project guide may tell the worker to inspect the tree or run tools.
     # End the attachment with the actual output contract and current file state.
-    if "README.md" in files:
+    if evolved or "README.md" in files:
         state = "Existing file" if path in files else "New file"
-        context += f"\n{state}: {path}. Return only its complete source in one code fence. No tools."
+        context += (
+            f"\n{state}: {path}. Return only its complete source in one code fence. No tools."
+        )
     messages = [
         {
             "role": "system",
@@ -123,6 +125,23 @@ async def attempt(backend, text, path, inputs, command, original, brief):
             preview=_edit_preview("write_file", detail, s.workspace),
         ):
             return _stop(backend, "Component write denied.", "cancelled"), calls
+        if evolved:
+            from kaos.harness.evolution import conflicts
+
+            problems = conflicts(s, path, block[1])
+            if problems:
+                s._check_event(note="Draft violates a project check. Requesting a correction.")
+                messages.extend(
+                    [
+                        {"role": "assistant", "content": response.content},
+                        {
+                            "role": "user",
+                            "content": "Project check failed. Repair this file.\n"
+                            + "\n".join(problems),
+                        },
+                    ]
+                )
+                continue
         if not await regression._permit(s, command, "Verify proposed component"):
             return _stop(backend, "Component verification denied.", "cancelled"), calls
         change = (
