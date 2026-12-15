@@ -136,7 +136,7 @@ Time and estimated cost per fix include failed attempts. We divided each total b
 | Operations | [Dashboard](dashboard.md) · [Deployment](deployment.md) · [Meta-Harness](meta-harness.md) |
 | Tutorials | [Local models](tutorial-local-agents.md) · [Autoresearch](tutorial-autoresearch.md) · [Use cases](use-cases.md) · [Code examples](../examples/) |
 
-The base runtime runs on 4 dependencies. The router supports **7 providers**. The MCP server exposes 71 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
+The base runtime runs on 5 dependencies. The router supports **7 providers**. The MCP server exposes 71 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
 
 ## Evidence and research
 

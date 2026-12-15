@@ -104,7 +104,7 @@ uv run kaos init
 # Initialized KAOS database: ./kaos.db
 ```
 
-That's it. KAOS has no heavy dependencies — just `httpx`, `click`, `rich`, `textual`, `mcp`, `pyyaml`, `zstandard`, and `ulid-py`. 44 packages total.
+The [runtime guide](runtime.md#install-what-you-need) lists the base dependencies and optional packages for model providers, MCP and the desktop app.
 
 ---
 

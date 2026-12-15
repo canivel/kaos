@@ -21,7 +21,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 
 # ulid-py dropped in 2.1: its import cost 216 ms per CLI start (kaos/_ids.py replaces it)
-BASE_DEPS = {"click", "zstandard", "pyyaml", "rich"}
+# Pygments already ships with Rich. Qualified call checks now use it directly.
+BASE_DEPS = {"click", "zstandard", "pyyaml", "rich", "pygments"}
 
 
 def _project() -> dict:
@@ -38,6 +39,7 @@ class TestG11BaseFootprint:
             d.split(">")[0].split("=")[0].split("[")[0].strip()
             for d in _project()["dependencies"]
         }
+        assert len(names) <= 5
         assert names == BASE_DEPS, (
             f"base deps drifted: {sorted(names)}. Heavy deps belong in an "
             f"extra (G1.1: base ≤ 5 third-party deps)."
