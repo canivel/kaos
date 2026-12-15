@@ -40,7 +40,7 @@
 </header>
 <main id="main" class="guide wrap">
 <div class="dev-hero">
-  <div><p class="label">Developers &nbsp; / &nbsp; Kaos 3.8</p>
+  <div><p class="label">Developers &nbsp; / &nbsp; Kaos 3.9</p>
     <h1>Build with the<br><em>Kaos factory.</em></h1>
     <p>Run three workers on a ticketing app. Give each one a test, inspect the combined patch and see which checks Kaos can reuse.</p>
     <div class="cta"><a class="btn" href="#setup">Run the example ↓</a><a class="btn ghost" href="tutorials.html">Video tutorials</a></div>
@@ -53,17 +53,30 @@
     <div class="result"><small>03 &nbsp; Board</small><b>798 spaces left</b><span>Runs after both patches pass</span></div>
   </figure>
 </div>
-<div class="manual"><section id="browser"><p class="label">Kaos 3.8 &nbsp; / &nbsp; Factory</p>
-<h2>Test a retry in Chrome</h2><p>Use a trusted copy of the <a href="https://github.com/canivel/kaos/tree/desktop-v3.8.0/examples/photo-retry">photo project</a>. Move scenario.json outside the project and run these commands from the project folder with Node, npm and Chrome installed. The original should fail with two saved photos.</p>
+<div class="manual"><section id="schedule"><p class="label">Kaos 3.9</p><h2>Queue a reviewed plan</h2>
+<p><a href="https://youtu.be/-1KsyJFTXXA">Watch the queue in action ↗</a> · <a href="https://youtu.be/oo78RoeOl2U">Watch a local rollback ↗</a></p>
+<p>Store the plan outside your checkout. This example waits five minutes and limits the build to 20 model calls. Keep the CLI runner open.</p>
+<pre><code>kaos factory schedule /tmp/plan.json --delay 5 --budget "20 calls" --approve
+kaos factory queue
+kaos factory work</code></pre>
+<p>Read schedules from MCP with <code>harness_factory_runs</code> and <code>{"cwd":"/path/to/project","scheduled":true}</code>. Use the same project, database and Kaos home. The response omits prompts and test commands.</p><p><a href="docs.html#schedule">Follow the desktop walkthrough →</a></p></section>
+<section id="factory-evaluation"><p class="label">Factory 3.9 · 240 attempts</p><h2>Factory on 40 new Python requests</h2>
+<p>Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures.</p><p>We ran each request from three starting points, giving each version 120 attempts with the same local Qwen3.8 27B model and automatic learning. A pass requires the project tests, separate examples the worker never saw and changes to exactly the requested files.</p>
+<p>Team replay counts cases where a shared check flagged the original bug in a fresh clone and stayed quiet on the working code. The percentage includes all attempts, even those that failed or produced no check. Coverage went from 71.7% to 79.2%. There were 0 false alarms on the working controls for 3.9.</p>
+<p>These are generated single-function tasks from eight projects. The three variants share a requirement. This measures small Python edits. It does not measure full application delivery.</p><p><a href="https://github.com/canivel/kaos/blob/main/benchmarks/factory/december-results.md">Read the results and inspect the attempts →</a></p></section>
+<section id="browser"><p class="label">Kaos 3.8 &nbsp; / &nbsp; Factory</p>
+<h2>Test a retry in Chrome</h2><p>Use a trusted copy of the <a href="https://github.com/canivel/kaos/tree/desktop-v3.9.0/examples/photo-retry">photo project</a>. Move scenario.json outside the project and run these commands from the project folder with Node, npm and Chrome installed. The original should fail with two saved photos.</p>
 <pre><code>kaos factory browser-install --approve
 kaos factory browser-test ../scenario.json --approve
 kaos factory scenarios
 kaos factory evidence</code></pre>
+<h3>Read a Linear issue</h3>
+<p>Sign in to the built-in Linear connector. In a clean checkout with a GitHub origin, run <code>kaos factory issues --linear APP-123</code> with your own issue key. Use the returned object as the plan’s <code>issue</code>. The connection is read-only. Supply the assignment and test command yourself.</p>
 <p>Add the scenario object to your plan. For a linked bug, use <code>kaos factory issues</code> in a clean GitHub checkout and include the issue object and your acceptance command. Use <code>harness_factory_evidence</code> over MCP to read check outcomes without screenshots or commands.</p>
-<p><a href="https://github.com/canivel/kaos/blob/desktop-v3.8.0/docs/factory-38.md">JSON plan and draft workflow ↗</a> · <a href="learn/browser-checks.html">Watch the example →</a></p></section><section id="setup"><p class="label">01 &nbsp; / &nbsp; Setup</p><h2>Reproduce the bug</h2>
-<p>Use Python 3.11 or newer in a virtual environment. Run these commands from a scratch directory. The last command should fail. The app counts the same ticket twice when another scan comes between the two reads.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>python3 -m pip install "kaos-harness[router,mcp]==3.8.0"
+<p><a href="https://github.com/canivel/kaos/blob/desktop-v3.9.0/docs/factory-38.md">JSON plan and draft workflow ↗</a> · <a href="learn/browser-checks.html">Watch the example →</a></p></section><section id="setup"><p class="label">01 &nbsp; / &nbsp; Setup</p><h2>Reproduce the bug</h2>
+<p>Use Python 3.11 or newer in a virtual environment. Run these commands from a scratch directory. The last command should fail. The app counts the same ticket twice when another scan comes between the two reads.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>python3 -m pip install "kaos-harness[router,mcp]==3.9.0"
 kaos models ls
-git clone --depth 1 --branch desktop-v3.8.0 https://github.com/canivel/kaos.git source
+git clone --depth 1 --branch desktop-v3.9.0 https://github.com/canivel/kaos.git source
 cp -R source/examples/festival festival
 cd festival
 python3 -m unittest discover
@@ -106,7 +119,7 @@ kaos factory show RUN_ID</code></pre></div><p>Look for <code>review</code>. Insp
 python3 acceptance_test.py
 python3 board_test.py</code></pre></div><p><a href="docs.html#recovery">Pause or resume a build</a> · <a href="./#factory">Watch the walkthrough</a></p></section><section id="mcp"><p class="label">04 &nbsp; / &nbsp; Integrations</p><h2>Inspect a build over MCP</h2>
 <p>Use <code>kaos serve</code> as the stdio command in a trusted MCP client. Use the same Kaos home and database as the build. The two factory tools are read-only. Other tools on this server can run code and change files.</p><div class="command"><div class="bar">harness_factory_runs<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>{"cwd": "/absolute/path/to/festival"}</code></pre></div><div class="command"><div class="bar">harness_factory_show<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>{"cwd": "/absolute/path/to/festival", "run_id": "RUN_ID"}</code></pre></div><p>Inspect model choices, checkpoints, acceptance results, usage and check extensions. The factory tools omit patches and raw command output.</p>
-<p><a href="https://github.com/canivel/kaos/blob/desktop-v3.8.0/docs/mcp-integration.md">MCP setup ↗</a> · <a href="https://github.com/canivel/kaos/blob/desktop-v3.8.0/docs/cli-reference.md">CLI reference ↗</a> · <a href="https://github.com/canivel/kaos/tree/desktop-v3.8.0/benchmarks/factory">Benchmark source ↗</a></p></section></div>
+<p><a href="https://github.com/canivel/kaos/blob/desktop-v3.9.0/docs/mcp-integration.md">MCP setup ↗</a> · <a href="https://github.com/canivel/kaos/blob/desktop-v3.9.0/docs/cli-reference.md">CLI reference ↗</a> · <a href="https://github.com/canivel/kaos/tree/desktop-v3.9.0/benchmarks/factory">Benchmark source ↗</a></p></section></div>
 </main>
 <footer>
   <div class="wrap">

@@ -368,3 +368,25 @@ async def test_benchmark_style_sessions_keep_the_whole_bank_at_start(afs, repo):
     await s.start()
     assert "number 0" in s.preface and len(s.applied_entries) == 10
     await s.close()
+
+
+@pytest.mark.parametrize("scope", [r"C:\Users\tester\project", "/Users/tester/project", "/home/team/users"])
+def test_scope_path_is_never_task_evidence(afs, scope):
+    from kaos.harness.plasticity import rank_lessons
+    from kaos.harness.learning import select_memory
+
+    bank, ids = many_lessons(afs, scope)
+    query = "add a database migration for the users table"
+    assert set(rank_lessons(afs.conn, scope, query)) == {ids["mig1"], ids["mig2"]}
+    chosen = {e["entry_id"] for e in select_memory(bank, scope, query)["lessons"]}
+    assert chosen == {ids[k] for k in ("mig1", "mig2", "credit", "proven", "other4", "other5")}
+    assert bank.add(scope, "record", "Packaging wheels\nCheck metadata", kind="procedure",
+                    subject="python packaging").accepted
+    sync_lessons(afs.conn, scope)
+    assert find_skills(afs.conn, "users", scope=scope) == []
+    assert len(find_skills(afs.conn, "packaging", scope=scope)) == 1
+
+
+def test_library_skill_can_still_match_a_user_tag(afs):
+    SkillStore(afs.conn).save("schema", "Review a table", "Review the schema", tags=["users"])
+    assert [s["name"] for s in find_skills(afs.conn, "users")] == ["schema"]

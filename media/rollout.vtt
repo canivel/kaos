@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:09.342
+Here's our photo app. Its browser test passed. We staged the files on this computer. Review the list, then choose Set as baseline.
+
+00:00:09.842 --> 00:00:19.508
+A new build changed the upload message. We staged that build and chose ten percent. One in ten local visitors should see the new version.
+
+00:00:20.008 --> 00:00:29.383
+The same browser test still passes. We chose Promote to one hundred percent. The trial is now the default for this local preview.
+
+00:00:29.883 --> 00:00:40.050
+Prefer the earlier version? Choose Restore previous. The preview goes back to the original files. Your working copy and production stay unchanged.

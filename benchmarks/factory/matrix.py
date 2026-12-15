@@ -9,7 +9,13 @@ import random
 import subprocess
 import sys
 import time
-from features import PROJECTS
+
+if os.getenv("KAOS_FEATURE_SUITE") == "december":
+    from december import PROJECTS
+elif not os.getenv("KAOS_FEATURE_SUITE"):
+    from features import PROJECTS
+else:
+    raise ValueError("Unknown feature suite")
 
 VERIFY = "python3 -m unittest discover"
 ARMS = ("single", "swarm", "without", "factory")
@@ -96,6 +102,8 @@ async def one(group, name, seed, arm):
         usage["calls"] += 1
         result = await route(*args, **kwargs)
         raw = result.usage or {}
+        if not {"prompt_tokens", "completion_tokens"} <= raw.keys():
+            usage["usage_incomplete"] = True
         usage["input"] += raw.get("prompt_tokens", 0)
         usage["output"] += raw.get("completion_tokens", 0)
         return result
@@ -148,6 +156,23 @@ async def one(group, name, seed, arm):
             + "\n"
             + "\n".join(f"assert {name}(*{args!r}) == {out!r}" for *args, out in cases)
         )
+        if os.getenv("KAOS_FEATURE_SUITE") == "december":
+            # Standard Python equality conflates 0, 0.0 and False. Require exact
+            # types, including inside a container, in both fresh evaluation arms.
+            oracle = (
+                f"from {name} import {name}\n"
+                + """
+def same(a, b):
+    if type(a) is not type(b):
+        return False
+    if type(b) is list:
+        return len(a)==len(b) and all(same(x,y) for x,y in zip(a,b))
+    if type(b) is dict:
+        return a.keys()==b.keys() and all(same(a[k],v) for k,v in b.items())
+    return a==b
+"""
+                + "\n".join(f"assert same({name}(*{args!r}), {out!r})" for *args, out in cases)
+            )
         result = ws.run_argv(
             [sys.executable, "-I", "-c", 'import sys;sys.path.insert(0,".")\n' + oracle], timeout=10
         )

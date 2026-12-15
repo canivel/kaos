@@ -95,7 +95,12 @@ def find_skills(conn: sqlite3.Connection, query: str, limit: int = MAX_SKILLS,
     from kaos.skills import SkillStore
     restore = _keep_factory(conn)
     try:
-        hits = SkillStore(conn).search(fts, limit=limit * 8, rank="weighted")
+        # Mirror tags carry storage metadata, including absolute project paths.
+        # Preserve ordinary library tag search, but never use "Users" from
+        # C:\Users or /Users as evidence for a project procedure.
+        query = (f'({{name description template}} : ({fts}) OR '
+                 f'(tags : ({fts}) NOT tags : "{PROCEDURE_TAG}")) NOT tags : "{LESSON_TAG}"')
+        hits = SkillStore(conn).search(query, limit=limit * 8, rank="weighted")
     except sqlite3.Error:
         return []
     finally:
@@ -126,7 +131,10 @@ def rank_lessons(conn: sqlite3.Connection, scope: str, query: str,
     from kaos.skills import SkillStore
     restore = _keep_factory(conn)
     try:
-        hits = SkillStore(conn).search(fts, limit=200, rank="weighted", tag=f"scope:{scope}")
+        # A lesson's generated name and tags identify the entry. Match only
+        # the actual lesson, keeping scope as an exact filter.
+        content = f"{{description template}} : ({fts})"
+        hits = SkillStore(conn).search(content, limit=200, rank="weighted", tag=f"scope:{scope}")
     except sqlite3.Error:
         return []
     finally:

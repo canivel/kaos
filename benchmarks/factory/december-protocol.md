@@ -1,0 +1,9 @@
+# December Factory comparison
+
+Freeze these [40 requests](december.py) before changing the model prompt or worker. Run the same 40 small Python functions in eight generated projects on Kaos 3.8 (`e39a0d5`) and a frozen candidate. Each function starts as three stubs returning None, 0 and an empty list. Run 120 paired cases, or 240 attempts. The three variants share one requirement. The author of the implementation also wrote these cases. They are new development tasks, with some concepts in common with the earlier feature tests. They are not a blind external evaluation.
+
+Set `KAOS_FEATURE_SUITE=december`. Use `matrix.py` in Factory mode with automatic learning, isolated projects, eight calls and 480 seconds per attempt, Qwen3.8 27B MLX 4-bit, temperature zero and thinking off. Use the same Mac and four concurrent clients. Alternate arm order in shuffled task order. Restart the local server after each batch of twenty. Count failures including timeouts. Exclude the separate acceptance examples from the generated checkout and prompt. Verify the original tests and model tests, the exact pair of files and the hidden output values including types.
+
+Compare success rate, tokens per successful fix including failed attempts, median attempt time, locally passing mistakes and saved checks on correct fixes. Report missing usage. Use a paired interval resampling all tasks within each project together. Run team transfer with and without imports on both versions and check for false alarms on clean versions before restoring the original stub.
+
+To ship the Factory change, require a higher success rate, lower tokens per successful fix, no loss of replay coverage across all attempts and no new false alarms on working controls. These are observed scores on this set. Report uncertainty and avoid claiming general superiority. Keep manual review and separate acceptance tests for real projects. Preserve all results. Later runs on the same cases are retests.

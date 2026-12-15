@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from copy import copy
 from dataclasses import dataclass, field
 
@@ -168,6 +169,33 @@ def _files_overlap(units: list[Unit]) -> bool:
     return False
 
 
+def _paired_change(workspace, task):
+    """A single explicitly named fix and its new test are one deliverable."""
+    from kaos.harness.focused import _REQUEST, _instructions, assigned_target
+    from kaos.harness.workspace import WorkspaceError
+
+    lines = [line.strip() for line in task.splitlines() if line.strip()]
+    if not lines or len(task) > 1600:
+        return None
+    # Only a request with two unambiguous filenames qualifies. Leave extra
+    # requirements in the prompt even when they have no file references.
+    names = re.findall(r"(?<![\w./\\-])(?:[\w-]+/)*[\w.-]+\.\w+\b", task)
+    if len(names) != 2:
+        return None
+    for line in lines:
+        try:
+            item = assigned_target(workspace, line)
+        except (WorkspaceError, OSError, ValueError):
+            return None
+        if item and names == [item.path, item.test]:
+            instructions = task.replace(line, _instructions(line, _REQUEST.match(line)), 1)
+            if re.search(r"\b(?:split|parallel|delegate|separate workers|review|approve|plan|wait)\b",
+                         instructions, re.I):
+                return None
+            return Unit("implementation-and-test", task, names), line
+    return None
+
+
 class Team(ConsensusBuilder):
     """Swarm, teamwork and boost over one workspace."""
 
@@ -175,12 +203,27 @@ class Team(ConsensusBuilder):
         if self.on_event is not None:
             self.on_event(label, Event("info", {"note": text}))
 
-    async def _ask_json(self, agent: str, prompt: str, role: str, run_id: str) -> dict:
+    async def _ask_json(self, agent: str, prompt: str, role: str, run_id: str, *, inventory=False) -> dict:
         """One read-only question to an agent in the real project."""
         session = Session(self.afs, self.workspace, self._factory(agent), name=f"team-{role}",
                           permissions=Permissions("readonly"), learning=False,
                           on_event=self._sink(role),
                           metadata={"consensus_run": run_id, "role": role})
+        # Planning gets the file inventory up front. A native lead cannot spend
+        # the workers' entire budget exploring files or attempting edits.
+        from kaos.harness.session import NativeBackend
+        if (role == "lead" and inventory
+                and isinstance(session.backend, NativeBackend)
+                and session.backend._tools_override is None):
+            from kaos.harness.tools import build_registry
+            registry = build_registry(self.afs, self.workspace)
+            registry._tools.clear()
+            session.backend._tools_override = registry
+            session.backend.max_iterations = 1
+            session.backend._system_prompt = (
+                "Plan from the supplied inventory. No tools. Follow the requested JSON schema. "
+                "Keep the implementation and its tests together. If uncertain return one unit."
+            )
         async with session:
             r = await session.prompt(prompt, internal=True)
         return parse_reflection(r.text)
@@ -207,7 +250,7 @@ class Team(ConsensusBuilder):
                        "earlier unit numbers (starting at 1) whose changes it requires. "
                        "Use [] for independent work. Keep files disjoint.")
         try:
-            data = await self._ask_json(lead, prompt, "lead", run_id)
+            data = await self._ask_json(lead, prompt, "lead", run_id, inventory=True)
             raw = data.get("units")
             if not isinstance(raw, list) or not 1 <= len(raw) <= n:
                 return []
@@ -261,7 +304,8 @@ class Team(ConsensusBuilder):
         update("lead", phase="planning", agent=lead, name="Plan assignments")
         trees, sessions = [], []
         try:
-            units = await runner.split(task, lead, workers, run_id)
+            pair = _paired_change(self.workspace, task) if verify_cmd else None
+            units = [pair[0]] if pair else await runner.split(task, lead, workers, run_id)
             alternate = next((a for a in agents if a != lead), None)
             if not units and alternate:
                 self._say("lead", f"No usable split. Asking {alternate} to plan.")
@@ -282,9 +326,14 @@ class Team(ConsensusBuilder):
                 update(c.label, phase="running", agent=c.agent, name=u.name,
                        brief=u.brief, files=u.files)
                 try:
-                    session = await runner._implement(c, wt, WORKER_PROMPT.format(
-                        task=task, brief=u.brief,
-                        files=", ".join(u.files) or "whatever your part needs"), None, run_id)
+                    if pair:
+                        session = await runner._implement(
+                            c, wt, task, None, run_id, assignment=pair[1], command=verify_cmd
+                        )
+                    else:
+                        session = await runner._implement(c, wt, WORKER_PROMPT.format(
+                            task=task, brief=u.brief,
+                            files=", ".join(u.files) or "whatever your part needs"), None, run_id)
                     if session:
                         sessions.append(session)
                         if u.files:

@@ -10,6 +10,18 @@
 
 Start with [your first project](tutorials/install.md), [a supervised edit](tutorials/edits.md) or [a check that follows you across models](tutorials/cross-model.md). Each guide includes a narrated video, English captions and a result you can verify.
 
+## Software Factory in 3.9
+
+[Link one Linear ticket using your MCP connection](factory-39.md#link-a-linear-issue-through-mcp) or [watch a GitHub label](factory-39.md#watch-for-a-known-regression).
+
+[Read the 240-run development benchmark and team replay results](../benchmarks/factory/preview.md)
+
+[See what works locally and what still needs validation for 3.9 through 4.1](roadmap/releases-39-41.md)
+
+[Schedule a fix, intervene and inspect the result](factory-39.md) · [Narrated demo](https://youtu.be/-1KsyJFTXXA) · [Compare workflows with Devin](devin-comparison.md)
+
+[Factory 3.9 compared with 3.8](../benchmarks/factory/december-results.md) · Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures.
+
 ## Kaos 3.8
 
 - [Reproduce a lost upload response in Chrome](factory-38.md) and compare the original with the proposed change.
@@ -46,6 +58,7 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 - [Manage desktop updates](app.md#software-updates). Kaos downloads compatible app updates in the background and applies them on the next launch.
 - [Software factory](app.md#software-factory). Connect tasks, reassign a failed change and verify the result. [Watch a ticket scanner fail and recover](https://www.kaosharness.com/#factory) or [compare against the single agent](../benchmarks/factory/README.md). [Read the full proposal](roadmap/software-factory.md).
+- [Devin and Kaos Software Factory](devin-comparison.md). Compare how both products deliver a change and catch a recurring bug on a teammate’s next task.
 
 ## Can a new session recover the fix?
 

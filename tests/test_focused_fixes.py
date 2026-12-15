@@ -595,3 +595,60 @@ def test_sequence_qualifiers_preserve_instructions_about_edits_and_stopping(proj
     for suffix in ("Stop at the first failure.", "Stop at the first test that fails.",
                    "Stop at the first error that needs attention.", "Stop before editing."):
         assert not focused.target(ws, "Fix clamp.py. " + suffix)
+
+
+def test_unused_inputs_only_flags_missing_required_inputs_in_stubs():
+    source = b"def calc(first, second, /, _dummy, default=1, *, tax, price=2): return []"
+    assert focused._unused_inputs(source, source.replace(b"[]", b"first + tax")) == ("second",)
+    assert not focused._unused_inputs(source, source.replace(b"[]", b"first + tax + second"))
+    assert not focused._unused_inputs(b"def calc(x): return x", b"def calc(x): return 5")
+    assert not focused._unused_inputs(source, b"invalid draft!")
+    assert not focused._unused_inputs(b"def calc(x): return [1]", b"def calc(x): return 5")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("unused", [False, True])
+async def test_factory_reports_unused_inputs_without_spending_another_call(project, unused, monkeypatch):
+    offline(project)
+    ws = project[1]
+    ws.write_text("counter.py", "def next_count(start, step): return None\n")
+    assignment = ("Fix counter.py. " + ("Always advance by one." if unused else "Advance by step.")
+                  + " Add a unittest in test_counter.py.")
+    def proposal(step, expected):
+        return ("\x60\x60\x60python\nimport unittest\nfrom counter import next_count\n"
+                "class Increment(unittest.TestCase):\n"
+                "    def test_next(self):\n"
+                "        self.assertEqual(next_count(2,1), 3, 'KAOS_EXPECT:basic')\n"
+                f"        self.assertEqual(next_count(2,3), {expected}, 'KAOS_EXPECT:larger')\n"
+                f"\x60\x60\x60\n\x60\x60\x60python\ndef next_count(start, step): return start + {step}\n\x60\x60\x60")
+    fixed = "1" if unused else "step"
+    router = ScriptedRouter([reply(proposal(fixed, 3 if unused else 5))])
+    async with session(project, router) as s:
+        notes = []
+        record = s._check_event
+        def collect(**data):
+            notes.append(data.get("note", ""))
+            record(**data)
+        monkeypatch.setattr(s, "_check_event", collect)
+        s.factory_assignment = assignment
+        result = await s.prompt(assignment)
+        assert result.stop_reason == "end_turn"
+        assert router.tools_seen == [[]]
+        assert any("required inputs: step" in text for text in notes) is unused
+        assert ws.read_text("counter.py").endswith("start + " + fixed + "\n")
+
+
+@pytest.mark.parametrize("name", ["wait", "skip", "review", "plan", "commit", "approve"])
+def test_worker_distinguishes_filenames_from_actions(project, name):
+    from kaos.harness.team import _paired_change
+
+    ws = project[1]
+    ws.write_text(name + ".py", SOURCE)
+    task = f"Fix {name}.py. Preserve order. Add a test in test_{name}.py."
+    assert focused.assigned_target(ws, "  " + task).path == name + ".py"
+    assert _paired_change(ws, "Preserve the signature.\n" + task)[1] == task
+    for limit in ("Wait for review.", "Skip edits.", "Do not edit.", "Commit the result."):
+        assert not focused.assigned_target(ws, task + " " + limit)
+        assert not _paired_change(ws, task + " " + limit)
+    assert not _paired_change(ws, "Wait for review.\n" + task)
+    assert not _paired_change(ws, task + "\nUse separate workers.")

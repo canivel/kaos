@@ -1,19 +1,27 @@
 // Only the controller sees the owner's assertions. Project scripts run inside Chrome.
 const {chromium} = require(process.argv[1]);
-const {spec,assets} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-const origin = "https://app.test";
+const {spec,assets,live} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+const origin = live?.origin || "https://app.test";
 const types = {html:"text/html",js:"text/javascript",mjs:"text/javascript",css:"text/css",svg:"image/svg+xml"};
 async function test() {
   const browser = await chromium.launch({channel:"chrome",chromiumSandbox:true,headless:true,
-    args:["--disable-background-networking","--host-resolver-rules=MAP * ~NOTFOUND","--no-proxy-server"]});
+    args:["--disable-background-networking",live?"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1":"--host-resolver-rules=MAP * ~NOTFOUND","--no-proxy-server"]});
   try {
     const ctx = await browser.newContext({serviceWorkers:"block", viewport:{width:960,height:600},permissions:[]});
     let requests = 0;
     const saved = new Set();
+    let stored=0;
     await ctx.routeWebSocket("**/*", ws => ws.close());
     await ctx.route("**/*", async route => {
       const req = route.request(), u = new URL(req.url());
       if (u.origin !== origin || requests > 50) return route.abort();
+      if(live){
+        if(!['GET','POST'].includes(req.method()) || req.isNavigationRequest() && req.method()!=='GET') return route.abort();
+        if(u.pathname==='/uploads' && req.method()==='POST'){
+          requests++;
+        }
+        return route.continue({headers:{...req.headers(),'x-kaos-fixture':live.token}});
+      }
       if (u.pathname === "/uploads" && req.method() === "POST") {
         const key = req.headers()["idempotency-key"];
         saved.add(key ? "key:"+key : "request:"+requests);
@@ -43,12 +51,20 @@ async function test() {
         }
         if (step.uploads) {
           await page.waitForTimeout(300);
-          if (saved.size !== step.uploads || (spec.dropFirstUpload && requests < 2)) throw Error();
+        }
+        if(live){
+          const res=await ctx.request.get(origin+'/__kaos_counts',{headers:{'x-kaos-fixture':live.token,'x-kaos-controller':live.token},timeout:1500});
+          const stats=await res.json();
+          stored=stats.saved;
+          if (step.uploads && stats.requests!==requests) throw Error();
+        } else stored=saved.size;
+        if(step.uploads){
+          if (stored !== step.uploads || (spec.dropFirstUpload && requests < 2)) throw Error();
         }
         passed = new URL(page.url()).origin === origin;
       } catch {}
       const frame = await page.screenshot({type:"jpeg",quality:58,animations:"disabled"});
-      steps.push({action,target:step[action],passed,requests,saved:saved.size,
+      steps.push({action,target:step[action],passed,requests,saved:stored,
         image:frame.length<=120000 ? frame.toString("base64") : null});
       if (!passed) break;
     }

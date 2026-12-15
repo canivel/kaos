@@ -63,6 +63,20 @@ Run `/model` in the chat to list the model IDs the adapter offers. Type `/model 
 
 ## `kaos factory`
 
+[Kaos 3.9 guide](factory-39.md) with the waiting queue, worker controls and rechecks. CLI schedules require a running CLI worker. Desktop schedules use the desktop app.
+
+```sh
+kaos factory schedule /tmp/plan.json --delay 5 --count 2 --interval 60 --budget "20 calls" --approve
+kaos factory queue
+kaos factory queue pause JOB_ID
+kaos factory queue resume JOB_ID
+kaos factory queue cancel JOB_ID
+kaos factory work --once
+kaos factory worker RUN_ID 1 reassign --attempt TOKEN
+kaos factory worker RUN_ID 1 cancel --attempt TOKEN
+kaos factory recheck RUN_ID --approve
+```
+
 [Run the browser and issue walkthrough](factory-38.md) for complete example plans. Browser installation uses npm. Only run checks on trusted static projects. Review every changed file before publishing a draft.
 
 ~~~sh
@@ -72,6 +86,7 @@ kaos factory scenarios --cwd .
 kaos factory scenarios --enable RUN_ID
 kaos factory scenarios --retire RUN_ID
 kaos factory issues --cwd .
+kaos factory issues --linear APP-123 --cwd .  # Read one ticket via the signed-in Linear MCP connector
 kaos factory draft RUN_ID --approve
 kaos factory evidence --cwd .
 kaos factory reuse ENTRY_ID --source /path/to/original --cwd .
@@ -1343,3 +1358,25 @@ kaos plugins
 | `KAOS_STREAM` | on | `0` shows each reply in one piece instead of streaming it |
 | `KAOS_LSP` | on | `0` turns language-server diagnostics off |
 | `KAOS_BENCH_TOKEN` | unset | Workspace token for `kaos bench push` |
+
+### Factory scheduling and delivery
+
+[Schedule a reviewed build](factory-39.md#choose-when-to-start) from a trusted plan. The CLI runner uses the same database and configuration as the scheduler. The first four lines run a single scheduled plan. The watcher is a separate example for an issue-specific plan with an independent acceptance test.
+
+```sh
+kaos factory schedule /tmp/plan.json --delay 5 --budget "20 calls" --approve
+kaos factory queue
+kaos factory work --once
+kaos factory queue
+kaos factory watch /tmp/upload.json --label reproduce-upload --budget "12 calls" --once --approve
+```
+
+Run `kaos factory work` to keep polling. With `--once` the runner checks for a due job and exits immediately if none is ready. Select `kaos factory queue pause JOB_ID`, `resume` or `cancel` before dispatch. For a running worker see [attempt-specific actions](factory-39.md#intervene-without-restarting-the-whole-build). A verified result waits for review. If the base changed, use `kaos factory recheck RUN_ID --approve` before applying it.
+
+For a browser change that passed review and was applied, see [local trial and rollback](factory-39.md#try-a-local-canary-and-rollback).
+
+```sh
+kaos factory stage RUN_ID --approve
+kaos factory rollout status
+kaos factory rollout serve --approve
+```

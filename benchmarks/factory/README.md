@@ -1,5 +1,9 @@
 # Software factory compared with a single Kaos agent
 
+[Factory 3.9 compared with 3.8 on 40 new requests](december-results.md) · Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures.
+
+[Kaos 3.9 development results and team replay](preview.md) cover 240 additional attempts on the feature matrix. The original 16-project benchmark below measures a different workload.
+
 We ran 16 small Python projects with two bugs each on the same local Qwen3.8 27B model. Six projects came from the preview and ten were new. A project had to pass its own tests and separate examples for both bugs. We then removed the generated tests and brought back one bug at a time.
 
 | Workflow | Projects passed | Returning bugs identified | Total tokens | Median project time |

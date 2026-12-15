@@ -1,5 +1,7 @@
 [Kaos docs](../README.md) / Product proposal · December 14, 2026
 
+[Check release status and validation requirements for 3.9 through 4.1](releases-39-41.md)
+
 # A software factory inside Kaos
 
 **Shipped in 3.6.0.** The [local factory](../app.md#software-factory) supports editable plans, dependency scheduling, isolated workers, one optional reassignment, owner-supplied acceptance commands and combined verification. Applying the patch saves eligible checks. The [festival example](../../examples/festival) shows the flow.
@@ -8,7 +10,7 @@
 
 **Kaos 3.8.** [Interactive verification and delivery](../factory-38.md) covers a static Chrome project, a simulated upload service with a dropped response, project-scoped replay and user-approved GitHub drafts. Issue refresh runs while the plan is open.
 
-**Remaining work.** Live application servers, general service replicas, Linear intake, unattended queues and remote team runners remain open. Local recovery restarts unfinished workers from saved prerequisites. It cannot migrate a live process to another machine.
+**Kaos 3.9.** [Scheduling and local delivery](../factory-39.md) adds approved queues, labeled GitHub issue intake, worker reassignment, combined verification, disposable browser services and local static trials. The automatic path stops before application or publication. Live Linear intake, remote team runners and managed deployments still need validation.
 
 A team should be able to give Kaos a product change, review the acceptance criteria once and return to a tested pull request. When a developer corrects a recurring mistake, the next run should catch it automatically, even if a different model writes the code. The developer should be able to see which check intervened, which revision it changed and whether the repair helped.
 
@@ -150,6 +152,22 @@ Compare the current single agent, current swarm, factory without learned checks 
 The primary score is the percentage of assignments passing **every** required scenario and baseline test with no unauthorized changes. Also report blinded maintainer acceptance, dependency pass rate, elapsed time and total cost per accepted feature including failures, reviewer minutes, repeated bugs caught, false alarms and escaped defects after merge. Use paired intervals clustered by repository. Keep first runs separate from retests.
 
 Before an unattended pilot, require zero duplicate publications, authorization violations or lost user edits in the failure-injection suite. Require fewer repeated defects than the no-memory control without reducing complete feature delivery. Publish failures and uncertainty alongside any improvement. If the results are inconclusive, keep approval mandatory and expand the independent sample.
+
+## Compare Devin and Kaos Software Factory
+
+**[Documentation comparison completed](../devin-comparison.md).** A paired hands-on evaluation remains open.
+
+| Workflow | What to compare |
+| --- | --- |
+| Intake and planning | Import an issue, clarify requirements, edit the plan and assign dependencies. |
+| Parallel work | Choose models, watch workers, resolve conflicting edits and recover an interrupted run. |
+| Verification and delivery | Reproduce a bug in a browser, inspect evidence, review the patch and approve a draft PR. |
+| Team operations | Schedule work, hand off a run, limit spending and trace who approved each change. |
+| Learning across sessions | See what each product saves, how it selects relevant checks, and how teammates review, improve or retire them. |
+
+Use the [duplicate upload example](../../examples/photo-retry) for the first walkthrough. Correct the duplicate once. In a fresh clone, have a teammate refactor the uploader without mentioning retries. Reintroduce the fault and check whether the system catches it automatically. Repeat with a different model where supported. Also upload two distinct photos to check for false alarms. Record whether a saved test ran, the agent received a reminder, or a person had to intervene.
+
+**Deliverable.** Create a side-by-side table with one row per capability. Link dated product documentation and mark what we verified directly, what required manual work and what remains untested. Use the [evaluation protocol](#evaluation-before-release) for measured results. Rank confirmed Kaos gaps by developer impact and implementation effort. Give each proposed change a reproducible acceptance test.
 
 ## Investigations after the local factory
 

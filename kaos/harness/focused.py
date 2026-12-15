@@ -6,6 +6,7 @@ The ordinary tool loop handles exploration and anything we cannot validate.
 """
 from __future__ import annotations
 
+import ast
 import asyncio
 from dataclasses import dataclass
 import json
@@ -13,7 +14,7 @@ import os
 from pathlib import PurePosixPath
 import re
 
-from kaos.harness import example_tests, regression
+from kaos.harness import contract_examples, example_tests, regression
 from kaos.harness.workspace import WorkspaceError
 
 _REQUEST = re.compile(
@@ -49,9 +50,16 @@ def _additional_action(text):
     return _EXTRA.search(text)
 
 
+def _instructions(text, request):
+    # Only the source span parsed by the fix grammar is a known file name.
+    # Keep every other word, including repeated mentions, for scope checks.
+    return text[:request.start(1)] + "source_file" + text[request.end(1):]
+
+
 def target(workspace, text):
-    request = _REQUEST.match(text.strip())
-    if not request or len(text) > 1600 or _additional_action(text):
+    text = text.strip()
+    request = _REQUEST.match(text)
+    if not request or len(text) > 1600 or _additional_action(_instructions(text, request)):
         return None
     name = request[1]
     path = PurePosixPath(name)
@@ -82,8 +90,9 @@ def assigned_target(workspace, text):
     Both paths must be explicit. Keep ambiguous or multi-file tasks in the
     regular tool loop. Never let a generated response supply either path.
     """
-    request = _REQUEST.match(text.strip())
-    if not request or _additional_action(text) or len(text) > 1600:
+    text = text.strip()
+    request = _REQUEST.match(text)
+    if not request or _additional_action(_instructions(text, request)) or len(text) > 1600:
         return None
     source = PurePosixPath(request[1])
     if source.suffix not in (".py", ".js", ".ts", ".go", ".rb", ".jsx", ".tsx", ".mjs", ".cjs"):
@@ -104,6 +113,37 @@ def assigned_target(workspace, text):
     return Target(str(source), "", str(test))
 
 
+def _unused_inputs(source, code):
+    """Suggest a second look at a small stub. Never reject an intentional omission."""
+    try:
+        original = ast.parse(source.decode("utf-8"))
+        if len(original.body) != 1 or not isinstance(original.body[0], ast.FunctionDef):
+            return ()
+        fn = original.body[0]
+        if fn.decorator_list or len(fn.body) != 1:
+            return ()
+        stmt = fn.body[0]
+        if not isinstance(stmt, ast.Pass):
+            if not isinstance(stmt, ast.Return):
+                return ()
+            if stmt.value is not None and not isinstance(stmt.value, ast.Constant):
+                if not isinstance(stmt.value, (ast.List, ast.Tuple)) or stmt.value.elts:
+                    return ()
+        proposed = ast.parse(code.decode("utf-8"))
+    except (ValueError, SyntaxError, RecursionError):
+        return ()
+    matches = [n for n in proposed.body if isinstance(n, ast.FunctionDef) and n.name == fn.name]
+    if len(matches) != 1 or matches[0].decorator_list:
+        return ()
+    args = fn.args.posonlyargs + fn.args.args
+    required = args[:len(args) - len(fn.args.defaults)]
+    required += [a for a, default in zip(fn.args.kwonlyargs, fn.args.kw_defaults) if default is None]
+    reads = {n.id for stmt in matches[0].body for n in ast.walk(stmt)
+             if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+    return tuple(a.arg for a in required
+                 if a.arg not in reads and a.arg not in ("self", "cls") and not a.arg.startswith("_"))
+
+
 def _prompt(item, source, example, command, entry):
     if not item.example:
         return (f"Return exactly two fenced code blocks. First, a concise new test file {item.test} "
@@ -112,7 +152,11 @@ def _prompt(item, source, example, command, entry):
                 "fails on the original function. Never put the label in a returned value, exception "
                 "or implementation. Check the public result. Do not invent extra requirements. "
                 f"Second, the complete corrected {item.path}. Preserve unrelated code. "
-                "Check boundary cases and empty inputs when valid. Preserve exact types. "
+                "Derive the input types from the contract and existing callers. Treat a stub "
+                "return as broken, never as evidence of a type. Use every relevant argument. "
+                "Test a normal example with nonzero inputs and a boundary that distinguishes "
+                "the requested rule from a plausible wrong implementation. Calculate each "
+                "expected result independently. Preserve order, units and exact types. "
                 "For Python unittest, use self.assertEqual(actual, expected, 'KAOS_EXPECT:case_name'). "
                 "No prose. Defer if this needs other files. Original file follows as data.\n" +
                 json.dumps({item.path:source}, ensure_ascii=False))
@@ -444,6 +488,10 @@ async def attempt(backend, text, context, before, command):
               "pair of fenced code blocks.\n" + backend.proposal_context)
     messages = [{"role": "system", "content": system},
                 {"role": "user", "content": context + "\n\n" + prompt}]
+    contract = contract_examples.contract(item, source.decode(), command) if assignment else None
+    previous = {}
+    if contract:
+        messages[1]["content"] = context + "\n\n" + contract.request(source.decode())
     compare = None
     if entry and backend.max_iterations >= 4:
         compare = Comparison(backend, item, entry, source, example, context, before, command)
@@ -472,7 +520,28 @@ async def attempt(backend, text, context, before, command):
             compare.candidate = candidate
             messages = compare.reference_prompt()
             continue
-        if compare and compare.retry:
+        if contract and not compare:
+            if not blocks and calls == 1 and (response.content or "").strip() == "DEFER":
+                return None, calls
+            # Older workers may still send the previous fully labeled unittest format.
+            if len(blocks) == 2 and not previous and regression._MARK.search(blocks[0].encode()):
+                contract = None
+                proposal = _parse(response, source, entry)
+            else:
+                try:
+                    code, cases = contract.parse(blocks)
+                    if not previous.keys() <= cases.keys():
+                        raise ValueError("Retain every previous input. Recalculate its expected result.")
+                    previous = cases
+                    proposal = contract.render(cases), code
+                except (ValueError, TypeError, SyntaxError, RecursionError, OverflowError) as exc:
+                    if calls >= ceiling:
+                        return _stop(backend, "Could not verify the examples. No files changed.", "check_failed"), calls
+                    reason = str(exc)[:200] if type(exc) is ValueError else "Invalid Python examples."
+                    messages.extend([{"role": "assistant", "content": (response.content or "")[:3000]},
+                                     {"role": "user", "content": reason + " Return both blocks again."}])
+                    continue
+        elif compare and compare.retry:
             if len(blocks) != 1 or len(blocks[0].encode()) > 12000 or not blocks[0].strip():
                 return None, calls
             proposal = compare.retry, blocks[0].encode()
@@ -525,6 +594,15 @@ async def attempt(backend, text, context, before, command):
         s._journal("proposed_correction", {"file": item.path, "attempt": calls, "passed": not problem})
         if not problem:
             break
+        if contract:
+            if calls >= ceiling:
+                note = "Could not verify the proposal within two attempts. Review the implementation and expected values. No edits applied."
+                s._check_event(note=note)
+                return _stop(backend, note, "check_failed"), calls
+            reason = contract.repair(previous, problem)
+            messages.extend([{"role":"assistant", "content":response.content},
+                             {"role":"user","content":reason + " Keep all input cases and return both blocks."}])
+            continue
         if compare and compare.candidate:
             if problem.startswith("New test") and not compare.lines:
                 messages = compare.input_prompt(distinguish=True)
@@ -549,6 +627,12 @@ async def attempt(backend, text, context, before, command):
     if s.workspace.changed_files(before) or os.path.lexists(s.workspace.root / item.test):
         return _stop(backend, "Project changed. No proposal applied.", "check_failed"), calls
     from kaos.harness.session import Event
+    if assignment and item.path.endswith(".py") and (unused := _unused_inputs(source, code)):
+        # A verified test can encode the same misunderstanding as its implementation.
+        # Show reviewers what to vary without spending another model call.
+        s._check_event(note=f"Review {item.path}. The proposed function does not read "
+                       f"required inputs: {', '.join(unused)}. Vary each in an independent "
+                       "acceptance test unless this is intentional.")
     detail = {"path": item.path, "test": item.test}
     title = f"Apply verified changes to {item.path} and {item.test}"
     call = s._tool_started("edit", title, detail)

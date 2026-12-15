@@ -257,6 +257,61 @@ def _copy(source, snapshot, rules):
                 db.close()
 
 
+def _combine(source, run, patches):
+    """Three-way integration of independent text edits, never resolving conflicting lines."""
+    import subprocess
+
+    with _copy(source, run["base"], []) as (combined, _):
+        start = combined.snapshot("original")
+        occupied = set()
+        for worker in run["workers"]:
+            paths = worker["files"]
+            overlap = occupied.intersection(paths)
+            occupied.update(paths)
+            patch = patches[worker["number"]]
+            if not overlap:
+                combined.apply_patch(patch)
+                continue
+            with _copy(source, run["base"], []) as (other, _), tempfile.TemporaryDirectory() as tmp:
+                other.apply_patch(patch)
+                source._checkout_snapshot(run["base"], Path(tmp), sorted(overlap))
+                for path in paths:
+                    dest = combined.root / path
+                    incoming = other.root / path
+                    if path not in overlap:
+                        if incoming.exists():
+                            dest.parent.mkdir(parents=True, exist_ok=True)
+                            import shutil
+
+                            shutil.copy2(incoming, dest)
+                        else:
+                            dest.unlink()
+                        continue
+                    base = Path(tmp) / path
+                    if (
+                        all(p.is_file() and not p.is_symlink() for p in (dest, base, incoming))
+                        and len({p.stat().st_mode for p in (dest, base, incoming)}) == 1
+                    ):
+                        result = subprocess.run(
+                            ["git", "merge-file", "-p", "--", str(dest), str(base), str(incoming)],
+                            capture_output=True,
+                            timeout=10,
+                            cwd=tmp,
+                        )
+                        if result.returncode == 0 and result.stdout not in (
+                            dest.read_bytes(),
+                            incoming.read_bytes(),
+                        ):
+                            dest.write_bytes(result.stdout)
+                            continue
+                    raise ValueError(
+                        "Workers changed the same file: "
+                        + path
+                        + ". Assign conflicting lines to one worker."
+                    )
+        return combined.diff(start, combined.snapshot("integrated"), binary=True)
+
+
 class Paused(Exception):
     pass
 
@@ -272,7 +327,7 @@ def _checkpoint_hash(run, worker, patch):
 def _policy(ws, config, workers):
     # A saved model name may have been repointed at a different provider.
     # Only persist a digest, never credentials or the configuration.
-    names = {w[k] for w in workers for k in ("model", "fallback") if w[k]}
+    names = {w[k] for w in workers for k in ("model", "fallback") if w.get(k)}
     models = {name: (config.get("models") or {}).get(name) for name in names}
     return _fingerprint(
         [
@@ -565,6 +620,8 @@ class Factory:
         acceptance="",
         scenario=None,
         issue=None,
+        approved_tree=None,
+        _prior=None,
     ):
         self._idle()
         goal = _valid_text(goal, "a goal", 4000)
@@ -656,6 +713,8 @@ class Factory:
             run = dict(
                 id=rid,
                 generation=uuid4().hex,
+                approved_tree=approved_tree,
+                recheck_of=_prior and _prior["id"],
                 scenario=scenario,
                 issue=issue,
                 replays=saved,
@@ -681,10 +740,58 @@ class Factory:
                 error="",
                 patch="",
             )
+        if _prior:
+            for w, old in zip(workers, _prior["workers"], strict=True):
+                w.update(
+                    checkpoint=old["checkpoint"],
+                    files=old["files"],
+                    state="finished",
+                    notes=["Reused from " + _prior["id"] + ". Verification runs again."],
+                )
         self.current, self.stopping = run, False
         self._save(run)
         self.task = asyncio.create_task(self._build(run, limits))
         return run
+
+    def recheck(self, rid, mode, ceiling=None):
+        """Reverify checkpoints against a changed base without querying a model."""
+        self._idle()
+        prior = self.get(rid)
+        if prior["state"] != "review" or prior["mode"] != mode or prior.get("issue"):
+            raise ValueError("Select an unlinked build in review with its original learning mode.")
+        if prior.get("scenario") or prior.get("replays"):
+            self._check_scenarios(prior)
+        for w in prior["workers"]:
+            if not w.get("checkpoint") or w["digest"] != _checkpoint_hash(
+                prior, w, w["checkpoint"]
+            ):
+                raise ValueError("Stored patch changed. Start a new build.")
+        with Workspace(prior["cwd"], strict=not hostos.is_windows(), network=False) as ws:
+            self._validate_root(ws)
+            snapshot = ws.snapshot("recheck approval")
+            if (
+                ws.scope != prior["scope"]
+                or _policy(ws, self.config, prior["workers"]) != prior["policy"]
+            ):
+                raise ValueError("Project or policy changed. Start a new build.")
+            if set(_paths(ws, prior["base"], snapshot)).intersection(prior["files"]):
+                raise ValueError("The base changed a patched file. Review the conflict and rerun.")
+            from kaos.harness.factory_queue import seal
+
+            approved = seal(self, ws, snapshot, mode, prior["workers"])
+        workers = [dict(w, auto_route=False) for w in prior["workers"]]
+        return self.start(
+            prior["cwd"],
+            prior["goal"],
+            workers,
+            prior["verify"],
+            mode,
+            ceiling,
+            acceptance=prior["acceptance"],
+            scenario=prior.get("scenario"),
+            approved_tree=approved,
+            _prior=prior,
+        )
 
     async def wait(self, rid):
         if self.current and self.current["id"] == rid:
@@ -702,6 +809,60 @@ class Factory:
         for session in list(self.sessions):
             session.workspace.interrupt()
             await session.cancel()
+
+    def intervene(self, rid, number, action, token):
+        run = self.get(rid)
+        if (
+            run["state"] != "building"
+            or action not in ("cancel", "reassign")
+            or type(number) is not int
+            or not 1 <= number <= len(run["workers"])
+        ):
+            raise ValueError("Select a running worker.")
+        worker = run["workers"][number - 1]
+        if (
+            worker["state"] not in ("running", "retrying")
+            or not token
+            or not worker["attempts"]
+            or worker["attempts"][-1].get("active") != token
+        ):
+            raise ValueError("This attempt has changed. Refresh the build.")
+        if action == "reassign" and (not worker["fallback"] or worker["attempts"][-1]["slot"] != 1):
+            raise ValueError("No approved replacement is available.")
+        self.afs.set_state(rid, "factory.worker." + token, action)
+        return dict(worker=number, requested=action)
+
+    async def _prompt_worker(self, session, worker, prompt):
+        receipt = worker["attempts"][-1]
+        run = session.run
+        ticket = "factory.worker." + uuid4().hex
+        receipt["active"] = ticket.split(".")[-1]
+        self._save(run)
+        job = asyncio.create_task(session.prompt(prompt))
+        try:
+            while True:
+                await asyncio.wait([job], timeout=0.45)
+                action = self.afs.get_state_or(run["id"], ticket)
+                if action:
+                    receipt["intervention"] = action
+                    if not job.done():
+                        session.workspace.interrupt()
+                        await session.cancel()
+                    if (
+                        action == "reassign"
+                        and not self.stopping
+                        and not session.permissions.last_refusal
+                        and not session._budget_gate()
+                    ):
+                        raise RetryAssignment("Replacement requested by operator.")
+                    raise ValueError("Assignment cancelled by operator.")
+                if job.done():
+                    return job.result()
+        finally:
+            receipt.pop("active", None)
+            if not job.done():
+                job.cancel()
+            await asyncio.gather(job, return_exceptions=True)
 
     def _checkpoint(self):
         if self.stopping:
@@ -839,8 +1000,12 @@ class Factory:
                         if len(worker["attempts"]) > 1:
                             prompt += "\nA previous attempt failed. Start fresh. Recheck edge cases and use valid inputs for the failing example."
                         try:
-                            result = await session.prompt(prompt)
+                            result = await self._prompt_worker(session, worker, prompt)
                         except Exception as exc:
+                            if receipt_action := worker["attempts"][-1].get("intervention"):
+                                if receipt_action == "cancel" or isinstance(exc, RetryAssignment):
+                                    raise
+                                raise ValueError("Worker could not be interrupted safely.") from exc
                             if session.permissions.last_refusal or session._budget_gate():
                                 raise
                             raise RetryAssignment(
@@ -947,7 +1112,7 @@ class Factory:
                     try:
                         patch = job.result()
                         overlap = occupied.intersection(w["files"])
-                        if overlap:
+                        if overlap and any(item["inputs"] for item in workers.values()):
                             raise ValueError(
                                 "Workers changed the same file: " + ", ".join(sorted(overlap))
                             )
@@ -963,6 +1128,10 @@ class Factory:
                 raise next(iter(errors.values()))
             if self._pause_requested(run):
                 raise Paused()
+            if len(occupied) < sum(len(w["files"]) for w in workers.values()):
+                result = await asyncio.to_thread(_combine, source, run, patches)
+                run["reconciled"] = True
+                return [result]
             return list(patches.values())
         finally:
             for job in running:
@@ -1003,6 +1172,16 @@ class Factory:
                     else []
                 )
                 base = await asyncio.to_thread(source.snapshot, "factory input")
+                if run.get("approved_tree"):
+                    from kaos.harness.factory_queue import seal
+
+                    if (
+                        seal(self, source, base, run["mode"], run["workers"])
+                        != run["approved_tree"]
+                    ):
+                        raise ValueError(
+                            "Scheduled project, rules or model settings changed. Review again."
+                        )
                 fingerprint = _fingerprint(
                     sorted((i["entry_id"], i["text"], i["status"]) for _, i in rules)
                 )
@@ -1028,6 +1207,9 @@ class Factory:
                     fingerprint=fingerprint,
                     checks=[checks.describe(r, i) for r, i in rules if i["status"] == "active"],
                 )
+                if run.get("recheck_of"):
+                    for worker in run["workers"]:
+                        worker["digest"] = _checkpoint_hash(run, worker, worker["checkpoint"])
                 if run.get("issue"):
                     await asyncio.to_thread(intake.verify, source.root, run["issue"])
                     with _copy(source, run["base"], rules) as (ws, db):
@@ -1054,7 +1236,7 @@ class Factory:
                 with budget.within(ledger):
                     patches = await self._schedule(run, source, rules)
                 self._checkpoint()
-                files = sorted(path for worker in run["workers"] for path in worker["files"])
+                files = sorted({path for worker in run["workers"] for path in worker["files"]})
                 self._save(run, state="verifying", files=files, patch="".join(patches))
                 await self._verify(run, source, rules)
                 self._checkpoint()

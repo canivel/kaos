@@ -228,12 +228,16 @@ class ConsensusBuilder:
     # ── one candidate ────────────────────────────────────────────────
 
     async def _implement(self, cand: Candidate, wt: Workspace, task: str,
-                         verify_cmd: str | None, run_id: str) -> Session | None:
+                         verify_cmd: str | None, run_id: str, *, assignment=None, command=None) -> Session | None:
         session = Session(
             self.afs, wt, self._factory(cand.agent), name=f"consensus-{cand.label}",
             permissions=Permissions("auto"), on_event=self._sink(cand.label),
             unattended=True,              # a worker: may report what is wrong around it
             metadata={"consensus_run": run_id, "label": cand.label})
+        if assignment:
+            session.factory_assignment = assignment
+            cfg = self.config or {}
+            session.config = {**cfg, "harness": {**cfg.get("harness", {}), "verify": command}}
         session.scope = self.workspace.scope      # learn/record against the real repo
         try:
             await session.start()

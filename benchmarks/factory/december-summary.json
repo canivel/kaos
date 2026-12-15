@@ -1,0 +1,135 @@
+{
+  "by_model_calls": {
+    "base38": {
+      "1": {
+        "attempts": 81,
+        "successful": 74,
+        "tokens": 51610
+      },
+      "2": {
+        "attempts": 16,
+        "successful": 12,
+        "tokens": 30805
+      },
+      "7": {
+        "attempts": 2,
+        "successful": 1,
+        "tokens": 32104
+      },
+      "8": {
+        "attempts": 21,
+        "successful": 1,
+        "tokens": 317317
+      }
+    },
+    "candidate39": {
+      "1": {
+        "attempts": 90,
+        "successful": 86,
+        "tokens": 41287
+      },
+      "2": {
+        "attempts": 24,
+        "successful": 7,
+        "tokens": 27895
+      },
+      "7": {
+        "attempts": 2,
+        "successful": 2,
+        "tokens": 31069
+      },
+      "8": {
+        "attempts": 4,
+        "successful": 1,
+        "tokens": 73717
+      }
+    }
+  },
+  "factory": {
+    "baseline": {
+      "checks_on_strict_success": 86,
+      "incomplete_usage_runs": 0,
+      "median_seconds": 44.525,
+      "percent": 73.33,
+      "runs": 120,
+      "statuses": {
+        "applied": 100,
+        "failed": 20
+      },
+      "strict": 88,
+      "tokens_per_strict_success": 4907.2,
+      "total_tokens": 431836,
+      "verified_without_scope_or_oracle": 12
+    },
+    "candidate": {
+      "checks_on_strict_success": 95,
+      "incomplete_usage_runs": 0,
+      "median_seconds": 25.775,
+      "percent": 80.0,
+      "runs": 120,
+      "statuses": {
+        "applied": 101,
+        "failed": 19
+      },
+      "strict": 96,
+      "tokens_per_strict_success": 1812.2,
+      "total_tokens": 173968,
+      "verified_without_scope_or_oracle": 5
+    },
+    "failed_both": 10,
+    "newly_passing": 22,
+    "paired_change_percentage_points": 6.67,
+    "passed_both": 74,
+    "project_bootstrap_95_percent": [
+      -6.67,
+      20.0
+    ],
+    "regressed": 14
+  },
+  "gates": {
+    "higher_success": true,
+    "lower_tokens_per_success": true,
+    "no_false_alarms": true,
+    "preserved_coverage": true,
+    "replay_complete": true
+  },
+  "passed": true,
+  "transfer": {
+    "base38": {
+      "attempts": 120,
+      "eligible": 86,
+      "personal": {
+        "caught_with_clean_control": 0,
+        "clean_alerts": 0,
+        "percent_of_all_attempts": 0.0,
+        "percent_of_eligible": 0.0,
+        "replay_errors": 0
+      },
+      "team": {
+        "caught_with_clean_control": 86,
+        "clean_alerts": 0,
+        "percent_of_all_attempts": 71.67,
+        "percent_of_eligible": 100.0,
+        "replay_errors": 0
+      }
+    },
+    "candidate39": {
+      "attempts": 120,
+      "eligible": 95,
+      "personal": {
+        "caught_with_clean_control": 0,
+        "clean_alerts": 0,
+        "percent_of_all_attempts": 0.0,
+        "percent_of_eligible": 0.0,
+        "replay_errors": 0
+      },
+      "team": {
+        "caught_with_clean_control": 95,
+        "clean_alerts": 0,
+        "percent_of_all_attempts": 79.17,
+        "percent_of_eligible": 100.0,
+        "replay_errors": 0
+      }
+    }
+  }
+}

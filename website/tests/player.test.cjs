@@ -153,3 +153,23 @@ test('Factory results match all four workflows, including failed attempts and re
     }
   });
 });
+
+test('Factory release results use the fresh paired rows and all-attempt replay coverage',()=>{
+  const html=read('index.html').split('id="factory-paired"')[1].split('</section>')[0];
+  const scores=JSON.parse(read('../benchmarks/factory/december-summary.json'));
+  const rows=html.match(/<tr><th scope="row">.*?<\/tr>/g);
+  assert.equal(rows.length,2);
+  assert.ok(scores.passed);
+  for(const [i,key,build] of [[1,'baseline','base38'],[0,'candidate','candidate39']]){
+    const r=scores.factory[key];
+    const replay=scores.transfer[build].team;
+    assert.equal(r.runs,120);
+    assert.equal(rows[i].match(/data-label=/g).length,3);
+    assert.ok(rows[i].includes(r.percent.toFixed(1)+'%'));
+    assert.ok(rows[i].includes(Math.round(r.tokens_per_strict_success).toLocaleString('en-US')));
+    assert.ok(rows[i].includes(replay.percent_of_all_attempts.toFixed(1)+'%'));
+  }
+  for(const id of ['-1KsyJFTXXA','oo78RoeOl2U']){
+    for(const page of ['docs.html','developers.html'])assert.ok(read(page).includes('https://youtu.be/'+id));
+  }
+});

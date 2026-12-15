@@ -1,0 +1,134 @@
+{
+  "factory": {
+    "baseline": {
+      "checks_on_strict_success": 77,
+      "incomplete_usage_runs": 0,
+      "median_seconds": 63.265,
+      "percent": 73.33,
+      "runs": 120,
+      "statuses": {
+        "applied": 107,
+        "failed": 13
+      },
+      "strict": 88,
+      "tokens_per_strict_success": 5040.8,
+      "total_tokens": 443589,
+      "verified_without_scope_or_oracle": 19
+    },
+    "candidate": {
+      "checks_on_strict_success": 75,
+      "incomplete_usage_runs": 0,
+      "median_seconds": 37.13,
+      "percent": 71.67,
+      "runs": 120,
+      "statuses": {
+        "applied": 99,
+        "failed": 21
+      },
+      "strict": 86,
+      "tokens_per_strict_success": 5394.2,
+      "total_tokens": 463905,
+      "verified_without_scope_or_oracle": 13
+    },
+    "failed_both": 23,
+    "newly_passing": 9,
+    "paired_change_percentage_points": -1.67,
+    "passed_both": 77,
+    "project_bootstrap_95_percent": [
+      -10.83,
+      7.5
+    ],
+    "regressed": 11
+  },
+  "followup": {
+    "factory": {
+      "attempts": 9,
+      "improvements": 3,
+      "original": 0,
+      "regressions": 0,
+      "retest": 3
+    },
+    "swarm": {
+      "attempts": 9,
+      "improvements": 1,
+      "original": 5,
+      "regressions": 3,
+      "retest": 3
+    }
+  },
+  "redraft": {
+    "factory": {
+      "attempts": 9,
+      "improvements": 2,
+      "original": 0,
+      "regressions": 0,
+      "retest": 2
+    },
+    "swarm": {
+      "attempts": 9,
+      "improvements": 0,
+      "original": 5,
+      "regressions": 3,
+      "retest": 2
+    }
+  },
+  "swarm": {
+    "baseline": {
+      "checks_on_strict_success": 0,
+      "incomplete_usage_runs": 0,
+      "median_seconds": 154.42,
+      "percent": 5.0,
+      "runs": 120,
+      "statuses": {
+        "failed": 113,
+        "landed": 7
+      },
+      "strict": 6,
+      "tokens_per_strict_success": 468825.5,
+      "total_tokens": 2812953,
+      "verified_without_scope_or_oracle": 1
+    },
+    "candidate": {
+      "checks_on_strict_success": 77,
+      "incomplete_usage_runs": 1,
+      "median_seconds": 42.495,
+      "percent": 78.33,
+      "runs": 120,
+      "statuses": {
+        "failed": 15,
+        "landed": 105
+      },
+      "strict": 94,
+      "tokens_per_strict_success": null,
+      "total_tokens": null,
+      "verified_without_scope_or_oracle": 11
+    },
+    "failed_both": 26,
+    "newly_passing": 88,
+    "paired_change_percentage_points": 73.33,
+    "passed_both": 6,
+    "project_bootstrap_95_percent": [
+      58.33,
+      85.83
+    ],
+    "regressed": 0
+  },
+  "transfer": {
+    "attempts": 120,
+    "eligible": 75,
+    "personal": {
+      "caught_with_clean_control": 0,
+      "clean_alerts": 0,
+      "percent_of_all_attempts": 0.0,
+      "percent_of_eligible": 0.0,
+      "replay_errors": 0
+    },
+    "team": {
+      "caught_with_clean_control": 75,
+      "clean_alerts": 0,
+      "percent_of_all_attempts": 62.5,
+      "percent_of_eligible": 100.0,
+      "replay_errors": 0
+    }
+  }
+}

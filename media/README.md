@@ -11,3 +11,17 @@ This folder is outside the Vercel project. The source cuts and alternate sizes s
 | Memory and evaluation | [8 chapters](https://youtu.be/2xiTj8Rql1Q) | [JPG](covers/memory-cover.jpg) |
 | Integrations | [4 chapters](https://youtu.be/bRwTiRc-vfs) | [JPG](covers/integrations-cover.jpg) |
 | Festival demo | [5 chapters](https://youtu.be/0xy1PuGa4o8) | [JPG](covers/festival-cover.jpg) |
+
+## Kaos 3.9
+
+[Schedule a fix and review the result](https://youtu.be/-1KsyJFTXXA) · [Captions](queue.vtt) · [Thumbnail](covers/queue-cover.jpg)
+
+**Schedule a bug fix and verify the result in Kaos Software Factory**
+
+A file transfer counts the same chunk twice. Follow a sample issue from the desktop queue to a verified patch. Learn when Kaos starts work and what to check before approving a change. This walkthrough uses a simulated GitHub issue and a scripted worker. The desktop queue, reproduction and test results are real. Recorded from a development build.
+
+[Try a staged release and roll it back](https://youtu.be/oo78RoeOl2U) · [Captions](rollout.vtt) · [Thumbnail](covers/rollout-cover.jpg)
+
+**Test a 10% rollout and roll it back locally in Kaos Software Factory**
+
+Stage two applied browser builds, send a small share of local visitors to the second version and restore the original files. This example uses the desktop preview on a development computer. It does not change a production deployment.
