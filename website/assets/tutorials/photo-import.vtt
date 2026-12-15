@@ -11,4 +11,3 @@ Open Learning. Kaos found the same change in two builds and proposed a check. Re
 
 00:00:33.967 --> 00:00:45.925
 After approval, a later edit uses the old method. Kaos flags the exact line. If that call was intentional, flag the false alarm to pause the rule for review.
-

@@ -96,6 +96,26 @@ def _valid_text(value, label, limit):
     return value.strip()
 
 
+def _existing_file(root, target):
+    """Walk top down, rejecting link-like paths before examining their children."""
+    import stat
+
+    path = root
+    try:
+        for part in Path(target).parts:
+            path /= part
+            item = path.lstat()
+            if stat.S_ISLNK(item.st_mode) or (
+                getattr(item, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            ):
+                return False
+        return stat.S_ISREG(item.st_mode)
+    except OSError:
+        # A missing, overlong or unreadable path cannot be identified as an
+        # existing test. The real patch still goes through _check_paths.
+        return False
+
+
 def preflight(cwd, assignments):
     """Check explicit protected test edits without executing any project or model code."""
     from kaos.harness.plan_checks import edit_targets
@@ -118,16 +138,7 @@ def preflight(cwd, assignments):
                 continue
             # Only examine regular files in the project. Never follow a link
             # into a different folder, read contents or return unrelated names.
-            path = root / target
-            if (
-                not path.is_relative_to(root)
-                or any(
-                    part.is_symlink() or (hasattr(part, "is_junction") and part.is_junction())
-                    for part in (*reversed(path.parents), path)
-                    if part.is_relative_to(root)
-                )
-                or not path.is_file()
-            ):
+            if not _existing_file(root, target):
                 continue
             issues.append(
                 dict(

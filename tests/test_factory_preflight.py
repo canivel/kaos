@@ -65,6 +65,7 @@ def test_matching_plan_is_rejected_before_a_run_or_schedule(project, task):  # n
         "Run the code without modifying tests/test_chat_recap.py.",
         "Update tests/test_chat_recap.py.bak2",
         "Edit ../tests/test_chat_recap.py",
+        "Edit tests/" + "a" * 500 + ".py",
         "Update https://example.org/tests/test_chat_recap.py",
     ],
 )
