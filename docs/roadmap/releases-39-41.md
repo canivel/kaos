@@ -1,6 +1,6 @@
 # Kaos 3.9 through 4.1
 
-The work below is in development. The numbered versions describe release targets. The released baseline is Kaos 3.8.0. Each release needs a tested installer, a verified update from the previous release, a matching Python package, working help and MCP responses, and published documentation and video links for its supported features.
+These are the release targets and the evidence required for each. Kaos 3.9 covers local Factory work and GitHub intake. Linear remains in development. Each release needs a tested installer, a verified update from the previous release, a matching Python package, working help and MCP responses, and published documentation and video links for its supported features.
 
 | Target | Scope | Required before release |
 | --- | --- | --- |
@@ -15,5 +15,6 @@ The work below is in development. The numbered versions describe release targets
 - The [240-run comparison](../../benchmarks/factory/preview.md) reused small Python features. Swarm passed 78.3% of variants. Factory passed 71.7%, below the earlier 73.3%. Team checks identified the original fault in 62.5% of all Factory attempts. We still need unseen tasks and a simultaneous baseline.
 - The [scheduler cancellation test](../../tests/test_factory39.py) interrupts an active build. It checks that the worker exits before the queue releases the job, the original files stay intact and the incomplete patch cannot be applied.
 - The [Devin review](../devin-comparison.md) compares documentation. It contains no paid sessions, performance ranking or estimates of Devin quality.
-- The issue tests use simulated GitHub and Linear responses. The [photo retry](../../examples/photo-retry) runs in Chrome with a disposable SQLite service. The desktop preview serves selected static file types on loopback. No production service was changed.
+- The live GitHub check found no matching tickets and rejected a closed issue. Local fixtures cover positive matches, duplicate revisions, pagination and closing an issue before dispatch. The [photo retry](../../examples/photo-retry) runs in Chrome with a disposable SQLite service. The desktop preview serves selected static file types on loopback. No production service was changed.
+
 See the [evaluation protocol](software-factory.md#evaluation-before-release) for how to score a run. Separate development retests, independent tasks and component timing. Keep failures in the denominator and record unknown usage separately.

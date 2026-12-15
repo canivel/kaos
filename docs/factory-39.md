@@ -72,6 +72,12 @@ In a second terminal run `kaos factory work` with the same database and configur
 
 Kaos uses your plan for every match. It does not send a report, comment or linked file to a model. If the issue changes, closes or the repository moves, the approved revision cannot start. The final result stays local. Review the ticket and the test output before opening a draft PR.
 
+## What Kaos verifies before accepting a small fix
+
+When an assignment names a simple Python stub and a new matching unittest file in the repository root, Kaos can build the test from literal examples. The worker supplies a function and examples such as `assert advance(3, 3) == 3`. Kaos writes a labeled assertion for the value and a second one for its type. An example that contains another function call or a calculation as its expected value is rejected. This keeps example data separate from executable test logic.
+
+Kaos checks that the test fails on the previous version and passes with the patch. If verification fails, the worker gets a second attempt and must keep all original example inputs. It can revise the implementation or correct a mistaken expectation. If that attempt also fails, Kaos stops that worker and leaves the files untouched. A configured fallback can take over. The tool loop remains available for other assignments. This optimization covers a narrow Python workflow. The queue, worker controls, browser tests and regression replay do not require Python projects.
+
 ## Review a passing patch that ignores an argument
 
 A generated test can agree with a mistaken implementation. For example, a worker might add points from this month’s purchases and forget the customer’s starting balance. In the worker notes, look for a message that the proposed function does not read a required input. Try the same purchases with different starting balances in a separate acceptance test. For a balance of 7 and no purchases, the result should still be 7.

@@ -2,6 +2,14 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.9.0] - 2026-12-15
+
+- Schedule a reviewed Factory plan with a call budget. Watch a GitHub label for one known regression. Review the independent failure and the proposed patch before applying it.
+- Cancel or reassign one worker. Combine separate edits to the same file when Git can reconcile them, then run the combined verification again.
+- Recheck a patch after unrelated edits. Reproduce a lost upload response with a temporary SQLite service and Chrome. Stage a verified static build locally and restore the previous version.
+- For small Python stubs, build labeled tests from literal examples and limit retries on conflicting proposals. Show unused inputs in the worker notes.
+- Inspect schedules from MCP and manage them from the desktop or CLI. Keep automatic application, publication and production deployment outside the scheduler.
+
 ## [3.8.0] - 2026-12-14
 
 - Run trusted static pages in Chrome with an optional Playwright Core runner. Inspect screenshots, simulate lost upload responses and replay proven scenarios on later builds.
