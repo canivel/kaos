@@ -733,6 +733,7 @@ class NativeBackend(Backend):
         config = self._config()
         retried_context = False
         guard = LoopGuard()
+        focus = getattr(s, "repair_focus", None)
         retried_truncation = False
         if not await self._connectors_settled(self.CONNECT_WAIT_PROMPT) \
                 and not getattr(self, "_connect_noted", False):
@@ -757,6 +758,8 @@ class NativeBackend(Backend):
                 messages = self.conversation
                 if skip:
                     messages = messages[:skip[0]] + messages[skip[1]:]
+                if focus:
+                    messages = focus.messages(messages)
                 if context:
                     messages = context.messages(messages, self._task_message)
                 response = await self._guard(self.router.route(
@@ -836,8 +839,10 @@ class NativeBackend(Backend):
             if finish and await finish.ready(self, response.tool_calls, results):
                 return finish.complete(self)
             action = guard.observe(response.tool_calls, results, bench=s.metadata.get("bench", False))
-            if feedback and not action:
-                hint = feedback.observe(response.tool_calls, results)
+            reminder = focus.observe(response.tool_calls, results) if focus else None
+            if (feedback or reminder) and not action:
+                hint = feedback.observe(response.tool_calls, results) if feedback else None
+                hint = hint or reminder
                 if hint:
                     s._journal("test_feedback", {"hint": hint})
                     results[-1]["content"] += "\n[Kaos] " + hint

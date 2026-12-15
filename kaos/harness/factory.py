@@ -167,6 +167,9 @@ class BuildSession(Session):
     """Use private check ids during edits, preserving original proof ownership."""
 
     def connect(self, factory, run, source):
+        from kaos.harness.repair_focus import RepairFocus
+
+        self.repair_focus = RepairFocus()
         self.factory, self.run = factory, run
         self.check_origin = SimpleNamespace(bank=factory.bank, workspace=source)
 
