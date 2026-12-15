@@ -17,6 +17,8 @@
 
 [Propose and edit verification in chat](factory-verification.md) and [forecast demand locally](factory-demand.md). The preview can block serving when evening accuracy drops.
 
+[Assign a Data Science team](factory-specialists.md) to a code project. Review file ownership, prerequisites, models and independent acceptance before approving work.
+
 ## Planned before 4.0
 
 [Project modules and specialist agents](roadmap/factory-modules.md) start with Data Science in 3.12. SaaS, mobile development, Three.js games and AI research follow in 3.13. Opt-in evolution, automated comparisons and levels follow in 3.14. These capabilities are on the [roadmap](roadmap/releases-39-41.md).

@@ -128,6 +128,7 @@
 <a href="#factory"><span>02</span>Run a software factory build</a>
 <a href="#verification"><span>02a</span>Change checks in chat</a>
 <a href="#forecast"><span>02b</span>Forecast electricity use</a>
+<a href="#specialists"><span>02c</span>Build with specialists</a>
 <a href="#browser"><span>03</span>One photo, two requests</a>
 <a href="#issues"><span>04</span>Reproduce an issue before editing</a>
 <a href="#checks"><span>05</span>Extend a deterministic check</a>
@@ -167,6 +168,12 @@ kaos factory --help</code></pre></div><p><a href="https://github.com/canivel/kao
 <a href="assets/factory/july.webp"><img class="plan-shot" src="assets/factory/july.webp" alt="July data showing a blocked model at stage six because evening demand error increased" loading="lazy" width="1320" height="890"></a>
 <p>Hourly means adapted from <a href="https://doi.org/10.24432/C58K54">Hebrail and Berard, UCI household electricity data</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. <a href="developers.html#forecast-cli">Inspect the CLI and MCP workflow</a>.</p>
 </section>
+<section id="specialists"><p class="label">Development preview · Data Science team</p>
+<h2>Build the forecasting service with four agents</h2>
+<p>Suppose your meter reports a reading of 400 kW an hour late. Yesterday’s estimate must stay unchanged. Open <strong>New build → Data Science team</strong> to see who implements and tests that rule.</p>
+<a href="assets/factory/team-plan.webp"><img class="plan-shot" src="assets/factory/team-plan.webp" width="1320" height="890" loading="lazy" alt="Data engineer first, model and evaluation in parallel, serving after both"></a>
+<p>The data engineer filters late readings. The model developer and evaluation engineer then work in parallel. The serving engineer combines their code. Select a role to edit the assignment, choose its model and review the required files.</p>
+<p>Check the project folder, commands and shared budget before you approve. Open the final acceptance output and inspect the diff. Kaos checks that each output still matches the worker’s version. Apply the changes only after review. <a href="developers.html#specialists-cli">Draft the same team with the CLI or MCP</a>.</p></section>
 <section id="browser"><p class="label">Kaos 3.8 &nbsp; / &nbsp; Browser checks</p>
 <h2>One photo, two requests</h2><p>In Software factory, open Browser checks. Choose the photo example to simulate a server that saves an upload and loses the reply. Compare the original and combined steps. Two requests should create exactly one photo.</p>
 <p>Use a trusted static project with Chrome, Node and npm. Keep test inputs outside the worker folder. Screenshots stay local. Automatic learning saves a proven scenario on apply. Review first requires you to enable it in the next plan.</p>

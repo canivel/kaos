@@ -69,6 +69,12 @@ kaos factory forecast --approve LOCK
 kaos factory forecast --show RUN_ID</code></pre>
 <p>Replace <code>LOCK</code> with the value in the preview. Use <code>--peak</code> on both forecast commands to try the July case. Use <code>--project PATH</code> for your own <code>demand.csv</code>. Provide at least 168 complete days with columns <code>hour,kw</code> and consecutive hours like <code>2024-01-01T00</code>. Leave missing kW readings blank.</p>
 <p>For MCP, call <code>harness_factory_workflow</code> with <code>cwd</code> and <code>goal</code>. Use <code>harness_factory_forecast</code> with a <code>run_id</code> for the holdout verdict without the underlying readings. <a href="docs.html#forecast">Walk through the July example</a>.</p></section>
+<section id="specialists-cli"><p class="label">Development preview · Four agents</p><h2>Draft the specialist assignments</h2>
+<p>Start in a copy of <code>examples/demand-team</code>. Replace <code>MODEL</code> with a configured model. The first command writes a draft. Inspect the four output paths and both test commands before approving a build.</p>
+<pre><code>kaos factory specialists "Forecast hourly demand" --cwd . --model MODEL --verify "python3 -B smoke.py" --acceptance "python3 -B acceptance.py" &gt; ../team.json
+kaos factory preflight ../team.json
+kaos factory run ../team.json --approve</code></pre>
+<p>For a read-only MCP draft, use <code>harness_factory_workflow</code> with <code>{"goal":"Forecast electricity demand","specialists":true}</code>. Use <code>harness_factory_show</code> with the project path and run ID to inspect the output digests. <a href="docs.html#specialists">See the desktop steps</a>.</p></section>
 <section id="factory-evaluation"><p class="label">Factory 3.9 · 240 attempts</p><h2>Factory on 40 new Python requests</h2>
 <p>Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures.</p><p>We ran each request from three starting points, giving each version 120 attempts with the same local Qwen3.8 27B model and automatic learning. A pass requires the project tests, separate examples the worker never saw and changes to exactly the requested files.</p>
 <p>Team replay counts cases where a shared check flagged the original bug in a fresh clone and stayed quiet on the working code. The percentage includes all attempts, even those that failed or produced no check. Coverage went from 71.7% to 79.2%. There were 0 false alarms on the working controls for 3.9.</p>

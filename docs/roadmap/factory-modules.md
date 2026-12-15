@@ -2,7 +2,7 @@
 
 [Release roadmap](releases-39-41.md) · [Factory design](software-factory.md) · [Current learning behavior](../learning-310.md)
 
-**In development.** [Try the local forecasting preview](../factory-demand.md). It uses fixed statistical procedures. Signed module contracts, general specialist orchestration and independent cross-project evaluation remain open. The existing product examples test what Factory can build. This proposal makes their delivery requirements reusable on a new project. The first workflow is Data Science. The module picker, automatic evolution and levels are future features.
+**In development.** [Try the local forecasting preview](../factory-demand.md). It uses fixed statistical procedures. The [Data Science team](../factory-specialists.md) can also write and verify a forecasting service. Role definitions ship inside Kaos and use its existing release signature. Independently signed module upgrades and full product comparisons remain open. The existing product examples test what Factory can build. This proposal makes their delivery requirements reusable on a new project. The first workflow is Data Science. The module picker, automatic evolution and levels are future features.
 
 ## Release order
 

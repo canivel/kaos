@@ -4,6 +4,8 @@
 
 [Watch the narrated run](../media/forecast.mp4) · [Captions](../media/forecast.vtt) · [Try chat-based verification](factory-verification.md)
 
+To have agents write the forecasting service, select **Build with specialists** and follow the [four-agent guide](factory-specialists.md).
+
 ## Forecast tomorrow’s electricity use
 
 With the desktop dependencies installed, run `PYTHONPATH=. python scripts/forecast_preview.py` from this checkout. The preview stores its runs under `~/.kaos-forecast-preview`. You can also open **Software Factory → Data Science** in a source build.

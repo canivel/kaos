@@ -64,6 +64,8 @@ A phone retries an upload. Two importers save duplicate photos. After you verify
 
 [Change tests and timing in chat](docs/factory-verification.md) · [Run a local electricity forecast](docs/factory-demand.md) · [Watch the forecast](media/forecast.mp4)
 
+[Build a forecast service with four agents](docs/factory-specialists.md). The data engineer filters late readings. The model and evaluation agents work in parallel. The serving agent combines their code. Kaos verifies the files and runs the final test before you apply the patch.
+
 In the July example, average forecast error falls, but evening error rises. Factory blocks the candidate before serving. Open **Data Science → Try July data** in the development build to inspect the decision.
 
 [![July forecast failed the evening check](website/assets/factory/july.webp)](docs/factory-demand.md)
