@@ -1,0 +1,25 @@
+WEBVTT
+
+00:00:02.300 --> 00:00:13.758
+A photo upload finishes, but the reply gets lost. When the phone retries, the app saves a second copy. A successful request alone would never catch this bug.
+
+00:00:14.258 --> 00:00:24.175
+We fixed two different files. Both now use the method that saves each photo once. Each fix passed its own retry test before we applied it.
+
+00:00:24.675 --> 00:00:35.467
+Open Learning. Kaos found the same change in two builds and proposed a check. Review the examples and decide whether every call in this folder should follow it.
+
+00:00:35.967 --> 00:00:47.925
+After approval, a later edit uses the old method. Kaos flags the exact line. If that call was intentional, flag the false alarm to pause the rule for review.
+
+00:00:52.300 --> 00:01:02.050
+We asked Kaos to fix its own chat summaries. The worker wrote a test, but the build stopped. We had asked it to change an existing test file.
+
+00:01:02.550 --> 00:01:12.008
+Open Software Factory. Choose Check assignments. Kaos shows the worker and the protected file, without sending the task to a model.
+
+00:01:12.508 --> 00:01:20.550
+Choose Revise assignment. Give the new test a different file name. Make sure the test command includes both files.
+
+00:01:21.050 --> 00:01:30.758
+Check the assignments again. The conflict is gone. This only checks the plan. You still need to approve the build, run the tests and review the patch.

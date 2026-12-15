@@ -1,6 +1,6 @@
 # When the same fix happens twice
 
-Two importers write to the same photo library. Normal imports pass. Retrying a delivery creates a duplicate. This example uses Node.js and the development branch of Kaos. Work on a copy of this folder.
+Two importers write to the same photo library. Normal imports pass. Retrying a delivery creates a duplicate. This example uses Node.js and Kaos 3.10 or later. Work on a copy of this folder.
 
 1. Run `node --test smoke.test.cjs` and `node acceptance.cjs camera`. The first command passes. The second shows an extra photo.
 2. In Software factory choose this folder, enable learning and use the smoke command for verification. Ask the worker to fix the duplicate in `camera.cjs` by calling the existing idempotent method. Set final acceptance to `node acceptance.cjs camera`. Review and apply a one-line change from `library.save(photo)` to `library.saveOnce(photo)`.

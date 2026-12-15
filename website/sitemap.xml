@@ -4,6 +4,7 @@
   <url><loc>https://www.kaosharness.com/download</loc></url>
   <url><loc>https://www.kaosharness.com/developers</loc></url>
   <url><loc>https://www.kaosharness.com/docs</loc></url>
+  <url><loc>https://www.kaosharness.com/blog/kaos-builds-kaos</loc></url>
   <url><loc>https://www.kaosharness.com/tutorials</loc></url>
   <url><loc>https://www.kaosharness.com/learn/install</loc></url>
   <url><loc>https://www.kaosharness.com/learn/views</loc></url>
@@ -57,6 +58,8 @@
   <url><loc>https://www.kaosharness.com/learn/rule-review</loc></url>
   <url><loc>https://www.kaosharness.com/learn/paste</loc></url>
   <url><loc>https://www.kaosharness.com/learn/chat-actions</loc></url>
+  <url><loc>https://www.kaosharness.com/learn/photo-import</loc></url>
+  <url><loc>https://www.kaosharness.com/learn/preflight</loc></url>
   <url><loc>https://www.kaosharness.com/guides/install</loc></url>
   <url><loc>https://www.kaosharness.com/guides/views</loc></url>
   <url><loc>https://www.kaosharness.com/guides/dictate</loc></url>
@@ -109,4 +112,6 @@
   <url><loc>https://www.kaosharness.com/guides/rule-review</loc></url>
   <url><loc>https://www.kaosharness.com/guides/paste</loc></url>
   <url><loc>https://www.kaosharness.com/guides/chat-actions</loc></url>
+  <url><loc>https://www.kaosharness.com/guides/photo-import</loc></url>
+  <url><loc>https://www.kaosharness.com/guides/preflight</loc></url>
 </urlset>

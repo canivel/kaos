@@ -18,6 +18,7 @@ SOURCE = (SITE / "docs.html").read_text(encoding="utf-8")
 HEADER = SOURCE[SOURCE.index("<header>") : SOURCE.index("</header>") + 9]
 FOOTER = SOURCE[SOURCE.index("<footer>") : SOURCE.index("</footer>") + 9]
 EXAMPLES = {
+    "photo-import": "photo-library",
     "browser-checks": "photo-retry",
     "browser-replay": "photo-retry",
     "planning": "festival",

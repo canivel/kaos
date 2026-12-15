@@ -1,0 +1,14 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:11.758
+A photo upload finishes, but the reply gets lost. When the phone retries, the app saves a second copy. A successful request alone would never catch this bug.
+
+00:00:12.258 --> 00:00:22.175
+We fixed two different files. Both now use the method that saves each photo once. Each fix passed its own retry test before we applied it.
+
+00:00:22.675 --> 00:00:33.467
+Open Learning. Kaos found the same change in two builds and proposed a check. Review the examples and decide whether every call in this folder should follow it.
+
+00:00:33.967 --> 00:00:45.925
+After approval, a later edit uses the old method. Kaos flags the exact line. If that call was intentional, flag the false alarm to pause the rule for review.
+

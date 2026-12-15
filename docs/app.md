@@ -140,11 +140,13 @@ Kaos 3.7 can run up to four assignments in separate copies of a trusted local pr
 [Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](../examples/festival/README.md) · [Use the CLI](cli-reference.md#kaos-factory)
 
 1. Open **Software factory** in the sidebar or on the Simple home screen. Choose a folder, describe the result and enter your project test command.
-2. Write the assignments or choose **Suggest plan**. The planner shows the model and elapsed time. Expand **Live activity** for read requests and token counts. You can close Factory and return while the planner works, or choose **Stop** to keep your draft. Review each assignment and select a model. Give each worker separate files. Select **After 1** and **After 2** on worker 3 if it needs both patches.
+2. Write the assignments or choose **Suggest plan**. The planner shows the model and elapsed time. Expand **Live activity** for read requests and token counts. You can close Factory and return while the planner works, or choose **Stop** to keep your draft. Review each assignment and select a model. Give each worker separate files. Choose **Check assignments** to find explicit requests to edit an existing test. Use **Revise assignment** to point the worker to a new file and include it in the test command. [Follow the example](tutorials/preflight.md). Select **After 1** and **After 2** on worker 3 if it needs both patches.
 3. Under **If this worker fails**, select a model to allow one automatic retry. Kaos uses a fresh copy with the same prerequisites. You can use the same model, a different model or leave **Stop on failure** selected.
 4. Add an optional **Acceptance test** for a worker. Kaos leaves the command out of the worker prompt. If it fails, the replacement can try again. A **Final acceptance test** can check a feature that requires all the changes. Kaos runs it and each worker test on the combined patch after the project suite passes. A failed combined test blocks Apply.
 5. Approve commands and choose **Start build**. Workers share the conversation budget. Each assignment has a 30-step limit across attempts. Planning has a separate conversation budget. The daily limit applies to both.
 6. Open an attempt for its test output. Review the combined patch and proposed checks. **Apply** writes the patch locally. You decide when to commit, open a pull request or deploy. If the project or active checks have changed, rerun the plan.
+
+After two applied builds change the same qualified call in different files, Kaos can propose a check for review. [Inspect the two builds and flag a false alarm](learning-310.md). A repeated correction alone cannot activate this rule.
 
 ![Festival build with a failed acceptance test, a successful replacement and two saved checks](images/festival-factory.png)
 
@@ -217,7 +219,7 @@ close the app.
 
 ## Software updates
 
-Install [Kaos Desktop 3.5.0 or later](https://github.com/canivel/kaos/releases/latest) once to get the updater. Earlier versions need the full installer.
+The bundled runtime changed in 3.10. If you have an earlier version, [install the full desktop app](https://github.com/canivel/kaos/releases/latest) once. Future compatible updates can use the smaller application package.
 
 Open **Settings → Software updates**. In Simple mode, select **Updates** on the home screen. The switch takes effect immediately. Close the panel when you’re done.
 

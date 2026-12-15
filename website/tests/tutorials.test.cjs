@@ -12,7 +12,7 @@ test('each guide has written steps, a result, a poster and a captioned recording
   const docs = read('docs/tutorials/README.md');
   const ids = new Set();
   const clips = JSON.parse(read("docs/tutorials/videos.json"));
-  assert.equal(new Set(Object.values(clips).map(c=>c.youtube)).size,6);
+  assert.equal(new Set(Object.values(clips).map(c=>c.youtube)).size,7);
   const ends = new Map();
   for (const {id, title, steps, check, duration, ref} of lessons) {
     assert.match(id,/^[a-z-]+$/);

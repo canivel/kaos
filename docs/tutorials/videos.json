@@ -310,5 +310,17 @@
     "start": 352,
     "video": 354,
     "end": 387
+  },
+  "photo-import": {
+    "youtube": "mgcuNJKuRrk",
+    "start": 0,
+    "video": 2,
+    "end": 50
+  },
+  "preflight": {
+    "youtube": "mgcuNJKuRrk",
+    "start": 50,
+    "video": 52,
+    "end": 92
   }
 }

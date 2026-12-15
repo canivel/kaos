@@ -2,6 +2,14 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.10.0] - 2026-12-15
+
+- Review the repeated replacement of a qualified call in two verified builds. See both source builds and decide whether to enable the check.
+- Flag false alarms, review check impact and inspect recurring tool use. Include successful single-worker fallback edits when independent acceptance passes.
+- Check Factory assignments for explicit edits to protected tests before workers start. Try Check assignments, `kaos factory preflight` or `harness_factory_preflight`.
+- Show changed files, verification status and a next step when a desktop coding turn ends without a useful summary.
+- Preserve the original failing check during repair and explain when offline execution prevents a service test.
+
 ## [3.9.0] - 2026-12-15
 
 - Link one active Linear ticket with the built-in MCP connector. Recheck the revision before work and before local application.

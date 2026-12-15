@@ -2,6 +2,8 @@
 
 Suppose a retry inserts a duplicate event. A worker changes `client.submit(event)` to `client.submit_once(event)` in the checkout code. Later, another worker makes the same change in the billing code. Kaos can suggest a rule for new calls in the same directory. You review both examples before enabling it.
 
+[Try the runnable photo import example](tutorials/photo-import.md) · [Watch the two fixes and the third edit](https://youtu.be/mgcuNJKuRrk)
+
 ## Reproduce the behavior
 
 1. Open a project where the old function appends events and the new one stores each event once. Keep the same verification command for both builds. Choose automatic learning or review.
