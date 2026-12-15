@@ -166,28 +166,16 @@ kaos factory show RUN_ID</code></pre></div><p>Wait for <code>paused</code>. Afte
 <p><strong>Changes overlap.</strong> Assign each file to one worker. Put dependent changes in a separate assignment. Changes to protected files and existing tests can block a build.</p>
 <p><strong>No new check.</strong> Verify that learning is enabled, the project command discovers the new test and the assertion has a unique failure message such as <code>KAOS_EXPECT:duplicate_ack</code>. A passing suite alone cannot establish a new check.</p>
 <p><strong>Privacy.</strong> Run trusted projects. Offline command isolation limits writes and networking. Workers can still read files and send context to your configured model provider.</p><p><a href="https://github.com/canivel/kaos/tree/desktop-v3.8.0/docs">All reference guides ↗</a></p></section>
-<section id="schedule"><p class="label">10 &nbsp; / &nbsp; Development preview</p>
+<section id="schedule"><p class="label">10 &nbsp; / &nbsp; Kaos 3.9</p>
 <h2>Schedule a fix and review the result</h2>
 <p>A transfer resumes and the client counts the same chunk twice. In <strong>New build</strong>, link the issue, describe the bug and enter a separate test that repeats the acknowledgement. Kaos requires it to fail twice before a worker starts.</p>
 <p>Choose <strong>Schedule</strong> and enter a delay in minutes. Keep the desktop app open. If your code, checks or model settings change before the build starts, review the plan again.</p>
 <img loading="lazy" src="assets/factory/queue.webp" width="1320" height="890" style="width:100%;height:auto" alt="The build queue shows a running transfer fix and the button to open its first build.">
 <p>In <strong>Build queue</strong>, open <strong>Build 1</strong>. Compare the original failure with the final test and inspect the patch. Your files stay unchanged until you apply it.</p>
-<p>If the same API change passes independent tests in two accepted builds, look for a proposal in <strong>Learning</strong>. Review both examples before enabling a rule for the folder.</p>
-<h3>Watch for a repeat in a different file</h3>
-<p>Two separate fixes replaced <code>library.save(…)</code> with <code>library.saveOnce(…)</code> in a camera importer and an album importer. Both passed their acceptance tests. After you enable the proposed rule, ask for a drag-and-drop importer without mentioning retries.</p>
-<img loading="lazy" src="assets/factory/recurrence.webp" width="1320" height="890" style="width:100%;height:auto" alt="A scripted worker uses the original save call in drop.cjs. Kaos reports the failing line and verifies the repair.">
-<p>In this scripted example, the worker used the old call. Kaos sent the failing line back and checked the replacement. The green result confirms the rule passed on the next edit.</p>
-<h3>What happens if a teammate misses the new rule?</h3>
-<p>Share the check through Git. In the self-hosted team queue, the submitter, reviewer and runner each compare a fingerprint of their active checks and browser scenarios. A runner with an older set cannot claim that plan. A reviewer can also <a href="developers.html#pool">require one version across the project</a>.</p>
 <h3>Try a change with a few local visitors</h3>
 <p>Open the applied browser build and choose <strong>Inspect staging</strong>, then <strong>Stage verified files</strong>. Review the file list and choose <strong>Set as baseline</strong> before you apply the next change. The local preview serves static files on your own computer.</p>
 <img loading="lazy" src="assets/factory/trial.webp" width="1320" height="890" style="width:100%;height:auto" alt="The local preview panel shows a second version assigned to ten percent of visitors.">
 <p>Stage the next applied build. Choose <strong>Try with 10%</strong>. Start the preview server with the displayed command in the same project. Each browser keeps its assigned version. Choose <strong>Promote to 100%</strong> to make the trial the default. <strong>Restore previous</strong> switches back to the earlier files without changing the checkout.</p>
-<h3>Review a build on a phone simulator</h3>
-<p>On the host, run <code>kaos factory companion RUN_ID</code>. Enter <code>invite observe</code> for status only. Enter the invitation in the simulator, compare the device ID and confirm it on the host. For a verified patch with sample data, <code>invite evidence</code> also shares the diff and up to two browser screenshots. Recording a review leaves the checkout unchanged.</p>
-<img loading="lazy" src="assets/factory/companion.webp" width="1440" height="900" style="width:100%;height:auto" alt="The simulator compares two saved photos before the retry fix with a single saved photo afterward.">
-<p>In this simulator recording, a scripted worker changes the upload code to reuse a request key. Chrome retries against a temporary database. Compare the two results in <strong>Browser evidence</strong>. Open <strong>Build details</strong> for the patch and the review action.</p>
-<p>This preview runs on a trusted development computer. It requires a simulator build and a local connection.</p>
 <p><a href="developers.html#schedule">Use the queue from the CLI or MCP →</a></p></section></div>
 </div>
 </main>

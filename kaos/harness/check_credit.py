@@ -101,9 +101,7 @@ async def measure(session, candidate, recurrences, command, report):
                     held_out=holdout.test if holdout else None)
     if not session._journal("check_credit_start", evidence):
         return None
-    started = asyncio.get_running_loop().time()
     pair = await asyncio.to_thread(compare, ws, before, after, command, holdout)
-    evidence["evaluation_ms"] = round((asyncio.get_running_loop().time() - started) * 1000)
     if pair is None:
         session._journal("check_credit_skipped", dict(entry_id=entry_id, reason="inconclusive"))
         return None

@@ -6,8 +6,6 @@ from pathlib import Path
 
 import click
 
-from kaos.cli.pool import pool
-
 
 @click.group("factory")
 @click.option("--db", type=click.Path())
@@ -377,102 +375,6 @@ def work(obj, once):
     execute(lambda: asyncio.run(listen()))
 
 
-@factory.command()
-@click.argument("run_id")
-@click.option("--port", type=click.IntRange(1024, 65535), default=48731)
-@click.pass_obj
-def companion(obj, run_id, port):
-    """Serve one build on loopback until you disconnect. Requires an interactive terminal."""
-    import sys
-    import uvicorn
-    from kaos.harness.companion import Host
-
-    if not sys.stdin.isatty() or not sys.stdout.isatty():
-        raise click.ClickException("Use an interactive terminal to confirm each device.")
-    host = execute(lambda: Host(obj[0], run_id))
-
-    async def serve():
-        server = uvicorn.Server(
-            uvicorn.Config(
-                host.app(),
-                host="127.0.0.1",
-                port=port,
-                access_log=False,
-                proxy_headers=False,
-                log_level="error",
-            )
-        )
-        task = asyncio.create_task(server.serve())
-        try:
-            while not server.started:
-                if task.done():
-                    return await task
-                await asyncio.sleep(0.1)
-            click.echo(f"Kaos companion on 127.0.0.1:{port} for {run_id}.")
-            click.echo(
-                "invite observe|review|evidence|control, list, confirm ID, handoff ID, revoke ID, say TEXT, notes, quit"
-            )
-            click.echo(
-                "Review grants patch access. Evidence adds browser screenshots. Reviewers and controllers can read all notes. Control needs a separate handoff. Verify the device ID first."
-            )
-            while not task.done() and not server.should_exit:
-                try:
-                    line = await asyncio.to_thread(input, "Kaos > ")
-                except EOFError:
-                    break
-                cmd, _, arg = line.strip().partition(" ")
-                try:
-                    if cmd == "quit":
-                        break
-                    if cmd == "invite":
-                        click.echo(host.invite(arg))
-                    elif cmd == "say":
-                        host.say("host", arg)
-                    elif cmd == "notes":
-                        emit(host.notes)
-                    elif cmd == "list":
-                        emit(
-                            {
-                                k: dict(
-                                    name=p["name"],
-                                    role=p["role"],
-                                    confirmed=p["confirmed"],
-                                    controller=k == host.controller,
-                                    expires=p["expires"],
-                                )
-                                for k, p in host.devices.items()
-                            }
-                        )
-                    else:
-                        host.manage(cmd, arg)
-                except ValueError as e:
-                    click.echo(str(e))
-        finally:
-            host.disconnect()
-            server.should_exit = True
-            await task
-
-    execute(lambda: asyncio.run(serve()))
-
-
-@factory.command()
-@click.argument("run_id")
-@click.pass_obj
-def audit(obj, run_id):
-    """Inspect local device actions without secrets or conversation content."""
-    from kaos.harness.companion import AUDIT
-
-    emit(
-        [
-            json.loads(row[0])
-            for row in obj[0].afs.conn.execute(
-                "SELECT payload FROM events WHERE agent_id=? AND event_type=? ORDER BY event_id",
-                (run_id, AUDIT),
-            )
-        ]
-    )
-
-
 @factory.command("watch")
 @click.argument("spec", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--label", required=True, help="One GitHub issue label chosen by a maintainer.")
@@ -547,43 +449,3 @@ def rollout(obj, action, cwd, revision, bundle, percent, approve):
     if not bundle or revision is None:
         raise click.ClickException("Pass --bundle and --revision from stage or rollout status.")
     emit(execute(lambda: delivery.change(scope, revision, action, bundle, percent or 0)))
-
-
-@factory.command("false-alarm")
-@click.argument("entry_id")
-@click.argument("event_id", type=int)
-@click.option(
-    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
-)
-@click.option("--approve", is_flag=True, required=True)
-@click.pass_obj
-def false_alarm(obj, entry_id, event_id, cwd, approve):
-    """Suspend a check after reviewing the most recent event from factory evidence."""
-    from kaos.harness import checks
-    from kaos.harness.workspace import scope_key
-
-    emit(execute(lambda: checks.false_alarm(obj[0].afs, scope_key(cwd), entry_id, event_id)))
-
-
-@factory.command()
-@click.argument("destination")
-@click.option("--port", type=click.IntRange(1024, 65535), default=48731, show_default=True)
-def connect(destination, port):
-    """Forward a trusted computer's Kaos companion over an existing SSH connection."""
-    from kaos.harness.companion_link import link
-
-    execute(lambda: link(destination, port))
-
-
-factory.add_command(pool)
-
-
-@factory.command()
-@click.option("--cwd", type=click.Path(exists=True, file_okay=False), default=".")
-@click.pass_obj
-def patterns(obj, cwd):
-    """Inspect recurring tools and skill pairs in scored project sessions."""
-    from kaos.harness.patterns import history
-    from kaos.harness.workspace import scope_key
-
-    emit(execute(lambda: history(obj[0].afs.conn, scope_key(cwd))))

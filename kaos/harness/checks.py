@@ -13,7 +13,7 @@ from pathlib import PurePosixPath
 import re
 import subprocess
 
-from kaos.harness import call_sites, settings_checks
+from kaos.harness import settings_checks
 from kaos.harness.bank import MemoryBank
 from kaos.harness.settings_checks import Setting
 from kaos.harness.regression import Regression
@@ -141,7 +141,7 @@ class Literal:
     replacement: str
 
     def __post_init__(self):
-        if (self.kind not in ("literal", "qualified") or not self.directory
+        if (self.kind != "literal" or not self.directory
                 or not all(isinstance(v, str) for v in (self.directory, self.target, self.replacement))
                 or PurePosixPath(self.directory).is_absolute()
                 or ".." in PurePosixPath(self.directory).parts
@@ -150,15 +150,10 @@ class Literal:
                 or any(len(v) > 160 or not v.isprintable() for v in
                        (self.target, self.replacement) if v)):
             raise ValueError("invalid literal check")
-        if self.kind == "qualified" and (self.suffix not in call_sites.SUFFIXES
-                or not call_sites.valid(self.target) or not call_sites.valid(self.replacement)):
-            raise ValueError("invalid qualified call check")
 
     @property
     def title(self):
         if self.replacement:
-            if self.target.endswith("(") and self.replacement.endswith("("):
-                return f"Use {self.replacement}…) instead of {self.target}…)"
             return f"Use {self.replacement} instead of {self.target}"
         return f"Never include {self.target}"
 
@@ -167,8 +162,6 @@ class Literal:
                 and PurePosixPath(self.directory) in PurePosixPath(path).parents)
 
     def violations(self, text):
-        if self.kind == "qualified":
-            return call_sites.sites(text, self.suffix).get(self.target, [])
         # Replacing "http" with "https" must not flag the preferred spelling.
         if self.replacement and self.target in self.replacement:
             text = text.replace(self.replacement, "\x00")
@@ -179,7 +172,7 @@ def decode(text):
     data = json.loads(text)
     if not isinstance(data, dict):
         raise ValueError("expected a check object")
-    cls = {"regression": Regression, "literal": Literal, "qualified": Literal, "setting": Setting}.get(data.get("kind"), Rule)
+    cls = {"regression": Regression, "literal": Literal, "setting": Setting}.get(data.get("kind"), Rule)
     return cls(**data)
 
 
@@ -192,9 +185,9 @@ def canonical(rule):
     return json.dumps(data, sort_keys=True)
 
 
-def _conflicts(candidates, rule, skip):
+def conflicts(bank, scope, rule, skip=None):
     def clashes(other):
-        if type(other) is not type(rule) or (other.kind != rule.kind and not isinstance(rule, Literal)):
+        if type(other) is not type(rule) or other.kind != rule.kind:
             return False
         if isinstance(rule, Setting):
             return (PurePosixPath(rule.path) == PurePosixPath(other.path) and rule.key == other.key
@@ -202,44 +195,15 @@ def _conflicts(candidates, rule, skip):
         if isinstance(rule, Regression):
             return rule.test == other.test and (rule.content_hash, rule.command_hash) != (
                 other.content_hash, other.command_hash)
-        if rule.kind not in ("literal", "call", "qualified") or getattr(rule, "suffix", "") != getattr(other, "suffix", ""):
+        if rule.kind not in ("literal", "call") or getattr(rule, "suffix", "") != getattr(other, "suffix", ""):
             return False
         a, b = PurePosixPath(rule.directory), PurePosixPath(other.directory)
         return (a.is_relative_to(b) or b.is_relative_to(a)) and (
             (rule.target == other.target and rule.replacement != other.replacement)
             or rule.target == other.replacement or rule.replacement == other.target)
 
-    return [entry["entry_id"] for other, entry in candidates
+    return [entry["entry_id"] for other, entry in entries(bank, scope)
             if entry["entry_id"] != skip and clashes(other)]
-
-
-def conflicts(bank, scope, rule, skip=None):
-    return _conflicts(entries(bank, scope), rule, skip)
-
-
-def _keys(rule):
-    if isinstance(rule, Setting):
-        yield ("setting", PurePosixPath(rule.path), rule.key)
-    elif isinstance(rule, Regression):
-        yield ("regression", rule.test)
-    elif rule.kind in ("literal", "call", "qualified"):
-        for token in (rule.target, rule.replacement):
-            if token:
-                yield ("literal" if isinstance(rule, Literal) else rule.kind, getattr(rule, "suffix", ""), token)
-
-
-class ConflictIndex:
-    """Reuse one active snapshot for a batch. Never cache across approvals."""
-    def __init__(self, active):
-        self.rows = list(active)
-        self.lookup = {}
-        for position, (rule, _) in enumerate(self.rows):
-            for key in _keys(rule):
-                self.lookup.setdefault(key, []).append(position)
-
-    def find(self, rule, skip=None):
-        candidates = {i for key in _keys(rule) for i in self.lookup.get(key, ())}
-        return _conflicts((self.rows[i] for i in sorted(candidates)), rule, skip)
 
 
 def reuse(bank, source, target, eid):
@@ -279,7 +243,7 @@ def describe(rule, entry):
     suffix = rule.suffix if isinstance(rule, Literal) else ".py"
     pattern = (rule.directory + "/" if rule.directory != "." else "") + "**/*" + suffix
     return dict(info, directory=rule.directory, scope=pattern if suffix else "Extensionless files in " + rule.directory,
-                type="Qualified call" if rule.kind == "qualified" else "Exact text" if isinstance(rule, Literal) else "Python")
+                type="Exact text" if isinstance(rule, Literal) else "Python")
 
 
 def _source(workspace, path, snapshot=None):
@@ -391,8 +355,6 @@ def scan(session, paths):
             source = _source(session.workspace, path)
             if source is None:
                 applicable = [(r, e) for r, e in applicable if isinstance(r, Setting)]
-            sites = (call_sites.sites(source, PurePosixPath(path).suffix)
-                     if any(r.kind == "qualified" for r, _ in applicable) else {})
             tree = ast.parse(source) if any(isinstance(r, Rule) for r, _ in applicable) else None
             data = settings_checks.parse(path, source) if any(isinstance(r, Setting) for r, _ in applicable) else None
         except _PARSE_ERRORS:
@@ -401,8 +363,7 @@ def scan(session, paths):
         checked += len(applicable)
         for rule, entry in applicable:
             value = data if isinstance(rule, Setting) else source if isinstance(rule, Literal) else tree
-            lines = (sites.get(rule.target, []) if rule.kind == "qualified"
-                     else sorted(set(rule.violations(value))))
+            lines = sorted(set(rule.violations(value)))
             if lines:
                 hits.append(dict(entry_id=entry["entry_id"], path=path, line=lines[0]))
                 problems.append(f"{path}:{lines[0]}  {rule.title}")
@@ -419,14 +380,14 @@ def timeline(afs, scope, cwd=None):
     team = shared.evidence(shared.home(cwd)) if cwd else {}
     verdicts = check_verdicts(bank, scope)
     found = collections.defaultdict(list)
-    for payload, at, event_id in afs.conn.execute(
-            "SELECT e.payload,e.timestamp,e.event_id FROM events e JOIN harness_sessions s "
+    for payload, at in afs.conn.execute(
+            "SELECT e.payload,e.timestamp FROM events e JOIN harness_sessions s "
             "ON e.agent_id=s.session_id WHERE s.scope=? AND e.event_type='project_check' "
             "ORDER BY e.event_id DESC LIMIT 200", (scope,)):
         report = json.loads(payload)
         for hit in report.get("recurrences", []):
             found[hit["entry_id"]].append(dict(file=hit["path"], line=hit["line"],
-                                               fixed=hit["fixed"], at=at, event_id=event_id, impact=report.get("impact")))
+                                               fixed=hit["fixed"], at=at, impact=report.get("impact")))
 
     def origin(item):
         row = afs.conn.execute("SELECT payload FROM memory_bank_ops WHERE op_id = ?",
@@ -434,39 +395,14 @@ def timeline(afs, scope, cwd=None):
         return json.loads(row[0]) if row else {}
 
     result = []
-    rows = list(entries(bank, scope, ("active", "pending", "rejected")))
-    index = ConflictIndex((r, e) for r, e in rows if e["status"] == "active")
-    for rule, item in rows:
+    for rule, item in entries(bank, scope, ("active", "pending", "rejected")):
         verdict = verdicts.get(item["entry_id"], {})
         src = origin(item)
         result.append(dict(describe(rule, item), author=src.get("team",{}).get("author"),
-                           observations=src.get("observations", []),
                            team=team.get(item["entry_id"]), copied=bool(src.get("copied_from")),
                            recent=found[item["entry_id"]][:8],
-                           conflicts=index.find(rule, item["entry_id"]) if item["status"] == "pending" else [],
-                           false_alarms=verdict.get("false_alarms", 0),
-                           timed_pairs=verdict.get("timed_pairs", 0),
-                           evaluation_ms=verdict.get("evaluation_ms", 0),
+                           conflicts=conflicts(bank, scope, rule, item["entry_id"]) if item["status"] == "pending" else [],
                            pairs=item["credit_n"], improved=item["wins"],
                            worse=item["wins"] - round((item["credit"] or 0) * item["credit_n"]),
                            reason=verdict.get("reason"), retired=verdict.get("retired", False)))
     return result
-
-
-def false_alarm(afs, scope, entry_id, event_id):
-    """Keep human feedback separate from controlled before/after measurements."""
-    row = next((r for r in timeline(afs, scope) if r["entry_id"] == entry_id), None)
-    if (not row or row["status"] != "active" or not row["recent"]
-            or type(event_id) is not int or row["recent"][0]["event_id"] != event_id):
-        raise ValueError("Review the latest result of an active project check.")
-    bank = MemoryBank(afs._get_conn)
-    if afs.conn.execute(
-            "SELECT 1 FROM memory_bank_ops WHERE target_entry=? AND operation='STATUS' "
-            "AND accepted=1 AND json_extract(payload,'$.false_alarm')=?",
-            (entry_id, event_id)).fetchone():
-        raise ValueError("This result was already flagged.")
-    result = bank.apply(scope, dict(operation="STATUS", target=entry_id, status="pending",
-                                    false_alarm=event_id))
-    if not result.accepted:
-        raise ValueError(result.reason)
-    return dict(entry_id=entry_id, status="pending")

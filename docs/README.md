@@ -10,13 +10,11 @@
 
 Start with [your first project](tutorials/install.md), [a supervised edit](tutorials/edits.md) or [a check that follows you across models](tutorials/cross-model.md). Each guide includes a narrated video, English captions and a result you can verify.
 
-## Factory development preview
+## Software Factory in 3.9
 
 [Read the 240-run development benchmark and team replay results](../benchmarks/factory/preview.md)
 
 [See what works locally and what still needs validation for 3.9 through 4.1](roadmap/releases-39-41.md)
-
-[Turn repeated fixes into a check](../examples/photo-library) · [Run a self-hosted team queue](team-pool.md) · [Try the mobile companions](../mobile/README.md)
 
 [Schedule a fix, intervene and inspect the result](factory-39.md) · [Narrated demo](../media/queue.mp4) · [Compare workflows with Devin](devin-comparison.md)
 
@@ -136,7 +134,7 @@ Time and estimated cost per fix include failed attempts. We divided each total b
 | Operations | [Dashboard](dashboard.md) · [Deployment](deployment.md) · [Meta-Harness](meta-harness.md) |
 | Tutorials | [Local models](tutorial-local-agents.md) · [Autoresearch](tutorial-autoresearch.md) · [Use cases](use-cases.md) · [Code examples](../examples/) |
 
-The base runtime runs on 5 dependencies. The router supports **7 providers**. The MCP server exposes 71 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
+The base runtime runs on 4 dependencies. The router supports **7 providers**. The MCP server exposes 71 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
 
 ## Evidence and research
 

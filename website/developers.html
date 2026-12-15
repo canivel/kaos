@@ -53,25 +53,17 @@
     <div class="result"><small>03 &nbsp; Board</small><b>798 spaces left</b><span>Runs after both patches pass</span></div>
   </figure>
 </div>
-<div class="manual"><section id="schedule"><p class="label">Development preview</p><h2>Queue a reviewed plan</h2>
+<div class="manual"><section id="schedule"><p class="label">Kaos 3.9</p><h2>Queue a reviewed plan</h2>
 <p>Store the plan outside your checkout. This example waits five minutes and limits the build to 20 model calls. Keep the CLI runner open.</p>
 <pre><code>kaos factory schedule /tmp/plan.json --delay 5 --budget "20 calls" --approve
 kaos factory queue
 kaos factory work</code></pre>
-<p>Read schedules from MCP with <code>harness_factory_runs</code> and <code>{"cwd":"/path/to/project","scheduled":true}</code>. Use the same project, database and Kaos home. The response omits prompts and test commands.</p><p>To inspect repeated work, use <code>kaos factory patterns --cwd .</code> or call <code>harness_factory_evidence</code> with <code>{"cwd":"/path/to/project","patterns":true}</code>. Results include failed sessions and exclude command arguments and outputs.</p><p><a href="docs.html#schedule">Follow the desktop walkthrough →</a></p></section>
+<p>Read schedules from MCP with <code>harness_factory_runs</code> and <code>{"cwd":"/path/to/project","scheduled":true}</code>. Use the same project, database and Kaos home. The response omits prompts and test commands.</p><p><a href="docs.html#schedule">Follow the desktop walkthrough →</a></p></section>
 <section id="factory-evaluation"><p class="label">Development benchmark</p><h2>How we checked the fixes</h2>
 <p>We gave each workflow the same 40 small Python tasks with three starting versions each. Each fix had to pass independent examples and local tests and change only the two requested files.</p>
 <p>Swarm passed 78.3% of the 120 variants. Factory with automatic learning passed 71.7%, compared with 73.3% in its earlier run. The tasks were familiar and the runs took place at different times.</p>
 <p>Factory saved a check on 75 correct fixes. In a fresh clone, all 75 checks caught the original bug when we restored it. That covers 62.5% of all Factory attempts. None flagged the working versions.</p>
 <p><a href="https://github.com/canivel/kaos/blob/main/benchmarks/factory/preview.md">Read the method and inspect the results →</a></p></section>
-<section id="pool"><p class="label">Development preview</p><h2>Review a team job before it runs</h2>
-<p>A submitter identifies a plan, a reviewer approves the matching source and a dedicated runner claims the job. Each person keeps a local copy of the files. The coordinator stores a fingerprint, access roles and a call budget.</p>
-<pre><code>kaos factory pool inspect /tmp/plan.json --calls 12
-kaos factory pool client policies
-kaos factory pool client status
-kaos factory pool client audit</code></pre>
-<p>Compare the local <code>checks</code> fingerprint with the latest reviewed version. If they differ, sync the project through Git and verify the tests before you submit. Changing the required version invalidates outstanding approvals and leases.</p>
-<p>A single runner receives a 90-second lease. If it stops checking in, the job requires investigation before retry. The patch stays on the runner for review. This preview runs on trusted computers you manage.</p></section>
 <section id="browser"><p class="label">Kaos 3.8 &nbsp; / &nbsp; Factory</p>
 <h2>Test a retry in Chrome</h2><p>Use a trusted copy of the <a href="https://github.com/canivel/kaos/tree/desktop-v3.8.0/examples/photo-retry">photo project</a>. Move scenario.json outside the project and run these commands from the project folder with Node, npm and Chrome installed. The original should fail with two saved photos.</p>
 <pre><code>kaos factory browser-install --approve

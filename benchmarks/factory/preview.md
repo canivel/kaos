@@ -35,17 +35,6 @@ The 240 preview attempts used the [same matrix](matrix.py) and local Qwen3.8 27B
 
 We compared these runs with [stored observations](feature-results.jsonl) from earlier builds. The tasks were familiar and the runs happened at different times under different loads. A lower median here does not establish a speedup. We still need fresh feature requests, mixed models, independent review and a concurrent baseline before making a release decision. This experiment only tested Kaos.
 
-## Call matching
-
-The [call matcher exercise](call_replay.py) compares the original exact text rule with a qualified call rule for `client.save(photo)` across 16 file extensions. For each extension we saved and decoded the check through the team schema, then tested four variations of the old call and five clean snippets.
-
-| Matcher | Old calls identified | Clean examples flagged |
-| --- | ---: | ---: |
-| Exact text | 50% (32 of 64) | 80% (64 of 80) |
-| Qualified calls after revision | 100% (64 of 64) | 0% (0 of 80) |
-
-The first implementation detected 49 calls and incorrectly flagged six comments at the end of files. We fixed handling of line breaks and comments and reran the same examples. These are development fixtures. The snippets share the same names and are not compiled applications. The result does not estimate false alarms in real repositories. In particular, two objects with the same name may have unrelated types. Reproduce with `PYTHONPATH=. python benchmarks/factory/call_replay.py` from the repository root.
-
 ## Why a second draft did not solve the problem
 
 We selected three difficult assignments after seeing the first results. They covered a purchase balance, a transit wait and a podcast skip. We ran both workflows on three variants per task, 18 attempts per follow-up. The selected cases are excluded from the headline comparison as retries. The original attempts remain in the table above.

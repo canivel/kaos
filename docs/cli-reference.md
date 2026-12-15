@@ -1359,23 +1359,24 @@ kaos plugins
 | `KAOS_LSP` | on | `0` turns language-server diagnostics off |
 | `KAOS_BENCH_TOKEN` | unset | Workspace token for `kaos bench push` |
 
-### Factory development commands
+### Factory scheduling and delivery
 
-The [team coordinator walkthrough](team-pool.md) covers `kaos factory pool create`, `register`, `serve`, `connect`, `inspect`, `client` and `revoke`. A separate reviewer must approve the matching plan before a runner can claim it.
-
-The [Factory preview](factory-39.md) includes polling for a single trusted regression, reviewing evidence and serving static releases on loopback. All commands below use the current project and database unless you select another.
+[Schedule a reviewed build](factory-39.md#choose-when-to-start) from a trusted plan. The CLI runner uses the same database and configuration as the scheduler. The first four lines run a single scheduled plan. The watcher is a separate example for an issue-specific plan with an independent acceptance test.
 
 ```sh
+kaos factory schedule /tmp/plan.json --delay 5 --budget "20 calls" --approve
+kaos factory queue
+kaos factory work --once
+kaos factory queue
 kaos factory watch /tmp/upload.json --label reproduce-upload --budget "12 calls" --once --approve
-kaos factory false-alarm ENTRY_ID EVENT_ID --approve
+```
+
+Run `kaos factory work` to keep polling. With `--once` the runner checks for a due job and exits immediately if none is ready. Select `kaos factory queue pause JOB_ID`, `resume` or `cancel` before dispatch. For a running worker see [attempt-specific actions](factory-39.md#intervene-without-restarting-the-whole-build). A verified result waits for review. If the base changed, use `kaos factory recheck RUN_ID --approve` before applying it.
+
+For a browser change that passed review and was applied, see [local trial and rollback](factory-39.md#try-a-local-canary-and-rollback).
+
+```sh
 kaos factory stage RUN_ID --approve
 kaos factory rollout status
 kaos factory rollout serve --approve
-kaos factory companion RUN_ID
-kaos factory connect dev@work.example
-kaos factory audit RUN_ID
 ```
-
-See [local canary and rollback](factory-39.md#try-a-local-canary-and-rollback) for promotion commands and the [companion guide](../mobile/README.md) for simulator setup.
-
-Use `kaos factory patterns --cwd .` to [inspect repeated tool sequences and skill pairs](factory-39.md#find-repeated-work). For team runners, compare `kaos factory pool inspect /tmp/plan.json --calls 12` with `kaos factory pool client policies` before dispatching a build.

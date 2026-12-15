@@ -376,17 +376,11 @@ def check_verdicts(bank: MemoryBank, scope: str) -> dict[str, dict]:
         data = json.loads(payload)
         h = histories.setdefault(target, {"recent": [], "reason": "", "retired": False})
         if operation == "STATUS":
-            if data.get("false_alarm"):
-                h["false_alarms"] = h.get("false_alarms", 0) + 1
-                h.update(reason="You flagged a false alarm. Review its scope before enabling it again.")
             if data["status"] == "active":
                 h.update(recent=[], reason="", retired=False)
             elif data["status"] == "rejected":
                 h.update(reason=data.get("reason", ""), retired=bool(data.get("automatic_check")))
             continue
-        if type(data.get("evaluation_ms")) is int and data["evaluation_ms"] >= 0:
-            h["timed_pairs"] = h.get("timed_pairs", 0) + 1
-            h["evaluation_ms"] = h.get("evaluation_ms", 0) + data["evaluation_ms"]
         delta = int(data["after_pass"]) - int(data["before_pass"])
         h["recent"] = (h["recent"] + [delta])[-MIN_CREDIT_RUNS:]
         h["reason"] = ""

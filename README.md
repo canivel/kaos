@@ -46,11 +46,11 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 [Paste a screenshot and a request log](docs/tutorials/paste.md) to investigate a duplicate upload. [Edit your question or fork a reply](docs/tutorials/chat-actions.md) to try another approach. The original chat stays available. Both conversations use the same project files.
 
-## Software factory in Kaos 3.8
+## Software Factory in Kaos 3.9
 
-**In development** · [Schedule a fix and review the result](docs/factory-39.md) · [Compare the documented Devin and Kaos workflows](docs/devin-comparison.md) · [Inspect the 240-run development benchmark](benchmarks/factory/preview.md)
+[Schedule a fix and review the result](docs/factory-39.md) · [Compare the documented Devin and Kaos workflows](docs/devin-comparison.md)
 
-The development branch can schedule an approved build, recover a worker with a fallback model and verify a patch again after unrelated changes. When two accepted fixes replace the same API call, Kaos can propose a check and show you both builds.
+Give Kaos a trusted plan, a budget and an independent acceptance test. Schedule it for later or watch a GitHub label for a known regression. When a worker gets stuck, you can reassign its task. If someone edits an unrelated file while you review the patch, Kaos can rerun verification on the new base. Applying the patch and opening a draft PR both require your approval.
 
 A photographer uploads one photo. The server stores it, the response gets lost and the retry creates a duplicate. The smoke test passes. **Kaos counts the saved photos in Chrome and blocks the patch.**
 
@@ -62,9 +62,9 @@ Move the upload key outside the retry loop. Now two requests create one photo. K
 
 **Working from GitHub?** Link an open issue, write a trusted acceptance test and review the failing and passing results. A separate approval publishes the reviewed files to a draft pull request. [Follow the issue workflow](docs/factory-38.md#from-github-issue-to-draft).
 
-[![Kaos catches a duplicate photo import and verifies the repair](media/covers/repeat-cover.jpg)](media/repeat.mp4)
+[![Schedule a build and check its results](media/covers/queue-cover.jpg)](media/queue.mp4)
 
-[Watch the development preview](media/repeat.mp4) · [Try it with Node.js](examples/photo-library) · [Preview a release and roll it back](media/rollout.mp4) · [Watch the iPhone simulator review](media/companion.mp4) · [Set up the mobile previews](mobile/README.md) · [Use a dedicated team runner](docs/team-pool.md)
+[Watch the queue example](media/queue.mp4) · [Preview a release and roll it back](media/rollout.mp4) · [Use the CLI](docs/cli-reference.md#factory-scheduling-and-delivery)
 
 ### Run several workers
 
