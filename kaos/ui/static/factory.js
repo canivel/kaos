@@ -42,7 +42,8 @@
         .toLocaleDateString(undefined, {month:'short', day:'numeric'}))));
     });
     if (!latest.length) history.append(small('Builds you start here stay on this computer.'));
-    history.prepend(button('◷  Build queue', showQueue, 'fx-queue-open'));
+    history.prepend(button('Data Science',()=>demand(),'fx-queue-open'),
+      button('◷  Build queue', showQueue, 'fx-queue-open'));
   }
 
   async function showQueue() {
@@ -109,7 +110,140 @@
         info.id ? 'This build started without saved rules.' : 'Kaos can learn its first check from this build.'));
   }
 
-  function edit(initial) {
+  function demandPlot(item) {
+    const series = item.series || item.profile?.map((v,i)=>[i,v]);
+    if(!series) return null;
+    const plot=el('canvas',{width:1120,height:290,role:'img',
+      'aria-label':item.profile?'Median training demand by hour':'Observed and forecast demand across the first paired hours'});
+    const ctx=plot.getContext('2d'),colors=['#a98aff','#f4bb72','#6de0cc'];
+    const top=Math.ceil(Math.max(...series.flatMap(r=>r.slice(1))))||1;
+    const keys=item.profile?['Median kW']:['Observed','Last week','Candidate'].slice(0,series[0].length-1);
+    ctx.font='21px system-ui';
+    for (let i=0;i<=4;i++) {
+      const y=18+57*i;
+      ctx.fillStyle='#393343';ctx.fillRect(72,y,1040,1);
+      ctx.fillStyle='#bcb6cf';ctx.fillText((top*(1-i/4)).toFixed(1),0,y+7);
+    }
+    keys.forEach((k,j)=>{
+      ctx.strokeStyle=colors[j];ctx.lineWidth=j===0?4:3;ctx.lineJoin='round';ctx.beginPath();
+      series.forEach((row,i)=>{
+        const x=72+i*1038/Math.max(1,series.length-1);
+        const y=246-row[j+1]*228/top;
+        if(i===0 || row[0]!==series[i-1][0]+1) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+        if(i%(item.profile?4:12)===0)ctx.fillText(item.profile?i+'h':'#'+(i+1),x,282);
+      });
+      ctx.stroke();
+    });
+    return node('chart',line(...keys.map((k,i)=>el('span',{style:'color:'+colors[i],text:'●  '+k}))),
+      plot,small(item.profile?'Training hours · kW':'kW · First '+series.length+' paired hours in time order'));
+  }
+
+  async function demand(cwd='',source='sample',id='') {
+    const ticket=reset(), current=()=>ticket===epoch;
+    let run,plan,busy=false,auto=false,focus=-1;
+    const trail=$('fx-trail');
+    trail.replaceChildren(node('cap','Data Science  /  Local preview'));
+    const action=async (job)=>{
+      if(busy)return;
+      busy=true;error('');
+      try{await job();}catch(e){if(current())error(e);auto=false;}
+      finally{busy=false;}
+    };
+    const recent=node('stack');
+    const loadHistory=async()=>{
+      const list=(await request('demand_history')).runs;
+      if(!current())return;
+      recent.replaceChildren(...list.map(x=>button((x.source==='sample'?'UCI':x.source==='peak'?'July':'Project')+' · '+
+        new Date(x.updated*1000).toLocaleTimeString()+' · '+(x.state==='running'?'Resume':x.state),
+        ()=>demand('','sample',x.id),x.id===run?.id?'selected':'')));
+      if(list.length&&!recent.isConnected)history.append(node('cap','Forecasts'),recent);
+      return list;
+    };
+    async function advance(stop=false){
+      await action(async()=>{
+        if(!run)run=await request('demand_start',{source,cwd,lock:plan.lock,approved:true});
+        if(!current())return;
+        run=await request(stop?'demand_stop':'demand_step',{id:run.id,index:run.steps.length});
+        if(!current())return;
+        focus=run.steps.length-1;
+        if(run.state!=='running')auto=false;
+        draw();
+        if(run.steps.length===1||run.state!=='running')await loadHistory();
+      });
+      if(auto&&current())timer=setTimeout(()=>advance(),650);
+    }
+    function draw(){
+      const steps=run?.steps||[],n=steps.length,active=run?.state==='running',done=run?.state==='review';
+      const pick=run||plan;
+      const controls=line();
+      if(!run){
+        controls.append(button('Step through',()=>advance()),button('Run forecast',()=>{auto=true;advance();},'primary'));
+      } else if(active){
+        controls.append(button('Stop',()=>{auto=false;clearTimeout(timer);advance(true);}),
+          auto?button('Pause',()=>{auto=false;clearTimeout(timer);draw();}):
+          button('Run remaining',()=>{auto=true;advance();}),
+          !auto?button('Next stage →',()=>advance(),'primary'):small('Running…'));
+      } else controls.append(button('New forecast',()=>demand(cwd,source)));
+      if((!run||!active)&&source!=='project')controls.prepend(button(
+        source==='peak'?'Main example':'Try July data',()=>demand('',source==='peak'?'sample':'peak')));
+      const selected=focus>=0?steps[focus]:null;
+      const list=node('dslist',...pick.stages.map(([name,desc],i)=>{
+        const b=button('',()=>{focus=i;draw();},'dsstep'+(focus===i?' active':''));
+        const passed=steps[i]&&steps[i].passed!==false;
+        b.disabled=!steps[i];b.title=desc;
+        b.append(el('b',{text:passed?'✓':steps[i]?'×':String(i+1).padStart(2,'0')}),
+          el('span',{text:name}));
+        if(passed)b.classList.add('passed');
+        return b;
+      }));
+      const test=steps[5];
+      const overview=test&&node('dsmetrics',...[['Last week',test.baseline],['Candidate',test.candidate]].map(([label,x])=>
+        node('metric',small(label+' · MAE'),el('strong',{text:x.toFixed(3)+' kW'}))),
+        node('metric',small('Holdout'),el('strong',{text:test.passed?'Passed':'Blocked',style:test.passed?'':'color:#ffb486'})));
+      const panel=node('box');
+      if(selected){
+        panel.append(node('cap','Stage '+(focus+1)+' / '+pick.stages[focus][0]),title(selected.summary));
+        const plot=demandPlot(selected)||((focus>=6)&&demandPlot(test));
+        if(plot)panel.append(plot);
+        for(const [key,value] of Object.entries(selected.facts)){
+          panel.append(node('dsfact',small(key),el('span',{text:String(value)})));
+        }
+      }else{
+        panel.append(node('cap','Review the plan'),title('Forecast 24 hourly readings at midnight.'),
+          small('Kaos trains three statistical models locally. The winner must beat last week’s forecast on average without increasing error from 5 to 10 pm.'),
+          ...pick.stages.map(([name,desc])=>node('dsdesc',el('b',{text:name}),small(desc))),
+          small('Run forecast approves all eight stages. Step through lets you inspect each result. No deployment or paid model calls.'));
+      }
+      body.replaceChildren(...[node('intro',line(node('cap','Factory  /  Data Science'),small('demand/1  ·  CPU only')),
+        el('h2',{text:'Day-ahead electricity demand'}),
+        line(small((pick.source==='sample'?'UCI · Household power':pick.source==='peak'?'UCI · July 2010':'Project · demand.csv')+'  /  '+n+' of 8 stages'+
+          (done?'  /  Ready for review':'')),controls)),
+        run?.error&&run.error!==selected?.summary&&node('box',title(run.error)),overview,
+        node('dsgrid',list,panel),
+        line(small('Input SHA-256 · '+pick.sha256.slice(0,14)+'…'),small('Local only · No files changed in your project')),
+        pick.source!=='project'&&small('Georges Hebrail & Alice Berard · UCI 235 · CC BY 4.0 · Hourly means, recorded clock.'),
+        run&&details('Run details',el('pre',{text:JSON.stringify(run,null,2)}))].filter(Boolean));
+    }
+    body.replaceChildren(node('cap','Checking the data…'));
+    await action(async()=>{
+      const saved=await loadHistory();
+      if(!current())return;
+      if(!id){
+        const active=saved.find(x=>x.state==='running');
+        if(active){
+          const pending=await request('demand_show',{id:active.id});
+          if(pending.state==='running')id=active.id;
+        }
+      }
+      if(id){
+        run=await request('demand_show',{id});focus=run.state==='review'?5:run.steps.length-1;
+        source=run.source;cwd=run.cwd;
+      }else plan=await request('demand_plan',{source,cwd});
+      if(current())draw();
+    });
+  }
+
+  function edit(initial, revisionText='') {
     const ticket = reset();
     steps();
     const models = native()?.models || [];
@@ -191,7 +325,7 @@
     const memory = node('memory');
     const planning = node('hint');
     const fields = [];
-    const read = () => ({cwd:cwd.value.trim(), goal:goal.value.trim(), verify:command.value.trim(),
+    const read = () => ({cwd:cwd.value.trim(), goal:goal.value.trim(), verify:command.value.trim(), schedule:snapshot(),
       acceptance:acceptance.value.trim(),scenarioText:scenario.value,issue,
       workers:fields.map(f => ({task:f.task.value.trim(),model:f.model.value,
         auto_route:f.auto.checked, fallback:f.retry.value, acceptance:f.gate.value.trim(),
@@ -200,7 +334,7 @@
     let revision = 0;
     const remember = () => {
       draft = read(); approval.checked = false;
-      revision++; review.replaceChildren();
+      revision++; review.replaceChildren();showPlan();
     };
     const checkPlan = button('Check assignments', async () => {
       const {cwd:path, goal:objective, workers} = read();
@@ -240,7 +374,7 @@
     const choose = button('Browse', async () => {
       try {
         const result = await api('pick-folder', {});
-        if (result.path) { cwd.value = result.path; cwd.dispatchEvent(new Event('input')); command.value = ''; remember(); inspect(); }
+        if (result.path) { cwd.value = result.path; cwd.dispatchEvent(new Event('input')); remember(); }
       } catch { cwd.focus(); error('Type or paste the project path.'); }
     });
     const approval = el('input', {type:'checkbox', required:true});
@@ -277,7 +411,8 @@
       const auto = el('input',{type:'checkbox',checked:!!w.auto_route});
       const f = {number, model, task, remove, retry, gate, auto, links, needs:new Set()};
       const row = node('assignment', line(number, model, remove), task, links,
-        node('options', field('If this worker fails',retry), field('Acceptance test',gate)),
+        details('Worker options',node('options', field('If this worker fails',retry),
+          field('Acceptance test',gate)),!!(w.fallback||w.acceptance||w.auto_route)),
         el('label',{class:'fx-consent'},auto,'Choose between these two models using past acceptance results'),
         small('Requires two different models and an acceptance test. Kaos keeps your first choice until both models have enough results.'));
       fields.push(f); assignments.append(row); renumber();
@@ -290,8 +425,9 @@
     populate(plan.workers);
     async function inspect() {
       const path = cwd.value.trim();
-      if (!path) { memory.replaceChildren(small('Choose a folder to load its active checks.')); return; }
       const id = ++inspector;
+      waiting=true;showPlan();
+      if (!path) { memory.replaceChildren(small('Choose a folder to load its active checks.')); return; }
       try {
         const data = await request('inspect', {cwd:path});
         if (epoch !== ticket || id !== inspector || path !== cwd.value.trim()) return;
@@ -301,15 +437,30 @@
             try {await request('scenario',{id:item.id,cwd:path,status:item.status==='active'?'retired':'active',approved:true});
               remember();inspect();}catch(e){error(e);}
           }))));
-        if(data.scenarios?.length)browserOptions.open=true;
+        browsers=(data.scenarios||[]).filter(x=>x.status==='active').map(x=>x.spec.name);
         memory.replaceChildren(rules({...data, mode:S.prefs.learning}));
-        if (!command.value && data.verify) { command.value = data.verify; approval.checked = false; }
-      } catch (e) { memory.replaceChildren(small(e.message)); }
+        proposal=data.proposal;
+        if(!manual){
+          command.value=proposal.verify;acceptance.value=proposal.acceptance;
+        }
+        approval.checked=false;waiting=false;showPlan();
+        if(messageOnOpen){const msg=messageOnOpen;messageOnOpen='';await changeChecks(msg);}
+      } catch (e) {
+        if(id===inspector&&epoch===ticket){
+          memory.replaceChildren(small(e.message));note.textContent='Check the project folder.';waiting=true;showPlan();
+        }
+      }
     }
     inspector = 0;
-    cwd.addEventListener('change', () => { command.value = ''; inspect(); });
+    let inspectDelay;
+    cwd.addEventListener('input', () => {
+      inspector++;command.value='';acceptance.value='';scenario.value='';manual=false;
+      proposal=null;waiting=true;browsers=[];scenarios.replaceChildren();log.replaceChildren();examples.replaceChildren();
+      note.textContent='Looking for project checks…';setTime({delay:0,count:1,interval:0});
+      messageOnOpen='';showPlan();clearTimeout(inspectDelay);inspectDelay=setTimeout(inspect,300);
+    });
     const suggest = button('Suggest plan', async () => {
-      if (planningId || !cwd.reportValidity() || !goal.reportValidity()) return;
+      if (planningId || pendingEdit || !cwd.reportValidity() || !goal.reportValidity()) return;
       const model = fields[0].model.value;
       const id = planningId = crypto.randomUUID();
       const began = performance.now();
@@ -348,7 +499,7 @@
       const locked = [cwd,goal,choose,add,approval,start,suggest,scenario,install,sample,watch,$('fx-new'),
         ...assignments.querySelectorAll('button,input,textarea,select')].filter(n=>!n.disabled);
       locked.forEach(n=>n.disabled=true);
-      history.inert = true;
+      history.inert = verification.inert = true;
       approval.checked = false;
       assignments.setAttribute('aria-busy','true');
       modal.classList.add('fx-planning');
@@ -411,7 +562,7 @@
         planningId = '';
         locked.forEach(n=>n.disabled=false);
         renumber();
-        history.inert = false;
+        history.inert = verification.inert = false;showPlan();
         assignments.removeAttribute('aria-busy');
         modal.classList.remove('fx-planning');
         suggest.textContent = 'Suggest plan';
@@ -439,29 +590,111 @@
       !['auto','ask'].includes(S.prefs.mode) ? 'Choose Ask before edits or Allow everything in Settings.' : '';
     start.disabled = !!disabled;
     suggest.disabled = !models.length || unsupported;
-    const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval) remember(); }},
+    const snapshot=()=>({delay:timing.selectedIndex?Number(delay.value):0,
+      count:timing.selectedIndex?Number(count.value):1,interval:interval.disabled?0:Number(interval.value)});
+    const setTime=t=>{
+      timing.selectedIndex=t.delay||t.count>1?1:0;
+      delay.value=t.delay;count.value=t.count;interval.value=t.interval||60;
+      adjust();
+    };
+    if(plan.schedule)setTime(plan.schedule);
+    const ledger=node('timeline'), note=small('Looking for project checks…');
+    const log=el('div',{class:'fx-conversation',role:'log','aria-live':'polite'});
+    const message=el('input',{'aria-label':'Change the verification plan',placeholder:'Run in 30 minutes…',maxlength:400});
+    const update=button('Send',()=>changeChecks(message.value));
+    const advanced=details('Advanced',node('stack',field('Test command',command),
+        field('Final acceptance test',acceptance),browserOptions,field('When to run',timing),clock,
+        small('Acceptance commands run offline, outside worker prompts. Review project scripts before approving.')));
+    const examples=node('ideas');
+    let proposal, browsers=[],pendingEdit=false,manual=!!(plan.verify||plan.acceptance),
+        waiting=true, messageOnOpen=revisionText;
+    const missing=()=>!command.value.trim() || (!!issue&&!acceptance.value.trim());
+    const describeScenario=()=>{
+      if(!scenario.value.trim())return '';
+      try{
+        const spec=JSON.parse(scenario.value);
+        return spec.page+' · '+spec.steps.map(s=>s.click?'Click '+s.click:s.expect?s.expect+' shows “'+s.text+'”':'Other step').join(' → ');
+      }catch{return 'Review scenario in Advanced';}
+    };
+    const showPlan=()=>{
+      const t=snapshot(), extra=t.count>1?' · '+t.count+' runs, '+t.interval+' min apart':'';
+      const when=t.delay?'In '+t.delay+' min after approval'+extra:'After approval'+extra;
+      const entry=(text,value)=>node('when',small(text),el('strong',{text:value}));
+      ledger.replaceChildren(entry('Start build',when),
+        entry('Test combined changes',command.value.trim()||'Choose a test in Advanced'),
+        entry(issue?'Reproduce issue + final check':'Final acceptance',
+          acceptance.value.trim()||(issue?'Required for this issue':'No separate check selected')),
+        entry('Browser replay after tests',[...browsers,describeScenario()].filter(Boolean).join(', ')||'No active scenarios'));
+      if(t.count>1&&!S.prefs.budget)ledger.append(small('Set a per-build budget in Settings before scheduling repeats.'));
+      start.disabled=!!disabled||waiting||pendingEdit||missing()||!!planningId||(t.count>1&&!S.prefs.budget);
+      update.disabled=waiting||pendingEdit||!!planningId;
+      command.required=false;
+      if(missing()&&!waiting)advanced.open=true;
+      if(proposal){
+        note.textContent=manual?'Edited draft · Review before starting':proposal.reason;
+        examples.replaceChildren(...['Run in 30 minutes','Run now',...Object.keys(proposal.choices)
+          .filter(k=>!['tests','project'].includes(k)&&![command.value,acceptance.value].includes(proposal.choices[k]))
+          .map(k=>'Use '+k+' as final'),...(acceptance.value?['Skip final test']:[]),'Reset'].slice(0,6)
+          .map(text=>button(text,()=>changeChecks(text))));
+      }
+    };
+    async function changeChecks(text){
+      text=text.trim();
+      if(!text||pendingEdit||waiting||planningId)return;
+      const path=cwd.value.trim(),rev=revision;
+      approval.checked=false;pendingEdit=true;message.value='';showPlan();
+      log.append(node('question',text));
+      try{
+        const patch=await request('revise_checks',{cwd:path,message:text});
+        if(epoch!==ticket||cwd.value.trim()!==path||revision!==rev||planningId){
+          log.append(small('Draft changed. Ask again to update it.'));return;
+        }
+        const verify=patch.verify??command.value.trim(), final=patch.acceptance??acceptance.value.trim();
+        if(verify&&verify===final)throw Error('Choose different tests for the main and final checks.');
+        if(issue&&!final&&'acceptance' in patch)throw Error('This issue needs an independent acceptance test.');
+        command.value=verify;acceptance.value=final;
+        if(patch.schedule)setTime(patch.schedule);
+        if('scenario' in patch)scenario.value=patch.scenario?JSON.stringify(patch.scenario,null,2):'';
+        if(patch.browser||patch.scenario){advanced.open=true;browserOptions.open=true;}
+        manual=!('verify' in patch&&'schedule' in patch);remember();
+        log.append(small(patch.browser?'Saved active scenarios run after acceptance. Review them below.':
+          'Draft only · '+ledger.firstChild.lastChild.textContent+' · '+(verify||'Choose a test')+(final?' → '+final:'')));
+      }catch(e){log.append(small(e.message));}
+      finally{pendingEdit=false;showPlan();log.scrollTop=log.scrollHeight;}
+    }
+    message.onkeydown=e=>{
+      if(e.key==='Enter'&&!e.isComposing){e.preventDefault();changeChecks(message.value);}
+    };
+    for(const field of [command,acceptance,scenario,delay,count,interval,timing]){
+      field.addEventListener('input',()=>{manual=true;showPlan();});
+    }
+    timing.onchange=count.oninput=()=>{adjust();showPlan();};
+    const verification=node('box',title('Verification plan'),note,ledger,log,
+      node('editchecks',message,update),examples,details('What can I ask?',node('stack',
+        small('Use integration as final · Run in 2 hours · Every 30 minutes for 3 runs'),
+        small('On index.html click #save then expect #status to say "Saved"'),
+        small('Use one request per message. Only detected targets can be selected in chat.'))),advanced);
+
+    const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval && e.target!==message) remember(); }},
       node('work', field('Project folder', line(cwd, choose)), issueOptions,linearOptions,selectedIssue,field('Build goal',goal),
         line(title('Assignments'),suggest,add), planning,
         small('Workers start together unless you select a prerequisite. Each worker owns different files. Choose a model for one automatic retry in a fresh copy.'),
         assignments,line(checkPlan,small('Local check · no model calls')),review),
-      node('aside', node('box', title('Verification'), field('Test command',command),
-        field('Final acceptance test',acceptance),browserOptions,
-        small('Kaos runs your acceptance tests offline and leaves the commands out of worker prompts. Each worker test runs again on the combined patch.'),
+      node('aside', verification, node('box',
         line(title('Learning'), node('tag', modes[S.prefs.learning])), memory,
         small('A new regression test must fail twice on the original code and pass twice on the combined change.')),
       node('box', line(title('Run limits'), small('30 steps per worker')), S.prefs.budget && small('Shared budget · ' + S.prefs.budget),
-        field('When to run',timing),clock,
         el('label',{class:'fx-consent'},approval,'Allow automatic edits and shell commands in temporary copies of this trusted project.'),
         start, small(disabled || 'You review the patch before Kaos changes your files.'))));
     form.onsubmit = async e => {
       e.preventDefault();
-      if (planningId) return;
+      if (planningId || pendingEdit || waiting || missing() || disabled || start.disabled) return;
       const data = read();
       if (data.workers.length === 1 && !data.workers[0].task) data.workers[0].task = data.goal;
       if (data.workers.some(w => !w.task)) return error('Fill in each assignment or remove unused workers.');
       start.disabled = true;
       try {
-        const {workers,scenarioText, ...spec} = data;
+        const {workers,scenarioText,schedule, ...spec} = data;
         if(scenarioText.trim()) spec.scenario=JSON.parse(scenarioText);
         if(timing.selectedIndex){
           await request('schedule',{...spec,assignments:workers,approved:approval.checked,
@@ -475,7 +708,28 @@
         if (epoch === ticket) openRun(r.id, r);
       } catch(e) { error(e); start.disabled = false; }
     };
-    body.replaceChildren(node('intro', node('cap','Local workspace'),el('h2',{text:'New build'})), form);
+    const hint=small('Auto · General');
+    const sampleRun=button('Data Science · UCI example',()=>{remember();demand();});
+    const localRun=button('Use demand.csv',()=>{remember();demand(cwd.value,'project');});
+    localRun.hidden=true;
+    let routeRevision=0;
+    const recommend=()=>{
+      const rev=++routeRevision;
+      setTimeout(async()=>{
+        if(ticket!==epoch||rev!==routeRevision)return;
+        try{
+          const res=await request('workflow',{cwd:cwd.value,goal:goal.value});
+          if(ticket!==epoch||rev!==routeRevision)return;
+          localRun.hidden=!res.project_data;
+          hint.textContent=res.workflow==='demand'?'Suggested · Data Science / '+res.reason:'Auto · General';
+        }catch(e){if(ticket===epoch)error(e);}
+      },260);
+    };
+    goal.addEventListener('input',recommend);
+    cwd.addEventListener('input',recommend);
+    recommend();
+    body.replaceChildren(node('intro', node('cap','Local workspace'),el('h2',{text:'New build'}),
+      line(hint,sampleRun,localRun)), form);
     inspect();
   }
 
@@ -725,11 +979,26 @@
     const requested = new URLSearchParams(location.hash.slice(1)).get('run');
     try {
       latest = (await request('history')).runs;
+      const forecast=new URLSearchParams(location.hash.slice(1)).get('forecast');
+      if(forecast) {
+        window.history.replaceState(null,'',location.pathname+'#tab=factory');
+        return demand('', 'sample', forecast==='new'?'':forecast);
+      }
       const after = latest.find(live) || latest.find(r=>r.id === (selected || requested)) || (!draft && latest.find(r=>['review','paused','interrupted'].includes(r.state)));
       if (after) openRun(after.id); else edit();
     } catch(e) { error(e); }
   }
   for (const id of ['factory-head','factory-home','factory-side']) $(id).onclick = show;
+  window.addEventListener('kaos-checks', async e=>{
+    if(planningId||preserved)return show();
+    const {cwd,text}=e.detail;
+    modal.showModal();
+    const token=reset();
+    try{latest=(await request('history')).runs;}catch(err){error(err);}
+    if(token!==epoch)return;
+    const current=draft?.cwd===cwd?draft:{cwd,goal:'',workers:[{task:''}]};
+    edit(current,text);
+  });
   window.addEventListener('kaos-open-build',async e=>{
     if(planningId||preserved)return show();
     modal.showModal();
@@ -739,6 +1008,7 @@
   $('fx-new').onclick = () => {draft = null; edit();};
   $('fx-close').onclick = () => modal.close();
   modal.onclose = () => {
+    if (modal.open) return;
     if (planningId) { preserved = true; return; }
     epoch++; clearTimeout(timer);
   };

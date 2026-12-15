@@ -565,9 +565,12 @@ class Factory:
         ]
 
     def inspect(self, cwd, mode):
+        from kaos.harness.verification_plan import suggestion
+
         with Workspace(_valid_text(cwd, "a project folder", 4096)) as ws:
             return dict(
                 verify=autopilot.known_verify(self.afs, ws.scope, self.config) or "",
+                proposal=suggestion(self.afs, ws.root, self.config),
                 checks=[checks.describe(r, i) for r, i in checks.entries(self.bank, ws.scope)]
                 if mode != "off"
                 else [],

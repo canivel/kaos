@@ -2,7 +2,7 @@
 
 [Release roadmap](releases-39-41.md) · [Factory design](software-factory.md) · [Current learning behavior](../learning-310.md)
 
-**Planned.** The existing product examples test what Factory can build. This proposal makes their delivery requirements reusable on a new project. The first workflow is Data Science. The module picker, automatic evolution and levels are future features.
+**In development.** [Try the local forecasting preview](../factory-demand.md). It uses fixed statistical procedures. Signed module contracts, general specialist orchestration and independent cross-project evaluation remain open. The existing product examples test what Factory can build. This proposal makes their delivery requirements reusable on a new project. The first workflow is Data Science. The module picker, automatic evolution and levels are future features.
 
 ## Release order
 

@@ -56,6 +56,14 @@ A phone retries an upload. Two importers save duplicate photos. After you verify
 
 [Paste a screenshot and a request log](docs/tutorials/paste.md) to investigate a duplicate upload. [Edit your question or fork a reply](docs/tutorials/chat-actions.md) to try another approach. The original chat stays available. Both conversations use the same project files.
 
+## Try the 3.12 development preview
+
+[Change tests and timing in chat](docs/factory-verification.md) · [Run a local electricity forecast](docs/factory-demand.md) · [Watch the forecast](media/forecast.mp4)
+
+In the July example, average forecast error falls, but evening error rises. Factory blocks the candidate before serving. Open **Data Science → Try July data** in the development build to inspect the decision.
+
+[![July forecast failed the evening check](website/assets/factory/july.webp)](docs/factory-demand.md)
+
 ## Software Factory in Kaos 3.9
 
 [Schedule a fix and review the result](docs/factory-39.md) · [Watch the build](https://youtu.be/-1KsyJFTXXA) · [Watch the rollback](https://youtu.be/oo78RoeOl2U) · [Compare the documented Devin and Kaos workflows](docs/devin-comparison.md)
@@ -313,6 +321,6 @@ The [three-task Sonnet study](benchmarks/terminal_bench/dev/speed-2026-12-12.md)
 
 ## Build with Kaos
 
-The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 72 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
+The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 74 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
 
 [Developer reference](docs/README.md#developer-reference) · [Architecture](docs/architecture.md) · [Examples](examples/) · [Credits and citations](docs/credits.md) · [MIT license](LICENSE)

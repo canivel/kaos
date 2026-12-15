@@ -24,6 +24,12 @@ _CWD = {"type": "string",
         "description": "The project folder (absolute path). Default: the server's folder."}
 
 TOOLS: list[dict[str, Any]] = [
+    {"name": "harness_factory_workflow",
+     "description": "Suggest a workflow and preview discovered check targets and timing. Optional change edits this draft only. Never approves or runs a command.",
+     "input_schema": {"type":"object","properties":{"cwd":_CWD,"goal":{"type":"string"},"change":{"type":"string","maxLength":400}},"required":["goal"]}},
+    {"name": "harness_factory_forecast",
+     "description": "Read a completed Factory forecast verdict by ID. No readings, predictions or model parameters.",
+     "input_schema": {"type":"object","properties":{"run_id":{"type":"string"}},"required":["run_id"]}},
     {"name": "harness_factory_preflight",
      "description": "Check proposed assignments for explicit edits to existing protected tests. Reads file metadata only. No workers or commands run. A clear result is not approval.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD,
@@ -120,6 +126,24 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
     """Run one harness tool. Returns JSON text."""
     from kaos.harness.bank import MemoryBank
     args = args or {}
+    if name == "harness_factory_workflow":
+        from kaos.harness.workflows import recommend
+        from kaos.harness.verification_plan import discover, revise
+        cwd = args.get("cwd") or "."
+        report = recommend(args["goal"], cwd)
+        if report["workflow"] == "general":
+            defaults = discover(cwd)
+            report["checks"] = dict(defaults)
+            if args.get("change"):
+                report["checks"].update(revise(defaults, args["change"]))
+        elif args.get("change"):
+            raise ValueError("The forecast has fixed acceptance checks.")
+        return json.dumps(report)
+    if name == "harness_factory_forecast":
+        from kaos.harness.workflows import get
+        r = get(afs, args["run_id"])
+        return json.dumps(dict(state=r["state"], version=r["version"], stages=len(r["steps"]),
+            verdict=r["steps"][5].get("passed") if len(r["steps"]) > 5 else None))
     if name == "harness_factory_preflight":
         from kaos.harness.factory import preflight
         return json.dumps(preflight(args.get("cwd", "."), args.get("assignments")))

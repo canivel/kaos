@@ -1546,6 +1546,9 @@ async def api_factory(request: Request) -> JSONResponse:
     rid = data.get("id")
     cwd = data.get("cwd")
     try:
+        if action == "workflow" or (isinstance(action, str) and action.startswith("demand_")):
+            from kaos.harness.workflows import handle
+            return JSONResponse(await handle(f, data))
         if action in ("plan_status", "cancel_plan"):
             if not rid or not d.plan_request or rid != d.plan_request[0]:
                 return JSONResponse({"phase": "idle"})
@@ -1571,7 +1574,12 @@ async def api_factory(request: Request) -> JSONResponse:
         if action == "history":
             return JSONResponse({"runs": f.history()})
         if action == "inspect":
-            return JSONResponse(f.inspect(cwd, mode))
+            return JSONResponse(await asyncio.to_thread(f.inspect, cwd, mode))
+        if action == "revise_checks":
+            from kaos.harness.verification_plan import revise
+            info = await asyncio.to_thread(f.inspect, cwd, mode)
+            return JSONResponse(revise(info["proposal"], data.get("message"),
+                                       bool(info["verify"]) and mode != "off"))
         if action == "get":
             return JSONResponse(f.get(rid))
         if action == "stop":

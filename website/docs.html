@@ -126,6 +126,8 @@
 <aside aria-label="On this page"><label for="query">Find a guide</label><input type="search" id="query" placeholder="Search guides…" autocomplete="off">
 <p role="status" id="matches"></p><div class="topics"><a href="#install"><span>01</span>Install and connect a model</a>
 <a href="#factory"><span>02</span>Run a software factory build</a>
+<a href="#verification"><span>02a</span>Change checks in chat</a>
+<a href="#forecast"><span>02b</span>Forecast electricity use</a>
 <a href="#browser"><span>03</span>One photo, two requests</a>
 <a href="#issues"><span>04</span>Reproduce an issue before editing</a>
 <a href="#checks"><span>05</span>Extend a deterministic check</a>
@@ -144,6 +146,26 @@ kaos factory --help</code></pre></div><p><a href="https://github.com/canivel/kao
 <section id="factory"><p class="label">02 &nbsp; / &nbsp; Guide</p><h2>Run a software factory build</h2><p>Open <strong>Software factory</strong>. Choose a folder, describe the change and specify the project test command. Add up to four assignments. Give each one separate files. Use <strong>After</strong> to identify the patches a worker needs.</p>
 <p>Supply separate acceptance commands for requirements the suite misses. Choose an optional retry model. Review permissions and spending limits before starting. A replacement gets a fresh copy with the same prerequisites.</p>
 <p>Kaos tests the combined patch. Inspect the diff, acceptance results and proposed checks before you apply. Applying edits your local project. You decide when to commit or publish.</p><p><a href="developers.html#plan">Configure a three-worker example →</a></p></section>
+<section id="verification">
+<p class="label">Development preview · Software Factory</p>
+<h2>Change tests and timing in chat</h2>
+<p>A customer signs in and loses the items in their guest cart. The unit test still passes. It checks an empty guest cart. An integration test with both carts catches the missing items.</p>
+<p>In the preview, choose a project and type <code>/factory checks</code> in the main chat. Kaos proposes the project test, a separate acceptance check when available and any active browser scenarios. Review the scripts before approving a trusted project.</p>
+<a href="assets/factory/suggested.webp"><img class="plan-shot" src="assets/factory/suggested.webp" alt="Cart project with npm test followed by the integration test" loading="lazy" width="1320" height="890"></a>
+<p>Type <strong>Run in 30 minutes</strong> in the plan chat. The delay starts after approval. Try <strong>Use integration as final</strong> or <strong>Reset</strong>. Each edit clears approval. For other commands, open <strong>Advanced</strong>.</p>
+<p>For a static site, try <code>On index.html click #save then expect #status to say "Saved"</code>. Inspect the scenario before starting the build.</p>
+</section>
+<section id="forecast">
+<p class="label">Development preview · Data Science</p>
+<h2>When should Kaos reject a forecast?</h2>
+<p>We want to predict each hour of tomorrow’s electricity use. Average error must fall, and evening error cannot rise. In <strong>Software Factory → Data Science</strong>, choose <strong>Step through</strong> to see the local calculation.</p>
+<p>Kaos reserves the test dates before exploring the training data. It compares three statistical models over twelve weeks of validation. The reference forecast copies the same hour from last week.</p>
+<a href="assets/factory/review.webp"><img class="plan-shot" src="assets/factory/review.webp" alt="Overall error fell from 0.628 to 0.440 kW across 1,884 paired hours" loading="lazy" width="1320" height="890"></a>
+<p>Open <strong>Holdout</strong>. Across 1,884 paired hours, mean absolute error fell from 0.628 to 0.440 kW. Evening error also fell. Check <strong>Serving</strong> for prediction parity after reload and <strong>Monitoring</strong> for the simulated drift and rollback checks.</p>
+<p>Choose <strong>Try July data → Run forecast</strong>. The average improved again, but evening error rose from 0.484 to 0.538 kW. Kaos stops before serving. Both examples use one household. Neither deploys a model.</p>
+<a href="assets/factory/july.webp"><img class="plan-shot" src="assets/factory/july.webp" alt="July data showing a blocked model at stage six because evening demand error increased" loading="lazy" width="1320" height="890"></a>
+<p>Hourly means adapted from <a href="https://doi.org/10.24432/C58K54">Hebrail and Berard, UCI household electricity data</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. <a href="developers.html#forecast-cli">Inspect the CLI and MCP workflow</a>.</p>
+</section>
 <section id="browser"><p class="label">Kaos 3.8 &nbsp; / &nbsp; Browser checks</p>
 <h2>One photo, two requests</h2><p>In Software factory, open Browser checks. Choose the photo example to simulate a server that saves an upload and loses the reply. Compare the original and combined steps. Two requests should create exactly one photo.</p>
 <p>Use a trusted static project with Chrome, Node and npm. Keep test inputs outside the worker folder. Screenshots stay local. Automatic learning saves a proven scenario on apply. Review first requires you to enable it in the next plan.</p>

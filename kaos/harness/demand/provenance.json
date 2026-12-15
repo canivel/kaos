@@ -1,0 +1,22 @@
+{
+  "source": "https://archive.ics.uci.edu/static/public/235/individual+household+electric+power+consumption.zip",
+  "sha256": "9f84b46ade8a2d8e1286ec4b2b6c2987a45a755c59f263be3b3b3d10dfbda3ff",
+  "missing_minutes": 25979,
+  "units": "kW",
+  "split": "2010-09-01",
+  "aggregation": "Mean of exactly 60 observations per local clock hour. Otherwise null.",
+  "history": {
+    "size": 32503,
+    "missing": 413,
+    "first": "2006-12-16T17",
+    "last": "2010-08-31T23",
+    "sha256": "c2ef9bd53d5f6b9841da976d9bd47e77113add62cd7c604b60d96a9622b9e0e0"
+  },
+  "holdout": {
+    "size": 2086,
+    "missing": 91,
+    "first": "2010-09-01T00",
+    "last": "2010-11-26T21",
+    "sha256": "cdb34c353fdeca3a74b7e9c4600d2fcc2fa4ca2c8b5ff3a5745142b8d11550fd"
+  }
+}

@@ -83,3 +83,4 @@
 
 .doc-links{display:flex;gap:12px 24px;flex-wrap:wrap;color:var(--accent);font-weight:520}
 .reading-head{scroll-margin-top:28px}
+.manual .plan-shot{display:block;max-width:100%;width:100%;height:auto;margin:24px 0;border:1px solid #383347;border-radius:16px}

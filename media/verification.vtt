@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:11.508
+Select a project and type slash factory checks in the main chat. Kaos reads the project files and prepares a verification plan. No build has started.
+
+00:00:12.008 --> 00:00:23.383
+Our cart project already defines two tests. Kaos proposes running the main test on the combined changes, then the integration test as a separate final check.
+
+00:00:23.883 --> 00:00:33.675
+Type run in thirty minutes. The draft now shows a thirty minute delay after approval. The previous approval clears whenever you edit the plan.
+
+00:00:34.175 --> 00:00:47.842
+Here is how to replace the final check with another target. Type use lint as final. Lint checks code style, so for this cart fix I would keep the integration test. Reset restores the suggestions.

@@ -10,6 +10,10 @@
 
 Start with [your first project](tutorials/install.md), [a supervised edit](tutorials/edits.md) or [a check that follows you across models](tutorials/cross-model.md). Each guide includes a narrated video, English captions and a result you can verify.
 
+## In development
+
+[Chat-based Factory checks](factory-verification.md) · [Local Data Science workflow](factory-demand.md)
+
 ## New in 3.10
 
 [Review a rule learned from two builds](tutorials/photo-import.md) · [Check a plan before running it](tutorials/preflight.md) · [Inspect the benchmark](learning-310.md) · [Read the development log](kaos-builds-kaos.md)
@@ -144,7 +148,7 @@ Time and estimated cost per fix include failed attempts. We divided each total b
 | Operations | [Dashboard](dashboard.md) · [Deployment](deployment.md) · [Meta-Harness](meta-harness.md) |
 | Tutorials | [Local models](tutorial-local-agents.md) · [Autoresearch](tutorial-autoresearch.md) · [Use cases](use-cases.md) · [Code examples](../examples/) |
 
-The base runtime runs on 5 dependencies. The router supports **7 providers**. The MCP server exposes 72 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
+The base runtime runs on 5 dependencies. The router supports **7 providers**. The MCP server exposes 74 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
 
 ## Evidence and research
 

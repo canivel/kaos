@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:13.133
+Open Software Factory and select Data Science. We want to predict how much electricity a household will use every hour tomorrow. This example runs locally with real meter readings.
+
+00:00:13.633 --> 00:00:27.050
+Choose Step through. Kaos reserves the last part of the timeline for a final test. Look at the gaps in the training data. Filling them with later readings would give the model information it never had.
+
+00:00:27.550 --> 00:00:40.675
+Our baseline copies the same hour from last week. Kaos compares three alternatives on twelve weeks of validation data. The recent blend has the lowest error, so it goes to the final test.
+
+00:00:41.175 --> 00:00:56.633
+On the held out hours, average error fell from point six three to point four four kilowatts. Evening error also fell. Kaos checked that reloading the model gives the same predictions. You can inspect every step before using it.
+
+00:00:57.133 --> 00:01:11.467
+Now choose Try July data. Average error falls again. But evening error rises from point four eight to point five four kilowatts. Kaos stops here, before serving, because we agreed to protect those hours.

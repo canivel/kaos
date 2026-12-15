@@ -1,0 +1,9 @@
+{
+  "name": "cart-checks",
+  "private": true,
+  "scripts": {
+    "test": "node --test cart.test.cjs",
+    "test:integration": "node --test sign-in.test.cjs",
+    "lint": "node --check cart.cjs"
+  }
+}

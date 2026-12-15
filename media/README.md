@@ -2,6 +2,11 @@
 
 This folder is outside the Vercel project. The source cuts and alternate sizes stay here for editing. All playback uses YouTube. See the [website guide](../website/README.md#tutorials) for updating timestamps, images and captions.
 
+Local previews pending release validation and YouTube upload
+
+- [Forecast electricity demand and catch an evening regression](forecast.mp4) · [Captions](forecast.vtt) · [Cover](covers/forecast-cover.jpg)
+- [Edit verification and scheduling from chat](verification.mp4) · [Captions](verification.vtt) · [Cover](covers/verification-cover.jpg)
+
 | Topic | YouTube | Cover |
 | --- | --- | --- |
 | Desktop | [11 chapters](https://youtu.be/PYU2wTi6sEw) | [JPG](covers/desktop-cover.jpg) |

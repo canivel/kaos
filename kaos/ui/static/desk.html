@@ -933,12 +933,23 @@ async function openConv(id) {
   }
   refresh(); $('input').focus();
 }
+function openCheckDraft(cwd,text=''){
+  window.dispatchEvent(new CustomEvent('kaos-checks',{detail:{cwd,text}}));
+}
+function checkMessage(input,cwd){
+  const match=input.value.trim().match(/^\/factory(?:\s+checks)?(?:\s+(.+))?$/i);
+  if(!match)return false;
+  if(!cwd){chat.toast('Choose a project first.');return true;}
+  openCheckDraft(cwd,match[1]||'');
+  input.value='';grow(input);$('slashmenu').classList.add('hidden');return true;
+}
 async function startConv(text) {
   $('home-err').textContent = '';
   const cwd = $('cwd').value.trim();
   if (!cwd) { $('home-err').textContent = 'choose the project folder first'; return; }
   if (!text.trim()) { $('home-err').textContent = 'describe the task first'; return; }
   if (voice.busy()) return;
+  if(checkMessage($('first'),cwd))return;
   text = routes.prepare(text);
   const extra = chat.payload($('first')); if (!extra) return;
   const d = chat.draft($('first')); d.sending = true;
@@ -982,6 +993,7 @@ function openPlus(btn, home) {
   const item = (name, hint, run) => el('button', { class: 'item', onclick: run }, el('b', { text: name }), el('span', { text: hint }));
   const folder = home ? $('cwd').value.trim() : (cur && cur.info.cwd);
   const kids = [el('h5', { text: 'Add to the message' }),
+    item('Factory checks', 'review tests and timing or type /factory checks', () => {closePlus();openCheckDraft(folder||'');}),
     item('Upload files or images', 'Paste, drop or choose text files and screenshots', () => { closePlus(); chat.choose(home ? $('first') : $('input')); }),
     item('File or folder', folder ? 'from this project: type to find it' : 'choose the project folder first', () => folder ? plusFiles(btn, home, folder) : (closePlus(), $('cwd').focus()))];
   if (home) kids.push(item('Project folder', 'where the agent works', () => { closePlus(); $('pick').click(); }));
@@ -1085,6 +1097,7 @@ async function send() {
   const input = $('input'), owner = cur, d = chat.draft(input);
   const draft = input.value.trim();
   if (!draft) return chat.toast('Add a message first.');
+  if(checkMessage(input,owner.info.cwd))return;
   const extra = chat.payload(input);
   if (!extra) return;
   const text = routes.prepare(draft);

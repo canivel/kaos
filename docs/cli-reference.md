@@ -63,6 +63,8 @@ Run `/model` in the chat to list the model IDs the adapter offers. Type `/model 
 
 ## `kaos factory`
 
+Preview [checks and timing](factory-verification.md) with `kaos factory checks --cwd . --change "run in 30 minutes"`. Use `kaos factory workflow GOAL` for module selection. [Forecast electricity use](factory-demand.md) with `kaos factory forecast`, then pass the reviewed lock with `--approve LOCK`. Read results with `--show RUN_ID` and query a passing model using `kaos factory forecast-predict RUN_ID inputs.json`. These commands are in the development preview.
+
 Use `kaos factory preflight PLAN.json` to check explicit protected test edits before running a plan. Pass `cwd` and one to four `assignments` with a `task` each. The result contains `clear`, `workers` and `issues`. A clean report exits 0. A conflict exits 1 with JSON. Invalid input reports an error. It reads local file metadata and starts no workers or test commands. [Try it](tutorials/preflight.md).
 
 To restrict a worker to a single relative file, begin its task with a complete directive such as `Edit only src/checkout.py.` The worker patch must contain exactly that path. This check applies after the worker runs. Preflight only looks for explicit edits to protected tests.
@@ -1245,7 +1247,7 @@ kaos journal append --agent claude-code --session abc123 --event session_start
 
 ### `kaos serve`
 
-Start the MCP server (72 tools) for Claude Code and other MCP clients. `--agent-scope` limits the server to one agent and the agents it spawns; without it every agent in the database is reachable. See the [MCP integration guide](mcp-integration.md).
+Start the MCP server (74 tools) for Claude Code and other MCP clients. `--agent-scope` limits the server to one agent and the agents it spawns; without it every agent in the database is reachable. See the [MCP integration guide](mcp-integration.md).
 
 ```
 kaos serve [OPTIONS]

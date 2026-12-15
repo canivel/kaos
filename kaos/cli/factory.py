@@ -495,3 +495,78 @@ def patterns(obj, cwd):
     from kaos.harness.workspace import scope_key
 
     emit(execute(lambda: history(obj[0].afs.conn, scope_key(cwd))))
+
+
+@factory.command()
+@click.argument("goal")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False))
+@click.option("--choice", type=click.Choice(["auto", "general", "demand"]), default="auto")
+def workflow(goal, cwd, choice):
+    """Suggest a workflow without starting a build."""
+    from kaos.harness.workflows import recommend
+
+    emit(execute(lambda: recommend(goal, cwd, choice)))
+
+
+@factory.command()
+@click.option("--project", type=click.Path(exists=True, file_okay=False),
+              help="Read demand.csv here instead of the bundled UCI data.")
+@click.option("--peak", is_flag=True, help="Replay the July window with worse evening accuracy.")
+@click.option("--approve", metavar="LOCK", help="Run the exact reviewed plan.")
+@click.option("--show", metavar="ID", help="Read an existing run with its evidence.")
+@click.pass_context
+def forecast(ctx, project, peak, approve, show):
+    """Preview a day-ahead power forecast, approve its lock or inspect results."""
+    from kaos.harness import workflows
+
+    afs = ctx.obj[0].afs
+    if show:
+        emit(execute(lambda: workflows.get(afs, show)))
+        return
+    if project and peak:
+        raise click.UsageError("Select either --project or --peak.")
+    source, cwd = ("project", project) if project else ("peak" if peak else "sample", ".")
+    if not approve:
+        emit(execute(lambda: workflows.prepare(source, cwd)[0]))
+        return
+    run = execute(lambda: workflows.ForecastRun(afs, source, cwd, approve))
+    while run.record["state"] == "running":
+        execute(lambda: run.advance(len(run.record["steps"])))
+    emit(run.record)
+    if run.record["state"] != "review":
+        ctx.exit(1)
+
+
+@factory.command("forecast-predict")
+@click.argument("run_id")
+@click.argument("inputs", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.pass_context
+def forecast_predict(ctx, run_id, inputs):
+    """Predict from a reviewed run and a JSON object with weekday and week."""
+    from kaos.harness.workflows import predict
+
+    def infer():
+        data = json.loads(inputs.read_text(encoding="utf-8"))
+        return {"kw": predict(ctx.obj[0].afs, run_id, data["weekday"], data["week"])}
+
+    emit(execute(infer))
+
+
+@factory.command("checks")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False))
+@click.option("--change", multiple=True, help="Revise this draft in words. Repeat for more edits.")
+@click.pass_context
+def checks_draft(ctx, cwd, change):
+    """Preview checks and timing. No command is run or scheduled."""
+    from kaos.harness.verification_plan import revise
+
+    service, mode = ctx.obj
+    info = execute(lambda: service.inspect(cwd, mode))
+    proposal = info["proposal"]
+    result = dict(proposal)
+    for message in change:
+        result.update(execute(lambda: revise(proposal, message, bool(info["verify"]) and mode != "off")))
+    if result["verify"] and result["verify"] == result["acceptance"]:
+        raise click.ClickException("Choose different main and final checks.")
+    result["browser_replays"] = sum(x["status"] == "active" for x in info["scenarios"])
+    emit(result)
