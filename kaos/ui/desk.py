@@ -1581,10 +1581,22 @@ async def api_factory(request: Request) -> JSONResponse:
         from kaos.harness import browser, checks, intake
         if action == "issues":
             return JSONResponse({"items":await asyncio.to_thread(intake.issues,cwd,data.get("linear"))})
-        if action in ("start", "schedule", "apply","recheck","resume","draft","install_browser","scenario","reuse"):
+        if action in ("start", "schedule", "apply","recheck","resume","draft","install_browser","scenario","reuse","stage","delivery_change"):
 
             if prefs["mode"] not in ("auto", "ask") or data.get("approved") is not True:
                 raise ValueError("Allow changes and approve this action first.")
+        if action in ("delivery", "stage", "delivery_change"):
+            from kaos.harness.rollout import Delivery
+            delivery = Delivery(f)
+            if action == "stage":
+                return JSONResponse(await asyncio.to_thread(delivery.stage,rid))
+            info = delivery.inspect(rid)
+            if action == "delivery_change":
+                if not info["id"] or info["id"] != data.get("bundle"):
+                    raise ValueError("Review the staged files for this build first.")
+                info["target"] = delivery.change(info["target"]["scope"],data.get("revision"),
+                    data.get("change"),info["id"],data.get("percent",0))
+            return JSONResponse(info)
         if action == "draft":
             return JSONResponse({"url":await asyncio.to_thread(intake.draft,f,rid)})
         if action == "install_browser":

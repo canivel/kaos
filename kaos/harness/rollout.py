@@ -56,6 +56,22 @@ class Delivery:
         with self.connect() as db:
             return self._current(db, scope)
 
+    def inspect(self, rid):
+        run = self.service.get(rid)
+        with self.connect() as db:
+            db.execute("BEGIN")
+            row = db.execute(
+                "SELECT id FROM bundles WHERE scope=? AND run=? ORDER BY rowid DESC LIMIT 1",
+                (run["scope"], rid),
+            ).fetchone()
+            result = dict(target=self._current(db, run["scope"]), id=None, run=rid, files=[])
+            if row:
+                item = self.bundle(db, run["scope"], row[0])
+                if item["tree"] != run["tree"] or item["run"] != rid:
+                    raise ValueError("Staged build does not match the applied version.")
+                result.update(id=row[0], files=sorted(item["files"]))
+            return result
+
     def stage(self, rid):
         run = self.service.get(rid)
         specs = self.service._scenarios(run)
@@ -104,7 +120,7 @@ class Delivery:
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             state = self._current(db, scope)
-            if revision != state["revision"]:
+            if type(revision) is not int or revision != state["revision"]:
                 raise ValueError("Delivery changed. Review the current version first.")
             if action == "rollback":
                 if state["canary"] == token and token:

@@ -471,6 +471,52 @@
       r.draft ? el('a',{href:r.draft,text:'View draft on GitHub ↗',target:'_blank',rel:'noopener'}) :
         !t.provider && r.state==='review' && line(send,small('Publishes changed files and test verdicts. Images and logs stay local. Open the draft before applying locally.')));
   }
+  function preview(r) {
+    const box = node('box'), heading = title('Local preview');
+    const short = id => id ? id.slice(0,10) : 'None';
+    async function update(action='delivery', opts={}) {
+      error('');
+      box.replaceChildren(heading,small(action==='stage'?'Replaying the browser checks…':'Checking the local preview…'));
+      try {
+        const data = await request(action,{id:r.id, ...opts});
+        const t = data.target, id = data.id;
+        const controls = line();
+        function confirmChange(label, change, percent=0) {
+          return button(label, () => {
+            const target = change==='rollback' ? (t.canary ? t.stable : t.previous) : id;
+            if (confirm(label + '? Local preview only. Revision ' + t.revision +
+                ', target ' + short(target) + '. This can affect a running local preview server.'))
+              update('delivery_change',{revision:t.revision,bundle:id,change,percent,approved:true});
+          });
+        }
+        box.replaceChildren(heading,small('Static files only. Changes stay on this computer.'),
+          line(node('tag','Revision ' + t.revision), small('Stable · ' + short(t.stable))),
+          ...(t.canary ? [small('Preview · ' + short(t.canary) + ' · ' + t.percent + '% of local visitors')] : []));
+        if (!id) {
+          controls.append(button('Stage verified files',()=>{
+            if (confirm('Rerun the browser checks and save a local copy of all eligible static assets? This does not start a server.'))
+              update('stage',{approved:true});
+          }));
+        } else {
+          box.append(details('Staged files · ' + short(id),el('pre',{text:data.files.join('\n')}),true));
+          if (!t.stable) controls.append(confirmChange('Set as baseline','promote'));
+          else if (t.canary===id) controls.append(confirmChange('Promote to 100%','promote'),confirmChange('End trial','rollback'));
+          else if (!t.canary && id!==t.stable) controls.append(confirmChange('Try with 10%','canary',10));
+          else if (!t.canary && t.previous) controls.append(confirmChange('Restore previous','rollback'));
+          else if (t.canary) box.append(small('Open the trial build to promote it or end the trial.'));
+          if (t.stable) box.append(small('To view these files, run this from the project with the same Kaos database.'),
+            el('code',{text:'kaos factory rollout serve --approve'}));
+        }
+        controls.append(button('Refresh',()=>update()));
+        box.append(controls);
+      } catch(e) {
+        box.replaceChildren(heading,node('red',e.message),button('Reload preview',()=>update()));
+      }
+    }
+    box.append(heading,small('Recheck the browser result before testing a new version on this computer.'),
+      button('Inspect staging',()=>update()));
+    return box;
+  }
   function view(r) {
     steps(r);
     const w = r.workers, count = r.files.length;
@@ -602,6 +648,7 @@
           el('code',{text:g.worker?w[g.worker-1].acceptance:r.acceptance}),
           g.output && details('Output',el('pre',{text:g.output})))),
         r.output && details('Test output',el('pre',{text:r.output}), !passed)),
+        ...((r.state==='applied' && r.browser?.length && !r.error) ? [preview(r)] : []),
         learned, node('box', small(reviewing?'Review the combined diff. Apply writes the patch to your project.':
           live(r)?'You can leave this view while the build runs.': r.state==='applied'?'Files updated locally. No commits created.':'Project files unchanged.'),
           reviewing && button('Edit plan',()=>edit(r))))));

@@ -84,6 +84,16 @@ A rule that worked in two files can still be wrong elsewhere. Open **Learning**,
 
 ## Try a local canary and rollback
 
+[Watch the narrated trial](../media/rollout.mp4) · [Captions](../media/rollout.vtt)
+
+On the desktop, open a browser build that you applied. Under **Local preview**, choose **Inspect staging** and **Stage verified files**. Kaos compares the checkout with the applied build, replays the browser tests and lists the static assets. Check that every listed file is safe to serve locally. Choose **Set as baseline** before you apply another change.
+
+Apply and stage a second verified build. Choose **Try with 10%**. Each browser keeps a cookie so that refreshing does not move it between versions. Use **End trial** to cancel the trial, or **Promote to 100%** to make the new bundle the default. Use **Restore previous** to undo a promotion. The preview changes without modifying the checkout or a production deployment.
+
+![A local trial of the photo app after a saved browser check ran](../website/assets/factory/trial.webp)
+
+### Run the same trial from the CLI
+
 Use an applied build that passed a browser scenario. The following steps serve HTML, JavaScript, CSS and SVG files from a browser snapshot on this computer. Review the complete file list for private content. Use only trusted sample projects. The preview omits external services, the test database and API fixtures. Keep a production deployment separate.
 
 1. Run `kaos factory stage RUN_ID --approve`. Kaos compares the applied tree with the verified build and runs the browser scenarios again. Record the bundle ID and target revision.
