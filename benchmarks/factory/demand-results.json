@@ -1,0 +1,102 @@
+{
+  "method": "UCI 235 development series, expanding training, 84-day validation, 28-day test",
+  "accepted": 10,
+  "windows": 12,
+  "median_ms": 14.125,
+  "rows": [
+    {
+      "start": "2009-09-30",
+      "hours": 668,
+      "baseline_kw": 0.470178,
+      "candidate_kw": 0.430896,
+      "accepted": true,
+      "wall_ms": 13.44
+    },
+    {
+      "start": "2009-10-28",
+      "hours": 670,
+      "baseline_kw": 0.624388,
+      "candidate_kw": 0.494571,
+      "accepted": true,
+      "wall_ms": 13.22
+    },
+    {
+      "start": "2009-11-25",
+      "hours": 670,
+      "baseline_kw": 0.557141,
+      "candidate_kw": 0.463285,
+      "accepted": true,
+      "wall_ms": 13.4
+    },
+    {
+      "start": "2009-12-23",
+      "hours": 606,
+      "baseline_kw": 0.75268,
+      "candidate_kw": 0.557837,
+      "accepted": true,
+      "wall_ms": 13.87
+    },
+    {
+      "start": "2010-01-20",
+      "hours": 624,
+      "baseline_kw": 0.67167,
+      "candidate_kw": 0.539125,
+      "accepted": true,
+      "wall_ms": 17.29
+    },
+    {
+      "start": "2010-02-17",
+      "hours": 670,
+      "baseline_kw": 0.734538,
+      "candidate_kw": 0.52041,
+      "accepted": true,
+      "wall_ms": 14.18
+    },
+    {
+      "start": "2010-03-17",
+      "hours": 601,
+      "baseline_kw": 0.463913,
+      "candidate_kw": 0.363444,
+      "accepted": true,
+      "wall_ms": 14.27
+    },
+    {
+      "start": "2010-04-14",
+      "hours": 671,
+      "baseline_kw": 0.588998,
+      "candidate_kw": 0.445786,
+      "accepted": true,
+      "wall_ms": 14.29
+    },
+    {
+      "start": "2010-05-12",
+      "hours": 670,
+      "baseline_kw": 0.526673,
+      "candidate_kw": 0.409619,
+      "accepted": true,
+      "wall_ms": 15.4
+    },
+    {
+      "start": "2010-06-09",
+      "hours": 668,
+      "baseline_kw": 0.519098,
+      "candidate_kw": 0.402992,
+      "accepted": true,
+      "wall_ms": 16.12
+    },
+    {
+      "start": "2010-07-07",
+      "hours": 670,
+      "baseline_kw": 0.474931,
+      "candidate_kw": 0.418789,
+      "accepted": false,
+      "wall_ms": 14.07
+    },
+    {
+      "start": "2010-08-04",
+      "error": "Less than 80% paired coverage overall or during peak hours.",
+      "accepted": false,
+      "wall_ms": 13.63
+    }
+  ]
+}

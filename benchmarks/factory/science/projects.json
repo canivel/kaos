@@ -1,0 +1,212 @@
+[
+  {
+    "seed": 3,
+    "pattern": "variable",
+    "state": "review",
+    "reason": null,
+    "sha256": "b8f6412f648b246b2b526b9d64703ea8aff14a0c43003d8a7e3363230d13ec2b"
+  },
+  {
+    "seed": 7,
+    "pattern": "variable",
+    "state": "review",
+    "reason": null,
+    "sha256": "52c9a50620782d791a638a1265745292233820bbb65f56228d7d950e0244b5c5"
+  },
+  {
+    "seed": 11,
+    "pattern": "variable",
+    "state": "review",
+    "reason": null,
+    "sha256": "afc437f53ee66204ad90047c376d076cc56d167a7bfb4dd797593c851cc4af23"
+  },
+  {
+    "seed": 17,
+    "pattern": "variable",
+    "state": "review",
+    "reason": null,
+    "sha256": "f048e9e9cec90880e2ead8ac514c817ead16338dbe097cc887a1a9663da4ea3a"
+  },
+  {
+    "seed": 23,
+    "pattern": "variable",
+    "state": "review",
+    "reason": null,
+    "sha256": "242fa2aada4df1918b9f1143c76c597e0523834c9e6beb1071149f6c6dd6cdce"
+  },
+  {
+    "seed": 37,
+    "pattern": "variable",
+    "state": "review",
+    "reason": null,
+    "sha256": "027f06dfad36c845fbeac9a5b4ef48c0423a9ea74722777ab69c2e9dc3d79bc7"
+  },
+  {
+    "seed": 3,
+    "pattern": "gaps",
+    "state": "review",
+    "reason": null,
+    "sha256": "29aec3f3c54828f95eaea18e504b94e1a76bc72767a692debd7455b425b99f35"
+  },
+  {
+    "seed": 7,
+    "pattern": "gaps",
+    "state": "review",
+    "reason": null,
+    "sha256": "ea541de1f8ab7d338bf97eb975bdf6dbee2b9e16267cbf4483bfbbd36f91f2e8"
+  },
+  {
+    "seed": 11,
+    "pattern": "gaps",
+    "state": "review",
+    "reason": null,
+    "sha256": "14024e0bc08e0989941f14d5f33200b5ea38b132c104577962ff976a95612da2"
+  },
+  {
+    "seed": 17,
+    "pattern": "gaps",
+    "state": "review",
+    "reason": null,
+    "sha256": "26947b7516ff3b670f6906e48426848b017d8533ce70e549e1b6c2da69f3df28"
+  },
+  {
+    "seed": 23,
+    "pattern": "gaps",
+    "state": "review",
+    "reason": null,
+    "sha256": "d6b70370a4e74ca5ad836af23dd0a8496c4694e03693a77d37c7d80205fd15fa"
+  },
+  {
+    "seed": 37,
+    "pattern": "gaps",
+    "state": "review",
+    "reason": null,
+    "sha256": "b487232e711d1e754a46a29a9c81d94364f2ad5ea5dde3581a85f924a276854d"
+  },
+  {
+    "seed": 3,
+    "pattern": "weekly",
+    "state": "blocked",
+    "reason": "Average error did not fall. Keep last week\u2019s forecast.",
+    "sha256": "a32826e38fdce2a163b3b9dd8726c4f3ea133dc943c978e452df15fd5a05b733"
+  },
+  {
+    "seed": 7,
+    "pattern": "weekly",
+    "state": "blocked",
+    "reason": "Average error did not fall. Keep last week\u2019s forecast.",
+    "sha256": "a32826e38fdce2a163b3b9dd8726c4f3ea133dc943c978e452df15fd5a05b733"
+  },
+  {
+    "seed": 11,
+    "pattern": "weekly",
+    "state": "blocked",
+    "reason": "Average error did not fall. Keep last week\u2019s forecast.",
+    "sha256": "a32826e38fdce2a163b3b9dd8726c4f3ea133dc943c978e452df15fd5a05b733"
+  },
+  {
+    "seed": 17,
+    "pattern": "weekly",
+    "state": "blocked",
+    "reason": "Average error did not fall. Keep last week\u2019s forecast.",
+    "sha256": "3eca0ea191654925f76532e8bcdc0e6f7c83f8033ac2e4981104d2a37977289f"
+  },
+  {
+    "seed": 23,
+    "pattern": "weekly",
+    "state": "blocked",
+    "reason": "Average error did not fall. Keep last week\u2019s forecast.",
+    "sha256": "a32826e38fdce2a163b3b9dd8726c4f3ea133dc943c978e452df15fd5a05b733"
+  },
+  {
+    "seed": 37,
+    "pattern": "weekly",
+    "state": "blocked",
+    "reason": "Average error did not fall. Keep last week\u2019s forecast.",
+    "sha256": "3eca0ea191654925f76532e8bcdc0e6f7c83f8033ac2e4981104d2a37977289f"
+  },
+  {
+    "seed": 3,
+    "pattern": "sparse",
+    "state": "blocked",
+    "reason": "Less than 80% paired coverage overall or during peak hours.",
+    "sha256": "d61f116835513418f0c7f7b31e08a89f9d0f334e5a2480d20209049a11f0ffe3"
+  },
+  {
+    "seed": 7,
+    "pattern": "sparse",
+    "state": "blocked",
+    "reason": "Less than 80% paired coverage overall or during peak hours.",
+    "sha256": "a29c9b5de2b03eb4f0b3fb9ba0c2b3c9f9046ba5e62be1784f482d568ed523d5"
+  },
+  {
+    "seed": 11,
+    "pattern": "sparse",
+    "state": "blocked",
+    "reason": "Less than 80% paired coverage overall or during peak hours.",
+    "sha256": "7ddc0e2e1abf0b0c6bd5ce57e003dfd49502f3882f1c780172d52cb7c7ad3199"
+  },
+  {
+    "seed": 17,
+    "pattern": "sparse",
+    "state": "blocked",
+    "reason": "Less than 80% paired coverage overall or during peak hours.",
+    "sha256": "e037fbd6d6741ece7afcdccdc9b2d4679a9dba201cc0e4bc3112464912f7b0e3"
+  },
+  {
+    "seed": 23,
+    "pattern": "sparse",
+    "state": "blocked",
+    "reason": "Less than 80% paired coverage overall or during peak hours.",
+    "sha256": "797da8b5689b0657add48a499e195dc6236ab684fcc8904af8a486e574882373"
+  },
+  {
+    "seed": 37,
+    "pattern": "sparse",
+    "state": "blocked",
+    "reason": "Less than 80% paired coverage overall or during peak hours.",
+    "sha256": "6bc1449c2e48ac513d367bcc6401f94c51c614a9ee6946e499c80002bb8a8eb4"
+  },
+  {
+    "seed": 3,
+    "pattern": "evening",
+    "state": "blocked",
+    "reason": "Evening error increased. Keep last week\u2019s forecast.",
+    "sha256": "b2bccc65504a12360f8a4b627f3d734a0610e4444ed715bb6bbff922c522e411"
+  },
+  {
+    "seed": 7,
+    "pattern": "evening",
+    "state": "blocked",
+    "reason": "Evening error increased. Keep last week\u2019s forecast.",
+    "sha256": "84eb28fc6aef905e752d8c6911089643e1e309835cea5420e9a385e4321a1711"
+  },
+  {
+    "seed": 11,
+    "pattern": "evening",
+    "state": "blocked",
+    "reason": "Evening error increased. Keep last week\u2019s forecast.",
+    "sha256": "505ca05c377bae3defd697d65da452bf4be250b43d3cdaf765d5a028bea2e08b"
+  },
+  {
+    "seed": 17,
+    "pattern": "evening",
+    "state": "blocked",
+    "reason": "Evening error increased. Keep last week\u2019s forecast.",
+    "sha256": "d6cacbfd87bf770289d783a35332b80083a1459bc1cf668985f106b3b32c1dc4"
+  },
+  {
+    "seed": 23,
+    "pattern": "evening",
+    "state": "blocked",
+    "reason": "Evening error increased. Keep last week\u2019s forecast.",
+    "sha256": "26b11beb86a054edaa3dce1ea9f7fe7ae2af9ee4b41c0108d5048a3c6794332a"
+  },
+  {
+    "seed": 37,
+    "pattern": "evening",
+    "state": "blocked",
+    "reason": "Evening error increased. Keep last week\u2019s forecast.",
+    "sha256": "265d7eb0592996b5c63c8ca01f89e21fafba2441d5afed5ea506d43b7e6e201f"
+  }
+]

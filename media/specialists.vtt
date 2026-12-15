@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:12.508
+A meter sends a reading an hour late. If we use that reading in yesterday's forecast, the model can look more accurate than it really was. Let's build a service that excludes late readings.
+
+00:00:13.008 --> 00:00:26.425
+Choose Data Science team. The data engineer decides which readings are available. Once that file is ready, two agents can work in parallel. One predicts demand. The other measures the error.
+
+00:00:26.925 --> 00:00:38.675
+Here both workers are using the same local model. Each gets its own project copy. The serving engineer waits for both files before connecting the prediction to the decision.
+
+00:00:39.175 --> 00:00:51.092
+Each completed file gets a fingerprint. Kaos checks the files again after combining the changes. Open the final test output to see whether the four pieces work together.
+
+00:00:51.592 --> 00:01:07.925
+Our test includes a reading of four hundred kilowatts that arrived too late. It also checks a model with lower average error but worse evening predictions. In that case the service has to keep last week's forecast. Review the code before applying it.

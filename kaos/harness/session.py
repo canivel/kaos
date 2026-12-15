@@ -699,6 +699,11 @@ class NativeBackend(Backend):
         try:
             spent = 0
             finish = None
+            if not context and not proposal and getattr(s, "component", None):
+                from kaos.harness import component
+                stop, spent = await component.attempt(self, text, **s.component)
+                if stop:
+                    return stop
             if proposal:
                 from kaos.harness import focused
                 stop, spent = await focused.attempt(self, *proposal)

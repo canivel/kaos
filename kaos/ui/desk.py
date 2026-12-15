@@ -1566,6 +1566,39 @@ async def api_factory(request: Request) -> JSONResponse:
     rid = data.get("id")
     cwd = data.get("cwd")
     try:
+        if action in ("evolve", "evidence", "hold_specialist"):
+            from kaos.harness import evolution
+            if not isinstance(cwd, str) or not cwd.strip():
+                raise ValueError("Choose a project first.")
+            if action == "evolve":
+                if mode == "off":
+                    raise ValueError("Enable project learning first.")
+                return JSONResponse(evolution.select(f, cwd, data["assignments"], data["verify"],
+                    data["acceptance"], data["mode"]))
+            if action == "hold_specialist":
+                if data.get("approved") is not True:
+                    raise ValueError("Confirm this change first.")
+                return JSONResponse(evolution.freeze(f, cwd, data["key"], data["enabled"]))
+            return JSONResponse(evolution.overview(f, cwd))
+        if action in ("teams", "share_team", "specialize"):
+            from kaos.harness import agent_pool
+            if not isinstance(cwd, str) or not cwd.strip():
+                raise ValueError("Choose a project folder first.")
+            if action == "teams":
+                return JSONResponse(agent_pool.teams(d.afs, cwd))
+            if action == "share_team":
+                if data.get("approved") is not True:
+                    raise ValueError("Confirm the pool change first.")
+                return JSONResponse(agent_pool.share(d.afs, cwd, rid, data.get("enabled")))
+            return JSONResponse(dict(assignments=agent_pool.draft(
+                d.afs, cwd, data.get("assignments"), data.get("team"))))
+        if action == "specialists":
+            from kaos.harness import specialists
+            return JSONResponse(dict(roles=specialists.catalog(),
+                assignments=specialists.template(data.get("model") or "Choose a model")))
+        if action == "workflow" or (isinstance(action, str) and action.startswith("demand_")):
+            from kaos.harness.workflows import handle
+            return JSONResponse(await handle(f, data))
         if action in ("plan_status", "cancel_plan"):
             if not rid or not d.plan_request or rid != d.plan_request[0]:
                 return JSONResponse({"phase": "idle"})
@@ -1591,7 +1624,12 @@ async def api_factory(request: Request) -> JSONResponse:
         if action == "history":
             return JSONResponse({"runs": f.history()})
         if action == "inspect":
-            return JSONResponse(f.inspect(cwd, mode))
+            return JSONResponse(await asyncio.to_thread(f.inspect, cwd, mode))
+        if action == "revise_checks":
+            from kaos.harness.verification_plan import revise
+            info = await asyncio.to_thread(f.inspect, cwd, mode)
+            return JSONResponse(revise(info["proposal"], data.get("message"),
+                                       bool(info["verify"]) and mode != "off"))
         if action == "get":
             return JSONResponse(f.get(rid))
         if action == "stop":

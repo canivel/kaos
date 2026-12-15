@@ -29,6 +29,7 @@ from kaos.harness import (
     intake,
     regression,
     shared,
+    specialists,
 )
 from kaos.harness.bank import MemoryBank
 from kaos.harness.permissions import denied
@@ -122,6 +123,7 @@ def preflight(cwd, assignments):
 
     if not isinstance(assignments, list) or not 1 <= len(assignments) <= 4:
         raise ValueError("Choose one to four assignments.")
+    specialists.contracts(assignments)
     root = Path(
         _valid_text(str(cwd) if isinstance(cwd, Path) else cwd, "a project folder", 4096)
     ).expanduser()
@@ -133,7 +135,7 @@ def preflight(cwd, assignments):
         if not isinstance(worker, dict):
             raise ValueError("Invalid worker.")
         task = _valid_text(worker.get("task"), "a task", 3000)
-        for target in edit_targets(task):
+        for target in dict.fromkeys([*edit_targets(task), *worker.get("outputs", [])]):
             if not TEST.search(target) or ".." in Path(target).parts:
                 continue
             # Only examine regular files in the project. Never follow a link
@@ -399,6 +401,7 @@ def _policy(ws, config, workers):
             _permissions(ws).rules(),
             config.get("hooks"),
             (config.get("harness") or {}).get("hooks"),
+            *specialists.seal(workers),
         ]
     )
 
@@ -572,9 +575,12 @@ class Factory:
         ]
 
     def inspect(self, cwd, mode):
+        from kaos.harness.verification_plan import suggestion
+
         with Workspace(_valid_text(cwd, "a project folder", 4096)) as ws:
             return dict(
                 verify=autopilot.known_verify(self.afs, ws.scope, self.config) or "",
+                proposal=suggestion(self.afs, ws.root, self.config),
                 checks=[checks.describe(r, i) for r, i in checks.entries(self.bank, ws.scope)]
                 if mode != "off"
                 else [],
@@ -650,17 +656,21 @@ class Factory:
                     raise ValueError(
                         "The planner could not separate the work. Edit the assignments manually."
                     )
-                return dict(
-                    assignments=[
-                        dict(
-                            model=model,
-                            after=u.after,
-                            task=u.brief + ("\nFiles: " + ", ".join(u.files) if u.files else ""),
-                        )
-                        for u in units
-                    ],
-                    usage=ledger.spent,
-                )
+                from kaos.harness.agent_pool import compile_team
+
+                jobs = [
+                    dict(
+                        model=model,
+                        after=u.after,
+                        task=u.brief + ("\nFiles: " + ", ".join(u.files) if u.files else ""),
+                    )
+                    for u in units
+                ]
+                try:
+                    eligible = all(len(u.files) == 1 for u in units) and bool(compile_team(jobs))
+                except ValueError:
+                    eligible = False
+                return dict(assignments=jobs, usage=ledger.spent, file_agents=eligible)
 
     @staticmethod
     def _validate_root(ws):
@@ -706,8 +716,11 @@ class Factory:
         ):
             raise ValueError("Plan one to four assignments.")
         inputs = _dependencies(assignments)
+        profiles = specialists.contracts(assignments)
         check_assignments(cwd, assignments)
         acceptance = _command(acceptance)
+        if profiles and not acceptance:
+            raise ValueError("Specialists need an independent final acceptance command.")
         workers = [
             dict(
                 number=n,
@@ -729,6 +742,22 @@ class Factory:
             )
             for n, a in enumerate(assignments, 1)
         ]
+        if profiles:
+            if any(i.get("evolution") for i in profiles):
+                if not acceptance or acceptance.strip() == verify.strip():
+                    raise ValueError("Use a separate acceptance test for specialist evaluation.")
+                from kaos.harness import evolution
+
+                evolution.validate(self, cwd, assignments, verify, acceptance)
+            for worker, item in zip(workers, profiles, strict=True):
+                worker.update({k: item[k] for k in ("role", "procedure", "outputs")})
+                worker["title"] = item["title"]
+                if "evolution" in item:
+                    if mode == "off" or issue:
+                        raise ValueError(
+                            "Specialist evaluation requires project learning and an unlinked build."
+                        )
+                    worker["evolution"] = item["evolution"]
         limits = budget.from_config(self.config, ceiling or None)
         with Workspace(
             _valid_text(cwd, "a project folder", 4096),
@@ -793,6 +822,7 @@ class Factory:
                 browser=[],
                 limits=limits,
                 policy=_policy(ws, self.config, workers),
+                **({"specialist_plan": specialists.seal(workers)[0]} if profiles else {}),
                 pid=os.getpid(),
                 cwd=str(ws.root),
                 goal=goal,
@@ -816,6 +846,7 @@ class Factory:
             for w, old in zip(workers, _prior["workers"], strict=True):
                 w.update(
                     checkpoint=old["checkpoint"],
+                    **({"artifacts": old["artifacts"]} if old.get("role") else {}),
                     files=old["files"],
                     state="finished",
                     notes=["Reused from " + _prior["id"] + ". Verification runs again."],
@@ -944,7 +975,8 @@ class Factory:
 
     def _stop_requested(self, run):
         return bool(
-            run and run.get("generation")
+            run
+            and run.get("generation")
             and self.afs.get_state_or(run["id"], "factory.stop.v1") == run["generation"]
         )
 
@@ -1076,6 +1108,7 @@ class Factory:
                             "Other workers handle the rest. Stay within your assignment. Keep edits, tests and replies concise. "
                             "Keep existing tests intact. Verify with " + run["verify"]
                         )
+                        prompt += specialists.prompt(worker)
                         if session.learning and not regression._restricted(prompt):
                             prompt += (
                                 "\nNew behavior must have a focused test when applicable. "
@@ -1085,6 +1118,22 @@ class Factory:
                             prompt += "\nYour prerequisites are already integrated. Leave their files unchanged."
                         if len(worker["attempts"]) > 1:
                             prompt += "\nA previous attempt failed. Start fresh. Recheck edge cases and use valid inputs for the failing example."
+                        if (
+                            worker.get("procedure") in (specialists.DIRECT, specialists.EVOLVED)
+                            and len(worker["outputs"]) == 1
+                        ):
+                            session.component = dict(
+                                evolved=bool(worker.get("evolution")),
+                                path=worker["outputs"][0],
+                                inputs=[
+                                    path
+                                    for i in worker["inputs"]
+                                    for path in run["workers"][i - 1]["outputs"]
+                                ],
+                                command=run["verify"],
+                                original=prompt,
+                                brief=f"{run['goal']}\n{specialists.brief(worker)}",
+                            )
                         try:
                             result = await self._prompt_worker(session, worker, prompt)
                         except Exception as exc:
@@ -1133,6 +1182,13 @@ class Factory:
                     paths = _paths(ws, before, after)
                     if not paths:
                         raise RetryAssignment("No changes to review.")
+                    if worker.get("role") and (
+                        set(paths) != set(worker["outputs"])
+                        or not all(_existing_file(ws.root, path) for path in paths)
+                    ):
+                        raise RetryAssignment(
+                            "Specialist changed unassigned files or omitted a deliverable."
+                        )
                     await asyncio.to_thread(
                         _check_paths, ws, before, after, paths, _permissions(source)
                     )
@@ -1157,6 +1213,12 @@ class Factory:
                                 raise RetryAssignment(
                                     "Keep assertion labels in tests, outside implementation code."
                                 )
+                    if worker.get("role"):
+                        hashes = {
+                            path: ws._shadow("rev-parse", after + ":" + path).stdout.strip()
+                            for path in paths
+                        }
+                        worker["artifacts"] = dict(files=hashes, digest=_fingerprint(hashes))
                     worker.update(state="finished", files=paths)
                     return patch
                 finally:
@@ -1380,6 +1442,16 @@ class Factory:
                 ws.apply_patch(run["patch"])
                 after = ws.snapshot("combined")
                 paths = _paths(ws, before, after)
+                for worker in run["workers"]:
+                    if worker.get("role"):
+                        checked = {
+                            path: ws._shadow("rev-parse", after + ":" + path).stdout.strip()
+                            for path in worker["outputs"]
+                        }
+                        if worker.get("artifacts", {}).get("digest") != _fingerprint(checked):
+                            raise ValueError(
+                                "Specialist handoff changed before final verification."
+                            )
                 if sorted(paths) != run["files"]:
                     raise ValueError("Combined files differ from the worker patches.")
                 await asyncio.to_thread(_check_paths, ws, before, after, paths, gate.permissions)
@@ -1414,9 +1486,17 @@ class Factory:
                         run["gates"].append(dict(worker=n, **evidence))
                         self._save(run)
                         if not evidence["passed"]:
+                            from kaos.harness import evolution
+
+                            evolution.failed(self, run, n, evidence, ws, before)
                             raise ValueError(
                                 "Independent acceptance failed on the combined change."
                             )
+                from kaos.harness import evolution
+
+                for worker in run["workers"]:
+                    if worker.get("evolution"):
+                        await evolution.evaluate(self, run, gate, before, after, worker)
                 for spec in self._scenarios(run):
                     self._checkpoint()
                     if spec == run.get("scenario"):
@@ -1493,6 +1573,10 @@ class Factory:
         try:
             with Workspace(run["cwd"], strict=not hostos.is_windows(), network=False) as ws:
                 self._validate_root(ws)
+                if any(w.get("role") for w in run["workers"]) and (
+                    run["policy"] != _policy(ws, self.config, run["workers"])
+                ):
+                    raise ValueError("Specialist or project settings changed. Review a new plan.")
                 current = await asyncio.to_thread(ws.snapshot, "before factory apply")
                 if ws.scope != run["scope"] or ws.diff(run["base"], current, stat=True):
                     raise ValueError("Project changed since this build. Run the plan again.")

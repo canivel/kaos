@@ -63,7 +63,13 @@ Run `/model` in the chat to list the model IDs the adapter offers. Type `/model 
 
 ## `kaos factory`
 
+Preview [checks and timing](factory-verification.md) with `kaos factory checks --cwd . --change "run in 30 minutes"`. Use `kaos factory workflow GOAL` for module selection. [Forecast electricity use](factory-demand.md) with `kaos factory forecast`, then pass the reviewed lock with `--approve LOCK`. Read results with `--show RUN_ID` and query a passing model using `kaos factory forecast-predict RUN_ID inputs.json`. These commands are in the development preview.
+
 In the [3.11 remote review preview](factory-remote-review.md), start a review from the desktop. On an already trusted SSH client, use `kaos factory connect user@host --port PORT` with the review port shown by the host. On the host, `kaos factory audit RUN_ID` lists up to 100 recent actions and times.
+
+Use `kaos factory agents --cwd PATH` to list verified project agents and local teams. Use `--share BUILD_ID` or `--withdraw BUILD_ID` for a portable template. Use `--draft PLAN.json` to generate a file agent per assignment, optionally with `--team TEAM_ID` to use a pooled dependency graph. [See the complete example](factory-specialists.md#reuse-the-agents-on-another-project). For a verified forecast draft, pass `--direct` to `kaos factory specialists`.
+
+Create an editable [Data Science team](factory-specialists.md) with `kaos factory specialists GOAL --cwd PATH --model MODEL --verify COMMAND --acceptance FINAL`. Save its JSON outside the project. The draft runs no workers. Review the assignments before using `kaos factory run PLAN.json --approve`.
 
 Use `kaos factory preflight PLAN.json` to check explicit protected test edits before running a plan. Pass `cwd` and one to four `assignments` with a `task` each. The result contains `clear`, `workers` and `issues`. A clean report exits 0. A conflict exits 1 with JSON. Invalid input reports an error. It reads local file metadata and starts no workers or test commands. [Try it](tutorials/preflight.md).
 
@@ -1247,7 +1253,7 @@ kaos journal append --agent claude-code --session abc123 --event session_start
 
 ### `kaos serve`
 
-Start the MCP server (72 tools) for Claude Code and other MCP clients. `--agent-scope` limits the server to one agent and the agents it spawns; without it every agent in the database is reachable. See the [MCP integration guide](mcp-integration.md).
+Start the MCP server (74 tools) for Claude Code and other MCP clients. `--agent-scope` limits the server to one agent and the agents it spawns; without it every agent in the database is reachable. See the [MCP integration guide](mcp-integration.md).
 
 ```
 kaos serve [OPTIONS]
@@ -1389,3 +1395,16 @@ kaos factory stage RUN_ID --approve
 kaos factory rollout status
 kaos factory rollout serve --approve
 ```
+
+## Evaluate project specialists
+
+Use an unlinked plan with a distinct acceptance command and one output per assignment. The first command creates a draft for inspection. The second shows local evidence. Use `--mode review` or `--mode auto` to opt into repeated check suggestions or eligible activation. The default mode is `evaluate`.
+
+```sh
+kaos factory evolve --draft ../team.json > ../selected.json
+kaos factory evolve --cwd .
+kaos factory evolve --cwd . --freeze ID
+kaos factory evolve --cwd . --restore ID
+```
+
+Review the selection, commands, folder and cost limit before using `kaos factory run ../selected.json --approve`. See the [forecast walkthrough](factory-specialists.md#evaluate-each-change).

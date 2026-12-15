@@ -498,6 +498,100 @@ def patterns(obj, cwd):
 
 
 @factory.command()
+@click.argument("goal")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False))
+@click.option("--choice", type=click.Choice(["auto", "general", "demand"]), default="auto")
+def workflow(goal, cwd, choice):
+    """Suggest a workflow without starting a build."""
+    from kaos.harness.workflows import recommend
+
+    emit(execute(lambda: recommend(goal, cwd, choice)))
+
+
+@factory.command()
+@click.option(
+    "--project",
+    type=click.Path(exists=True, file_okay=False),
+    help="Read demand.csv here instead of the bundled UCI data.",
+)
+@click.option("--peak", is_flag=True, help="Replay the July window with worse evening accuracy.")
+@click.option("--approve", metavar="LOCK", help="Run the exact reviewed plan.")
+@click.option("--show", metavar="ID", help="Read an existing run with its evidence.")
+@click.pass_context
+def forecast(ctx, project, peak, approve, show):
+    """Preview a day-ahead power forecast, approve its lock or inspect results."""
+    from kaos.harness import workflows
+
+    afs = ctx.obj[0].afs
+    if show:
+        emit(execute(lambda: workflows.get(afs, show)))
+        return
+    if project and peak:
+        raise click.UsageError("Select either --project or --peak.")
+    source, cwd = ("project", project) if project else ("peak" if peak else "sample", ".")
+    if not approve:
+        emit(execute(lambda: workflows.prepare(source, cwd)[0]))
+        return
+    run = execute(lambda: workflows.ForecastRun(afs, source, cwd, approve))
+    while run.record["state"] == "running":
+        execute(lambda: run.advance(len(run.record["steps"])))
+    emit(run.record)
+    if run.record["state"] != "review":
+        ctx.exit(1)
+
+
+@factory.command("forecast-predict")
+@click.argument("run_id")
+@click.argument("inputs", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.pass_context
+def forecast_predict(ctx, run_id, inputs):
+    """Predict from a reviewed run and a JSON object with weekday and week."""
+    from kaos.harness.workflows import predict
+
+    def infer():
+        data = json.loads(inputs.read_text(encoding="utf-8"))
+        return {"kw": predict(ctx.obj[0].afs, run_id, data["weekday"], data["week"])}
+
+    emit(execute(infer))
+
+
+@factory.command("checks")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False))
+@click.option("--change", multiple=True, help="Revise this draft in words. Repeat for more edits.")
+@click.pass_context
+def checks_draft(ctx, cwd, change):
+    """Preview checks and timing. No command is run or scheduled."""
+    from kaos.harness.verification_plan import revise
+
+    service, mode = ctx.obj
+    info = execute(lambda: service.inspect(cwd, mode))
+    proposal = info["proposal"]
+    result = dict(proposal)
+    for message in change:
+        result.update(
+            execute(lambda: revise(proposal, message, bool(info["verify"]) and mode != "off"))
+        )
+    if result["verify"] and result["verify"] == result["acceptance"]:
+        raise click.ClickException("Choose different main and final checks.")
+    result["browser_replays"] = sum(x["status"] == "active" for x in info["scenarios"])
+    emit(result)
+
+
+@factory.command("specialists")
+@click.argument("goal")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False))
+@click.option("--model", required=True, help="Model for the draft. Review or change each role.")
+@click.option("--verify", required=True, help="Test command for every build.")
+@click.option("--acceptance", required=True, help="Independent test of the combined changes.")
+@click.option("--direct", is_flag=True, help="Try one verified source proposal per assignment.")
+def specialists_plan(goal, cwd, model, verify, acceptance, direct):
+    """Draft four Data Science assignments. Review the JSON before factory run."""
+    from kaos.harness.specialists import plan as specialist_plan
+
+    emit(execute(lambda: specialist_plan(cwd, goal, model, verify, acceptance, direct=direct)))
+
+
+@factory.command()
 @click.argument("destination")
 @click.option("--port", type=click.IntRange(1024, 65535), required=True)
 def connect(destination, port):
@@ -518,3 +612,70 @@ def audit(obj, run_id):
     service, _ = obj
     execute(lambda: service.get(run_id))
     emit(history(service.afs, run_id))
+
+
+@factory.command("agents")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False))
+@click.option("--share", metavar="BUILD_ID")
+@click.option("--withdraw", metavar="BUILD_ID")
+@click.option("--draft", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--team", help="Local pool ID to bind to the assignments in --draft.")
+@click.pass_context
+def agents(ctx, cwd, share, withdraw, draft, team):
+    """List project agents, share a local template or specialize a JSON draft."""
+    from kaos.harness import agent_pool
+
+    db = ctx.obj[0].afs
+    if sum(bool(v) for v in (share, withdraw, draft)) > 1 or (team and not draft):
+        raise click.UsageError("Choose one action. --team requires --draft.")
+    if share or withdraw:
+        return emit(execute(lambda: agent_pool.share(db, cwd, share or withdraw, bool(share))))
+    if draft:
+        spec = execute(lambda: json.loads(draft.read_text()))
+        if not isinstance(spec, dict) or "assignments" not in spec:
+            raise click.UsageError("Choose a Factory plan with assignments.")
+        jobs = execute(lambda: agent_pool.draft(db, cwd, spec["assignments"], team))
+        return emit(dict(spec, cwd=str(Path(cwd).resolve()), assignments=jobs))
+    emit(execute(lambda: agent_pool.teams(db, cwd)))
+
+
+@factory.command("evolve")
+@click.option("--draft", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--mode",
+    type=click.Choice(["evaluate", "review", "auto"]),
+    default="evaluate",
+    show_default=True,
+)
+@click.option("--cwd", type=click.Path(exists=True, file_okay=False))
+@click.option("--freeze", metavar="ID")
+@click.option("--restore", metavar="ID")
+@click.pass_obj
+def evolve(obj, draft, mode, cwd, freeze, restore):
+    """Inspect project evidence or select specialists in a JSON draft. No workers run."""
+    from kaos.harness import evolution
+
+    service, learning = obj
+
+    def action():
+        if sum(map(bool, (draft, freeze, restore))) > 1:
+            raise ValueError("Choose a single action.")
+        if draft:
+            data = json.loads(draft.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or data.get("issue") or learning == "off":
+                raise ValueError("Use an unlinked plan with learning enabled.")
+            folder = Path(data["cwd"]).resolve(strict=True)
+            if not folder.is_dir() or (cwd and Path(cwd).resolve() != folder):
+                raise ValueError("Select the same folder as the plan.")
+            data.update(
+                evolution.select(
+                    service, folder, data["assignments"], data["verify"], data["acceptance"], mode
+                )
+            )
+            data["cwd"] = str(folder)
+            return data
+        if freeze or restore:
+            return evolution.freeze(service, cwd or ".", freeze or restore, bool(freeze))
+        return evolution.overview(service, cwd or ".")
+
+    emit(execute(action))

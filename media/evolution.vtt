@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:11.050
+We need a day of electricity forecasts. A late reading can make a bad model look good. I want the final test to catch that, even when every file looks fine.
+
+00:00:11.550 --> 00:00:23.800
+I chose Automatic checks. Kaos read the assignments and created four specialists. Each owns one file. I can review the models, the test, and the budget before anyone starts.
+
+00:00:24.300 --> 00:00:34.967
+The data engineer filters out late readings first. Now the model developer and the evaluator can work in parallel. The serving agent will get both files.
+
+00:00:35.467 --> 00:00:47.425
+The final test passed. Did every specialist help? Kaos took out one change at a time. Each time, the same test failed twice. All four changes mattered for this test.
+
+00:00:47.925 --> 00:01:01.675
+After I applied the patch, Kaos picked the same four specialists again. A passing test alone does not create a rule. Automatic learning needs the same verified API fix in two different files.

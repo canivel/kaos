@@ -24,6 +24,12 @@ _CWD = {"type": "string",
         "description": "The project folder (absolute path). Default: the server's folder."}
 
 TOOLS: list[dict[str, Any]] = [
+    {"name": "harness_factory_workflow",
+     "description": "Suggest a workflow and preview discovered check targets and timing. Set specialists for Data Science and direct for verified file drafts. Set evolution for project verdict counts and freeze state. Set agent_pool to preview local portable teams without source tasks. Optional change edits this draft only. Never approves or runs a command.",
+     "input_schema": {"type":"object","properties":{"cwd":_CWD,"goal":{"type":"string"},"change":{"type":"string","maxLength":400},"specialists":{"type":"boolean"},"direct":{"type":"boolean"},"agent_pool":{"type":"boolean"},"evolution":{"type":"boolean"}},"required":["goal"]}},
+    {"name": "harness_factory_forecast",
+     "description": "Read a completed Factory forecast verdict by ID. No readings, predictions or model parameters.",
+     "input_schema": {"type":"object","properties":{"run_id":{"type":"string"}},"required":["run_id"]}},
     {"name": "harness_factory_preflight",
      "description": "Check proposed assignments for explicit edits to existing protected tests. Reads file metadata only. No workers or commands run. A clear result is not approval.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD,
@@ -120,6 +126,43 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
     """Run one harness tool. Returns JSON text."""
     from kaos.harness.bank import MemoryBank
     args = args or {}
+    if name == "harness_factory_workflow":
+        from kaos.harness.workflows import recommend
+        from kaos.harness.verification_plan import discover, revise
+        cwd = args.get("cwd") or "."
+        if args.get("evolution") is True:
+            from kaos.harness import evolution
+            from kaos.harness.factory import Factory as EvidenceFactory
+            if any(args.get(k) for k in ("agent_pool", "specialists", "change", "direct")):
+                raise ValueError("Inspect specialist evidence separately.")
+            return json.dumps(dict(specialists=evolution.overview(EvidenceFactory(afs,None), cwd),
+                                   requires_approval=True))
+        if args.get("agent_pool") is True:
+            from kaos.harness.agent_pool import teams
+            if args.get("change") or args.get("specialists") or args.get("direct"):
+                raise ValueError("Preview the agent pool separately.")
+            return json.dumps(dict(pool=teams(afs,cwd,project=False)["pool"],requires_approval=True))
+        if args.get("specialists") is True:
+            from kaos.harness import specialists
+            if args.get("change"):
+                raise ValueError("Preview verification changes separately.")
+            direct = args.get("direct") is True
+            return json.dumps(dict(roles=specialists.catalog(direct=direct),
+                assignments=specialists.template("choose-model",direct=direct), requires_approval=True))
+        report = recommend(args["goal"], cwd)
+        if report["workflow"] == "general":
+            defaults = discover(cwd)
+            report["checks"] = dict(defaults)
+            if args.get("change"):
+                report["checks"].update(revise(defaults, args["change"]))
+        elif args.get("change"):
+            raise ValueError("The forecast has fixed acceptance checks.")
+        return json.dumps(report)
+    if name == "harness_factory_forecast":
+        from kaos.harness.workflows import get
+        r = get(afs, args["run_id"])
+        return json.dumps(dict(state=r["state"], version=r["version"], stages=len(r["steps"]),
+            verdict=r["steps"][5].get("passed") if len(r["steps"]) > 5 else None))
     if name == "harness_factory_preflight":
         from kaos.harness.factory import preflight
         return json.dumps(preflight(args.get("cwd", "."), args.get("assignments")))
@@ -146,6 +189,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         from kaos.harness.factory import Factory
         service = Factory(afs, None)
         scope = _scope(args.get("cwd"))
+        from kaos.harness.specialists import receipt
         record = service.get(args.get("run_id"))
         if record["scope"] != scope:
             raise ValueError("Unknown build.")
@@ -158,7 +202,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             resumable=bool(record.get("resumable") and record["state"] in ("interrupted","paused")),
             resumes=record.get("resumes",0),
             extensions=sum(bool(c["proof"].get("extension")) for c in record["candidates"]),
-            workers=[dict(number=i, state=w["state"], after=w.get("after", []),
+            workers=[dict(**receipt(w), number=i, state=w["state"], after=w.get("after", []),
                           checkpoint="checkpoint" in w, route=w.get("route"),
                           attempts=len(w.get("attempts", [])), checked=w["checked"], hits=w["hits"])
                      for i, w in enumerate(record["workers"], 1)],

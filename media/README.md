@@ -1,8 +1,18 @@
 # Kaos recordings
 
-- [Review a chat permission and retry a failed response](permission.mp4) · [Captions](permission.vtt) · [Cover](covers/permission-cover.jpg)
+[Chat permissions](https://youtu.be/PGj0NBXbY2g) · [Factory review](https://youtu.be/JhCBqen_GG4)
+
+- [Review a chat permission and retry a failed response](https://youtu.be/PGj0NBXbY2g) · [Captions](permission.vtt) · [Cover](covers/permission-cover.jpg)
 
 This folder is outside the Vercel project. The source cuts and alternate sizes stay here for editing. All playback uses YouTube. See the [website guide](../website/README.md#tutorials) for updating timestamps, images and captions.
+
+Factory tutorials
+
+[Reuse project agents](https://youtu.be/7aPtQOR03rQ) · [Captions](project-agents.vtt) · [Cover](covers/project-agents-cover.jpg)
+
+- [Build a forecast service with four agents](https://youtu.be/hEJc-gmUbQI) · [Captions](specialists.vtt) · [Cover](covers/specialists-cover.jpg)
+- [Forecast electricity demand and catch an evening regression](https://youtu.be/Dhb1rsxO2ao) · [Captions](forecast.vtt) · [Cover](covers/forecast-cover.jpg)
+- [Edit verification and scheduling from chat](https://youtu.be/gmjtbwrMkg4) · [Captions](verification.vtt) · [Cover](covers/verification-cover.jpg)
 
 | Topic | YouTube | Cover |
 | --- | --- | --- |
@@ -16,7 +26,7 @@ This folder is outside the Vercel project. The source cuts and alternate sizes s
 
 ## Factory review preview
 
-[Local video](remote-review.mp4) · [Captions](remote-review.vtt) · [Cover](covers/remote-review-cover.jpg) · [Written guide](../docs/factory-remote-review.md)
+[Watch on YouTube](https://youtu.be/JhCBqen_GG4) · [Captions](remote-review.vtt) · [Cover](covers/remote-review-cover.jpg) · [Written guide](../docs/factory-remote-review.md)
 
 A scripted worker fixes a duplicate acknowledgement. The video uses screenshots of a real host and viewer on one computer, with synthetic narration. Cross-device validation and YouTube publication are pending.
 
@@ -39,3 +49,5 @@ A file transfer counts the same chunk twice. Follow a sample issue from the desk
 **Test a 10% rollout and roll it back locally in Kaos Software Factory**
 
 Stage two applied browser builds, send a small share of local visitors to the second version and restore the original files. This example uses the desktop preview on a development computer. It does not change a production deployment.
+
+[Evaluate individual contributions](https://youtu.be/Xa7I051KWPo) · [Captions](evolution.vtt) · [Cover](covers/evolution-cover.jpg)

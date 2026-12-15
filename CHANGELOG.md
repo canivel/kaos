@@ -2,7 +2,18 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.12.0] - 2026-12-15
+
+- Restore signed application updates for users on the 3.10 and 3.11 runtimes. Include the review viewer and forecast fixtures in the supported static asset directory.
+
+- Choose a Data Science workflow, compare a candidate with a baseline and test hourly forecasts. Ask Kaos to change verification or timing in chat.
+- Create specialists from single-file assignments. See when a role comes from project history or a shared team on this computer.
+- Opt into independent evaluation, inspect verified contributions, freeze a specialist or restore it. Kaos rechecks a saved selection before running it.
+- With both automatic settings enabled, two independently verified, applied API replacements can activate a local check. Review and evaluation modes keep automatic activation off for this process.
+
 ## [3.11.0] - 2026-12-15
+
+- This release uses full installers. Users on 3.10 can go directly to 3.12 with the in-app updater.
 
 - Keep permission prompts visible above the composer in both layouts. Select a request to review, allow, deny or retry it.
 - Invite a reviewer to one Factory build. Compare device IDs, discuss the diff, see missed activity and revoke access. The host retains permission to apply changes.

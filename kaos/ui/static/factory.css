@@ -201,6 +201,48 @@
 #factory .fx-preflight strong {overflow-wrap:anywhere}
 #factory .fx-preflight .btn {margin-top:10px}
 #factory .fx-preflight .fx-outcome + .fx-outcome {margin-top:8px}
+
+.fx-dsgrid { display:grid; grid-template-columns:minmax(155px,22%) minmax(0,1fr); gap:22px; margin:18px 0; align-items:start }
+.fx-dslist { display:grid; gap:6px }
+#factory .dsstep { display:flex; align-items:center; gap:10px; text-align:left; border:1px solid transparent; background:transparent; color:var(--dim); border-radius:11px; padding:11px 8px }
+#factory .dsstep b { font:12px var(--mono); color:var(--faint); min-width:20px }
+#factory .dsstep:disabled { opacity:.78 }
+#factory .dsstep.passed b {color:var(--good)}
+#factory .dsstep.active { color:var(--text); background:#261f35; border-color:#57476e }
+.fx-dsmetrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fx-metric {background:linear-gradient(125deg,#201c2b,#14141c);border:1px solid #383146;border-radius:14px;padding:13px 18px}
+.fx-metric strong {font-size:clamp(17px,2vw,27px);font-weight:550;letter-spacing:-.035em}
+.fx-metric:nth-child(2) strong {color:#6de0cc}
+.fx-dsdesc,.fx-dsfact { display:grid; grid-template-columns:112px minmax(0,1fr); gap:12px; align-items:center }
+.fx-dsfact {grid-template-columns:35% minmax(0,1fr);text-align:right; border-top:1px solid var(--line);padding-top:8px}
+.fx-dsfact small {text-align:left}
+.fx-dsdesc b {font-size:13px;font-weight:550;color:#cfbfff}
+.fx-chart canvas {display:block;width:100%;margin:8px 0}
+.fx-chart .fx-line {font-size:12px;gap:18px}
+.fx-intro>.fx-line>.fx-line {margin-left:auto}
+@media (max-width:760px){
+  .fx-dsgrid{grid-template-columns:1fr}.fx-dslist{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #factory .dsstep {font-size:12px;padding:6px 0;gap:3px}
+  .fx-metric {padding:8px}.fx-dsmetrics{gap:4px}.fx-dsdesc{grid-template-columns:1fr;gap:1px}
+}
+.fx-timeline {display:grid;gap:13px;padding-left:16px;border-left:1px solid #4b405f}
+.fx-when {display:grid;gap:2px;position:relative}
+.fx-when:before {content:'';width:7px;height:7px;border-radius:50%;background:var(--accent);position:absolute;top:7px;left:-20px;box-shadow:0 0 0 4px #231d32}
+.fx-when strong {font:500 13px/1.5 var(--mono);overflow-wrap:anywhere}
+.fx-editchecks {display:flex;gap:6px}
+.fx-ideas {display:flex;flex-wrap:wrap;gap:5px}
+#factory .fx-ideas .btn {font-size:12px;padding:5px 8px;white-space:normal}
+.fx-conversation {max-height:150px;overflow-y:auto;display:grid;gap:7px}
+.fx-conversation:empty {display:none}
+.fx-question {justify-self:end;color:#e9dfff;background:#322849;padding:6px 10px;border-radius:12px 12px 3px;font-size:13px}
+.fx-handoff:empty {display:none}
+.fx-handoff {display:grid;gap:12px;padding:16px;border:1px solid #493e60;border-radius:16px;background:linear-gradient(140deg,#231c32,#15151d)}
+.fx-chain {display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px}
+#factory .fx-chain .stage {display:grid;align-content:space-between;gap:6px;padding:11px;text-align:left;white-space:normal;min-height:114px;background:#15141d}
+#factory .fx-chain .stage:hover {border-color:var(--accent)}
+#factory .fx-chain .stage strong {font-weight:550;line-height:1.25}
+#factory .fx-chain .stage small {font-size:12px;color:#99dec7}
+
 .fx-review { margin:auto; width:min(530px,92vw); max-height:90vh; color:var(--text); background:var(--panel); border:1px solid var(--line2); border-radius:18px; padding:24px; overflow:auto; overflow-wrap:anywhere; }
 .fx-review[open] { display:flex; flex-direction:column; gap:12px; }
 .fx-review::backdrop { background:#070610b8; }

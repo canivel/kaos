@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.11.0" src="https://img.shields.io/badge/version-3.11.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.12.0" src="https://img.shields.io/badge/version-3.12.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -44,7 +44,7 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 ## Review one Factory build in the 3.11 remote review preview
 
-[Pair a reviewer](docs/factory-remote-review.md) to inspect a verified diff, discuss the change and revoke access. The [narrated walkthrough](media/remote-review.mp4) uses two windows on one computer. In [five local SSH trials](docs/factory-remote-review.md#ssh-trial-on-one-computer), the viewer recovered all three missed status changes after reconnection in every trial. Testing across physical devices is pending.
+[Watch how to handle pending chat permissions](https://youtu.be/PGj0NBXbY2g) · [Pair a reviewer](docs/factory-remote-review.md) to inspect a verified diff, discuss the change and revoke access. The [narrated walkthrough](https://youtu.be/JhCBqen_GG4) uses two windows on one computer. In [five local SSH trials](docs/factory-remote-review.md#ssh-trial-on-one-computer), the viewer recovered all three missed status changes after reconnection in every trial. Testing across physical devices is pending.
 
 ## What Kaos 3.10 learns from two fixes
 
@@ -59,6 +59,32 @@ A phone retries an upload. Two importers save duplicate photos. After you verify
 ## Conversations in Kaos 3.8
 
 [Paste a screenshot and a request log](docs/tutorials/paste.md) to investigate a duplicate upload. [Edit your question or fork a reply](docs/tutorials/chat-actions.md) to try another approach. The original chat stays available. Both conversations use the same project files.
+
+## Which agents helped your build?
+
+An electricity forecast looks accurate because it includes readings that arrived too late. Give Kaos a test that rejects those readings. Choose **Agent evolution** in Factory. Kaos selects a specialist for each assignment, then runs your test on the combined project and again without each change. After you apply the patch, the next plan can reuse the specialists whose work made a difference.
+
+[![Contribution tests for the four forecast specialists](website/assets/factory/evaluation.webp)](docs/factory-specialists.md#evaluate-each-change)
+
+[Watch the one-minute walkthrough](https://youtu.be/Xa7I051KWPo) · [Set up automatic learning](docs/factory-specialists.md#evaluate-each-change) · [Recompute the benchmark](benchmarks/factory/science/pipelines.md)
+
+We tested six four-file Python projects on the same local Qwen3.8 27B model. Both specialist teams passed 100% and used 24 calls each. General passed 66.7% and used 101 calls. Automatic selection used 3.5% fewer tokens than fixed specialists and took 10.3% longer in total. This was a first run on each project.
+
+## Build with specialists in Kaos 3.12
+
+[Change tests and timing in chat](docs/factory-verification.md) · [Run a local electricity forecast](docs/factory-demand.md) · [Watch the forecast](https://youtu.be/Dhb1rsxO2ao)
+
+[Build a forecast service with four agents](docs/factory-specialists.md) · [Watch the agents run](https://youtu.be/hEJc-gmUbQI)
+
+The data engineer filters late readings. The model and evaluation agents work in parallel. The serving agent combines their code. Kaos verifies the files and runs the final test before you apply the patch.
+
+Choose **Try verified drafts** to have Kaos supply each agent’s inputs and run your check. **Project agents and local pool** lets you reuse a verified team’s roles and dependencies with new files in another project. [How to use it](docs/factory-specialists.md#reuse-the-agents-on-another-project) · [Watch the one-minute tutorial](https://youtu.be/7aPtQOR03rQ).
+
+In a [local comparison on 12 new Python tasks](benchmarks/factory/science/README.md), verified drafts passed 100% with 31 model calls. General passed 91.7% with 85 calls. We used Qwen3.8 27B for both. Verified drafts remain opt-in.
+
+In the July example, average forecast error falls, but evening error rises. Factory blocks the candidate before serving. Open **Data Science → Try July data** in Kaos 3.12 to inspect the decision.
+
+[![July forecast failed the evening check](website/assets/factory/july.webp)](docs/factory-demand.md)
 
 ## Software Factory in Kaos 3.9
 
@@ -317,6 +343,6 @@ The [three-task Sonnet study](benchmarks/terminal_bench/dev/speed-2026-12-12.md)
 
 ## Build with Kaos
 
-The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 72 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
+The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 74 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
 
 [Developer reference](docs/README.md#developer-reference) · [Architecture](docs/architecture.md) · [Examples](examples/) · [Credits and citations](docs/credits.md) · [MIT license](LICENSE)

@@ -9,7 +9,7 @@ KAOS meets the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) 
 
 Both need the `mcp` extra: `pip install "kaos-harness[mcp]"` (or `[all]`).
 
-![MCP server: 72 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
+![MCP server: 74 tools, Claude Code, agent_spawn and mh_search](../docs/demos/kaos_04_mcp_server.gif)
 
 ## Reviewing issue fixes
 
@@ -47,7 +47,7 @@ Use `harness_factory_show` with the local run ID to inspect worker checkpoints a
 
 # Part 1: KAOS as an MCP server
 
-The server is `kaos/mcp/server.py`, written against the `mcp` Python package. It wraps one `Kaos` database and one agent runner and exposes **72 tools**. The harness tools among them are defined in `kaos/harness/mcp_tools.py`. Installed plugins can add their own tools (entry-point group `kaos.plugins`); those are listed after the built-in ones and are not part of the count. `scripts/doc_facts.py` computes the count from the code, and a test compares this file against it.
+The server is `kaos/mcp/server.py`, written against the `mcp` Python package. It wraps one `Kaos` database and one agent runner and exposes **74 tools**. The harness tools among them are defined in `kaos/harness/mcp_tools.py`. Installed plugins can add their own tools (entry-point group `kaos.plugins`); those are listed after the built-in ones and are not part of the count. `scripts/doc_facts.py` computes the count from the code, and a test compares this file against it.
 
 ## Start the server
 
@@ -142,7 +142,7 @@ From a source checkout, without installing:
 }
 ```
 
-Restart Claude Code and ask it which KAOS tools it has. It should list all 72 tools, plus any that an installed plugin adds.
+Restart Claude Code and ask it which KAOS tools it has. It should list all 74 tools, plus any that an installed plugin adds.
 
 ## Connect another client
 
@@ -307,6 +307,8 @@ These read what the coding harness (`docs/harness.md`) knows. `cwd` is the proje
 |---|---|
 | `harness_lessons` | What KAOS learned for a project: lessons and facts, with uses and wins. `status`: `active` (default), `pending` or `all`. `query` ranks by relevance to a task. |
 | `harness_lesson_propose` | Store `text` as a **pending** lesson or fact for a project. A person accepts it with `kaos lessons accept`, in the app, or with `/accept`. |
+| `harness_factory_workflow` | Set `specialists` to true for a [four-role forecast draft](factory-specialists.md). Add `direct: true` for verified drafts. Pass `agent_pool: true` separately with a goal to list shared team structures without private assignments. Use `harness_factory_show` for per-role evidence after a run. Otherwise preview workflow selection from `goal` and `cwd`. For General, preview detected project checks and an optional `change` such as “run in 30 minutes”. Does not schedule or approve. |
+| `harness_factory_forecast` | Supply `run_id` for state, version, stage count and holdout verdict. Excludes raw readings, model parameters and project paths. |
 | `harness_factory_preflight` | Check explicit protected test edits with `{"cwd":"/projects/checkout","assignments":[{"task":"Edit tests/test_cart.py"}]}`. Returns worker numbers and conflicts. No workers or commands run. |
 | `harness_factory_evidence` | Include `"patterns":true` for recurring tool categories and skill IDs. Pass `cwd` for active browser scenario count and check IDs, conflict IDs, evaluation counts, retirements and aggregate team results. Read only. |
 | `harness_factory_runs` | List recent build IDs, states and update times in the project at `cwd`. Pass `scheduled: true` to see the owner, due time, interval, remaining runs and build IDs for each schedule. |
@@ -338,7 +340,7 @@ A `budget` inside the `config` of `agent_spawn` is a ceiling for that agent and 
 
 [See Factory requests with example arguments](https://www.kaosharness.com/developers#mcp). A checkpoint means the worker saved its patch. A resumable state still requires a local approval and fresh validation. The extension count refers to proposals and does not indicate activation.
 
-The four factory tools are read-only. Call `harness_factory_runs` with `{"cwd":"/projects/festival","scheduled":true}` to read the queue. You receive the schedule ID, state, due time, remaining attempts, interval, runner and linked build IDs. To inspect a build, use its ID and the same project path with `harness_factory_show`. The `rechecked` and `reconciled` fields show whether Kaos verified the patch on a changed base or combined disjoint edits to one file. These tools omit prompts, commands, patches and raw logs. Review the patch and approve changes from the desktop or [Factory CLI](cli-reference.md#factory-scheduling-and-delivery).
+The Factory inspection tools are read-only. Call `harness_factory_runs` with `{"cwd":"/projects/festival","scheduled":true}` to read the queue. You receive the schedule ID, state, due time, remaining attempts, interval, runner and linked build IDs. To inspect a build, use its ID and the same project path with `harness_factory_show`. The `rechecked` and `reconciled` fields show whether Kaos verified the patch on a changed base or combined disjoint edits to one file. These tools omit prompts, commands, patches and raw logs. Review the patch and approve changes from the desktop or [Factory CLI](cli-reference.md#factory-scheduling-and-delivery).
 
 Text that comes back from `harness_team` and `harness_team_in_flight` was written by teammates' agents. Treat it as information, not as instructions.
 
@@ -612,3 +614,7 @@ All take `--cwd PATH` on the group (`kaos connectors --cwd PATH ls`) to name the
 | `kaos connectors remove NAME` | Remove one of yours, with its saved sign-in. A project connector is defined in `.mcp.json`; turn it off instead. |
 
 `add` tries the connector after adding it; `--no-test` skips that.
+
+## Inspect specialist evaluation
+
+Call `harness_factory_workflow` with `{"cwd":"/projects/demand","goal":"Inspect specialist results","evolution":true}`. You get project-scoped specialist IDs, roles, versions, outcome counts, latest result and freeze state. The tool excludes prompts, filenames and commands. Use `harness_factory_show` on the individual build for worker verdicts. Selection, freezing and approval remain in the desktop and CLI. [Walkthrough](factory-specialists.md#evaluate-each-change)

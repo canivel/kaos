@@ -227,3 +227,12 @@ We ran the same 16 projects again on one Mac with local Qwen3.8 27B. Each versio
 Both runs capped the exponent. With attempt 5 and cap 7, the implementation returns 32. Its own tests pass. The requirement caps the delay at 7. A separate acceptance command [rejects this patch](#separate-feature-checks). Replaying a generated test reliably cannot establish that the model chose the right requirement.
 
 [Per-project scores and replay results](v38-results.json) · [Recheck implementations](audit.py) · [Scoring rules](report.py)
+
+## Local preview benchmarks
+
+Run these from the project root. Both use the standard library and local data.
+
+- `PYTHONPATH=. python benchmarks/factory/demand.py` evaluates 12 rolling periods in the UCI household series. It recomputes seasonal error and replays predictions from accepted artifacts. [Recorded results](demand-results.json) include the blocked periods. [Method and limitations](../../docs/factory-demand.md).
+- `PYTHONPATH=. python benchmarks/factory/check_drafts.py` measures test target selection and one timing change on 16 synthetic repository layouts. Twenty-five iterations per fixture measure warm latency. The repetition count is separate from the number of distinct cases.
+
+These checks do not compare agents or measure model token usage.
