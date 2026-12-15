@@ -373,3 +373,95 @@ def work(obj, once):
                 await asyncio.sleep(5)
 
     execute(lambda: asyncio.run(listen()))
+
+
+@factory.command()
+@click.argument("run_id")
+@click.option("--port", type=click.IntRange(1024, 65535), default=48731)
+@click.pass_obj
+def companion(obj, run_id, port):
+    """Serve one build on loopback until you disconnect. Requires an interactive terminal."""
+    import sys
+    import uvicorn
+    from kaos.harness.companion import Host
+
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise click.ClickException("Use an interactive terminal to confirm each device.")
+    host = execute(lambda: Host(obj[0], run_id))
+
+    async def serve():
+        server = uvicorn.Server(
+            uvicorn.Config(
+                host.app(),
+                host="127.0.0.1",
+                port=port,
+                access_log=False,
+                proxy_headers=False,
+                log_level="error",
+            )
+        )
+        task = asyncio.create_task(server.serve())
+        try:
+            while not server.started:
+                if task.done():
+                    return await task
+                await asyncio.sleep(0.1)
+            click.echo(f"Kaos companion on 127.0.0.1:{port} for {run_id}.")
+            click.echo(
+                "invite observe|review|control, list, confirm ID, handoff ID, revoke ID, quit"
+            )
+            click.echo(
+                "Review grants patch access. Control needs a separate handoff. Verify the device ID first."
+            )
+            while not task.done() and not server.should_exit:
+                try:
+                    line = await asyncio.to_thread(input, "Kaos > ")
+                except EOFError:
+                    break
+                cmd, _, arg = line.strip().partition(" ")
+                try:
+                    if cmd == "quit":
+                        break
+                    if cmd == "invite":
+                        click.echo(host.invite(arg))
+                    elif cmd == "list":
+                        emit(
+                            {
+                                k: dict(
+                                    name=p["name"],
+                                    role=p["role"],
+                                    confirmed=p["confirmed"],
+                                    controller=k == host.controller,
+                                    expires=p["expires"],
+                                )
+                                for k, p in host.devices.items()
+                            }
+                        )
+                    else:
+                        host.manage(cmd, arg)
+                except ValueError as e:
+                    click.echo(str(e))
+        finally:
+            host.disconnect()
+            server.should_exit = True
+            await task
+
+    execute(lambda: asyncio.run(serve()))
+
+
+@factory.command()
+@click.argument("run_id")
+@click.pass_obj
+def audit(obj, run_id):
+    """Inspect local device actions without secrets or conversation content."""
+    from kaos.harness.companion import AUDIT
+
+    emit(
+        [
+            json.loads(row[0])
+            for row in obj[0].afs.conn.execute(
+                "SELECT payload FROM events WHERE agent_id=? AND event_type=? ORDER BY event_id",
+                (run_id, AUDIT),
+            )
+        ]
+    )

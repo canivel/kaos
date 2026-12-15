@@ -1,0 +1,226 @@
+"""Opt-in, single-build companion for loopback clients on a trusted host."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import secrets
+import time
+
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+AUDIT = "factory.companion.v1"
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def public(run, review=False):
+    result = dict(
+        version=1,
+        run=run["id"],
+        state=run["state"],
+        updated=run["updated"],
+        workers=[
+            dict(
+                number=w["number"],
+                state=w["state"],
+                dependencies=w.get("after", []),
+                attempts=len(w["attempts"]),
+                violations=w.get("hits", 0),
+            )
+            for w in run["workers"]
+        ],
+        verified=run.get("exit") == 0 and run["state"] in ("review", "applied"),
+        tests=[dict(worker=g["worker"], passed=g["passed"]) for g in run.get("gates", [])],
+        browser=[
+            dict(passed=x["after"]["passed"], steps=len(x["after"]["steps"]))
+            for x in run.get("browser", [])
+        ],
+        pausing=bool(run.get("pausing")),
+        usage={k: v for k, v in run.get("usage", {}).items() if isinstance(v, (int, float))},
+    )
+    if review and result["verified"]:
+        result.update(patch=run["patch"], files=run["files"])
+    return result
+
+
+class Host:
+    """Device secrets stay in memory. Restarting the host disconnects all peers."""
+
+    def __init__(self, service, rid, clock=time.time):
+        self.service = service
+        self.rid = rid
+        self.clock = clock
+        self.scope = service.get(rid)["scope"]
+        self.devices = {}
+        self.controller = None
+        self.invites = {}
+        self.started = clock()
+        self.connected = True
+
+    def audit(self, action, device):
+        self.service.afs.events.log(
+            self.rid, AUDIT, dict(action=action, device=device, at=self.clock())
+        )
+        self.service.afs.conn.commit()
+
+    def invite(self, role):
+        if role not in ("observe", "control", "review") or not self.connected:
+            raise ValueError("Choose observe, control or review on a running host.")
+        token = secrets.token_urlsafe(32)
+        self.invites[digest(token)] = (self.clock() + 120, role)
+        return token
+
+    def redeem(self, token, name):
+        if not isinstance(name, str) or not re.fullmatch("[a-zA-Z0-9 ._-]{1,32}", name):
+            raise ValueError("Invalid name")
+        expires, role = self.invites.pop(digest(token), (0, None))
+        if not self.connected or expires <= self.clock():
+            raise ValueError("Expired invitation")
+        key = secrets.token_urlsafe(32)
+        device = secrets.token_hex(8)
+        self.devices[device] = dict(
+            name=name,
+            role=role,
+            key=digest(key),
+            confirmed=False,
+            expires=self.clock() + 120,
+            receipt=None,
+        )
+        self.audit("requested_" + role, device)
+        return dict(device=device, secret=key, role=role)
+
+    def manage(self, action, device):
+        peer = self.devices.get(device)
+        if not self.connected or not peer or self.clock() >= peer["expires"]:
+            raise ValueError("Device unavailable")
+        if action == "confirm" and not peer["confirmed"]:
+            peer.update(confirmed=True, expires=self.clock() + 3600)
+        elif action == "revoke":
+            self.devices.pop(device)
+            if self.controller == device:
+                self.controller = None
+        elif action == "handoff" and peer["role"] == "control" and peer["confirmed"]:
+            self.controller = device
+            for d in self.devices.values():
+                d["receipt"] = None
+        else:
+            raise ValueError("Invalid device operation")
+        self.audit(action, device)
+
+    def disconnect(self):
+        self.connected = False
+        self.devices.clear()
+        self.invites.clear()
+        self.controller = None
+        self.audit("disconnect", "host")
+
+    def handle(self, token, data):
+        device = data.get("device")
+        if not isinstance(device, str):
+            raise ValueError("Missing device")
+        peer = self.devices.get(device)
+        if (
+            not self.connected
+            or not peer
+            or not secrets.compare_digest(peer["key"], digest(token))
+            or peer["expires"] <= self.clock()
+        ):
+            raise ValueError("Invalid device")
+        if not peer["confirmed"]:
+            return {"state": "pending", "device": device}
+        run = self.service.get(self.rid)
+        if run["scope"] != self.scope:
+            raise ValueError("Project changed")
+        view = public(run, peer["role"] == "review")
+        if (
+            peer["role"] == "control"
+            and self.controller == device
+            and run["state"] in ("preparing", "building")
+        ):
+            actions = ["pause", "cancel"]
+        elif peer["role"] == "review" and view["verified"] and run["state"] == "review":
+            actions = ["endorse"]
+        else:
+            actions = []
+        revision = digest(
+            json.dumps(
+                [
+                    self.scope,
+                    self.rid,
+                    run.get("generation"),
+                    run.get("tree"),
+                    run["state"],
+                    run["updated"],
+                    digest(run.get("patch", "")),
+                    actions,
+                ],
+                sort_keys=True,
+            )
+        )
+        action = data.get("action", "status")
+        if action == "status":
+            ticket = secrets.token_urlsafe(24)
+            peer["receipt"] = (ticket, revision, self.clock() + 30)
+            return dict(view, role=peer["role"], actions=actions, ticket=ticket)
+        receipt = peer.pop("receipt", None)
+        if (
+            not receipt
+            or receipt[2] <= self.clock()
+            or action not in actions
+            or receipt[:2] != (data.get("ticket"), revision)
+        ):
+            raise ValueError("Refresh required")
+        if action == "pause":
+            self.service.pause(self.rid)
+        elif action == "cancel":
+            self.service.afs.set_state(self.rid, "factory.stop.v1", run["generation"])
+        else:
+            self.service.afs.set_state(
+                self.rid,
+                "factory.endorsement." + device,
+                dict(
+                    device=device,
+                    revision=revision,
+                    tree=run["tree"],
+                    patch=digest(run["patch"]),
+                    at=self.clock(),
+                ),
+            )
+        self.audit(action, device)
+        return {"accepted": action}
+
+    def app(self):
+        async def api(request: Request):
+            headers = {"Cache-Control": "no-store"}
+            try:
+                if (
+                    request.headers.get("origin") is not None
+                    or request.headers.get("content-type") != "application/json"
+                    or not 0 < int(request.headers.get("content-length", "0")) <= 4096
+                    or request.headers.get("transfer-encoding")
+                ):
+                    raise ValueError()
+                key = request.headers.get("authorization", "")
+                if not re.fullmatch("Bearer [a-zA-Z0-9_-]{43}", key):
+                    raise ValueError()
+                data = await request.json()
+                if not isinstance(data, dict):
+                    raise ValueError()
+                if data.get("action") == "pair":
+                    result = self.redeem(key[7:], data.get("name"))
+                else:
+                    result = self.handle(key[7:], data)
+                return JSONResponse(result, headers=headers)
+            except (KeyError, TypeError, ValueError):
+                return JSONResponse(
+                    {"error": "Pair again or refresh the build."}, status_code=403, headers=headers
+                )
+
+        return Starlette(routes=[Route("/v1/build", api, methods=["POST"])])
