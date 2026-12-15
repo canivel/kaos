@@ -115,6 +115,30 @@ public final class Main extends Activity {
                 diff.setTypeface(Typeface.MONOSPACE);
                 diff.setTextIsSelectable(true);
             }
+            JSONArray notes=snapshot.optJSONArray("notes");
+            if(notes!=null){
+                text("Build discussion",20,accent);
+                for(int i=0;i<notes.length();i++){
+                    JSONObject note=notes.optJSONObject(i);
+                    String author=note.optString("author");
+                    text(device.equals(author)?"You":author,13,accent);
+                    text(note.optString("text"),16,-1);
+                }
+                button("Add a note",()->{
+                    if(busy||asking)return;
+                    asking=true;
+                    EditText input=new EditText(this);
+                    input.setHint("Type or dictate a note");
+                    input.setSingleLine(true);
+                    input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(480)});
+                    new AlertDialog.Builder(this).setTitle("Message for reviewers and controllers")
+                        .setView(input).setNegativeButton("Cancel",null)
+                        .setPositiveButton("Send",(dialog,which)->{
+                            String message=input.getText().toString().trim();
+                            if(!message.isEmpty())request("note",secret,message);
+                        }).setOnDismissListener(d->asking=false).show();
+                });
+            }
             JSONArray actions=snapshot.optJSONArray("actions");
             for(int i=0;actions!=null&&i<actions.length();i++){
                 String action=actions.optString(i);
@@ -131,7 +155,8 @@ public final class Main extends Activity {
         button("Refresh",()->request("status",secret));
         button("Disconnect",()->{forget();render();});
     }
-    private void request(String action,String key){
+    private void request(String action,String key){request(action,key,"");}
+    private void request(String action,String key,String message){
         if(busy||!visible)return;
         if(!key.matches("[a-zA-Z0-9_-]{43}")){status="Enter the invitation from the host.";render();return;}
         busy=true;
@@ -139,6 +164,7 @@ public final class Main extends Activity {
         String ticket=snapshot==null?"":snapshot.optString("ticket");
         String id=device;
         queue.submit(()->{
+            String fresh=ticket;
             HttpURLConnection conn=null;
             try {
                 conn=(HttpURLConnection)new URL("http://127.0.0.1:48731/v1/build").openConnection(Proxy.NO_PROXY);
@@ -150,7 +176,24 @@ public final class Main extends Activity {
                 conn.setRequestMethod("POST");
                 conn.setRequestProperty("Content-Type","application/json");
                 conn.setRequestProperty("Authorization","Bearer "+key);
-                byte[] bytes=new JSONObject().put("action",action).put("name","Android").put("ticket",ticket)
+                if(action.equals("note")){
+                    HttpURLConnection renew=(HttpURLConnection)new URL("http://127.0.0.1:48731/v1/build").openConnection(Proxy.NO_PROXY);
+                    try{
+                        renew.setConnectTimeout(4000);
+                        renew.setReadTimeout(5000);
+                        renew.setInstanceFollowRedirects(false);
+                        renew.setDoOutput(true);
+                        renew.setRequestProperty("Content-Type","application/json");
+                        renew.setRequestProperty("Authorization","Bearer "+key);
+                        byte[] body=new JSONObject().put("device",id).toString().getBytes(StandardCharsets.UTF_8);
+                        renew.setFixedLengthStreamingMode(body.length);
+                        try(OutputStream out=renew.getOutputStream()){out.write(body);}
+                        try(BufferedReader r=new BufferedReader(new InputStreamReader(renew.getInputStream(), StandardCharsets.UTF_8))){
+                            fresh=new JSONObject(r.readLine()).getString("ticket");
+                        }
+                    }finally{renew.disconnect();}
+                }
+                byte[] bytes=new JSONObject().put("text",message).put("action",action).put("name","Android").put("ticket",fresh)
                     .put("device",id).toString().getBytes(StandardCharsets.UTF_8);
                 conn.setFixedLengthStreamingMode(bytes.length);
                 try(OutputStream out=conn.getOutputStream()){out.write(bytes);}

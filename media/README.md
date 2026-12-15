@@ -19,3 +19,9 @@ This folder is outside the Vercel project. The source cuts and alternate sizes s
 Suggested YouTube title: Schedule a bug fix in Kaos Software Factory and check the result
 
 A file transfer counts the same chunk twice. Follow a sample issue from the desktop queue to a verified patch. Learn when Kaos starts work and what to check before approving a change. This walkthrough uses a simulated GitHub issue and a scripted worker. The desktop queue, reproduction and test results are real. Recorded from a development build.
+
+[Turn two fixes into a reusable check](repeat.mp4) · [Captions](repeat.vtt) · [Thumbnail](covers/repeat-cover.jpg)
+
+Suggested YouTube title: How Kaos learns a check from two JavaScript fixes
+
+A camera importer and an album importer both save duplicates when a delivery repeats. Watch two scripted workers make the same fix, review the rule in Learning and see a third edit fail and recover. The app runs the project tests and the deterministic checks. [Try the photo library example](../examples/photo-library).

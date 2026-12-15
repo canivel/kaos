@@ -70,6 +70,14 @@ In a second terminal run `kaos factory work` with the same database and configur
 
 Kaos uses your plan for every match. It does not send a report, comment or linked file to a model. If the issue changes, closes or the repository moves, the approved revision cannot start. The final result stays local. Review the ticket and the test output before opening a draft PR.
 
+### See a third importer trigger the check
+
+[Run the JavaScript photo library](../examples/photo-library) · [Watch the narrated walkthrough](../media/repeat.mp4) · [Read the captions](../media/repeat.vtt)
+
+![An edit to drop.cjs fails the learned check and passes after repair](../website/assets/factory/recurrence.webp)
+
+The two source builds used scripted workers and real project tests. After review, a third worker received only a request for a drag-and-drop importer. Kaos detected the old API call, supplied the failing line and checked the next edit.
+
 ## Report an incorrect check
 
 A rule that worked in two files can still be wrong elsewhere. Open **Learning**, inspect the recurrence, then choose **Flag false alarm**. The check moves to pending review. A flag records your decision separately from the results of independent tests. The CLI shows the entry and event IDs in `kaos factory evidence`. Use `kaos factory false-alarm ENTRY_ID EVENT_ID --approve` to flag the latest occurrence. Enable the check again after review or reject it. The paired test log stays available when you start a fresh evaluation window.

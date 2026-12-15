@@ -154,6 +154,8 @@ class Literal:
     @property
     def title(self):
         if self.replacement:
+            if self.target.endswith("(") and self.replacement.endswith("("):
+                return f"Use {self.replacement}…) instead of {self.target}…)"
             return f"Use {self.replacement} instead of {self.target}"
         return f"Never include {self.target}"
 

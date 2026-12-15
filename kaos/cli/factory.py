@@ -408,10 +408,10 @@ def companion(obj, run_id, port):
                 await asyncio.sleep(0.1)
             click.echo(f"Kaos companion on 127.0.0.1:{port} for {run_id}.")
             click.echo(
-                "invite observe|review|control, list, confirm ID, handoff ID, revoke ID, quit"
+                "invite observe|review|control, list, confirm ID, handoff ID, revoke ID, say TEXT, notes, quit"
             )
             click.echo(
-                "Review grants patch access. Control needs a separate handoff. Verify the device ID first."
+                "Review grants patch access. Reviewers and controllers can read all notes. Control needs a separate handoff. Verify the device ID first."
             )
             while not task.done() and not server.should_exit:
                 try:
@@ -424,6 +424,10 @@ def companion(obj, run_id, port):
                         break
                     if cmd == "invite":
                         click.echo(host.invite(arg))
+                    elif cmd == "say":
+                        host.say("host", arg)
+                    elif cmd == "notes":
+                        emit(host.notes)
                     elif cmd == "list":
                         emit(
                             {
@@ -557,3 +561,13 @@ def false_alarm(obj, entry_id, event_id, cwd, approve):
     from kaos.harness.workspace import scope_key
 
     emit(execute(lambda: checks.false_alarm(obj[0].afs, scope_key(cwd), entry_id, event_id)))
+
+
+@factory.command()
+@click.argument("destination")
+@click.option("--port", type=click.IntRange(1024, 65535), default=48731, show_default=True)
+def connect(destination, port):
+    """Forward a trusted computer's Kaos companion over an existing SSH connection."""
+    from kaos.harness.companion_link import link
+
+    execute(lambda: link(destination, port))

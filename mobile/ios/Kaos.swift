@@ -7,11 +7,13 @@ struct Worker: Decodable, Identifiable {
     let dependencies: [Int]
     var id: Int { number }
 }
+struct Note: Decodable, Identifiable { let id: Int; let author, text: String }
 struct Verdict: Decodable { let passed: Bool }
 
 struct Response: Decodable {
     let device, role, secret, state, run, patch, ticket, accepted: String?
     let verified: Bool?
+    let notes: [Note]?
     let actions: [String]?
     let tests, browser: [Verdict]?
     let workers: [Worker]?
@@ -47,7 +49,7 @@ final class Companion: ObservableObject {
         status = "Not connected"
     }
 
-    func refresh(_ action: String = "status") async {
+    func refresh(_ action: String = "status", text: String = "") async {
         guard !busy, action == "pair" || !device.isEmpty else { return }
         let current = generation
         busy = true
@@ -63,7 +65,7 @@ final class Companion: ObservableObject {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.setValue("Bearer " + auth, forHTTPHeaderField: "Authorization")
             req.httpBody = try JSONEncoder().encode(["action": action, "device":device,
-                "name":"iPhone", "ticket":view?.ticket ?? ""])
+                "name":"iPhone", "ticket":view?.ticket ?? "", "text":text])
             let (data,response) = try await session.data(for:req)
             guard generation == current else { return }
             guard (response as? HTTPURLResponse)?.statusCode == 200 else {
@@ -96,6 +98,8 @@ final class Companion: ObservableObject {
 struct Home: View {
     @StateObject private var app = Companion()
     @Environment(\.scenePhase) private var phase
+    @State private var note = ""
+    @State private var writing = false
     @State private var pending = ""
     @State private var ticket = ""
     @State private var confirm = false
@@ -141,6 +145,14 @@ struct Home: View {
                                 Text("Review changes").font(.title3.bold())
                                 Text(patch).font(.caption.monospaced()).textSelection(.enabled)
                             }
+                            if let notes = d.notes {
+                                Text("Build discussion").font(.title3.bold())
+                                ForEach(notes) { item in
+                                    Text(item.author == app.device ? "You" : item.author).font(.caption.monospaced()).foregroundStyle(accent)
+                                    Text(item.text).textSelection(.enabled)
+                                }
+                                Button("Add a note") { writing = true }.disabled(app.busy)
+                            }
                             ForEach(d.actions ?? [],id:\.self) { action in
                                 Button(action == "endorse" ? "Record review" : action.capitalized+" build") {
                                     pending = action
@@ -153,12 +165,25 @@ struct Home: View {
                         HStack {
                             Button("Refresh") { Task { await app.refresh() } }.disabled(app.busy)
                             Spacer()
-                            Button("Disconnect",role:.destructive) { app.forget() }
+                            Button("Disconnect",role:.destructive) { note = ""; app.forget() }
                         }
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(24)
             }
             .background(Color(red:0.05,green:0.044,blue:0.08))
+            .alert("Message for reviewers and controllers",isPresented:$writing) {
+                TextField("Type or dictate a note",text:$note)
+                Button("Cancel",role:.cancel) {}
+                Button("Send") {
+                    let draft = note
+                    Task {
+                        await app.refresh()
+                        guard app.view?.notes != nil else { return }
+                        await app.refresh("note",text:draft)
+                        if app.status == "Recorded · note" { note = "" }
+                    }
+                }.disabled(note.isEmpty || note.count > 480)
+            }
             .confirmationDialog(pending == "endorse" ? "Record this review without applying the patch?" : "\(pending.capitalized) this build?", isPresented:$confirm,titleVisibility:.visible) {
                 Button("Confirm") {
                     if app.view?.ticket == ticket { Task { await app.refresh(pending) } }
@@ -169,7 +194,7 @@ struct Home: View {
             guard phase == .active else {return}
             while !Task.isCancelled {
                 try? await Task.sleep(for:.seconds(5))
-                if !Task.isCancelled && !confirm && phase == .active { await app.refresh() }
+                if !Task.isCancelled && !confirm && !writing && phase == .active { await app.refresh() }
             }
         }
         .overlay { if phase != .active { Color.black.ignoresSafeArea() } }

@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:11.383
+A retry saved a photo twice. Here a scripted worker fixes the camera importer by calling save once. The independent test passes. We apply the patch.
+
+00:00:11.883 --> 00:00:21.592
+Now the album importer has the same bug. Another build makes the same change in a different file. We run a separate test and apply that fix.
+
+00:00:22.092 --> 00:00:31.175
+Kaos spots the repeated change. Open both builds and review the proposed check. It fits this folder, so choose Enable.
+
+00:00:31.675 --> 00:00:42.633
+Ask for a drag and drop importer. Notice we never mentioned retries. Kaos catches the old call, sends the failure to the worker, and checks the repaired file.

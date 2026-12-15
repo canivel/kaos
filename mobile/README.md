@@ -52,3 +52,13 @@ The Android preview blocks screenshots. At the end of the test remove the port m
 ## What to verify
 
 Try an observer first. The patch should be absent even when the build is ready for review. Revoke the device and check that the next refresh clears the build. Pair a reviewer and inspect the patch. Record a review and verify the checkout is unchanged. Use two controllers to test handoff on a disposable build. Run the repeatable host checks with `python -m pytest tests/test_companion.py -q`.
+
+## Discuss a build
+
+The controller and reviewers can type or use keyboard dictation to send a note. Use `say TEXT` and `notes` in the host terminal. The host retains up to 40 notes in memory for that run. Anyone confirmed as a reviewer or controller during that host session can see the discussion. Observers receive no notes. Workers never receive the discussion as instructions. Only the event type, time and device ID enter the audit log.
+
+## Use an existing private connection
+
+On another trusted computer with an established SSH account and an already verified host key, run `kaos factory connect dev@work.example`, substituting your SSH destination. The command uses [OpenSSH local forwarding](https://man.openbsd.org/ssh.1) for the companion port. It requires the standard SSH port and a working default identity or agent. It ignores local SSH configuration and refuses to accept an unfamiliar host key. Keep both terminals running and follow the same pairing steps on the client computer. Stop the forward with Ctrl+C. Reconnect to the same host if the connection drops.
+
+This is an optional transport for development. Both endpoint computers must be trusted. The host still listens only on its loopback interface. The automated checks cover argument validation, revocation and per-build access. Cross-network testing and a public relay remain open.

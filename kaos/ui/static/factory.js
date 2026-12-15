@@ -475,7 +475,9 @@
     steps(r);
     const w = r.workers, count = r.files.length;
     const verified = ['review','applied'].includes(r.state);
-    const learnedBy = one => r.candidates.filter(c => one.files.includes(c.proof.path));
+    const recurring = (r.learned || []).filter(rule=>!r.candidates.some(c=>c.title===rule.title&&c.proof.path===rule.file));
+    const learnedBy = one => [...r.candidates.filter(c => one.files.includes(c.proof.path)),
+      ...recurring.filter(rule=>one.files.includes(rule.file))];
     const unproven = w.filter(one => !learnedBy(one).length && !one.repaired);
     const warning = verified && r.mode !== 'off' && unproven.length ?
       node('warning', el('strong',{text:'Test coverage and learning'}),
@@ -569,7 +571,10 @@
             small('The previous check still catches its original bug. It passed twice before this fix. Both tests stay in the project.')), c.proof.before_failures ?
             line(node('red','2 failed before'),node('green','2 passed after')) :
             small('Violation found before the edit and absent afterward.'));
-      }), !r.candidates.length && !r.browser?.some(b=>b.qualified) && r.mode !== 'off' && small(live(r) ?
+      }), ...recurring.map(rule=>node('proof',node('cap','Repeated change · Pending approval'),
+          el('strong',{text:rule.title}),small(rule.scope),
+          small('Two applied builds changed this call in different files. Review both examples in Learning before enabling the check.'))),
+      !recurring.length && !r.candidates.length && !r.browser?.some(b=>b.qualified) && r.mode !== 'off' && small(live(r) ?
         'New checks require evidence from the combined changes.' : 'No new check qualified.'),
       r.candidates.length > 0 && reviewing && small(r.mode === 'review' ?
         'Applying sends these checks to Learning for approval.' : 'Applying saves these checks and the test command for future builds.'));

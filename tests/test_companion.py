@@ -17,8 +17,10 @@ def pair(host, role):
     with pytest.raises(ValueError):
         host.redeem(invitation, "Copy")
     device = client["device"]
+
     def call(**args):
         return host.handle(client["secret"], dict(device=device, **args))
+
     assert call()["state"] == "pending"
     host.manage("confirm", device)
     return device, call
@@ -101,3 +103,40 @@ async def test_handoff_and_cancel_active_worker(project):  # noqa: F811
     host.disconnect()
     with pytest.raises(ValueError):
         second()
+
+
+@sandbox
+async def test_discussion_visibility_and_audit(project):  # noqa: F811
+    root, db = project
+    f = Factory(db, lambda _: Editor(FIX))
+    run = f.start(**plan(root), mode="auto")
+    await f.wait(run["id"])
+    host = Host(f, run["id"])
+    _, observe = pair(host, "observe")
+    _, review = pair(host, "review")
+    device, control = pair(host, "control")
+    ticket = control()["ticket"]
+    control(action="note", ticket=ticket, text="Recheck duplicate acknowledgement")
+    assert review()["notes"][0]["author"] == device
+    assert "notes" not in observe()
+    with pytest.raises(ValueError):
+        control(action="note", ticket=ticket, text="Replay")
+    with pytest.raises(ValueError):
+        observe(action="note", ticket=observe()["ticket"], text="Unauthorized")
+    audit = str(
+        db.conn.execute("SELECT payload FROM events WHERE event_type=?", (AUDIT,)).fetchall()
+    )
+    assert "Recheck duplicate" not in audit
+    host.disconnect()
+    assert not host.notes
+
+
+def test_trusted_link_uses_only_companion_port():
+    from kaos.harness.companion_link import arguments
+
+    args = arguments("dev@work.example", 48739)
+    assert args[-3:] == ["-L", "127.0.0.1:48731:127.0.0.1:48739", "dev@work.example"]
+    assert "StrictHostKeyChecking=yes" in args and "BatchMode=yes" in args
+    for destination in ("-t", "a\ncommand", "user@-bad", "http://work", "user@host:45"):
+        with pytest.raises(ValueError):
+            arguments(destination, 48731)

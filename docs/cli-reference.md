@@ -1370,6 +1370,7 @@ kaos factory stage RUN_ID --approve
 kaos factory rollout status
 kaos factory rollout serve --approve
 kaos factory companion RUN_ID
+kaos factory connect dev@work.example
 kaos factory audit RUN_ID
 ```
 

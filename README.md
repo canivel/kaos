@@ -62,6 +62,10 @@ Move the upload key outside the retry loop. Now two requests create one photo. K
 
 **Working from GitHub?** Link an open issue, write a trusted acceptance test and review the failing and passing results. A separate approval publishes the reviewed files to a draft pull request. [Follow the issue workflow](docs/factory-38.md#from-github-issue-to-draft).
 
+[![Kaos catches a duplicate photo import and verifies the repair](media/covers/repeat-cover.jpg)](media/repeat.mp4)
+
+[Watch the development preview](media/repeat.mp4) · [Try it with Node.js](examples/photo-library) · [Review a build on a simulator](mobile/README.md)
+
 ### Run several workers
 
 Two festival gates sync three scans. A17, B42, A17. The first fix still counts three guests because it only filters consecutive duplicates. Your acceptance test expects two.

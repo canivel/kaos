@@ -58,6 +58,7 @@ class Host:
         self.rid = rid
         self.clock = clock
         self.scope = service.get(rid)["scope"]
+        self.notes = []
         self.devices = {}
         self.controller = None
         self.invites = {}
@@ -116,10 +117,33 @@ class Host:
 
     def disconnect(self):
         self.connected = False
+        self.notes.clear()
         self.devices.clear()
         self.invites.clear()
         self.controller = None
         self.audit("disconnect", "host")
+
+    def say(self, device, text):
+        if (
+            not self.connected
+            or not isinstance(text, str)
+            or not text.strip()
+            or len(text) > 480
+            or not text.isprintable()
+        ):
+            raise ValueError("Enter one line of up to 480 characters.")
+        if device != "host":
+            peer = self.devices.get(device)
+            if (
+                not peer
+                or not peer["confirmed"]
+                or peer["expires"] <= self.clock()
+                or peer["role"] not in ("review", "control")
+            ):
+                raise ValueError("This role cannot discuss the build.")
+        self.audit("note", device)
+        sequence = self.notes[-1]["id"] + 1 if self.notes else 1
+        self.notes = (self.notes + [dict(id=sequence, author=device, text=text.strip())])[-40:]
 
     def handle(self, token, data):
         device = data.get("device")
@@ -165,10 +189,18 @@ class Host:
             )
         )
         action = data.get("action", "status")
+        if peer["role"] in ("review", "control"):
+            view["notes"] = self.notes.copy()
         if action == "status":
             ticket = secrets.token_urlsafe(24)
             peer["receipt"] = (ticket, revision, self.clock() + 30)
             return dict(view, role=peer["role"], actions=actions, ticket=ticket)
+        if action == "note":
+            receipt = peer.pop("receipt", None)
+            if not receipt or receipt[0] != data.get("ticket") or receipt[2] <= self.clock():
+                raise ValueError("Refresh required")
+            self.say(device, data.get("text"))
+            return {"accepted": "note"}
         receipt = peer.pop("receipt", None)
         if (
             not receipt
