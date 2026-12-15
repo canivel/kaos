@@ -143,6 +143,8 @@ class Conversation:
 
     def on_event(self, ev: Event) -> None:
         data = dict(ev.data)
+        if ev.type == "turn_end":
+            data["file_count"] = len(data.get("changed_files", ()))
         if ev.type == "retry":
             from kaos.router.resilience import retry_note
             data["note"] = retry_note(data)
@@ -364,7 +366,7 @@ class Desk:
         session = Session(self.afs, ws, self._backend(agent, resume_token),
                           learning=prefs["learning"] != "off", session_id=resume,
                           connectors=connectors.active(ws.root),
-                          hooks=_hooks.load(self.config), remote=True, budget=ceilings,
+                          hooks=_hooks.load(self.config), remote=True, budget=ceilings, desktop_chat=True,
                           config=self.config)
         session.check_mode = prefs["learning"]
         conv = Conversation(self, session, agent, str(ws.root))
@@ -743,7 +745,7 @@ class Desk:
         return out
 
     def learning(self, cwd: str) -> dict:
-        from kaos.harness import checks
+        from kaos.harness import checks, patterns
         from kaos.harness.learning import improvement_curve
         scope = scope_key(cwd)
         bank = MemoryBank(self.afs._get_conn)
@@ -753,6 +755,7 @@ class Desk:
                 "lessons": bank.lessons(scope),
                 "facts": bank.entries(scope, layer="state", kind="fact"),
                 "procedures": _procedures(self.afs, scope),
+                "patterns": patterns.history(self.afs.conn, scope),
                 "checks": checks.timeline(self.afs, scope, cwd),
                 "pending": [e for e in bank.entries(scope, status="pending")
                             if e["kind"] != "check"],
@@ -1551,6 +1554,14 @@ async def api_factory(request: Request) -> JSONResponse:
                 return JSONResponse({"phase": "stopping"})
             return JSONResponse(f.plan_progress)
         from kaos.harness.factory_queue import Queue
+        if action == "preflight":
+            from kaos.harness.factory import preflight
+            return JSONResponse(await asyncio.to_thread(preflight, cwd, data.get("assignments")))
+        if action == "false_alarm":
+            from kaos.harness.checks import false_alarm
+            if data.get("approved") is not True:
+                raise ValueError("Confirm the false alarm first.")
+            return JSONResponse(false_alarm(d.afs,scope_key(cwd),data["entry"],data["event"]))
         if action == "queue":
             return JSONResponse({"jobs":Queue(f).list()})
         if action == "schedule_change":

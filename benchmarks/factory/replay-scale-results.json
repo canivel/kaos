@@ -1,0 +1,53 @@
+[
+  {
+    "rules": 32,
+    "files": 2,
+    "expected_hits": 16,
+    "first_ms": 29.845,
+    "warm_ms": [
+      2.334,
+      1.983,
+      1.893,
+      2.008,
+      2.482,
+      2.023,
+      1.912
+    ],
+    "median_warm_ms": 2.008,
+    "warm_peak_python_bytes": 68343
+  },
+  {
+    "rules": 128,
+    "files": 8,
+    "expected_hits": 64,
+    "first_ms": 39.191,
+    "warm_ms": [
+      12.753,
+      13.176,
+      12.704,
+      13.345,
+      13.6,
+      12.93,
+      13.438
+    ],
+    "median_warm_ms": 13.176,
+    "warm_peak_python_bytes": 237557
+  },
+  {
+    "rules": 256,
+    "files": 16,
+    "expected_hits": 128,
+    "first_ms": 69.873,
+    "warm_ms": [
+      40.161,
+      40.174,
+      40.867,
+      42.589,
+      39.989,
+      40.71,
+      40.6
+    ],
+    "median_warm_ms": 40.6,
+    "warm_peak_python_bytes": 468692
+  }
+]

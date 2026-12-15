@@ -331,7 +331,7 @@ print(result.summary())
 
 ### MCP Tool
 
-The `mh_resume` tool is available via the MCP server (71 tools total):
+The `mh_resume` tool is available via the MCP server (72 tools total):
 
 ```json
 {

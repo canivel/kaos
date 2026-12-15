@@ -12,6 +12,12 @@ This folder is outside the Vercel project. The source cuts and alternate sizes s
 | Integrations | [4 chapters](https://youtu.be/bRwTiRc-vfs) | [JPG](covers/integrations-cover.jpg) |
 | Festival demo | [5 chapters](https://youtu.be/0xy1PuGa4o8) | [JPG](covers/festival-cover.jpg) |
 
+## Kaos 3.10
+
+[Two verified fixes](https://youtu.be/mgcuNJKuRrk?t=0) · [Check an assignment](https://youtu.be/mgcuNJKuRrk?t=50) · [Captions](factory310.vtt) · [Thumbnail](covers/factory310-cover.jpg)
+
+The scripted agents make real changes in a temporary project. The first illustration uses the duplicate records from the unmodified example. The recording includes synthetic narration, zooms and shortened waits.
+
 ## Kaos 3.9
 
 [Schedule a fix and review the result](https://youtu.be/-1KsyJFTXXA) · [Captions](queue.vtt) · [Thumbnail](covers/queue-cover.jpg)

@@ -20,6 +20,12 @@ Paste, drop or choose up to six UTF-8 text files and PNG, JPEG or WebP images. U
 
 [Try the message actions](tutorials/chat-actions.md) · [Attach a log and screenshot](tutorials/paste.md)
 
+## Review a change in chat
+
+After a file edit, Kaos asks the agent to explain what changed, what it tested and how to try the result. If the agent stops after a tool call or says only “Done,” Kaos uses the files changed during that turn to write a short recap. It uses no extra model call. A passing Kaos check covers the matching rule. Run the full project suite separately when needed.
+
+In Simple or Advanced view, expand the file count under the reply to see the files for that turn. Choose **Review changes and tests** to open the current conversation diff. Review the command and choose **Run tests** to execute it. Opening the panel alone runs nothing.
+
 ## Verify a customer workflow
 
 In **Software factory**, choose **Browser checks** to replay a trusted local static page in Chrome. Open **GitHub issues** to link a report, reproduce it with your own command and review a draft before sending files. [Follow both workflows](factory-38.md).
@@ -134,11 +140,15 @@ Kaos 3.7 can run up to four assignments in separate copies of a trusted local pr
 [Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](../examples/festival/README.md) · [Use the CLI](cli-reference.md#kaos-factory)
 
 1. Open **Software factory** in the sidebar or on the Simple home screen. Choose a folder, describe the result and enter your project test command.
-2. Write the assignments or choose **Suggest plan**. The planner shows the model and elapsed time. Expand **Live activity** for read requests and token counts. You can close Factory and return while the planner works, or choose **Stop** to keep your draft. Review each assignment and select a model. Give each worker separate files. Select **After 1** and **After 2** on worker 3 if it needs both patches.
+2. Write the assignments or choose **Suggest plan**. The planner shows the model and elapsed time. Expand **Live activity** for read requests and token counts. You can close Factory and return while the planner works, or choose **Stop** to keep your draft. Review each assignment and select a model. Give each worker separate files. Choose **Check assignments** to find explicit requests to edit an existing test. Use **Revise assignment** to point the worker to a new file and include it in the test command. [Follow the example](tutorials/preflight.md). Select **After 1** and **After 2** on worker 3 if it needs both patches.
 3. Under **If this worker fails**, select a model to allow one automatic retry. Kaos uses a fresh copy with the same prerequisites. You can use the same model, a different model or leave **Stop on failure** selected.
 4. Add an optional **Acceptance test** for a worker. Kaos leaves the command out of the worker prompt. If it fails, the replacement can try again. A **Final acceptance test** can check a feature that requires all the changes. Kaos runs it and each worker test on the combined patch after the project suite passes. A failed combined test blocks Apply.
 5. Approve commands and choose **Start build**. Workers share the conversation budget. Each assignment has a 30-step limit across attempts. Planning has a separate conversation budget. The daily limit applies to both.
 6. Open an attempt for its test output. Review the combined patch and proposed checks. **Apply** writes the patch locally. You decide when to commit, open a pull request or deploy. If the project or active checks have changed, rerun the plan.
+
+After two applied builds change the same qualified call in different files, Kaos can propose a check for review. [Inspect the two builds and flag a false alarm](learning-310.md). A repeated correction alone cannot activate this rule.
+
+For work confined to one file, start the assignment with a separate sentence such as `Edit only src/checkout.py.` Kaos compares the actual worker patch with that path and rejects extra files. A list, an indirect instruction or a sentence that specifies additional edits does not establish this single-file restriction. Inspect the complete patch before applying.
 
 ![Festival build with a failed acceptance test, a successful replacement and two saved checks](images/festival-factory.png)
 
@@ -211,7 +221,7 @@ close the app.
 
 ## Software updates
 
-Install [Kaos Desktop 3.5.0 or later](https://github.com/canivel/kaos/releases/latest) once to get the updater. Earlier versions need the full installer.
+The bundled runtime changed in 3.10. If you have an earlier version, [install the full desktop app](https://github.com/canivel/kaos/releases/latest) once. Future compatible updates can use the smaller application package.
 
 Open **Settings → Software updates**. In Simple mode, select **Updates** on the home screen. The switch takes effect immediately. Close the panel when you’re done.
 

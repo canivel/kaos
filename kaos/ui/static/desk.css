@@ -272,3 +272,10 @@ select.pill { appearance: auto; min-width: 0; padding-inline: 5px; }
 .attachment-error { color:#ffada9 }
 .term .chat-draft:not(:empty) { padding:0 14px }
 .chat-draft { max-height:30vh; overflow:auto }
+
+.turn-review {display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 14px; margin-top:12px; font:13px/1.55 var(--sans); color:var(--dim)}
+.turn-review details {min-width:0; max-width:100%}
+.turn-review summary {cursor:pointer}
+.turn-review .turn-path {overflow-wrap:anywhere; font:12px/1.6 var(--mono); padding-left:13px}
+.turn-review .btn {color:var(--accent); font-size:12px}
+.simple .tabs button[data-tab=changes].on {display:block}

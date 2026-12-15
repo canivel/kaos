@@ -623,3 +623,45 @@ async def test_live_plan_status_and_cancel_are_scoped_to_request(setup, monkeypa
         assert not desk.factory.planning and not desk.factory.plan_progress
         assert (await action("plan_status"))["phase"] == "idle"
         assert not desk.factory.history()
+
+
+async def test_native_worker_focus_does_not_discard_the_failure(setup):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    root, factory, _ = setup
+
+    def command(text):
+        return reply(calls=[("bash", {"command": text})])
+
+    router = ScriptedRouter([
+        reply(calls=[("write_file", {"path": "view.py", "content": "import json\n"})]),
+        command("echo 'expected progress' && exit 1"),
+        command("echo " + "x" * 1000),
+        command("echo second"),
+        command("echo third"),
+        reply("done"),
+    ])
+    backend = NativeBackend(router, model="b")
+    factory.backend = lambda _: backend
+    run = await build(root, factory, "b")
+    assert run["state"] == "review", run
+    sent = [m["content"] for m in router.seen[-1] if m["role"] == "tool"]
+    assert "expected progress" in sent[-4] and "[exit code 1]" in sent[-4]
+    assert "earlier diagnostic shortened" in sent[-3]
+    assert "first failed assertion" in sent[-1]
+    assert any("x" * 1000 in m["content"] for m in backend.conversation if m["role"] == "tool")
+
+
+async def test_explicit_single_file_assignment_blocks_extra_tests(setup):
+    root, factory, agents = setup
+    task = "Edit only resume.py. Fix duplicate acknowledgements. Do not add files."
+    run = factory.start(str(root), "Improve uploads", [dict(model="a", task=task)], VERIFY, "auto")
+    await factory.wait(run["id"])
+    assert run["state"] == "failed" and "resume.py alone" in run["error"]
+    assert "new file" not in agents["a"].prompts[0].lower()
+    assert not (root / "test_resume.py").exists()
+    agents["a"] = Editor({"resume.py": FIX["resume.py"]})
+    run = factory.start(str(root), "Improve uploads", [dict(model="a", task=task)], VERIFY, "auto")
+    await factory.wait(run["id"])
+    assert run["state"] == "review" and run["files"] == ["resume.py"]

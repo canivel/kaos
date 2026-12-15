@@ -6,9 +6,15 @@
 
 [![Kaos planning a software factory build](../website/assets/tutorials/planning.webp)](https://www.kaosharness.com/learn/planning)
 
-**[Browse 52 illustrated tutorials](tutorials/README.md)** · [Read by topic](https://www.kaosharness.com/docs#articles) · [Search the video lessons](https://www.kaosharness.com/tutorials)
+**[Browse 54 illustrated tutorials](tutorials/README.md)** · [Read by topic](https://www.kaosharness.com/docs#articles) · [Search the video lessons](https://www.kaosharness.com/tutorials)
 
 Start with [your first project](tutorials/install.md), [a supervised edit](tutorials/edits.md) or [a check that follows you across models](tutorials/cross-model.md). Each guide includes a narrated video, English captions and a result you can verify.
+
+## New in 3.10
+
+[Review a rule learned from two builds](tutorials/photo-import.md) · [Check a plan before running it](tutorials/preflight.md) · [Inspect the benchmark](learning-310.md) · [Read the development log](kaos-builds-kaos.md)
+
+[Feature list](features.md) · [Planned project workflows and specialist agents](roadmap/factory-modules.md)
 
 ## Software Factory in 3.9
 
@@ -138,7 +144,7 @@ Time and estimated cost per fix include failed attempts. We divided each total b
 | Operations | [Dashboard](dashboard.md) · [Deployment](deployment.md) · [Meta-Harness](meta-harness.md) |
 | Tutorials | [Local models](tutorial-local-agents.md) · [Autoresearch](tutorial-autoresearch.md) · [Use cases](use-cases.md) · [Code examples](../examples/) |
 
-The base runtime runs on 4 dependencies. The router supports **7 providers**. The MCP server exposes 71 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
+The base runtime runs on 5 dependencies. The router supports **7 providers**. The MCP server exposes 72 tools. [All 30 SQLite tables](schema.md) are documented with their roles and indexes.
 
 ## Evidence and research
 

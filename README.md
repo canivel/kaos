@@ -10,12 +10,12 @@
   <a href="https://www.kaosharness.com/#factory">Watch Software factory</a> ·
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
-  <a href="docs/tutorials/README.md"><strong>52 written and video tutorials</strong></a> · <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
+  <a href="docs/tutorials/README.md"><strong>54 written and video tutorials</strong></a> · <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
   <a href="#bug-fixes-and-regression-tests">Benchmarks</a> · <a href="https://github.com/canivel/kaos/issues/new/choose">Report a bug or suggest a feature</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.9.0" src="https://img.shields.io/badge/version-3.9.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.10.0" src="https://img.shields.io/badge/version-3.10.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -41,6 +41,16 @@ We asked Kaos and OpenCode to fix 49 small Python and JavaScript bugs using the 
 A fix had to pass the project tests and unseen examples. The regression test also had to accept the correct implementation. Both percentages use all 49 tasks. Time and estimated token cost include failed attempts. We ran the model locally and applied the same token prices to both harnesses.
 
 [Compare each task and recompute the scores](benchmarks/matched/paired-results/README.md) · [How Kaos verifies small fixes](docs/project-checks.md#small-bug-fixes)
+
+## What Kaos 3.10 learns from two fixes
+
+A phone retries an upload. Two importers save duplicate photos. After you verify and apply the same API change in both files, Kaos suggests a check. Review both builds before enabling it. When another agent adds a third importer, Kaos checks the edit locally and reports a violation with the file and line.
+
+[![Kaos flags the old call in drop.cjs and checks the repair](website/assets/tutorials/photo-import.webp)](https://youtu.be/mgcuNJKuRrk)
+
+[Run the example](docs/tutorials/photo-import.md) · [Watch the walkthrough](https://youtu.be/mgcuNJKuRrk) · [Check assignments before a build](docs/tutorials/preflight.md) · [How Kaos helped build this release](docs/kaos-builds-kaos.md)
+
+[Feature list](docs/features.md) · [Planned specialist workflows and agent levels before 4.0](docs/roadmap/factory-modules.md)
 
 ## Conversations in Kaos 3.8
 
@@ -249,7 +259,7 @@ Automatic regression validation requires an offline test suite that runs in a cl
 | --- | --- | --- | --- |
 | Drag Kaos to Applications | Drag Kaos to Applications | Make the file executable and run it with `app` | Run the installer |
 
-Bring Git and a signed-in coding agent, API key or local model. Python is included. Both Mac installers are signed with Developer ID and notarized by Apple. The [download page](https://www.kaosharness.com/download) recommends a build when it can identify your Mac. On M-series Macs, choose Apple silicon. If macOS blocked an earlier 3.7.0 copy, [download the updated installer](https://www.kaosharness.com/download) and replace Kaos in Applications. The Windows installer is unsigned, and ordinary Windows shell commands run without a sandbox. [Installation and limitations](docs/app.md#install) · [Release checksums](https://github.com/canivel/kaos/releases/latest)
+Upgrading from 3.9 or earlier requires the full 3.10 installer once. Bring Git and a signed-in coding agent, API key or local model. Python is included. Both Mac installers are signed with Developer ID and notarized by Apple. The [download page](https://www.kaosharness.com/download) recommends a build when it can identify your Mac. On M-series Macs, choose Apple silicon. If macOS blocked an earlier 3.7.0 copy, [download the updated installer](https://www.kaosharness.com/download) and replace Kaos in Applications. The Windows installer is unsigned, and ordinary Windows shell commands run without a sandbox. [Installation and limitations](docs/app.md#install) · [Release checksums](https://github.com/canivel/kaos/releases/latest)
 
 [Connect a custom MCP server](docs/app.md#add-a-custom-mcp-server) from the top of the Connectors panel. Authorize in your browser, check the available tools and start a new chat.
 
@@ -303,6 +313,6 @@ The [three-task Sonnet study](benchmarks/terminal_bench/dev/speed-2026-12-12.md)
 
 ## Build with Kaos
 
-The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 71 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
+The [Python runtime](docs/runtime.md) provides isolated agent filesystems, checkpoints, a local SQLite journal and 72 MCP tools. Start with `kaos demo --print` to explore the runtime without a model.
 
 [Developer reference](docs/README.md#developer-reference) · [Architecture](docs/architecture.md) · [Examples](examples/) · [Credits and citations](docs/credits.md) · [MIT license](LICENSE)

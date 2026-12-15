@@ -12,6 +12,8 @@
 
 **Kaos 3.9.** [Scheduling and local delivery](../factory-39.md) adds approved queues, labeled GitHub issue intake, worker reassignment, combined verification, disposable browser services and local static trials. The automatic path stops before application or publication. Live Linear intake, remote team runners and managed deployments still need validation.
 
+**Planned before 4.0.** [Project modules and specialist agents](factory-modules.md) start with Data Science in 3.12. Version 3.13 brings SaaS, mobile, games and AI research. Version 3.14 adds optional evolution, controlled comparisons and reversible levels.
+
 A team should be able to give Kaos a product change, review the acceptance criteria once and return to a tested pull request. When a developer corrects a recurring mistake, the next run should catch it automatically, even if a different model writes the code. The developer should be able to see which check intervened, which revision it changed and whether the repair helped.
 
 Start with one repository, one local coordinator and one pull request per change. Require a human decision before publishing anything. Add unattended work only after restart, cancellation and spending limits are reliable.

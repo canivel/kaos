@@ -771,6 +771,21 @@ function handle(ev) {
       if (d.text) add(chat.message(d.text,d.role==='user',ev.seq,d.files).node);
       break;
     case 'turn_start': cur.text = null; if (!cur.busy) setBusy(true); break;
+    case 'turn_end': {
+      cur.text = null;
+      if (!d.file_count) break;
+      const files = d.changed_files || [];
+      const changes = el('details', {},
+        el('summary', {text: plural(d.file_count, 'file') + ' changed this turn'}),
+        files.map(path => el('div', {class:'turn-path', text:path})));
+      if (d.file_count > files.length) changes.append(el('div', {text:'Showing the first ' + files.length + ' files.'}));
+      const review = el('button', {type:'button', class:'btn', text:'Review changes and tests',
+        title:'Open the current project diff and test controls', onclick:() => {
+          $('app').classList.remove('nopanel');
+          document.querySelector('.tabs [data-tab=changes]').click();
+        }});
+      add(el('div', {class:'turn-review'}, changes, review));
+      break; }
     case 'text': {
       if (!cur.text) {
         cur.text = chat.message('',false,ev.seq,[],true);
@@ -1581,6 +1596,8 @@ async function drawPane() {
         el('div', { class: 'check-path', text: c.scope || '**/*.py' }),
         c.conflicts?.length ? el('div',{class:'note warn', text:'Conflicts with '+L.checks.filter(x=>c.conflicts.includes(x.entry_id)).map(x=>x.title).join(', ')+'. Disable that check before enabling this one.'}):null,
         c.team && el('div',{class:'check-path',text:'Team · '+c.team.members+' contributors · '+c.team.wins+' wins in '+c.team.uses+' uses'}),
+        c.observations?.length ? el('div', {class:'check-path'}, 'Same API change in two accepted builds. Check whether it belongs across this folder.',
+          ...c.observations.map((id,i)=>el('button',{class:'btn',text:'Open build '+(i+1),onclick:()=>window.dispatchEvent(new CustomEvent('kaos-open-build',{detail:id}))}))) :
         c.copied ? el('div',{class:'check-path',text:'Copied for review. Original evidence stays in the source project.'}) :
         c.author ? el('div', { class: 'check-path', text: 'Shared by ' + c.author + ' · Team' }) :
         el('div', {}, el('div', { class: 'check-path', text: 'Original validation' }),
@@ -1589,11 +1606,20 @@ async function drawPane() {
           el('div', { class: 'check-path', text: 'Independent tests after repair' }),
           ...[[c.improved, 'Improved'], [c.pairs - c.improved - c.worse, 'Unchanged'], [c.worse, 'Worse']].map(
             ([n, label]) => el('div', {}, el('b', { text: String(n) }), label))) : null,
+        c.false_alarms ? el('div',{class:'check-path',text:'False alarms reported · '+c.false_alarms}) : null,
+        c.timed_pairs ? el('div',{class:'check-path',text:'Independent evaluation · '+(c.evaluation_ms/1000).toFixed(2)+' s across '+c.timed_pairs+' timed comparisons'}) : null,
         c.reason ? el('div', { class: 'note warn', text: c.reason }) : null,
         c.recent?.length>0 && el('div',{class:'spark','aria-label':'Latest check outcomes, oldest first'},c.recent.slice().reverse().map(h=>el('i',{class:h.fixed && !(h.impact<0)?'pass':'fail',title:h.at+' · '+h.file}))),
         ...(c.recent || []).slice(0, c.reason ? 1 : 3).map(hit => el('div', { class: 'check-path' },
           el('span', { class: hit.fixed && !(hit.impact < 0) ? 'check-pass' : '', text: hit.impact < 0 ? 'Regression after repair' : hit.fixed ? 'Passed after repair' : 'Review failure' }), ' · ' + hit.file + ':' + hit.line)),
         el('div', { class: 'meta' },
+          active && c.recent?.length>0 && el('button',{class:'btn',text:'Flag false alarm',onclick:async()=>{
+            if(!confirm('Flag the most recent result for '+c.recent[0].file+' as incorrect? This suspends the check for review.'))return;
+            try{
+              await api('factory',{action:'false_alarm',entry:c.entry_id,cwd:cur.info.cwd,event:c.recent[0].event_id,approved:true});
+              if(cur?.id===id)renderPane();
+            }catch(e){add(el('div',{class:'note err',text:e.message}));}
+          }}),
           active && c.kind !== 'regression' && el('button',{class:'btn',text:'Copy to project',onclick:async()=>{
             try {const target=await api('pick-folder',{});
               if(!target.path || !confirm('Propose this check in '+target.path+' for review?')) return;
@@ -1619,6 +1645,22 @@ async function drawPane() {
       for (const e of L.pending) kids.push(el('div', { class: 'lesson' },
         el('div', { class: 'who', text: (e.kind || 'lesson') + (e.subject ? ' · ' + e.subject : '') }), md(e.text), el('div', { class: 'meta' },
         el('button', { class: 'btn primary', text: 'Accept', onclick: () => setStatus(e.entry_id, 'active') }), el('button', { class: 'btn', text: 'Reject', onclick: () => setStatus(e.entry_id, 'rejected') }))));
+    }
+    const patterns = L.patterns;
+    if (patterns && (patterns.sequences.length || patterns.skill_pairs.length)) {
+      kids.push(el('h3', { text: 'Repeated work' }),
+        el('div', { class: 'meta', text: 'Seen in at least three of the last ' + patterns.window +
+          ' scored sessions. These results describe the whole session. They cannot establish which step helped.' }));
+      for (const [group, isPair] of [[patterns.sequences, false], [patterns.skill_pairs, true]]) {
+        for (const row of group) {
+          const percent = Math.round(100 * row.passed / row.sessions);
+          const label = isPair ? row.items.map(n => 'Skill #' + n).join(' + ') : row.items.join(' → ');
+          kids.push(el('div', {class:'lesson'},
+            el('div', {text:label}),
+            el('div', {class:'meta'}, el('progress', {max:row.sessions, value:row.passed, 'aria-label':label}),
+              el('span', {text:percent + '% passed · ' + row.sessions + ' sessions'}))));
+        }
+      }
     }
     const procs = L.procedures || [];
     kids.push(el('h3', { text: 'In use · ' + (L.lessons.length + L.facts.length + procs.length) }));

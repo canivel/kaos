@@ -429,10 +429,11 @@ wheels = [
 
 [[package]]
 name = "kaos-harness"
-version = "3.9.0"
+version = "3.10.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
+    { name = "pygments" },
     { name = "pyyaml" },
     { name = "rich" },
     { name = "zstandard" },
@@ -501,6 +502,7 @@ requires-dist = [
     { name = "kaos-harness", extras = ["ui"], marker = "extra == 'desktop'" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.0,<2" },
     { name = "numpy", marker = "extra == 'benchmarks'", specifier = ">=1.24" },
+    { name = "pygments", specifier = ">=2.18" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5.0" },

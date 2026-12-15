@@ -62,7 +62,7 @@ When hints are missing, JavaScript is off, or the visitor is using an iPad or an
 
 The written source and playback timestamps are in `docs/tutorials/library.json`. Each lesson has a source MP4 in `media/tutorials/` and a WebP screenshot and WebVTT captions in `website/assets/tutorials/`. Use the same narration text in the steps and caption track. Update all three assets when the recording changes. The gallery loads only images, and lesson videos wait for playback.
 
-Articles on /docs use the introductions and practical advice in docs/tutorials/articles.json. The six YouTube uploads map to lessons through docs/tutorials/videos.json. Times are absolute seconds from the start of the upload. The start field includes the chapter card, video marks the start of narration and end is the next chapter boundary. Change the map if a cut or upload changes. Keep every video file outside website/. The Vercel project should only serve posters, text and code.
+Articles on /docs use the introductions and practical advice in docs/tutorials/articles.json. The YouTube uploads map to lessons through docs/tutorials/videos.json. Times are absolute seconds from the start of the upload. The start field includes the chapter card, video marks the start of narration and end is the next chapter boundary. Change the map if a cut or upload changes. Keep every video file outside website/. The Vercel project should only serve posters, text and code.
 
 From the repository root, regenerate the static pages and check the guide links.
 

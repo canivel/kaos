@@ -1,0 +1,18 @@
+# Kaos features
+
+[Download](https://www.kaosharness.com/download) · [All tutorials](tutorials/README.md) · [CLI](cli-reference.md) · [MCP](mcp-integration.md)
+
+| Goal | Desktop and automation | Try it |
+| --- | --- | --- |
+| Work with a coding agent | Use local or hosted models, parallel assignments, Simple or Advanced views, voice, file attachments and editable or forked messages. After an edit, a missing final summary gets a local recap. | [Desktop](app.md) |
+| Plan and verify a change | Assign up to four workers, set dependencies, use a fallback, run separate acceptance commands and inspect the combined patch. Check explicit requests to edit existing tests locally before running. | [Check assignments](tutorials/preflight.md) |
+| Schedule a reviewed plan | Queue work, track a GitHub label, link a Linear issue, cancel or reassign a worker and recheck a patch. | [Scheduling](factory-39.md) |
+| Learn a deterministic check | Review repeated API changes, inspect both builds and see the next matching failure. Accepted checks run locally across model changes in the same scope. | [Photo imports](tutorials/photo-import.md) |
+| Evaluate what Kaos learned | See the event, comparison outcome, false alarms, runtime and recurring activity. Suspend, retire or restore a rule. | [Evidence](learning-310.md) |
+| Verify UI behavior | Compare a real browser run with the original, save an approved scenario and stage a static site locally. | [Browser workflow](factory-38.md) |
+| Share a rule | Review the rule and sync it through a private team. | [Project checks](project-checks.md) |
+| Extend the harness | Use the CLI, connect an MCP server or inspect Factory runs and evidence from an editor. | [MCP integration](mcp-integration.md) |
+
+## Planned before 4.0
+
+[Project modules and specialist agents](roadmap/factory-modules.md) start with Data Science in 3.12. SaaS, mobile development, Three.js games and AI research follow in 3.13. Opt-in evolution, automated comparisons and levels follow in 3.14. These capabilities are on the [roadmap](roadmap/releases-39-41.md).

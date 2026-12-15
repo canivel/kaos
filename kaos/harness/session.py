@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from kaos.harness import budget as _budget
+from kaos.harness import recap
 from kaos.harness.acp import ACPClient, ACPError, AgentSpec, content_text
 from kaos.harness.bank import MemoryBank
 from kaos.harness.loop_guard import LoopGuard
@@ -193,6 +194,8 @@ class ACPBackend(Backend):
     async def prompt(self, text: str, *, context=None) -> str:
         if self._session._budget_gate():      # a vendor agent is checked between turns
             return "budget"
+        if self._session.desktop_chat and not self._session._muted and not text.lstrip().startswith("/"):
+            text = recap.GUIDANCE + "\n\n" + text
         if context:
             text = context.text(text)
             if context.images:
@@ -733,6 +736,7 @@ class NativeBackend(Backend):
         config = self._config()
         retried_context = False
         guard = LoopGuard()
+        focus = getattr(s, "repair_focus", None)
         retried_truncation = False
         if not await self._connectors_settled(self.CONNECT_WAIT_PROMPT) \
                 and not getattr(self, "_connect_noted", False):
@@ -757,8 +761,14 @@ class NativeBackend(Backend):
                 messages = self.conversation
                 if skip:
                     messages = messages[:skip[0]] + messages[skip[1]:]
+                if focus:
+                    messages = focus.messages(messages)
                 if context:
                     messages = context.messages(messages, self._task_message)
+                if s.desktop_chat and not s._muted and not self.plan and messages[0]["role"] == "system":
+                    # Apply to resumed chats too, without changing stored user or system messages.
+                    system = dict(messages[0], content=messages[0]["content"] + "\n" + recap.GUIDANCE)
+                    messages = [system, *messages[1:]]
                 response = await self._guard(self.router.route(
                     agent_id=s.agent_id, messages=messages,
                     tools=self.tools.list_tools(), config=config, **more))
@@ -836,8 +846,10 @@ class NativeBackend(Backend):
             if finish and await finish.ready(self, response.tool_calls, results):
                 return finish.complete(self)
             action = guard.observe(response.tool_calls, results, bench=s.metadata.get("bench", False))
-            if feedback and not action:
-                hint = feedback.observe(response.tool_calls, results)
+            reminder = focus.observe(response.tool_calls, results) if focus else None
+            if (feedback or reminder) and not action:
+                hint = feedback.observe(response.tool_calls, results) if feedback else None
+                hint = hint or reminder
                 if hint:
                     s._journal("test_feedback", {"hint": hint})
                     results[-1]["content"] += "\n[Kaos] " + hint
@@ -1003,12 +1015,14 @@ class Session:
         remote: bool = False,
         budget: dict | None = None,
         unattended: bool = False,
+        desktop_chat: bool = False,
         config: dict | None = None,
     ):
         # Nobody is watching this run (background credit, a team worker): the
         # agent gets ``report_problem`` to say what is wrong with its task or
         # surroundings (kaos.harness.reports). Never set for a benchmark arm.
         self.unattended = unattended
+        self.desktop_chat = desktop_chat
         # kaos.yaml as the caller loaded it; read for ``harness.verify`` when
         # the model is told how work is checked (``_project_facts``).
         self.config = config
@@ -1208,6 +1222,7 @@ class Session:
     def _tool_started(self, kind: str, title: str, raw_input: Any) -> str:
         self.tool_calls += 1
         self._turn_tools += 1
+        self._after_tool = len(self._turn_text)
         try:
             payload = raw_input if isinstance(raw_input, dict) else {"input": raw_input}
             call_id = self.afs.log_tool_call(
@@ -1288,6 +1303,8 @@ class Session:
         return self
 
     def _check_event(self, **data):
+        if "problems" in data:
+            self._checks_passed = bool(data.get("checked")) and not data["problems"]
         self._journal("project_check", data)
         self._emit(Event("project_check", data))
 
@@ -1372,6 +1389,8 @@ class Session:
             raise RuntimeError("session not started")
         t0 = time.time()
         self._turn_text, self._turn_tools, self._turn_errors = [], 0, 0
+        self._after_tool = 0
+        self._checks_passed = False
         snapshot = self.workspace.snapshot(f"turn {self.turns + 1}")
         sent = text
         if self._memory_pending and not internal:
@@ -1434,14 +1453,21 @@ class Session:
             self._emit(Event("error", {"message": f"{type(e).__name__}: {e}"}))
             raise
         self._muted = False
-        reply = "".join(self._turn_text).strip()
-        self._journal("assistant_message", {"text": reply[:8000], "stop_reason": stop,
-                                            "internal": internal})
         if changed is None:
             try:
                 changed = self.workspace.changed_files(snapshot)
             except Exception:  # noqa: BLE001
                 changed = []
+        if self.desktop_chat and not internal and changed:
+            final = "".join(self._turn_text[self._after_tool:]).strip()
+            note = recap.fallback(self.workspace, snapshot, changed, final, stop, self._checks_passed)
+            if note:
+                shown = ("\n\n" if self._turn_text else "") + note
+                self._turn_text.append(shown)
+                self._emit(Event("text", {"text": shown}))
+        reply = "".join(self._turn_text).strip()
+        self._journal("assistant_message", {"text": reply[:8000], "stop_reason": stop,
+                                            "internal": internal})
         result = TurnResult(reply, stop, snapshot, changed, self._turn_tools,
                             self._turn_errors, int((time.time() - t0) * 1000))
         if not internal:

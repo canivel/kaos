@@ -1035,3 +1035,77 @@ def test_fork_after_tool_preserves_reply_boundaries(client, desk, repo):
     conv.emit("text", {"text": " later"})
     fork = branch(desk, {"id": cid, "original": "All done", "seq": seq})[2]
     assert [m["text"] for m in fork["messages"]] == ["Explain the change", "Checking", "All done"]
+
+
+@pytest.mark.parametrize("ending", ["", "Done.", "I added the checkout page. Open it to try a coupon."])
+def test_desktop_edit_recap_survives_history_without_an_extra_call(client, desk, repo, ending):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    progress = "I will build the checkout page and take a look at the results."
+    router = ScriptedRouter([
+        reply(progress, calls=[("write_file", {"path": "checkout.html", "content": "<b>Pay</b>"})]),
+        reply(ending), reply("The button says Pay."),
+    ])
+    desk.backend_factory = lambda agent: NativeBackend(router)
+    desk.save_prefs({"learning": "off", "mode": "auto"})
+    base = "/api/desk/conversations"
+    cid = client.post(base, json={"agent": "native", "cwd": str(repo),
+                                   "text": "Build the checkout page"}).json()["id"]
+    snap = wait(client, cid, idle)
+    assert len(router.seen) == 2
+    assert "one concrete next step" in router.seen[1][0]["content"]
+    events = snap["events"]
+    last = next(i for i, e in enumerate(events) if e["type"] == "tool_update")
+    closing = "".join(e["data"]["text"] for e in events[last:] if e["type"] == "text").strip()
+    if ending.startswith("I added"):
+        assert closing == ending
+    else:
+        assert "Added `checkout.html`." in closing and "Next step" in closing
+        assert "no confirmed test result" in closing and "browser" in closing
+    assert next(e["data"]["file_count"] for e in events if e["type"] == "turn_end") == 1
+    saved = desk.afs.get_state_or(cid, "transcript")
+    assert saved[-1]["text"].endswith(closing)
+    assert saved[0]["text"] == "Build the checkout page"
+    client.post(f"{base}/{cid}/prompt", json={"text": "What does the button say?"})
+    wait(client, cid, lambda s: idle(s) and s["info"]["turns"] == 2)
+    assert desk.afs.get_state_or(cid, "transcript")[-1]["text"] == "The button says Pay."
+    assert len(router.seen) == 3
+    client.post(f"{base}/{cid}/finish", json={})
+    desk.conversations.pop(cid)
+    history = client.get(f"{base}/{cid}").json()["events"]
+    assert history[1]["data"]["text"].endswith(closing)
+
+
+def test_desktop_vendor_agent_gets_recap_when_learning_is_off(client, desk, repo):
+    desk.save_prefs({"learning": "off", "mode": "auto"})
+    cid = client.post("/api/desk/conversations", json={
+        "cwd": str(repo), "agent": "fake", "text": "Change the greeting"}).json()["id"]
+    snap = wait(client, cid, idle)
+    message = "".join(e["data"]["text"] for e in snap["events"] if e["type"] == "text")
+    assert "Updated `a.txt`." in message and "Next step" in message
+    assert "passed" not in message
+
+
+@pytest.mark.parametrize("stop", ["budget", "cancelled", "max_turn_requests", "tool_loop",
+                                  "max_tokens", "check_failed"])
+def test_unfinished_desktop_turn_reports_partial_edits(desk, client, repo, stop):
+    from kaos.harness.session import Backend
+
+    class Partial(Backend):
+        async def start(self, session):
+            self.session = session
+
+        async def prompt(self, text):
+            (repo / "a.txt").unlink()
+            return stop
+
+    desk.backend_factory = lambda agent: Partial()
+    desk.save_prefs({"learning": "off"})
+    cid = client.post("/api/desk/conversations", json={
+        "cwd": str(repo), "agent": "fake", "text": "Replace a.txt"}).json()["id"]
+    snap = wait(client, cid, idle)
+    text = "".join(e["data"]["text"] for e in snap["events"] if e["type"] == "text")
+    assert "Removed `a.txt`." in text and "Next step" in text
+    assert ("Verification failed" if stop == "check_failed" else "partial changes") in text
+    assert "passed" not in text

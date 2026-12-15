@@ -28,6 +28,8 @@ Always saves a project rule. Stop or press Escape if you need to interrupt the t
 
 Open Changes. Counting every scan would count a second visit twice. The new code counts distinct ticket IDs.
 
+Read the recap under your request. Expand the file count to confirm that only admissions.py changed in this turn. Choose Review changes and tests to inspect the current conversation diff in either Simple or Advanced view.
+
 ## 4. Run the acceptance test
 
 Enter the acceptance command and choose Run tests. Check that a second scan at another gate leaves the guest count unchanged.

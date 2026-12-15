@@ -96,6 +96,67 @@ def _valid_text(value, label, limit):
     return value.strip()
 
 
+def _existing_file(root, target):
+    """Walk top down, rejecting link-like paths before examining their children."""
+    import stat
+
+    path = root
+    try:
+        for part in Path(target).parts:
+            path /= part
+            item = path.lstat()
+            if stat.S_ISLNK(item.st_mode) or (
+                getattr(item, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            ):
+                return False
+        return stat.S_ISREG(item.st_mode)
+    except OSError:
+        # A missing, overlong or unreadable path cannot be identified as an
+        # existing test. The real patch still goes through _check_paths.
+        return False
+
+
+def preflight(cwd, assignments):
+    """Check explicit protected test edits without executing any project or model code."""
+    from kaos.harness.plan_checks import edit_targets
+
+    if not isinstance(assignments, list) or not 1 <= len(assignments) <= 4:
+        raise ValueError("Choose one to four assignments.")
+    root = Path(
+        _valid_text(str(cwd) if isinstance(cwd, Path) else cwd, "a project folder", 4096)
+    ).expanduser()
+    if not root.is_dir():
+        raise ValueError("Choose an existing project folder.")
+    root = root.resolve()
+    issues = []
+    for number, worker in enumerate(assignments, 1):
+        if not isinstance(worker, dict):
+            raise ValueError("Invalid worker.")
+        task = _valid_text(worker.get("task"), "a task", 3000)
+        for target in edit_targets(task):
+            if not TEST.search(target) or ".." in Path(target).parts:
+                continue
+            # Only examine regular files in the project. Never follow a link
+            # into a different folder, read contents or return unrelated names.
+            if not _existing_file(root, target):
+                continue
+            issues.append(
+                dict(
+                    worker=number,
+                    path=target,
+                    message=f"Worker {number} would edit {target}. Existing tests are protected. "
+                    "Write the regression in a new test file and include it in the test command.",
+                )
+            )
+    return dict(clear=not issues, workers=len(assignments), issues=issues)
+
+
+def check_assignments(cwd, assignments):
+    result = preflight(cwd, assignments)
+    if result["issues"]:
+        raise ValueError(result["issues"][0]["message"])
+
+
 def _paths(ws, before, after):
     return ws._shadow("diff", "--no-renames", "--name-only", "-z", before, after).stdout.split(
         "\0"
@@ -167,6 +228,9 @@ class BuildSession(Session):
     """Use private check ids during edits, preserving original proof ownership."""
 
     def connect(self, factory, run, source):
+        from kaos.harness.repair_focus import RepairFocus
+
+        self.repair_focus = RepairFocus()
         self.factory, self.run = factory, run
         self.check_origin = SimpleNamespace(bank=factory.bank, workspace=source)
 
@@ -635,6 +699,7 @@ class Factory:
         ):
             raise ValueError("Plan one to four assignments.")
         inputs = _dependencies(assignments)
+        check_assignments(cwd, assignments)
         acceptance = _command(acceptance)
         workers = [
             dict(
@@ -1050,6 +1115,11 @@ class Factory:
                     await asyncio.to_thread(
                         _check_paths, ws, before, after, paths, _permissions(source)
                     )
+                    from kaos.harness.plan_checks import single_target
+
+                    target = single_target(worker["task"])
+                    if target and paths != [target]:
+                        raise RetryAssignment(f"This assignment allows changes to {target} alone.")
                     patch = ws.diff(before, after, binary=True)
                     if len(patch) > 250000 or "GIT binary patch" in patch:
                         raise ValueError("Review requires a text patch under 250 KB per worker.")
@@ -1453,6 +1523,10 @@ class Factory:
                         c["kind"] == "regression" for c in run["learned"]
                     ) and not autopilot.known_verify(self.afs, ws.scope, self.config):
                         autopilot.set_project_verify(ws.scope, run["verify"])
+                if mode != "off" and run.get("gates"):
+                    from kaos.harness import repeated
+
+                    run["learned"].extend(repeated.observe(self, run, ws, current, corrected))
                 if mode != "off" and any(e["qualified"] for e in run.get("browser", [])):
                     item = dict(
                         id=rid,
