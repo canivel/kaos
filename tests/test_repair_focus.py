@@ -51,3 +51,15 @@ def test_failed_edits_and_timeouts_do_not_clear_evidence():
     event(guard, "test", "Error: not allowed")
     event(guard, "edit", "Error: missing target", "edit_file")
     assert guard.failed == "test" and not guard.diagnostics
+
+
+def test_offline_socket_denial_is_not_a_verified_service():
+    guard = RepairFocus()
+    event(guard, "write", name="write_file")
+    hint, _ = event(guard, "read", "Permission denied\n[exit code 1]")
+    assert not hint
+    failure = "self.socket.bind(self.server_address)\nPermissionError: Operation not permitted\n[exit code 1]"
+    hint, _ = event(guard, "serve", failure)
+    assert "unverified" in hint and "offline" in hint
+    assert guard.failed == "read"
+    assert not event(guard, "serve", failure)[0]

@@ -19,6 +19,7 @@ class RepairFocus:
         self.changed = False
         self.failed = None
         self.diagnostics = []
+        self.offline_reported = False
 
     def observe(self, calls, results):
         hint = None
@@ -39,6 +40,23 @@ class RepairFocus:
             if not command:
                 continue
             if re.search(r"\[(?:exit code -?\d+|command timed out|interrupted)\]\s*$", text):
+                if (
+                    not self.offline_reported
+                    and re.search(
+                        r"(?i)socket\.bind|sock\.bind|bind\(|server_bind|listen E(?:PERM|ACCES)",
+                        text,
+                    )
+                    and re.search(
+                        r"(?i)operation not permitted|permission denied|E(?:PERM|ACCES)", text
+                    )
+                ):
+                    self.offline_reported = True
+                    hint = (
+                        "Factory runs this worker offline. A denied socket bind cannot verify the "
+                        "service. Test the handler in process and run the assigned verification. "
+                        "Report that live service behavior remains unverified."
+                    )
+                    continue
                 if not self.failed:
                     self.failed = command
                 continue
