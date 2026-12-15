@@ -151,7 +151,7 @@ kaos factory --help</code></pre></div><p><a href="https://github.com/canivel/kao
 <p>Kaos tests the combined patch. Inspect the diff, acceptance results and proposed checks before you apply. Applying edits your local project. You decide when to commit or publish.</p><p><a href="developers.html#plan">Configure a three-worker example →</a></p></section>
 <section id="verification">
 <p class="label">Kaos 3.12 · Software Factory</p>
-<h2>Change tests and timing in chat</h2>
+<h2>Change tests and timing in chat</h2><p><a href="https://youtu.be/gmjtbwrMkg4">Choose checks and timing on YouTube ↗</a></p>
 <p>A customer signs in and loses the items in their guest cart. The unit test still passes. It checks an empty guest cart. An integration test with both carts catches the missing items.</p>
 <p>In Kaos, choose a project and type <code>/factory checks</code> in the main chat. Kaos proposes the project test, a separate acceptance check when available and any active browser scenarios. Review the scripts before approving a trusted project.</p>
 <a href="assets/factory/suggested.webp"><img class="plan-shot" src="assets/factory/suggested.webp" alt="Cart project with npm test followed by the integration test" loading="lazy" width="1320" height="890"></a>
@@ -160,7 +160,7 @@ kaos factory --help</code></pre></div><p><a href="https://github.com/canivel/kao
 </section>
 <section id="forecast">
 <p class="label">Kaos 3.12 · Data Science</p>
-<h2>When should Kaos reject a forecast?</h2>
+<h2>When should Kaos reject a forecast?</h2><p><a href="https://youtu.be/Dhb1rsxO2ao">Compare hourly forecasts on YouTube ↗</a></p>
 <p>We want to predict each hour of tomorrow’s electricity use. Average error must fall, and evening error cannot rise. In <strong>Software Factory → Data Science</strong>, choose <strong>Step through</strong> to see the local calculation.</p>
 <p>Kaos reserves the test dates before exploring the training data. It compares three statistical models over twelve weeks of validation. The reference forecast copies the same hour from last week.</p>
 <a href="assets/factory/review.webp"><img class="plan-shot" src="assets/factory/review.webp" alt="Overall error fell from 0.628 to 0.440 kW across 1,884 paired hours" loading="lazy" width="1320" height="890"></a>
@@ -170,7 +170,7 @@ kaos factory --help</code></pre></div><p><a href="https://github.com/canivel/kao
 <p>Hourly means adapted from <a href="https://doi.org/10.24432/C58K54">Hebrail and Berard, UCI household electricity data</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. <a href="developers.html#forecast-cli">Inspect the CLI and MCP workflow</a>.</p>
 </section>
 <section id="specialists"><p class="label">Kaos 3.12 · Data Science team</p>
-<h2>Build the forecasting service with four agents</h2>
+<h2>Build the forecasting service with four agents</h2><p><a href="https://youtu.be/7aPtQOR03rQ">Reuse a team structure on YouTube ↗</a></p><p><a href="https://youtu.be/hEJc-gmUbQI">Build a forecast service on YouTube ↗</a></p>
 <p>Suppose your meter reports a reading of 400 kW an hour late. Yesterday’s estimate must stay unchanged. Open <strong>New build → Data Science team</strong> to see who implements and tests that rule.</p>
 <a href="assets/factory/team-plan.webp"><img class="plan-shot" src="assets/factory/team-plan.webp" width="1320" height="890" loading="lazy" alt="Data engineer first, model and evaluation in parallel, serving after both"></a>
 <p>The data engineer filters late readings. The model developer and evaluation engineer then work in parallel. The serving engineer combines their code. Select a role to edit the assignment, choose its model and review the required files.</p>
@@ -179,7 +179,7 @@ kaos factory --help</code></pre></div><p><a href="https://github.com/canivel/kao
 <p>In a local test on 12 new Python tasks, verified drafts passed all 12 using 31 model calls. General passed 11 using 85 calls. Both used Qwen3.8 27B. These results cover small components on one model. Verified drafts are optional.</p>
 <p>Check the project folder, commands and shared budget before you approve. Open the final acceptance output and inspect the diff. Kaos checks that each output still matches the worker’s version. Apply the changes only after review. <a href="developers.html#specialists-cli">Draft the same team with the CLI or MCP</a>.</p></section>
 <section id="evolution"><p class="label">Kaos 3.12 · Agent evolution</p>
-<h2>Which specialist helped the forecast?</h2>
+<h2>Which specialist helped the forecast?</h2><p><a href="https://youtu.be/Xa7I051KWPo">Evaluate each contribution on YouTube ↗</a></p>
 <p>A reading recorded at nine arrived at noon. The ten o’clock forecast must ignore it. Add that requirement to an acceptance test. Then open <strong>New build → Data Science team</strong> in a trusted copy of the <a href="https://github.com/canivel/kaos/tree/desktop-v3.12.0/examples/demand-team">forecast project</a>.</p>
 <h3>Choose what Kaos can learn</h3>
 <p>Select <strong>Agent evolution → Evaluate contributions</strong>. Kaos creates a specialist for each file or selects one from previous project results. Review the files, models, commands and budget. Use separate repeatable tests for verification and final acceptance. Approve the build when they look right.</p>

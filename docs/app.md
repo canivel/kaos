@@ -16,7 +16,7 @@ In Kaos 3.11, **Waiting for your permission** stays above the message box in Sim
 
 Multiple requests appear in order. Choose **Review this request** in the transcript to switch to another pending action. You can scroll through the conversation or keep typing while you decide. If sending a decision fails, the prompt stays available. Reopen the conversation from **Permission needed** in the Advanced sidebar to check whether the request is still pending.
 
-[Watch the 51-second permission tutorial](../media/permission.mp4) · [Captions](../media/permission.vtt)
+[Watch the 51-second permission tutorial](https://youtu.be/PGj0NBXbY2g) · [Captions](../media/permission.vtt)
 
 ![A pending file edit above an unsent message in Simple view](../website/assets/permission.webp)
 

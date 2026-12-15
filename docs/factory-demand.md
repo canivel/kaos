@@ -2,7 +2,7 @@
 
 **Kaos 3.12.** This checkout includes an eight-stage local workflow for day-ahead electricity demand. The stages are built-in statistical procedures. No language model, remote service, autonomous agent training or production deployment is involved.
 
-[Watch the narrated run](../media/forecast.mp4) · [Captions](../media/forecast.vtt) · [Try chat-based verification](factory-verification.md)
+[Watch the narrated run](https://youtu.be/Dhb1rsxO2ao) · [Captions](../media/forecast.vtt) · [Try chat-based verification](factory-verification.md)
 
 To have agents write the forecasting service, select **Build with specialists** and follow the [four-agent guide](factory-specialists.md).
 

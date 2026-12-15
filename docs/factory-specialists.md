@@ -2,7 +2,7 @@
 
 **Kaos 3.12.** Use this guide when you want Factory to write Python code. If you want to evaluate a model on real electricity readings without using a coding agent, [run the local forecast](factory-demand.md).
 
-[Watch the 68-second run](../media/specialists.mp4) · [Captions](../media/specialists.vtt)
+[Watch the 68-second run](https://youtu.be/hEJc-gmUbQI) · [Captions](../media/specialists.vtt)
 
 ## Define the delivery rule
 
@@ -39,7 +39,7 @@ Factory applies your existing learning policy. Agent evolution starts off. Turn 
 
 ## Let Kaos gather files and run the check
 
-[Watch the one-minute tutorial on verified drafts and the agent pool](../media/project-agents.mp4) · [Captions](../media/project-agents.vtt)
+[Watch the one-minute tutorial on verified drafts and the agent pool](https://youtu.be/7aPtQOR03rQ) · [Captions](../media/project-agents.vtt)
 
 Choose **Try verified drafts** before approving the team. This selects the experimental `science/2` procedure. General and earlier saved plans keep their current behavior.
 
@@ -59,7 +59,7 @@ This path supports Python, JavaScript, TypeScript, Rust, Go, Java, Kotlin, Swift
 
 ## Evaluate each change
 
-[Watch the narrated tutorial](../media/evolution.mp4) · [Captions](../media/evolution.vtt)
+[Watch the narrated tutorial](https://youtu.be/Xa7I051KWPo) · [Captions](../media/evolution.vtt)
 
 An electricity meter reports its 9 a.m. reading at noon. You want the forecast made at 10 a.m. to ignore it. Put that requirement in the owner acceptance test. A syntax check alone cannot detect the mistake.
 

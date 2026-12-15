@@ -44,7 +44,7 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 ## Review one Factory build in the 3.11 remote review preview
 
-[Watch how to handle pending chat permissions](https://youtu.be/PGj0NBXbY2g) · [Pair a reviewer](docs/factory-remote-review.md) to inspect a verified diff, discuss the change and revoke access. The [narrated walkthrough](media/remote-review.mp4) uses two windows on one computer. In [five local SSH trials](docs/factory-remote-review.md#ssh-trial-on-one-computer), the viewer recovered all three missed status changes after reconnection in every trial. Testing across physical devices is pending.
+[Watch how to handle pending chat permissions](https://youtu.be/PGj0NBXbY2g) · [Pair a reviewer](docs/factory-remote-review.md) to inspect a verified diff, discuss the change and revoke access. The [narrated walkthrough](https://youtu.be/JhCBqen_GG4) uses two windows on one computer. In [five local SSH trials](docs/factory-remote-review.md#ssh-trial-on-one-computer), the viewer recovered all three missed status changes after reconnection in every trial. Testing across physical devices is pending.
 
 ## What Kaos 3.10 learns from two fixes
 
@@ -66,19 +66,19 @@ An electricity forecast looks accurate because it includes readings that arrived
 
 [![Contribution tests for the four forecast specialists](website/assets/factory/evaluation.webp)](docs/factory-specialists.md#evaluate-each-change)
 
-[Watch the one-minute walkthrough](media/evolution.mp4) · [Set up automatic learning](docs/factory-specialists.md#evaluate-each-change) · [Recompute the benchmark](benchmarks/factory/science/pipelines.md)
+[Watch the one-minute walkthrough](https://youtu.be/Xa7I051KWPo) · [Set up automatic learning](docs/factory-specialists.md#evaluate-each-change) · [Recompute the benchmark](benchmarks/factory/science/pipelines.md)
 
 We tested six four-file Python projects on the same local Qwen3.8 27B model. Both specialist teams passed 100% and used 24 calls each. General passed 66.7% and used 101 calls. Automatic selection used 3.5% fewer tokens than fixed specialists and took 10.3% longer in total. This was a first run on each project.
 
 ## Build with specialists in Kaos 3.12
 
-[Change tests and timing in chat](docs/factory-verification.md) · [Run a local electricity forecast](docs/factory-demand.md) · [Watch the forecast](media/forecast.mp4)
+[Change tests and timing in chat](docs/factory-verification.md) · [Run a local electricity forecast](docs/factory-demand.md) · [Watch the forecast](https://youtu.be/Dhb1rsxO2ao)
 
-[Build a forecast service with four agents](docs/factory-specialists.md) · [Watch the agents run](media/specialists.mp4)
+[Build a forecast service with four agents](docs/factory-specialists.md) · [Watch the agents run](https://youtu.be/hEJc-gmUbQI)
 
 The data engineer filters late readings. The model and evaluation agents work in parallel. The serving agent combines their code. Kaos verifies the files and runs the final test before you apply the patch.
 
-Choose **Try verified drafts** to have Kaos supply each agent’s inputs and run your check. **Project agents and local pool** lets you reuse a verified team’s roles and dependencies with new files in another project. [How to use it](docs/factory-specialists.md#reuse-the-agents-on-another-project) · [Watch the one-minute tutorial](media/project-agents.mp4).
+Choose **Try verified drafts** to have Kaos supply each agent’s inputs and run your check. **Project agents and local pool** lets you reuse a verified team’s roles and dependencies with new files in another project. [How to use it](docs/factory-specialists.md#reuse-the-agents-on-another-project) · [Watch the one-minute tutorial](https://youtu.be/7aPtQOR03rQ).
 
 In a [local comparison on 12 new Python tasks](benchmarks/factory/science/README.md), verified drafts passed 100% with 31 model calls. General passed 91.7% with 85 calls. We used Qwen3.8 27B for both. Verified drafts remain opt-in.
 
