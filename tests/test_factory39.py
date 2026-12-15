@@ -352,3 +352,49 @@ def test_watch_paginates_without_rechecking_handled_revisions(project, monkeypat
     item["updated_at"] = "new"
     assert not watcher.poll()
     assert watcher.poll()["number"] == 251
+
+
+@sandbox
+async def test_cancel_scheduler_drains_active_worker_before_releasing_queue(project):
+    import asyncio
+
+    root, db = project
+    started, release = asyncio.Event(), asyncio.Event()
+    observed = []
+
+    class Waiting(Editor):
+        async def prompt(self, text):
+            started.set()
+            await release.wait()
+            return await super().prompt(text)
+
+        async def cancel(self):
+            observed.append(queue.list()[0]["state"])
+            release.set()
+
+    service = Factory(db, lambda _: Waiting(FIX))
+    queue = Queue(service)
+    queue.add(plan(root), "auto", "20 calls", count=2, interval=10)
+    original = (root / "resume.py").read_bytes()
+    runner = asyncio.create_task(queue.tick("auto"))
+    try:
+        await asyncio.wait_for(started.wait(), 15)
+        runner.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(runner, 15)
+        assert observed == ["running"]
+        assert service.task.done()
+        job = queue.list()[0]
+        assert job["state"] == "interrupted"
+        assert len(job["runs"]) == 1
+        run = service.get(job["runs"][0])
+        assert run["state"] == "stopped"
+        with pytest.raises(ValueError):
+            await service.apply(run["id"], "auto")
+        assert not queue.claim("cli")
+        assert (root / "resume.py").read_bytes() == original
+        assert not (root / "test_resume.py").exists()
+    finally:
+        release.set()
+        if service.task and not service.task.done():
+            await service.wait(service.current["id"])

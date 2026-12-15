@@ -12,7 +12,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from kaos.harness import browser, budget, checks, hostos, intake
-from kaos.harness.factory import Factory, _dependencies, _fingerprint, _policy, _valid_text
+from kaos.harness.factory import LIVE, Factory, _dependencies, _fingerprint, _policy, _valid_text
 from kaos.harness.workspace import Workspace, _kaos_home
 
 ACTIVE = ("waiting", "running", "paused")
@@ -241,9 +241,17 @@ class Queue:
             run = service.start(
                 **plan, mode=mode, ceiling=job["ceiling"], approved_tree=job["revision"]
             )
-            with self.transaction() as rows:
-                rows[job["id"]]["runs"].append(run["id"])
-            await service.wait(run["id"])
+            try:
+                with self.transaction() as rows:
+                    rows[job["id"]]["runs"].append(run["id"])
+                await service.wait(run["id"])
+            except (Exception, asyncio.CancelledError):
+                # Factory.wait shields the worker task. Keep the queue claimed until
+                # the worker exits, including when the runner itself is cancelled.
+                if run["state"] in LIVE - {"applying"} and not service.stopping:
+                    await service.stop(run["id"])
+                await service.wait(run["id"])
+                raise
             state, error = run["state"], run.get("error", "")
             if state == "paused":
                 state = "build-paused"
