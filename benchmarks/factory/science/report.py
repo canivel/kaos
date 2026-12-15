@@ -46,6 +46,7 @@ def reason(r):
     error = r["error"].lower()
     for term in (
         "tool_loop",
+        "modelcallerror",
         "budget",
         "acceptance",
         "no changes",

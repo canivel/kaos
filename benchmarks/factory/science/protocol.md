@@ -7,3 +7,20 @@ The primary outcome is the share of builds reaching review with all expected out
 The matrix contains 12 Python task families, three API and input variants per family, and all three configurations per variant. Four repairs use a single worker, four integrations and four small new components use two sequential workers with separate files. These are bounded coding assignments, not full product builds. General receives the same decomposition and dependencies to isolate the effect of the specialist contract. Seeds vary the API and acceptance inputs, not sampling temperature. The single model runs locally at temperature zero. Randomize arm order within each matched variant. Use a fresh root and database, no saved lessons, no retries or paid fallback. The shared per-build limits are 18 calls, 65,000 tokens and a 240-second timeout. Wall time includes contention between simultaneous trials. Before inference every control must reject the unfixed fixture and accept the reference. No acceptance commands in the worker prompt.
 
 Pilot on Qwen3.5 4B used a separate variant of the as-of repair. Main run uses Qwen3.8 27B with three fresh variants per family. Never tune on these results and then call this set fresh.
+
+## Reproduce
+
+Use a disposable checkout with the Kaos router and desktop development dependencies, a supported offline sandbox, Git and Python 3.11+. Start an OpenAI-compatible loopback model server on port 19975. The server must expose the chosen model as `default_model`. Record and check its actual revision before starting. The model argument labels the run and does not configure the server. For the original run we disabled thinking, set temperature to zero and capped a response at 900 tokens. Four concurrent builds shared one Apple silicon Mac.
+
+```sh
+export PYTHONPATH="$PWD"
+python benchmarks/factory/science/run.py /tmp/fresh-matrix --parallel 4 --port 19975 --model MODEL_AND_REVISION
+python benchmarks/factory/science/report.py /tmp/fresh-matrix/rows.jsonl
+python benchmarks/factory/science/replay.py /tmp/fresh-matrix
+```
+
+The runner requires a new directory. Keep its databases, patches and local paths private. Replaying a patch rechecks output ownership, digests and acceptance under the current code. It does not repeat inference. The summary rejects missing or duplicate trials, mixed models, unequal contract hashes and inconsistent success records. A model error is an unsuccessful attempt with incomplete usage. Retain the measured tokens and avoid claiming exact hardware cost. A confidence interval uses 20,000 paired resamples of the 12 families. The three variants within a family stay together.
+
+## Evaluate the forecast workflow separately
+
+Run `PYTHONPATH=. python benchmarks/factory/science/projects.py` for [30 synthetic project checks](projects.json). The random seeds select the year, scale and readings. Each test writes a new hourly project, checks automatic selection and a manual override, and changes all holdout readings to check that training and model selection stay unchanged. The 12 variable and missing-reading cases reached review. The 18 controls correctly blocked serving for equal error, inadequate coverage or higher evening error. These tests validate the workflow without measuring coding agents or real utility data.
