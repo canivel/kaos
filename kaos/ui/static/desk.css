@@ -302,3 +302,4 @@ select.pill { appearance: auto; min-width: 0; padding-inline: 5px; }
 .permission-error:not(:empty) { margin-top:7px }
 .permission-card[aria-busy] button { opacity:.6; cursor:wait }
 .permission-disclosure { margin-bottom:10px; color:var(--warn); white-space:pre-wrap; font-size:13px }
+.cardx.ask .row[hidden] { display:none }

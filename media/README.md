@@ -1,5 +1,7 @@
 # Kaos recordings
 
+- [Review a chat permission and retry a failed response](permission.mp4) · [Captions](permission.vtt) · [Cover](covers/permission-cover.jpg)
+
 This folder is outside the Vercel project. The source cuts and alternate sizes stay here for editing. All playback uses YouTube. See the [website guide](../website/README.md#tutorials) for updating timestamps, images and captions.
 
 Local previews pending release validation and YouTube upload

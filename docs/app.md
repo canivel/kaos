@@ -14,7 +14,9 @@ Open a project, choose an agent and describe the change you want. The Changes pa
 
 In the development preview, **Waiting for your permission** stays above the message box in Simple and Advanced. Review the command or file. Expand **Review details** to inspect the inputs and any proposed diff. **Allow once** approves the current request. **Deny** refuses it. For operations that offer **Always allow**, read the scope before you choose it. An automatic parallel run can cover multiple actions.
 
-Multiple requests appear in order. You can scroll through the conversation or keep typing while you decide. If sending a decision fails, the prompt stays available. Reopen the conversation from **Permission needed** in the Advanced sidebar to check whether the request is still pending.
+Multiple requests appear in order. Choose **Review this request** in the transcript to switch to another pending action. You can scroll through the conversation or keep typing while you decide. If sending a decision fails, the prompt stays available. Reopen the conversation from **Permission needed** in the Advanced sidebar to check whether the request is still pending.
+
+[Watch the 51-second permission tutorial](../media/permission.mp4) · [Captions](../media/permission.vtt)
 
 ![A pending file edit above an unsent message in Simple view](../website/assets/permission.webp)
 
