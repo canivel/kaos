@@ -607,3 +607,7 @@ All take `--cwd PATH` on the group (`kaos connectors --cwd PATH ls`) to name the
 | `kaos connectors remove NAME` | Remove one of yours, with its saved sign-in. A project connector is defined in `.mcp.json`; turn it off instead. |
 
 `add` tries the connector after adding it; `--no-test` skips that.
+
+### Recurring work in the development preview
+
+Call `harness_factory_evidence` with `{"cwd":"/path/to/project","patterns":true}` to read the number of scored sessions, recurring tool sequences and skill pairs. Each row contains `items`, `sessions` and `passed`. Failed sessions count toward the denominator. The endpoint returns category names and numeric skill IDs. It cannot execute a procedure or change any permission. See [Find repeated work](factory-39.md#find-repeated-work) for inclusion criteria.

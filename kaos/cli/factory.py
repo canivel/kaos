@@ -410,10 +410,10 @@ def companion(obj, run_id, port):
                 await asyncio.sleep(0.1)
             click.echo(f"Kaos companion on 127.0.0.1:{port} for {run_id}.")
             click.echo(
-                "invite observe|review|control, list, confirm ID, handoff ID, revoke ID, say TEXT, notes, quit"
+                "invite observe|review|evidence|control, list, confirm ID, handoff ID, revoke ID, say TEXT, notes, quit"
             )
             click.echo(
-                "Review grants patch access. Reviewers and controllers can read all notes. Control needs a separate handoff. Verify the device ID first."
+                "Review grants patch access. Evidence adds browser screenshots. Reviewers and controllers can read all notes. Control needs a separate handoff. Verify the device ID first."
             )
             while not task.done() and not server.should_exit:
                 try:
@@ -576,3 +576,14 @@ def connect(destination, port):
 
 
 factory.add_command(pool)
+
+
+@factory.command()
+@click.option("--cwd", type=click.Path(exists=True, file_okay=False), default=".")
+@click.pass_obj
+def patterns(obj, cwd):
+    """Inspect recurring tools and skill pairs in scored project sessions."""
+    from kaos.harness.patterns import history
+    from kaos.harness.workspace import scope_key
+
+    emit(execute(lambda: history(obj[0].afs.conn, scope_key(cwd))))

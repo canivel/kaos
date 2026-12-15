@@ -3,6 +3,8 @@ package com.kaosharness.companion.dev;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.Typeface;
+import android.graphics.BitmapFactory;
+import android.util.Base64;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
@@ -109,6 +111,27 @@ public final class Main extends Activity {
                     boolean ok=results.optJSONObject(i).optBoolean("passed");
                     text(key+" "+(i+1)+(ok?" passed":" failed"),15,ok?accent:0xffff9484);
                 }
+            }
+            JSONArray frames=snapshot.optJSONArray("frames");
+            for(int i=0;frames!=null&&i<frames.length()&&i<2;i++){
+                JSONObject frame=frames.optJSONObject(i);
+                String encoded=frame.optString("image");
+                if(encoded.length()>160000)continue;
+                try{
+                    byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);
+                    BitmapFactory.Options dimensions=new BitmapFactory.Options();
+                    dimensions.inJustDecodeBounds=true;
+                    BitmapFactory.decodeByteArray(bytes,0,bytes.length,dimensions);
+                    if(dimensions.outWidth<=0||dimensions.outHeight<=0||
+                        dimensions.outWidth>960||dimensions.outHeight>600)continue;
+                    String stage="before".equals(frame.optString("stage"))?"Before":"After";
+                    text(stage,17,accent);
+                    ImageView preview=new ImageView(this);
+                    preview.setContentDescription(stage+" the change, final browser step");
+                    preview.setAdjustViewBounds(true);
+                    preview.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));
+                    panel.addView(preview,new LinearLayout.LayoutParams(-1,-2));
+                }catch(IllegalArgumentException ignored){}
             }
             if(snapshot.has("patch")){
                 TextView diff=text(snapshot.optString("patch"),13,-1);

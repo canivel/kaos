@@ -12,9 +12,10 @@ Run one of these commands at the host prompt.
 | --- | --- |
 | `invite observe` | Worker states, attempt counts, test verdicts and usage totals |
 | `invite review` | Also includes the verified patch, filenames and the ability to record a review |
+| `invite evidence` | Review access plus the last before and after screenshots from the first browser scenario on a verified patch |
 | `invite control` | Status only until the host hands over control. One device at a time can request a pause or cancellation. |
 
-Before granting review access, check the patch for sensitive data. Paste the single-use invitation into the simulator app within two minutes. Choose **Request access**, type `list` on the host, compare the device ID and type `confirm DEVICE_ID`. For a controller, also type `handoff DEVICE_ID`. A handoff invalidates the previous controller's pending requests.
+Before granting review access, check the patch for sensitive data. Inspect both screenshots on the host before granting evidence access. The phone receives at most two JPEG frames. Frames larger than 120 KB are omitted. Use sample data. Paste the single-use invitation into the simulator app within two minutes. Choose **Request access**, type `list` on the host, compare the device ID and type `confirm DEVICE_ID`. For a controller, also type `handoff DEVICE_ID`. A handoff invalidates the previous controller's pending requests.
 
 A new status response replaces the previous action ticket. A ticket is valid for 30 seconds and for the displayed build revision. **Record review** saves an endorsement. Applying changes, opening a PR and merging remain separate actions on the computer. Control operations take effect at worker checkpoints.
 
@@ -62,3 +63,8 @@ The controller and reviewers can type or use keyboard dictation to send a note. 
 On another trusted computer with an established SSH account and an already verified host key, run `kaos factory connect dev@work.example`, substituting your SSH destination. The command uses [OpenSSH local forwarding](https://man.openbsd.org/ssh.1) for the companion port. It requires the standard SSH port and a working default identity or agent. It ignores local SSH configuration and refuses to accept an unfamiliar host key. Keep both terminals running and follow the same pairing steps on the client computer. Stop the forward with Ctrl+C. Reconnect to the same host if the connection drops.
 
 This is an optional transport for development. Both endpoint computers must be trusted. The host still listens only on its loopback interface. The automated checks cover argument validation, revocation and per-build access. Cross-network testing and a public relay remain open.
+
+
+## Test a reconnect
+
+[The OpenSSH exercise](../benchmarks/factory/companion_link.py) runs a temporary SSH server on loopback with disposable keys. From a development environment with OpenSSH, Kaos, HTTPX and AsyncSSH installed, run `PYTHONPATH=. python benchmarks/factory/companion_link.py`. The exercise pairs a reviewer, interrupts the forward, changes the build and reconnects. A stale review, a replayed ticket and a request after revocation must all fail. The test uses a single computer. It does not cover a real phone switching networks or a public relay.

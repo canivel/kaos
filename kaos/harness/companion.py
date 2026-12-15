@@ -20,7 +20,23 @@ def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def public(run, review=False):
+def _frames(run):
+    # Final frame on each side of the first replay only. Never forward raw
+    # page responses, service fixtures, assertions or arbitrary file names.
+    for scenario in run.get("browser", [])[:1]:
+        for side in ("before", "after"):
+            steps = scenario.get(side, {}).get("steps", [])
+            if steps:
+                image = steps[-1].get("image")
+                if (
+                    isinstance(image, str)
+                    and len(image) <= 160000
+                    and re.fullmatch(r"/9j/[A-Za-z0-9+/]+={0,2}", image)
+                ):
+                    yield dict(stage=side, image=image)
+
+
+def public(run, review=False, images=False):
     result = dict(
         version=1,
         run=run["id"],
@@ -47,6 +63,8 @@ def public(run, review=False):
     )
     if review and result["verified"]:
         result.update(patch=run["patch"], files=run["files"])
+        if images:
+            result["frames"] = list(_frames(run))
     return result
 
 
@@ -72,8 +90,8 @@ class Host:
         self.service.afs.conn.commit()
 
     def invite(self, role):
-        if role not in ("observe", "control", "review") or not self.connected:
-            raise ValueError("Choose observe, control or review on a running host.")
+        if role not in ("observe", "control", "review", "evidence") or not self.connected:
+            raise ValueError("Choose observe, control, review or evidence on a running host.")
         token = secrets.token_urlsafe(32)
         self.invites[digest(token)] = (self.clock() + 120, role)
         return token
@@ -138,7 +156,7 @@ class Host:
                 not peer
                 or not peer["confirmed"]
                 or peer["expires"] <= self.clock()
-                or peer["role"] not in ("review", "control")
+                or peer["role"] not in ("review", "evidence", "control")
             ):
                 raise ValueError("This role cannot discuss the build.")
         self.audit("note", device)
@@ -162,14 +180,15 @@ class Host:
         run = self.service.get(self.rid)
         if run["scope"] != self.scope:
             raise ValueError("Project changed")
-        view = public(run, peer["role"] == "review")
+        reviewer = peer["role"] in ("review", "evidence")
+        view = public(run, reviewer, peer["role"] == "evidence")
         if (
             peer["role"] == "control"
             and self.controller == device
             and run["state"] in ("preparing", "building")
         ):
             actions = ["pause", "cancel"]
-        elif peer["role"] == "review" and view["verified"] and run["state"] == "review":
+        elif reviewer and view["verified"] and run["state"] == "review":
             actions = ["endorse"]
         else:
             actions = []
@@ -183,13 +202,18 @@ class Host:
                     run["state"],
                     run["updated"],
                     digest(run.get("patch", "")),
+                    digest(
+                        json.dumps(
+                            [view.get(k) for k in ("tests", "browser", "frames")], sort_keys=True
+                        )
+                    ),
                     actions,
                 ],
                 sort_keys=True,
             )
         )
         action = data.get("action", "status")
-        if peer["role"] in ("review", "control"):
+        if peer["role"] in ("review", "evidence", "control"):
             view["notes"] = self.notes.copy()
         if action == "status":
             ticket = secrets.token_urlsafe(24)

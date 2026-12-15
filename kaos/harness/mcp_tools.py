@@ -25,8 +25,8 @@ _CWD = {"type": "string",
 
 TOOLS: list[dict[str, Any]] = [
     {"name": "harness_factory_evidence",
-     "description": "Project check outcomes, conflicts and browser coverage. Counts only, no code, prompts or screenshots.",
-     "input_schema": {"type":"object","properties":{"cwd":_CWD}}},
+     "description": "Project check outcomes, conflicts and browser coverage. Set patterns to true for recurring tool categories and skill IDs. No code, prompts or screenshots.",
+     "input_schema": {"type":"object","properties":{"cwd":_CWD,"patterns":{"type":"boolean"}}}},
     {"name": "harness_factory_runs",
      "description": "List recent builds. Set scheduled to true for the project queue without goals, prompts or commands.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD,"scheduled":{"type":"boolean"}}}},
@@ -117,6 +117,9 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
     if name == "harness_factory_evidence":
         from kaos.harness import browser, checks
         scope = _scope(args.get("cwd"))
+        if args.get("patterns") is True:
+            from kaos.harness.patterns import history
+            return json.dumps(history(afs.conn, scope))
         rows = checks.timeline(afs, scope, args.get("cwd") or ".")
         return json.dumps(dict(checks=[dict(observations=len(r.get("observations",[])),**{k:r[k] for k in ("entry_id","kind","status","pairs","improved",
             "worse","conflicts","team","retired","false_alarms","timed_pairs","evaluation_ms")}) for r in rows],scenarios=len(browser.library(afs,scope))))

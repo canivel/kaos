@@ -1377,3 +1377,5 @@ kaos factory audit RUN_ID
 ```
 
 See [local canary and rollback](factory-39.md#try-a-local-canary-and-rollback) for promotion commands and the [companion guide](../mobile/README.md) for simulator setup.
+
+Use `kaos factory patterns --cwd .` to [inspect repeated tool sequences and skill pairs](factory-39.md#find-repeated-work). For team runners, compare `kaos factory pool inspect /tmp/plan.json --calls 12` with `kaos factory pool client policies` before dispatching a build.

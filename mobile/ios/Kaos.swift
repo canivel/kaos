@@ -8,15 +8,38 @@ struct Worker: Decodable, Identifiable {
     var id: Int { number }
 }
 struct Note: Decodable, Identifiable { let id: Int; let author, text: String }
+struct Frame: Decodable { let stage, image: String }
 struct Verdict: Decodable { let passed: Bool }
 
 struct Response: Decodable {
     let device, role, secret, state, run, patch, ticket, accepted: String?
     let verified: Bool?
     let notes: [Note]?
+    let frames: [Frame]?
     let actions: [String]?
     let tests, browser: [Verdict]?
     let workers: [Worker]?
+}
+
+final class LocalOnly: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+struct EvidencePreview: View {
+    let frame: Frame
+    var body: some View {
+        if let bytes = Data(base64Encoded: frame.image), let image = UIImage(data: bytes),
+           image.size.width <= 960 && image.size.height <= 600 {
+            Text(frame.stage.capitalized).font(.headline)
+            Image(uiImage: image).resizable().scaledToFit()
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .accessibilityLabel(frame.stage.capitalized + " the change, final browser step")
+        }
+    }
 }
 
 @MainActor
@@ -35,7 +58,7 @@ final class Companion: ObservableObject {
         cfg.urlCache = nil
         cfg.timeoutIntervalForRequest = 5
         cfg.connectionProxyDictionary = [:]
-        return URLSession(configuration: cfg)
+        return URLSession(configuration: cfg, delegate: LocalOnly(), delegateQueue: nil)
     }()
 
     func forget() {
@@ -140,6 +163,9 @@ struct Home: View {
                             }
                             ForEach(Array(((d.tests ?? []) + (d.browser ?? [])).enumerated()),id:\.offset) { i, v in
                                 Text("Check \(i+1) · " + (v.passed ? "Passed" : "Failed"))
+                            }
+                            ForEach(d.frames ?? [], id: \.stage) { frame in
+                                EvidencePreview(frame: frame)
                             }
                             if let patch = d.patch {
                                 Text("Review changes").font(.title3.bold())

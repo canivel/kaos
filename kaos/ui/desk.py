@@ -743,7 +743,7 @@ class Desk:
         return out
 
     def learning(self, cwd: str) -> dict:
-        from kaos.harness import checks
+        from kaos.harness import checks, patterns
         from kaos.harness.learning import improvement_curve
         scope = scope_key(cwd)
         bank = MemoryBank(self.afs._get_conn)
@@ -753,6 +753,7 @@ class Desk:
                 "lessons": bank.lessons(scope),
                 "facts": bank.entries(scope, layer="state", kind="fact"),
                 "procedures": _procedures(self.afs, scope),
+                "patterns": patterns.history(self.afs.conn, scope),
                 "checks": checks.timeline(self.afs, scope, cwd),
                 "pending": [e for e in bank.entries(scope, status="pending")
                             if e["kind"] != "check"],

@@ -140,3 +140,39 @@ def test_trusted_link_uses_only_companion_port():
     for destination in ("-t", "a\ncommand", "user@-bad", "http://work", "user@host:45"):
         with pytest.raises(ValueError):
             arguments(destination, 48731)
+
+
+def test_frames_need_explicit_consent_and_match_reviewed_state(project):  # noqa: F811
+    from types import SimpleNamespace
+
+    _, db = project
+    rid = db.spawn("test")
+    step = dict(image="/9j/aaaa", target="private-selector")
+    case = dict(passed=True, steps=[step])
+    run = dict(
+        id=rid,
+        scope="sample",
+        state="review",
+        updated=1,
+        workers=[],
+        exit=0,
+        patch="diff",
+        files=["file"],
+        browser=[dict(before=case, after=case)],
+        tree="abc",
+    )
+    host = Host(SimpleNamespace(afs=db, get=lambda i: run), rid)
+    for role in ["observe", "review", "control"]:
+        _, call = pair(host, role)
+        assert "frames" not in call()
+    _, inspect = pair(host, "evidence")
+    response = inspect()
+    assert [f["stage"] for f in response["frames"]] == ["before", "after"]
+    assert "private-selector" not in json.dumps(response)
+    step["image"] = "/9j/bbbb"
+    with pytest.raises(ValueError):
+        inspect(ticket=response["ticket"], action="endorse")
+    step["image"] = "file:///tmp/anything"
+    assert inspect()["frames"] == []
+    run["state"] = "failed"
+    assert "frames" not in inspect()

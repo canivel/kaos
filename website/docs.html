@@ -179,6 +179,9 @@ kaos factory show RUN_ID</code></pre></div><p>Wait for <code>paused</code>. Afte
 <p>In this scripted example, the worker used the old call. Kaos sent the failing line back and checked the replacement. The green result confirms the rule passed on the next edit.</p>
 <h3>What happens if a teammate misses the new rule?</h3>
 <p>Share the check through Git. In the self-hosted team queue, the submitter, reviewer and runner each compare a fingerprint of their active checks and browser scenarios. A runner with an older set cannot claim that plan. A reviewer can also <a href="developers.html#pool">require one version across the project</a>.</p>
+<h3>Review a build on a phone simulator</h3>
+<p>On the host, run <code>kaos factory companion RUN_ID</code>. Enter <code>invite observe</code> for status only. Enter the invitation in the simulator, compare the device ID and confirm it on the host. For a verified patch with sample data, <code>invite evidence</code> also shares the diff and up to two browser screenshots. Recording a review leaves the checkout unchanged.</p>
+<p>This preview runs on a trusted development computer. It requires a simulator build and a local connection.</p>
 <p><a href="developers.html#schedule">Use the queue from the CLI or MCP →</a></p></section></div>
 </div>
 </main>

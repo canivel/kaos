@@ -94,3 +94,11 @@ Use an applied build that passed a browser scenario. The following steps serve H
 ## Review from a simulator
 
 [Build the iOS and Android clients](../mobile/README.md) to inspect a single run through the local companion host. Roles separate observers, controllers and reviewers. This development transport is for local testing only.
+
+## Find repeated work
+
+In **Learning**, look for **Repeated work**. A row such as `read → edit → execute` describes the tool order in a set of conversations. Consecutive reads count as one step. If three of five conversations passed their checks, the row shows 60%. A pair of skill IDs means both skills were shown in those conversations.
+
+Kaos looks at the latest 200 completed conversations with learning enabled and a project check or verifier result. It shows patterns seen in at least three conversations. It skips tool sequences with unfamiliar tools, more than 64 calls or more than eight distinct steps after adjacent repetitions are combined. Skill pairs are counted separately. A passing conversation does not prove a specific tool or skill caused the result. Kaos does not replay those commands or add this history to model prompts.
+
+Run `kaos factory patterns --cwd .` to inspect the counts. The report contains tool categories, skill IDs and totals. It excludes arguments, outputs and file contents.

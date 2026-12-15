@@ -1631,6 +1631,22 @@ async function drawPane() {
         el('div', { class: 'who', text: (e.kind || 'lesson') + (e.subject ? ' · ' + e.subject : '') }), md(e.text), el('div', { class: 'meta' },
         el('button', { class: 'btn primary', text: 'Accept', onclick: () => setStatus(e.entry_id, 'active') }), el('button', { class: 'btn', text: 'Reject', onclick: () => setStatus(e.entry_id, 'rejected') }))));
     }
+    const patterns = L.patterns;
+    if (patterns && (patterns.sequences.length || patterns.skill_pairs.length)) {
+      kids.push(el('h3', { text: 'Repeated work' }),
+        el('div', { class: 'meta', text: 'Seen in at least three of the last ' + patterns.window +
+          ' scored sessions. These results describe the whole session. They cannot establish which step helped.' }));
+      for (const [group, isPair] of [[patterns.sequences, false], [patterns.skill_pairs, true]]) {
+        for (const row of group) {
+          const percent = Math.round(100 * row.passed / row.sessions);
+          const label = isPair ? row.items.map(n => 'Skill #' + n).join(' + ') : row.items.join(' → ');
+          kids.push(el('div', {class:'lesson'},
+            el('div', {text:label}),
+            el('div', {class:'meta'}, el('progress', {max:row.sessions, value:row.passed, 'aria-label':label}),
+              el('span', {text:percent + '% passed · ' + row.sessions + ' sessions'}))));
+        }
+      }
+    }
     const procs = L.procedures || [];
     kids.push(el('h3', { text: 'In use · ' + (L.lessons.length + L.facts.length + procs.length) }));
     if (!L.lessons.length && !L.facts.length && !procs.length) kids.push(el('div', { class: 'empty', text: 'No written lessons, facts or procedures in use.' }));
