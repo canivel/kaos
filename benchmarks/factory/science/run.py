@@ -51,7 +51,7 @@ def fixture(folder, case):
 
 def controls(root, case):
     check = fixture(root, case)
-    assert len(check) < 300
+    assert len(check) < 300 and "\n" not in check
     with Workspace(root, strict=True, network=False) as ws:
         bad = ws.run(check)
         assert bad.returncode == 1 and any(
@@ -100,7 +100,37 @@ async def one(folder, case, seed, arm, opts):
     goal = "Implement this Python data science component. " + " ".join(
         p.path + ": " + p.spec for p in case.parts
     )
-    service = Factory(db, backend, cfg)
+    trace = []
+    pending = {}
+    seen = {}
+
+    class MeasuredFactory(Factory):
+        def _worker_event(self, run, worker, event):
+            data = event.data
+            if event.type == "tool_call":
+                key = (
+                    worker["number"],
+                    data.get("title", "").split(" ")[0],
+                    json.dumps(data.get("input"), sort_keys=True),
+                )
+                pending[data["id"]] = key
+            elif event.type == "tool_update" and data["id"] in pending:
+                key = pending.pop(data["id"])
+                number, tool, _ = key
+                out = data.get("output", "")
+                status = (
+                    "ok"
+                    if data["ok"]
+                    and not re.search(
+                        r"\[(?:exit code -?\d+|command timed out|interrupted)\]\s*$", out
+                    )
+                    else "error"
+                )
+                marker = seen.setdefault(key, len(seen) + 1)
+                trace.append([number, tool, marker, status])
+            super()._worker_event(run, worker, event)
+
+    service = MeasuredFactory(db, backend, cfg)
     start = time.monotonic()
     result = dict(
         family=case.name,
@@ -125,6 +155,15 @@ async def one(folder, case, seed, arm, opts):
             and bool(run["gates"])
             and all(g["passed"] for g in run["gates"])
             and set(run["files"]) == {p.path for p in case.parts},
+            trace=trace,
+            direct=sum(
+                any(
+                    n.startswith("Verified ") and n.endswith(" in an isolated copy.")
+                    for n in worker["notes"]
+                )
+                for worker in run["workers"]
+            ),
+            workers=len(run["workers"]),
             calls=run["usage"]["calls"],
             tokens=run["usage"]["tokens"],
             error=run["error"][:180].replace(str(folder), "<run>"),
@@ -140,6 +179,10 @@ async def main():
     parser.add_argument("folder", type=Path)
     parser.add_argument("--model", required=True)
     parser.add_argument("--port", type=int, default=19974)
+    parser.add_argument(
+        "--matrix", choices=("original", "regression", "fresh", "diagnosis"), default="original"
+    )
+    parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--limit", type=int, default=108)
     parser.add_argument("--parallel", type=int, default=1)
     opts = parser.parse_args()
@@ -147,13 +190,27 @@ async def main():
     folder.mkdir()
     os.environ.update(KAOS_HOME=str(folder / "home"), OPENAI_API_KEY="local-only")
     schedule = []
-    for seed in [43, 67, 97]:
-        for i, c in enumerate(cases(seed)):
-            case = variant(c, seed)
+    if opts.matrix == "fresh":
+        from fresh import fresh
+
+        for i, case in enumerate(fresh()):
+            arms = ["general", "science/2"]
+            random.Random(131 + i).shuffle(arms)
+            schedule.extend((case, 131, arm) for arm in arms)
+    elif opts.matrix == "diagnosis":
+        for family, seed in [("invalid", 67), ("asof", 97), ("invalid", 43), ("quality", 67)]:
+            case = variant(next(c for c in cases(seed) if c.name == family), seed)
             arms = ARMS.copy()
-            random.Random(seed + i).shuffle(arms)
+            random.Random(seed).shuffle(arms)
             schedule.extend((case, seed, arm) for arm in arms)
-    subset = schedule[: opts.limit]
+    else:
+        for seed in [43, 67, 97]:
+            for i, c in enumerate(cases(seed)):
+                case = variant(c, seed)
+                arms = ["science/2"] if opts.matrix == "regression" else ARMS.copy()
+                random.Random(seed + i).shuffle(arms)
+                schedule.extend((case, seed, arm) for arm in arms)
+    subset = schedule[opts.offset :][: opts.limit]
     checked = set()
     for c, seed, _ in subset:
         if (c.name, seed) not in checked:

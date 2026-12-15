@@ -35,8 +35,13 @@ class Replay(Backend):
 
 async def replay(folder, trial):
     name, seed, arm = trial["family"], trial["seed"], trial["arm"]
-    case = variant(next(c for c in cases(seed) if c.name == name), seed)
-    if arm not in ("general", "science/0", "science/1"):
+    if seed == 131:
+        from fresh import fresh
+
+        case = next(c for c in fresh() if c.name == name)
+    else:
+        case = variant(next(c for c in cases(seed) if c.name == name), seed)
+    if arm not in ("general", "science/0", "science/1", "science/2"):
         raise ValueError("Unknown benchmark arm")
     path = folder / f"{name}-{seed}-{arm.replace('/', '')}" / "result.json"
     original = json.loads(path.read_text())

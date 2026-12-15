@@ -24,3 +24,21 @@ The runner requires a new directory. Keep its databases, patches and local paths
 ## Evaluate the forecast workflow separately
 
 Run `PYTHONPATH=. python benchmarks/factory/science/projects.py` for [30 synthetic project checks](projects.json). The random seeds select the year, scale and readings. Each test writes a new hourly project, checks automatic selection and a manual override, and changes all holdout readings to check that training and model selection stay unchanged. The 12 variable and missing-reading cases reached review. The 18 controls correctly blocked serving for equal error, inadequate coverage or higher evening error. These tests validate the workflow without measuring coding agents or real utility data.
+
+## Verified file drafts
+
+The follow-up separates three questions. The diagnostic run repeats four troublesome variants under the original three configurations. The regression run tries `science/2` on the original 36 variants and compares it with the archived measurements. The new comparison pairs General with `science/2` on 12 different contracts. We count all model calls and reported tokens, including failed attempts, and require the original independent delivery checks. A new procedure needs evidence beyond a reduction in calls before becoming the default.
+
+Use the same server revision and settings as above. Each directory must be new.
+
+```sh
+python benchmarks/factory/science/run.py /tmp/diagnosis --matrix diagnosis --port 19975 --model MODEL_AND_REVISION
+python benchmarks/factory/science/run.py /tmp/regression --matrix regression --port 19975 --model MODEL_AND_REVISION
+python benchmarks/factory/science/run.py /tmp/fresh --matrix fresh --parallel 2 --port 19975 --model MODEL_AND_REVISION
+python benchmarks/factory/science/replay.py /tmp/fresh
+python benchmarks/factory/science/turns.py
+```
+
+The last command recounts the committed rows. Each trace contains the worker number, tool name, a per-build identifier for identical inputs and the observed status. The identifier has no meaning across builds. The status uses tool errors and visible shell exit markers. A zero exit code for a diagnostic says nothing about final acceptance. Direct proposals have no model tool calls. Their isolated test and the combined tests still run. The runner keeps the tests independent by placing the acceptance command outside the worker prompt. The main verification in this matrix checks Python syntax. The separate forecast service uses behavioral tests for each available component.
+
+We ran the three queues on the same Mac, sometimes alongside other validation. Do not compare wall times. The fresh run used two slots. One fixture initially encoded its exception test as a multiline command. Factory stopped the runner before that fixture started. We kept the four completed pairs, encoded the same assertion on one line, and restarted at offset 8 including both sides of the interrupted pair. The first specialist attempt on that pair passed. The General side did not yield a verdict before cancellation. The interrupted pair is excluded from the comparison. No model changes were made between those attempts. New tasks become regression fixtures after this run.

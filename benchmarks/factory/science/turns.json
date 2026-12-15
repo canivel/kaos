@@ -1,0 +1,120 @@
+{
+  "regression": {
+    "general": {
+      "verified": 32,
+      "attempts": 36,
+      "percent": 88.9,
+      "calls": 294,
+      "calls_per_verified": 9.19,
+      "median_calls": 9.0,
+      "tokens": 495051,
+      "tokens_per_verified": 15470,
+      "outcomes": {
+        "verified": 32,
+        "tool_loop": 1,
+        "acceptance": 3
+      }
+    },
+    "science/0": {
+      "verified": 32,
+      "attempts": 36,
+      "percent": 88.9,
+      "calls": 301,
+      "calls_per_verified": 9.41,
+      "median_calls": 8.0,
+      "tokens": 527256,
+      "tokens_per_verified": 16477,
+      "outcomes": {
+        "verified": 32,
+        "acceptance": 3,
+        "tool_loop": 1
+      }
+    },
+    "science/1": {
+      "verified": 27,
+      "attempts": 36,
+      "percent": 75.0,
+      "calls": 327,
+      "calls_per_verified": 12.11,
+      "median_calls": 9.0,
+      "tokens": 623232,
+      "tokens_per_verified": 23083,
+      "outcomes": {
+        "verified": 27,
+        "timeout": 3,
+        "acceptance": 3,
+        "tool_loop": 2,
+        "modelcallerror": 1
+      }
+    },
+    "science/2": {
+      "verified": 33,
+      "attempts": 36,
+      "percent": 91.7,
+      "calls": 118,
+      "calls_per_verified": 3.58,
+      "median_calls": 2.0,
+      "tokens": 113443,
+      "tokens_per_verified": 3438,
+      "outcomes": {
+        "verified": 33,
+        "acceptance": 3
+      }
+    },
+    "paired_vs_general": {
+      "specialist_only": [
+        "asof"
+      ],
+      "general_only": [],
+      "fewer_calls": 34,
+      "same_calls": 1,
+      "more_calls": 1,
+      "direct_files": 47,
+      "assigned_files": 60,
+      "call_reduction_pct": 59.9,
+      "token_reduction_pct": 77.1
+    }
+  },
+  "fresh": {
+    "general": {
+      "verified": 11,
+      "attempts": 12,
+      "percent": 91.7,
+      "calls": 85,
+      "calls_per_verified": 7.73,
+      "median_calls": 8.0,
+      "tokens": 138175,
+      "tokens_per_verified": 12561,
+      "outcomes": {
+        "verified": 11,
+        "tool_loop": 1
+      }
+    },
+    "science/2": {
+      "verified": 12,
+      "attempts": 12,
+      "percent": 100.0,
+      "calls": 31,
+      "calls_per_verified": 2.58,
+      "median_calls": 2.0,
+      "tokens": 24855,
+      "tokens_per_verified": 2071,
+      "outcomes": {
+        "verified": 12
+      }
+    },
+    "paired_vs_general": {
+      "specialist_only": [
+        "fold"
+      ],
+      "general_only": [],
+      "fewer_calls": 11,
+      "same_calls": 0,
+      "more_calls": 1,
+      "direct_files": 15,
+      "assigned_files": 18,
+      "call_reduction_pct": 63.5,
+      "token_reduction_pct": 82.0
+    }
+  }
+}

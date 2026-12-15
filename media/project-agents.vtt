@@ -1,0 +1,60 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:03.550
+Here’s a forecast service with four agents.
+
+00:00:03.550 --> 00:00:07.950
+Instead of asking each agent to find
+its files and run tests,
+
+00:00:07.950 --> 00:00:12.175
+select Try verified drafts.
+Kaos can do that part locally.
+
+00:00:12.675 --> 00:00:15.175
+The data agent owns one file.
+
+00:00:15.175 --> 00:00:18.950
+Kaos supplies that file
+to the next two agents.
+
+00:00:18.950 --> 00:00:23.467
+Review the test command and the
+independent final check before you start.
+
+00:00:23.967 --> 00:00:26.750
+Four agents, four model calls.
+
+00:00:26.750 --> 00:00:29.050
+Each file passed its own check.
+
+00:00:29.050 --> 00:00:33.160
+The final test also passed when
+Kaos combined all four files.
+
+00:00:33.160 --> 00:00:36.383
+You can review the patch
+before applying it.
+
+00:00:36.883 --> 00:00:40.980
+After the checks pass,
+open Project agents and local pool.
+
+00:00:40.980 --> 00:00:44.700
+You can load these same assignments
+again in this project,
+
+00:00:44.700 --> 00:00:46.883
+or choose Add to pool.
+
+00:00:47.383 --> 00:00:52.580
+The pool keeps the roles, file types
+and dependencies on this device.
+
+00:00:52.580 --> 00:00:56.660
+In another project, enter your new
+assignments in the same order,
+
+00:00:56.660 --> 00:01:00.425
+then choose Use team.
+Review the plan before approving it.

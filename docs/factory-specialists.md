@@ -37,6 +37,26 @@ The model and evaluation workers can start together after the data worker finish
 
 Learning follows your existing Factory setting. Active checks still run. This workflow uses built-in, versioned role procedures. It does not promote agents or change their procedures automatically.
 
+## Let Kaos gather files and run the check
+
+[Watch the one-minute tutorial on verified drafts and the agent pool](../media/project-agents.mp4) · [Captions](../media/project-agents.vtt)
+
+Choose **Try verified drafts** before approving the team. This selects the experimental `science/2` procedure. General and earlier saved plans keep their current behavior.
+
+For one small source file, Kaos collects its current contents and the outputs of the workers it depends on. If the assignment says “Read README.md”, Kaos includes that file too. The model gets the goal, assignment, applicable project instructions and those inputs. Kaos asks for one complete file. The model can defer to tools if it needs more context.
+
+Kaos checks the proposed file in a disposable copy with your verification command. After a failure, the model gets one chance to repair it there. If the proposal is incomplete or still fails, the regular tools can use the remaining budget. A permission denial stops the attempt. The final acceptance test still runs on the combined code. Choose a verification command that works while later files are missing. Reserve tests that require the whole service for final acceptance.
+
+This path supports Python, JavaScript, TypeScript, Rust, Go, Java, Kotlin, Swift and Ruby source files. Each input must fit in 6,000 bytes and the combined input in 10,000 characters. Multi-file assignments, configured tool hooks and larger inputs use the usual tool loop. The [measured tasks](../benchmarks/factory/science/README.md) cover Python.
+
+## Reuse the agents on another project
+
+1. Choose **Suggest plan**. When each assignment names one supported file, choose **Create file agents**. For a manual plan, open **Project agents and local pool**. For custom roles, begin each assignment with an explicit target such as `Edit only src/clean.ts. Drop duplicates by event ID.` Select prerequisites and choose **Create agents from assignments**. Kaos derives one agent per file locally, without a planning call.
+2. After all gates pass, the team appears in that folder’s history. **Load assignments** restores the file names, tasks and dependencies. Review the current models and test commands before you start.
+3. Select **Add to pool** to share the team on this device. Other projects see only roles, file types, procedure versions and dependencies. The pool excludes source code, prompts, paths, models, commands, learned checks and approvals.
+4. In another project, write new assignments with matching file types in the same order. Select **Use team**. Check the dependency order, choose the models and review the destination’s tests. Starting the build requires fresh approval.
+5. **Withdraw** removes that build’s contribution to the pool. Another shared build with an identical structure can still supply the template. Existing drafts and builds keep their assignments.
+
 ## Use the CLI or MCP
 
 Run these commands from the source checkout with the preview installed. Replace `MODEL` with a configured name from `kaos models ls`. Keep the plan outside the project. Inspect it before using the approval flag.
@@ -51,5 +71,20 @@ kaos factory run team-plan.json --approve
 ```
 
 For an MCP preview, call `harness_factory_workflow` with `{"goal":"Forecast hourly electricity demand","specialists":true}`. The response contains a draft with placeholder model names. For a completed build, use `harness_factory_show` with the project’s `cwd` and `run_id` to see the roles, procedure versions, output counts and digests. These tools cannot approve work.
+
+Add `--direct` to `kaos factory specialists` or set `"direct":true` alongside `"specialists":true` for verified drafts. For a read-only list of portable teams, pass `{"goal":"Inspect teams","agent_pool":true}` to `harness_factory_workflow`.
+
+```sh
+kaos factory agents --cwd /tmp/my-demand-project
+kaos factory agents --cwd /tmp/my-demand-project --share BUILD_ID
+kaos factory agents --cwd ./another-project --draft next.json --team TEAM_ID > bound.json
+kaos factory agents --cwd /tmp/my-demand-project --withdraw BUILD_ID
+```
+
+Use the destination project’s own plan for `next.json`. Omit `--team` to generate file agents directly from its assignments. Review `bound.json` before starting any work.
+
+## What changed in testing
+
+On 12 new Python tasks with the same local Qwen3.8 27B model, verified drafts passed all 12 using 31 calls. General passed 11 using 85 calls. The four-agent forecast example took one model call per file and passed 1,000 additional synthetic cases. These are small tasks on one model. [Read the results and limitations](../benchmarks/factory/science/README.md).
 
 In [108 matched builds](../benchmarks/factory/science/README.md), General and role-only workers each completed 88.9% of tasks. Workers with full procedures completed 75.0%. General remains the default. The team draft uses the role and file contract (`science/0`). To try the longer procedure in a separate experiment, change the `procedure` values in the draft JSON to `science/1` and review the plan again.

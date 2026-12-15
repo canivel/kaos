@@ -4,6 +4,8 @@
 
 **In development.** [Try the local forecasting preview](../factory-demand.md). It uses fixed statistical procedures. The [Data Science team](../factory-specialists.md) can also write and verify a forecasting service. Role definitions ship inside Kaos and use its existing release signature. Independently signed module upgrades and full product comparisons remain open. The existing product examples test what Factory can build. This proposal makes their delivery requirements reusable on a new project. The first workflow is Data Science. The module picker, automatic evolution and levels are future features.
 
+The 3.12 preview includes opt-in verified drafts and a local pool for approved team structures. Teams come from builds that passed their checks. Reuse requires new project inputs and approval. The pool does not change model weights, rank agents or sync to other devices.
+
 ## Release order
 
 | Target | What a user can do | Evidence required to ship |

@@ -68,6 +68,10 @@ A phone retries an upload. Two importers save duplicate photos. After you verify
 
 The data engineer filters late readings. The model and evaluation agents work in parallel. The serving agent combines their code. Kaos verifies the files and runs the final test before you apply the patch.
 
+Choose **Try verified drafts** to have Kaos supply each agent’s inputs and run your check. **Project agents and local pool** lets you reuse a verified team’s roles and dependencies with new files in another project. [How to use it](docs/factory-specialists.md#reuse-the-agents-on-another-project) · [Watch the one-minute tutorial](media/project-agents.mp4).
+
+In a [local comparison on 12 new Python tasks](benchmarks/factory/science/README.md), verified drafts passed 100% with 31 model calls. General passed 91.7% with 85 calls. We used Qwen3.8 27B for both. Verified drafts remain opt-in.
+
 In the July example, average forecast error falls, but evening error rises. Factory blocks the candidate before serving. Open **Data Science → Try July data** in the development build to inspect the decision.
 
 [![July forecast failed the evening check](website/assets/factory/july.webp)](docs/factory-demand.md)

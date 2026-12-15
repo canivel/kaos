@@ -17,6 +17,8 @@
 
 [Propose and edit verification in chat](factory-verification.md) and [forecast demand locally](factory-demand.md). The preview can block serving when evening accuracy drops.
 
+[Create agents from file assignments](factory-specialists.md#reuse-the-agents-on-another-project), verify drafts in isolated copies and reuse a team locally without sharing project prompts or approvals.
+
 [Assign a Data Science team](factory-specialists.md) to a code project. Review file ownership, prerequisites, models and independent acceptance before approving work.
 
 ## Planned before 4.0

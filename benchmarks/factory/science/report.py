@@ -14,8 +14,9 @@ ARMS = ("general", "science/0", "science/1")
 SEEDS = (43, 67, 97)
 
 
-def index(rows):
-    expected = {(c.name, s, a): c.kind for s in SEEDS for c in cases(s) for a in ARMS}
+def index(rows, *, expected=None):
+    if expected is None:
+        expected = {(c.name, s, a): c.kind for s in SEEDS for c in cases(s) for a in ARMS}
     seen = {}
     contracts = {}
     for r in rows:
