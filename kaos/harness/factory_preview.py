@@ -9,6 +9,7 @@ import io
 import os
 import re
 import socket
+import ssl
 import subprocess
 import sys
 import tarfile
@@ -20,10 +21,15 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from kaos.harness import browser, hooks
+from kaos.harness.factory_mobile import Mobile
+from kaos.harness.factory_targets import infer
+
 from kaos.harness.factory import _copy, _permissions
 from kaos.harness.factory_result import describe
 from kaos.harness.workspace import Workspace, _seatbelt_profile
 
+MOBILE = {"ios", "android"}
+MODELS = {"python", "forecast"}
 MIME = {
     ".html": "text/html",
     ".css": "text/css",
@@ -47,8 +53,13 @@ WS_HASH = "k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0l
 
 
 def _ws(dest):
+    context = ssl.create_default_context()
+    if getattr(sys, "frozen", False):
+        import certifi
+
+        context.load_verify_locations(cafile=certifi.where())
     with urllib.request.urlopen(
-        "https://registry.npmjs.org/ws/-/ws-8.23.2.tgz", timeout=15
+        "https://registry.npmjs.org/ws/-/ws-8.23.2.tgz", timeout=15, context=context
     ) as response:
         data = response.read(1000000)
     if hashlib.sha512(data).digest() != base64.b64decode(WS_HASH):
@@ -63,7 +74,7 @@ def _ws(dest):
                 target.write_bytes(archive.extractfile(member).read())
 
 
-def _files(run, runtime, config):
+def _files(run, runtime, config, inputs=None):
     if run["state"] not in ("review", "applied") or run.get("error") or run.get("exit") != 0:
         raise ValueError("A verified build is required.")
     with Workspace(run["cwd"], network=False) as source:
@@ -75,24 +86,37 @@ def _files(run, runtime, config):
             if ws._shadow("rev-parse", rev + "^{tree}").stdout.strip() != run["tree"]:
                 raise ValueError("The preview differs from the verified build.")
             info = describe(ws.root, run, "")
-            if runtime != info["runtime"] or runtime == "none":
+            if runtime not in info["runtimes"] or runtime == "none":
                 raise ValueError("Choose a supported preview for this build.")
             if runtime != "static":
                 from kaos.harness.permissions import denied
 
-                command = "node " + info["server"]
+                command = {
+                    "python": "python3 -B kaos_preview.py",
+                    "forecast": "python3 -B kaos_preview.py",
+                    "ios": "xcrun swiftc",
+                    "android": "javac",
+                    "python-web": "python3 -B " + str(info["server"]),
+                }.get(runtime, "node " + str(info["server"]))
                 if denied("bash", command, _permissions(source).rules()["deny"]):
                     raise ValueError("Project permissions prohibit this launch.")
                 policy = hooks.load(config)
                 if policy and not policy.pre_tool("bash", {"command": command}, str(ws.root))[0]:
                     raise ValueError("Project policy blocked the preview.")
+            if runtime in MODELS:
+                return info, infer(ws, info, inputs)
+            suffixes = set(MIME)
+            if runtime in MOBILE:
+                suffixes = {".swift" if runtime == "ios" else ".java"}
+            elif runtime == "python-web":
+                suffixes.update((".py", ".json", ".csv"))
             assets = {}
             size = 0
             for name in run["files"]:
                 path = ws.root / name
                 if (
-                    path.suffix.lower() not in MIME
-                    and not (runtime != "static" and name == "package.json")
+                    path.suffix.lower() not in suffixes
+                    and not (runtime in ("node", "node-ws") and name == "package.json")
                 ) or any(
                     part.startswith(".") or part == "node_modules" for part in Path(name).parts
                 ):
@@ -103,19 +127,23 @@ def _files(run, runtime, config):
                 if size > 16000000:
                     raise ValueError("This preview exceeds 16 MB. Run it from the project folder.")
                 assets[name] = path.read_bytes()
-            if info["entry"] not in assets or (
+            if runtime in MOBILE:
+                return info, assets
+            if (runtime != "python-web" and info["entry"] not in assets) or (
                 runtime != "static" and info["server"] not in assets
             ):
                 raise ValueError("Required preview files are unavailable.")
             return info, assets
 
 
-def _launch_node(folder, info, assets):
+def _launch_server(folder, info, assets):
     if sys.platform != "darwin":
         raise ValueError(
             "Server previews currently require macOS. Use the project instructions to run this server."
         )
-    node = browser._runtime("node").resolve()
+    python = info["runtime"] == "python-web"
+    tool = "python3" if python else "node"
+    executable = browser._runtime(tool)
     root = Path(folder).resolve()
     for name, data in assets.items():
         dest = root / name
@@ -138,20 +166,29 @@ net.Server.prototype.listen=function(...args){
 """,
         encoding="utf-8",
     )
-    profile = _seatbelt_profile([], False)
-    profile += f'\n(allow network-bind network-inbound (local ip "localhost:{port}"))'
-    child = subprocess.Popen(
-        [
-            "/usr/bin/sandbox-exec",
-            "-p",
-            profile,
-            str(node),
+    profile = _seatbelt_profile([str(root)] if python else [], False)
+    if python:
+        profile += "\n(deny process-fork)"
+    args = (
+        ["-E", "-B", "-s", info["server"]]
+        if python
+        else [
             "--permission",
             "--allow-fs-read=" + str(root),
             "--allow-net",
             "--require",
             str(preload),
             info["server"],
+        ]
+    )
+    profile += f'\n(allow network-bind network-inbound (local ip "localhost:{port}"))'
+    child = subprocess.Popen(
+        [
+            "/usr/bin/sandbox-exec",
+            "-p",
+            profile,
+            str(executable),
+            *args,
         ],
         env={"PORT": str(port), "HOME": str(root), "PATH": os.defpath},
         cwd=root,
@@ -179,7 +216,7 @@ net.Server.prototype.listen=function(...args){
                 conn.close()
             time.sleep(0.1)
         raise ValueError(
-            "The server did not return a web page. Check Node 26+ and the project's start instructions."
+            f"The server did not return an HTML page on PORT. Check {tool}, dependencies and the project instructions."
         )
     except BaseException:
         child.kill()
@@ -194,11 +231,25 @@ class Preview:
         self.reset()
 
     def reset(self):
+        self.target = self.report = self.mobile = self.picture = self.starting = None
         self.rid = self.url = self.server = self.child = self.folder = self.expiry = None
 
     def status(self, rid):
+        if self.starting == rid and self.mobile:
+            return {"progress": self.mobile.step}
+        if self.rid == rid and self.report:
+            return {"report": self.report}
+        if self.rid == rid and self.mobile:
+            return {"device": self.target, "picture": self.picture}
         alive = self.server or (self.child and self.child.poll() is None)
         return {"url": self.url if alive and self.rid == rid else None}
+
+    async def capture(self, rid):
+        async with self.lock:
+            if rid != self.rid or not self.mobile:
+                raise ValueError("Start the simulator first.")
+            self.picture = await asyncio.to_thread(self.mobile.screenshot)
+            return self.status(rid)
 
     async def close(self, rid=None):
         async with self.lock:
@@ -215,16 +266,32 @@ class Preview:
             if self.child.poll() is None:
                 self.child.kill()
             await asyncio.to_thread(self.child.wait)
+        if self.mobile:
+            await asyncio.to_thread(self.mobile.close)
         if self.folder:
             self.folder.cleanup()
         self.reset()
 
-    async def launch(self, run, runtime):
+    async def launch(self, run, runtime, inputs=None):
         async with self.lock:
-            info, assets = await asyncio.to_thread(_files, run, runtime, self.config)
+            info, assets = await asyncio.to_thread(_files, run, runtime, self.config, inputs)
             await self._close()
             try:
-                if runtime == "static":
+                self.target = runtime
+                self.starting = run["id"]
+                if runtime in MODELS:
+                    self.report = assets
+                elif runtime in MOBILE:
+                    self.folder = tempfile.TemporaryDirectory(prefix="kaos-device-")
+                    self.mobile = Mobile(self.folder.name, runtime)
+                    pending = asyncio.create_task(asyncio.to_thread(self.mobile.start, assets))
+                    try:
+                        await asyncio.shield(pending)
+                    except asyncio.CancelledError:
+                        await pending
+                        raise
+                    self.picture = await asyncio.to_thread(self.mobile.screenshot)
+                elif runtime == "static":
                     self.server = await asyncio.start_server(
                         lambda r, w: _serve(r, w, assets), "127.0.0.1", 0
                     )
@@ -233,7 +300,7 @@ class Preview:
                 else:
                     self.folder = tempfile.TemporaryDirectory(prefix="kaos-preview-")
                     pending = asyncio.create_task(
-                        asyncio.to_thread(_launch_node, self.folder.name, info, assets)
+                        asyncio.to_thread(_launch_server, self.folder.name, info, assets)
                     )
                     try:
                         self.child, port = await asyncio.shield(pending)
@@ -242,7 +309,9 @@ class Preview:
                         raise
                     entry = ""
                 self.rid = run["id"]
-                self.url = f"http://127.0.0.1:{port}/{entry}"
+                self.starting = None
+                if not self.mobile and not self.report:
+                    self.url = f"http://127.0.0.1:{port}/{entry}"
                 self.expiry = asyncio.get_running_loop().call_later(
                     3600, lambda: asyncio.create_task(self.close(run["id"]))
                 )

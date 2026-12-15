@@ -70,8 +70,11 @@ async def test_simple_adapts_pattern_and_uses_project_commands(service):
         "auto",
         "20 calls",
     )
+    assert f.start.call_args.kwargs["_delivery"]["ready"]
     assert f.start.call_args.kwargs == dict(
-        acceptance="python acceptance.py", _simple=dict(pattern="Cards", generated_test=False)
+        _delivery=f.start.call_args.kwargs["_delivery"],
+        acceptance="python acceptance.py",
+        _simple=dict(pattern="Cards", generated_test=False),
     )
 
 
@@ -175,5 +178,7 @@ async def test_preview_requires_build_and_approval(service, monkeypatch):
         data = dict(action="preview_start", id="missing", cwd=str(root), runtime="static")
         assert (await client.post(path, json=data)).status_code == 400
         assert (await client.post(path, json=dict(data, approved=True))).status_code == 400
-        assert (await client.post(path, json=dict(data, action="preview_status"))).json() == {"url": None}
+        assert (await client.post(path, json=dict(data, action="preview_status"))).json() == {
+            "url": None
+        }
         launch.assert_not_called()

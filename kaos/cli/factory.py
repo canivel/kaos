@@ -201,7 +201,7 @@ def show(obj, run_id, summary):
     """Read a build, including the patch, test output and evidence."""
     run = execute(lambda: obj[0].get(run_id))
     if summary:
-        keys = ("id", "state", "cwd", "files", "result", "verify", "exit", "error", "unconfirmed")
+        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed")
         emit({k: run[k] for k in keys if k in run})
     else:
         emit(run)
@@ -719,6 +719,17 @@ def templates(ctx, goal, cwd, plan, save, match, use, delete, approve):
     if steps:
         result["preview"] = steps
     emit(result)
+
+
+@factory.command("environment")
+@click.argument("goal")
+@click.option("--cwd",default=".",type=click.Path(exists=True,file_okay=False,resolve_path=True))
+@click.option("--target",default="auto",help="auto, static, node, python-web, python, ios, android or manual")
+def environment(goal,cwd,target):
+    """Check preview requirements without a model call or installation."""
+    from kaos.harness.factory_environment import plan
+
+    emit(execute(lambda:plan(cwd,goal,target)))
 
 
 @factory.command("simple")

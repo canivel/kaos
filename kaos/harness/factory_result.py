@@ -94,8 +94,25 @@ def describe(root, run, output):
             runtime = "node-ws"
     elif entry and not start and not pkg.get("dependencies") and not pkg.get("devDependencies"):
         runtime = "static"
+    from kaos.harness.factory_targets import example, target
+
+    runtime = target(files, lambda path: _text(root, path, files)) or runtime
+    if runtime in ("app.py", "server.py", "python-web"):
+        js = "kaos_web.py" if runtime == "python-web" else runtime
+        runtime = "python-web"
     game = bool(re.search(r"\b(game|multiplayer|co-op)\b", run.get("goal", "") + " " + intro, re.I))
+    runtimes = [runtime]
+    if runtime == "ios" and any(name.split("/")[-1] == "MainActivity.java" for name in files):
+        runtimes.append("android")
+    steps = re.search(
+        r"^##+ (?:install and run|getting started|quick ?start|how to run|run|launch|setup|preview)\s*\n(.*?)(?=^##|\Z)",
+        doc,
+        re.I | re.M | re.S,
+    )
     return dict(
+        instructions=steps[1].strip()[:900] if steps else "",
+        runtimes=runtimes,
+        example=example(runtime, _text(root, "kaos_input.json", files)),
         title=title,
         description=intro,
         controls=controls,

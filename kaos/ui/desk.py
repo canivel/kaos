@@ -1569,7 +1569,22 @@ async def api_factory(request: Request) -> JSONResponse:
     rid = data.get("id")
     cwd = data.get("cwd")
     try:
-        if action in ("preview_status", "preview_start", "preview_stop"):
+        from kaos.harness import factory_environment
+        if action == "preview_plan":
+            plan=await asyncio.to_thread(factory_environment.plan, cwd, data.get("goal",""), data.get("target","auto"))
+            from kaos.harness import verification_plan
+            import shutil
+            checks_plan=verification_plan.suggestion(d.afs,Path(cwd),d.config) if cwd and Path(cwd).is_dir() else {}
+            checks_list=[checks_plan.get(k) for k in ("verify","acceptance") if checks_plan.get(k)]
+            if not checks_list:
+                if checks_plan.get("reason")=="Project verification is disabled":
+                    checks_list=["Project tests disabled. Select a test in Advanced."]
+                elif any(shutil.which(tool) for tool in ("python3","python","node")):
+                    checks_list=["Generate a smoke test in the temporary project"]
+                else:
+                    checks_list=["Install Python or Node, or set an available test command in Advanced."]
+            return JSONResponse(dict(plan,checks=checks_list))
+        if action in ("preview_status", "preview_start", "preview_stop", "preview_capture"):
             if not isinstance(rid,str) or not rid:
                 raise ValueError("Choose a build to preview.")
             if action == "preview_status":
@@ -1581,7 +1596,9 @@ async def api_factory(request: Request) -> JSONResponse:
                 return JSONResponse({"url": None})
             if prefs["mode"] not in ("auto", "ask"):
                 raise ValueError("Preview requires permission to run this project.")
-            return JSONResponse(await d.preview.launch(f.get(rid),data.get("runtime")))
+            if action == "preview_capture":
+                return JSONResponse(await d.preview.capture(rid))
+            return JSONResponse(await d.preview.launch(f.get(rid),data.get("runtime"),data.get("inputs")))
         if action in ("patterns", "pattern", "save_pattern", "delete_pattern"):
             from kaos.harness import factory_patterns as patterns
             if action == "patterns":
@@ -1721,9 +1738,13 @@ async def api_factory(request: Request) -> JSONResponse:
                 if not model:
                     model = next((m["name"] for m in d.models()), None)
                 task = asyncio.create_task(factory_simple.start(
-                    f, cwd, data.get("goal"), model, mode, prefs["budget"], approved=True))
+                    f, cwd, data.get("goal"), model, mode, prefs["budget"], approved=True,
+                    **({"preview_required":True} if data.get("autoPreview") is True else {})))
             else:
-                task = asyncio.create_task(f.plan(cwd, data.get("goal"), data["model"], mode, prefs["budget"]))
+                delivery = await asyncio.to_thread(factory_environment.plan,cwd,data.get("goal"),data.get("target","auto"))
+                if d.plan_request:
+                    raise ValueError("A planner is already running.")
+                task = asyncio.create_task(f.plan(cwd, data.get("goal"), data["model"], mode, prefs["budget"], delivery))
             d.plan_request = (str(rid or ""), task)
             try:
                 return JSONResponse(await task)
@@ -1742,8 +1763,11 @@ async def api_factory(request: Request) -> JSONResponse:
             if action == "schedule":
                 return JSONResponse(Queue(f).add(data,mode,prefs["budget"],owner="desktop",
                     delay=data["delay"], interval=data["interval"],count=data["count"]))
+            delivery=await asyncio.to_thread(factory_environment.plan,cwd,data.get("goal"),data.get("target","auto"))
+            if data.get("autoPreview") is True and not delivery["ready"]:
+                raise ValueError("Check the preview requirements or turn off the automatic preview.")
             run = f.start(cwd, data.get("goal"), assignments, data.get("verify"), mode, prefs["budget"],
-                          acceptance=data.get("acceptance", ""),scenario=data.get("scenario"),issue=data.get("issue"))
+                          acceptance=data.get("acceptance", ""),scenario=data.get("scenario"),issue=data.get("issue"),_delivery=delivery)
             return JSONResponse(run)
         raise ValueError("Choose an available Kaos model and a valid factory action.")
     except Exception as exc:
