@@ -59,6 +59,11 @@
 kaos factory queue
 kaos factory work</code></pre>
 <p>Read schedules from MCP with <code>harness_factory_runs</code> and <code>{"cwd":"/path/to/project","scheduled":true}</code>. Use the same project, database and Kaos home. The response omits prompts and test commands.</p><p><a href="docs.html#schedule">Follow the desktop walkthrough →</a></p></section>
+<section id="pool"><p class="label">Development preview</p><h2>Review a team job before it runs</h2>
+<p>A submitter identifies a plan, a reviewer approves the matching source and a dedicated runner claims the job. Each person keeps a local copy of the files. The coordinator stores a fingerprint, access roles and a call budget.</p>
+<pre><code>kaos factory pool client status
+kaos factory pool client audit</code></pre>
+<p>A single runner receives a 90-second lease. If it stops checking in, the job requires investigation before retry. The patch stays on the runner for review. This preview runs on trusted computers you manage.</p></section>
 <section id="browser"><p class="label">Kaos 3.8 &nbsp; / &nbsp; Factory</p>
 <h2>Test a retry in Chrome</h2><p>Use a trusted copy of the <a href="https://github.com/canivel/kaos/tree/desktop-v3.8.0/examples/photo-retry">photo project</a>. Move scenario.json outside the project and run these commands from the project folder with Node, npm and Chrome installed. The original should fail with two saved photos.</p>
 <pre><code>kaos factory browser-install --approve

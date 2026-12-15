@@ -5,13 +5,14 @@ import shutil
 import subprocess
 
 
-def arguments(destination, port):
+def arguments(destination, port, *, pool=False):
     if not re.fullmatch(
         r"(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}@)?[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}", destination
     ):
         raise ValueError("Specify a trusted SSH host name or user@host.")
     if type(port) is not int or not 1024 <= port <= 65535:
         raise ValueError("Choose a companion port from 1024 to 65535.")
+    local = 48733 if pool else 48731
     return [
         "-N",
         "-T",
@@ -32,14 +33,14 @@ def arguments(destination, port):
         "-o",
         "ServerAliveCountMax=3",
         "-L",
-        f"127.0.0.1:48731:127.0.0.1:{port}",
+        f"127.0.0.1:{local}:127.0.0.1:{port}",
         destination,
     ]
 
 
-def link(destination, port):
+def link(destination, port, *, pool=False):
     ssh = shutil.which("ssh")
     if not ssh:
         raise ValueError("Install OpenSSH to connect to a trusted host.")
-    if subprocess.run([ssh, *arguments(destination, port)]).returncode:
+    if subprocess.run([ssh, *arguments(destination, port, pool=pool)]).returncode:
         raise ValueError("Connection ended. Check the host key, your SSH agent and the local port.")

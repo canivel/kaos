@@ -12,6 +12,8 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 
 ## Factory development preview
 
+[Turn repeated fixes into a check](../examples/photo-library) · [Run a self-hosted team queue](team-pool.md) · [Try the mobile companions](../mobile/README.md)
+
 [Schedule a fix, intervene and inspect the result](factory-39.md) · [Narrated demo](../media/queue.mp4) · [Compare workflows with Devin](devin-comparison.md)
 
 ## Kaos 3.8

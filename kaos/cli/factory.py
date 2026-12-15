@@ -6,6 +6,8 @@ from pathlib import Path
 
 import click
 
+from kaos.cli.pool import pool
+
 
 @click.group("factory")
 @click.option("--db", type=click.Path())
@@ -571,3 +573,6 @@ def connect(destination, port):
     from kaos.harness.companion_link import link
 
     execute(lambda: link(destination, port))
+
+
+factory.add_command(pool)
