@@ -65,7 +65,7 @@ Run `/model` in the chat to list the model IDs the adapter offers. Type `/model 
 
 Preview [checks and timing](factory-verification.md) with `kaos factory checks --cwd . --change "run in 30 minutes"`. Use `kaos factory workflow GOAL` for module selection. [Forecast electricity use](factory-demand.md) with `kaos factory forecast`, then pass the reviewed lock with `--approve LOCK`. Read results with `--show RUN_ID` and query a passing model using `kaos factory forecast-predict RUN_ID inputs.json`. These commands are in the development preview.
 
-In the [3.11 development preview](factory-remote-review.md), start a review from the desktop. On an already trusted SSH client, use `kaos factory connect user@host --port PORT` with the review port shown by the host. On the host, `kaos factory audit RUN_ID` lists up to 100 recent actions and times.
+In the [3.11 remote review preview](factory-remote-review.md), start a review from the desktop. On an already trusted SSH client, use `kaos factory connect user@host --port PORT` with the review port shown by the host. On the host, `kaos factory audit RUN_ID` lists up to 100 recent actions and times.
 
 Use `kaos factory agents --cwd PATH` to list verified project agents and local teams. Use `--share BUILD_ID` or `--withdraw BUILD_ID` for a portable template. Use `--draft PLAN.json` to generate a file agent per assignment, optionally with `--team TEAM_ID` to use a pooled dependency graph. [See the complete example](factory-specialists.md#reuse-the-agents-on-another-project). For a verified forecast draft, pass `--direct` to `kaos factory specialists`.
 

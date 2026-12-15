@@ -1,6 +1,6 @@
 # Review a single Factory build from a second window
 
-**3.11 development preview.** This workflow runs from the development checkout. It is absent from the 3.10 installer. The recording uses a scripted worker, a real test command and two browser windows on the same computer.
+**3.11 remote review preview.** Remote access starts only when you invite someone. Use a disposable project for this trial. The recording uses a scripted worker, a real test command and two browser windows on the same computer.
 
 [Watch the local preview](../media/remote-review.mp4) · [Read the captions](../media/remote-review.vtt)
 
@@ -10,7 +10,7 @@ The example fixes a counter that doubles when a client acknowledges the same mes
 
 ## Run the local preview
 
-1. Open the development build of Kaos. In **Software factory**, open an existing build. Use a disposable project for the first trial.
+1. Open Kaos 3.11 or later. In **Software factory**, open an existing build. Use a disposable project for the first trial.
 2. Choose **Pair a device**. Select **Review** to share a verified diff, or leave **Observe** selected to share only status. Choose **Create invitation**.
 3. Open a private browser window. Use the local address shown in the panel. The review server chooses a separate loopback port. Leave the main desktop address private.
 4. Enter a device name and the one-time code, then select **Request access**. A code lasts two minutes. Creating another code invalidates any unused one. A pending request also expires after two minutes.
@@ -103,6 +103,6 @@ Run `python -m pytest tests/test_companion.py` and `PYTHONPATH=. python benchmar
 
 These measurements exclude browser rendering, the two-second refresh interval and real network distance. Local timing varies with system load.
 
-### Required before release
+### Test the preview on two computers
 
-Use two authorized physical computers with a disposable project. Repeat the pairing and SSH trial through a real network interruption. Put each device to sleep separately. Check reconnection before idle expiry and re-pairing after expiry. Switch desktop accounts, lock and unlock the reviewer, revoke a lost device while offline and verify that it cannot recover evidence. Confirm a second project never appears in the viewer or its replay. Complete platform-specific storage and installer checks before publishing.
+Use two authorized physical computers with a disposable project. Repeat the pairing and SSH trial through a real network interruption. Put each device to sleep separately. Check reconnection before idle expiry and re-pairing after expiry. Switch desktop accounts, lock and unlock the reviewer, revoke a lost device while offline and verify that it cannot recover evidence. Confirm a second project never appears in the viewer or its replay. Record both operating systems, Kaos versions, the step that failed and the elapsed time. Omit the code, host name, project paths and screenshots of private changes.
