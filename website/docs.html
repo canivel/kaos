@@ -131,6 +131,7 @@
 <a href="#recovery"><span>07</span>Pause and resume</a>
 <a href="#team"><span>08</span>Share a check with your team</a>
 <a href="#troubleshooting"><span>09</span>Troubleshoot a blocked build</a>
+<a href="#schedule"><span>10</span>Schedule a fix</a>
 </div>
 <a class="devlink" href="tutorials.html">All video tutorials →</a>
 <a class="devlink" href="developers.html">Developer example →</a></aside>
@@ -165,6 +166,14 @@ kaos factory show RUN_ID</code></pre></div><p>Wait for <code>paused</code>. Afte
 <p><strong>Changes overlap.</strong> Assign each file to one worker. Put dependent changes in a separate assignment. Changes to protected files and existing tests can block a build.</p>
 <p><strong>No new check.</strong> Verify that learning is enabled, the project command discovers the new test and the assertion has a unique failure message such as <code>KAOS_EXPECT:duplicate_ack</code>. A passing suite alone cannot establish a new check.</p>
 <p><strong>Privacy.</strong> Run trusted projects. Offline command isolation limits writes and networking. Workers can still read files and send context to your configured model provider.</p><p><a href="https://github.com/canivel/kaos/tree/desktop-v3.8.0/docs">All reference guides ↗</a></p></section></div>
+<section id="schedule"><p class="label">10 &nbsp; / &nbsp; Development preview</p>
+<h2>Schedule a fix and review the result</h2>
+<p>A transfer resumes and the client counts the same chunk twice. In <strong>New build</strong>, link the issue, describe the bug and enter a separate test that repeats the acknowledgement. Kaos requires it to fail twice before a worker starts.</p>
+<p>Choose <strong>Schedule</strong> and enter a delay in minutes. Keep the desktop app open. If your code, checks or model settings change before the build starts, review the plan again.</p>
+<img loading="lazy" src="assets/factory/queue.webp" width="1320" height="890" style="width:100%;height:auto" alt="The build queue shows a running transfer fix and the button to open its first build.">
+<p>In <strong>Build queue</strong>, open <strong>Build 1</strong>. Compare the original failure with the final test and inspect the patch. Your files stay unchanged until you apply it.</p>
+<p>If the same API change passes independent tests in two accepted builds, look for a proposal in <strong>Learning</strong>. Review both examples before enabling a rule for the folder.</p>
+<p><a href="developers.html#schedule">Use the queue from the CLI or MCP →</a></p></section>
 </div>
 </main>
 <footer>

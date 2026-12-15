@@ -63,6 +63,21 @@ Run `/model` in the chat to list the model IDs the adapter offers. Type `/model 
 
 ## `kaos factory`
 
+[Development preview guide](factory-39.md) with the waiting queue, worker controls and rechecks. CLI schedules require a running CLI worker. Desktop schedules use the desktop app.
+
+```sh
+kaos factory issues --cwd . --linear ENG
+kaos factory schedule /tmp/plan.json --delay 5 --count 2 --interval 60 --budget "20 calls" --approve
+kaos factory queue
+kaos factory queue pause JOB_ID
+kaos factory queue resume JOB_ID
+kaos factory queue cancel JOB_ID
+kaos factory work --once
+kaos factory worker RUN_ID 1 reassign --attempt TOKEN
+kaos factory worker RUN_ID 1 cancel --attempt TOKEN
+kaos factory recheck RUN_ID --approve
+```
+
 [Run the browser and issue walkthrough](factory-38.md) for complete example plans. Browser installation uses npm. Only run checks on trusted static projects. Review every changed file before publishing a draft.
 
 ~~~sh

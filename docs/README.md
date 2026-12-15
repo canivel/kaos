@@ -10,6 +10,10 @@
 
 Start with [your first project](tutorials/install.md), [a supervised edit](tutorials/edits.md) or [a check that follows you across models](tutorials/cross-model.md). Each guide includes a narrated video, English captions and a result you can verify.
 
+## Factory development preview
+
+[Schedule a fix, intervene and inspect the result](factory-39.md) · [Narrated demo](../media/queue.mp4) · [Compare workflows with Devin](devin-comparison.md)
+
 ## Kaos 3.8
 
 - [Reproduce a lost upload response in Chrome](factory-38.md) and compare the original with the proposed change.

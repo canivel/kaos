@@ -628,6 +628,12 @@
     } catch(e) { error(e); }
   }
   for (const id of ['factory-head','factory-home','factory-side']) $(id).onclick = show;
+  window.addEventListener('kaos-open-build',async e=>{
+    if(planningId||preserved)return show();
+    modal.showModal();
+    try {latest=(await request('history')).runs;await openRun(e.detail);}
+    catch(err){error(err);}
+  });
   $('fx-new').onclick = () => {draft = null; edit();};
   $('fx-close').onclick = () => modal.close();
   modal.onclose = () => {

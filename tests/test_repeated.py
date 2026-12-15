@@ -1,0 +1,58 @@
+import sys
+
+import pytest
+
+from kaos.harness import checks, repeated
+from kaos.harness.factory import Factory
+from tests.test_factory import Editor, VERIFY
+from tests.test_factory38 import project, sandbox  # noqa: F401
+
+OLD = "return client.unsafeSave(photo)"
+NEW = "return client.saveOnce(photo)"
+
+
+@pytest.mark.parametrize("extension", ["ts", "rs", "kt", "swift", "go", "js", "py", "cs"])
+def test_replacement(extension):
+    file = "api/upload." + extension
+    rule = repeated.replacement(file, OLD, NEW)
+    assert rule.applies(file) and rule.violations(OLD) and not rule.violations(NEW)
+    assert not rule.applies("unrelated." + extension)
+    for a, b in [
+        (OLD, NEW + "+1"),
+        ("// " + OLD, "// " + NEW),
+        ('"' + OLD + '"', '"' + NEW + '"'),
+        (OLD + "\n" + OLD, NEW + "\n" + NEW),
+    ]:
+        assert repeated.replacement(file, a, b) is None
+
+
+@sandbox
+async def test_infer_and_review_after_two_accepted_builds(project):  # noqa: F811
+    root, db = project
+    files = ["photo.js", "album.js"]
+    for name in files:
+        (root / name).write_text(OLD)
+    service = Factory(db, lambda _: Editor({name: NEW}, {}))
+    history = []
+    for name in files:
+        command = f'''"{sys.executable}" -c "assert 'saveOnce' in open('{name}').read()"'''
+        run = service.start(
+            str(root),
+            "Fix duplicate uploads",
+            [dict(model="a", task="Fix " + name)],
+            VERIFY,
+            "auto",
+            acceptance=command,
+        )
+        await service.wait(run["id"])
+        assert run["state"] == "review", run["error"]
+        assert not checks.timeline(db, run["scope"])
+        await service.apply(run["id"], "auto")
+        history.append(run["id"])
+        assert run["state"] == "applied" and not run["error"]
+        assert not list(checks.entries(service.bank, run["scope"]))
+    (result,) = checks.timeline(db, run["scope"])
+    assert result["status"] == "pending" and result["observations"] == history
+    assert service.bank.set_status(run["scope"], result["entry_id"], "active").accepted
+    ((rule, _),) = checks.entries(service.bank, run["scope"])
+    assert rule.violations(OLD)

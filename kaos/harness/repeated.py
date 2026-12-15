@@ -1,0 +1,127 @@
+"""Propose API migrations observed in separate, accepted Factory changes."""
+
+from dataclasses import asdict
+import json
+from pathlib import PurePosixPath
+import re
+
+from kaos.harness import checks, regression
+
+# Match one qualified call. Never infer a rule from arbitrary string literals,
+# arguments, comments, test data, or an entire source line.
+_CALL = re.compile(
+    r"(?P<prefix>\s*(?:(?:return|await|throw|yield)\s+)*(?:(?:(?:let|const|var|val|final)\s+)?[a-zA-Z_]\w*\s*=\s*)?(?:await\s+)?)(?P<name>[a-zA-Z_]\w{0,31}(?:\.[a-zA-Z_]\w{0,31}){1,3}\()(?P<rest>.*)"
+)
+_SUFFIXES = {
+    ".ts",
+    ".js",
+    ".cjs",
+    ".tsx",
+    ".jsx",
+    ".mjs",
+    ".kt",
+    ".java",
+    ".swift",
+    ".go",
+    ".py",
+    ".rb",
+    ".rs",
+    ".cs",
+    ".dart",
+    ".cpp",
+}
+_EVENT = "factory.call_substitution"
+
+
+def replacement(path, before, after):
+    file = PurePosixPath(path)
+    if file.suffix not in _SUFFIXES or not before or not after:
+        return None
+    a, b = before.splitlines(), after.splitlines()
+    if len(a) != len(b):
+        return None
+    changes = [(x, y) for x, y in zip(a, b) if x != y]
+    if len(changes) != 1:
+        return None
+    x, y = (_CALL.fullmatch(s) for s in changes[0])
+    if not x or not y or x["prefix"] != y["prefix"] or x["rest"] != y["rest"]:
+        return None
+    old, new = x["name"], y["name"]
+    if old == new or old in after or before.count(old) != 1 or new in before:
+        return None
+    return checks.Literal("literal", str(file.parent), file.suffix, old, new)
+
+
+def observe(service, run, workspace, before, after):
+    from kaos.harness.factory import TEST
+
+    if (
+        run["mode"] == "off"
+        or run["state"] != "applied"
+        or run["exit"] != 0
+        or not run["acceptance"]
+        or not any(g["worker"] == 0 and g["passed"] for g in run["gates"])
+    ):
+        return []
+    scope = workspace.scope
+    command = regression.digest(run["verify"].encode())
+    saved = []
+    for path in run["files"]:
+        if TEST.search(path) or PurePosixPath(path).suffix not in _SUFFIXES:
+            continue
+        try:
+            old = checks._source(workspace, path, before)
+            new = checks._source(workspace, path, after)
+            rule = replacement(path, old, new)
+        except (ValueError, OSError):
+            continue
+        if not rule:
+            continue
+        signature = regression.digest((checks.canonical(rule) + command).encode())
+        db = service.afs.conn
+        previous = db.execute(
+            """SELECT e.agent_id,e.event_id FROM events e
+            JOIN harness_sessions s ON s.session_id=e.agent_id
+            WHERE s.scope=? AND e.event_type=? AND e.agent_id<>?
+            AND json_extract(e.payload,'$.signature')=? AND json_extract(e.payload,'$.file')<>?
+            ORDER BY e.event_id DESC LIMIT 1""",
+            (scope, _EVENT, run["id"], signature, regression.digest(path.encode())),
+        ).fetchone()
+        current = service.afs.events.log(
+            run["id"], _EVENT, dict(signature=signature, file=regression.digest(path.encode()))
+        )
+        db.commit()
+        if previous is None or any(
+            other == rule for other, _ in checks.entries(service.bank, scope, None)
+        ):
+            continue
+        proof = service.afs.events.log(
+            run["id"],
+            "check_proof",
+            dict(
+                snapshot=before,
+                corrected=after,
+                rule=asdict(rule),
+                path=path,
+                line=rule.violations(old)[0],
+                earlier_build=previous[0],
+            ),
+        )
+        db.commit()
+        result = service.bank.apply(
+            scope,
+            dict(
+                operation="ADD",
+                layer="record",
+                kind="check",
+                text=json.dumps(asdict(rule), sort_keys=True),
+                subject=path,
+                status="pending",
+                observations=[previous[0], run["id"]],
+                source_events=[current, proof],
+            ),
+            run["id"],
+        )
+        if result.accepted:
+            saved.append(checks.describe(rule, service.bank.get(result.entry_id)))
+    return saved

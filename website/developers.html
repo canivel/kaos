@@ -53,7 +53,13 @@
     <div class="result"><small>03 &nbsp; Board</small><b>798 spaces left</b><span>Runs after both patches pass</span></div>
   </figure>
 </div>
-<div class="manual"><section id="browser"><p class="label">Kaos 3.8 &nbsp; / &nbsp; Factory</p>
+<div class="manual"><section id="schedule"><p class="label">Development preview</p><h2>Queue a reviewed plan</h2>
+<p>Store the plan outside your checkout. This example waits five minutes and limits the build to 20 model calls. Keep the CLI runner open.</p>
+<pre><code>kaos factory schedule /tmp/plan.json --delay 5 --budget "20 calls" --approve
+kaos factory queue
+kaos factory work</code></pre>
+<p>Read schedules from MCP with <code>harness_factory_runs</code> and <code>{"cwd":"/path/to/project","scheduled":true}</code>. Use the same project, database and Kaos home. The response omits prompts and test commands.</p><p><a href="docs.html#schedule">Follow the desktop walkthrough →</a></p></section>
+<section id="browser"><p class="label">Kaos 3.8 &nbsp; / &nbsp; Factory</p>
 <h2>Test a retry in Chrome</h2><p>Use a trusted copy of the <a href="https://github.com/canivel/kaos/tree/desktop-v3.8.0/examples/photo-retry">photo project</a>. Move scenario.json outside the project and run these commands from the project folder with Node, npm and Chrome installed. The original should fail with two saved photos.</p>
 <pre><code>kaos factory browser-install --approve
 kaos factory browser-test ../scenario.json --approve

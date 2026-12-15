@@ -1581,6 +1581,8 @@ async function drawPane() {
         el('div', { class: 'check-path', text: c.scope || '**/*.py' }),
         c.conflicts?.length ? el('div',{class:'note warn', text:'Conflicts with '+L.checks.filter(x=>c.conflicts.includes(x.entry_id)).map(x=>x.title).join(', ')+'. Disable that check before enabling this one.'}):null,
         c.team && el('div',{class:'check-path',text:'Team · '+c.team.members+' contributors · '+c.team.wins+' wins in '+c.team.uses+' uses'}),
+        c.observations?.length ? el('div', {class:'check-path'}, 'Same API change in two accepted builds. Check whether it belongs across this folder.',
+          ...c.observations.map((id,i)=>el('button',{class:'btn',text:'Open build '+(i+1),onclick:()=>window.dispatchEvent(new CustomEvent('kaos-open-build',{detail:id}))}))) :
         c.copied ? el('div',{class:'check-path',text:'Copied for review. Original evidence stays in the source project.'}) :
         c.author ? el('div', { class: 'check-path', text: 'Shared by ' + c.author + ' · Team' }) :
         el('div', {}, el('div', { class: 'check-path', text: 'Original validation' }),

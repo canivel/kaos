@@ -118,8 +118,8 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         from kaos.harness import browser, checks
         scope = _scope(args.get("cwd"))
         rows = checks.timeline(afs, scope, args.get("cwd") or ".")
-        return json.dumps(dict(checks=[{k:r[k] for k in ("entry_id","kind","status","pairs","improved",
-            "worse","conflicts","team","retired")} for r in rows],scenarios=len(browser.library(afs,scope))))
+        return json.dumps(dict(checks=[dict(observations=len(r.get("observations",[])),**{k:r[k] for k in ("entry_id","kind","status","pairs","improved",
+            "worse","conflicts","team","retired")}) for r in rows],scenarios=len(browser.library(afs,scope))))
     if name == "harness_factory_runs":
         from kaos.harness.factory import Factory
         service = Factory(afs, None)

@@ -399,6 +399,7 @@ def timeline(afs, scope, cwd=None):
         verdict = verdicts.get(item["entry_id"], {})
         src = origin(item)
         result.append(dict(describe(rule, item), author=src.get("team",{}).get("author"),
+                           observations=src.get("observations", []),
                            team=team.get(item["entry_id"]), copied=bool(src.get("copied_from")),
                            recent=found[item["entry_id"]][:8],
                            conflicts=conflicts(bank, scope, rule, item["entry_id"]) if item["status"] == "pending" else [],

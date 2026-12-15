@@ -11,3 +11,11 @@ This folder is outside the Vercel project. The source cuts and alternate sizes s
 | Memory and evaluation | [8 chapters](https://youtu.be/2xiTj8Rql1Q) | [JPG](covers/memory-cover.jpg) |
 | Integrations | [4 chapters](https://youtu.be/bRwTiRc-vfs) | [JPG](covers/integrations-cover.jpg) |
 | Festival demo | [5 chapters](https://youtu.be/0xy1PuGa4o8) | [JPG](covers/festival-cover.jpg) |
+
+## Development preview
+
+[Schedule a fix and review the result](queue.mp4) · [Captions](queue.vtt) · [Thumbnail](covers/queue-cover.jpg)
+
+Suggested YouTube title: Schedule a bug fix in Kaos Software Factory and check the result
+
+A file transfer counts the same chunk twice. Follow a sample issue from the desktop queue to a verified patch. Learn when Kaos starts work and what to check before approving a change. This walkthrough uses a simulated GitHub issue and a scripted worker. The desktop queue, reproduction and test results are real. Recorded from a development build.

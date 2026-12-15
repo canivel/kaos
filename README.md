@@ -48,6 +48,10 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 ## Software factory in Kaos 3.8
 
+**In development** · [Schedule a fix and review the result](docs/factory-39.md) · [Compare the documented Devin and Kaos workflows](docs/devin-comparison.md)
+
+The development branch can schedule an approved build, recover a worker with a fallback model and verify a patch again after unrelated changes. When two accepted fixes replace the same API call, Kaos can propose a check and show you both builds.
+
 A photographer uploads one photo. The server stores it, the response gets lost and the retry creates a duplicate. The smoke test passes. **Kaos counts the saved photos in Chrome and blocks the patch.**
 
 [![Compare the original and corrected upload in the Factory review](website/assets/tutorials/browser-checks.webp)](https://www.kaosharness.com/learn/browser-checks)

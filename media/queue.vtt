@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.150 --> 00:00:10.530
+A file transfer counted the same chunk twice. In this demo, select the sample issue. Give the worker your own description of what needs to change.
+
+00:00:10.750 --> 00:00:20.530
+Enter an independent test for the duplicate. Choose Schedule. Zero minutes means the next available slot. Leave the desktop app open.
+
+00:00:20.750 --> 00:00:30.530
+Open the build queue. Kaos checks that the approved project is unchanged. Then it reproduces the failure twice before the worker starts.
+
+00:00:30.750 --> 00:00:41.030
+Open the build and compare the patch with the acceptance result. The sample worker fixed the duplicate. You decide whether to apply it or open a draft.
