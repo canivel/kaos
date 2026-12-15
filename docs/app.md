@@ -20,6 +20,12 @@ Paste, drop or choose up to six UTF-8 text files and PNG, JPEG or WebP images. U
 
 [Try the message actions](tutorials/chat-actions.md) · [Attach a log and screenshot](tutorials/paste.md)
 
+## Review a change in chat
+
+After a file edit, Kaos asks the agent to explain what changed, what it tested and how to try the result. If the agent stops after a tool call or says only “Done,” Kaos uses the files changed during that turn to write a short recap. It uses no extra model call. A passing Kaos check covers the matching rule. Run the full project suite separately when needed.
+
+In Simple or Advanced view, expand the file count under the reply to see the files for that turn. Choose **Review changes and tests** to open the current conversation diff. Review the command and choose **Run tests** to execute it. Opening the panel alone runs nothing.
+
 ## Verify a customer workflow
 
 In **Software factory**, choose **Browser checks** to replay a trusted local static page in Chrome. Open **GitHub issues** to link a report, reproduce it with your own command and review a draft before sending files. [Follow both workflows](factory-38.md).

@@ -771,6 +771,21 @@ function handle(ev) {
       if (d.text) add(chat.message(d.text,d.role==='user',ev.seq,d.files).node);
       break;
     case 'turn_start': cur.text = null; if (!cur.busy) setBusy(true); break;
+    case 'turn_end': {
+      cur.text = null;
+      if (!d.file_count) break;
+      const files = d.changed_files || [];
+      const changes = el('details', {},
+        el('summary', {text: plural(d.file_count, 'file') + ' changed this turn'}),
+        files.map(path => el('div', {class:'turn-path', text:path})));
+      if (d.file_count > files.length) changes.append(el('div', {text:'Showing the first ' + files.length + ' files.'}));
+      const review = el('button', {type:'button', class:'btn', text:'Review changes and tests',
+        title:'Open the current project diff and test controls', onclick:() => {
+          $('app').classList.remove('nopanel');
+          document.querySelector('.tabs [data-tab=changes]').click();
+        }});
+      add(el('div', {class:'turn-review'}, changes, review));
+      break; }
     case 'text': {
       if (!cur.text) {
         cur.text = chat.message('',false,ev.seq,[],true);

@@ -143,6 +143,8 @@ class Conversation:
 
     def on_event(self, ev: Event) -> None:
         data = dict(ev.data)
+        if ev.type == "turn_end":
+            data["file_count"] = len(data.get("changed_files", ()))
         if ev.type == "retry":
             from kaos.router.resilience import retry_note
             data["note"] = retry_note(data)
@@ -364,7 +366,7 @@ class Desk:
         session = Session(self.afs, ws, self._backend(agent, resume_token),
                           learning=prefs["learning"] != "off", session_id=resume,
                           connectors=connectors.active(ws.root),
-                          hooks=_hooks.load(self.config), remote=True, budget=ceilings,
+                          hooks=_hooks.load(self.config), remote=True, budget=ceilings, desktop_chat=True,
                           config=self.config)
         session.check_mode = prefs["learning"]
         conv = Conversation(self, session, agent, str(ws.root))
