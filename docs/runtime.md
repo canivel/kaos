@@ -34,7 +34,7 @@ kaos parallel -t security "find vulnerabilities in auth.py" \
 
 ## Install what you need
 
-The base install is deliberately small — the flight recorder (isolated agent filesystems, checkpoints, event journal) and the brain (cross-agent memory, skills) on 4 dependencies:
+The base install uses 5 dependencies. Click handles CLI commands, Zstandard compresses data, PyYAML reads configuration, Rich formats terminal output and Pygments identifies code, comments and strings in call checks. Rich already installs Pygments. Kaos now declares it directly because the matcher uses it.
 
 | Install | You get |
 |---|---|
