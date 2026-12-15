@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:10.842
+Imagine a photo uploads twice after a lost response. Our sample worker fixed it. Let's review the browser test in the Kaos iPhone simulator.
+
+00:00:11.342 --> 00:00:21.425
+On a trusted host, invite a reviewer with evidence access. Enter the invitation on the phone. Compare the device IDs before you confirm.
+
+00:00:21.925 --> 00:00:31.342
+The host sends two browser screenshots. Compare the count before and after the fix. The same retry should now leave just one photo.
+
+00:00:31.842 --> 00:00:41.758
+Revoke the device on the host. On the next refresh, the screenshots disappear. The patch is still waiting for a separate decision on the computer.

@@ -181,6 +181,8 @@ kaos factory show RUN_ID</code></pre></div><p>Wait for <code>paused</code>. Afte
 <p>Share the check through Git. In the self-hosted team queue, the submitter, reviewer and runner each compare a fingerprint of their active checks and browser scenarios. A runner with an older set cannot claim that plan. A reviewer can also <a href="developers.html#pool">require one version across the project</a>.</p>
 <h3>Review a build on a phone simulator</h3>
 <p>On the host, run <code>kaos factory companion RUN_ID</code>. Enter <code>invite observe</code> for status only. Enter the invitation in the simulator, compare the device ID and confirm it on the host. For a verified patch with sample data, <code>invite evidence</code> also shares the diff and up to two browser screenshots. Recording a review leaves the checkout unchanged.</p>
+<img loading="lazy" src="assets/factory/companion.webp" width="1440" height="900" style="width:100%;height:auto" alt="The simulator compares two saved photos before the retry fix with a single saved photo afterward.">
+<p>In this simulator recording, a scripted worker changes the upload code to reuse a request key. Chrome retries against a temporary database. Compare the two results in <strong>Browser evidence</strong>. Open <strong>Build details</strong> for the patch and the review action.</p>
 <p>This preview runs on a trusted development computer. It requires a simulator build and a local connection.</p>
 <p><a href="developers.html#schedule">Use the queue from the CLI or MCP →</a></p></section></div>
 </div>

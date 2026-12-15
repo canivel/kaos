@@ -64,7 +64,7 @@ Move the upload key outside the retry loop. Now two requests create one photo. K
 
 [![Kaos catches a duplicate photo import and verifies the repair](media/covers/repeat-cover.jpg)](media/repeat.mp4)
 
-[Watch the development preview](media/repeat.mp4) · [Try it with Node.js](examples/photo-library) · [Review a build on a simulator](mobile/README.md) · [Use a dedicated team runner](docs/team-pool.md)
+[Watch the development preview](media/repeat.mp4) · [Try it with Node.js](examples/photo-library) · [Watch the iPhone simulator review](media/companion.mp4) · [Set up the mobile previews](mobile/README.md) · [Use a dedicated team runner](docs/team-pool.md)
 
 ### Run several workers
 

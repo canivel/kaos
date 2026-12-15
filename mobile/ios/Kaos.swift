@@ -126,6 +126,7 @@ struct Home: View {
     @State private var pending = ""
     @State private var ticket = ""
     @State private var confirm = false
+    @State private var compare = true
     let accent = Color(red:0.75,green:0.65,blue:1)
     var body: some View {
         NavigationStack {
@@ -133,8 +134,17 @@ struct Home: View {
                 VStack(alignment:.leading,spacing:20) {
                     Label("Kaos   /   Software Factory", systemImage:"square.stack.3d.up.fill")
                         .font(.headline).foregroundStyle(accent)
-                    Text(app.view?.state?.capitalized ?? "Pair a device").font(.largeTitle.bold())
-                    Text(app.status).font(.callout)
+                    let frames = app.view?.frames ?? []
+                    if !frames.isEmpty {
+                        Picker("Review", selection: $compare) {
+                            Text("Browser evidence").tag(true)
+                            Text("Build details").tag(false)
+                        }.pickerStyle(.segmented)
+                    }
+                    if frames.isEmpty || !compare {
+                        Text(app.view?.state?.capitalized ?? "Pair a device").font(.largeTitle.bold())
+                        Text(app.status).font(.callout)
+                    }
                     if app.device.isEmpty {
                         SecureField("Single-use invitation",text:$app.code)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -142,49 +152,52 @@ struct Home: View {
                         Button("Request access") { Task { await app.refresh("pair") } }
                             .buttonStyle(.borderedProminent).disabled(app.busy)
                     } else {
-                        Text("Device  " + app.device).font(.footnote.monospaced()).textSelection(.enabled)
-                        if let d = app.view, let run = d.run {
-                            Text(run).font(.caption.monospaced()).textSelection(.enabled)
-                            ForEach(d.workers ?? []) { w in
-                                VStack(alignment:.leading,spacing:8) {
-                                    HStack {
-                                        Text("Worker \(w.number)").bold()
-                                        Spacer()
-                                        Text(w.state.capitalized).foregroundStyle(accent)
-                                    }
-                                    Text("\(w.attempts) attempts · \(w.violations) violations").font(.callout)
-                                    if !w.dependencies.isEmpty {
-                                        Text("Depends on \(w.dependencies.map(String.init).joined(separator:", "))")
-                                    }
-                                }.padding().background(Color.white.opacity(0.08),in:RoundedRectangle(cornerRadius:18))
-                            }
-                            if d.verified == true {
-                                Label("Verified",systemImage:"checkmark.circle.fill").foregroundStyle(.mint)
-                            }
-                            ForEach(Array(((d.tests ?? []) + (d.browser ?? [])).enumerated()),id:\.offset) { i, v in
-                                Text("Check \(i+1) · " + (v.passed ? "Passed" : "Failed"))
-                            }
-                            ForEach(d.frames ?? [], id: \.stage) { frame in
+                        if compare && !frames.isEmpty {
+                            ForEach(frames, id: \.stage) { frame in
                                 EvidencePreview(frame: frame)
                             }
-                            if let patch = d.patch {
-                                Text("Review changes").font(.title3.bold())
-                                Text(patch).font(.caption.monospaced()).textSelection(.enabled)
-                            }
-                            if let notes = d.notes {
-                                Text("Build discussion").font(.title3.bold())
-                                ForEach(notes) { item in
-                                    Text(item.author == app.device ? "You" : item.author).font(.caption.monospaced()).foregroundStyle(accent)
-                                    Text(item.text).textSelection(.enabled)
+                        } else {
+                            Text("Device  " + app.device).font(.footnote.monospaced()).textSelection(.enabled)
+                            if let d = app.view, let run = d.run {
+                                Text(run).font(.caption.monospaced()).textSelection(.enabled)
+                                ForEach(d.workers ?? []) { w in
+                                    VStack(alignment:.leading,spacing:8) {
+                                        HStack {
+                                            Text("Worker \(w.number)").bold()
+                                            Spacer()
+                                            Text(w.state.capitalized).foregroundStyle(accent)
+                                        }
+                                        Text("\(w.attempts) attempts · \(w.violations) violations").font(.callout)
+                                        if !w.dependencies.isEmpty {
+                                            Text("Depends on \(w.dependencies.map(String.init).joined(separator:", "))")
+                                        }
+                                    }.padding().background(Color.white.opacity(0.08),in:RoundedRectangle(cornerRadius:18))
                                 }
-                                Button("Add a note") { writing = true }.disabled(app.busy)
-                            }
-                            ForEach(d.actions ?? [],id:\.self) { action in
-                                Button(action == "endorse" ? "Record review" : action.capitalized+" build") {
-                                    pending = action
-                                    ticket = d.ticket ?? ""
-                                    confirm = true
-                                }.buttonStyle(.bordered).disabled(app.busy)
+                                if d.verified == true {
+                                    Label("Verified",systemImage:"checkmark.circle.fill").foregroundStyle(.mint)
+                                }
+                                ForEach(Array(((d.tests ?? []) + (d.browser ?? [])).enumerated()),id:\.offset) { i, v in
+                                    Text("Check \(i+1) · " + (v.passed ? "Passed" : "Failed"))
+                                }
+                                if let patch = d.patch {
+                                    Text("Review changes").font(.title3.bold())
+                                    Text(patch).font(.caption.monospaced()).textSelection(.enabled)
+                                }
+                                if let notes = d.notes {
+                                    Text("Build discussion").font(.title3.bold())
+                                    ForEach(notes) { item in
+                                        Text(item.author == app.device ? "You" : item.author).font(.caption.monospaced()).foregroundStyle(accent)
+                                        Text(item.text).textSelection(.enabled)
+                                    }
+                                    Button("Add a note") { writing = true }.disabled(app.busy)
+                                }
+                                ForEach(d.actions ?? [],id:\.self) { action in
+                                    Button(action == "endorse" ? "Record review" : action.capitalized+" build") {
+                                        pending = action
+                                        ticket = d.ticket ?? ""
+                                        confirm = true
+                                    }.buttonStyle(.bordered).disabled(app.busy)
+                                }
                             }
                         }
                         if let t = app.received { Text("Last response \(t.formatted(date:.omitted,time:.standard))").font(.caption) }

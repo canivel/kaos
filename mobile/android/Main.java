@@ -24,6 +24,7 @@ public final class Main extends Activity {
     private final int accent = 0xffc4abff, bg = 0xff100e18;
     private String secret="", device="", status="Enter the invitation from your host.";
     private JSONObject snapshot;
+    private boolean compare=true;
     private LinearLayout panel;
     private boolean busy, asking, visible;
     private int epoch;
@@ -91,6 +92,35 @@ public final class Main extends Activity {
         }
         text("Device  "+device,14,accent).setTypeface(Typeface.MONOSPACE);
         if(snapshot!=null && snapshot.has("run")){
+            JSONArray frames=snapshot.optJSONArray("frames");
+            if(frames!=null&&frames.length()>0){
+                button(compare?"View build details":"Compare browser evidence",()->{compare=!compare;render();});
+            }
+            if(compare&&frames!=null&&frames.length()>0){
+                for(int i=0;i<frames.length()&&i<2;i++){
+                    JSONObject frame=frames.optJSONObject(i);
+                    String encoded=frame.optString("image");
+                    if(encoded.length()>160000)continue;
+                    try{
+                        byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);
+                        BitmapFactory.Options dimensions=new BitmapFactory.Options();
+                        dimensions.inJustDecodeBounds=true;
+                        BitmapFactory.decodeByteArray(bytes,0,bytes.length,dimensions);
+                        if(dimensions.outWidth<=0||dimensions.outHeight<=0||
+                            dimensions.outWidth>960||dimensions.outHeight>600)continue;
+                        String stage="before".equals(frame.optString("stage"))?"Before":"After";
+                        text(stage,17,accent);
+                        ImageView preview=new ImageView(this);
+                        preview.setContentDescription(stage+" the change, final browser step");
+                        preview.setAdjustViewBounds(true);
+                        preview.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));
+                        panel.addView(preview,new LinearLayout.LayoutParams(-1,-2));
+                    }catch(IllegalArgumentException ignored){}
+                }
+                button("Refresh",()->request("status",secret));
+                button("Disconnect",()->{forget();render();});
+                return;
+            }
             text(snapshot.optString("run"),13,0xffb2aebe);
             JSONArray rows=snapshot.optJSONArray("workers");
             for(int i=0;rows!=null&&i<rows.length();i++){
@@ -111,27 +141,6 @@ public final class Main extends Activity {
                     boolean ok=results.optJSONObject(i).optBoolean("passed");
                     text(key+" "+(i+1)+(ok?" passed":" failed"),15,ok?accent:0xffff9484);
                 }
-            }
-            JSONArray frames=snapshot.optJSONArray("frames");
-            for(int i=0;frames!=null&&i<frames.length()&&i<2;i++){
-                JSONObject frame=frames.optJSONObject(i);
-                String encoded=frame.optString("image");
-                if(encoded.length()>160000)continue;
-                try{
-                    byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);
-                    BitmapFactory.Options dimensions=new BitmapFactory.Options();
-                    dimensions.inJustDecodeBounds=true;
-                    BitmapFactory.decodeByteArray(bytes,0,bytes.length,dimensions);
-                    if(dimensions.outWidth<=0||dimensions.outHeight<=0||
-                        dimensions.outWidth>960||dimensions.outHeight>600)continue;
-                    String stage="before".equals(frame.optString("stage"))?"Before":"After";
-                    text(stage,17,accent);
-                    ImageView preview=new ImageView(this);
-                    preview.setContentDescription(stage+" the change, final browser step");
-                    preview.setAdjustViewBounds(true);
-                    preview.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));
-                    panel.addView(preview,new LinearLayout.LayoutParams(-1,-2));
-                }catch(IllegalArgumentException ignored){}
             }
             if(snapshot.has("patch")){
                 TextView diff=text(snapshot.optString("patch"),13,-1);

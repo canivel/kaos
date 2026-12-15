@@ -2,6 +2,12 @@
 
 The iPhone simulator and Android emulator clients connect to one running Kaos Factory build. They use the same local API. This preview requires a trusted development computer. It has no public endpoint, hosted relay, push service or store release.
 
+[Watch a simulated iPhone review](../media/companion.mp4) · [Captions](../media/companion.vtt)
+
+![Two browser results from the same photo retry before and after the fix](../website/assets/factory/companion.webp)
+
+The recording uses a scripted Factory worker, a real Chrome replay against a temporary SQLite database and a simulator test that enters the invitation. The first retry saves two copies. The corrected code reuses one idempotency key and saves one photo. Compare the two screenshots under **Browser evidence**. Open **Build details** to read the diff and record a review. The host then revokes the device. The next refresh clears the screenshots.
+
 ## Run the host
 
 Use the same database and Kaos home as the original build. Select an ID with `kaos factory list`, then run `kaos factory companion RUN_ID` in an interactive terminal. The host listens on 127.0.0.1 port 48731. Keep it on loopback. The development transport is plaintext. Do not expose it on your network or forward it to an untrusted device.
