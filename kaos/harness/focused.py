@@ -14,7 +14,7 @@ import os
 from pathlib import PurePosixPath
 import re
 
-from kaos.harness import example_tests, regression
+from kaos.harness import contract_examples, example_tests, regression
 from kaos.harness.workspace import WorkspaceError
 
 _REQUEST = re.compile(
@@ -488,6 +488,10 @@ async def attempt(backend, text, context, before, command):
               "pair of fenced code blocks.\n" + backend.proposal_context)
     messages = [{"role": "system", "content": system},
                 {"role": "user", "content": context + "\n\n" + prompt}]
+    contract = contract_examples.contract(item, source.decode(), command) if assignment else None
+    previous = {}
+    if contract:
+        messages[1]["content"] = context + "\n\n" + contract.request(source.decode())
     compare = None
     if entry and backend.max_iterations >= 4:
         compare = Comparison(backend, item, entry, source, example, context, before, command)
@@ -516,7 +520,28 @@ async def attempt(backend, text, context, before, command):
             compare.candidate = candidate
             messages = compare.reference_prompt()
             continue
-        if compare and compare.retry:
+        if contract and not compare:
+            if not blocks and calls == 1 and (response.content or "").strip() == "DEFER":
+                return None, calls
+            # Older workers may still send the previous fully labeled unittest format.
+            if len(blocks) == 2 and not previous and regression._MARK.search(blocks[0].encode()):
+                contract = None
+                proposal = _parse(response, source, entry)
+            else:
+                try:
+                    code, cases = contract.parse(blocks)
+                    if not previous.keys() <= cases.keys():
+                        raise ValueError("Retain every previous input. Recalculate its expected result.")
+                    previous = cases
+                    proposal = contract.render(cases), code
+                except (ValueError, TypeError, SyntaxError, RecursionError, OverflowError) as exc:
+                    if calls >= ceiling:
+                        return _stop(backend, "Could not verify the examples. No files changed.", "check_failed"), calls
+                    reason = str(exc)[:200] if type(exc) is ValueError else "Invalid Python examples."
+                    messages.extend([{"role": "assistant", "content": (response.content or "")[:3000]},
+                                     {"role": "user", "content": reason + " Return both blocks again."}])
+                    continue
+        elif compare and compare.retry:
             if len(blocks) != 1 or len(blocks[0].encode()) > 12000 or not blocks[0].strip():
                 return None, calls
             proposal = compare.retry, blocks[0].encode()
@@ -569,6 +594,15 @@ async def attempt(backend, text, context, before, command):
         s._journal("proposed_correction", {"file": item.path, "attempt": calls, "passed": not problem})
         if not problem:
             break
+        if contract:
+            if calls >= ceiling:
+                note = "Could not verify the proposal within two attempts. Review the implementation and expected values. No edits applied."
+                s._check_event(note=note)
+                return _stop(backend, note, "check_failed"), calls
+            reason = contract.repair(previous, problem)
+            messages.extend([{"role":"assistant", "content":response.content},
+                             {"role":"user","content":reason + " Keep all input cases and return both blocks."}])
+            continue
         if compare and compare.candidate:
             if problem.startswith("New test") and not compare.lines:
                 messages = compare.input_prompt(distinguish=True)
