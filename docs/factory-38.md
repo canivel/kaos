@@ -103,3 +103,18 @@ kaos factory draft RUN_ID --approve
 ~~~
 
 This workflow requires a local operator. It does not run an unattended daemon, post comments, close issues, merge branches or deploy code.
+
+## Factory on 40 feature requests
+
+We tried each request with three different starting implementations. Each workflow ran the same 120 variants with local Qwen3.8 27B. **Correct** means the project tests and independent examples passed. **Exact scope** also requires changes to just the requested source and test files. Time covers all attempts, including failures.
+
+| Kaos workflow | Correct | Correct with exact scope | Median time |
+| --- | ---: | ---: | ---: |
+| 3.7.1 single agent | 70.8% | 18.3% | 266.3 s |
+| 3.7.1 Swarm | 5% | 5% | 154.4 s |
+| 3.8 Factory, learning off | 85% | 85% | 127.2 s |
+| 3.8 Factory, automatic learning | 77.5% | 73.3% | 63.3 s |
+
+Factory with learning off passed the most tasks. Automatic learning was faster and saved checks on 77 of its 88 exact passes. We imported those checks into fresh clones. All 77 caught the original fault when we restored it. None flagged the working code.
+
+These are small generated Python projects. Each run had eight model calls, including Swarm planning. Local jobs shared one Mac. [Inspect the attempts and replay results](../benchmarks/factory/README.md#feature-matrix).

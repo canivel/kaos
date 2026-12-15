@@ -127,21 +127,29 @@ test('the software factory demo has captions and a chapter for the later refacto
   assert.match(section,/scripted worker edits/);
 });
 
-test('both factory benchmark rows match the same projects and replay denominator',()=>{
-  const results=JSON.parse(read('../benchmarks/factory/expanded-results.json'));
-  const rows=read('index.html').split('id="factory-results"')[1].split('</section>')[0].match(/<tr><th scope="row">.*?<\/tr>/g);
-  assert.equal(rows.length,2);
-  const rate=(n,d)=>(100*n/d).toFixed(1).replace(/\.0$/,'')+'%';
-  ['native','factory'].forEach((arm,i)=>{
-    const attempts=results.rows.filter(row=>row.arm===arm);
-    assert.equal(new Set(attempts.map(r=>r.case)).size,16);
-    const verified=attempts.filter(r=>r.verified&&r.oracle);
-    const hits=verified.flatMap(r=>Object.entries(r.replay).filter(([name,v])=>name!=='clean'&&v.outcome==='hit'));
-    const times=attempts.map(r=>r.seconds).sort((a,b)=>a-b);
-    const tokens=attempts.reduce((n,r)=>n+r.input+r.output,0);
-    for(const value of [rate(verified.length,16),rate(hits.length,32),tokens.toLocaleString('en-US'),results.arms[arm].median_seconds.toFixed(1)+' s']){
-      assert.ok(rows[i].includes('>'+value+'</td>'),value);
+test('Factory results match all four workflows, including failed attempts and replay controls',()=>{
+  const records=file=>read('../benchmarks/factory/'+file+'.jsonl').trim().split('\n').map(JSON.parse);
+  const attempts=records('feature-results'), replay=records('transfer-results');
+  const section=read('index.html').split('id="factory-results"')[1].split('</section>')[0];
+  const rows=section.match(/<tr><th scope="row">.*?<\/tr>/g);
+  const key=r=>[r.project,r.task,r.seed].join('/');
+  const keys=new Set(replay.map(key));
+  assert.equal(keys.size,120);
+  assert.equal(attempts.length,480);
+  assert.equal(rows.length,4);
+  const rate=n=>(100*n/120).toFixed(1).replace(/\.0$/,'')+'%';
+  ['single','swarm','without','factory'].forEach((arm,i)=>{
+    const runs=attempts.filter(r=>r.arm===arm);
+    assert.deepEqual(new Set(runs.map(key)),keys);
+    const correct=runs.filter(r=>r.verified&&r.oracle),exact=correct.filter(r=>r.scoped);
+    const times=runs.map(r=>r.seconds).sort((a,b)=>a-b);
+    const values=[rate(correct.length),rate(exact.length),((times[59]+times[60])/2).toFixed(1)+' s'];
+    assert.deepEqual([...rows[i].matchAll(/<td [^>]*>(.*?)<\/td>/g)].map(m=>m[1]),values);
+    if(arm==='factory'){
+      const saved=replay.filter(r=>r.eligible);
+      assert.deepEqual(new Set(saved.map(key)),new Set(exact.filter(r=>r.checks).map(key)));
+      assert.ok(saved.every(r=>r.team_returning.hits===1&&!r.team_clean.hits&&!r.team_clean.errors&&!r.personal_returning.hits));
+      assert.ok(section.includes(saved.length+' of its '+exact.length+' exact passes'));
     }
-    assert.ok(Math.abs(results.arms[arm].median_seconds-(times[7]+times[8])/2)<.006);
   });
 });

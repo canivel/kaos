@@ -190,6 +190,25 @@ python benchmarks/factory/transfer.py "$RUN" > transfer.jsonl
 
 The transfer probe uses only passing Factory variants with saved checks. It commits their test and rule into a temporary Git repository and compares new local memories with and without team import in the same clean clone. It restores the original stub and records detection and clean controls. It measures automatic replay, not the developer's ability to find a bug by running the suite manually. It is separate from the registered team-memory study.
 
+### Results and team replay
+
+The 3.7.1 single agent and Swarm ran against the 3.8 Factory release candidate. The 3.8 snapshot predates the chat changes. Each workflow ran 120 variants with local Qwen3.8 27B MLX 4-bit, temperature zero and thinking disabled. We alternated workflow order. Five concurrent jobs shared one Mac initially. After a model server outage we retained 34 completed runs, discarded the outage outputs and finished the remaining 446 with four workers and a server restart every 20 runs. We counted three individual model errors as single-agent failures. Time includes contention.
+
+| Workflow | Tests and independent examples passed | Also exact files | Median seconds, all runs | Median seconds, exact passes | Median tokens, exact passes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 3.7.1 single agent | 85 (70.8%) | 22 (18.3%) | 266.3 | 200.8 | 21,983 |
+| 3.7.1 Swarm | 6 (5%) | 6 (5%) | 154.4 | 197.1 | 23,065.5 |
+| 3.8 Factory, learning off | 102 (85%) | 102 (85%) | 127.2 | 125.7 | 9,167.5 |
+| 3.8 Factory, automatic learning | 93 (77.5%) | 88 (73.3%) | 63.3 | 55.7 | 611.5 |
+
+The two-file rule accounts for 63 single-agent misses, including solutions with a differently named test. Swarm had to plan and implement within eight calls. A run could reach the call limit and still pass if the saved files worked. The time and token medians for exact passes describe different subsets. Tokens include model input and output.
+
+Learning off had the highest correctness. Automatic learning also changes how Factory generates a patch and its test. This comparison measures both changes together. For example, the automatic worker treated a ride count as a list. Its test matched that assumption. The separate fare examples used integers and exposed the mistake. Use an independent acceptance test when input types or boundaries matter.
+
+Of 88 exact automatic passes, 77 saved a check (64.2% of all 120 attempts). With team import, fresh clones caught 77 of 77 restored stubs and flagged zero working versions. Without import, the same clones had no applicable local checks and raised no automatic alerts. Both had the same tests on disk. This measures replay of the original fault. New failure modes need separate evaluation.
+
+[480 attempts](feature-results.jsonl) · [120 transfer records](transfer-results.jsonl) · [Scoring code](score_matrix.py)
+
 ## Kaos 3.8 regression run
 
 We ran the same 16 projects again on one Mac with local Qwen3.8 27B. Each version had one attempt per project. We audited the saved implementations against separate examples. For a returning bug to count, the project had to pass both assignments and the saved check had to identify that specific bug after the generated tests were removed.
