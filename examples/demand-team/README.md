@@ -1,6 +1,6 @@
 # Build a day-ahead forecast from four components
 
-Use Python 3.11 or newer and only its standard library. All data in the tests is synthetic. The four files must work together. The test command checks syntax as each new file arrives. The final acceptance command tests the complete system.
+Use Python 3.11 or newer and only its standard library. All data in the tests is synthetic. The four files must work together. The test command tests each available component as its file arrives. The final acceptance command tests the complete system.
 
 Time is measured in integer hours on one fixed timeline. At forecast time t, the first target hour is t+1. Each observation is an (observation hour, delivery hour, kilowatts) tuple. Input order is arbitrary. There is at most one reading per observation hour.
 
@@ -9,4 +9,4 @@ Time is measured in integer hours on one fixed timeline. At forecast time t, the
 - evaluate.py exposes accept(pairs). Each tuple is (hour, actual, baseline, candidate). Use only complete pairs. Accept only strictly lower overall mean absolute error and no worse MAE when hour modulo 24 is 17 through 21 inclusive. Require at least one eligible peak observation.
 - serve.py exposes forecast(rows, cutoff, hours, pairs). Call evaluate.accept once. Call model.predict for each requested hour. Return a list in request order. Select the candidate when accepted, otherwise the baseline.
 
-Run `python smoke.py` between changes. Run `python acceptance.py` on the assembled project. The starter intentionally fails acceptance with missing modules. Work on the four implementation files only.
+Use only `python smoke.py` to verify an assignment. After it passes, finish without running additional commands. Factory runs `python acceptance.py` independently on the assembled project. The starter intentionally fails acceptance with missing modules. Work on the four implementation files only.

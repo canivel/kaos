@@ -32,6 +32,9 @@ ROLES = {
 # One immutable initial profile per role. The matched benchmark also measures the
 # effect of assigning only the title, holding task breakdown and models fixed.
 FROZEN = "science/0"
+# Only an explicit specialist draft uses these named roles. The full guidance
+# missed its promotion threshold in the matched trial. Keep it opt-in via JSON.
+DRAFT_VERSION = FROZEN
 
 
 def profile(spec):
@@ -44,7 +47,7 @@ def profile(spec):
         return None
     if any(k in spec for k in ("guidance", "permissions", "tools", "hooks")):
         raise ValueError("Role procedures and permissions are built into Kaos.")
-    version = spec.get("procedure", VERSION)
+    version = spec.get("procedure", DRAFT_VERSION)
     if not isinstance(role, str) or role not in ROLES or version not in (VERSION, FROZEN):
         raise ValueError("Unknown specialist or procedure version.")
     outputs = spec.get("outputs")
@@ -147,17 +150,19 @@ def template(model):
         dict(
             model=model,
             role=role,
-            procedure=VERSION,
+            procedure=DRAFT_VERSION,
             outputs=[path],
             after=after,
-            task=f"Edit only {path}. Read README.md for the project interface. {task}",
+            task=f"Edit only {path}. Read README.md for the project interface. {task} Run the specified verification once. If it passes, finish.",
         )
         for role, path, after, task in stages
     ]
 
 
 def catalog():
-    return [dict(id=k, title=v[0], description=v[1], procedure=VERSION) for k, v in ROLES.items()]
+    return [
+        dict(id=k, title=v[0], description=v[1], procedure=DRAFT_VERSION) for k, v in ROLES.items()
+    ]
 
 
 def plan(root, goal, model, verify, acceptance):

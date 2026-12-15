@@ -1,0 +1,115 @@
+{
+  "model": "lmstudio-community/Qwen3.8-27B-MLX-4bit@6067b15cf581666a4aecf6af3afaba4bb5efc20c",
+  "arms": {
+    "general": {
+      "verified": 32,
+      "attempts": 36,
+      "percent": 88.89,
+      "tokens": 495051,
+      "tokens_per_verified": 15470,
+      "median_seconds": 85.33,
+      "outcomes": {
+        "verified": 32,
+        "tool_loop": 1,
+        "acceptance": 3
+      },
+      "passed_by_kind": {
+        "repair": 11,
+        "integration": 12,
+        "new": 9
+      },
+      "complete_families": 10
+    },
+    "science/0": {
+      "verified": 32,
+      "attempts": 36,
+      "percent": 88.89,
+      "tokens": 527256,
+      "tokens_per_verified": 16477,
+      "median_seconds": 92.59,
+      "outcomes": {
+        "verified": 32,
+        "acceptance": 3,
+        "tool_loop": 1
+      },
+      "passed_by_kind": {
+        "repair": 11,
+        "integration": 12,
+        "new": 9
+      },
+      "complete_families": 10
+    },
+    "science/1": {
+      "verified": 27,
+      "attempts": 36,
+      "percent": 75.0,
+      "tokens": 623232,
+      "tokens_per_verified": 23083,
+      "median_seconds": 109.54,
+      "outcomes": {
+        "verified": 27,
+        "timeout": 3,
+        "acceptance": 3,
+        "tool_loop": 2,
+        "modelcallerror": 1
+      },
+      "passed_by_kind": {
+        "repair": 7,
+        "integration": 11,
+        "new": 9
+      },
+      "complete_families": 8
+    }
+  },
+  "paired": {
+    "general": {
+      "candidate_only": 0,
+      "baseline_only": 5,
+      "ties": 31,
+      "gain_pp": -13.89,
+      "family_ci95_pp": [
+        -33.33,
+        0.0
+      ],
+      "by_family": {
+        "asof": -1,
+        "buckets": 0,
+        "calibration": 0,
+        "demand": 0,
+        "duration": 0,
+        "fleet": 0,
+        "invalid": -3,
+        "quality": -1,
+        "scaler": 0,
+        "segments": 0,
+        "sensor": 0,
+        "threshold": 0
+      }
+    },
+    "science/0": {
+      "candidate_only": 1,
+      "baseline_only": 6,
+      "ties": 29,
+      "gain_pp": -13.89,
+      "family_ci95_pp": [
+        -36.11,
+        2.78
+      ],
+      "by_family": {
+        "asof": -2,
+        "buckets": 0,
+        "calibration": 0,
+        "demand": 0,
+        "duration": 1,
+        "fleet": 0,
+        "invalid": -3,
+        "quality": -1,
+        "scaler": 0,
+        "segments": 0,
+        "sensor": 0,
+        "threshold": 0
+      }
+    }
+  },
+  "meets_primary_threshold": false
+}

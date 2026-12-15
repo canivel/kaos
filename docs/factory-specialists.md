@@ -6,7 +6,7 @@
 
 At midnight we predict the next 24 hours of electricity demand. The current service repeats last week’s reading for each hour. We want to replace it with the median of the past seven readings for that hour. Two conditions have to hold. The average absolute error must fall and the evening error must stay the same or fall. A reading delivered after the forecast deadline must never affect a prediction.
 
-Copy [the starter](../examples/demand-team) to an empty project folder. It contains an interface description, a syntax check and a separate acceptance test. Run the acceptance test before you start. It fails because the four Python modules are missing.
+Copy [the starter](../examples/demand-team) to an empty project folder. It contains an interface description, a component test and a separate acceptance test. Run the acceptance test before you start. It fails because the four Python modules are missing.
 
 ## Review the assignments
 
@@ -23,10 +23,12 @@ In a source checkout with the desktop dependencies installed, run `PYTHONPATH=. 
 
 The model and evaluation workers can start together after the data worker finishes. The serving worker receives all three patches. Click a role to edit the task. If you change a required output, update the file named in the task too. **Use General** keeps the assignments and removes specialist procedures and output contracts.
 
+![Qwen running the model and evaluation assignments in separate worker copies](../website/assets/factory/team-parallel.webp)
+
 ## Run and verify the change
 
 1. Choose a configured model for each assignment. Each worker has up to 30 steps. Check the shared budget before approving. Hosted providers can receive project context and charge for calls. The draft makes no model calls.
-2. Review **Verification plan**. For the starter, check that the two commands run the correct Python environment. The first checks syntax. The final test checks the four modules together. The acceptance script is visible in this teaching project.
+2. Review **Verification plan**. For the starter, check that the two commands run the correct Python environment. The first checks every available component. The starter includes tests for delayed readings, missing values, evening error and rollback. The final test checks the four modules together. The acceptance script is visible in this teaching project.
 3. Choose **Check assignments**. After reviewing the commands and project, approve work in temporary copies and start. Watch the worker states. A missing file or an extra edited file fails that assignment. Downstream workers need all their inputs.
 4. Open the final acceptance output. A test reading of 400 kW arrives one hour late. It must be excluded. The baseline is 9 kW and the median is 5 kW. When the candidate improves the overall score but increases evening error, the service must return 9 kW.
 5. Review the diff and the output digests. Kaos checks each worker’s file contents on the combined patch. Recheck if unrelated project files changed. Applying writes the reviewed changes to the local folder. It never deploys the service.
@@ -48,4 +50,4 @@ kaos factory run team-plan.json --approve
 
 For an MCP preview, call `harness_factory_workflow` with `{"goal":"Forecast hourly electricity demand","specialists":true}`. The response contains a draft with placeholder model names. For a completed build, use `harness_factory_show` with the project’s `cwd` and `run_id` to see the roles, procedure versions, output counts and digests. These tools cannot approve work.
 
-See the [comparison protocol](../benchmarks/factory/science/protocol.md) for how we measure an assignment against General Factory.
+In [108 matched builds](../benchmarks/factory/science/README.md), General and role-only workers each completed 88.9% of tasks. Workers with full procedures completed 75.0%. General remains the default. The team draft uses the role and file contract (`science/0`). To try the longer procedure in a separate experiment, change the `procedure` values in the draft JSON to `science/1` and review the plan again.

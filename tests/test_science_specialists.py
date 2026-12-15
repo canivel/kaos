@@ -231,3 +231,30 @@ async def test_changed_evidence_cannot_reach_review(lab, monkeypatch):
     assert run["state"] == "failed"
     assert "handoff" in run["error"]
     assert not (Path(plan["cwd"]) / "serve.py").exists()
+
+
+def test_draft_keeps_the_benchmarked_procedure_opt_in():
+    team = specialists.template("local")
+    assert all(task["procedure"] == specialists.FROZEN for task in team)
+    assert {role["procedure"] for role in specialists.catalog()} == {specialists.FROZEN}
+    assert not specialists.profile(team[0])["guidance"]
+    assert specialists.profile(dict(team[0], procedure="science/1"))["guidance"]
+
+
+@pytest.mark.parametrize("broken", list(CHANGES))
+def test_starter_detects_a_missing_component_interface(tmp_path, broken):
+    import subprocess
+
+    folder = tmp_path / "forecast"
+    shutil.copytree(EXAMPLE, folder)
+    for name, code in CHANGES.items():
+        (folder / name).write_text(code)
+        check = subprocess.run([sys.executable, "-B", "smoke.py"], cwd=folder, capture_output=True)
+        assert check.returncode == 0, check.stderr
+        if name == broken:
+            (folder / name).write_text("pass\n")
+            check = subprocess.run(
+                [sys.executable, "-B", "smoke.py"], cwd=folder, capture_output=True
+            )
+            assert check.returncode != 0 and b"ImportError" in check.stderr
+            break
