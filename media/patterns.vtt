@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:10.592
+A customer paid once. The provider sent the same event twice. I want one credit. I asked a local Qwen model to plan the fix in Kaos.
+
+00:00:11.092 --> 00:00:24.008
+The planner split this into two assignments. First store the event ID. Then use that store in the payment handler. I want to keep this order for other projects, so I choose Save plan as pattern.
+
+00:00:24.508 --> 00:00:36.592
+I shortened the instructions and added two phrases that should suggest this pattern. The second step uses a placeholder for the next goal. After one means it waits for the event store.
+
+00:00:37.092 --> 00:00:50.133
+Now I am working on memberships. A duplicate renewal could extend a subscription twice. When I type webhooks, Kaos suggests the pattern locally. I can review it or keep my own plan.
+
+00:00:50.633 --> 00:01:03.092
+I chose Use pattern. The second assignment now includes the renewal request, and it still waits for the first. I need to choose tests for this project and approve the build before workers start.

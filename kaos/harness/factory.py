@@ -703,6 +703,7 @@ class Factory:
         issue=None,
         approved_tree=None,
         _prior=None,
+        _simple=None,
     ):
         self._idle()
         goal = _valid_text(goal, "a goal", 4000)
@@ -842,6 +843,8 @@ class Factory:
                 error="",
                 patch="",
             )
+        if _simple:
+            run["simple"] = _simple
         if _prior:
             for w, old in zip(workers, _prior["workers"], strict=True):
                 w.update(

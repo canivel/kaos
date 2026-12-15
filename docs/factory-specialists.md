@@ -12,7 +12,9 @@ Copy [the starter](../examples/demand-team) to an empty project folder. It conta
 
 ## Review the assignments
 
-In a source checkout with the desktop dependencies installed, run `PYTHONPATH=. python scripts/forecast_preview.py --team`. This creates a local starter in `~/.kaos-checks-preview/DemandTeam`. You can also choose **Software Factory → New build → Data Science team** with your own folder. The draft uses the example interfaces. Adjust the tasks, filenames, dependencies and tests to fit your project.
+For the example in the video, open **Patterns → Data Science → Forecast assignments**. Choose **Use pattern** for a general data science project or **Make a copy** to [customize the steps](factory-patterns.md).
+
+In a source checkout with the desktop dependencies installed, run `PYTHONPATH=. python scripts/forecast_preview.py --team`. This creates a local starter in `~/.kaos-checks-preview/DemandTeam`. You can also choose **Software Factory → New build → Advanced → Patterns → Data Science → Forecast assignments** with your own folder. The draft uses the example interfaces. Adjust the tasks, filenames, dependencies and tests to fit your project.
 
 ![Four roles and the order in which they start](../website/assets/factory/team-plan.webp)
 
@@ -63,7 +65,7 @@ This path supports Python, JavaScript, TypeScript, Rust, Go, Java, Kotlin, Swift
 
 An electricity meter reports its 9 a.m. reading at noon. You want the forecast made at 10 a.m. to ignore it. Put that requirement in the owner acceptance test. A syntax check alone cannot detect the mistake.
 
-1. Open a trusted copy of [demand-team](../examples/demand-team) and choose **New build → Data Science team**. Use a model you configured. Confirm the project test and final acceptance test are distinct. Use trusted, repeatable commands. Kaos runs the final test multiple times in temporary copies.
+1. Open a trusted copy of [demand-team](../examples/demand-team) and choose **New build → Advanced → Patterns → Data Science → Forecast assignments**. Use a model you configured. Confirm the project test and final acceptance test are distinct. Use trusted, repeatable commands. Kaos runs the final test multiple times in temporary copies.
 2. Set **Agent evolution** to **Evaluate contributions**, **Review learned checks** or **Automatic checks**. You can choose a mode before **Suggest plan**. For a manual assignment start with `Edit only features.py.` and describe the task. Choose **Select specialists** after changing files, dependencies, tests or models.
 3. Inspect each selection. Kaos uses a matching project result first, then a compatible team structure you shared on this device. Otherwise it derives a role from the filename and task. Ambiguous inputs use a file-specific developer. Each specialist owns one source file. These are versioned procedures using your configured models. Selection costs no model calls.
 4. Approve the plan. Factory checks the assembled result twice and repeats the owner test twice with one change removed at a time. Each verified file must turn both passes into failures with exit code 1. A missing module can cause that failure, so review the diff and test the behavior separately. A test that still passes gives no credit. Retries and model substitutions get no individual credit.

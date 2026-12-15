@@ -1566,6 +1566,18 @@ async def api_factory(request: Request) -> JSONResponse:
     rid = data.get("id")
     cwd = data.get("cwd")
     try:
+        if action in ("patterns", "pattern", "save_pattern", "delete_pattern"):
+            from kaos.harness import factory_patterns as patterns
+            if action == "patterns":
+                result = patterns.discover(d.afs, data.get("goal", ""), cwd, data.get("tasks"))
+            elif action == "pattern":
+                result = patterns.preview(d.afs, rid, data.get("goal"))
+            elif action == "delete_pattern":
+                result = patterns.delete(d.afs, rid, approved=data.get("approved"))
+            else:
+                result = patterns.save(d.afs, data.get("name"), data.get("assignments"),
+                    data.get("terms", []), approved=data.get("approved"), replace=rid)
+            return JSONResponse(result)
         if action in ("evolve", "evidence", "hold_specialist"):
             from kaos.harness import evolution
             if not isinstance(cwd, str) or not cwd.strip():
@@ -1680,10 +1692,22 @@ async def api_factory(request: Request) -> JSONResponse:
                    for w in f.get(rid)["workers"]):
                 raise ValueError("Reconnect the approved models before resuming.")
             return JSONResponse(f.resume(rid,mode,prefs["budget"]))
-        if action == "plan" and data.get("model") in models:
+        if action == "simple" or (action == "plan" and data.get("model") in models):
             if d.plan_request:
                 raise ValueError("A planner is already running.")
-            task = asyncio.create_task(f.plan(cwd, data.get("goal"), data["model"], mode, prefs["budget"]))
+            if action == "simple":
+                from kaos.harness import factory_simple
+                if prefs["mode"] not in ("auto", "ask") or data.get("approved") is not True:
+                    raise ValueError("Allow changes and approve this build first.")
+                model = prefs.get("model")
+                if model not in models:
+                    model = next((m for m in d.model_order()[0] if m in models), None)
+                if not model:
+                    model = next((m["name"] for m in d.models()), None)
+                task = asyncio.create_task(factory_simple.start(
+                    f, cwd, data.get("goal"), model, mode, prefs["budget"], approved=True))
+            else:
+                task = asyncio.create_task(f.plan(cwd, data.get("goal"), data["model"], mode, prefs["budget"]))
             d.plan_request = (str(rid or ""), task)
             try:
                 return JSONResponse(await task)
