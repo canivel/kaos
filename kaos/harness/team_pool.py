@@ -20,6 +20,30 @@ LEASE = 90
 FIELDS = ("goal", "assignments", "verify", "acceptance", "scenario")
 
 
+def check_set(service, ws, mode, verify):
+    """Portable identity. Exclude machine-specific IDs, scores and absolute paths."""
+    from kaos.harness import browser, checks, regression
+
+    rules, scenarios = [], []
+    if mode != "off":
+        for rule, entry in checks.entries(service.bank, ws.scope):
+            if isinstance(rule, regression.Regression):
+                contents = regression._read(ws.root, rule.test)
+                if (
+                    not contents
+                    or regression.digest(contents) != rule.content_hash
+                    or regression.digest(verify.encode()) != rule.command_hash
+                ):
+                    raise ValueError(
+                        "A regression test or its verifier differs from the active check."
+                    )
+            if checks.conflicts(service.bank, ws.scope, rule, entry["entry_id"]):
+                raise ValueError("Resolve conflicting active checks before dispatch.")
+            rules.append(checks.canonical(rule))
+        scenarios = [_fingerprint(x["spec"]) for x in browser.library(service.afs, ws.scope)]
+    return _fingerprint(["kaos-checks-v1", mode, sorted(rules), sorted(scenarios)])
+
+
 def prepare(service, plan, mode, calls):
     from kaos.harness.factory_queue import seal
 
@@ -32,7 +56,14 @@ def prepare(service, plan, mode, calls):
         snapshot = ws.snapshot("team delivery manifest")
         tree = ws._shadow("rev-parse", snapshot + "^{tree}").stdout.strip()
         revision = seal(service, ws, snapshot, mode, plan["assignments"])
-    return _fingerprint([tree, mode, calls, {k: plan.get(k) for k in FIELDS}]), revision
+        policy = check_set(service, ws, mode, plan["verify"])
+        if seal(service, ws, snapshot, mode, plan["assignments"]) != revision:
+            raise ValueError("The review inputs changed while preparing this plan.")
+    return (
+        _fingerprint([tree, mode, calls, policy, {k: plan.get(k) for k in FIELDS}]),
+        revision,
+        policy,
+    )
 
 
 def _digest(token):
@@ -57,6 +88,8 @@ class Pool:
             CREATE TABLE IF NOT EXISTS members(project TEXT,name TEXT,role TEXT,key TEXT UNIQUE,PRIMARY KEY(project,name));
             CREATE TABLE IF NOT EXISTS work(id TEXT PRIMARY KEY,project TEXT,manifest TEXT,cap INTEGER,
               submitter TEXT,reviewer TEXT,runner TEXT,state TEXT,lease TEXT,expires REAL,created REAL,run TEXT);
+            CREATE TABLE IF NOT EXISTS policies(project TEXT,version INTEGER,checks TEXT,reviewer TEXT,at REAL,
+              PRIMARY KEY(project,version));
             CREATE TABLE IF NOT EXISTS audit(project TEXT,actor TEXT,job TEXT,action TEXT,at REAL);
             """)
 
@@ -139,6 +172,43 @@ class Pool:
             ).fetchall():
                 self._stop(db, row["id"], "interrupted")
             action = data.get("action")
+            if action in ("policies", "pin", "submit", "approve", "claim"):
+                versions = db.execute(
+                    "SELECT version,checks,reviewer,at FROM policies WHERE project=? ORDER BY version DESC LIMIT 100",
+                    (project,),
+                ).fetchall()
+                current = versions[0] if versions else None
+                if action == "policies":
+                    return [dict(row) for row in versions]
+                if action == "pin":
+                    version = data.get("version")
+                    fingerprint = data.get("checks")
+                    if (
+                        role != "reviewer"
+                        or type(version) is not int
+                        or version != (current["version"] if current else 0)
+                        or not isinstance(fingerprint, str)
+                        or not re.fullmatch("[a-f0-9]{64}", fingerprint)
+                        or (current and current["checks"] == fingerprint)
+                    ):
+                        raise ValueError("Review the current check set and version.")
+                    db.execute(
+                        "INSERT INTO policies VALUES(?,?,?,?,?)",
+                        (project, version + 1, fingerprint, name, now),
+                    )
+                    self._record(db, project, name, "pin " + str(version + 1))
+                    for row in db.execute(
+                        "SELECT id FROM work WHERE project=? AND state IN ('pending','ready','running')",
+                        (project,),
+                    ).fetchall():
+                        self._stop(db, row["id"], "checks_changed")
+                    return dict(version=version + 1, checks=fingerprint)
+                if current and (
+                    data.get("checks") != current["checks"]
+                    or type(data.get("version")) is not int
+                    or data["version"] != current["version"]
+                ):
+                    raise ValueError("The reviewed checks changed. Reconcile the local project.")
             if action == "status":
                 budget = dict(
                     db.execute(
@@ -266,15 +336,17 @@ class Pool:
         return Starlette(routes=[Route("/v1/pool", post, methods=["POST"])])
 
 
-async def dispatch(service, request, plan, mode, calls, *, approved=None):
+async def dispatch(service, request, plan, mode, calls, *, approved=None, version=0):
     """Claim one exact local plan. The coordinator never supplies commands or prompts."""
     import asyncio
 
     service._idle()
-    manifest, seal = prepare(service, plan, mode, calls)
-    if approved is not None and approved != (manifest, seal):
+    manifest, seal, policy = prepare(service, plan, mode, calls)
+    if approved is not None and approved != (manifest, seal, policy):
         raise ValueError("The approved plan changed.")
-    lease = await request(action="claim", manifest=manifest, calls=calls)
+    lease = await request(
+        action="claim", manifest=manifest, calls=calls, checks=policy, version=version
+    )
     if not lease:
         return None
     run = service.start(**plan, mode=mode, ceiling=f"{calls} calls", approved_tree=seal)

@@ -1361,7 +1361,7 @@ kaos plugins
 
 ### Factory development commands
 
-The [team coordinator walkthrough](team-pool.md) covers `kaos factory pool create`, `register`, `serve`, `connect`, `client` and `revoke`. A separate reviewer must approve the matching plan before a runner can claim it.
+The [team coordinator walkthrough](team-pool.md) covers `kaos factory pool create`, `register`, `serve`, `connect`, `inspect`, `client` and `revoke`. A separate reviewer must approve the matching plan before a runner can claim it.
 
 The [Factory preview](factory-39.md) includes polling for a single trusted regression, reviewing evidence and serving static releases on loopback. All commands below use the current project and database unless you select another.
 

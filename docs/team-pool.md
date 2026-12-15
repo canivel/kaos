@@ -31,7 +31,7 @@ The submitter, reviewer and runner each need a copy of the same source, plan, le
 }
 ```
 
-The fingerprint includes the source tree, plan fields, learning mode and call limit. The local path can differ. Review the provider configuration, project policy, hooks, test commands and check library separately on each runner. They remain local. Use a dedicated checkout and a trusted model.
+The fingerprint includes the source tree, plan fields, learning mode, active checks, saved browser scenarios and call limit. The local path can differ. Review the provider configuration, project policy, hooks and test commands separately on each runner. They remain local. Use a dedicated checkout and a trusted model.
 
 ## Submit, approve and claim
 
@@ -41,6 +41,25 @@ The fingerprint includes the source tree, plan fields, learning mode and call li
 4. Use `kaos factory pool client status` and `kaos factory pool client audit` to inspect activity. Use `kaos factory show RUN_ID` on the runner for the private patch and independent test results. A runner reports its own verdict. A reviewer must check the evidence before delivery.
 
 The project reserves the entire per-job call allowance at dispatch, including for failed and interrupted jobs. The 120-call project above can dispatch ten 12-call jobs. This is a limit on reservations. Actual model charges depend on the provider. A run can use fewer calls than its reservation.
+
+## Require the same checks across runners
+
+For example, a maintainer accepts a new check for duplicate camera imports. A runner that missed the Git update should wait. First, share the test and its check through the [project repository](project-checks.md#sharing-a-regression-test-with-a-teammate). Verify the test and its command locally. Each participant can compare the `checks` fingerprint without sending any file names or test contents to the coordinator.
+
+```sh
+kaos factory pool inspect /tmp/plan.json --calls 12
+kaos factory pool client policies
+```
+
+To require this exact set across the project, a reviewer copies the `checks` value into the following command. Use version 0 only when no policy exists. A change invalidates all pending approvals, waiting jobs and active leases for the project. Coordinate with other runners first.
+
+```sh
+kaos factory pool client pin --version 0 --digest CHECKS_HASH --spec /tmp/plan.json --calls 12 --approve
+```
+
+The coordinator returns version 1. Add `--version 1` to each submit, approve and run command above. When a rule retires, review the new list locally and pin the new fingerprint with the current version. Even if you restore an earlier set, the version increases. An offline runner must reconcile its own active checks, version and plan before it can take new work.
+
+These fingerprints detect mismatches among trusted clients. They cannot prove an untrusted computer ran the tests. Definitions still travel through Git. A stale test file, a different verifier or conflicting rules block local preparation. Private active rules also affect the fingerprint. Use a dedicated shared runner profile when personal projects have different rules.
 
 ## Stop a job or revoke access
 

@@ -94,3 +94,58 @@ async def test_team_worker_uses_only_the_approved_local_recipe(project):  # noqa
         status = await request("observer", action="status")
         assert status["budget"]["spent"] == 12 and status["jobs"][0]["state"] == "review"
         assert str(root) not in str(status) and data["goal"] not in str(status)
+
+
+def test_check_policy_blocks_old_clients_and_expires_open_jobs(project):  # noqa: F811
+    pool = Pool()
+    keys = enroll(pool)
+    outsider = enroll(pool, "guest")
+
+    def call(role, action, **data):
+        return pool.request(keys[role], dict(action=action, **data))
+
+    first = dict(checks="1" * 64, version=0)
+    with pytest.raises(ValueError):
+        call("runner", "pin", **first)
+    assert call("reviewer", "pin", **first)["version"] == 1
+    spec = dict(manifest="a" * 64, calls=4)
+    with pytest.raises(ValueError):
+        call("submitter", "submit", **spec)
+    spec.update(checks=first["checks"], version=1)
+    job = call("submitter", "submit", **spec)
+    call("reviewer", "approve", **job, **spec)
+    ticket = call("runner", "claim", **spec)
+    call("reviewer", "pin", checks="2" * 64, version=1)
+    with pytest.raises(ValueError):
+        call("runner", "finish", **ticket, run="after", state="review")
+    with pytest.raises(ValueError):
+        call("reviewer", "pin", **first)
+    with pytest.raises(ValueError):
+        call("submitter", "submit", **spec)
+    assert call("observer", "status")["jobs"][0]["state"] == "checks_changed"
+    assert [v["version"] for v in call("observer", "policies")] == [2, 1]
+    assert pool.request(outsider["observer"], dict(action="policies")) == []
+    # Restoring a prior check set still requires fresh approval.
+    call("reviewer", "pin", checks=first["checks"], version=2)
+    with pytest.raises(ValueError):
+        call("submitter", "submit", **spec)
+    spec.update(version=3)
+    assert call("submitter", "submit", **spec)["job"] != job["job"]
+
+
+def test_portable_plan_includes_active_check_content(project):  # noqa: F811
+    from tests.test_check_credit import add_check
+    from kaos.harness.workspace import scope_key
+
+    root, db = project
+    scope = scope_key(root)
+    service = Factory(db, None)
+    data = dict(plan(root), acceptance="python -m unittest")
+    initial = prepare(service, data, "auto", 4)
+    eid = add_check(service.bank, scope)
+    changed = prepare(service, data, "auto", 4)
+    assert initial[0] != changed[0] and initial[2] != changed[2]
+    assert service.bank.set_status(scope, eid, "pending").accepted
+    pending = prepare(service, data, "auto", 4)
+    assert pending[0] == initial[0] and pending[2] == initial[2]
+    assert pending[1] != initial[1]

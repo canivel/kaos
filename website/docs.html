@@ -165,7 +165,7 @@ kaos factory show RUN_ID</code></pre></div><p>Wait for <code>paused</code>. Afte
 <p><strong>Tests cannot start.</strong> Check that the runner is on PATH. Ignored dependencies such as <code>.venv</code> and <code>node_modules</code> are absent from project copies. macOS uses sandbox-exec, Linux needs bubblewrap and Windows uses AppContainer for verification.</p>
 <p><strong>Changes overlap.</strong> Assign each file to one worker. Put dependent changes in a separate assignment. Changes to protected files and existing tests can block a build.</p>
 <p><strong>No new check.</strong> Verify that learning is enabled, the project command discovers the new test and the assertion has a unique failure message such as <code>KAOS_EXPECT:duplicate_ack</code>. A passing suite alone cannot establish a new check.</p>
-<p><strong>Privacy.</strong> Run trusted projects. Offline command isolation limits writes and networking. Workers can still read files and send context to your configured model provider.</p><p><a href="https://github.com/canivel/kaos/tree/desktop-v3.8.0/docs">All reference guides ↗</a></p></section></div>
+<p><strong>Privacy.</strong> Run trusted projects. Offline command isolation limits writes and networking. Workers can still read files and send context to your configured model provider.</p><p><a href="https://github.com/canivel/kaos/tree/desktop-v3.8.0/docs">All reference guides ↗</a></p></section>
 <section id="schedule"><p class="label">10 &nbsp; / &nbsp; Development preview</p>
 <h2>Schedule a fix and review the result</h2>
 <p>A transfer resumes and the client counts the same chunk twice. In <strong>New build</strong>, link the issue, describe the bug and enter a separate test that repeats the acknowledgement. Kaos requires it to fail twice before a worker starts.</p>
@@ -177,7 +177,9 @@ kaos factory show RUN_ID</code></pre></div><p>Wait for <code>paused</code>. Afte
 <p>Two separate fixes replaced <code>library.save(…)</code> with <code>library.saveOnce(…)</code> in a camera importer and an album importer. Both passed their acceptance tests. After you enable the proposed rule, ask for a drag-and-drop importer without mentioning retries.</p>
 <img loading="lazy" src="assets/factory/recurrence.webp" width="1320" height="890" style="width:100%;height:auto" alt="A scripted worker uses the original save call in drop.cjs. Kaos reports the failing line and verifies the repair.">
 <p>In this scripted example, the worker used the old call. Kaos sent the failing line back and checked the replacement. The green result confirms the rule passed on the next edit.</p>
-<p><a href="developers.html#schedule">Use the queue from the CLI or MCP →</a></p></section>
+<h3>What happens if a teammate misses the new rule?</h3>
+<p>Share the check through Git. In the self-hosted team queue, the submitter, reviewer and runner each compare a fingerprint of their active checks and browser scenarios. A runner with an older set cannot claim that plan. A reviewer can also <a href="developers.html#pool">require one version across the project</a>.</p>
+<p><a href="developers.html#schedule">Use the queue from the CLI or MCP →</a></p></section></div>
 </div>
 </main>
 <footer>

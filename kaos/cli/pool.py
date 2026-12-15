@@ -78,26 +78,29 @@ def serve():
 
 @pool.command()
 @click.argument(
-    "action", type=click.Choice(["submit", "approve", "run", "status", "stop", "audit"])
+    "action",
+    type=click.Choice(["submit", "approve", "run", "status", "stop", "audit", "policies", "pin"]),
 )
 @click.option("--spec", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--job")
+@click.option("--version", type=click.IntRange(0), default=0, help="Reviewed check set version.")
+@click.option("--digest", help="Exact local check set fingerprint to pin.")
 @click.option("--calls", type=click.IntRange(1, 120))
 @click.option("--max-jobs", type=click.IntRange(1, 100), default=1, show_default=True)
 @click.option("--wait", is_flag=True, help="Poll for matching plans until the local job limit.")
 @click.option("--approve", is_flag=True, help="Confirm the local recipe and per-job budget.")
 @click.pass_obj
-def client(obj, action, spec, job, calls, max_jobs, wait, approve):
+def client(obj, action, spec, job, version, digest, calls, max_jobs, wait, approve):
     """Use a member credential on a trusted computer. Only plan hashes leave the runner."""
     import httpx
     from kaos.harness.team_pool import dispatch, prepare
 
     service, mode = obj
-    if action in ("approve", "run", "stop") and not approve:
+    if action in ("approve", "run", "stop", "pin") and not approve:
         raise click.ClickException("Review the action and add --approve.")
     if action in ("approve", "stop") and not job:
         raise click.ClickException("Pass --job.")
-    if action in ("submit", "approve", "run") and (not spec or not calls):
+    if action in ("submit", "approve", "run", "pin") and (not spec or not calls):
         raise click.ClickException("Pass a trusted local --spec and --calls.")
     if not sys.stdin.isatty():
         raise click.ClickException("Enter the member token in a private interactive session.")
@@ -117,17 +120,27 @@ def client(obj, action, spec, job, calls, max_jobs, wait, approve):
                 return r.json()
 
             data = dict(action=action, job=job)
-            if action in ("submit", "approve", "run"):
+            if action in ("submit", "approve", "run", "pin"):
                 plan = json.loads(spec.read_text(encoding="utf-8"))
-                fingerprint, revision = prepare(service, plan, mode, calls)
-                data.update(manifest=fingerprint, calls=calls)
+                fingerprint, revision, policy = prepare(service, plan, mode, calls)
+                data.update(manifest=fingerprint, calls=calls, checks=policy, version=version)
+                if action == "pin" and (mode == "off" or digest != policy):
+                    raise ValueError(
+                        "Enable checks and supply the exact local fingerprint from pool inspect."
+                    )
                 if action == "run":
                     remaining = max_jobs
                     while remaining:
-                        if prepare(service, plan, mode, calls) != (fingerprint, revision):
+                        if prepare(service, plan, mode, calls) != (fingerprint, revision, policy):
                             raise ValueError("The local runner configuration or project changed.")
                         result = await dispatch(
-                            service, send, plan, mode, calls, approved=(fingerprint, revision)
+                            service,
+                            send,
+                            plan,
+                            mode,
+                            calls,
+                            approved=(fingerprint, revision, policy),
+                            version=version,
                         )
                         if result:
                             click.echo(json.dumps(result))
@@ -145,5 +158,40 @@ def client(obj, action, spec, job, calls, max_jobs, wait, approve):
         raise click.ClickException(
             "Coordinator unreachable or operation refused. Check access, job state and remaining calls."
         ) from exc
+    except (ValueError, TypeError, KeyError, OSError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
+@pool.command()
+@click.argument("spec", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--calls", type=click.IntRange(1, 120), required=True)
+@click.pass_obj
+def inspect(obj, spec, calls):
+    """Inspect the local checks without contacting a coordinator."""
+    from kaos.harness.team_pool import prepare
+    from kaos.harness import browser, checks
+    from kaos.harness.workspace import scope_key
+
+    service, mode = obj
+    try:
+        plan = json.loads(spec.read_text(encoding="utf-8"))
+        manifest, _, policy = prepare(service, plan, mode, calls)
+        scope = scope_key(plan["cwd"])
+        rules = (
+            [checks.describe(r, item) for r, item in checks.entries(service.bank, scope)]
+            if mode != "off"
+            else []
+        )
+        scenarios = (
+            [x["spec"]["name"] for x in browser.library(service.afs, scope)]
+            if mode != "off"
+            else []
+        )
+        click.echo(
+            json.dumps(
+                dict(mode=mode, manifest=manifest, checks=policy, rules=rules, scenarios=scenarios),
+                indent=2,
+            )
+        )
     except (ValueError, TypeError, KeyError, OSError) as exc:
         raise click.ClickException(str(exc)) from exc
