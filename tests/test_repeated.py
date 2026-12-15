@@ -1,3 +1,4 @@
+import ast
 import sys
 
 import pytest
@@ -15,7 +16,10 @@ NEW = "return client.saveOnce(photo)"
 def test_replacement(extension):
     file = "api/upload." + extension
     rule = repeated.replacement(file, OLD, NEW)
-    assert rule.applies(file) and rule.violations(OLD) and not rule.violations(NEW)
+    parse = ast.parse if extension == "py" else str
+    assert rule.applies(file)
+    assert list(rule.violations(parse(OLD))) == [1]
+    assert not list(rule.violations(parse(NEW)))
     assert not rule.applies("unrelated." + extension)
     for a, b in [
         (OLD, NEW + "+1"),
@@ -26,10 +30,30 @@ def test_replacement(extension):
         assert repeated.replacement(file, a, b) is None
 
 
+def test_python_call_migration_ignores_examples_and_resolves_aliases():
+    for template in [
+        '"""\n{}\n"""',
+        "def broken(:\n    {}",
+        "from client import unsafeSave as save\nsave(photo)\n{}",
+    ]:
+        assert repeated.replacement("photo.py", template.format(OLD), template.format(NEW)) is None
+    rule = repeated.replacement("photo.py", OLD, NEW)
+    sample = ast.parse(
+        "from client import unsafeSave as save\n"
+        'message = "client.unsafeSave(photo)"\n'
+        "# client.unsafeSave(photo)\n"
+        "otherclient.unsafeSave(photo)\n"
+        "save(photo)\n"
+        "client.unsafeSave (photo)\n"
+    )
+    assert list(rule.violations(sample)) == [5, 6]
+
+
 @sandbox
-async def test_infer_and_review_after_two_accepted_builds(project):  # noqa: F811
+@pytest.mark.parametrize("extension", ["js", "py"])
+async def test_infer_and_review_after_two_accepted_builds(project, extension):  # noqa: F811
     root, db = project
-    files = ["photo.js", "album.js"]
+    files = ["photo." + extension, "album." + extension]
     for name in files:
         (root / name).write_text(OLD)
     service = Factory(db, lambda _: Editor({name: NEW}, {}))
@@ -55,7 +79,7 @@ async def test_infer_and_review_after_two_accepted_builds(project):  # noqa: F81
     assert result["status"] == "pending" and result["observations"] == history
     assert service.bank.set_status(run["scope"], result["entry_id"], "active").accepted
     ((rule, _),) = checks.entries(service.bank, run["scope"])
-    assert rule.violations(OLD)
+    assert list(rule.violations(ast.parse(OLD) if extension == "py" else OLD)) == [1]
 
 
 def test_false_alarm_keeps_evidence_separate(project):  # noqa: F811

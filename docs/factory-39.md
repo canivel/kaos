@@ -36,6 +36,8 @@ Use `work --once` for one poll. For an unlinked plan, add `--count 3 --interval 
 
 ## Intervene without restarting the whole build
 
+If you interrupt the CLI runner during a build, Kaos requests a stop and waits for the worker to finish before releasing the queue. Check the interrupted schedule and the linked build before rescheduling it. A stopped build cannot be applied. A process crash can also leave an interrupted schedule.
+
 During an assignment, choose **Reassign** to discard that attempt and start the approved fallback from the same prerequisites. The previous attempt still counts toward the budget. **Cancel assignment** stops that assignment, blocks its dependents and prevents the incomplete build from reaching review.
 
 For the CLI, read the active attempt token from `workers[].attempts[-1].active` in `kaos factory show RUN_ID`. Use `kaos factory worker RUN_ID 1 reassign --attempt TOKEN` or replace `reassign` with `cancel`. A stale token cannot cancel a replacement.
@@ -77,6 +79,10 @@ Kaos uses your plan for every match. It does not send a report, comment or linke
 ![An edit to drop.cjs fails the learned check and passes after repair](../website/assets/factory/recurrence.webp)
 
 The two source builds used scripted workers and real project tests. After review, a third worker received only a request for a drag-and-drop importer. Kaos detected the old API call, supplied the failing line and checked the next edit.
+
+For Python files, Kaos checks the syntax of each call. It ignores text in comments and string examples. After you accept a change from `client.unsafeSave(photo)` to `client.saveOnce(photo)`, calling `save(photo)` after `from client import unsafeSave as save` also triggers the check. It does not resolve dynamic method names or follow objects across modules.
+
+Other supported file types use the exact call text. A comment containing the old spelling can trigger a warning, and a different alias can go undetected. Inspect the proposed folder and extension before enabling a rule.
 
 ## Report an incorrect check
 

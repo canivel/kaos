@@ -1,5 +1,6 @@
 """Propose API migrations observed in separate, accepted Factory changes."""
 
+import ast
 from dataclasses import asdict
 import json
 from pathlib import PurePosixPath
@@ -49,6 +50,23 @@ def replacement(path, before, after):
     old, new = x["name"], y["name"]
     if old == new or old in after or before.count(old) != 1 or new in before:
         return None
+    if file.suffix == ".py":
+        # Require an actual call on the edited line. A docstring can contain
+        # identical-looking examples, and a surviving alias still calls the old API.
+        try:
+            original, edited = ast.parse(before), ast.parse(after)
+        except (SyntaxError, ValueError, RecursionError):
+            return None
+        line = next(i for i, (left, right) in enumerate(zip(a, b), 1) if left != right)
+        rule = checks.Rule(str(file.parent), "call", old[:-1], replacement=new[:-1])
+        preferred = checks.Rule(rule.directory, "call", rule.replacement)
+        if (
+            list(rule.violations(original)) != [line]
+            or any(rule.violations(edited))
+            or line not in preferred.violations(edited)
+        ):
+            return None
+        return rule
     return checks.Literal("literal", str(file.parent), file.suffix, old, new)
 
 
@@ -103,7 +121,7 @@ def observe(service, run, workspace, before, after):
                 corrected=after,
                 rule=asdict(rule),
                 path=path,
-                line=rule.violations(old)[0],
+                line=min(rule.violations(ast.parse(old) if isinstance(rule, checks.Rule) else old)),
                 earlier_build=previous[0],
             ),
         )
