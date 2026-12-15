@@ -13,7 +13,7 @@ from pathlib import PurePosixPath
 import re
 import subprocess
 
-from kaos.harness import settings_checks
+from kaos.harness import call_sites, settings_checks
 from kaos.harness.bank import MemoryBank
 from kaos.harness.settings_checks import Setting
 from kaos.harness.regression import Regression
@@ -141,7 +141,7 @@ class Literal:
     replacement: str
 
     def __post_init__(self):
-        if (self.kind != "literal" or not self.directory
+        if (self.kind not in ("literal", "qualified") or not self.directory
                 or not all(isinstance(v, str) for v in (self.directory, self.target, self.replacement))
                 or PurePosixPath(self.directory).is_absolute()
                 or ".." in PurePosixPath(self.directory).parts
@@ -150,6 +150,9 @@ class Literal:
                 or any(len(v) > 160 or not v.isprintable() for v in
                        (self.target, self.replacement) if v)):
             raise ValueError("invalid literal check")
+        if self.kind == "qualified" and (self.suffix not in call_sites.SUFFIXES
+                or not call_sites.valid(self.target) or not call_sites.valid(self.replacement)):
+            raise ValueError("invalid qualified call check")
 
     @property
     def title(self):
@@ -164,6 +167,8 @@ class Literal:
                 and PurePosixPath(self.directory) in PurePosixPath(path).parents)
 
     def violations(self, text):
+        if self.kind == "qualified":
+            return call_sites.sites(text, self.suffix).get(self.target, [])
         # Replacing "http" with "https" must not flag the preferred spelling.
         if self.replacement and self.target in self.replacement:
             text = text.replace(self.replacement, "\x00")
@@ -174,7 +179,7 @@ def decode(text):
     data = json.loads(text)
     if not isinstance(data, dict):
         raise ValueError("expected a check object")
-    cls = {"regression": Regression, "literal": Literal, "setting": Setting}.get(data.get("kind"), Rule)
+    cls = {"regression": Regression, "literal": Literal, "qualified": Literal, "setting": Setting}.get(data.get("kind"), Rule)
     return cls(**data)
 
 
@@ -189,7 +194,7 @@ def canonical(rule):
 
 def _conflicts(candidates, rule, skip):
     def clashes(other):
-        if type(other) is not type(rule) or other.kind != rule.kind:
+        if type(other) is not type(rule) or (other.kind != rule.kind and not isinstance(rule, Literal)):
             return False
         if isinstance(rule, Setting):
             return (PurePosixPath(rule.path) == PurePosixPath(other.path) and rule.key == other.key
@@ -197,7 +202,7 @@ def _conflicts(candidates, rule, skip):
         if isinstance(rule, Regression):
             return rule.test == other.test and (rule.content_hash, rule.command_hash) != (
                 other.content_hash, other.command_hash)
-        if rule.kind not in ("literal", "call") or getattr(rule, "suffix", "") != getattr(other, "suffix", ""):
+        if rule.kind not in ("literal", "call", "qualified") or getattr(rule, "suffix", "") != getattr(other, "suffix", ""):
             return False
         a, b = PurePosixPath(rule.directory), PurePosixPath(other.directory)
         return (a.is_relative_to(b) or b.is_relative_to(a)) and (
@@ -217,10 +222,10 @@ def _keys(rule):
         yield ("setting", PurePosixPath(rule.path), rule.key)
     elif isinstance(rule, Regression):
         yield ("regression", rule.test)
-    elif rule.kind in ("literal", "call"):
+    elif rule.kind in ("literal", "call", "qualified"):
         for token in (rule.target, rule.replacement):
             if token:
-                yield (rule.kind, getattr(rule, "suffix", ""), token)
+                yield ("literal" if isinstance(rule, Literal) else rule.kind, getattr(rule, "suffix", ""), token)
 
 
 class ConflictIndex:
@@ -274,7 +279,7 @@ def describe(rule, entry):
     suffix = rule.suffix if isinstance(rule, Literal) else ".py"
     pattern = (rule.directory + "/" if rule.directory != "." else "") + "**/*" + suffix
     return dict(info, directory=rule.directory, scope=pattern if suffix else "Extensionless files in " + rule.directory,
-                type="Exact text" if isinstance(rule, Literal) else "Python")
+                type="Qualified call" if rule.kind == "qualified" else "Exact text" if isinstance(rule, Literal) else "Python")
 
 
 def _source(workspace, path, snapshot=None):
@@ -386,6 +391,8 @@ def scan(session, paths):
             source = _source(session.workspace, path)
             if source is None:
                 applicable = [(r, e) for r, e in applicable if isinstance(r, Setting)]
+            sites = (call_sites.sites(source, PurePosixPath(path).suffix)
+                     if any(r.kind == "qualified" for r, _ in applicable) else {})
             tree = ast.parse(source) if any(isinstance(r, Rule) for r, _ in applicable) else None
             data = settings_checks.parse(path, source) if any(isinstance(r, Setting) for r, _ in applicable) else None
         except _PARSE_ERRORS:
@@ -394,7 +401,8 @@ def scan(session, paths):
         checked += len(applicable)
         for rule, entry in applicable:
             value = data if isinstance(rule, Setting) else source if isinstance(rule, Literal) else tree
-            lines = sorted(set(rule.violations(value)))
+            lines = (sites.get(rule.target, []) if rule.kind == "qualified"
+                     else sorted(set(rule.violations(value))))
             if lines:
                 hits.append(dict(entry_id=entry["entry_id"], path=path, line=lines[0]))
                 problems.append(f"{path}:{lines[0]}  {rule.title}")

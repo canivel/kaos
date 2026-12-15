@@ -6,31 +6,14 @@ import json
 from pathlib import PurePosixPath
 import re
 
-from kaos.harness import checks, regression
+from kaos.harness import call_sites, checks, regression
 
 # Match one qualified call. Never infer a rule from arbitrary string literals,
 # arguments, comments, test data, or an entire source line.
 _CALL = re.compile(
     r"(?P<prefix>\s*(?:(?:return|await|throw|yield)\s+)*(?:(?:(?:let|const|var|val|final)\s+)?[a-zA-Z_]\w*\s*=\s*)?(?:await\s+)?)(?P<name>[a-zA-Z_]\w{0,31}(?:\.[a-zA-Z_]\w{0,31}){1,3}\()(?P<rest>.*)"
 )
-_SUFFIXES = {
-    ".ts",
-    ".js",
-    ".cjs",
-    ".tsx",
-    ".jsx",
-    ".mjs",
-    ".kt",
-    ".java",
-    ".swift",
-    ".go",
-    ".py",
-    ".rb",
-    ".rs",
-    ".cs",
-    ".dart",
-    ".cpp",
-}
+_SUFFIXES = call_sites.SUFFIXES | {".py"}
 _EVENT = "factory.call_substitution"
 
 
@@ -50,6 +33,7 @@ def replacement(path, before, after):
     old, new = x["name"], y["name"]
     if old == new or old in after or before.count(old) != 1 or new in before:
         return None
+    line = next(i for i, (left, right) in enumerate(zip(a, b), 1) if left != right)
     if file.suffix == ".py":
         # Require an actual call on the edited line. A docstring can contain
         # identical-looking examples, and a surviving alias still calls the old API.
@@ -57,7 +41,6 @@ def replacement(path, before, after):
             original, edited = ast.parse(before), ast.parse(after)
         except (SyntaxError, ValueError, RecursionError):
             return None
-        line = next(i for i, (left, right) in enumerate(zip(a, b), 1) if left != right)
         rule = checks.Rule(str(file.parent), "call", old[:-1], replacement=new[:-1])
         preferred = checks.Rule(rule.directory, "call", rule.replacement)
         if (
@@ -67,7 +50,15 @@ def replacement(path, before, after):
         ):
             return None
         return rule
-    return checks.Literal("literal", str(file.parent), file.suffix, old, new)
+    original_sites = call_sites.sites(before, file.suffix)
+    edited_sites = call_sites.sites(after, file.suffix)
+    if (
+        original_sites.get(old) != [line]
+        or old in edited_sites
+        or line not in edited_sites.get(new, [])
+    ):
+        return None
+    return checks.Literal("qualified", str(file.parent), file.suffix, old, new)
 
 
 def observe(service, run, workspace, before, after):

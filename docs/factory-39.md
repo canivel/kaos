@@ -58,7 +58,7 @@ Only configured local routes are available. This does not launch an arbitrary ap
 
 Apply the verified patch locally or separately approve a GitHub draft. Linear-linked builds support local review and apply. Kaos does not publish a GitHub draft for a Linear issue or change its status.
 
-If two applied builds with independent acceptance tests change the same qualified call in different files, look in **Learning**. For example, both files might replace `client.save(` with `client.saveOnce(`. The builds must use the same project, folder, file extension and verification command. Kaos proposes a literal check for review. Inspect both builds and enable it only if the rule applies throughout that folder. This comparison checks text and can also match comments or strings. It does not prove that every call needs to change.
+If two applied builds with independent acceptance tests change the same qualified call in different files, look in **Learning**. For example, both files might replace `client.save(` with `client.saveOnce(`. The builds must use the same project, folder, file extension and verification command. Kaos proposes a call check for review. Inspect both builds and enable it only if the rule applies throughout that folder. A successful migration in two places does not prove that every call needs to change.
 
 ## Watch for a known regression
 
@@ -82,7 +82,9 @@ The two source builds used scripted workers and real project tests. After review
 
 For Python files, Kaos checks the syntax of each call. It ignores text in comments and string examples. After you accept a change from `client.unsafeSave(photo)` to `client.saveOnce(photo)`, calling `save(photo)` after `from client import unsafeSave as save` also triggers the check. It does not resolve dynamic method names or follow objects across modules.
 
-Other supported file types use the exact call text. A comment containing the old spelling can trigger a warning, and a different alias can go undetected. Inspect the proposed folder and extension before enabling a rule.
+For JavaScript, TypeScript, Kotlin, Java, Swift, Go, Ruby, Rust, C#, Dart and C++ files, Kaos uses the file extension to identify code, comments and quoted text. It matches the qualified name, including calls split after a dot. It can miss an alias, a computed name or a call with different syntax. It cannot tell whether two objects with the same name have the same type. Existing exact text checks keep their original behavior. Use a client that understands qualified calls on each teammate’s computer before sharing a new check.
+
+[Compare the two matchers on short code examples](../benchmarks/factory/preview.md#call-matching).
 
 ## Report an incorrect check
 

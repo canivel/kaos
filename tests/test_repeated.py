@@ -107,3 +107,69 @@ def test_false_alarm_keeps_evidence_separate(project):  # noqa: F811
     assert service.bank.set_status(scope, entry, "active").accepted
     with pytest.raises(ValueError, match="already"):
         checks.false_alarm(db, scope, entry, event)
+
+
+@pytest.mark.parametrize("suffix", sorted(repeated.call_sites.SUFFIXES))
+def test_qualified_calls_are_code_not_substrings(suffix):
+    from kaos.harness.shared import _check_text
+
+    path = "imports/source" + suffix
+    rule = repeated.replacement(path, OLD, NEW)
+    assert rule.kind == "qualified"
+    assert checks.decode(_check_text(checks.canonical(rule))) == rule
+    comment = "#" if suffix == ".rb" else "//"
+    clean = [
+        comment + " " + OLD,
+        '"client.unsafeSave(photo)"',
+        "otherclient.unsafeSave(photo)",
+        "account.client.unsafeSave(photo)",
+        NEW,
+    ]
+    sample = "\n".join(clean + ["client.unsafeSave (photo)", OLD])
+    assert rule.violations(sample) == [6, 7]
+    assert not rule.violations(comment + " " + OLD)
+    assert not rule.violations("account.\n  client.unsafeSave(photo)")
+    assert rule.violations("\nclient.\n  unsafeSave(photo)") == [2]
+    if suffix != ".rb":
+        assert not rule.violations("/*\n" + OLD + "\n*/")
+        assert repeated.replacement(path, "/*\n" + OLD + "\n*/", "/*\n" + NEW + "\n*/") is None
+
+
+def test_qualified_matcher_keeps_literal_rules_and_conflicts():
+    call = repeated.replacement("api/file.ts", OLD, NEW)
+    literal = checks.Literal("literal", ".", ".ts", call.replacement, call.target)
+    assert literal.violations("// " + NEW) == [1]
+    assert checks.ConflictIndex([(literal, {"entry_id": "other"})]).find(call) == ["other"]
+    for invalid in [(".txt", call.target), (".ts", "client."), (".ts", "return client.old(")]:
+        with pytest.raises(ValueError):
+            checks.Literal("qualified", ".", *invalid, call.replacement)
+
+
+def test_scan_tokenizes_only_once_per_file(project, monkeypatch):  # noqa: F811
+    from types import SimpleNamespace
+    from kaos.harness.workspace import Workspace
+
+    root, _ = project
+    (root / "view.ts").write_text("// client.save(x)\nclient.save (x)\nclient.send(x)")
+    active = [
+        (
+            checks.Literal("qualified", ".", ".ts", f"client.{name}(", f"client.{name}Once("),
+            {"entry_id": name},
+        )
+        for name in ("save", "send")
+    ]
+    attempts = []
+    sites = repeated.call_sites.sites
+
+    def recording(text, suffix):
+        attempts.append(suffix)
+        return sites(text, suffix)
+
+    monkeypatch.setattr(repeated.call_sites, "sites", recording)
+    monkeypatch.setattr(checks, "entries", lambda *_: active)
+    with Workspace(str(root)) as ws:
+        session = SimpleNamespace(bank=None, workspace=ws, scope=ws.scope)
+        report = checks.scan(session, ["view.ts", "view.ts", "resume.py"])
+    assert attempts == [".ts"]
+    assert report["checked"] == 2
+    assert [h["line"] for h in report["hits"]] == [2, 3]
