@@ -153,7 +153,7 @@ Before an unattended pilot, require zero duplicate publications, authorization v
 
 ## Compare Devin and Kaos Software Factory
 
-**Planned.** Before prioritizing the next Factory features, compare how a developer takes the same issue from assignment to a reviewed pull request in both products.
+**[Documentation comparison completed](../devin-comparison.md).** A paired hands-on evaluation remains open.
 
 | Workflow | What to compare |
 | --- | --- |

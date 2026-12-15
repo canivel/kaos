@@ -46,7 +46,7 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 - [Manage desktop updates](app.md#software-updates). Kaos downloads compatible app updates in the background and applies them on the next launch.
 - [Software factory](app.md#software-factory). Connect tasks, reassign a failed change and verify the result. [Watch a ticket scanner fail and recover](https://www.kaosharness.com/#factory) or [compare against the single agent](../benchmarks/factory/README.md). [Read the full proposal](roadmap/software-factory.md).
-- [Planned comparison with Devin](roadmap/software-factory.md#compare-devin-and-kaos-software-factory). Compare how both products deliver a change and catch a recurring bug on a teammate’s next task.
+- [Devin and Kaos Software Factory](devin-comparison.md). Compare how both products deliver a change and catch a recurring bug on a teammate’s next task.
 
 ## Can a new session recover the fix?
 
