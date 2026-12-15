@@ -1,6 +1,8 @@
 # Development benchmark for Kaos 3.9
 
-The Swarm workers completed more of the small assignments than in the previous run. Factory with automatic learning completed two fewer variants and used 7.0% more tokens per successful fix. We are holding the release for more testing.
+[Factory 3.9 compared with 3.8 on 40 new requests](december-results.md) · Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures.
+
+The Swarm workers completed more of the small assignments than in the previous run. Factory with automatic learning completed two fewer variants and used 7.0% more tokens per successful fix. These development results prompted a change to worker verification. See the [fresh paired run](december-results.md) for the revised version.
 
 ## What counted as a fix
 

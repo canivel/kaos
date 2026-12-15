@@ -12,7 +12,7 @@ These are the release targets and the evidence required for each. Kaos 3.9 cover
 
 ## Scope of the current evidence
 
-- The [240-run comparison](../../benchmarks/factory/preview.md) reused small Python features. Swarm passed 78.3% of variants. Factory passed 71.7%, below the earlier 73.3%. Team checks identified the original fault in 62.5% of all Factory attempts. We still need unseen tasks and a simultaneous baseline.
+- [Fresh paired evaluation](../../benchmarks/factory/december-results.md) · Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures. Team replay coverage was 79.2% across all attempts.
 - The [scheduler cancellation test](../../tests/test_factory39.py) interrupts an active build. It checks that the worker exits before the queue releases the job, the original files stay intact and the incomplete patch cannot be applied.
 - The [Devin review](../devin-comparison.md) compares documentation. It contains no paid sessions, performance ranking or estimates of Devin quality.
 - Two polls of [GitHub issue #82](https://github.com/canivel/kaos/issues/82) produced one scheduled job. We closed the issue and ran the dispatcher. It blocked the job with zero worker runs. The checkout stayed clean. Local fixtures also cover pagination. The [photo retry](../../examples/photo-retry) runs in Chrome with a disposable SQLite service. The desktop preview serves selected static file types on loopback. No production service was changed.

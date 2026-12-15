@@ -108,3 +108,29 @@ def test_saved_development_scores_match_each_attempt(scoring, monkeypatch, capsy
     scoring["main"]()
     actual = json.loads(capsys.readouterr().out)
     assert actual == json.loads((root / "preview-summary.json").read_text())
+
+
+def test_fresh_paired_report_matches_every_stored_observation(tmp_path):
+    import json
+    import shutil
+    import subprocess
+    import sys
+
+    folder = Path(__file__).resolve().parents[1] / "benchmarks" / "factory"
+    cmd = [sys.executable, str(folder / "december_report.py"), str(tmp_path)]
+    for source in folder.glob("december-*.jsonl"):
+        shutil.copyfile(source, tmp_path / source.name)
+    expected = json.loads((folder / "december-summary.json").read_text())
+    assert json.loads(subprocess.check_output(cmd)) == expected
+    assert expected["passed"] and all(expected["gates"].values())
+    for name in ("baseline", "candidate"):
+        assert expected["factory"][name]["runs"] == 120
+        assert expected["factory"][name]["incomplete_usage_runs"] == 0
+    attempts = tmp_path / "december-candidate39.jsonl"
+    original = attempts.read_text().splitlines()
+    broken = json.loads(original[0])
+    broken["usage_incomplete"] = True
+    attempts.write_text("\n".join([json.dumps(broken), *original[1:]]) + "\n")
+    assert not json.loads(subprocess.check_output(cmd))["passed"]
+    attempts.write_text("\n".join(original[1:]) + "\n")
+    assert subprocess.run(cmd, capture_output=True).returncode != 0

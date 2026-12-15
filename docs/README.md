@@ -18,7 +18,9 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 
 [See what works locally and what still needs validation for 3.9 through 4.1](roadmap/releases-39-41.md)
 
-[Schedule a fix, intervene and inspect the result](factory-39.md) · [Narrated demo](../media/queue.mp4) · [Compare workflows with Devin](devin-comparison.md)
+[Schedule a fix, intervene and inspect the result](factory-39.md) · [Narrated demo](https://youtu.be/-1KsyJFTXXA) · [Compare workflows with Devin](devin-comparison.md)
+
+[Factory 3.9 compared with 3.8](../benchmarks/factory/december-results.md) · Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures.
 
 ## Kaos 3.8
 

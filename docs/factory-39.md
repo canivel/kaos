@@ -2,7 +2,7 @@
 
 Use Kaos 3.9 or later for this walkthrough.
 
-[Watch the narrated example](../media/queue.mp4) · [Captions](../media/queue.vtt) · [Compare Factory workflows with Devin](devin-comparison.md)
+[Watch the narrated example](https://youtu.be/-1KsyJFTXXA) · [Captions](../media/queue.vtt) · [Compare Factory workflows with Devin](devin-comparison.md)
 
 A transfer resumes after a lost acknowledgement. Your client has already stored chunk 3. The server acknowledges chunk 3 again. The counter should stay at 3. You can give a worker the bug description and keep a separate acceptance test that verifies the counter.
 
@@ -95,7 +95,7 @@ The warning covers small Python stubs with a named function. It does not block i
 
 ## Try a local canary and rollback
 
-[Watch the narrated trial](../media/rollout.mp4) · [Captions](../media/rollout.vtt)
+[Watch the narrated trial](https://youtu.be/oo78RoeOl2U) · [Captions](../media/rollout.vtt)
 
 On the desktop, open a browser build that you applied. Under **Local preview**, choose **Inspect staging** and **Stage verified files**. Kaos compares the checkout with the applied build, replays the browser tests and lists the static assets. Check that every listed file is safe to serve locally. Choose **Set as baseline** before you apply another change.
 

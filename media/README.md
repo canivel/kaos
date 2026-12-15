@@ -14,14 +14,14 @@ This folder is outside the Vercel project. The source cuts and alternate sizes s
 
 ## Kaos 3.9
 
-[Schedule a fix and review the result](queue.mp4) · [Captions](queue.vtt) · [Thumbnail](covers/queue-cover.jpg)
+[Schedule a fix and review the result](https://youtu.be/-1KsyJFTXXA) · [Captions](queue.vtt) · [Thumbnail](covers/queue-cover.jpg)
 
-Suggested YouTube title: Schedule a bug fix in Kaos Software Factory and check the result
+**Schedule a bug fix and verify the result in Kaos Software Factory**
 
 A file transfer counts the same chunk twice. Follow a sample issue from the desktop queue to a verified patch. Learn when Kaos starts work and what to check before approving a change. This walkthrough uses a simulated GitHub issue and a scripted worker. The desktop queue, reproduction and test results are real. Recorded from a development build.
 
-[Try a staged release and roll it back](rollout.mp4) · [Captions](rollout.vtt) · [Thumbnail](covers/rollout-cover.jpg)
+[Try a staged release and roll it back](https://youtu.be/oo78RoeOl2U) · [Captions](rollout.vtt) · [Thumbnail](covers/rollout-cover.jpg)
 
-**Test a local release with 10% of visitors and roll it back in Kaos**
+**Test a 10% rollout and roll it back locally in Kaos Software Factory**
 
 Stage two applied browser builds, send a small share of local visitors to the second version and restore the original files. This example uses the desktop preview on a development computer. It does not change a production deployment.

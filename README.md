@@ -48,7 +48,7 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 ## Software Factory in Kaos 3.9
 
-[Schedule a fix and review the result](docs/factory-39.md) · [Compare the documented Devin and Kaos workflows](docs/devin-comparison.md)
+[Schedule a fix and review the result](docs/factory-39.md) · [Watch the build](https://youtu.be/-1KsyJFTXXA) · [Watch the rollback](https://youtu.be/oo78RoeOl2U) · [Compare the documented Devin and Kaos workflows](docs/devin-comparison.md)
 
 Link a GitHub issue or [look up a Linear ticket](docs/factory-39.md#link-a-linear-issue-through-mcp) with the same MCP sign-in you use in chat. Give Kaos a trusted plan, a budget and an independent acceptance test. Schedule it for later or watch a GitHub label for a known regression. When a worker gets stuck, you can reassign its task. If someone edits an unrelated file while you review the patch, Kaos can rerun verification on the new base. Applying the patch and opening a draft PR both require your approval.
 
@@ -85,6 +85,21 @@ Two festival gates sync three scans. A17, B42, A17. The first fix still counts t
 - **A restart.** Pause a build and reopen it later. Kaos reuses completed patches, checks the project and permissions, finishes remaining assignments and repeats verification before you apply.
 
 [Configure an example plan](https://www.kaosharness.com/developers#plan) · [How routing works](docs/app.md#choose-a-model-from-past-results) · [Resume from a checkpoint](docs/app.md#pause-and-resume)
+
+### Factory on 40 new Python requests
+
+Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures.
+
+| Factory | Passed | Tokens per pass ↓ | Team replay | Median attempt |
+| --- | ---: | ---: | ---: | ---: |
+| 3.8 | 73.3% | 4,907 | 71.7% | 44.5 s |
+| 3.9 | 80.0% | 1,812 | 79.2% | 25.8 s |
+
+We ran each request from three starting points, giving each version 120 attempts with the same local Qwen3.8 27B model and automatic learning. A pass requires the project tests, separate examples the worker never saw and changes to exactly the requested files.
+
+Team replay counts cases where a shared check flagged the original bug in a fresh clone and stayed quiet on the working code. The percentage includes all attempts, even those that failed or produced no check.
+
+[See the paired results, misses and limitations](benchmarks/factory/december-results.md)
 
 ### Factory on 40 feature requests
 

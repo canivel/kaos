@@ -168,6 +168,7 @@ kaos factory show RUN_ID</code></pre></div><p>Wait for <code>paused</code>. Afte
 <p><strong>Privacy.</strong> Run trusted projects. Offline command isolation limits writes and networking. Workers can still read files and send context to your configured model provider.</p><p><a href="https://github.com/canivel/kaos/tree/desktop-v3.9.0/docs">All reference guides ↗</a></p></section>
 <section id="schedule"><p class="label">10 &nbsp; / &nbsp; Kaos 3.9</p>
 <h2>Schedule a fix and review the result</h2>
+<p><a class="link" href="https://youtu.be/-1KsyJFTXXA" target="_blank" rel="noopener noreferrer">▶ Watch on YouTube · Schedule a fix and review the result (0:42) ↗</a></p>
 <p>A transfer resumes and the client counts the same chunk twice. In <strong>New build</strong>, link the issue, describe the bug and enter a separate test that repeats the acknowledgement. Kaos requires it to fail twice before a worker starts.</p>
 <p>Choose <strong>Schedule</strong> and enter a delay in minutes. Keep the desktop app open. If your code, checks or model settings change before the build starts, review the plan again.</p>
 <img loading="lazy" src="assets/factory/queue.webp" width="1320" height="890" style="width:100%;height:auto" alt="The build queue shows a running transfer fix and the button to open its first build.">
@@ -179,6 +180,7 @@ kaos factory show RUN_ID</code></pre></div><p>Wait for <code>paused</code>. Afte
 <h3>When a passing test is wrong</h3>
 <p>A worker can write a function that ignores an account’s starting balance and a test that makes the same mistake. For a small Python function, Kaos flags unused inputs in the worker notes. Test the same transactions with two different balances in a separate acceptance command before applying the patch.</p>
 <h3 id="trial">Try a change with a few local visitors</h3>
+<p><a class="link" href="https://youtu.be/oo78RoeOl2U" target="_blank" rel="noopener noreferrer">▶ Watch on YouTube · Try a local rollout and restore the previous version (0:40) ↗</a></p>
 <p>Open the applied browser build and choose <strong>Inspect staging</strong>, then <strong>Stage verified files</strong>. Review the file list and choose <strong>Set as baseline</strong> before you apply the next change. The local preview serves static files on your own computer.</p>
 <img loading="lazy" src="assets/factory/trial.webp" width="1320" height="890" style="width:100%;height:auto" alt="The local preview panel shows a second version assigned to ten percent of visitors.">
 <p>Stage the next applied build. Choose <strong>Try with 10%</strong>. Start the preview server with the displayed command in the same project. Each browser keeps its assigned version. Choose <strong>Promote to 100%</strong> to make the trial the default. <strong>Restore previous</strong> switches back to the earlier files without changing the checkout.</p>
