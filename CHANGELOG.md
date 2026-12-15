@@ -2,6 +2,12 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.11.0] - 2026-12-15
+
+- Keep permission prompts visible above the composer in both layouts. Select a request to review, allow, deny or retry it.
+- Invite a reviewer to one Factory build. Compare device IDs, discuss the diff, see missed activity and revoke access. The host retains permission to apply changes.
+- Forward the review port over an existing trusted SSH connection with `kaos factory connect`. Inspect the audit from the CLI or MCP. This preview passed same-computer trials. [Test it between two computers](docs/factory-remote-review.md#try-a-trusted-ssh-connection).
+
 ## [3.10.0] - 2026-12-15
 
 - Review the repeated replacement of a qualified call in two verified builds. See both source builds and decide whether to enable the check.
