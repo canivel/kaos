@@ -416,7 +416,9 @@
       const gate = el('input',{value:w.acceptance || '',maxlength:300,placeholder:'Optional test command',spellcheck:false});
       const links = line();
       const auto = el('input',{type:'checkbox',checked:!!w.auto_route});
-      const role=catalog.find(role=>role.id===w.role&&role.procedure===w.procedure);
+      const role=w.role==='component'?{id:w.role,title:w.outputs[0].split('/').at(-1)+' developer',
+        procedure:w.procedure,description:'One owned source file. Kaos verifies the draft in a temporary copy.'}:
+        catalog.find(role=>role.id===w.role&&role.procedure===w.procedure);
       const outputs=el('input',{value:(w.outputs||[]).join(', '),required:true,spellcheck:false});
       const f = {number, model, task, remove, retry, gate, auto, links, role,outputs,needs:new Set()};
       const row = node('assignment',role&&line(title(role.title),node('tag',role.procedure)),
@@ -566,6 +568,9 @@
         fields.length = 0; assignments.replaceChildren(); populate(data.assignments); remember();
         result('ready','✓','Plan ready · ' + plural(fields.length,'assignment'),
           elapsed(seconds()) + ' · ' + (data.usage.tokens || 0).toLocaleString() + ' tokens. Review the assignments below.');
+        if(data.file_agents)planning.append(line(
+          button('Create file agents',()=>specialize()),
+          small('Each assignment names one source file. Kaos can gather its inputs and verify a draft.')));
       } catch(e) {
         result('problem','!', 'Couldn’t finish the plan', e.message || 'Try again or edit assignments below.');
       } finally {
@@ -708,6 +713,62 @@
       fields.length=0;assignments.replaceChildren();populate(jobs);
       remember();recommend();
     });
+    let restoredFrom='';
+    const library=node('stack');
+    const pool=details('Project agents and local pool',library);
+    function useAgents(jobs){
+      if(planningId)return;
+      const current=read().workers;
+      catalog=jobs.map(w=>({id:w.role,procedure:w.procedure,
+        title:({data:'Data engineer',model:'Model developer',evaluation:'Evaluation engineer',serving:'Serving engineer'})[w.role]||'Component developer',
+        description:'Kaos supplies the assigned source and its prerequisites, then runs your check.'}));
+      fields.length=0;assignments.replaceChildren();
+      populate(jobs.map((w,i)=>({model:current[i]?.model||fallback,...w})));
+      pool.open=false;planning.replaceChildren();remember();recommend();
+    }
+    async function specialize(team){
+      const at=revision,{cwd,workers}=read();
+      try{
+        const data=await request('specialize',{cwd,assignments:workers,team});
+        if(epoch===ticket&&at===revision)useAgents(data.assignments);
+      }catch(e){error(e);}
+    }
+    async function loadTeams(){
+      const path=cwd.value.trim();
+      library.replaceChildren(small('Loading project agents…'));
+      try{
+        const data=await request('teams',{cwd:path});
+        if(epoch!==ticket||path!==cwd.value.trim())return;
+        library.replaceChildren(
+          small('Start each assignment with “Edit only src/file.py.” using your own path. Kaos can create an agent per file without a planning call.'),
+          line(button('Create agents from assignments',()=>specialize())),
+          node('cap','This project · verified teams'));
+        if(!data.project.length)library.append(small('Teams appear here after all checks pass with verified drafts.'));
+        for(const item of data.project){
+          const label=item.assignments.map(w=>w.outputs[0]).join(' · ');
+          library.append(node('rule',small(label),line(button('Load assignments',()=>{
+            if(cwd.value.trim()===path&&confirm('Replace the current assignments with this saved team? Review its tasks before starting.')){restoredFrom=path;useAgents(item.assignments);}
+          }),button(item.shared?'Withdraw':'Add to pool',async()=>{
+            if(cwd.value.trim()!==path||!confirm(item.shared?'Withdraw this build’s team from the local pool?':
+              'Share roles, file types, procedure and dependencies with other projects on this device? Tasks, file names and commands stay here.'))return;
+            try{await request('share_team',{cwd:path,id:item.id,enabled:!item.shared,approved:true});await loadTeams();}
+            catch(e){error(e);}
+          }))));
+        }
+        library.append(node('cap','Local pool'),small('Use your current assignments and models with the saved roles and dependencies. The file types must match in order.'));
+        for(const item of data.pool)library.append(line(button('Use team',()=>specialize(item.id)),
+          small(item.steps.map(s=>s.role+' ('+s.type+')'+(s.after.length?' after '+s.after.join('+'):'')).join(' · '))));
+        if(!data.pool.length)library.append(small('No shared teams on this device.'));
+      }catch(e){library.replaceChildren(small(e.message));}
+    }
+    pool.ontoggle=()=>{if(pool.open)loadTeams();};
+    cwd.addEventListener('input',()=>{
+      pool.open=false;library.replaceChildren();
+      if(restoredFrom&&cwd.value.trim()!==restoredFrom){
+        restoredFrom='';catalog=[];fields.length=0;assignments.replaceChildren();
+        populate([{}]);remember();recommend();
+      }
+    });
     const handoff=node('handoff');
     function renderHandoff(){
       const specialists=fields.some(f=>f.role);
@@ -720,13 +781,17 @@
         stages[i].append(node('cap',String(i+1).padStart(2,'0')),el('strong',{text:f.role.title}),
           small(needs.length?'After '+needs.join(' + '):'Starts first'));
       });
+      const direct=fields.every(f=>f.role.procedure==='science/2');
       handoff.replaceChildren(node('cap','Project build · '+fields[0].role.procedure),node('chain',...stages),
         small('Each specialist uses the model on its assignment. Kaos passes prerequisite files to the next worker and checks their hashes on the combined patch.'),
         small('Review the targets, final test and budget. Model calls can send project context to the selected providers. No model runs until approval.'));
+      if(direct)handoff.append(small('Verified drafts · Kaos checks each eligible file. The agent can use tools if it needs more context.'));
+      else handoff.append(line(button('Try verified drafts',()=>useAgents(read().workers.map(w=>({...w,procedure:'science/2'})))),
+        small('Let Kaos gather inputs and run your check for each small source file.')));
     }
     const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval && e.target!==message) remember(); }},
       node('work', field('Project folder', line(cwd, choose)), issueOptions,linearOptions,selectedIssue,field('Build goal',goal),
-        line(title('Assignments'),team,general,suggest,add),handoff,planning,
+        line(title('Assignments'),team,general,suggest,add),handoff,pool,planning,
         small('Workers start together unless you select a prerequisite. Each worker owns different files. Choose a model for one automatic retry in a fresh copy.'),
         assignments,line(checkPlan,small('Local check · no model calls')),review),
       node('aside', verification, node('box',
@@ -770,7 +835,7 @@
           const res=await request('workflow',{cwd:cwd.value,goal:goal.value});
           if(ticket!==epoch||rev!==routeRevision)return;
           localRun.hidden=!res.project_data;
-          hint.textContent=fields.some(f=>f.role)?'Specialist project · Data Science':res.workflow==='demand'?'Suggested · Data Science / '+res.reason:'Auto · General';
+          hint.textContent=fields.some(f=>f.role?.id==='component')?'Project agents':fields.some(f=>f.role)?'Specialist project · Data Science':res.workflow==='demand'?'Suggested · Data Science / '+res.reason:'Auto · General';
         }catch(e){if(ticket===epoch)error(e);}
       },260);
     };

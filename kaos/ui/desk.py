@@ -1566,6 +1566,18 @@ async def api_factory(request: Request) -> JSONResponse:
     rid = data.get("id")
     cwd = data.get("cwd")
     try:
+        if action in ("teams", "share_team", "specialize"):
+            from kaos.harness import agent_pool
+            if not isinstance(cwd, str) or not cwd.strip():
+                raise ValueError("Choose a project folder first.")
+            if action == "teams":
+                return JSONResponse(agent_pool.teams(d.afs, cwd))
+            if action == "share_team":
+                if data.get("approved") is not True:
+                    raise ValueError("Confirm the pool change first.")
+                return JSONResponse(agent_pool.share(d.afs, cwd, rid, data.get("enabled")))
+            return JSONResponse(dict(assignments=agent_pool.draft(
+                d.afs, cwd, data.get("assignments"), data.get("team"))))
         if action == "specialists":
             from kaos.harness import specialists
             return JSONResponse(dict(roles=specialists.catalog(),

@@ -77,6 +77,10 @@ async function run(url) {
     assert.match(await chain.innerText(),/After 2 \+ 3/);
     assert.equal(await body.getByText('Data Science team',{exact:true}).isVisible(),false);
     await approve.check();
+    await click('Try verified drafts');
+    await show('science/2');
+    assert(!await approve.isChecked());
+    await approve.check();
     await body.getByLabel('Worker 2 assignment').fill('Edit only model.py. Fit the baseline.');
     assert(!await approve.isChecked());
     await send('skip final test');
@@ -85,6 +89,12 @@ async function run(url) {
     await show('Data Science team');
     assert.equal(await chain.count(),0);
     assert.match(await body.getByLabel('Worker 2 assignment').inputValue(),/baseline/);
+    await click('Project agents and local pool');
+    await show('No shared teams on this device.');
+    await click('Create agents from assignments');
+    await show('features.py developer');
+    assert.equal(await chain.locator('strong').count(),4);
+    assert(!await approve.isChecked());
     assert(!actions.some(a=>['plan','start','schedule','apply','scenario'].includes(a)));
     assert.deepEqual(errors,[]);
     console.log('Passed chat edits, consent reset, immediate reopen, July rejection, full run, narrow layout and stop.');

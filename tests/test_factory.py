@@ -276,6 +276,7 @@ async def test_native_plan_and_build_limits(setup):
     assert plan["usage"]["calls"] == 1
     assert not requested[0].tools.get("bash")
     assert not requested[0].tools.get("write_file")
+    assert plan["file_agents"]
     assert "view.py" in plan["assignments"][0]["task"]
     run = factory.start(str(root), "Improve uploads", plan["assignments"], VERIFY, "auto")
     await factory.wait(run["id"])

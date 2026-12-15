@@ -1,0 +1,153 @@
+"""One owned source file. Kaos gathers its inputs and checks a disposable proposal."""
+
+from __future__ import annotations
+
+import asyncio
+import re
+from pathlib import Path
+
+from kaos.harness import regression
+from kaos.harness.focused import _stop
+
+SOURCE = {
+    ".py",
+    ".js",
+    ".mjs",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".rs",
+    ".go",
+    ".java",
+    ".kt",
+    ".swift",
+    ".rb",
+}
+BLOCK = re.compile(r"```[\w.+-]*[ \t]*\r?\n(.*?)^```", re.S | re.M)
+
+
+async def attempt(backend, text, path, inputs, command, original, brief):
+    """No model-selected paths, commands or tools. Return calls spent even on defer."""
+    s = backend._session
+    if (
+        backend.plan
+        or backend.depth
+        or backend.max_iterations < 2
+        or backend.proposal_context is None
+        or len(backend.conversation) != 2
+        or s.hooks
+        or s.team_link
+        or s.connectors
+        or s.permissions.mode not in ("auto", "ask")
+        or Path(path).suffix not in SOURCE
+        or len(inputs) > 6
+        or s.workspace.check_sandbox not in ("seatbelt", "bwrap", "appcontainer")
+    ):
+        return None, 0
+    from kaos.harness.factory import _existing_file
+    from kaos.harness.session import _edit_preview
+
+    root = s.workspace.root
+    files = {}
+    if re.search(r"\bRead README\.md\b", s.factory_assignment, re.I):
+        inputs = [*inputs, "README.md"]
+    try:
+        for name in dict.fromkeys([path, *inputs]):
+            file = root / name
+            if Path(name).is_absolute() or ".." in Path(name).parts or file.resolve() != file:
+                return None, 0
+            if name == path and not file.exists() and not file.is_symlink():
+                continue
+            if not _existing_file(root, name):
+                return None, 0
+            if not await s._decide(f"read_file {name}", "read", {"path": name}, tool="read_file"):
+                return _stop(backend, "Component read denied.", "cancelled"), 0
+            raw = regression._read(root, name)
+            if not raw or b"\x00" in raw or len(raw) > 6000:
+                return None, 0
+            files[name] = raw.decode()
+    except (OSError, UnicodeError, RuntimeError):
+        return None, 0
+    if sum(len(x) for x in files.values()) > 10000:
+        return None, 0
+    text = text.replace(original, brief, 1)
+    context = "".join(f"\n\n{name}\n```\n{body}\n```" for name, body in files.items())
+    # A project guide may tell the worker to inspect the tree or run tools.
+    # End the attachment with the actual output contract and current file state.
+    if "README.md" in files:
+        state = "Existing file" if path in files else "New file"
+        context += f"\n{state}: {path}. Return only its complete source in one code fence. No tools."
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                f"Return the complete source for {path} in one fenced code block. "
+                "Preserve the public API. Kaos runs verification. Reply DEFER if you need tools."
+                + backend.proposal_context
+            ),
+        },
+        {"role": "user", "content": text + context},
+    ]
+    s._check_event(note=f"Drafting {path} from {len(files)} supplied files.")
+    for calls in range(1, min(3, backend.max_iterations)):
+        if backend._cancelled:
+            return "cancelled", calls - 1
+        if s._budget_gate():
+            return "budget", calls - 1
+        response = await backend._guard(
+            backend.router.route(
+                agent_id=s.agent_id, messages=messages, tools=[], config=backend._config()
+            )
+        )
+        s._add_usage(response)
+        if backend._cancelled:
+            return "cancelled", calls
+        block = BLOCK.fullmatch((response.content or "").strip())
+        if (
+            response.tool_calls
+            or response.stop_reason not in ("stop", "completed", "end_turn")
+            or not block
+            or "```" in block[1]
+            or not block[1].strip()
+            or "\0" in block[1]
+            or len(block[1].encode()) > 12000
+            or block[1] == files.get(path)
+        ):
+            return None, calls
+        detail = {"path": path, "content": block[1]}
+        if not await s._decide(
+            f"Apply {path} if verification passes",
+            "edit",
+            detail,
+            tool="write_file",
+            preview=_edit_preview("write_file", detail, s.workspace),
+        ):
+            return _stop(backend, "Component write denied.", "cancelled"), calls
+        if not await regression._permit(s, command, "Verify proposed component"):
+            return _stop(backend, "Component verification denied.", "cancelled"), calls
+        change = (
+            {"replacement": (path, files[path].encode(), block[1].encode())}
+            if path in files
+            else {"overlay": (path, block[1].encode())}
+        )
+        check = await backend._guard(
+            asyncio.to_thread(regression._run, s.workspace, s.start_snapshot, command, **change)
+        )
+        if backend._cancelled:
+            return "cancelled", calls
+        if check.returncode == 0:
+            s.workspace.write_text(path, block[1])
+            s._check_event(note=f"Verified {path} in an isolated copy.")
+            return _stop(backend, f"Verified {path}.", "end_turn"), calls
+        s._check_event(note=f"Verification failed for {path}.")
+        messages.extend(
+            [
+                {"role": "assistant", "content": response.content},
+                {
+                    "role": "user",
+                    "content": "Verification failed. Repair this file or reply DEFER.\n"
+                    + check.output[-1000:],
+                },
+            ]
+        )
+    return None, calls

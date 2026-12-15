@@ -11,6 +11,7 @@ import json
 import re
 
 VERSION = "science/1"
+DIRECT = "science/2"
 ROLES = {
     "data": (
         "Data engineer",
@@ -48,7 +49,12 @@ def profile(spec):
     if any(k in spec for k in ("guidance", "permissions", "tools", "hooks")):
         raise ValueError("Role procedures and permissions are built into Kaos.")
     version = spec.get("procedure", DRAFT_VERSION)
-    if not isinstance(role, str) or role not in ROLES or version not in (VERSION, FROZEN):
+    custom = role == "component" and version == DIRECT
+    if (
+        not isinstance(role, str)
+        or (role not in ROLES and not custom)
+        or version not in (VERSION, FROZEN, DIRECT)
+    ):
         raise ValueError("Unknown specialist or procedure version.")
     outputs = spec.get("outputs")
     if not isinstance(outputs, list) or not 1 <= len(outputs) <= 12:
@@ -68,7 +74,12 @@ def profile(spec):
     stated = single_target(spec.get("task") or "") if isinstance(spec.get("task"), str) else None
     if stated and outputs != [stated]:
         raise ValueError("Assignment and specialist output paths disagree.")
-    title, procedure = ROLES[role]
+    if custom:
+        if len(outputs) != 1:
+            raise ValueError("A component agent needs one output.")
+        title, procedure = outputs[0].split("/")[-1] + " developer", ""
+    else:
+        title, procedure = ROLES[role]
     return dict(
         role=role,
         procedure=version,
@@ -116,7 +127,24 @@ def prompt(worker):
     )
 
 
-def template(model):
+GUIDE = "Read README.md for the project interface."
+VERIFY_ONCE = " Run the specified verification once. If it passes, finish."
+
+
+def brief(worker):
+    """Drop redundant tool directions only from unchanged, generated briefs."""
+    task = worker["task"]
+    for job in template(worker["model"], direct=True):
+        if (
+            worker["role"] == job["role"]
+            and worker["outputs"] == job["outputs"]
+            and task in (job["task"], job["task"] + VERIFY_ONCE)
+        ):
+            return job["task"].replace(GUIDE, "The project interface is in the supplied README.md.")
+    return task
+
+
+def template(model, *, direct=False):
     """An editable source-project plan, independent of the offline forecast replay."""
     if not isinstance(model, str) or not model.strip():
         raise ValueError("Select a model to prepare a specialist plan.")
@@ -150,22 +178,23 @@ def template(model):
         dict(
             model=model,
             role=role,
-            procedure=DRAFT_VERSION,
+            procedure=DIRECT if direct else DRAFT_VERSION,
             outputs=[path],
             after=after,
-            task=f"Edit only {path}. Read README.md for the project interface. {task} Run the specified verification once. If it passes, finish.",
+            task=f"Edit only {path}. {GUIDE} {task}" + ("" if direct else VERIFY_ONCE),
         )
         for role, path, after, task in stages
     ]
 
 
-def catalog():
+def catalog(*, direct=False):
     return [
-        dict(id=k, title=v[0], description=v[1], procedure=DRAFT_VERSION) for k, v in ROLES.items()
+        dict(id=k, title=v[0], description=v[1], procedure=DIRECT if direct else DRAFT_VERSION)
+        for k, v in ROLES.items()
     ]
 
 
-def plan(root, goal, model, verify, acceptance):
+def plan(root, goal, model, verify, acceptance, *, direct=False):
     """Return an inert, editable plan. Commands come only from explicit caller choices."""
     from pathlib import Path
 
@@ -184,7 +213,7 @@ def plan(root, goal, model, verify, acceptance):
         goal=goal,
         verify=verify,
         acceptance=acceptance,
-        assignments=template(model),
+        assignments=template(model, direct=direct),
     )
 
 

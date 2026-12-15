@@ -656,17 +656,21 @@ class Factory:
                     raise ValueError(
                         "The planner could not separate the work. Edit the assignments manually."
                     )
-                return dict(
-                    assignments=[
-                        dict(
-                            model=model,
-                            after=u.after,
-                            task=u.brief + ("\nFiles: " + ", ".join(u.files) if u.files else ""),
-                        )
-                        for u in units
-                    ],
-                    usage=ledger.spent,
-                )
+                from kaos.harness.agent_pool import compile_team
+
+                jobs = [
+                    dict(
+                        model=model,
+                        after=u.after,
+                        task=u.brief + ("\nFiles: " + ", ".join(u.files) if u.files else ""),
+                    )
+                    for u in units
+                ]
+                try:
+                    eligible = all(len(u.files) == 1 for u in units) and bool(compile_team(jobs))
+                except ValueError:
+                    eligible = False
+                return dict(assignments=jobs, usage=ledger.spent, file_agents=eligible)
 
     @staticmethod
     def _validate_root(ws):
@@ -959,7 +963,8 @@ class Factory:
 
     def _stop_requested(self, run):
         return bool(
-            run and run.get("generation")
+            run
+            and run.get("generation")
             and self.afs.get_state_or(run["id"], "factory.stop.v1") == run["generation"]
         )
 
@@ -1101,6 +1106,21 @@ class Factory:
                             prompt += "\nYour prerequisites are already integrated. Leave their files unchanged."
                         if len(worker["attempts"]) > 1:
                             prompt += "\nA previous attempt failed. Start fresh. Recheck edge cases and use valid inputs for the failing example."
+                        if (
+                            worker.get("procedure") == specialists.DIRECT
+                            and len(worker["outputs"]) == 1
+                        ):
+                            session.component = dict(
+                                path=worker["outputs"][0],
+                                inputs=[
+                                    path
+                                    for i in worker["inputs"]
+                                    for path in run["workers"][i - 1]["outputs"]
+                                ],
+                                command=run["verify"],
+                                original=prompt,
+                                brief=f"{run['goal']}\n{specialists.brief(worker)}",
+                            )
                         try:
                             result = await self._prompt_worker(session, worker, prompt)
                         except Exception as exc:

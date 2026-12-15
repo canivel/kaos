@@ -578,11 +578,12 @@ def checks_draft(ctx, cwd, change):
 @click.option("--model", required=True, help="Model for the draft. Review or change each role.")
 @click.option("--verify", required=True, help="Test command for every build.")
 @click.option("--acceptance", required=True, help="Independent test of the combined changes.")
-def specialists_plan(goal, cwd, model, verify, acceptance):
+@click.option("--direct", is_flag=True, help="Try one verified source proposal per assignment.")
+def specialists_plan(goal, cwd, model, verify, acceptance, direct):
     """Draft four Data Science assignments. Review the JSON before factory run."""
     from kaos.harness.specialists import plan as specialist_plan
 
-    emit(execute(lambda: specialist_plan(cwd, goal, model, verify, acceptance)))
+    emit(execute(lambda: specialist_plan(cwd, goal, model, verify, acceptance, direct=direct)))
 
 
 @factory.command()
@@ -606,3 +607,28 @@ def audit(obj, run_id):
     service, _ = obj
     execute(lambda: service.get(run_id))
     emit(history(service.afs, run_id))
+
+
+@factory.command("agents")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False))
+@click.option("--share", metavar="BUILD_ID")
+@click.option("--withdraw", metavar="BUILD_ID")
+@click.option("--draft", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--team", help="Local pool ID to bind to the assignments in --draft.")
+@click.pass_context
+def agents(ctx, cwd, share, withdraw, draft, team):
+    """List project agents, share a local template or specialize a JSON draft."""
+    from kaos.harness import agent_pool
+
+    db = ctx.obj[0].afs
+    if sum(bool(v) for v in (share, withdraw, draft)) > 1 or (team and not draft):
+        raise click.UsageError("Choose one action. --team requires --draft.")
+    if share or withdraw:
+        return emit(execute(lambda: agent_pool.share(db, cwd, share or withdraw, bool(share))))
+    if draft:
+        spec = execute(lambda: json.loads(draft.read_text()))
+        if not isinstance(spec, dict) or "assignments" not in spec:
+            raise click.UsageError("Choose a Factory plan with assignments.")
+        jobs = execute(lambda: agent_pool.draft(db, cwd, spec["assignments"], team))
+        return emit(dict(spec, cwd=str(Path(cwd).resolve()), assignments=jobs))
+    emit(execute(lambda: agent_pool.teams(db, cwd)))

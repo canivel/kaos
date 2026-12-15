@@ -258,3 +258,36 @@ def test_starter_detects_a_missing_component_interface(tmp_path, broken):
             )
             assert check.returncode != 0 and b"ImportError" in check.stderr
             break
+
+
+@OFFLINE
+@pytest.mark.asyncio
+async def test_supplied_guide_and_verified_drafts_do_not_trigger_tool_discovery(lab):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    service, plan, _ = lab
+    routers = {}
+    for job in plan["assignments"]:
+        job["procedure"] = specialists.DIRECT
+        source = CHANGES[job["outputs"][0]]
+        routers[job["model"]] = ScriptedRouter([reply(f"```python\n{source}```")])
+    service.backend = lambda name: NativeBackend(routers[name])
+    run = service.start(**plan, mode="auto")
+    await service.wait(run["id"])
+    assert run["state"] == "review", run["error"]
+    assert run["usage"]["calls"] == 4
+    for role, router in routers.items():
+        text = router.seen[0][-1]["content"]
+        assert len(router.seen) == 1 and "Read README.md" not in text
+        assert (
+            "Return only its complete source" in text
+            and "The project interface is in the supplied README.md." in text
+        )
+        assert ACCEPT not in text
+        assert ("def predict" in text) == (role == "serving")
+    custom = dict(
+        plan["assignments"][0],
+        task="Read README.md for the project interface. Preserve my instructions.",
+    )
+    assert specialists.brief(custom) == custom["task"]
