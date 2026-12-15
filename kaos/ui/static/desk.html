@@ -383,7 +383,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
       <div class="suggs" id="suggs"></div>
     </div></div>
     <div id="log" class="hidden"><div class="col" id="stream"></div></div>
-    <div id="composer" class="hidden"><div class="col"><div id="slashmenu" class="hidden"></div><div class="box"><button class="plus" id="plus" title="Add a file, a folder, connectors, your team…" aria-label="Add">+</button><textarea id="input" rows="1" placeholder="Message the agent…"></textarea><button class="send" id="sendbtn" title="Send" aria-label="Send">↑</button></div></div></div>
+    <div id="composer" class="hidden"><div class="col"><div id="permission-dock"></div><div id="slashmenu" class="hidden"></div><div class="box"><button class="plus" id="plus" title="Add a file, a folder, connectors, your team…" aria-label="Add">+</button><textarea id="input" rows="1" placeholder="Message the agent…"></textarea><button class="send" id="sendbtn" title="Send" aria-label="Send">↑</button></div></div></div>
   </main>
   <aside id="panel">
     <div class="tabs"><button data-tab="agents">Agents</button><button data-tab="changes" class="on">Changes</button><button data-tab="learning">Learning</button><button data-tab="connectors">Connectors</button><button data-tab="team">Team</button><button id="hide-panel" aria-label="Close panel">×</button></div>
@@ -541,7 +541,7 @@ function renderBar() {
     i.goal ? cell('goal ', el('b', { class: 'acc', text: 'on' })) : null, cell('sandbox ', el('b', { text: i.sandbox || '—' })), cell('perm ', el('b', { text: i.mode || 'ask' })),
     cell('learning ', el('b', { class: mode === 'off' ? '' : 'acc', text: mode })), cell(plural(i.turns || 0, 'turn') + ' · ' + plural(i.tool_calls || 0, 'tool')),
     i.outcome ? cell('tests ', el('b', { class: i.outcome === 'pass' ? 'ok' : 'no', text: i.outcome })) : null,
-    cell(i.busy ? el('b', { class: 'acc', text: 'working' }) : i.live ? 'idle' : 'finished')].filter(Boolean));
+    cell(cur.asks.size ? el('b',{class:'ask-status',text:'Waiting for permission'}) : cur.busy ? el('b', { class: 'acc', text: 'working' }) : i.live ? 'idle' : 'finished')].filter(Boolean));
 }
 
 async function refresh() {
@@ -565,6 +565,7 @@ async function refresh() {
   for (const c of recent) {
     box.append(el('button', { class: 'conv' + (cur && cur.id === c.id ? ' on' : ''), onclick: () => openConv(c.id) },
       el('div', { class: 't' }, el('i', { class: 'dot ' + (c.live ? 'live' : (c.outcome || '')) }), c.title),
+      el('span',{class:'ask-status',hidden:!(c.id===cur?.id ? cur.asks.size : c.pending_permissions),text:'Permission needed'}),
       el('div', { class: 'm', text: (c.cwd.split(/[\\/]/).pop() || c.cwd) + ' · ' + c.agent.replace(/^native:?/, 'kaos ').trim() + ' · ' + c.turns + 't' + usedText(c.usage) })));
   }
   const ag = S.agents.find(a => a.name === S.prefs.agent);
@@ -720,6 +721,7 @@ function wizard(step, draft, isSettings) {
 function show(view) {
   voice.cancel(); routes.reset();
   for (const id of ['home', 'log', 'composer', 'head']) $(id).classList.toggle('hidden', (id === 'home') !== (view === 'home'));
+  $('permission-dock').replaceChildren();
   if (view === 'home') $('app').classList.add('nopanel');
 }
 function goHome() { if (cur && cur.es) cur.es.close(); cur = null; show('home'); refresh(); $('first').focus(); }
@@ -735,11 +737,11 @@ function setInfo(info) {
   renderBar();
 }
 function setBusy(b) {
-  cur.busy = b; const s = $('sendbtn');
+  cur.busy = b; b = b || !!cur.asks.size; const s = $('sendbtn');
   s.textContent = b ? '■' : '↑'; s.classList.toggle('stop', b); s.title = b ? 'Stop' : 'Send'; s.setAttribute('aria-label', s.title);
   $('finish').disabled = b || !!cur.finishing; $('finish').classList.toggle('hidden', !cur.info.live);
   if (cur.work) { cur.work.remove(); cur.work = null; }
-  if (b) cur.work = add(el('div', { class: 'work', text: 'working' }));
+  if (b && !cur.asks.size) cur.work = add(el('div', { class: 'work', text: 'working' }));
 }
 function bump() { if (cur.work) $('stream').append(cur.work); }
 
@@ -761,6 +763,84 @@ function diffLine(line) {
   const c = header ? 'f' : line[0] === '+' ? 'a' : line[0] === '-' ? 'd' : line.startsWith('@@') ? 'h' : '';
   return el('div', { class: c, text: line || ' ' });
 }
+// The decision stays next to the composer even while the user reads older messages.
+function showPermission() {
+  const dock = $('permission-dock');
+  const item = cur?.asks.values().next().value;
+  if (!item) dock.replaceChildren();
+  else {
+    if (matchMedia('(max-width:1000px)').matches) $('app').classList.add('nopanel');
+    item.count.textContent = cur.asks.size > 1 ? '1 of ' + cur.asks.size + ' requests' : '';
+    if (dock.firstChild !== item.card) dock.replaceChildren(item.card);
+  }
+  if (cur && !cur.replay) {
+    setBusy(cur.busy);
+    renderBar();
+    const badge = document.querySelector('.conv.on .ask-status');
+    if (badge) badge.hidden = !item;
+  }
+}
+function requestPermission(d) {
+  const owner = cur;
+  if (owner.asks.has(d.id)) return;
+  const action = d.kind === 'execute' ? 'Run command' : d.kind === 'edit' ? 'Edit file' : d.kind;
+  const count = el('small', {});
+  const failure = el('div', {class:'permission-error',role:'alert'});
+  const summary = el('div', {class:'row'});
+  const status = el('div', {class:'permission-title',role:'status','aria-live':'polite'},
+    el('strong',{text:'Waiting for your permission'}), count);
+  const errorText = 'Could not confirm your decision. Check the connection and try again.';
+  const answer = async decision => {
+    if (cur !== owner || owner.asks.get(d.id)?.card !== card || card.hasAttribute('aria-busy')) return;
+    card.setAttribute('aria-busy','true');
+    const buttons = card.querySelectorAll('button');
+    buttons.forEach(b=>b.disabled=true);
+    failure.textContent='';
+    try {
+      await api('conversations/' + owner.id + '/permission', {id:d.id,decision});
+      // The server also sends ask_done so every other open view clears the request.
+      if (cur===owner) finishPermission({id:d.id,decision});
+    } catch {
+      if (cur!==owner || !owner.asks.has(d.id)) return;
+      card.removeAttribute('aria-busy');
+      buttons.forEach(b=>b.disabled=false);
+      failure.textContent=errorText;
+    }
+  };
+  const once=el('button',{class:'btn primary',text:'Allow once',onclick:()=>answer('allow')});
+  const deny=el('button',{class:'btn',text:'Deny',onclick:()=>answer('deny')});
+  const details=el('details',{class:'permission-more'},el('summary',{text:'Review details'}),
+    d.kind==='edit' && el('div',{class:'cmd',text:d.title}),
+    d.preview && el('div',{class:'diff preview'},d.preview.split('\n').map(diffLine)),
+    d.kind!=='parallel run' && el('button',{class:'btn',text:d.remember
+      ? 'Always allow · '+d.remember : 'Always allow '+d.kind,
+      onclick:()=>answer('always')}));
+  const card=el('section',{class:'permission-card','aria-label':'Permission request',tabindex:'-1'},
+    status,el('div',{class:'permission-kind',text:action}),
+    el('pre',{class:'permission-action',tabindex:'0',text:d.kind==='edit'?toolSummary(d.title):d.title}),
+    d.kind==='parallel run' && el('div',{class:'permission-disclosure',text:d.preview}),
+    el('div',{class:'permission-buttons'},once,deny),failure,d.kind!=='parallel run' && details);
+  const link=el('button',{class:'btn',text:'Review pending requests',onclick:()=>{
+    const first=owner.asks.values().next().value;
+    first?.card.focus();
+  }});
+  summary.append(link);
+  add(el('div',{class:'cardx ask'},el('h4',{text:'Permission · '+action}),
+    el('details',{class:'cmd'},el('summary',{text:toolSummary(d.title)}),el('div',{text:d.title}),
+      d.preview && el('div',{class:'diff preview'},d.preview.split('\n').map(diffLine))),summary));
+  owner.asks.set(d.id,{card,count,summary});
+  if (!owner.replay) showPermission();
+  owner.text=null;
+}
+function finishPermission(d) {
+  const item=cur.asks.get(d.id);
+  if (!item) return;
+  const label={deny:'Denied',allow:'Allowed once',always:'Allowed',cancelled:'Cancelled'}[d.decision] || 'Resolved';
+  item.summary.replaceChildren(el('span',{class:'note',text:label}));
+  cur.asks.delete(d.id);
+  if (!cur.replay) showPermission();
+}
+
 function handle(ev) {
   const d = ev.data || {};
   switch (ev.type) {
@@ -816,18 +896,8 @@ function handle(ev) {
       if (d.output) t.pre.textContent = (t.name.title ? t.name.title + '\n\n' : '') + d.output;
       if (!d.ok) t.pre.classList.remove('hidden');
       break; }
-    case 'ask': {
-      const row = el('div', { class: 'row' });
-      const answer = (decision) => { row.replaceChildren(el('span', { class: 'note', text: decision === 'deny' ? 'Denied' : 'Allowed' })); api('conversations/' + cur.id + '/permission', { id: d.id, decision }).catch(() => {}); };
-      row.append(el('button', { class: 'btn primary', text: 'Allow', onclick: () => answer('allow') }),
-        el('button', { class: 'btn', text: d.remember?.endsWith(':*') ? 'Always allow ' + (d.kind === 'edit' ? 'edits' : d.kind) + ' here' : d.remember ? 'Always allow ' + d.remember.split(':').slice(1).join(':') + ' here' : 'Always allow ' + d.kind, title: d.remember ? 'Saved for this project as the rule ' + d.remember + '. See /permissions.' : '', onclick: () => answer('always') }),
-        el('button', { class: 'btn', text: 'Deny', onclick: () => answer('deny') }));
-      if (d.kind === 'parallel run') { row.children[1].remove(); setBusy(true); }
-      cur.asks.set(d.id, add(el('div', { class: 'cardx ask' }, el('h4', { text: 'Permission · ' + (d.kind === 'execute' ? 'run a command' : d.kind) }), d.preview && toolSummary(d.title) !== d.title && /^(edit_file|write_file) /.test(d.title)
-        ? el('details', { class: 'cmd' }, el('summary', { text: toolSummary(d.title) }), el('div', { text: d.title }))
-        : el('div', { class: 'cmd', text: d.title }), d.preview ? el('div', { class: 'diff preview' }, d.preview.split('\n').map(diffLine)) : null, row)));
-      cur.text = null; break; }
-    case 'ask_done': { const n = cur.asks.get(d.id); if (n && n.querySelector('.btn')) n.querySelector('.row').replaceChildren(el('span', { class: 'note', text: 'Resolved' })); break; }
+    case 'ask': requestPermission(d); break;
+    case 'ask_done': finishPermission(d); break;
     case 'skills': add(el('div', { class: 'note', text: 'skills shown to the agent: ' + (d.skills || []).map(s => s.name).join(', ') })); break;
     case 'team': add(el('div', { class: 'note', text: 'team · ' + (d.text || '') })); break;
     case 'lsp': add(el('div', { class: 'note', text: 'diagnostics: ' + String(d.server || '') })); break;
@@ -923,11 +993,18 @@ async function openConv(id) {
   show('conv'); $('stream').replaceChildren();
   $('app').classList.toggle('nopanel', false);
   cur.replay = true; for (const ev of snap.events) handle(ev); cur.replay = false;
-  setInfo(snap.info); renderPane();
+  setInfo(snap.info); showPermission(); renderPane();
   $('log').scrollTop = $('log').scrollHeight;
   if (snap.info.live) {
     const es = new EventSource('/api/desk/conversations/' + id + '/stream?since=' + snap.events.length + '&t=' + encodeURIComponent(TOKEN));
-    es.onmessage = (m) => { if (cur && cur.id === id) handle(JSON.parse(m.data)); };
+    let seen = snap.events.length;
+    es.onmessage = m => {
+      if (cur?.es !== es) return;
+      const ev = JSON.parse(m.data);
+      if (ev.seq < seen) return;
+      seen = ev.seq + 1;
+      handle(ev);
+    };
     es.onerror = () => { if (cur && cur.id === id && cur.info && cur.info.closed) es.close(); };
     cur.es = es;
   }

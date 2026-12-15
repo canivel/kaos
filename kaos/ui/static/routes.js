@@ -16,6 +16,7 @@ const routes = (() => {
     $('app').classList.remove('nopanel');
     $('panel').classList.remove('solo');
     agentsTab.click();
+    if (cur?.asks.size && matchMedia('(max-width:1000px)').matches) $('app').classList.add('nopanel');
   }
   function mode(simple) {
     $('app').classList.toggle('simple', simple);
