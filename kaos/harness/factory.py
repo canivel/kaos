@@ -406,6 +406,39 @@ def _policy(ws, config, workers):
     )
 
 
+def _inventory(paths):
+    """Count familiar file types without returning names or arbitrary extensions."""
+    categories = {}
+    for path in paths:
+        suffix = Path(path).suffix.lower()
+        kind = {
+            ".py": "Python", ".js": "JavaScript", ".ts": "TypeScript",
+            ".css": "CSS", ".html": "HTML", ".md": "Markdown", ".pdf": "PDF",
+            ".txt": "Text", ".rs": "Rust", ".csv": "CSV", ".json": "JSON",
+        }.get(suffix, "Other")
+        categories[kind] = categories.get(kind, 0) + 1
+    return [f"{name} · {count}" for name, count in sorted(
+        categories.items(), key=lambda item: -item[1]
+    )[:4]]
+
+
+def _activity(data):
+    """Display the requested operation, never raw tool arguments or file contents."""
+    args = data.get("input")
+    args = args if isinstance(args, dict) else {}
+    kind = data.get("kind")
+    subject = args.get("path") or args.get("file_path")
+    if kind in ("edit", "read") and isinstance(subject, str) and subject:
+        return ("Edit " if kind == "edit" else "Read ") + subject[:100]
+    return {
+        "edit": "Edit project files",
+        "read": "Inspect project files",
+        "search": "Find matching files",
+        "execute": "Run a command in the project copy",
+        "think": "Update the task list",
+    }.get(kind, "Use a project tool")
+
+
 class Factory:
     def __init__(self, afs, backend, config=None):
         self.afs, self.backend, self.config = afs, backend, config or {}
@@ -439,6 +472,14 @@ class Factory:
         run = self.afs.get_state_or(rid, KEY)
         if not run or run.get("id") != rid:
             raise ValueError("Unknown build.")
+        if "result" not in run and run.get("tree") and run.get("patch"):
+            from kaos.harness.factory_result import legacy
+            run["result"] = legacy(run)
+        if run["state"] == "applied" and "The resulting tree changed." in (run.get("error") or ""):
+            # Releases through 3.12.1 saved the applied state before confirming the tree.
+            run.update(state="failed", write_attempted=True, unconfirmed=True,
+                       error="This older build could not confirm which files were saved. "
+                       "Recheck the patch against the current folder before applying it.")
         if run["state"] == "publishing" and not hostos.pid_alive(run.get("pid")):
             run.update(
                 state="review",
@@ -629,12 +670,16 @@ class Factory:
                     self.afs, rid, conversation=limits["conversation"], day=limits["day"]
                 )
                 ledger.planning_activity = []
+                paths = source._shadow("ls-tree", "-r", "-z", "--name-only", snapshot).stdout.split("\0")[:-1]
                 self.plan_progress = dict(
                     phase="model",
                     checks=len(rules),
                     usage=ledger.spent,
                     lookups=ledger.planning_activity,
+                    inventory=len(paths),
+                    categories=_inventory(paths),
                 )
+
                 status = "failed"
                 try:
                     with budget.within(ledger):
@@ -661,6 +706,7 @@ class Factory:
                 jobs = [
                     dict(
                         model=model,
+                        label=u.name,
                         after=u.after,
                         task=u.brief + ("\nFiles: " + ", ".join(u.files) if u.files else ""),
                     )
@@ -725,6 +771,7 @@ class Factory:
         workers = [
             dict(
                 number=n,
+                label=str(a.get("label") or "")[:60],
                 after=sorted(set(a.get("after", []))),
                 inputs=inputs[n],
                 fallback=_valid_text(a["fallback"], "a fallback model", 200)
@@ -843,8 +890,8 @@ class Factory:
                 error="",
                 patch="",
             )
-        if _simple:
-            run["simple"] = _simple
+        if _simple or (_prior and _prior.get("simple")):
+            run["simple"] = _simple or _prior["simple"]
         if _prior:
             for w, old in zip(workers, _prior["workers"], strict=True):
                 w.update(
@@ -863,7 +910,7 @@ class Factory:
         """Reverify checkpoints against a changed base without querying a model."""
         self._idle()
         prior = self.get(rid)
-        if prior["state"] != "review" or prior["mode"] != mode or prior.get("issue"):
+        if (prior["state"] != "review" and not prior.get("unconfirmed")) or prior["mode"] != mode or prior.get("issue"):
             raise ValueError("Select an unlinked build in review with its original learning mode.")
         if prior.get("scenario") or prior.get("replays"):
             self._check_scenarios(prior)
@@ -1001,7 +1048,9 @@ class Factory:
             if data.get("note"):
                 worker["notes"].append(data["note"])
         elif event.type == "tool_call":
-            worker["activity"] = str(data.get("title") or data.get("kind") or "Working")[:150]
+            worker["activity"] = _activity(data)
+            worker["actions"] = worker.get("actions", 0) + 1
+            worker["last_action"] = time.time()
         elif event.type == "model":
             worker["actual"] = data.get("name")
             attempt = worker["attempts"][-1]
@@ -1038,6 +1087,8 @@ class Factory:
                 state="running" if attempt == 1 else "retrying",
                 current=model,
                 activity="",
+                last_action=None,
+                actions=0,
                 files=[],
                 error="",
                 actual="",
@@ -1478,6 +1529,9 @@ class Factory:
                     regression.record(report, valid, result)
                 report["recovered"] = [path for path, _ in recovered]
                 run["tree"] = ws._shadow("rev-parse", after + "^{tree}").stdout.strip()
+                from kaos.harness.factory_result import describe
+
+                run["result"] = describe(ws.root, run, result.output)
                 self._save(run, output=result.output[-4000:], exit=result.returncode, report=report)
                 if result.returncode or report["problems"]:
                     raise ValueError("Combined changes failed verification.")
@@ -1599,12 +1653,14 @@ class Factory:
                 if run.get("issue"):
                     await asyncio.to_thread(intake.verify, ws.root, run["issue"])
                 ws.apply_patch(run["patch"])
-                self._save(run, state="applied", applied=time.time(), learned=[])
+                self._save(run, write_attempted=True)
                 corrected = ws.snapshot("accepted factory changes")
                 if ws._shadow("rev-parse", corrected + "^{tree}").stdout.strip() != run["tree"]:
                     raise ValueError(
-                        "The resulting tree changed. Inspect the files before continuing."
+                        "Could not confirm the saved files. Compare the folder with the reviewed "
+                        "changes before retrying. No new checks were saved."
                     )
+                self._save(run, state="applied", applied=time.time(), learned=[])
                 if run["candidates"]:
                     for item in run["candidates"]:
                         proof = {**item["proof"], "snapshot": current, "corrected": corrected}

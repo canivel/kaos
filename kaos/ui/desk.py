@@ -196,6 +196,8 @@ class Desk:
         self.afs = afs
         self.config = config or {}
         from kaos.harness.factory import Factory
+        from kaos.harness.factory_preview import Preview
+        self.preview = Preview(self.config)
         self.factory = Factory(afs, lambda model: self._backend("native:" + model), self.config)
         self.token = token or secrets.token_urlsafe(24)
         self.conversations: dict[str, Conversation] = {}
@@ -696,6 +698,7 @@ class Desk:
 
     async def shutdown(self) -> None:
         self.stopping = True
+        await self.preview.close()
         await self.review.close()
         if self.plan_request:
             self.plan_request[1].cancel()
@@ -1566,6 +1569,19 @@ async def api_factory(request: Request) -> JSONResponse:
     rid = data.get("id")
     cwd = data.get("cwd")
     try:
+        if action in ("preview_status", "preview_start", "preview_stop"):
+            if not isinstance(rid,str) or not rid:
+                raise ValueError("Choose a build to preview.")
+            if action == "preview_status":
+                return JSONResponse(d.preview.status(rid))
+            if data.get("approved") is not True:
+                raise ValueError("Approve the preview first.")
+            if action == "preview_stop":
+                await d.preview.close(rid)
+                return JSONResponse({"url": None})
+            if prefs["mode"] not in ("auto", "ask"):
+                raise ValueError("Preview requires permission to run this project.")
+            return JSONResponse(await d.preview.launch(f.get(rid),data.get("runtime")))
         if action in ("patterns", "pattern", "save_pattern", "delete_pattern"):
             from kaos.harness import factory_patterns as patterns
             if action == "patterns":

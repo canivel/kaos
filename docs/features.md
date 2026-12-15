@@ -15,6 +15,10 @@
 | Share a rule | Review the rule and sync it through a private team. | [Project checks](project-checks.md) |
 | Extend the harness | Use the CLI, connect an MCP server or inspect Factory runs and evidence from an editor. | [MCP integration](mcp-integration.md) |
 
+## Kaos 3.12.2
+
+[Play a local browser build](factory-results.md), follow live assignments and review skipped checks. Kaos verifies the saved project before reporting **Applied**.
+
 ## Kaos 3.12.1
 
 **Simple** plans and builds from one prompt in a trusted project. **Advanced** gives you control over assignments, checks, budgets and timing.

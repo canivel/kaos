@@ -426,6 +426,10 @@ async def test_readonly_factory_tools_are_scoped(setup):
     assert rows["runs"][0]["id"] == run["id"]
     data = json.loads(dispatch(factory.afs, "harness_factory_show", args))
     assert data["proposed"] == 1 and data["saved"] == 0
+    assert data["result"] == {
+        "files_changed": 2, "preview": "none", "skipped_checks": 0,
+        "applied": False, "generated_test": False,
+    }
     assert not {"patch", "verify", "output", "goal", "cwd"}.intersection(data)
     args["cwd"] = str(root.parent)
     assert json.loads(dispatch(factory.afs, "harness_factory_runs", args)) == {"runs": []}
@@ -615,6 +619,8 @@ async def test_live_plan_status_and_cancel_are_scoped_to_request(setup, monkeypa
             assert (await action("cancel_plan", "stale"))["phase"] == "idle"
             progress = await action("plan_status")
             assert progress["phase"] == "model"
+            assert progress["inventory"] == 3
+            assert progress["categories"] == ["Python · 3"]
             assert progress["lookups"] == ["read_file"]
             assert progress["usage"]["calls"] == 1
             assert "Private goal" not in str(progress) and "view.py" not in str(progress)
@@ -666,3 +672,91 @@ async def test_explicit_single_file_assignment_blocks_extra_tests(setup):
     run = factory.start(str(root), "Improve uploads", [dict(model="a", task=task)], VERIFY, "auto")
     await factory.wait(run["id"])
     assert run["state"] == "review" and run["files"] == ["resume.py"]
+
+
+async def test_apply_in_subfolder_of_another_repository(setup, monkeypatch):
+    root, factory, agents = setup
+    project = root / "nested"
+    project.mkdir()
+    (project / "notes.txt").write_text("Keep this")
+    (project / "test_page.py").write_text("import unittest, pathlib\nclass Page(unittest.TestCase):\n    def test_page(self): self.assertTrue(pathlib.Path('index.html').exists())\n")
+    agents["web"] = Editor({"index.html": "<title>Game</title>"})
+    run = await build(project, factory, ["web"], "off")
+    assert run["state"] == "review", run["error"]
+    monkeypatch.setenv("GIT_DIR", str(root / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(root))
+    with Workspace(project) as ws:
+        ws.apply_patch(run["patch"])
+    assert (project / "index.html").read_text() == "<title>Game</title>"
+    assert (project / "notes.txt").read_text() == "Keep this"
+    assert not (root / "index.html").exists()
+
+
+async def test_apply_silent_skip_never_claims_success(setup, monkeypatch):
+    root, factory, _ = setup
+    run = await build(root, factory)
+    monkeypatch.setattr(Workspace, "apply_patch", lambda self, patch: None)
+    result = await factory.apply(run["id"], "auto")
+    assert result["state"] == "failed" and result["write_attempted"]
+    assert "Could not confirm" in result["error"]
+    assert "applied" not in result
+    assert not list(checks.entries(factory.bank, run["scope"]))
+
+
+async def test_legacy_unconfirmed_build_can_recheck_without_workers(setup):
+    root, factory, agents = setup
+    agents["web"] = Editor({"index.html": "<title>Garden</title>\n"})
+    run = await build(root, factory, ["web"], "off")
+    run.pop("result")
+    factory._save(run, state="applied", error="Patch applied. Could not finish saving checks: "
+                  "The resulting tree changed. Inspect the files before continuing.")
+    old = factory.get(run["id"])
+    assert old["unconfirmed"] and old["state"] == "failed"
+    assert old["result"]["title"] == "Garden"
+    retry = factory.recheck(run["id"], "off")
+    await factory.wait(retry["id"])
+    result = await factory.apply(retry["id"], "off")
+    assert result["state"] == "applied" and len(agents["web"].prompts) == 1
+    assert "Garden" in (root / "index.html").read_text()
+
+
+async def test_preview_only_serves_verified_changed_assets(setup):
+    from http.client import HTTPConnection
+    from urllib.parse import urlparse
+
+    from kaos.harness.factory_preview import Preview
+
+    root, factory, agents = setup
+    (root / "unrelated.js").write_text("unrelated")
+    agents["page"] = Editor({"index.html": "<title>Garden</title>", "main.js": "42"})
+    run = await build(root, factory, ["page"], "off")
+    assert run["state"] == "review"
+    viewer = Preview()
+    for bad in (dict(run, tree="modified"), dict(run, state="failed"), dict(run, exit=1)):
+        with pytest.raises(ValueError):
+            await viewer.launch(bad, "static")
+    with pytest.raises(ValueError):
+        await viewer.launch(run, "node")
+    try:
+        url = urlparse((await viewer.launch(run, "static"))["url"])
+        assert url.hostname == "127.0.0.1" and url.path == "/index.html"
+        assert viewer.status("wrong")["url"] is None
+
+        def fetch(path, **headers):
+            conn = HTTPConnection(url.hostname, url.port, timeout=3)
+            try:
+                conn.request("GET", path, headers=headers)
+                res = conn.getresponse()
+                return res.status, res.read()
+            finally:
+                conn.close()
+
+        assert await asyncio.to_thread(fetch, url.path) == (200, b"<title>Garden</title>")
+        assert await asyncio.to_thread(fetch, "/main.js") == (200, b"42")
+        for path in ("/unrelated.js", "/%2e%2e/index.html", "/view.py"):
+            assert (await asyncio.to_thread(fetch, path))[0] == 404
+        assert (await asyncio.to_thread(fetch, url.path, Host="other.example"))[0] == 404
+        assert not (root / "index.html").exists()
+    finally:
+        await viewer.close()
+    assert viewer.status(run["id"])["url"] is None

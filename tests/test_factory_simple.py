@@ -154,3 +154,26 @@ async def test_simple_api_permission_and_model(service, monkeypatch):
         assert response.json() == {"id": "started"}
         assert launch.await_args.args[3] == "b" and launch.await_args.kwargs == dict(approved=True)
         assert desk.plan_request is None
+
+
+async def test_preview_requires_build_and_approval(service, monkeypatch):
+    httpx = pytest.importorskip("httpx")
+    pytest.importorskip("starlette")
+    from kaos.ui.desk import Desk, create_app
+
+    factory, root = service
+    desk = Desk(factory.afs, config={"models": {"b": {}}}, token="test")
+    desk.save_prefs(dict(mode="ask"))
+    launch = AsyncMock()
+    monkeypatch.setattr(desk.preview, "launch", launch)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(desk)),
+        base_url="http://127.0.0.1",
+        headers={"X-Kaos-Token": "test"},
+    ) as client:
+        path = "/api/desk/factory"
+        data = dict(action="preview_start", id="missing", cwd=str(root), runtime="static")
+        assert (await client.post(path, json=data)).status_code == 400
+        assert (await client.post(path, json=dict(data, approved=True))).status_code == 400
+        assert (await client.post(path, json=dict(data, action="preview_status"))).json() == {"url": None}
+        launch.assert_not_called()

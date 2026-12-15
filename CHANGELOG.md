@@ -2,6 +2,13 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.12.2] - 2026-12-15
+
+- Follow planning activity, worker assignments and dependencies. Read the project summary, controls, changed files and skipped checks above the detailed logs.
+- [Play a supported browser build](docs/factory-results.md) before applying. Simple mode previews automatically while the build stays open. Advanced offers an opt-in preview. Node server previews require macOS and Node 26 or newer.
+- Fix a case where Git skipped files in a nested project. Kaos now confirms the saved files before reporting Applied. Recheck eligible older builds that showed the tree mismatch warning.
+- Read a compact local report with `kaos factory show RUN_ID --summary` or check result metadata over MCP.
+
 ## [3.12.1] - 2026-12-15
 
 - Describe a project in Simple mode and choose **Plan and build**. Kaos plans, builds and checks a temporary copy before review. Use Advanced for manual selection.

@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:10.592
+I asked for a multiplayer game with endless waves. This walkthrough replays the saved assignments. In Simple mode, I left the local preview on.
+
+00:00:11.092 --> 00:00:21.175
+The first worker finished the upgrades. The second is building the multiplayer server. The browser game needs that server, so its worker is waiting.
+
+00:00:21.675 --> 00:00:31.758
+Here are the twelve files ready for review. Look at the warning. The smoke test skipped the live server because the test environment was missing a library.
+
+00:00:32.258 --> 00:00:43.342
+Kaos started a temporary server. I joined as Mango and opened the preview in a second tab as Lime. Watch both names appear as the first wave starts.
+
+00:00:43.842 --> 00:00:53.383
+I chose Apply. Kaos checked the files it saved against the build I tested. I can copy the summary and stop the preview when I'm finished.
