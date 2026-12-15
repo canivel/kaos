@@ -69,6 +69,10 @@ In the [3.11 remote review preview](factory-remote-review.md), start a review fr
 
 Use `kaos factory agents --cwd PATH` to list verified project agents and local teams. Use `--share BUILD_ID` or `--withdraw BUILD_ID` for a portable template. Use `--draft PLAN.json` to generate a file agent per assignment, optionally with `--team TEAM_ID` to use a pooled dependency graph. [See the complete example](factory-specialists.md#reuse-the-agents-on-another-project). For a verified forecast draft, pass `--direct` to `kaos factory specialists`.
 
+Run `kaos factory simple "Build a tip calculator" --cwd . --approve` in a trusted project to plan, build and verify in temporary copies. The command uses the configured model order unless you supply `--model NAME`. It leaves the patch for review. A worker can add a smoke test when no project test is available.
+
+Use `kaos factory templates --plan plan.json` to inspect a [build pattern](factory-patterns.md#cli-and-mcp). Add `--save NAME --match PHRASE --approve` to store it locally. List matches with `--goal TEXT` and preview with `--use ID --goal TEXT`. The `patterns` command still reports recurring tool activity.
+
 Create an editable [Data Science team](factory-specialists.md) with `kaos factory specialists GOAL --cwd PATH --model MODEL --verify COMMAND --acceptance FINAL`. Save its JSON outside the project. The draft runs no workers. Review the assignments before using `kaos factory run PLAN.json --approve`.
 
 Use `kaos factory preflight PLAN.json` to check explicit protected test edits before running a plan. Pass `cwd` and one to four `assignments` with a `task` each. The result contains `clear`, `workers` and `issues`. A clean report exits 0. A conflict exits 1 with JSON. Invalid input reports an error. It reads local file metadata and starts no workers or test commands. [Try it](tutorials/preflight.md).

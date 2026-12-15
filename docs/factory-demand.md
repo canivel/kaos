@@ -8,7 +8,7 @@ To have agents write the forecasting service, select **Build with specialists** 
 
 ## Forecast tomorrow’s electricity use
 
-With the desktop dependencies installed, run `PYTHONPATH=. python scripts/forecast_preview.py` from this checkout. The preview stores its runs under `~/.kaos-forecast-preview`. You can also open **Software Factory → Data Science** in a source build.
+With the desktop dependencies installed, run `PYTHONPATH=. python scripts/forecast_preview.py` from this checkout. The preview stores its runs under `~/.kaos-forecast-preview`. You can also open **Software Factory → Advanced → Patterns → Data Science → Try UCI example** in a source build.
 
 1. Review the objective. At midnight predict the mean power in kW for each of the next 24 hours. Choose **Step through**. Use **Next stage** to move forward or **Run remaining** to finish. **Run forecast** approves all stages together.
 2. Inspect **Data audit**. Kaos verifies the source files and records the input hash, training dates, validation dates and the start of the final test. The training period ends on June 8, 2010. The final test starts September 1.
@@ -45,7 +45,7 @@ hour,kw
 2024-01-01T02,1.18
 ```
 
-In **New build**, choose the folder and describe an electricity forecast. Review the suggestion and choose **Use demand.csv**. The last 28 complete days are reserved for testing. The preceding 84 days are for validation. Earlier readings train the model. Choosing the UCI example always uses bundled data.
+In **New build**, choose the folder and describe an electricity forecast. Open **Patterns → Data Science → Use demand.csv**. The last 28 complete days are reserved for testing. The preceding 84 days are for validation. Earlier readings train the model. Choosing the UCI example always uses bundled data.
 
 ## Use the CLI
 

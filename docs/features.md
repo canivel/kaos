@@ -15,6 +15,12 @@
 | Share a rule | Review the rule and sync it through a private team. | [Project checks](project-checks.md) |
 | Extend the harness | Use the CLI, connect an MCP server or inspect Factory runs and evidence from an editor. | [MCP integration](mcp-integration.md) |
 
+## Kaos 3.12.1
+
+**Simple** plans and builds from one prompt in a trusted project. **Advanced** gives you control over assignments, checks, budgets and timing.
+
+[Save a Factory pattern](factory-patterns.md) from a generated plan or create one by hand. Match future goals and assignments locally, review the suggestion and approve each build separately.
+
 ## Kaos 3.12
 
 [Propose and edit verification in chat](factory-verification.md) and [forecast demand locally](factory-demand.md). Kaos can block serving when evening accuracy drops.

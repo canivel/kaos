@@ -1,0 +1,119 @@
+"""One trusted request, one isolated build. Only Kaos selects verification commands."""
+
+import asyncio
+import shutil
+import tempfile
+from pathlib import Path
+
+from kaos.harness import factory_patterns, verification_plan
+from kaos.harness.factory import _dependencies, _valid_text
+
+
+def _smoke(root):
+    # Use a new file with a fixed command, never a command supplied by a planner.
+    choices = [
+        ("python3", "test_kaos_smoke.py", "-B "),
+        ("python", "test_kaos_smoke.py", "-B "),
+        ("node", "kaos-smoke.cjs", ""),
+    ]
+    for exe, filename, flags in choices:
+        path = root / filename
+        if shutil.which(exe) and not path.exists() and not path.is_symlink():
+            return filename, f"{exe} {flags}{filename}"
+    raise ValueError("No test target or available smoke test runner. Set a test in Advanced.")
+
+
+def _planning_goal(db, root, goal):
+    match = factory_patterns.discover(db, goal, root)["suggested"]
+    if not match:
+        return goal, None
+    item = factory_patterns.preview(db, match)
+    # Do not give the planner the old project, tests, model choices or approvals.
+    steps = [
+        f"{i} (after {job['after']}): {job['task']}" for i, job in enumerate(item["assignments"], 1)
+    ]
+    prompt = (
+        goal
+        + "\n\nAdapt this pattern to the request and current files. {{goal}} means the request above.\n"
+        + "\n".join(steps)
+    )
+    if len(prompt) > 4000:
+        raise ValueError(
+            "The goal and pattern exceed 4,000 characters. Shorten the goal or choose Advanced."
+        )
+    return prompt, item["name"]
+
+
+def _with_smoke(jobs, filename, command):
+    graph = _dependencies(jobs)
+    sinks = set(graph).difference(n for deps in graph.values() for n in deps)
+    owner = max(sinks)
+    job = jobs[owner - 1]
+    job["after"] = sorted(set(job["after"]) | (sinks - {owner}))
+    job["task"] += (
+        f"\nAlso create {filename}. Run it with {command}. Exercise the built behavior with "
+        "meaningful assertions and exit nonzero on failure. Use only standard libraries. "
+        "This file is part of your assignment."
+    )
+    _dependencies(jobs)
+
+
+async def start(factory, cwd, goal, model, mode, ceiling=None, *, approved=False):
+    if approved is not True:
+        raise ValueError("Approve planning and building in temporary copies first.")
+    goal = _valid_text(goal, "a goal", 4000)
+    model = _valid_text(model, "a connected model", 200)
+    if cwd is None or cwd == "":
+        parent = Path.home() / "Kaos Projects"
+        parent.mkdir(exist_ok=True)
+        cwd = tempfile.mkdtemp(prefix="Project-", dir=parent)
+    root = Path(_valid_text(cwd, "a project folder", 4096)).resolve()
+    if not root.is_dir() or root in (Path(root.anchor), Path.home()):
+        raise ValueError("Choose a trusted project folder in Advanced.")
+    checks = verification_plan.suggestion(factory.afs, root, factory.config)
+    verify = checks["verify"]
+    if not verify and checks["reason"] == "Project verification is disabled":
+        raise ValueError("Verification was disabled here. Choose a test in Advanced.")
+    acceptance = checks["acceptance"]
+    if not verify:
+        filename, verify = _smoke(root)
+        acceptance = next(
+            (
+                checks["choices"][k]
+                for k in ("acceptance", "e2e", "integration", "smoke")
+                if k in checks["choices"]
+            ),
+            "",
+        )
+    prompt, pattern = _planning_goal(factory.afs, root, goal)
+    try:
+        result = await factory.plan(str(root), prompt, model, mode, ceiling)
+    except ValueError as exc:
+        if not str(exc).startswith("The planner could not separate the work"):
+            raise
+        result = {"assignments": [{"task": _valid_text(goal, "a single assignment", 3000)}]}
+    jobs = [
+        dict(
+            task=_valid_text(job["task"], "an assignment", 3000),
+            model=model,
+            after=list(job.get("after", [])),
+        )
+        for job in result["assignments"]
+    ]
+    if not 1 <= len(jobs) <= 4:
+        raise ValueError("Plan one to four assignments in Advanced.")
+    if not checks["verify"]:
+        _with_smoke(jobs, filename, verify)
+    await asyncio.sleep(0)  # Honor cancellation before starting workers.
+    if verification_plan.suggestion(factory.afs, root, factory.config) != checks:
+        raise ValueError("Project checks changed during planning. Try again.")
+    return factory.start(
+        str(root),
+        goal,
+        jobs,
+        verify,
+        mode,
+        ceiling,
+        acceptance=acceptance,
+        _simple={"pattern": pattern, "generated_test": not bool(checks["verify"])},
+    )

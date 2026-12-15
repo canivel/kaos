@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:11.258
+I want a tip calculator. When the bill does not split evenly, the first diners get the extra pennies. I typed that into Simple mode and chose Plan and build.
+
+00:00:11.758 --> 00:00:23.342
+This folder already has two tests. Kaos found both and picked my configured local model. I can stop planning here. Otherwise, the workers start automatically.
+
+00:00:23.842 --> 00:00:34.800
+Qwen is writing the calculator in a temporary copy. Kaos runs the project tests and checks the combined patch. My original files are still untouched.
+
+00:00:35.300 --> 00:00:46.925
+The first test passed. The separate acceptance test also checked an uneven split and rejected zero diners. I can inspect both files before I apply the patch.
+
+00:00:47.425 --> 00:00:58.508
+To choose my own assignments, models or test commands, I switch to Advanced before launching. This is also where I can save a reusable pattern from a plan.

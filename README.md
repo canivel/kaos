@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.12.0" src="https://img.shields.io/badge/version-3.12.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.12.1" src="https://img.shields.io/badge/version-3.12.1-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -60,6 +60,18 @@ A phone retries an upload. Two importers save duplicate photos. After you verify
 
 [Paste a screenshot and a request log](docs/tutorials/paste.md) to investigate a duplicate upload. [Edit your question or fork a reply](docs/tutorials/chat-actions.md) to try another approach. The original chat stays available. Both conversations use the same project files.
 
+## Build from a single prompt
+
+Open **Software Factory → Simple**. Describe what should work and choose **Plan and build**. Kaos uses your configured model, checks for a matching pattern, plans assignments and runs the build in temporary copies. Review the patch before applying it. **Advanced** lets you choose the models, assignments, checks and schedule yourself.
+
+[Try the tip calculator](https://kaosharness.com/docs#simple-build) · [Watch it run](https://youtu.be/X90bRnZjMTo)
+
+## Reuse a plan in another project
+
+Your payment service needs to handle duplicate webhooks. So does your subscription service. In **Software Factory → Advanced**, choose **Suggest plan → Save plan as pattern**. Keep the event store and handler in order, replace the payment goal with `{{goal}}` and save the phrase `webhooks`. When you describe the renewal task, Kaos suggests the pattern locally. Review the new assignments and approve the build separately.
+
+[Follow the walkthrough](docs/factory-patterns.md) · [Watch on YouTube](https://youtu.be/sJ1xIsUcIjI) · [Create one from scratch](https://kaosharness.com/docs#patterns)
+
 ## Which agents helped your build?
 
 An electricity forecast looks accurate because it includes readings that arrived too late. Give Kaos a test that rejects those readings. Choose **Agent evolution** in Factory. Kaos selects a specialist for each assignment, then runs your test on the combined project and again without each change. After you apply the patch, the next plan can reuse the specialists whose work made a difference.
@@ -82,7 +94,7 @@ Choose **Try verified drafts** to have Kaos supply each agent’s inputs and run
 
 In a [local comparison on 12 new Python tasks](benchmarks/factory/science/README.md), verified drafts passed 100% with 31 model calls. General passed 91.7% with 85 calls. We used Qwen3.8 27B for both. Verified drafts remain opt-in.
 
-In the July example, average forecast error falls, but evening error rises. Factory blocks the candidate before serving. Open **Data Science → Try July data** in Kaos 3.12 to inspect the decision.
+In the July example, average forecast error falls, but evening error rises. Factory blocks the candidate before serving. Open **Advanced → Patterns → Data Science → Try UCI example → Try July data** in Kaos 3.12 to inspect the decision.
 
 [![July forecast failed the evening check](website/assets/factory/july.webp)](docs/factory-demand.md)
 

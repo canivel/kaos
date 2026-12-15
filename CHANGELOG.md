@@ -2,6 +2,13 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.12.1] - 2026-12-15
+
+- Describe a project in Simple mode and choose **Plan and build**. Kaos plans, builds and checks a temporary copy before review. Use Advanced for manual selection.
+- Open Advanced with Auto-detect. Find the Data Science pattern, offline example and forecast assignments under **Patterns**.
+- [Create a reusable pattern](docs/factory-patterns.md) or save an editable draft from a generated plan. Review local suggestions and apply assignments to another project with fresh approval.
+- Preview and manage patterns with `kaos factory templates`. Request a read-only suggestion over MCP.
+
 ## [3.12.0] - 2026-12-15
 
 - Restore signed application updates for users on the 3.10 and 3.11 runtimes. Include the review viewer and forecast fixtures in the supported static asset directory.

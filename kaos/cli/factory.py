@@ -679,3 +679,61 @@ def evolve(obj, draft, mode, cwd, freeze, restore):
         return evolution.overview(service, cwd or ".")
 
     emit(execute(action))
+
+
+@factory.command("templates")
+@click.option("--goal", default="")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False))
+@click.option("--plan", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--save", metavar="NAME")
+@click.option("--match", multiple=True, help="Phrase for automatic suggestions. Repeat for alternatives.")
+@click.option("--use", metavar="ID")
+@click.option("--delete", metavar="ID")
+@click.option("--approve", is_flag=True, help="Confirm a local save or deletion only.")
+@click.pass_context
+def templates(ctx, goal, cwd, plan, save, match, use, delete, approve):
+    """Suggest patterns, preview one or save a reviewed JSON plan. Never runs a build."""
+    from kaos.harness import factory_patterns as library
+
+    db = ctx.obj[0].afs
+    if sum(bool(v) for v in (save, use, delete)) > 1 or (plan and (use or delete)) or (match and not save):
+        raise click.UsageError("Choose one action. --match requires --save.")
+    if use:
+        return emit(execute(lambda: library.preview(db, use, goal or None)))
+    if delete:
+        return emit(execute(lambda: library.delete(db, delete, approved=approve)))
+    spec = execute(lambda: json.loads(plan.read_text(encoding="utf-8"))) if plan else {}
+    if not isinstance(spec, dict) or (plan and "assignments" not in spec) or (save and not plan):
+        raise click.UsageError("Choose a --plan with assignments.")
+    steps = execute(lambda: library.extract(spec["assignments"])) if plan else []
+    if save:
+        return emit(execute(lambda: library.save(db, save, steps, list(match), approved=approve)))
+    result = execute(lambda: library.discover(db, goal or spec.get("goal", ""), cwd,
+                                              [s["task"] for s in steps]))
+    if steps:
+        result["preview"] = steps
+    emit(result)
+
+
+@factory.command("simple")
+@click.argument("goal")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True))
+@click.option("--model", help="Override the configured model for this build.")
+@click.option("--approve", is_flag=True, required=True, help="Allow automatic edits and tests in temporary copies.")
+@click.pass_context
+def simple(ctx, goal, cwd, model, approve):
+    """Plan, build and verify a trusted project. Leave the result for review."""
+    from kaos.harness import factory_simple, models
+
+    service, mode = ctx.obj
+
+    async def build():
+        selected = model or next(iter(models.order(service.config)), None)
+        record = await factory_simple.start(service, cwd, goal, selected, mode, approved=approve)
+        await service.wait(record["id"])
+        return record
+
+    record = execute(lambda: asyncio.run(build()))
+    emit(record)
+    if record["state"] not in ("review", "paused"):
+        ctx.exit(1)

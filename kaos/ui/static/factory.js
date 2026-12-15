@@ -42,8 +42,7 @@
         .toLocaleDateString(undefined, {month:'short', day:'numeric'}))));
     });
     if (!latest.length) history.append(small('Builds you start here stay on this computer.'));
-    history.prepend(button('Data Science',()=>demand(),'fx-queue-open'),
-      button('◷  Build queue', showQueue, 'fx-queue-open'));
+    history.prepend(button('◷  Build queue', showQueue, 'fx-queue-open'));
   }
 
   async function showQueue() {
@@ -53,7 +52,7 @@
     const owners = el('select',{'aria-label':'Runner'},...['All runners','Desktop','CLI'].map(text=>el('option',{text})));
     const summary = small('Loading schedules…');
     body.replaceChildren(node('intro',node('cap','Software factory'),el('h2',{text:'Build queue'})),
-      line(filter,owners,button('New build',()=>edit())),summary,list);
+      line(filter,owners,button('New build',()=>newBuild())),summary,list);
     let jobs=[];
     function render(){
       const visible=jobs.filter(j=>(!owners.selectedIndex||j.owner===owners.value.toLowerCase())
@@ -245,6 +244,113 @@
     });
   }
 
+  let simpleMode=true;
+  function modeSwitch(simple,onSwitch){
+    const control=label=>{
+      const active=(label==='Simple')===simple;
+      const b=button(label,()=>{if(!active&&!planningId)onSwitch();});
+      b.setAttribute('aria-pressed',String(active));
+      return b;
+    };
+    return node('modes',control('Simple'),control('Advanced'));
+  }
+  function newBuild(){
+    if(!simpleMode||draft)return edit();
+    simpleBuild(cur?.info?.cwd||$('cwd').value,$('first').value);
+  }
+  function simpleBuild(path='',text=''){
+    const ticket=reset();
+    steps();
+    simpleMode=true;
+    const models=native()?.models||[];
+    const model=models.find(m=>m.name===S.prefs.model)||native()?.order?.map(name=>models.find(m=>m.name===name)).find(Boolean)||models[0];
+    const disabled=!model?'Connect a model in Settings first.':
+      !['ask','auto'].includes(S.prefs.mode)?'Choose Ask before edits or Allow everything in Settings.':
+      S.sandbox==='none'&&S.platform!=='win32'?'Install the project sandbox to build here.':'';
+    const prompt=el('textarea',{rows:5,maxlength:4000,required:true,'aria-label':'Project request',
+      placeholder:'Describe the app, feature or fix you want. What should it do?'},text);
+    const progress=node('hint');
+    const location=small('');
+    const explain=small('');
+    const project=button('Change folder',async()=>{
+      try{
+        const result=await api('pick-folder',{});
+        if(result.path&&epoch===ticket&&!planningId){path=result.path;describe();}
+      }catch(e){error(e);}
+    });
+    const fresh=button('New folder',()=>{path='';describe();});
+    let change=0;
+    function describe(){
+      location.textContent=path||'New folder in ~/Kaos Projects';
+      fresh.hidden=!path;
+      explain.textContent='Auto-detect · Kaos will plan the work and choose tests.';
+      const id=++change;
+      setTimeout(async()=>{
+        if(ticket!==epoch||id!==change||planningId)return;
+        try{
+          const data=await request('patterns',{cwd:path,goal:prompt.value});
+          if(ticket!==epoch||id!==change||planningId)return;
+          const item=data.patterns.find(p=>p.id===data.suggested);
+          if(item)explain.textContent='Auto-detect · Kaos will adapt “'+item.name+'” to your request.';
+        }catch(e){if(id===change&&ticket===epoch)error(e);}
+      },260);
+    }
+    const options=modeSwitch(true,()=>{
+      simpleMode=false;
+      edit({...(draft?.cwd===path?draft:{workers:[{task:''}]}),cwd:path,goal:prompt.value});
+    });
+    const launch=button('Plan and build →',async()=>{
+      if(planningId||disabled||!prompt.reportValidity())return;
+      if(!prompt.value.trim()){prompt.focus();return;}
+      error('');
+      const id=planningId=crypto.randomUUID(),began=performance.now();
+      const controls=[launch,project,fresh,prompt,$('fx-new'),...options.querySelectorAll('button')];
+      controls.forEach(n=>n.disabled=true);
+      history.inert=true;
+      const label=title('Reading the project'),clock=small('0m 00s');
+      const stop=button('Stop planning',async()=>{
+        stop.disabled=true;
+        try{const r=await request('cancel_plan',{id});if(r.phase==='idle')stop.disabled=false;}catch(e){error(e);stop.disabled=false;}
+      });
+      progress.replaceChildren(node('planner',line(node('orbit',el('i'),el('i'),el('i'),el('img',{src:'/static/kaos.svg',alt:''})),
+        label,clock,stop),node('sweep')));
+      const poll=setInterval(async()=>{
+        clock.textContent=elapsed(Math.floor((performance.now()-began)/1000));
+        try{
+          const data=await request('plan_status',{id});
+          if(data.phase==='model')label.textContent='Planning assignments with '+model.label;
+          if(data.phase==='stopping')label.textContent='Stopping…';
+        }catch{/* The build request reports failures. */}
+      },1000);
+      try{
+        const run=await request('simple',{id,cwd:path,goal:prompt.value.trim(),approved:true});
+        if(ticket!==epoch)return;
+        if(run.cancelled){progress.replaceChildren(small('Planning stopped. No build started.'));return;}
+        draft=null;
+        if(modal.open)openRun(run.id,run);
+        else preserved=false;
+      }catch(e){
+        if(ticket===epoch)progress.replaceChildren(node('box',title('Build could not start'),small(e.message),
+          small('Switch to Advanced to adjust the plan or checks.')));
+      }finally{
+        clearInterval(poll);planningId='';history.inert=false;
+        controls.forEach(n=>n.disabled=false);
+      }
+    },'primary');
+    launch.disabled=!!disabled;
+    prompt.oninput=describe;
+    prompt.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();launch.click();}};
+    progress.setAttribute('role','status');
+    describe();
+    body.replaceChildren(node('intro',line(node('cap','New build'),options)),
+      node('simple',el('h2',{text:'What should we build?'}),
+        line(location,project,fresh),prompt,explain,
+        line(small(model?.label||'No model connected'),launch),
+        small(disabled||'Use a trusted folder. This sends context and matching pattern instructions to your model and allows edits and shell commands in temporary copies. Review the patch before applying it.'),
+        progress));
+    prompt.focus();
+  }
+
   function edit(initial, revisionText='', useTeam=false) {
     const ticket = reset();
     steps();
@@ -342,7 +448,7 @@
     let revision = 0;
     const remember = () => {
       draft = read(); approval.checked = false;
-      revision++; review.replaceChildren();decision.replaceChildren();showPlan();renderHandoff();
+      revision++; recommend(); review.replaceChildren();decision.replaceChildren();showPlan();renderHandoff();
     };
     const checkPlan = button('Check assignments', async () => {
       const {cwd:path, goal:objective, workers} = read();
@@ -510,7 +616,7 @@
       });
       const panel = node('planner', line(emblem, node('identity',heading,small(modelLabel(model) + ' · Read only')),clock),
         hint, line(activity,stop), node('sweep'));
-      const locked = [cwd,goal,choose,add,approval,start,suggest,scenario,install,sample,watch,$('fx-new'),
+      const locked = [cwd,goal,choose,add,approval,start,suggest,browse,suggested,savePlan,scenario,install,sample,watch,$('fx-new'),
         ...assignments.querySelectorAll('button,input,textarea,select')].filter(n=>!n.disabled);
       locked.forEach(n=>n.disabled=true);
       history.inert = verification.inert = true;
@@ -566,9 +672,10 @@
           result('stopped','■','Planning stopped','Your original assignments are unchanged.');
           return;
         }
-        fields.length = 0; assignments.replaceChildren(); populate(data.assignments); remember();
+        fields.length = 0; assignments.replaceChildren(); populate(data.assignments); active=''; remember();
         result('ready','✓','Plan ready · ' + plural(fields.length,'assignment'),
           elapsed(seconds()) + ' · ' + (data.usage.tokens || 0).toLocaleString() + ' tokens. Review the assignments below.');
+        planning.append(line(button('Save plan as pattern',fromPlan),small('Review these steps for reuse in other projects.')));
         if(data.file_agents)planning.append(line(
           button('Create file agents',()=>specialize()),
           small('Each assignment names one source file. Kaos can gather its inputs and verify a draft.')));
@@ -693,29 +800,31 @@
         small('On index.html click #save then expect #status to say "Saved"'),
         small('Use one request per message. Only detected targets can be selected in chat.'))),advanced);
 
-    const team=button('Data Science team',async()=>{
-      if(planningId||team.disabled||fields.some(f=>f.role))return;
-      if(fields.some(f=>f.task.value.trim()||f.gate.value.trim())&&
-        !confirm('Replace the assignments with the four Data Science roles? Your goal and final tests stay in place.'))return;
+    const replaceOK=()=>!fields.some(f=>f.task.value.trim()||f.gate.value.trim()||f.retry.value||f.role)&&fields.length===1||
+      confirm('Replace assignments and their worker options? Your goal and project checks stay in place.');
+    const team=button('Forecast assignments',async()=>{
+      if(planningId||team.disabled)return;
+      if(!replaceOK())return;
       const revisionAtClick=revision;
       team.disabled=true;
       try{
         const data=await request('specialists',{model:fields[0].model.value||fallback});
         if(epoch!==ticket||revisionAtClick!==revision||planningId)return;
-        catalog=data.roles;
+        active='Electricity forecast';catalog=data.roles;
         if(!goal.value.trim())goal.value='Build a day-ahead electricity forecast. At midnight predict the next 24 hours in kW. Keep the seasonal baseline if evening error increases.';
         fields.length=0;assignments.replaceChildren();populate(data.assignments);
         planning.replaceChildren();
-        remember();recommend();
+        remember();
         if(evolution.value!=='off')await selectAgents();
       }catch(e){error(e);}
       finally{team.disabled=false;}
     });
     const general=button('Use General',()=>{
+      active='';
       evolution.value='off';decision.replaceChildren();
       const jobs=read().workers.map(({role,procedure,evolution,outputs,...job})=>job);
       fields.length=0;assignments.replaceChildren();populate(jobs);
-      remember();recommend();
+      remember();
     });
     let restoredFrom='';
     const library=node('stack');
@@ -724,12 +833,12 @@
       if(planningId)return;
       const current=read().workers;
       evolution.value=jobs.find(w=>w.evolution)?.evolution||'off';
-      catalog=jobs.map(w=>({id:w.role,procedure:w.procedure,
+      catalog=jobs.filter(w=>w.role).map(w=>({id:w.role,procedure:w.procedure,
         title:({data:'Data engineer',model:'Model developer',evaluation:'Evaluation engineer',serving:'Serving engineer'})[w.role]||'Component developer',
         description:'Kaos supplies the assigned source and its prerequisites, then runs your check.'}));
       fields.length=0;assignments.replaceChildren();
       populate(jobs.map((w,i)=>({model:current[i]?.model||fallback,...w})));
-      pool.open=false;planning.replaceChildren();remember();recommend();
+      pool.open=false;planning.replaceChildren();remember();
     }
     async function specialize(team){
       const at=revision,{cwd,workers}=read();
@@ -771,13 +880,13 @@
       pool.open=false;library.replaceChildren();
       if(restoredFrom&&cwd.value.trim()!==restoredFrom){
         restoredFrom='';catalog=[];fields.length=0;assignments.replaceChildren();
-        populate([{}]);remember();recommend();
+        populate([{}]);remember();
       }
     });
     const handoff=node('handoff');
     function renderHandoff(){
       const specialists=fields.some(f=>f.role);
-      team.hidden=specialists;general.hidden=!specialists;
+      general.hidden=!specialists;
       add.hidden=suggest.hidden=specialists;
       if(!specialists){handoff.replaceChildren();return;}
       const stages=fields.map(f=>button('',()=>f.task.focus(),'stage'));
@@ -830,9 +939,10 @@
       small('Give each agent one file. Kaos selects a role and repeats your final test with and without that file’s change.'),
       small('Automatic checks also require Automatic learning and two applied fixes in different files. Review keeps checks pending.'),
       line(button('Select specialists',selectAgents),button('View results',inspectEvidence)),decision,evidence);
+    const savePlan=button('Save as pattern',fromPlan);
     const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval && e.target!==message) remember(); }},
       node('work', field('Project folder', line(cwd, choose)), issueOptions,linearOptions,selectedIssue,field('Build goal',goal),
-        line(title('Assignments'),team,general,suggest,add),handoff,pool,planning,
+        line(title('Assignments'),general,suggest,add,savePlan),handoff,pool,planning,
         small('Workers start together unless you select a prerequisite. Each worker owns different files. Choose a model for one automatic retry in a fresh copy.'),
         assignments,line(checkPlan,small('Local check · no model calls')),review),
       node('aside', verification, evolutionBox, node('box',
@@ -865,28 +975,172 @@
         if (epoch === ticket) openRun(r.id, r);
       } catch(e) { error(e); start.disabled = false; }
     };
-    const hint=small('Auto · General');
-    const sampleRun=button('Data Science · UCI example',()=>{remember();demand();});
-    const localRun=button('Use demand.csv',()=>{remember();demand(cwd.value,'project');});
-    localRun.hidden=true;
-    let routeRevision=0;
-    const recommend=()=>{
+    // Only open the library on request. Discovery cannot change the current build.
+    const picker=node('patterns');
+    const summary=small('Auto-detect');
+    const browse=button('Patterns',()=>libraryView());
+    const suggested=button('Review suggestion',()=>previewPattern(match));
+    suggested.hidden=true;
+    let match='', routeRevision=0, panelRev=0, active='';
+    cwd.addEventListener('input',()=>{active='';});
+    const context=()=>({cwd:cwd.value,goal:goal.value,tasks:fields.map(f=>f.task.value)});
+    function recommend(){
       const rev=++routeRevision;
+      match='';suggested.hidden=true;
+      summary.textContent=active?'Pattern · '+active:'Auto-detect';
+      if(active)return;
       setTimeout(async()=>{
         if(ticket!==epoch||rev!==routeRevision)return;
         try{
-          const res=await request('workflow',{cwd:cwd.value,goal:goal.value});
+          const res=await request('patterns',context());
           if(ticket!==epoch||rev!==routeRevision)return;
-          localRun.hidden=!res.project_data;
-          hint.textContent=fields.some(f=>f.role?.id==='component')?'Project agents':fields.some(f=>f.role)?'Specialist project · Data Science':res.workflow==='demand'?'Suggested · Data Science / '+res.reason:'Auto · General';
-        }catch(e){if(ticket===epoch)error(e);}
+          const item=res.patterns.find(p=>p.id===res.suggested);
+          match=res.suggested;
+          summary.textContent='Auto-detect · '+(item?item.name+' · '+res.reason:res.reason);
+          suggested.hidden=!item;
+        }catch(e){if(ticket===epoch&&rev===routeRevision)error(e);}
       },260);
+    }
+    const closePicker=()=>{
+      panelRev++;picker.replaceChildren();form.inert=modesControl.inert=false;
+      browse.disabled=false;suggested.disabled=false;error('');
     };
-    goal.addEventListener('input',recommend);
-    cwd.addEventListener('input',recommend);
+    const panel=(label,...kids)=>{
+      error('');form.inert=modesControl.inert=true;browse.disabled=true;suggested.disabled=true;
+      picker.replaceChildren(node('box',line(title(label),button('Close',closePicker)),...kids));
+      picker.querySelector('button').focus({preventScroll:true});
+      picker.scrollIntoView({block:'start'});
+      return ++panelRev;
+    };
+    const valid=rev=>ticket===epoch&&rev===panelRev;
+    async function libraryView(){
+      if(planningId)return;
+      const list=node('stack');
+      const rev=panel('Build patterns',small('Choose a draft, or design a reusable sequence of assignments.'),
+        line(button('Create pattern',()=>editor({assignments:[{task:'',after:[]}]}),'primary'),
+          button('Save current plan',fromPlan),button('Auto-detect',()=>{active='';closePicker();recommend();})),list);
+      try{
+        const res=await request('patterns',context());
+        if(!valid(rev))return;
+        for(const item of res.patterns){
+          list.append(line(button(item.name,()=>previewPattern(item.id),'pattern-name'),
+            small((item.built_in?'Built in':'On this device')+' · '+item.steps+(item.steps===1?' step':' steps')),
+            item.id===res.suggested&&node('tag','Suggested')));
+        }
+      }catch(e){if(valid(rev))error(e);}
+    }
+    async function previewPattern(id){
+      if(planningId||!id)return;
+      const details=node('stack');
+      const rev=panel('Review pattern',details);
+      try{
+        const item=await request('pattern',{id});
+        if(!valid(rev))return;
+        const science=id==='science';
+        const actions=line(button('Use pattern',async()=>{
+          if(item.assignments.some(w=>w.task.includes('{{goal}}'))&&!goal.value.trim()){
+            closePicker();goal.focus();error('Enter a build goal first, then choose this pattern again.');return;
+          }
+          if(!replaceOK())return;
+          try{
+            const plan=await request('pattern',{id,goal:goal.value});
+            if(!valid(rev))return;
+            active=plan.name;closePicker();
+            useAgents(plan.assignments.map(w=>({...w,model:fallback})));
+            const first=fields[0].task;
+            first.scrollIntoView({block:'center'});first.focus({preventScroll:true});
+          }catch(e){if(valid(rev))error(e);}
+        },'primary'),button(item.built_in?'Make a copy':'Edit pattern',()=>editor(item)),
+          button('All patterns',()=>libraryView()));
+        if(!item.built_in)actions.append(button('Delete',async()=>{
+          if(!confirm('Delete “'+item.name+'” from this device? Existing builds will stay unchanged.'))return;
+          try{
+            await request('delete_pattern',{id,approved:true});
+            if(valid(rev)){if(active===item.name)active='';recommend();libraryView();}
+          }catch(e){if(valid(rev))error(e);}
+        }));
+        details.append(line(title(item.name),node('tag',item.built_in?'Built in':'On this device')),
+          small('Review the assignment text and files. Your goal and project checks stay in place. You choose models and approve the build separately.'));
+        for(const [i,w] of item.assignments.entries()){
+          details.append(node('rule',el('strong',{text:(i+1)+' · '+(w.outputs?.join(', ')||'Worker '+(i+1))+
+            (w.after.length?' · After '+w.after.join(', '):' · Starts first')}),node('brief',w.task)));
+        }
+        details.append(actions);
+        if(science){
+          const examples=line(button('Try UCI example',()=>{remember();demand();}),
+            button('Forecast assignments',()=>{closePicker();team.click();}));
+          details.append(node('cap','Electricity forecast example'),examples);
+          const data=await request('workflow',{cwd:cwd.value,goal:goal.value});
+          if(valid(rev)&&data.project_data)examples.append(button('Use demand.csv',()=>{remember();demand(cwd.value,'project');}));
+        }
+      }catch(e){if(valid(rev))error(e);}
+    }
+    function fromPlan(){
+      const jobs=read().workers;
+      if(jobs.length===1&&!jobs[0].task)jobs[0].task=goal.value;
+      const original=goal.value.trim();
+      for(const job of jobs)if(original)job.task=job.task.replaceAll(original,'{{goal}}');
+      editor({assignments:jobs});
+    }
+    function editor(item){
+      if(planningId)return;
+      const updating=item.id&&!item.built_in;
+      const name=el('input',{maxlength:64,value:updating?item.name:'',placeholder:'e.g. Subscription billing'});
+      const terms=el('input',{value:(item.terms||[]).join(', '),placeholder:'e.g. subscriptions, recurring billing'});
+      const rows=node('steps'),steps=item.assignments;
+      const addStep=button('Add step',()=>{steps.push({task:'',after:[]});draw();});
+      const draw=()=>{
+        rows.replaceChildren();
+        steps.forEach((step,i)=>{
+          const text=el('textarea',{rows:2,maxlength:3000,'aria-label':'Step '+(i+1),'placeholder':'What should this worker deliver?'},step.task);
+          text.oninput=()=>step.task=text.value;
+          const links=line();
+          steps.forEach((_,j)=>{
+            if(i===j)return;
+            const box=el('input',{type:'checkbox',checked:step.after.includes(j+1)});
+            box.onchange=()=>step.after=box.checked?[...step.after,j+1]:step.after.filter(n=>n!==j+1);
+            links.append(el('label',{class:'fx-link'},box,'After '+(j+1)));
+          });
+          const remove=button('Remove',()=>{
+            steps.splice(i,1);
+            for(const w of steps)w.after=w.after.filter(n=>n!==i+1).map(n=>n>i+1?n-1:n);
+            draw();
+          });
+          const row=node('rule',line(title('Step '+(i+1)),step.role&&node('tag',step.role),steps.length>1&&remove),text,links);
+          if(step.role){
+            const paths=el('input',{value:step.outputs.join(', ')});
+            paths.oninput=()=>step.outputs=paths.value.split(',').map(s=>s.trim());
+            row.append(field('Outputs',paths));
+          }
+          rows.append(row);
+        });
+        addStep.disabled=steps.length===4||!!steps[0].role;
+      };
+      draw();
+      const save=button('Save pattern',async()=>{
+        save.disabled=true;
+        try{
+          const result=await request('save_pattern',{approved:true,name:name.value,
+            id:updating?item.id:undefined,terms:terms.value.split(',').map(s=>s.trim()).filter(Boolean),
+            assignments:steps.map(({task,role,outputs,after})=>({task,role,outputs,after}))});
+          if(valid(rev)){recommend();previewPattern(result.id);}
+        }catch(e){if(valid(rev))error(e);}
+        finally{save.disabled=false;}
+      },'primary');
+      const rev=panel(updating?'Edit pattern':'New pattern',
+        small('Saved on this device. Remove project details and secrets. Use {{goal}} for the next build goal. Match phrases let Simple send these steps to your model.'),
+        node('pair',field('Pattern name',name),field('Suggest for these phrases · optional',terms)),
+        rows,line(addStep,save,button('Cancel',closePicker)));
+      name.focus();
+    }
     recommend();
-    body.replaceChildren(node('intro', node('cap','Local workspace'),el('h2',{text:'New build'}),
-      line(hint,sampleRun,localRun)), form);
+    const modesControl=modeSwitch(false,()=>{
+      if(form.inert)return;
+      if((fields.some(f=>f.task.value.trim())||issue||timing.selectedIndex||manual)&&
+        !confirm('Simple creates a new plan from your goal. It ignores manual assignments, issue links and schedules. Continue?'))return;
+      draft=read();simpleBuild(cwd.value,goal.value);
+    });
+    body.replaceChildren(node('intro',line(node('cap','Local workspace'),modesControl),line(el('h2',{text:'New build'}),browse,summary,suggested)),picker,form);
     renderHandoff();inspect();
     if(useTeam||new URLSearchParams(location.hash.slice(1)).get('specialists')==='1'){
       window.history.replaceState(null,'',location.pathname+'#tab=factory');
@@ -1214,6 +1468,8 @@
       ...(contributions?[contributions]:[]),...(warning ? [warning] : []), node('grid',node('work',r.error && node('block',r.error), r.issue && issueCard(r),...(r.browser||[]).map(e=>replayCard(e,r)),title('Workers'), ...workers,
         r.patch && details('Combined patch · ' + plural(count,'file'),patch,!live(r))),
       node('aside',node('box',line(title('Verification'),r.report && node(!passed?'red':r.state==='verifying'?'tag':'green', !passed?'Failed':r.state==='verifying'?'Running':verified?'Passed':'Incomplete')),
+        r.simple?.pattern&&small('Planned with '+r.simple.pattern),
+        r.simple?.generated_test&&small('Worker-written smoke test.'+(r.acceptance?'':' This build has no independent acceptance test.')),
         el('code',{text:r.verify}), !r.report ? small(live(r)?'Waiting for the combined patch.':'Verification did not complete.') :
           small((r.report.checked ? plural(r.report.checked,'saved check') + ' run · ' : '')+'exit ' + r.exit),
         ...(r.report?.problems || []).map(p=>node('red',p)),
@@ -1257,7 +1513,7 @@
       }
       if(new URLSearchParams(location.hash.slice(1)).get('specialists')==='1')return edit();
       const after = latest.find(live) || latest.find(r=>r.id === (selected || requested)) || (!draft && latest.find(r=>['review','paused','interrupted'].includes(r.state)));
-      if (after) openRun(after.id); else edit();
+      if (after) openRun(after.id); else newBuild();
     } catch(e) { error(e); }
   }
   for (const id of ['factory-head','factory-home','factory-side']) $(id).onclick = show;
@@ -1277,7 +1533,7 @@
     try {latest=(await request('history')).runs;await openRun(e.detail);}
     catch(err){error(err);}
   });
-  $('fx-new').onclick = () => {draft = null; edit();};
+  $('fx-new').onclick = () => {draft = null; newBuild();};
   $('fx-close').onclick = () => modal.close();
   modal.onclose = () => {
     if (modal.open) return;
