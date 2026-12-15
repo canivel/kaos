@@ -1358,3 +1358,19 @@ kaos plugins
 | `KAOS_STREAM` | on | `0` shows each reply in one piece instead of streaming it |
 | `KAOS_LSP` | on | `0` turns language-server diagnostics off |
 | `KAOS_BENCH_TOKEN` | unset | Workspace token for `kaos bench push` |
+
+### Factory development commands
+
+The [Factory preview](factory-39.md) includes polling for a single trusted regression, reviewing evidence and serving static releases on loopback. All commands below use the current project and database unless you select another.
+
+```sh
+kaos factory watch /tmp/upload.json --label reproduce-upload --budget "12 calls" --once --approve
+kaos factory false-alarm ENTRY_ID EVENT_ID --approve
+kaos factory stage RUN_ID --approve
+kaos factory rollout status
+kaos factory rollout serve --approve
+kaos factory companion RUN_ID
+kaos factory audit RUN_ID
+```
+
+See [local canary and rollback](factory-39.md#try-a-local-canary-and-rollback) for promotion commands and the [companion guide](../mobile/README.md) for simulator setup.

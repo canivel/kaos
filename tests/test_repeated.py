@@ -56,3 +56,30 @@ async def test_infer_and_review_after_two_accepted_builds(project):  # noqa: F81
     assert service.bank.set_status(run["scope"], result["entry_id"], "active").accepted
     ((rule, _),) = checks.entries(service.bank, run["scope"])
     assert rule.violations(OLD)
+
+
+def test_false_alarm_keeps_evidence_separate(project):  # noqa: F811
+    from tests.test_check_credit import session, add_check, evaluate
+    from kaos.harness.workspace import scope_key
+
+    root, db = project
+    scope = scope_key(root)
+    service = Factory(db, None)
+    entry = add_check(service.bank, scope)
+    sid = session(db, scope)
+    assert evaluate(service.bank, scope, entry, sid, before=False, after=True).accepted
+    event = db.events.log(
+        sid,
+        "project_check",
+        dict(recurrences=[dict(entry_id=entry, path="main.txt", line=7, fixed=True)]),
+    )
+    db.conn.commit()
+    with pytest.raises(ValueError):
+        checks.false_alarm(db, scope, entry, event - 1)
+    checks.false_alarm(db, scope, entry, event)
+    (result,) = checks.timeline(db, scope)
+    assert result["status"] == "pending" and result["false_alarms"] == 1
+    assert result["pairs"] == result["improved"] == 1
+    assert service.bank.set_status(scope, entry, "active").accepted
+    with pytest.raises(ValueError, match="already"):
+        checks.false_alarm(db, scope, entry, event)

@@ -57,3 +57,32 @@ Only configured local routes are available. This does not launch an arbitrary ap
 Apply the verified patch locally or separately approve a GitHub draft. Linear-linked builds support local review and apply. Kaos does not publish a GitHub draft for a Linear issue or change its status.
 
 If two applied builds with independent acceptance tests change the same qualified call in different files, look in **Learning**. For example, both files might replace `client.save(` with `client.saveOnce(`. The builds must use the same project, folder, file extension and verification command. Kaos proposes a literal check for review. Inspect both builds and enable it only if the rule applies throughout that folder. This comparison checks text and can also match comments or strings. It does not prove that every call needs to change.
+
+## Watch for a known regression
+
+Suppose the team adds the label `reproduce-upload` after triage. Prepare one trusted plan for that exact regression, including an independent acceptance command. Keep the plan outside the clean checkout and leave out the issue field.
+
+```sh
+kaos factory watch /tmp/upload.json --label reproduce-upload --budget "12 calls" --limit 2 --approve
+```
+
+In a second terminal run `kaos factory work` with the same database and configuration. The watcher polls the first 50 open entries for that label each minute, oldest first. It skips PRs, locked issues and assigned issues. The example queues up to two new issue revisions, with a separate 12-call budget for each. Add `--once` for a single poll. Stop the watcher with Ctrl+C. Check the queue separately for plans that already have approval.
+
+Kaos uses your plan for every match. It does not send a report, comment or linked file to a model. If the issue changes, closes or the repository moves, the approved revision cannot start. The final result stays local. Review the ticket and the test output before opening a draft PR.
+
+## Report an incorrect check
+
+A rule that worked in two files can still be wrong elsewhere. Open **Learning**, inspect the recurrence, then choose **Flag false alarm**. The check moves to pending review. A flag records your decision separately from the results of independent tests. The CLI shows the entry and event IDs in `kaos factory evidence`. Use `kaos factory false-alarm ENTRY_ID EVENT_ID --approve` to flag the latest occurrence. Enable the check again after review or reject it. The paired test log stays available when you start a fresh evaluation window.
+
+## Try a local canary and rollback
+
+Use an applied build that passed a browser scenario. The following steps serve HTML, JavaScript, CSS and SVG files from a browser snapshot on this computer. Review the complete file list for private content. Use only trusted sample projects. The preview omits external services, the test database and API fixtures. Keep a production deployment separate.
+
+1. Run `kaos factory stage RUN_ID --approve`. Kaos compares the applied tree with the verified build and runs the browser scenarios again. Record the bundle ID and target revision.
+2. For the first version, run `kaos factory rollout promote --bundle FIRST_ID --revision 0 --approve` in that project. Start the preview with `kaos factory rollout serve --approve`. Visit `http://127.0.0.1:48732` on the same computer.
+3. Stage a second applied build. Check `kaos factory rollout status` and use its revision. Run `kaos factory rollout canary --bundle SECOND_ID --revision 1 --percent 10 --approve`. A cookie keeps a browser in one group. Inspect the `X-Kaos-Bundle` response header to see its version.
+4. Review the result. Run `kaos factory rollout rollback --bundle SECOND_ID --revision 2 --approve` to stop the canary, or use `promote` to make it stable. To revert a promotion use the new revision with `rollback`. Each change requires the current revision.
+
+## Review from a simulator
+
+[Build the iOS and Android clients](../mobile/README.md) to inspect a single run through the local companion host. Roles separate observers, controllers and reviewers. This development transport is for local testing only.

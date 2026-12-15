@@ -229,7 +229,14 @@ def status(afs, scope, rid, state):
 
 
 def summary(result):
-    return [(s["action"], s["passed"], s["requests"], s["saved"]) for s in result["steps"]]
+    # A click can return before its fetch reaches the server. Only compare
+    # counters at an assertion, after the action has completed.
+    return [
+        (s["action"], s["passed"], s["requests"], s["saved"])
+        if s["action"] in ("uploads", "expect")
+        else (s["action"], s["passed"])
+        for s in result["steps"]
+    ]
 
 
 def compare(ws, base, after, spec):

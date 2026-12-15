@@ -119,7 +119,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         scope = _scope(args.get("cwd"))
         rows = checks.timeline(afs, scope, args.get("cwd") or ".")
         return json.dumps(dict(checks=[dict(observations=len(r.get("observations",[])),**{k:r[k] for k in ("entry_id","kind","status","pairs","improved",
-            "worse","conflicts","team","retired")}) for r in rows],scenarios=len(browser.library(afs,scope))))
+            "worse","conflicts","team","retired","false_alarms","timed_pairs","evaluation_ms")}) for r in rows],scenarios=len(browser.library(afs,scope))))
     if name == "harness_factory_runs":
         from kaos.harness.factory import Factory
         service = Factory(afs, None)
@@ -150,6 +150,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             browser=[dict(passed=b["after"]["passed"],steps=len(b["after"]["steps"]),
                           qualified=b["qualified"], replay=b.get("replay",False)) for b in record.get("browser",[])],
             reproduced=bool(record.get("reproduced")),draft=bool(record.get("draft")),
+            rechecked=bool(record.get("recheck_of")), reconciled=bool(record.get("reconciled")),
             proposed=len(record["candidates"]), saved=len(record.get("learned", []))))
     if name == "harness_lessons":
         bank, scope = MemoryBank(afs._get_conn), _scope(args.get("cwd"))

@@ -201,7 +201,7 @@ class Team(ConsensusBuilder):
         if self.on_event is not None:
             self.on_event(label, Event("info", {"note": text}))
 
-    async def _ask_json(self, agent: str, prompt: str, role: str, run_id: str) -> dict:
+    async def _ask_json(self, agent: str, prompt: str, role: str, run_id: str, *, inventory=False) -> dict:
         """One read-only question to an agent in the real project."""
         session = Session(self.afs, self.workspace, self._factory(agent), name=f"team-{role}",
                           permissions=Permissions("readonly"), learning=False,
@@ -210,7 +210,8 @@ class Team(ConsensusBuilder):
         # Planning gets the file inventory up front. A native lead cannot spend
         # the workers' entire budget exploring files or attempting edits.
         from kaos.harness.session import NativeBackend
-        if (role == "lead" and isinstance(session.backend, NativeBackend)
+        if (role == "lead" and inventory
+                and isinstance(session.backend, NativeBackend)
                 and session.backend._tools_override is None):
             from kaos.harness.tools import build_registry
             registry = build_registry(self.afs, self.workspace)
@@ -247,7 +248,7 @@ class Team(ConsensusBuilder):
                        "earlier unit numbers (starting at 1) whose changes it requires. "
                        "Use [] for independent work. Keep files disjoint.")
         try:
-            data = await self._ask_json(lead, prompt, "lead", run_id)
+            data = await self._ask_json(lead, prompt, "lead", run_id, inventory=True)
             raw = data.get("units")
             if not isinstance(raw, list) or not 1 <= len(raw) <= n:
                 return []

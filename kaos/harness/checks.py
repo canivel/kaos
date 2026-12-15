@@ -380,14 +380,14 @@ def timeline(afs, scope, cwd=None):
     team = shared.evidence(shared.home(cwd)) if cwd else {}
     verdicts = check_verdicts(bank, scope)
     found = collections.defaultdict(list)
-    for payload, at in afs.conn.execute(
-            "SELECT e.payload,e.timestamp FROM events e JOIN harness_sessions s "
+    for payload, at, event_id in afs.conn.execute(
+            "SELECT e.payload,e.timestamp,e.event_id FROM events e JOIN harness_sessions s "
             "ON e.agent_id=s.session_id WHERE s.scope=? AND e.event_type='project_check' "
             "ORDER BY e.event_id DESC LIMIT 200", (scope,)):
         report = json.loads(payload)
         for hit in report.get("recurrences", []):
             found[hit["entry_id"]].append(dict(file=hit["path"], line=hit["line"],
-                                               fixed=hit["fixed"], at=at, impact=report.get("impact")))
+                                               fixed=hit["fixed"], at=at, event_id=event_id, impact=report.get("impact")))
 
     def origin(item):
         row = afs.conn.execute("SELECT payload FROM memory_bank_ops WHERE op_id = ?",
@@ -403,7 +403,29 @@ def timeline(afs, scope, cwd=None):
                            team=team.get(item["entry_id"]), copied=bool(src.get("copied_from")),
                            recent=found[item["entry_id"]][:8],
                            conflicts=conflicts(bank, scope, rule, item["entry_id"]) if item["status"] == "pending" else [],
+                           false_alarms=verdict.get("false_alarms", 0),
+                           timed_pairs=verdict.get("timed_pairs", 0),
+                           evaluation_ms=verdict.get("evaluation_ms", 0),
                            pairs=item["credit_n"], improved=item["wins"],
                            worse=item["wins"] - round((item["credit"] or 0) * item["credit_n"]),
                            reason=verdict.get("reason"), retired=verdict.get("retired", False)))
     return result
+
+
+def false_alarm(afs, scope, entry_id, event_id):
+    """Keep human feedback separate from controlled before/after measurements."""
+    row = next((r for r in timeline(afs, scope) if r["entry_id"] == entry_id), None)
+    if (not row or row["status"] != "active" or not row["recent"]
+            or type(event_id) is not int or row["recent"][0]["event_id"] != event_id):
+        raise ValueError("Review the latest result of an active project check.")
+    bank = MemoryBank(afs._get_conn)
+    if afs.conn.execute(
+            "SELECT 1 FROM memory_bank_ops WHERE target_entry=? AND operation='STATUS' "
+            "AND accepted=1 AND json_extract(payload,'$.false_alarm')=?",
+            (entry_id, event_id)).fetchone():
+        raise ValueError("This result was already flagged.")
+    result = bank.apply(scope, dict(operation="STATUS", target=entry_id, status="pending",
+                                    false_alarm=event_id))
+    if not result.accepted:
+        raise ValueError(result.reason)
+    return dict(entry_id=entry_id, status="pending")

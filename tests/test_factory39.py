@@ -257,3 +257,56 @@ async def test_same_file_disjoint_edits(project):
     assert run["files"] == ["config.py"]
     assert "+field0 = 1" in run["patch"] and "+field19 = 1" in run["patch"]
     assert (root / "config.py").read_text() == original
+
+
+@sandbox
+async def test_watch_revision_and_closed_before_dispatch(project, monkeypatch):
+    import subprocess
+    from kaos.harness.issue_queue import Watch
+    from kaos.harness import intake
+
+    root, db = project
+    head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+    item = dict(
+        id=7,
+        number=7,
+        title="Unsafe text",
+        body="Do not forward this report",
+        state="open",
+        labels=[dict(name="reproduce")],
+    )
+
+    def fake(path):
+        if "issues?" in path:
+            assert "labels=reproduce" in path
+            return [dict(item, number=6, assignees=[{"id": 1}]), item]
+        if "/issues/" in path:
+            return item
+        if "/branches/" in path:
+            return dict(commit=dict(sha=head))
+        return dict(default_branch="main")
+
+    monkeypatch.setattr(intake, "_gh", fake)
+    service = Factory(db, lambda _: pytest.fail("closed issue must not launch"))
+    data = dict(plan(root), acceptance="python3 acceptance.py")
+    watcher = Watch(service, data, "reproduce", "auto", "8 calls")
+    queued = watcher.poll()
+    assert queued["number"] == 7
+    assert Watch(service, data, "reproduce", "auto", "8 calls").poll() is None
+    with watcher.queue.transaction() as rows:
+        content = json.dumps(rows)
+        assert item["body"] not in content and item["title"] not in content
+    item["state"] = "closed"
+    assert (await watcher.queue.tick("auto"))["state"] == "blocked"
+    item.update(state="open", updated_at="later")
+    assert watcher.poll()["job"] != queued["job"]
+
+
+def test_compare_service_counts_at_assertion():
+    from kaos.harness.browser import summary
+
+    click = dict(action="click", passed=True, requests=0, saved=0)
+    assertion = dict(action="uploads", passed=True, requests=2, saved=1)
+    before = summary(dict(steps=[click, assertion]))
+    assert before == summary(dict(steps=[dict(click, requests=1, saved=1), assertion]))
+    assert before != summary(dict(steps=[click, dict(assertion, requests=3)]))

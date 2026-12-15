@@ -1551,6 +1551,11 @@ async def api_factory(request: Request) -> JSONResponse:
                 return JSONResponse({"phase": "stopping"})
             return JSONResponse(f.plan_progress)
         from kaos.harness.factory_queue import Queue
+        if action == "false_alarm":
+            from kaos.harness.checks import false_alarm
+            if data.get("approved") is not True:
+                raise ValueError("Confirm the false alarm first.")
+            return JSONResponse(false_alarm(d.afs,scope_key(cwd),data["entry"],data["event"]))
         if action == "queue":
             return JSONResponse({"jobs":Queue(f).list()})
         if action == "schedule_change":

@@ -1591,11 +1591,20 @@ async function drawPane() {
           el('div', { class: 'check-path', text: 'Independent tests after repair' }),
           ...[[c.improved, 'Improved'], [c.pairs - c.improved - c.worse, 'Unchanged'], [c.worse, 'Worse']].map(
             ([n, label]) => el('div', {}, el('b', { text: String(n) }), label))) : null,
+        c.false_alarms ? el('div',{class:'check-path',text:'False alarms reported · '+c.false_alarms}) : null,
+        c.timed_pairs ? el('div',{class:'check-path',text:'Independent evaluation · '+(c.evaluation_ms/1000).toFixed(2)+' s across '+c.timed_pairs+' timed comparisons'}) : null,
         c.reason ? el('div', { class: 'note warn', text: c.reason }) : null,
         c.recent?.length>0 && el('div',{class:'spark','aria-label':'Latest check outcomes, oldest first'},c.recent.slice().reverse().map(h=>el('i',{class:h.fixed && !(h.impact<0)?'pass':'fail',title:h.at+' · '+h.file}))),
         ...(c.recent || []).slice(0, c.reason ? 1 : 3).map(hit => el('div', { class: 'check-path' },
           el('span', { class: hit.fixed && !(hit.impact < 0) ? 'check-pass' : '', text: hit.impact < 0 ? 'Regression after repair' : hit.fixed ? 'Passed after repair' : 'Review failure' }), ' · ' + hit.file + ':' + hit.line)),
         el('div', { class: 'meta' },
+          active && c.recent?.length>0 && el('button',{class:'btn',text:'Flag false alarm',onclick:async()=>{
+            if(!confirm('Flag the most recent result for '+c.recent[0].file+' as incorrect? This suspends the check for review.'))return;
+            try{
+              await api('factory',{action:'false_alarm',entry:c.entry_id,cwd:cur.info.cwd,event:c.recent[0].event_id,approved:true});
+              if(cur?.id===id)renderPane();
+            }catch(e){add(el('div',{class:'note err',text:e.message}));}
+          }}),
           active && c.kind !== 'regression' && el('button',{class:'btn',text:'Copy to project',onclick:async()=>{
             try {const target=await api('pick-folder',{});
               if(!target.path || !confirm('Propose this check in '+target.path+' for review?')) return;

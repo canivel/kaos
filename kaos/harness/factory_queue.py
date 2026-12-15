@@ -105,7 +105,19 @@ class Queue:
             )
         }
 
-    def add(self, data, mode, ceiling=None, *, delay=0, interval=0, count=1, owner="cli"):
+    def add(
+        self,
+        data,
+        mode,
+        ceiling=None,
+        *,
+        delay=0,
+        interval=0,
+        count=1,
+        owner="cli",
+        approved=None,
+        once_per_issue=False,
+    ):
         if not isinstance(data, dict) or not data.get("cwd") or not Path(data["cwd"]).is_dir():
             raise ValueError("Choose an existing project folder.")
         if (
@@ -144,6 +156,8 @@ class Queue:
             Factory._validate_root(ws)
             plan["cwd"] = str(ws.root)
             revision = seal(service, ws, ws.snapshot("approved schedule"), mode, workers)
+            if approved is not None and revision != approved:
+                raise ValueError("The approved watch changed. Review the plan again.")
             key = _fingerprint([plan, mode, revision])
             row = dict(
                 id=uuid4().hex,
@@ -165,6 +179,15 @@ class Queue:
                 error="",
             )
         with self.transaction() as rows:
+            if once_per_issue:
+                issue = plan["issue"]
+                if any(
+                    r["scope"] == row["scope"]
+                    and (r["plan"].get("issue") or {}).get("repo") == issue["repo"]
+                    and (r["plan"].get("issue") or {}).get("revision") == issue["revision"]
+                    for r in rows.values()
+                ):
+                    return None
             if any(r["key"] == key and r["state"] in ACTIVE for r in rows.values()):
                 raise ValueError("This plan is already scheduled.")
             rows[row["id"]] = row

@@ -465,3 +465,95 @@ def audit(obj, run_id):
             )
         ]
     )
+
+
+@factory.command("watch")
+@click.argument("spec", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--label", required=True, help="One GitHub issue label chosen by a maintainer.")
+@click.option("--budget", required=True, help="Limit for one issue, for example 12 calls.")
+@click.option("--limit", type=click.IntRange(1, 30), default=1, show_default=True)
+@click.option("--once", is_flag=True, help="Poll once, queue at most one issue and exit.")
+@click.option("--approve", is_flag=True, required=True)
+@click.pass_obj
+def watch(obj, spec, label, budget, limit, once, approve):
+    """Queue a fixed reproduction plan for matching GitHub revisions. Run factory work separately."""
+    from kaos.harness.issue_queue import Watch
+
+    watcher = execute(
+        lambda: Watch(obj[0], json.loads(spec.read_text(encoding="utf-8")), label, obj[1], budget)
+    )
+
+    async def poll():
+        remaining = limit
+        while remaining:
+            item = watcher.poll()
+            if item or once:
+                emit(item)
+            if once:
+                break
+            if item:
+                remaining -= 1
+            if remaining:
+                await asyncio.sleep(60)
+
+    execute(lambda: asyncio.run(poll()))
+
+
+@factory.command()
+@click.argument("run_id")
+@click.option("--approve", is_flag=True, required=True)
+@click.pass_obj
+def stage(obj, run_id, approve):
+    """Replay an applied build and stage its static browser assets locally."""
+    from kaos.harness.rollout import Delivery
+
+    emit(execute(lambda: Delivery(obj[0]).stage(run_id)))
+
+
+@factory.command()
+@click.argument("action", type=click.Choice(["status", "canary", "promote", "rollback", "serve"]))
+@click.option(
+    "--cwd", type=click.Path(exists=True, file_okay=False, resolve_path=True), default="."
+)
+@click.option("--revision", type=int)
+@click.option("--bundle")
+@click.option("--percent", type=click.IntRange(1, 25))
+@click.option("--approve", is_flag=True)
+@click.pass_obj
+def rollout(obj, action, cwd, revision, bundle, percent, approve):
+    """Control a local preview. Changes need a reviewed bundle ID and target revision."""
+    from kaos.harness.rollout import Delivery
+    from kaos.harness.workspace import scope_key
+
+    delivery = Delivery(obj[0])
+    scope = scope_key(cwd)
+    if action == "status":
+        return emit(execute(lambda: delivery.status(scope)))
+    if not approve:
+        raise click.ClickException("Review the static assets and pass --approve.")
+    if action == "serve":
+        import uvicorn
+
+        uvicorn.run(
+            delivery.app(scope), host="127.0.0.1", port=48732, proxy_headers=False, access_log=False
+        )
+        return
+    if not bundle or revision is None:
+        raise click.ClickException("Pass --bundle and --revision from stage or rollout status.")
+    emit(execute(lambda: delivery.change(scope, revision, action, bundle, percent or 0)))
+
+
+@factory.command("false-alarm")
+@click.argument("entry_id")
+@click.argument("event_id", type=int)
+@click.option(
+    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
+@click.option("--approve", is_flag=True, required=True)
+@click.pass_obj
+def false_alarm(obj, entry_id, event_id, cwd, approve):
+    """Suspend a check after reviewing the most recent event from factory evidence."""
+    from kaos.harness import checks
+    from kaos.harness.workspace import scope_key
+
+    emit(execute(lambda: checks.false_alarm(obj[0].afs, scope_key(cwd), entry_id, event_id)))
