@@ -1563,6 +1563,10 @@ async def api_factory(request: Request) -> JSONResponse:
     rid = data.get("id")
     cwd = data.get("cwd")
     try:
+        if action == "specialists":
+            from kaos.harness import specialists
+            return JSONResponse(dict(roles=specialists.catalog(),
+                assignments=specialists.template(data.get("model") or "Choose a model")))
         if action == "workflow" or (isinstance(action, str) and action.startswith("demand_")):
             from kaos.harness.workflows import handle
             return JSONResponse(await handle(f, data))

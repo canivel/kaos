@@ -70,6 +70,22 @@ async function run(url) {
     await click('Step through');
     await click('Stop');
     await show('New forecast');
+    await click('Build with specialists');
+    await show('Use General');
+    const chain = body.locator('.fx-chain');
+    assert.equal(await chain.locator('strong').count(),4);
+    assert.match(await chain.innerText(),/After 2 \+ 3/);
+    assert.equal(await body.getByText('Data Science team',{exact:true}).isVisible(),false);
+    await approve.check();
+    await body.getByLabel('Worker 2 assignment').fill('Edit only model.py. Fit the baseline.');
+    assert(!await approve.isChecked());
+    await send('skip final test');
+    await show('This build needs an independent acceptance test.');
+    await click('Use General');
+    await show('Data Science team');
+    assert.equal(await chain.count(),0);
+    assert.match(await body.getByLabel('Worker 2 assignment').inputValue(),/baseline/);
+    assert(!actions.some(a=>['plan','start','schedule','apply','scenario'].includes(a)));
     assert.deepEqual(errors,[]);
     console.log('Passed chat edits, consent reset, immediate reopen, July rejection, full run, narrow layout and stop.');
   } finally {

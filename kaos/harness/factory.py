@@ -29,6 +29,7 @@ from kaos.harness import (
     intake,
     regression,
     shared,
+    specialists,
 )
 from kaos.harness.bank import MemoryBank
 from kaos.harness.permissions import denied
@@ -122,6 +123,7 @@ def preflight(cwd, assignments):
 
     if not isinstance(assignments, list) or not 1 <= len(assignments) <= 4:
         raise ValueError("Choose one to four assignments.")
+    specialists.contracts(assignments)
     root = Path(
         _valid_text(str(cwd) if isinstance(cwd, Path) else cwd, "a project folder", 4096)
     ).expanduser()
@@ -133,7 +135,7 @@ def preflight(cwd, assignments):
         if not isinstance(worker, dict):
             raise ValueError("Invalid worker.")
         task = _valid_text(worker.get("task"), "a task", 3000)
-        for target in edit_targets(task):
+        for target in dict.fromkeys([*edit_targets(task), *worker.get("outputs", [])]):
             if not TEST.search(target) or ".." in Path(target).parts:
                 continue
             # Only examine regular files in the project. Never follow a link
@@ -399,6 +401,7 @@ def _policy(ws, config, workers):
             _permissions(ws).rules(),
             config.get("hooks"),
             (config.get("harness") or {}).get("hooks"),
+            *specialists.seal(workers),
         ]
     )
 
@@ -702,8 +705,11 @@ class Factory:
         ):
             raise ValueError("Plan one to four assignments.")
         inputs = _dependencies(assignments)
+        profiles = specialists.contracts(assignments)
         check_assignments(cwd, assignments)
         acceptance = _command(acceptance)
+        if profiles and not acceptance:
+            raise ValueError("Specialists need an independent final acceptance command.")
         workers = [
             dict(
                 number=n,
@@ -725,6 +731,10 @@ class Factory:
             )
             for n, a in enumerate(assignments, 1)
         ]
+        if profiles:
+            for worker, item in zip(workers, profiles, strict=True):
+                worker.update({k: item[k] for k in ("role", "procedure", "outputs")})
+                worker["title"] = item["title"]
         limits = budget.from_config(self.config, ceiling or None)
         with Workspace(
             _valid_text(cwd, "a project folder", 4096),
@@ -789,6 +799,7 @@ class Factory:
                 browser=[],
                 limits=limits,
                 policy=_policy(ws, self.config, workers),
+                **({"specialist_plan": specialists.seal(workers)[0]} if profiles else {}),
                 pid=os.getpid(),
                 cwd=str(ws.root),
                 goal=goal,
@@ -812,6 +823,7 @@ class Factory:
             for w, old in zip(workers, _prior["workers"], strict=True):
                 w.update(
                     checkpoint=old["checkpoint"],
+                    **({"artifacts": old["artifacts"]} if old.get("role") else {}),
                     files=old["files"],
                     state="finished",
                     notes=["Reused from " + _prior["id"] + ". Verification runs again."],
@@ -1058,6 +1070,7 @@ class Factory:
                             "Other workers handle the rest. Stay within your assignment. Keep edits, tests and replies concise. "
                             "Keep existing tests intact. Verify with " + run["verify"]
                         )
+                        prompt += specialists.prompt(worker)
                         if session.learning and not regression._restricted(prompt):
                             prompt += (
                                 "\nNew behavior must have a focused test when applicable. "
@@ -1115,6 +1128,13 @@ class Factory:
                     paths = _paths(ws, before, after)
                     if not paths:
                         raise RetryAssignment("No changes to review.")
+                    if worker.get("role") and (
+                        set(paths) != set(worker["outputs"])
+                        or not all(_existing_file(ws.root, path) for path in paths)
+                    ):
+                        raise RetryAssignment(
+                            "Specialist changed unassigned files or omitted a deliverable."
+                        )
                     await asyncio.to_thread(
                         _check_paths, ws, before, after, paths, _permissions(source)
                     )
@@ -1139,6 +1159,12 @@ class Factory:
                                 raise RetryAssignment(
                                     "Keep assertion labels in tests, outside implementation code."
                                 )
+                    if worker.get("role"):
+                        hashes = {
+                            path: ws._shadow("rev-parse", after + ":" + path).stdout.strip()
+                            for path in paths
+                        }
+                        worker["artifacts"] = dict(files=hashes, digest=_fingerprint(hashes))
                     worker.update(state="finished", files=paths)
                     return patch
                 finally:
@@ -1362,6 +1388,16 @@ class Factory:
                 ws.apply_patch(run["patch"])
                 after = ws.snapshot("combined")
                 paths = _paths(ws, before, after)
+                for worker in run["workers"]:
+                    if worker.get("role"):
+                        checked = {
+                            path: ws._shadow("rev-parse", after + ":" + path).stdout.strip()
+                            for path in worker["outputs"]
+                        }
+                        if worker.get("artifacts", {}).get("digest") != _fingerprint(checked):
+                            raise ValueError(
+                                "Specialist handoff changed before final verification."
+                            )
                 if sorted(paths) != run["files"]:
                     raise ValueError("Combined files differ from the worker patches.")
                 await asyncio.to_thread(_check_paths, ws, before, after, paths, gate.permissions)
@@ -1475,6 +1511,10 @@ class Factory:
         try:
             with Workspace(run["cwd"], strict=not hostos.is_windows(), network=False) as ws:
                 self._validate_root(ws)
+                if any(w.get("role") for w in run["workers"]) and (
+                    run["policy"] != _policy(ws, self.config, run["workers"])
+                ):
+                    raise ValueError("Specialist or project settings changed. Review a new plan.")
                 current = await asyncio.to_thread(ws.snapshot, "before factory apply")
                 if ws.scope != run["scope"] or ws.diff(run["base"], current, stat=True):
                     raise ValueError("Project changed since this build. Run the plan again.")

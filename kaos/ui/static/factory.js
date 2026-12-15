@@ -220,6 +220,8 @@
           (done?'  /  Ready for review':'')),controls)),
         run?.error&&run.error!==selected?.summary&&node('box',title(run.error)),overview,
         node('dsgrid',list,panel),
+        !auto&&line(button('Build with specialists',()=>edit(null,'',true)),
+          small('Open a draft to write forecast code in your project. Review four assignments and choose models.')),
         line(small('Input SHA-256 · '+pick.sha256.slice(0,14)+'…'),small('Local only · No files changed in your project')),
         pick.source!=='project'&&small('Georges Hebrail & Alice Berard · UCI 235 · CC BY 4.0 · Hourly means, recorded clock.'),
         run&&details('Run details',el('pre',{text:JSON.stringify(run,null,2)}))].filter(Boolean));
@@ -243,7 +245,7 @@
     });
   }
 
-  function edit(initial, revisionText='') {
+  function edit(initial, revisionText='', useTeam=false) {
     const ticket = reset();
     steps();
     const models = native()?.models || [];
@@ -325,16 +327,21 @@
     const memory = node('memory');
     const planning = node('hint');
     const fields = [];
+    let catalog=plan.catalog||plan.workers.filter(w=>w.role).map(w=>({
+      id:w.role,title:w.title||w.role,procedure:w.procedure,description:'Review this saved assignment before rerunning.'
+    }));
     const read = () => ({cwd:cwd.value.trim(), goal:goal.value.trim(), verify:command.value.trim(), schedule:snapshot(),
       acceptance:acceptance.value.trim(),scenarioText:scenario.value,issue,
-      workers:fields.map(f => ({task:f.task.value.trim(),model:f.model.value,
+      catalog,workers:fields.map(f => ({task:f.task.value.trim(),model:f.model.value,
+        ...(f.role?{role:f.role.id,procedure:f.role.procedure,
+          outputs:f.outputs.value.split(',').map(p=>p.trim()).filter(Boolean)}:{}),
         auto_route:f.auto.checked, fallback:f.retry.value, acceptance:f.gate.value.trim(),
         after:fields.flatMap((other,i) => f.needs.has(other) ? [i+1] : [])}))});
     const review = el('div',{class:'fx-preflight',role:'status','aria-live':'polite'});
     let revision = 0;
     const remember = () => {
       draft = read(); approval.checked = false;
-      revision++; review.replaceChildren();showPlan();
+      revision++; review.replaceChildren();showPlan();renderHandoff();
     };
     const checkPlan = button('Check assignments', async () => {
       const {cwd:path, goal:objective, workers} = read();
@@ -347,7 +354,7 @@
       const current = ++revision;
       review.replaceChildren(small('Checking local test paths…'));
       try {
-        const report = await request('preflight',{cwd:path, assignments:workers.map(({task})=>({task}))});
+        const report = await request('preflight',{cwd:path, assignments:workers.map(({task,role,outputs,procedure})=>({task,role,outputs,procedure}))});
         if (current !== revision || epoch !== ticket) return;
         if (report.clear) {
           review.replaceChildren(el('div',{class:'fx-outcome ready'},el('i',{text:'✓'}),
@@ -409,8 +416,12 @@
       const gate = el('input',{value:w.acceptance || '',maxlength:300,placeholder:'Optional test command',spellcheck:false});
       const links = line();
       const auto = el('input',{type:'checkbox',checked:!!w.auto_route});
-      const f = {number, model, task, remove, retry, gate, auto, links, needs:new Set()};
-      const row = node('assignment', line(number, model, remove), task, links,
+      const role=catalog.find(role=>role.id===w.role&&role.procedure===w.procedure);
+      const outputs=el('input',{value:(w.outputs||[]).join(', '),required:true,spellcheck:false});
+      const f = {number, model, task, remove, retry, gate, auto, links, role,outputs,needs:new Set()};
+      const row = node('assignment',role&&line(title(role.title),node('tag',role.procedure)),
+        role&&small(role.description),line(number, model, remove), task,
+        role&&field('Required outputs · comma separated',outputs),links,
         details('Worker options',node('options', field('If this worker fails',retry),
           field('Acceptance test',gate)),!!(w.fallback||w.acceptance||w.auto_route)),
         el('label',{class:'fx-consent'},auto,'Choose between these two models using past acceptance results'),
@@ -608,7 +619,7 @@
     const examples=node('ideas');
     let proposal, browsers=[],pendingEdit=false,manual=!!(plan.verify||plan.acceptance),
         waiting=true, messageOnOpen=revisionText;
-    const missing=()=>!command.value.trim() || (!!issue&&!acceptance.value.trim());
+    const missing=()=>!command.value.trim() || ((!!issue||fields.some(f=>f.role))&&!acceptance.value.trim());
     const describeScenario=()=>{
       if(!scenario.value.trim())return '';
       try{
@@ -623,7 +634,7 @@
       ledger.replaceChildren(entry('Start build',when),
         entry('Test combined changes',command.value.trim()||'Choose a test in Advanced'),
         entry(issue?'Reproduce issue + final check':'Final acceptance',
-          acceptance.value.trim()||(issue?'Required for this issue':'No separate check selected')),
+          acceptance.value.trim()||(issue?'Required for this issue':fields.some(f=>f.role)?'Required for the team':'No separate check selected')),
         entry('Browser replay after tests',[...browsers,describeScenario()].filter(Boolean).join(', ')||'No active scenarios'));
       if(t.count>1&&!S.prefs.budget)ledger.append(small('Set a per-build budget in Settings before scheduling repeats.'));
       start.disabled=!!disabled||waiting||pendingEdit||missing()||!!planningId||(t.count>1&&!S.prefs.budget);
@@ -651,7 +662,7 @@
         }
         const verify=patch.verify??command.value.trim(), final=patch.acceptance??acceptance.value.trim();
         if(verify&&verify===final)throw Error('Choose different tests for the main and final checks.');
-        if(issue&&!final&&'acceptance' in patch)throw Error('This issue needs an independent acceptance test.');
+        if((issue||fields.some(f=>f.role))&&!final&&'acceptance' in patch)throw Error('This build needs an independent acceptance test.');
         command.value=verify;acceptance.value=final;
         if(patch.schedule)setTime(patch.schedule);
         if('scenario' in patch)scenario.value=patch.scenario?JSON.stringify(patch.scenario,null,2):'';
@@ -675,9 +686,47 @@
         small('On index.html click #save then expect #status to say "Saved"'),
         small('Use one request per message. Only detected targets can be selected in chat.'))),advanced);
 
+    const team=button('Data Science team',async()=>{
+      if(planningId||team.disabled||fields.some(f=>f.role))return;
+      if(fields.some(f=>f.task.value.trim()||f.gate.value.trim())&&
+        !confirm('Replace the assignments with the four Data Science roles? Your goal and final tests stay in place.'))return;
+      const revisionAtClick=revision;
+      team.disabled=true;
+      try{
+        const data=await request('specialists',{model:fields[0].model.value||fallback});
+        if(epoch!==ticket||revisionAtClick!==revision||planningId)return;
+        catalog=data.roles;
+        if(!goal.value.trim())goal.value='Build a day-ahead electricity forecast. At midnight predict the next 24 hours in kW. Keep the seasonal baseline if evening error increases.';
+        fields.length=0;assignments.replaceChildren();populate(data.assignments);
+        planning.replaceChildren();
+        remember();recommend();
+      }catch(e){error(e);}
+      finally{team.disabled=false;}
+    });
+    const general=button('Use General',()=>{
+      const jobs=read().workers.map(({role,procedure,outputs,...job})=>job);
+      fields.length=0;assignments.replaceChildren();populate(jobs);
+      remember();recommend();
+    });
+    const handoff=node('handoff');
+    function renderHandoff(){
+      const specialists=fields.some(f=>f.role);
+      team.hidden=specialists;general.hidden=!specialists;
+      add.hidden=suggest.hidden=specialists;
+      if(!specialists){handoff.replaceChildren();return;}
+      const stages=fields.map(f=>button('',()=>f.task.focus(),'stage'));
+      fields.forEach((f,i)=>{
+        const needs=fields.flatMap((other,j)=>f.needs.has(other)?[j+1]:[]);
+        stages[i].append(node('cap',String(i+1).padStart(2,'0')),el('strong',{text:f.role.title}),
+          small(needs.length?'After '+needs.join(' + '):'Starts first'));
+      });
+      handoff.replaceChildren(node('cap','Project build · '+fields[0].role.procedure),node('chain',...stages),
+        small('Each specialist uses the model on its assignment. Kaos passes prerequisite files to the next worker and checks their hashes on the combined patch.'),
+        small('Review the targets, final test and budget. Model calls can send project context to the selected providers. No model runs until approval.'));
+    }
     const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval && e.target!==message) remember(); }},
       node('work', field('Project folder', line(cwd, choose)), issueOptions,linearOptions,selectedIssue,field('Build goal',goal),
-        line(title('Assignments'),suggest,add), planning,
+        line(title('Assignments'),team,general,suggest,add),handoff,planning,
         small('Workers start together unless you select a prerequisite. Each worker owns different files. Choose a model for one automatic retry in a fresh copy.'),
         assignments,line(checkPlan,small('Local check · no model calls')),review),
       node('aside', verification, node('box',
@@ -694,7 +743,7 @@
       if (data.workers.some(w => !w.task)) return error('Fill in each assignment or remove unused workers.');
       start.disabled = true;
       try {
-        const {workers,scenarioText,schedule, ...spec} = data;
+        const {workers,scenarioText,schedule,catalog, ...spec} = data;
         if(scenarioText.trim()) spec.scenario=JSON.parse(scenarioText);
         if(timing.selectedIndex){
           await request('schedule',{...spec,assignments:workers,approved:approval.checked,
@@ -721,7 +770,7 @@
           const res=await request('workflow',{cwd:cwd.value,goal:goal.value});
           if(ticket!==epoch||rev!==routeRevision)return;
           localRun.hidden=!res.project_data;
-          hint.textContent=res.workflow==='demand'?'Suggested · Data Science / '+res.reason:'Auto · General';
+          hint.textContent=fields.some(f=>f.role)?'Specialist project · Data Science':res.workflow==='demand'?'Suggested · Data Science / '+res.reason:'Auto · General';
         }catch(e){if(ticket===epoch)error(e);}
       },260);
     };
@@ -730,7 +779,11 @@
     recommend();
     body.replaceChildren(node('intro', node('cap','Local workspace'),el('h2',{text:'New build'}),
       line(hint,sampleRun,localRun)), form);
-    inspect();
+    renderHandoff();inspect();
+    if(useTeam||new URLSearchParams(location.hash.slice(1)).get('specialists')==='1'){
+      window.history.replaceState(null,'',location.pathname+'#tab=factory');
+      team.click();
+    }
   }
 
   function details(label, content, open=false) {
@@ -873,6 +926,9 @@
       }
       return node('unit',
         line(node('number',String(i+1).padStart(2,'0')),el('strong',{text:modelLabel(one.actual || one.current || one.model)}),chip(one.state)),
+        one.role&&line(node('cap',one.title||one.role),node('tag',one.procedure)),
+        one.role&&small('Owns '+one.outputs.join(', ')),
+        one.artifacts&&small('Output digest · '+one.artifacts.digest.slice(0,16)),
         node('task',one.task),
         one.checkpoint && node('green','✓ Checkpoint saved'),
         one.route && node('route', node('cap','Model selection · ' + one.route.category),
@@ -984,6 +1040,7 @@
         window.history.replaceState(null,'',location.pathname+'#tab=factory');
         return demand('', 'sample', forecast==='new'?'':forecast);
       }
+      if(new URLSearchParams(location.hash.slice(1)).get('specialists')==='1')return edit();
       const after = latest.find(live) || latest.find(r=>r.id === (selected || requested)) || (!draft && latest.find(r=>['review','paused','interrupted'].includes(r.state)));
       if (after) openRun(after.id); else edit();
     } catch(e) { error(e); }

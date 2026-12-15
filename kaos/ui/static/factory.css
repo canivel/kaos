@@ -235,3 +235,10 @@
 .fx-conversation {max-height:150px;overflow-y:auto;display:grid;gap:7px}
 .fx-conversation:empty {display:none}
 .fx-question {justify-self:end;color:#e9dfff;background:#322849;padding:6px 10px;border-radius:12px 12px 3px;font-size:13px}
+.fx-handoff:empty {display:none}
+.fx-handoff {display:grid;gap:12px;padding:16px;border:1px solid #493e60;border-radius:16px;background:linear-gradient(140deg,#231c32,#15151d)}
+.fx-chain {display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px}
+#factory .fx-chain .stage {display:grid;align-content:space-between;gap:6px;padding:11px;text-align:left;white-space:normal;min-height:114px;background:#15141d}
+#factory .fx-chain .stage:hover {border-color:var(--accent)}
+#factory .fx-chain .stage strong {font-weight:550;line-height:1.25}
+#factory .fx-chain .stage small {font-size:12px;color:#99dec7}

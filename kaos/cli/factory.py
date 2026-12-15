@@ -570,3 +570,16 @@ def checks_draft(ctx, cwd, change):
         raise click.ClickException("Choose different main and final checks.")
     result["browser_replays"] = sum(x["status"] == "active" for x in info["scenarios"])
     emit(result)
+
+
+@factory.command("specialists")
+@click.argument("goal")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False))
+@click.option("--model", required=True, help="Model for the draft. Review or change each role.")
+@click.option("--verify", required=True, help="Test command for every build.")
+@click.option("--acceptance", required=True, help="Independent test of the combined changes.")
+def specialists_plan(goal, cwd, model, verify, acceptance):
+    """Draft four Data Science assignments. Review the JSON before factory run."""
+    from kaos.harness.specialists import plan as specialist_plan
+
+    emit(execute(lambda: specialist_plan(cwd, goal, model, verify, acceptance)))

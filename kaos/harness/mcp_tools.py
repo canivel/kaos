@@ -25,8 +25,8 @@ _CWD = {"type": "string",
 
 TOOLS: list[dict[str, Any]] = [
     {"name": "harness_factory_workflow",
-     "description": "Suggest a workflow and preview discovered check targets and timing. Optional change edits this draft only. Never approves or runs a command.",
-     "input_schema": {"type":"object","properties":{"cwd":_CWD,"goal":{"type":"string"},"change":{"type":"string","maxLength":400}},"required":["goal"]}},
+     "description": "Suggest a workflow and preview discovered check targets and timing. Set specialists to true for a Data Science handoff plan. Optional change edits this draft only. Never approves or runs a command.",
+     "input_schema": {"type":"object","properties":{"cwd":_CWD,"goal":{"type":"string"},"change":{"type":"string","maxLength":400},"specialists":{"type":"boolean"}},"required":["goal"]}},
     {"name": "harness_factory_forecast",
      "description": "Read a completed Factory forecast verdict by ID. No readings, predictions or model parameters.",
      "input_schema": {"type":"object","properties":{"run_id":{"type":"string"}},"required":["run_id"]}},
@@ -130,6 +130,12 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         from kaos.harness.workflows import recommend
         from kaos.harness.verification_plan import discover, revise
         cwd = args.get("cwd") or "."
+        if args.get("specialists") is True:
+            from kaos.harness import specialists
+            if args.get("change"):
+                raise ValueError("Preview verification changes separately.")
+            return json.dumps(dict(roles=specialists.catalog(),
+                assignments=specialists.template("choose-model"), requires_approval=True))
         report = recommend(args["goal"], cwd)
         if report["workflow"] == "general":
             defaults = discover(cwd)
@@ -170,6 +176,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         from kaos.harness.factory import Factory
         service = Factory(afs, None)
         scope = _scope(args.get("cwd"))
+        from kaos.harness.specialists import receipt
         record = service.get(args.get("run_id"))
         if record["scope"] != scope:
             raise ValueError("Unknown build.")
@@ -178,7 +185,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             resumable=bool(record.get("resumable") and record["state"] in ("interrupted","paused")),
             resumes=record.get("resumes",0),
             extensions=sum(bool(c["proof"].get("extension")) for c in record["candidates"]),
-            workers=[dict(number=i, state=w["state"], after=w.get("after", []),
+            workers=[dict(**receipt(w), number=i, state=w["state"], after=w.get("after", []),
                           checkpoint="checkpoint" in w, route=w.get("route"),
                           attempts=len(w.get("attempts", [])), checked=w["checked"], hits=w["hits"])
                      for i, w in enumerate(record["workers"], 1)],

@@ -11,10 +11,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from kaos.harness import browser, budget, checks, hostos, intake
+from kaos.harness import browser, budget, checks, hostos, intake, specialists
 from kaos.harness.factory import (
     LIVE,
     Factory,
+    _command,
     _dependencies,
     _fingerprint,
     _policy,
@@ -148,6 +149,10 @@ class Queue:
             _valid_text(w.get("model"), "a model", 200)
             _valid_text(w.get("task"), "a task", 3000)
         _dependencies(workers)
+        if specialists.contracts(workers):
+            final = _command(plan.get("acceptance"))
+            if not final or final == plan.get("verify"):
+                raise ValueError("Specialists need an independent final acceptance command.")
         check_assignments(plan["cwd"], workers)
         _valid_text(plan.get("verify"), "a test command", 300)
         _valid_text(plan.get("goal"), "a goal", 4000)
@@ -241,6 +246,8 @@ class Queue:
         state, error = "interrupted", "Runner stopped before completion."
         try:
             plan = job["plan"]
+            if job["key"] != _fingerprint([plan, job["mode"], job["revision"]]):
+                raise ValueError("The approved plan changed. Review the plan again.")
             if mode != job["mode"] or (allowed is not None and not allowed(job)):
                 raise ValueError(
                     "Permissions, models or learning settings changed. Review the plan."
