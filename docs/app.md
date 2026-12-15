@@ -148,6 +148,8 @@ Kaos 3.7 can run up to four assignments in separate copies of a trusted local pr
 
 After two applied builds change the same qualified call in different files, Kaos can propose a check for review. [Inspect the two builds and flag a false alarm](learning-310.md). A repeated correction alone cannot activate this rule.
 
+For work confined to one file, start the assignment with a separate sentence such as `Edit only src/checkout.py.` Kaos compares the actual worker patch with that path and rejects extra files. A list, an indirect instruction or a sentence that specifies additional edits does not establish this single-file restriction. Inspect the complete patch before applying.
+
 ![Festival build with a failed acceptance test, a successful replacement and two saved checks](images/festival-factory.png)
 
 ### What the festival example verifies

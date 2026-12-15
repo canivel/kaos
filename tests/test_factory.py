@@ -651,3 +651,17 @@ async def test_native_worker_focus_does_not_discard_the_failure(setup):
     assert "earlier diagnostic shortened" in sent[-3]
     assert "first failed assertion" in sent[-1]
     assert any("x" * 1000 in m["content"] for m in backend.conversation if m["role"] == "tool")
+
+
+async def test_explicit_single_file_assignment_blocks_extra_tests(setup):
+    root, factory, agents = setup
+    task = "Edit only resume.py. Fix duplicate acknowledgements. Do not add files."
+    run = factory.start(str(root), "Improve uploads", [dict(model="a", task=task)], VERIFY, "auto")
+    await factory.wait(run["id"])
+    assert run["state"] == "failed" and "resume.py alone" in run["error"]
+    assert "new file" not in agents["a"].prompts[0].lower()
+    assert not (root / "test_resume.py").exists()
+    agents["a"] = Editor({"resume.py": FIX["resume.py"]})
+    run = factory.start(str(root), "Improve uploads", [dict(model="a", task=task)], VERIFY, "auto")
+    await factory.wait(run["id"])
+    assert run["state"] == "review" and run["files"] == ["resume.py"]

@@ -1053,8 +1053,7 @@ class Factory:
                         prompt = (
                             f"Project goal: {run['goal']}\nYour assignment: {worker['task']}\n"
                             "Other workers handle the rest. Stay within your assignment. Keep edits, tests and replies concise. "
-                            "Keep existing tests intact. Put new coverage in a separate new test file. Verify with "
-                            + run["verify"]
+                            "Keep existing tests intact. Verify with " + run["verify"]
                         )
                         if session.learning and not regression._restricted(prompt):
                             prompt += (
@@ -1116,6 +1115,11 @@ class Factory:
                     await asyncio.to_thread(
                         _check_paths, ws, before, after, paths, _permissions(source)
                     )
+                    from kaos.harness.plan_checks import single_target
+
+                    target = single_target(worker["task"])
+                    if target and paths != [target]:
+                        raise RetryAssignment(f"This assignment allows changes to {target} alone.")
                     patch = ws.diff(before, after, binary=True)
                     if len(patch) > 250000 or "GIT binary patch" in patch:
                         raise ValueError("Review requires a text patch under 250 KB per worker.")

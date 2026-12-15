@@ -7,6 +7,7 @@ All notable changes to KAOS are documented here.
 - Review the repeated replacement of a qualified call in two verified builds. See both source builds and decide whether to enable the check.
 - Flag false alarms, review check impact and inspect recurring tool use. Include successful single-worker fallback edits when independent acceptance passes.
 - Check Factory assignments for explicit edits to protected tests before workers start. Try Check assignments, `kaos factory preflight` or `harness_factory_preflight`.
+- Reject extra files in a worker patch when the assignment starts with an explicit single-file directive.
 - Show changed files, verification status and a next step when a desktop coding turn ends without a useful summary.
 - Preserve the original failing check during repair and explain when offline execution prevents a service test.
 

@@ -31,6 +31,7 @@ def fixture(root, task=BAD):
     "task",
     [
         BAD,
+        "Edit only tests/test_chat_recap.py. Fix the assertion.",
         r"Add a unittest in tests\test_chat_recap.py.",
         "Add a unit test to tests/test_chat_recap.py.",
         "Append to `tests/test_chat_recap.py`.",

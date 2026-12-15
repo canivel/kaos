@@ -66,3 +66,14 @@ python -m benchmarks.factory.live_learning out/small small --port 19861
 python -m benchmarks.factory.live_learning out/large large --port 19862
 python -m benchmarks.factory.live_learning out/fallback small --port 19861 --fallback-port 19862 --fallback-model large
 ```
+
+## When a worker adds a file outside the assignment
+
+On a later fallback run, a general instruction to put new coverage in another file conflicted with “Edit only episode.py.” The proposed podcast patches fixed the behavior and included extra test files. Neither qualified for application. We removed the unconditional instruction and added a second check that compares the worker’s actual changed paths with an explicit single-file directive.
+
+| Same two projects, each in a new checkout | Applied changes | Verified transfers | Total tokens including rejected work |
+| --- | ---: | ---: | ---: |
+| Conflicting instruction | 2 of 4 | 1 of 2 | 53,115 |
+| Revised instruction and path check | 4 of 4 | 2 of 2 | 43,015 |
+
+[Run records](../benchmarks/factory/scope-evidence.json) include both trials. In the second run both imported checks caught a later violation and ignored a comment. Both also retired and restored under controlled conditions. This is a targeted retest on known tasks. The token counts describe these runs only. The [assignment benchmark](../benchmarks/factory/assignment_checks.py) separately checks explicit protected test edits before the worker starts.

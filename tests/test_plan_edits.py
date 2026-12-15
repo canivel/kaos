@@ -87,3 +87,15 @@ def test_empty_and_non_string():
     assert edit_targets("") == []
     assert edit_targets(None) == []
     assert edit_targets(42) == []
+
+
+def test_single_file_directive_needs_a_complete_first_sentence():
+    from kaos.harness.plan_checks import single_target
+
+    assert single_target("Edit only episode.py. Preserve the arguments.") == "episode.py"
+    assert single_target(r"Edit only `src\foo.ts`. Change one call.") == "src/foo.ts"
+    assert single_target("Edit only a.py and b.py.") is None
+    assert single_target("Edit only a.py, b.py.") is None
+    assert single_target("Do not edit only a.py.") is None
+    assert single_target("Edit only ../a.py.") is None
+    assert single_target("Edit only the first section of a.py.") is None

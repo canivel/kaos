@@ -16,6 +16,11 @@ _NEGATED = re.compile(
 )
 
 
+def _relative_path(value):
+    path = value.replace("\\", "/").removeprefix("./")
+    return None if path.startswith("/") or ".." in path.split("/") else path
+
+
 def edit_targets(task: str) -> list[str]:
     """Return distinct explicitly named relative files in order. This is only a hint."""
     if not isinstance(task, str):
@@ -24,8 +29,18 @@ def edit_targets(task: str) -> list[str]:
     for match in _EDIT.finditer(task):
         if _NEGATED.search(task, 0, match.start()):
             continue
-        path = match["path"].replace("\\", "/").removeprefix("./")
-        if path.startswith("/") or ".." in path.split("/"):
-            continue
-        paths[path] = None
+        if path := _relative_path(match["path"]):
+            paths[path] = None
+    if target := single_target(task):
+        paths = {target: None, **paths}
     return list(paths)
+
+
+def single_target(task: str) -> str | None:
+    """Recognize only a complete opening directive such as 'Edit only src/foo.py.'"""
+    match = re.match(r"^\s*edit\s+only\s+(\S+?)(?:[.!](?=\s|$)|$)", task, re.IGNORECASE)
+    if not match:
+        return None
+    text = "edit " + match[1]
+    path = _EDIT.fullmatch(text)
+    return _relative_path(path["path"]) if path else None
