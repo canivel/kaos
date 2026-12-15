@@ -1453,6 +1453,10 @@ class Factory:
                         c["kind"] == "regression" for c in run["learned"]
                     ) and not autopilot.known_verify(self.afs, ws.scope, self.config):
                         autopilot.set_project_verify(ws.scope, run["verify"])
+                if mode != "off" and run.get("acceptance"):
+                    from kaos.harness import repeated
+
+                    run["learned"].extend(repeated.observe(self, run, ws, current, corrected))
                 if mode != "off" and any(e["qualified"] for e in run.get("browser", [])):
                     item = dict(
                         id=rid,

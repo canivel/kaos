@@ -449,3 +449,30 @@ def rollout(obj, action, cwd, revision, bundle, percent, approve):
     if not bundle or revision is None:
         raise click.ClickException("Pass --bundle and --revision from stage or rollout status.")
     emit(execute(lambda: delivery.change(scope, revision, action, bundle, percent or 0)))
+
+
+@factory.command("false-alarm")
+@click.argument("entry_id")
+@click.argument("event_id", type=int)
+@click.option(
+    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
+@click.option("--approve", is_flag=True, required=True)
+@click.pass_obj
+def false_alarm(obj, entry_id, event_id, cwd, approve):
+    """Suspend a check after reviewing the most recent event from factory evidence."""
+    from kaos.harness import checks
+    from kaos.harness.workspace import scope_key
+
+    emit(execute(lambda: checks.false_alarm(obj[0].afs, scope_key(cwd), entry_id, event_id)))
+
+
+@factory.command()
+@click.option("--cwd", type=click.Path(exists=True, file_okay=False), default=".")
+@click.pass_obj
+def patterns(obj, cwd):
+    """Inspect recurring tools and skill pairs in scored project sessions."""
+    from kaos.harness.patterns import history
+    from kaos.harness.workspace import scope_key
+
+    emit(execute(lambda: history(obj[0].afs.conn, scope_key(cwd))))

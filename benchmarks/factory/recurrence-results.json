@@ -1,0 +1,17 @@
+{
+  "migrations": 8,
+  "missing": [],
+  "scores": {
+    "literal": {
+      "clean": 384,
+      "detected": 384,
+      "false_alarm": 640,
+      "missed": 256
+    },
+    "qualified": {
+      "clean": 1024,
+      "detected": 640
+    }
+  },
+  "suffixes": 16
+}
