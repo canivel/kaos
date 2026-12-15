@@ -628,6 +628,9 @@ async def test_factory_reconsiders_ignored_argument_before_approval(project, int
         result = await s.prompt(assignment)
         assert result.stop_reason == "end_turn"
         assert router.tools_seen == [[], []]
+        assert [m["role"] for m in router.seen[1]] == ["system", "user"]
+        assert router.seen[1][-1]["content"].startswith(router.seen[0][-1]["content"])
+        assert "return start + 1" not in router.seen[1][-1]["content"]
         assert "required inputs: step" in router.seen[1][-1]["content"]
         assert ws.read_text("counter.py").endswith("start + " + fixed + "\n")
 
