@@ -412,12 +412,19 @@ class Factory:
         self.sessions = []
         self.stopping = False
         self.planning = False
+        self.on_progress = None
         self.plan_progress = {}
 
     def _save(self, run, **fields):
         run.update(fields)
         run["updated"] = time.time()
         self.afs.set_state(run["id"], KEY, run)
+        if self.on_progress is not None:
+            # Capturing the review timeline must never interrupt a build.
+            try:
+                self.on_progress(run)
+            except Exception:
+                self.on_progress = None
 
     def get(self, rid):
         if self.current and self.current["id"] == rid and self.current["state"] in LIVE:

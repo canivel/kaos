@@ -1,0 +1,14 @@
+{
+  "observe": {
+    "samples": 200,
+    "bytes": 720,
+    "median_ms": 2.009,
+    "p95_ms": 2.742
+  },
+  "review": {
+    "samples": 200,
+    "bytes": 82694,
+    "median_ms": 2.909,
+    "p95_ms": 3.932
+  }
+}

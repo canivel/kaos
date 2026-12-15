@@ -647,7 +647,7 @@
             if(confirm(question+'\n'+d.name+' · '+d.role+' · '+d.device))send(change,{device:d.device});
           });
           peers.append(node('box',line(title(d.name),node('tag',d.controller?'Controller':d.role)),
-            el('code',{text:d.device}),line(
+            el('code',{text:d.device}),d.endorsed&&small('Endorsed a verified diff. Apply remains local.'),line(
               !d.confirmed&&ask('confirm','Confirm ID','Does the full ID match the intended device? Confirm the access shown below.'),
               d.confirmed&&d.role==='control'&&!d.controller&&ask('handoff','Give control','Allow this device to pause or cancel this build and replace any other controller?'),
               button(d.confirmed?'Revoke':'Reject',()=>send('revoke',{device:d.device})))));

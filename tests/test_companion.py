@@ -4,6 +4,7 @@ import json
 import httpx
 import pytest
 
+from benchmarks.factory.review_client import Device
 from kaos.harness.factory import Factory
 from kaos.harness.companion import Host, AUDIT
 from tests.test_factory import Editor, FIX
@@ -12,14 +13,15 @@ from tests.test_factory39 import plan
 
 
 def pair(host, role):
+    signer = Device()
     invitation = host.invite(role)
-    client = host.redeem(invitation, "Tablet")
+    client = host.redeem(invitation, "Tablet", signer.public)
     with pytest.raises(ValueError):
-        host.redeem(invitation, "Copy")
+        host.redeem(invitation, "Copy", signer.public)
     device = client["device"]
 
     def call(**args):
-        return host.handle(client["secret"], dict(device=device, **args))
+        return host.handle(*signer.sign(dict(device=device, **args)))
 
     assert call()["state"] == "pending"
     host.manage("confirm", device)
@@ -58,7 +60,7 @@ async def test_view_review_expiry_and_revoke(project):  # noqa: F811
         transport=httpx.ASGITransport(app=host.app()), base_url="http://127.0.0.1"
     ) as client:
         headers = {"Authorization": "Bearer " + invite}
-        payload = dict(action="pair", name="Android")
+        payload = dict(action="pair", name="Android", public=Device().public)
         blocked = await client.post(
             "/v1/build", headers=dict(headers, Origin="https://example.org"), json=payload
         )
@@ -69,7 +71,11 @@ async def test_view_review_expiry_and_revoke(project):  # noqa: F811
         audit = str(
             db.conn.execute("SELECT payload FROM events WHERE event_type=?", (AUDIT,)).fetchall()
         )
-        assert invite not in audit and accepted.json()["secret"] not in audit
+        assert (
+            invite not in audit
+            and payload["public"] not in audit
+            and "secret" not in accepted.json()
+        )
     now[0] += 4000
     with pytest.raises(ValueError):
         view()
@@ -197,11 +203,11 @@ def test_scope_generation_deadlines_and_one_live_code(project):  # noqa: F811
     old = host.invite()
     current = host.invite()
     with pytest.raises(ValueError):
-        host.redeem(old, "Phone")
+        host.redeem(old, "Phone", Device().public)
     now[0] += 120
     with pytest.raises(ValueError):
-        host.redeem(current, "Phone")
-    pending = host.redeem(host.invite(), "Tablet")
+        host.redeem(current, "Phone", Device().public)
+    pending = host.redeem(host.invite(), "Tablet", Device().public)
     now[0] += 120
     with pytest.raises(ValueError):
         host.manage("confirm", pending["device"])
@@ -215,6 +221,10 @@ def test_scope_generation_deadlines_and_one_live_code(project):  # noqa: F811
         with pytest.raises(ValueError):
             view()
         state[field] = old
+        with pytest.raises(ValueError):
+            view()
+        host = Host(SimpleNamespace(afs=db, get=lambda _: state), rid, lambda: now[0])
+        _, view = pair(host, "observe")
     device, control = pair(host, "control")
     host.manage("handoff", device)
     ticket = control()["ticket"]
@@ -267,17 +277,17 @@ async def test_listener_and_scoped_audit(project):  # noqa: F811
             page = await c.get("/")
             assert page.status_code == 200 and "nonce-" in page.headers["content-security-policy"]
             headers = {"Authorization": "Bearer " + invite["invite"]}
-            data = {"action": "pair", "name": "Reviewer"}
+            signer = Device()
+            data = {"action": "pair", "name": "Reviewer", "public": signer.public}
             for bad in ({"Host": "invalid.local"}, {"Origin": "null"}, {"Origin": url + "2"}):
                 assert (
                     await c.post("/v1/build", headers={**headers, **bad}, json=data)
                 ).status_code == 403
             peer = (await c.post("/v1/build", headers=headers, json=data)).json()
-            headers = {"Authorization": "Bearer " + peer["secret"], "Origin": url}
             payload = {"device": peer["device"]}
 
             async def status(**kw):
-                return await c.post("/v1/build", headers=headers, json={**payload, **kw})
+                return await signer.send(c, {**payload, **kw}, url)
 
             assert (await status()).json()["state"] == "pending"
             await panel.command(rid, dict(change="confirm", approved=True, **payload))
@@ -308,7 +318,11 @@ async def test_desk_authentication_and_shutdown(project):  # noqa: F811
 
     _, db = project
     rid = db.spawn("desk")
-    db.set_state(rid, KEY, dict(id=rid, generation="one", state="failed", scope="local"))
+    db.set_state(
+        rid,
+        KEY,
+        dict(id=rid, generation="one", state="failed", scope="local", workers=[], updated=0),
+    )
     desk = Desk(db, {}, token="test")
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=create_app(desk)), base_url="http://127.0.0.1"
@@ -326,3 +340,175 @@ async def test_desk_authentication_and_shutdown(project):  # noqa: F811
         await desk.shutdown()
         assert desk.review.host is None
         assert (await client.post(path, json=args)).status_code == 400
+
+
+@pytest.fixture
+def running(project):  # noqa: F811
+    import os
+
+    _, db = project
+    service = Factory(db, None)
+    run = dict(
+        id=db.spawn("fixture"),
+        scope="example",
+        generation="gen",
+        pid=os.getpid(),
+        state="building",
+        workers=[dict(number=1, state="running", attempts=[], task="private")],
+        goal="private",
+    )
+    service._save(run)
+    return service, run
+
+
+def test_proof_binds_device_and_body_with_no_reuse(running):
+    service, run = running
+    host = Host(service, run["id"])
+    signer = Device()
+    invite = host.invite()
+    with pytest.raises(ValueError):
+        host.redeem(invite, "Unknown", "04" + "00" * 64)
+    client = host.redeem(invite, "Phone", signer.public)
+    assert set(client) == {"device", "role"}
+    data = {"device": client["device"]}
+    host.manage("confirm", data["device"])
+    packet = signer.sign(data)
+    assert host.handle(*packet)["state"] == "building"
+    with pytest.raises(ValueError):
+        host.handle(*packet)
+    wrong = Device()
+    wrong.sequence = signer.sequence
+    with pytest.raises(ValueError):
+        host.handle(*wrong.sign(data))
+    sig, body = signer.sign(dict(data, action="status"))
+    with pytest.raises(ValueError):
+        host.handle(sig, body.replace(b"status", b"leave"))
+    assert host.handle(sig, body)["role"] == "observe"
+    third = signer.sign(data)
+    fourth = signer.sign(data)
+    assert host.handle(*fourth)["role"] == "observe"
+    with pytest.raises(ValueError):
+        host.handle(*third)
+    audit = json.dumps(service.afs.events.get_events(run["id"], event_type=AUDIT))
+    assert invite not in audit and signer.public not in audit and sig not in audit
+    host.disconnect()
+    replacement = Host(service, run["id"])
+    with pytest.raises(ValueError):
+        replacement.handle(*signer.sign(data))
+
+
+def test_missed_changes_are_ordered_scoped_and_bounded(running):
+    service, run = running
+    host = Host(service, run["id"])
+    service.on_progress = host.capture
+    _, read = pair(host, "observe")
+    start = read()["timeline"]
+    assert not start["events"]
+    service._save(run)
+    service._save(dict(run, id=service.afs.spawn("other"), state="other"))
+    host.capture(dict(run, generation="other", state="other"))
+    host.capture(dict(run, scope="other", state="other"))
+    assert read(after=start["cursor"])["timeline"] == start
+    run["workers"][0]["state"] = "finished"
+    service._save(run)
+    service._save(run, state="verifying")
+    service._save(run, gates=[dict(worker=1, passed=True, output="private")])
+    _, late = pair(host, "observe")
+    service._save(run, state="review", exit=0, files=["private"], patch="private")
+    events = read(after=start["cursor"])["timeline"]
+    assert [e["state"] for e in events["events"]] == [
+        "building",
+        "verifying",
+        "verifying",
+        "review",
+    ]
+    assert [e["cursor"] for e in events["events"]] == list(
+        range(start["cursor"] + 1, events["cursor"] + 1)
+    )
+    assert "private" not in json.dumps(events)
+    assert not read(after=events["cursor"])["timeline"]["events"]
+    assert late(after=0)["timeline"]["events"] == events["events"][-1:]
+    for invalid in (-1, True, 99, "0", None):
+        with pytest.raises(ValueError):
+            read(after=invalid)
+    for n in range(132):
+        service._save(run, pausing=bool((n + 1) % 2))
+    latest = read(after=events["cursor"])["timeline"]
+    assert latest["gap"] and len(latest["events"]) == 128
+    assert not read(after=latest["cursor"])["timeline"]["gap"]
+    host.disconnect()
+    assert not host.progress.events
+
+
+@pytest.mark.parametrize("change", ["identity", "store", "profile", "clock", "console"])
+def test_host_account_change_invalidates_all_peers(running, change, monkeypatch):
+    from kaos.harness import companion_identity
+    from kaos import Kaos
+    from types import SimpleNamespace
+
+    service, run = running
+    now = [100]
+    session = ["first"]
+    host = Host(service, run["id"], clock=lambda: now[0], session=lambda: session[0])
+    _, viewer = pair(host, "observe")
+    device, control = pair(host, "control")
+    host.manage("handoff", device)
+    ticket = control()["ticket"]
+    original = service.afs
+    other = Kaos(":memory:")
+    try:
+        if change == "identity":
+            session[0] = "second"
+        elif change == "store":
+            service.afs = other
+        elif change == "profile":
+            monkeypatch.setenv("KAOS_HOME", "other-profile")
+        elif change == "console":
+            monkeypatch.setattr(companion_identity, "sys", SimpleNamespace(platform="darwin"))
+            monkeypatch.setattr(
+                companion_identity,
+                "Path",
+                lambda _: SimpleNamespace(stat=lambda: SimpleNamespace(st_uid=-1)),
+            )
+        else:
+            now[0] -= 1
+        with pytest.raises(ValueError):
+            control(ticket=ticket, action="cancel")
+        assert not host.connected and not host.devices and not host.controller
+        assert not original.get_state_or(run["id"], "factory.stop.v1")
+        assert not other.events.get_events(run["id"])
+        with pytest.raises(ValueError):
+            viewer()
+    finally:
+        service.afs = original
+        other.close()
+
+
+def test_idle_resume_revocation_and_repairing(running):
+    service, run = running
+    now = [500]
+    host = Host(service, run["id"], clock=lambda: now[0])
+    old, controller = pair(host, "control")
+    host.manage("handoff", old)
+    first = controller()
+    now[0] += 35
+    with pytest.raises(ValueError):
+        controller(ticket=first["ticket"], action="pause")
+    recent = controller()
+    now[0] += 90
+    with pytest.raises(ValueError):
+        controller(ticket=recent["ticket"], action="cancel")
+    host.prune()
+    assert not host.devices and host.controller is None
+    assert not service.afs.get_state_or(run["id"], "factory.stop.v1")
+    fresh, second = pair(host, "control")
+    assert fresh != old and second()["actions"] == []
+    with pytest.raises(ValueError):
+        controller()
+    for _ in range(44):
+        now[0] += 80
+        if now[0] >= host.started + 3600:
+            break
+        assert second()["role"] == "control"
+    with pytest.raises(ValueError):
+        second()

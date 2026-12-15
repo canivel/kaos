@@ -5,14 +5,13 @@ import shutil
 import subprocess
 
 
-def arguments(destination, port):
+def arguments(destination, port, *, local=48731):
     if not re.fullmatch(
         r"(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}@)?[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}", destination
     ):
         raise ValueError("Specify a trusted SSH host name or user@host.")
-    if type(port) is not int or not 1024 <= port <= 65535:
+    if any(type(n) is not int or not 1024 <= n <= 65535 for n in (port, local)):
         raise ValueError("Choose a companion port from 1024 to 65535.")
-    local = 48731
     return [
         "-N",
         "-T",

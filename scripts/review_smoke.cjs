@@ -30,6 +30,11 @@ async function run(url) {
     assert.equal(await peer.locator('#proof').textContent(),'');
     const device = await peer.locator('#identity').textContent();
     assert.match(device,/^[a-f0-9]{16}$/);
+    const protection=await peer.evaluate(async()=>({
+      extractable:peer.privateKey.extractable, stores:localStorage.length+sessionStorage.length,
+      databases:(await indexedDB.databases()).length, secret:'secret' in peer
+    }));
+    assert.deepEqual(protection,{extractable:false,stores:0,databases:0,secret:false});
     await panel.getByText(device).waitFor();
     host.once('dialog',d=>d.message().includes(device) ? d.accept() : d.dismiss());
     await panel.getByText('Confirm ID').click();
@@ -41,6 +46,10 @@ async function run(url) {
     assert.equal(await peer.locator('#proof').textContent(),'');
     await peer.context().setOffline(false);
     await peer.locator('summary').waitFor();
+    peer.once('dialog',d=>d.accept());
+    await peer.getByText(/Endorse diff/).click();
+    await peer.getByText(/Diff endorsed/).waitFor();
+    await panel.getByText(/Endorsed a verified/).waitFor();
     await peer.locator('#message').fill('Please verify duplicate acknowledgements when reconnecting.');
     await peer.getByText('Send note').click();
     await panel.getByText(/Please verify/).waitFor();

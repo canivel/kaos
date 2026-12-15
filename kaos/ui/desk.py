@@ -203,7 +203,7 @@ class Desk:
         self._janitor: asyncio.Task | None = None
         self.backend_factory = None           # tests substitute a scripted agent
         from kaos.harness.companion import Review
-        self.review = Review(self.factory)
+        self.review = Review(self.factory, lambda: (self.token, id(self.afs), id(self.factory)))
         self.stopping = False                 # set when the app is quitting
 
     # ── preferences ──────────────────────────────────────────────────

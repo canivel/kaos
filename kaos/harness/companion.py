@@ -17,7 +17,9 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Route
 
+from kaos.harness import companion_identity
 from kaos.harness.companion_link import AUDIT
+from kaos.harness.companion_progress import Progress
 
 
 def digest(value):
@@ -80,10 +82,14 @@ def public(run, review=False, images=False):
 class Host:
     """Device secrets stay in memory. Restarting the host disconnects all peers."""
 
-    def __init__(self, service, rid, clock=time.time):
+    def __init__(self, service, rid, clock=time.time, session=lambda: None):
         self.service = service
         self.rid = rid
         self.clock = clock
+        self.session = session
+        self.owner = companion_identity.owner(service.afs, session)
+        self.store = service.afs
+        self.progress = Progress()
         run = service.get(rid)
         self.scope = run["scope"]
         self.generation = run.get("generation")
@@ -91,10 +97,32 @@ class Host:
         self.devices = {}
         self.controller = None
         self.invites = {}
-        self.started = clock()
+        self.started = self.last = clock()
         self.connected = True
 
+    def capture(self, run):
+        if (
+            self.connected
+            and run["id"] == self.rid
+            and run["scope"] == self.scope
+            and run.get("generation") == self.generation
+        ):
+            self.progress.record(run)
+
     def current(self):
+        now = self.clock()
+        try:
+            if (
+                not self.connected
+                or companion_identity.owner(self.service.afs, self.session) != self.owner
+                or now < self.last
+                or now >= self.started + 3600
+            ):
+                raise ValueError("The local account or review session changed.")
+        except Exception:
+            self.disconnect()
+            raise
+        self.last = now
         run = self.service.get(self.rid)
         if (
             not self.connected
@@ -103,7 +131,9 @@ class Host:
             or run.get("generation") != self.generation
             or not self.started <= self.clock() < self.started + 3600
         ):
+            self.disconnect()
             raise ValueError("Build changed or review expired. Pair again.")
+        self.capture(run)
         return run
 
     def prune(self):
@@ -130,16 +160,15 @@ class Host:
                     role=p["role"],
                     confirmed=p["confirmed"],
                     controller=k == self.controller,
+                    endorsed=bool(p.get("endorsement")),
                 )
                 for k, p in self.devices.items()
             ],
         )
 
     def audit(self, action, device):
-        self.service.afs.events.log(
-            self.rid, AUDIT, dict(action=action, device=device, at=self.clock())
-        )
-        self.service.afs.conn.commit()
+        self.store.events.log(self.rid, AUDIT, dict(action=action, device=device, at=self.clock()))
+        self.store.conn.commit()
 
     def invite(self, role="observe"):
         self.current()
@@ -152,25 +181,30 @@ class Host:
         self.invites = {digest(token): (self.clock() + 120, role)}
         return token
 
-    def redeem(self, token, name):
+    def redeem(self, token, name, public):
         self.current()
-        if not isinstance(name, str) or not re.fullmatch("[a-zA-Z0-9 ._-]{1,32}", name):
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or not re.fullmatch("[a-zA-Z0-9 ._-]{1,32}", name)
+        ):
             raise ValueError("Invalid name")
+        key = companion_identity.public_key(public)
         expires, role = self.invites.pop(digest(token), (0, None))
         if not self.connected or expires <= self.clock():
             raise ValueError("Expired invitation")
-        key = secrets.token_urlsafe(32)
         device = secrets.token_hex(8)
         self.audit("requested_" + role, device)
         self.devices[device] = dict(
             name=name,
             role=role,
-            key=digest(key),
+            public=key,
+            sequence=0,
             confirmed=False,
             expires=self.clock() + 120,
             receipt=None,
         )
-        return dict(device=device, secret=key, role=role)
+        return dict(device=device, role=role)
 
     def manage(self, action, device):
         self.current()
@@ -179,7 +213,11 @@ class Host:
             raise ValueError("Device unavailable")
         if action == "confirm" and not peer["confirmed"]:
             self.audit(action, device)
-            peer.update(confirmed=True, expires=self.started + 3600)
+            peer.update(
+                confirmed=True,
+                expires=min(self.started + 3600, self.clock() + 90),
+                first=self.progress.cursor,
+            )
         elif action == "revoke":
             self.devices.pop(device)
             self.audit(action, device)
@@ -197,6 +235,7 @@ class Host:
         if not self.connected:
             return
         self.connected = False
+        self.progress = Progress()
         self.notes.clear()
         self.devices.clear()
         self.invites.clear()
@@ -225,26 +264,31 @@ class Host:
         sequence = self.notes[-1]["id"] + 1 if self.notes else 1
         self.notes = (self.notes + [dict(id=sequence, author=device, text=text.strip())])[-40:]
 
-    def handle(self, token, data):
-        if set(data) - {"action", "device", "ticket", "text"}:
+    def handle(self, signature, body):
+        data = json.loads(body)
+        if not isinstance(data, dict) or set(data) - {
+            "sequence",
+            "after",
+            "action",
+            "device",
+            "ticket",
+            "text",
+        }:
             raise ValueError("Unknown field")
         device = data.get("device")
         if not isinstance(device, str):
             raise ValueError("Missing device")
         peer = self.devices.get(device)
-        if (
-            not self.connected
-            or not peer
-            or not secrets.compare_digest(peer["key"], digest(token))
-            or peer["expires"] <= self.clock()
-        ):
+        if not self.connected or not peer or peer["expires"] <= self.clock():
             raise ValueError("Invalid device")
+        companion_identity.verify(peer, signature, body, data.get("sequence"))
+        run = self.current()
         if data.get("action") == "leave":
             self.manage("revoke", device)
             return {"accepted": "leave"}
         if not peer["confirmed"]:
             return {"state": "pending", "device": device}
-        run = self.current()
+        peer["expires"] = min(self.started + 3600, self.clock() + 90)
         reviewer = peer["role"] in ("review", "evidence")
         view = public(run, reviewer, peer["role"] == "evidence")
         if (
@@ -279,10 +323,16 @@ class Host:
                 sort_keys=True,
             )
         )
+        if peer.get("endorsement") and peer["endorsement"] != revision:
+            peer.pop("endorsement")
+        if "endorse" in actions and peer.get("endorsement") == revision:
+            actions.remove("endorse")
+            view["endorsed"] = True
         action = data.get("action", "status")
         if peer["role"] in ("review", "evidence", "control"):
             view["notes"] = self.notes.copy()
         if action == "status":
+            view["timeline"] = self.progress.since(data.get("after", 0), peer["first"])
             ticket = secrets.token_urlsafe(24)
             peer["receipt"] = (ticket, revision, self.clock() + 30)
             return dict(view, role=peer["role"], actions=actions, ticket=ticket)
@@ -320,6 +370,7 @@ class Host:
                     at=self.clock(),
                 ),
             )
+            peer["endorsement"] = revision
         self.audit(action, device)
         return {"accepted": action}
 
@@ -366,15 +417,20 @@ class Host:
                 ):
                     return reject()
                 key = request.headers.get("authorization", "")
-                if not re.fullmatch("Bearer [a-zA-Z0-9_-]{43}", key):
-                    return reject()
-                data = await request.json()
-                if not isinstance(data, dict):
-                    return reject()
-                if data.get("action") == "pair" and set(data) == {"action", "name"}:
-                    result = self.redeem(key[7:], data["name"])
+                body = await request.body()
+                if re.fullmatch("Bearer [a-zA-Z0-9_-]{43}", key):
+                    data = json.loads(body)
+                    if (
+                        not isinstance(data, dict)
+                        or data.get("action") != "pair"
+                        or set(data) != {"action", "name", "public"}
+                    ):
+                        return reject()
+                    result = self.redeem(key[7:], data["name"], data["public"])
+                elif key.startswith("Device "):
+                    result = self.handle(key[7:], body)
                 else:
-                    result = self.handle(key[7:], data)
+                    return reject()
                 return JSONResponse(result, headers=headers)
             except (KeyError, TypeError, ValueError, RecursionError):
                 return reject()
@@ -385,8 +441,9 @@ class Host:
 class Review:
     """Owned by one Desk event loop. Only the viewer is reachable through SSH."""
 
-    def __init__(self, service):
+    def __init__(self, service, session=lambda: None):
         self.service = service
+        self.session = session
         self.host = None
         self.lock = asyncio.Lock()
 
@@ -401,7 +458,7 @@ class Review:
             def install_signal_handlers(self):
                 pass
 
-        host = Host(self.service, rid)
+        host = Host(self.service, rid, session=self.session)
         server = Listener(
             uvicorn.Config(
                 host.app(),
@@ -420,6 +477,7 @@ class Review:
             sock.bind(("127.0.0.1", 0))
             self.port = sock.getsockname()[1]
             self.host, self.server = host, server
+            self.service.on_progress = host.capture
             self.task = asyncio.create_task(self._serve(host, server, sock))
             async with asyncio.timeout(5):
                 while not server.started:
@@ -457,6 +515,8 @@ class Review:
             timer.cancel()
             await asyncio.gather(timer, return_exceptions=True)
             sock.close()
+            if self.service.on_progress == host.capture:
+                self.service.on_progress = None
             if self.host is host:
                 self.host = None
             host.disconnect()

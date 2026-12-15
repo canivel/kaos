@@ -49,7 +49,21 @@ kaos factory audit RUN_ID
 
 The [MCP read tool](mcp-integration.md) accepts the same project and run with `remote_audit` set to true. It returns up to 100 recent action names and timestamps. The tool cannot pair a device, hand over control or receive a secret.
 
-The review lasts at most one hour and ends if the build generation or project changes. Reloading the viewer loses the in-memory credential. The host can revoke a lost device or restart Kaos. The viewer requests current status every two seconds. During an interruption it hides evidence and retries for roughly 30 seconds. It does not replay control requests.
+## Recover after a disconnection
+
+The viewer refreshes every two seconds. If a request fails, it hides the evidence and retries for roughly 30 seconds. Reopen the SSH forward during that interval to continue. The original tab must stay open. A request that could change the build, including a pause or cancellation, requires a fresh confirmation after a failure.
+
+Open **Recent activity** to see changes since the host confirmed your device. The host keeps the latest 128 changes to build and worker state, test outcomes and pause status in memory. If older activity expired, the viewer reports the gap. A build running in this Desk reports changes on each save. For work running in another process, the host polls saved state once a second. Changes between those polls can be missed.
+
+If access expires or the viewer reloads, request a new invitation. A host may revoke a lost device at any time or choose **End review** to revoke every device. After pairing a new controller, choose **Give control** again.
+
+### What stays on each device
+
+- The viewer creates a non-exportable P-256 private key with Web Crypto. It keeps the key in the current tab. The host receives the public key. The browser signs the exact body of each subsequent request, including the device ID and a strictly increasing sequence number. Replaying an earlier request fails. The private key is never written to Kaos storage.
+- The host checks a single-use invitation, the device signature, the role and the build generation. A control request also needs a one-use ticket bound to the reviewed state. Tickets expire after 30 seconds. Endorsements record the verified patch, tree and expiry. They never authorize application or deployment.
+- A review lasts at most an hour. A confirmed device expires after 90 seconds without an authenticated request. Hiding the viewer hides evidence and suspends polling. If you return after a long pause, pair again.
+- The host checks the running Desk identity, database, Kaos profile and operating system user where available. On macOS it also checks that the current console account owns the running process. Changing the active Kaos session, profile, project or build generation ends access. This preview does not provide organization membership or a cloud account system.
+- The host retains its local audit trail. Device keys, invitation codes and notes stay out of the audit. Browser extensions, screenshots and any copies saved by a reviewer are outside Kaos control.
 
 ## Validation
 
@@ -60,13 +74,35 @@ npm install --prefix build/review-tools --no-package-lock --ignore-scripts playw
 NODE_PATH="$PWD/build/review-tools/node_modules" PYTHONPATH=. python scripts/review_smoke.py
 ```
 
-This creates a temporary Desk database and project. The test confirms that a pending reviewer cannot see the diff, checks both IDs, reads the patch, simulates an offline viewer, restores the latest snapshot, sends a note and confirms revocation removes the diff.
+This creates a temporary Desk database and project. The test confirms that a pending reviewer cannot see the diff, checks both IDs, verifies that the browser key is non-exportable, and checks that local storage, session storage and IndexedDB are empty. It reads the patch, simulates an offline viewer, reconnects, endorses the diff, sends a note and confirms revocation removes the diff.
 
-Run `python -m pytest tests/test_companion.py` and `PYTHONPATH=. python benchmarks/factory/remote_review.py` with development dependencies. The benchmark uses an isolated database, a synthetic four-worker Factory record and a live HTTP listener. Each role makes 10 warmup requests followed by 200 measured requests. The timer covers response transfer on one computer with a reused connection.
+### SSH trial on one computer
+
+Install the test server in a temporary dependency directory. This script uses the real OpenSSH client on the machine, a loopback-only SSH server, generated keys and a synthetic test identity. It does not use a personal SSH account.
+
+```sh
+uv pip install --target build/ssh-sandbox asyncssh==2.24.2
+PYTHONPATH="$PWD:$PWD/build/ssh-sandbox" python scripts/review_ssh.py
+```
+
+In [five trials on one Apple silicon Mac](../benchmarks/factory/remote-review-ssh.json), each trial alternated 200 signed requests over loopback with 200 through SSH. Both paths read the same synthetic one-worker build. We excluded the first 10 warmups per path. All five trials rejected a changed host key. Each trial then disconnected both ends of the tunnel, recorded three status changes and restored them in order through a new trusted tunnel. A revoked device lost access in every trial.
+
+| Path | Measured requests | Median of trial medians | Range of trial 95th percentiles |
+| --- | ---: | ---: | ---: |
+| Direct loopback | 1,000 | 0.970 ms | 1.381–1.851 ms |
+| OpenSSH forward | 1,000 | 1.256 ms | 1.779–2.470 ms |
+
+### Response sizes and local timing by role
+
+Run `python -m pytest tests/test_companion.py` and `PYTHONPATH=. python benchmarks/factory/remote_review.py` with development dependencies. The benchmark uses an isolated database, a synthetic four-worker Factory record and a live HTTP listener. Each role makes 10 warmup requests followed by 200 measured requests. The [timer](../benchmarks/factory/remote-review-roles.json) covers request signing and response transfer on one computer with a reused connection. This separate trial used the development environment and a different workload.
 
 | Local request | Response size | Median | 95th percentile |
 | --- | ---: | ---: | ---: |
-| Observe | 672 bytes | 0.581 ms | 0.714 ms |
-| Review with a synthetic diff | 82,646 bytes | 0.737 ms | 0.877 ms |
+| Observe | 720 bytes | 2.009 ms | 2.742 ms |
+| Review with a synthetic diff | 82,694 bytes | 2.909 ms | 3.932 ms |
 
-These measurements exclude browser rendering, polling intervals, SSH and network latency. Before publication, validate two physical computers, protected transport, session expiry through sleep, network loss, replay, account changes and lost-device recovery. The viewer currently reloads the latest snapshot after a connection interruption. Ordered replay of missed events remains open.
+These measurements exclude browser rendering, the two-second refresh interval and real network distance. Local timing varies with system load.
+
+### Required before release
+
+Use two authorized physical computers with a disposable project. Repeat the pairing and SSH trial through a real network interruption. Put each device to sleep separately. Check reconnection before idle expiry and re-pairing after expiry. Switch desktop accounts, lock and unlock the reviewer, revoke a lost device while offline and verify that it cannot recover evidence. Confirm a second project never appears in the viewer or its replay. Complete platform-specific storage and installer checks before publishing.

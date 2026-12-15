@@ -35,6 +35,7 @@ code{color:#b7f2db;user-select:all}
 <div id="session" hidden>
 <code id="identity"></code>
 <div id="summary"></div>
+<div id="timeline"></div>
 <div id="proof"></div>
 <div id="actions"></div>
 <div id="notes"></div>
@@ -48,19 +49,36 @@ code{color:#b7f2db;user-select:all}
 'use strict';
 const byId=id=>document.getElementById(id);
 const element=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
-let peer=null,timer,lastProof='',serial=0,offlineSince=0;
+let peer=null,timer,lastProof='',serial=0,offlineSince=0,cursor=0,events=[],gap=false;
+const hex=value=>Array.from(new Uint8Array(value),x=>x.toString(16).padStart(2,'0')).join('');
 function leave(message){
-  serial++;clearTimeout(timer);peer=null;lastProof='';offlineSince=0;
-  for(const id of ['summary','proof','actions','notes','identity'])byId(id).replaceChildren();
+  serial++;clearTimeout(timer);peer=null;lastProof='';offlineSince=0;cursor=0;events=[];gap=false;
+  for(const id of ['summary','timeline','proof','actions','notes','identity'])byId(id).replaceChildren();
   byId('message').value='';byId('code').value='';
   byId('heading').textContent='Pair with one build';
   byId('session').hidden=true;byId('join').hidden=false;byId('comment').hidden=true;
   byId('notice').textContent=message;
 }
 window.addEventListener('pagehide',()=>leave('Pair again to continue.'));
+function redact(){
+  for(const id of ['summary','timeline','proof','notes','actions'])byId(id).replaceChildren();
+  byId('heading').textContent='Factory review';
+  byId('comment').hidden=true;lastProof='';
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!peer)return;
+  if(document.hidden){
+    ++serial;clearTimeout(timer);redact();
+    byId('notice').textContent='Review hidden';
+  }else refresh();
+});
 async function api(key,payload){
+  const pair=payload.action==='pair';
+  const body=JSON.stringify(pair?payload:{...payload,sequence:++key.sequence});
+  const authorization=pair?'Bearer '+key:'Device '+hex(await crypto.subtle.sign(
+    {name:'ECDSA',hash:'SHA-256'},key.privateKey,new TextEncoder().encode(body)));
   const response=await fetch('/v1/build',{method:'POST',redirect:'error',cache:'no-store',credentials:'omit',
-    headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(payload),
+    headers:{Authorization:authorization,'Content-Type':'application/json'},body,
     signal:AbortSignal.timeout(5000)});
   if(!response.ok)throw new Error('Pairing or action expired, changed or revoked. Request a new invitation.');
   return response.json();
@@ -82,6 +100,21 @@ function render(view){
   for(const b of view.browser)box.append(element('p','Browser · '+b.steps+' steps · '+(b.passed?'Passed':'Failed')));
   box.append(element('small','Updated '+new Date(view.updated*1000).toLocaleString()));
   byId('summary').replaceChildren(box);
+  const history=byId('timeline'),t=view.timeline;
+  if(t.gap)gap=true;
+  events=events.concat(t.events.filter(e=>e.cursor>cursor)).slice(-128);
+  cursor=t.cursor;
+  if(events.length){
+    const list=element('details','');
+    list.open=history.firstChild?.open??false;
+    list.append(element('summary','Recent activity · '+events.length));
+    if(gap)list.append(element('p','Earlier activity expired. Showing the latest updates.'));
+    for(const e of events.slice().reverse()){
+      const workers=e.workers.map((w,i)=>'Worker '+(i+1)+' '+w);
+      list.append(element('p',[new Date(e.at*1000).toLocaleTimeString(),e.state,...workers].join(' · ')));
+    }
+    history.replaceChildren(list);
+  }
   const proof=JSON.stringify([view.patch,view.frames]);
   if(proof!==lastProof){
     byId('proof').replaceChildren();lastProof=proof;
@@ -96,6 +129,7 @@ function render(view){
     }
   }
   byId('actions').replaceChildren();
+  if(view.endorsed)byId('actions').append(element('p','Diff endorsed. Only the host can apply changes.'));
   for(const action of view.actions){
     const label={cancel:'Cancel this build',pause:'Pause after active workers finish',endorse:'Endorse diff · no changes applied'}[action];
     const button=element('button',label);
@@ -109,7 +143,7 @@ function render(view){
 async function refresh(action='status',ticket,text){
   clearTimeout(timer);const id=++serial;
   try{
-    const data=await api(peer.secret,{device:peer.device,action,ticket,text});
+    const data=await api(peer,{device:peer.device,action,ticket,text,after:cursor});
     if(serial!==id)return;
     if(data.accepted){
       if(action==='note')byId('message').value='';
@@ -123,8 +157,7 @@ async function refresh(action='status',ticket,text){
       offlineSince=offlineSince||Date.now();
       if(Date.now()-offlineSince>=30000)return leave('Connection lost. Request a new invitation.');
       byId('notice').textContent='Disconnected. Retrying the latest status…';
-      for(const id of ['summary','proof','notes','actions'])byId(id).replaceChildren();
-      lastProof='';byId('comment').hidden=true;
+      redact();
       timer=setTimeout(()=>refresh(),3000);
     }else leave(e.message);
   }
@@ -134,15 +167,17 @@ byId('join').onsubmit=async e=>{
   const code=byId('code').value.trim();byId('code').value='';
   const id=++serial;
   try{
-    const connection=await api(code,{action:'pair',name:byId('name').value.trim()});
+    const key=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+    const point=hex(await crypto.subtle.exportKey('raw',key.publicKey));
+    const connection=await api(code,{action:'pair',name:byId('name').value.trim(),public:point});
     if(serial!==id)return;
-    peer=connection;byId('identity').textContent=peer.device;
+    peer={...connection,privateKey:key.privateKey,sequence:0};byId('identity').textContent=peer.device;
     byId('join').hidden=true;byId('session').hidden=false;
     refresh();
   }catch(e){leave('Unable to pair. Check the code and connection.');}
 };
 byId('leave').onclick=()=>{
-  if(peer)api(peer.secret,{action:'leave',device:peer.device}).catch(()=>{});
+  if(peer)api(peer,{action:'leave',device:peer.device}).catch(()=>{});
   leave('Local pairing cleared. The host can revoke access at any time.');
 };
 </script>

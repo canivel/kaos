@@ -9,6 +9,7 @@ from pathlib import Path
 
 import httpx
 
+from benchmarks.factory.review_client import Device
 from kaos import Kaos
 from kaos.harness.companion import Review
 from kaos.harness.factory import Factory, KEY
@@ -45,26 +46,26 @@ async def measure(db, count=200):
                         "/v1/build", headers={"Authorization": f"Bearer {key}"}, json=data
                     )
 
+                signer = Device()
                 peer = (
-                    (await post(offer["invite"], action="pair", name="test"))
+                    (await post(offer["invite"], action="pair", name="test", public=signer.public))
                     .raise_for_status()
                     .json()
                 )
                 device = peer["device"]
-                key = peer["secret"]
-                assert (await post(key, device=device)).json()["state"] == "pending"
+                assert (await signer.send(client, dict(device=device))).json()["state"] == "pending"
                 await panel.command(rid, dict(change="confirm", approved=True, device=device))
                 timings = []
                 for i in range(count + 10):
                     start = time.perf_counter()
-                    response = await post(key, device=device)
+                    response = await signer.send(client, dict(device=device))
                     elapsed = (time.perf_counter() - start) * 1000
                     body = response.raise_for_status().json()
                     assert body["verified"] and ("patch" in body) == (role == "review")
                     if i >= 10:
                         timings.append(elapsed)
                 await panel.command(rid, dict(change="revoke", approved=True, device=device))
-                assert (await post(key, device=device)).status_code == 403
+                assert (await signer.send(client, dict(device=device))).status_code == 403
                 results[role] = dict(
                     samples=count,
                     bytes=len(response.content),

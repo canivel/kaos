@@ -44,7 +44,7 @@ A fix had to pass the project tests and unseen examples. The regression test als
 
 ## Review one Factory build in the 3.11 development preview
 
-[Pair a reviewer](docs/factory-remote-review.md) to inspect a verified diff, discuss the change and revoke access. The [narrated walkthrough](media/remote-review.mp4) uses two windows on one computer. Testing across physical devices is pending.
+[Pair a reviewer](docs/factory-remote-review.md) to inspect a verified diff, discuss the change and revoke access. The [narrated walkthrough](media/remote-review.mp4) uses two windows on one computer. In [five local SSH trials](docs/factory-remote-review.md#ssh-trial-on-one-computer), the viewer recovered all three missed status changes after reconnection in every trial. Testing across physical devices is pending.
 
 ## What Kaos 3.10 learns from two fixes
 
