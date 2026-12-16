@@ -49,7 +49,7 @@ def _inputs(text, suffix):
     if suffix == ".py":
         tree = ast.parse(text)
         assertions = [n for n in ast.walk(tree) if isinstance(n, ast.Assert)]
-        if len(assertions) != 1:
+        if len(assertions) != 1 or assertions[0] not in tree.body:
             return None
         test = assertions[0].test
         call = test.left if isinstance(test, ast.Compare) else test
@@ -99,6 +99,36 @@ def test_path(command):
         return None
     path = Path(paths[0])
     if path.is_absolute() or ".." in path.parts or path.name.startswith("-"):
+        return None
+    # The command must invoke this script directly. A path passed to an
+    # unrelated wrapper or inline expression is not evidence of a test run.
+    if parts[-1] != paths[0]:
+        return None
+    runner = Path(parts[0]).name.removesuffix(".exe").lower()
+    options = parts[1:-1]
+    if len(parts) == 1:
+        return path.as_posix()
+    if path.suffix == ".py":
+        direct = re.fullmatch(r"(?:python|pypy)(?:[23](?:\.\d+)?)?", runner)
+        if not direct or any(opt not in {"-B", "-E", "-s", "-S", "-u"} for opt in options):
+            return None
+    elif runner in {"node", "nodejs", "bun", "tsx", "ts-node", "deno"}:
+        if path.suffix not in {".js", ".ts", ".mjs", ".cjs", ".jsx", ".tsx"}:
+            return None
+        if options not in ([], ["--test"], ["test"], ["run"]):
+            return None
+        if options in (["test"], ["run"]) and runner not in {"deno", "bun"}:
+            return None
+    elif runner == "go":
+        if options not in (["run"], ["test"]) or path.suffix != ".go":
+            return None
+    elif options or path.suffix != {
+        "dart": ".dart",
+        "swift": ".swift",
+        "java": ".java",
+        "ruby": ".rb",
+        "kotlin": ".kt",
+    }.get(runner):
         return None
     return path.as_posix()
 

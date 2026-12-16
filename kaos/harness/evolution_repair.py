@@ -7,11 +7,45 @@ fails twice, and keeping it passes twice. Never infer a rule from a prompt.
 
 from __future__ import annotations
 
-from kaos.harness import checks, regression, repeated, evolution_cases
+import ast
+
+from kaos.harness import call_sites, checks, regression, repeated, evolution_cases
 
 
 def signature(rule):
     return regression.digest(checks.canonical(rule).encode())
+
+
+def _python_site(rule, text, result):
+    """Locate a known, qualified API in a nested expression without inferring new rules."""
+    if (
+        not call_sites.valid(rule.target + "(")
+        or not call_sites.valid(rule.replacement + "(")
+        or text.count(rule.target) != 1
+        or rule.replacement in text
+        or rule.target in result
+    ):
+        return False
+    try:
+        original, edited = ast.parse(text), ast.parse(result)
+    except (ValueError, SyntaxError, RecursionError):
+        return False
+    preferred = checks.Rule(rule.directory, "call", rule.replacement)
+    old = list(rule.violations(original))
+    if (
+        len(old) != 1
+        or any(preferred.violations(original))
+        or any(rule.violations(edited))
+        or list(preferred.violations(edited)) != old
+    ):
+        return False
+    # Reject alias resolution, strings, comments and a suffix of a longer name.
+    return any(
+        isinstance(n, ast.Call)
+        and n.lineno == old[0]
+        and ast.get_source_segment(text, n.func) == rule.target
+        for n in ast.walk(original)
+    )
 
 
 def rewrite(rule, path, text):
@@ -45,6 +79,8 @@ def rewrite(rule, path, text):
         if depth != 0:
             return None
     result = text.replace(old, new)
+    if rule.kind == "call" and path.endswith(".py"):
+        return result if _python_site(rule, text, result) else None
     # This also rejects comments, strings, aliases, ambiguous edits and invalid syntax.
     return result if repeated.replacement(path, text, result) == rule else None
 

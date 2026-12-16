@@ -313,3 +313,51 @@ def test_changed_evaluator_invalidates_proof(monkeypatch):
     assert cases.structural("x.py", "x = foo(1)") == cases.structural("x.py", "x=foo(1) # ignore")
     for cmd in ["test", "python ../other.py", "python /external/root.py", "python x.py y.py"]:
         assert cases.test_path(cmd) is None
+
+
+def test_approved_nested_call_without_learning_arbitrary_expressions():
+    from kaos.harness.repeated import replacement
+
+    rule = replacement("a.py", "api.old(1)\n", "api.new(1)\n")
+    for code in ["return max(9, api.old(q))", "return 0 if n==0 else api.old(n)+6"]:
+        before = f"def f(n, q):\n    {code}\n"
+        after = before.replace("api.old", "api.new")
+        assert replacement("a.py", before, after) is None
+        assert repair.rewrite(rule, "a.py", before) == after
+    for text in [
+        "return x.api.old(q)",
+        "return max(9, current.api.old(q))",
+        "return max(9, 'api.old(1)')",
+        "value = 1  # max(9, api.old(q))",
+        "z = max(9, api.old(q))  # api.old",
+        "z = max(9, api.old(q), api.new(q))",
+        "from api import old as other\nx = other(2) + api.old(1)",
+        "from api import new as other\nx = other(2) + api.old(1)",
+        "from api import old as other\nz = other(9) # api.old(q)",
+        "z = max(9, api.old(q)",
+    ]:
+        assert repair.rewrite(rule, "a.py", text) is None
+
+
+def test_repair_confirmation_requires_a_direct_test_script():
+    for cmd, path in [
+        ("python3 -B tests/owner.py", "tests/owner.py"),
+        ("/usr/bin/python3.13 owner.py", "owner.py"),
+        ("node --test owner.mjs", "owner.mjs"),
+        ("deno run owner.ts", "owner.ts"),
+        ("go test owner.go", "owner.go"),
+        ("./owner.py", "owner.py"),
+    ]:
+        assert cases.test_path(cmd) == path
+    for cmd in [
+        "python -c 'print(1)' owner.py",
+        "python -O owner.py",
+        "python -B owner.py extra",
+        "python -m runner owner.py",
+        "echo owner.py",
+        "node -e test owner.js",
+        "node owner.py",
+        "python unrelated && cat owner.py",
+    ]:
+        assert cases.test_path(cmd) is None
+    assert cases.case_id("owner.py", "if False: assert calc(9) == 17") is None
