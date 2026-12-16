@@ -628,3 +628,7 @@ Call `harness_factory_preflight` with `{"cwd":"/path/to/project","goal":"Apply a
 Read the project policy, daily usage, recent decisions and per-specialist evidence with the existing read-only call. The public report omits model names and rule text. Changes to [specialist evolution](factory-levels.md) require local approval.
 
 Call `harness_factory_workflow` with `{"cwd":"/projects/demand","goal":"Inspect specialist results","evolution":true}`. You get project-scoped specialist IDs, roles, versions, outcome counts, latest result and freeze state. The tool excludes prompts, filenames and commands. Use `harness_factory_show` on the individual build for worker verdicts. Selection, freezing and approval remain in the desktop and CLI. [Walkthrough](factory-specialists.md#evaluate-each-change)
+
+### Team runner preview
+
+Call `harness_factory_runs` with `{"cwd":"/projects/festival","team":true}` for aggregate local runner counts. This selects the team view even if `scheduled` is also present. An unlinked folder returns `{"team":null}`. The host controls which project folders can display a summary. The client cannot select an identity, read a worker token or approve a plan. [Inspect a sample budget](team-runners.md).

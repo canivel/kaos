@@ -1441,3 +1441,7 @@ kaos factory evolve --cwd . --restore ID
 ```
 
 Review the selection, commands, folder and cost limit before using `kaos factory run ../selected.json --approve`. See the [forecast walkthrough](factory-specialists.md#evaluate-each-change).
+
+### Local team status preview
+
+Run `kaos factory team-status --cwd .` to see the call budget, reservations, job counts, active check revision and number of pending changes for an explicitly linked project. An unlinked folder returns `{"team":null}`. This command has no approval or dispatch options. [Run the local trial](team-runners.md).
