@@ -416,6 +416,25 @@ def _input(ws, path, snapshot):
         return "unknown"
 
 
+_CAPACITY_ERROR = re.compile(
+    r"(?im)^\s*(?:(?:OS|IO)Error:\s*\[(?:Errno (?:28|24|23|12|122)|WinError 112)\]"
+    r"|(?:SystemError|Error):\s*(?:ENOSPC|EDQUOT|EMFILE|ENFILE|ENOMEM)\b"
+    r"|(?:MemoryError|java\.lang\.OutOfMemoryError)(?::|\s*$))"
+)
+
+
+def _failure_class(output):
+    """Local hints only. Never retain raw diagnostics or convert a failure to a pass."""
+    from kaos.harness.factory_recovery import failure_kind
+
+    tail = output[-2000:]
+    if _CAPACITY_ERROR.search(tail):
+        return "capacity"
+    if re.search(r"(?m)^\s*(?:AssertionError|AssertionFailedError)\b", tail):
+        return "assertion"
+    return failure_kind(tail)
+
+
 async def evaluate(service, run, gate, before, after, worker):
     """Replay a withheld owner test with and without exactly this worker's change."""
     from kaos.harness.factory import _fingerprint
@@ -457,15 +476,22 @@ async def evaluate(service, run, gate, before, after, worker):
         import asyncio
 
         verdicts = []
+        failures = set()
         for _ in range(2):
             service._checkpoint()
             if not await regression._permit(gate, command, "Check specialist contribution"):
                 raise ValueError("Project policy blocked independent evaluation.")
             result = await asyncio.to_thread(regression._run, copy, excluded, command)
             verdicts.append(result.returncode)
+            if result.returncode == 1:
+                failures.add(_failure_class(result.output))
             service._checkpoint()
         ev.update(without=verdicts, with_output=[0, 0])
-        if verdicts == [1, 1]:
+        if "capacity" in failures:
+            ev["reason"] = "runner_capacity"
+        elif len(failures) > 1:
+            ev["reason"] = "different_failures"
+        elif verdicts == [1, 1]:
             ev["verdict"] = "verified"
             if worker.get("evolution") in ("review", "auto"):
                 ev.update(repair.proof(worker, ws, before, after, run))
@@ -483,6 +509,9 @@ def failed(service, run, number, evidence, ws, before):
         return
     attempt = w["attempts"][-1]
     if attempt.get("mixed") or attempt.get("served", w["current"]) != w["model"]:
+        return
+    if _failure_class(evidence.get("output", "")) == "capacity":
+        w["evaluation"] = {"verdict": "inconclusive", "reason": "runner_capacity"}
         return
     path = w["outputs"][0]
     original = _input(ws, path, before)

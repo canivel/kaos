@@ -366,7 +366,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
       <button class="update-badge update-simple-badge" hidden></button>
       <button class="ghost" id="factory-head">Factory</button>
       <button id="finish" class="ghost" title="End this session and run the configured learning review">Finish</button>
-      <button class="ghost" id="h-panel" title="Toggle the project panel" aria-label="Toggle project panel">Panel</button>
+      <button class="ghost" id="h-panel" aria-controls="panel" aria-expanded="false" title="Toggle the project panel" aria-label="Toggle project panel">Panel</button>
     </div>
     <div id="home" class="grid-bg"><div class="col">
       <img src="/static/kaos.svg" class="home-k" width="50" alt="">
@@ -772,7 +772,7 @@ function showPermission(selected=cur?.permission) {
   const item = cur.asks.get(cur.permission);
   if (!item) dock.replaceChildren();
   else {
-    if (matchMedia('(max-width:1000px)').matches) $('app').classList.add('nopanel');
+    if (compactPanel.matches) $('app').classList.add('nopanel');
     const position = [...cur.asks.keys()].indexOf(cur.permission) + 1;
     item.count.textContent = cur.asks.size > 1 ? position + ' of ' + cur.asks.size + ' requests' : '';
     for (const entry of cur.asks.values()) entry.summary.hidden = entry === item;
@@ -991,14 +991,18 @@ function handle(ev) {
   bump();
 }
 
-async function openConv(id) {
+const compactPanel = matchMedia('(max-width:1000px)');
+compactPanel.addEventListener('change', e => {
+  if (cur && e.matches) $('app').classList.add('nopanel');
+});
+async function openConv(id, requestedPanel = false) {
   if (cur && cur.es) cur.es.close();
   voice.cancel();
   const snap = await api('conversations/' + id);
   cur = { id, tools: new Map(), asks: new Map(), text: null, busy: false, info: snap.info };
   chat.reset($('input')); $('input').value = ''; grow($('input'));
   show('conv'); $('stream').replaceChildren();
-  $('app').classList.toggle('nopanel', false);
+  $('app').classList.toggle('nopanel', compactPanel.matches && !requestedPanel);
   cur.replay = true; for (const ev of snap.events) handle(ev); cur.replay = false;
   setInfo(snap.info); showPermission(); renderPane();
   $('log').scrollTop = $('log').scrollHeight;
@@ -1841,11 +1845,25 @@ $('input').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); box.classList.add('hidden'); send(); } });
 $('input').addEventListener('input', (e) => grow(e.target));
 $('h-mode').onchange = (e) => cur && api('conversations/' + cur.id + '/mode', { mode: e.target.value }).then(setInfo).catch(() => {});
-$('hide-panel').onclick = $('h-panel').onclick = () => $('app').classList.toggle('nopanel');
+const reflectPanel = () => $('h-panel').setAttribute('aria-expanded',
+  String(!$('app').classList.contains('nopanel')));
+new MutationObserver(reflectPanel).observe($('app'), {attributes:true, attributeFilter:['class']});
+$('hide-panel').onclick = $('h-panel').onclick = () => {
+  const closed = $('app').classList.toggle('nopanel');
+  if (closed && cur) $('h-panel').focus();
+  else if (!closed && compactPanel.matches) $('hide-panel').focus();
+};
 $('pick').onclick = async () => { try { const r = await api('pick-folder', {}); if (r.path) $('cwd').value = r.path; } catch (e) { $('cwd').focus(); $('home-err').textContent = 'type or paste the folder path'; } };
 for (const b of document.querySelectorAll('.tabs button[data-tab]')) b.onclick = () => { tab = b.dataset.tab; for (const x of document.querySelectorAll('.tabs button[data-tab]')) x.classList.toggle('on', x === b); renderPane(); };
 SUGGESTIONS.forEach(([title, desc, prompt], i) => $('suggs').append(el('button', { class: 'sugg', onclick: () => { $('first').value = prompt; $('first').focus(); } }, el('span', { class: 'n', text: '0' + (i + 1) }), el('b', { text: title }), el('small', { text: desc }))));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]') && cur && cur.busy) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+  if (compactPanel.matches && !$('app').classList.contains('nopanel')) {
+    $('hide-panel').click();
+    return;
+  }
+  if (cur?.busy) api('conversations/' + cur.id + '/cancel', {}).catch(() => {});
+});
 
 </script>
 <script src="/static/conversation.js"></script>
@@ -1876,7 +1894,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !documen
   const link = new URLSearchParams(location.hash.slice(1));     // #c=<conversation>&tab=learning
   if (!S.prefs.simple && ['agents', 'learning', 'connectors', 'team'].includes(link.get('tab'))) { tab = link.get('tab'); for (const x of document.querySelectorAll('.tabs button[data-tab]')) x.classList.toggle('on', x.dataset.tab === tab); }
   if (!S.prefs.onboarded) wizard(Number(link.get('step')) || 0);
-  else if (link.get('c')) openConv(link.get('c')).catch(() => {});
+  else if (link.get('c')) openConv(link.get('c'),
+    ['agents', 'learning', 'connectors', 'team'].includes(link.get('tab')) &&
+    (!S.prefs.simple || link.get('tab') === 'agents')).catch(() => {});
   else if (link.get('tab') === 'factory') $('factory-side').click();
   else if (link.get('tab') === 'team') openTeam();
   else if (link.get('tab') === 'connectors') openConnectors();   // #tab=connectors: the manager, no conversation

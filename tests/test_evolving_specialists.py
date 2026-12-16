@@ -260,3 +260,90 @@ def test_cli_selection_and_history(project, tmp_path):
     assert selected["selection"][0]["role"] == "model" and selected["requires_approval"]
     assert selected["assignments"][0]["evolution"] == "evaluate"
     assert json.loads(runner.invoke(factory, args + ["--cwd", cwd]).output) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "replies",
+    [
+        ("AssertionError: owner data", "ModuleNotFoundError: hidden-test-module"),
+        ("OSError: [Errno 28] No space left on device",) * 2,
+        ("Error: ENOSPC: no space left on device, open 'sensitive-path'",) * 2,
+    ],
+)
+async def test_unreliable_negative_controls_do_not_award_levels(project, monkeypatch, replies):
+    from types import SimpleNamespace
+    from kaos.harness import regression
+
+    run_check = regression._run
+    launches = []
+
+    def alternate(*args, **kwargs):
+        result = run_check(*args, **kwargs)
+        if result.returncode == 1 and len(launches) < 2:
+            replacement = replies[len(launches)]
+            launches.append(replacement)
+            return SimpleNamespace(output=replacement, returncode=1)
+        return result
+
+    monkeypatch.setattr(regression, "_run", alternate)
+    service, cwd = project
+    run = await deliver(project, "one")
+    assert run["state"] == "review" and launches == list(replies)
+    evidence = run["workers"][0]["evaluation"]
+    assert evidence["verdict"] == "inconclusive"
+    assert evidence["reason"] == (
+        "different_failures" if replies[0] != replies[1] else "runner_capacity"
+    )
+    assert evidence["without"] == [1, 1] and evidence["with_output"] == [0, 0]
+    assert all(reply not in json.dumps(evidence) for reply in replies)
+    await service.apply(run["id"], "auto")
+    assert not evolution.overview(service, cwd)
+
+
+@pytest.mark.asyncio
+async def test_unavailable_runner_blocks_acceptance_without_blaming_agent(project):
+    service, cwd = project
+    command = f'"{sys.executable}" -B -c "raise OSError(28, \'No space left on device\')"'
+    run = await deliver(project, "one", command=command)
+    from pathlib import Path
+
+    from kaos.harness.mcp_tools import dispatch
+    from kaos.cli.factory import factory
+    from click.testing import CliRunner
+
+    data = json.loads(
+        dispatch(service.afs, "harness_factory_show", {"cwd": cwd, "run_id": run["id"]})
+    )
+    assert data["workers"][0]["evaluation_reason"] == "runner_capacity"
+    assert "No space left on device" not in json.dumps(data)
+    cli = CliRunner().invoke(
+        factory, ["--db", str(Path(cwd).parent / "db"), "show", run["id"], "--summary"]
+    )
+    assert cli.exit_code == 0, cli.output
+    assert json.loads(cli.output)["evaluations"] == [
+        {"worker": 1, "verdict": "inconclusive", "reason": "runner_capacity"}
+    ]
+    assert run["state"] == "failed" and "calc.old" in (Path(cwd) / "one.py").read_text()
+    assert run["workers"][0]["evaluation"]["verdict"] == "inconclusive"
+    assert not evolution.overview(service, cwd)
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        "AssertionError: ENOSPC was not handled",
+        "FileNotFoundError: [Errno 2] No such file or directory",
+        "OSError: [Errno 280] domain failure",
+        "assert a memory error when the input is invalid",
+    ],
+)
+def test_owner_assertions_are_not_machine_failures(result):
+    assert evolution._failure_class(result) != "capacity"
+
+
+def test_summary_ignores_unknown_record_fields():
+    assert specialists.evaluation_summary({"role": "custom"}) == {}
+    assert specialists.evaluation_summary({"evaluation": {"verdict": "custom owner text"}}) == {}
+    data = {"evaluation": dict(verdict="inconclusive", reason="private message", output="raw data")}
+    assert specialists.evaluation_summary(data) == {"verdict": "inconclusive"}
