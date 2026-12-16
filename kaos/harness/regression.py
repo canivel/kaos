@@ -432,7 +432,7 @@ async def retry_loop(session, before, command):
     return "check_failed"
 
 
-async def learn(session, before, changed, command):
+async def learn(session, before, changed, command, *, deferred=None):
     if not command or session.check_mode == "off" or session.workspace.check_sandbox == "none":
         return []
     from kaos.harness import checks
@@ -456,17 +456,85 @@ async def learn(session, before, changed, command):
         if session.workspace.diff(after, stat=True).strip():
             session._check_event(note="The project changed during validation. No regression test was learned.")
             return []
-        proof = session._journal("check_proof", dict(snapshot=before, corrected=after, path=path,
-                                                     rule=asdict(rule), before_failures=2, after_passes=2))
-        result = session.bank.add(session.scope, "record", json.dumps(asdict(rule), sort_keys=True),
-                                  kind="check", subject=path, session_id=session.agent_id,
-                                  source_events=[proof] if proof else [],
-                                  status="pending" if session.check_mode == "review" else "active")
-        if result.accepted:
-            return [checks.describe(rule, session.bank.get(result.entry_id))]
+        if deferred is not None and any(not os.path.lexists(session.workspace.root / old.test)
+                                        for old, _ in active(session)):
+            # The live verifier cannot see missing assertions. Wait for the
+            # normal isolated replay before deciding whether to activate.
+            deferred.append((before, after, rule))
+            return []
+        return save_proof(session, before, after, rule)
     except _ERRORS:
         session._check_event(note="KAOS could not validate the new regression test in a clean copy.")
     return []
+
+
+def save_proof(session, before, after, rule, *, report=None, prior_problems=0):
+    from kaos.harness import checks
+    conflicts = []
+    if report is not None:
+        try:
+            changed = session.workspace.changed_files(after)
+        except _ERRORS:
+            changed = True
+        if changed:
+            report["problems"].append("The project changed during validation. No regression test was learned.")
+            return []
+        conflicts = sorted({hit["entry_id"] for hit in report["hits"]
+                            if hit["path"] in report.get("recovered", ())})
+    pending = session.check_mode == "review" or (report is not None and len(report["problems"]) > prior_problems)
+    proof = session._journal("check_proof", dict(snapshot=before, corrected=after, path=rule.test,
+                                                 rule=asdict(rule), before_failures=2, after_passes=2,
+                                                 review_against=conflicts))
+    if conflicts and not proof:
+        report["problems"].append("The new test could not be recorded. Review the earlier test in Learning.")
+        return []
+    result = session.bank.add(session.scope, "record", json.dumps(asdict(rule), sort_keys=True),
+                              kind="check", subject=rule.test, session_id=session.agent_id,
+                              source_events=[proof] if proof else [],
+                              status="pending" if pending else "active")
+    if result.accepted:
+        return [checks.describe(rule, session.bank.get(result.entry_id))]
+    return []
+
+
+def review_proof(bank, item):
+    """Only a local proof can link different test paths for review."""
+    for event in bank.trace(item["entry_id"]).get("events", ()):
+        data = event["payload"]
+        if (event["event_type"] == "check_proof" and event["agent_id"] == item["source_session"]
+                and isinstance(data, dict) and isinstance(data.get("review_against"), list)
+                and all(isinstance(eid, str) for eid in data["review_against"])
+                and data.get("before_failures") == data.get("after_passes") == 2
+                and isinstance(data.get("corrected"), str)
+                and re.fullmatch(r"[0-9a-f]{40,64}", data["corrected"])
+                and data.get("rule") == json.loads(item["text"])):
+            return data
+    return {}
+
+
+def pending_reviews(session, report):
+    """Never turn an unresolved review into a pass or blame a later edit for it."""
+    from kaos.harness import checks
+    missing = report.get("missing_checks", ())
+    failed = {h["entry_id"] for h in report["hits"] if h["path"] in report.get("recovered", ())}
+    decisions = {}
+    if missing or failed:
+        for rule, item in checks.entries(session.bank, session.scope, "pending"):
+            if not isinstance(rule, Regression):
+                continue
+            proof = review_proof(session.bank, item)
+            matches = (failed | set(missing)).intersection(proof.get("review_against", ()))
+            if not matches:
+                continue
+            try:
+                snapshot = proof["corrected"]
+                if not session.workspace.has_snapshot(snapshot) or session.workspace.changed_files(snapshot):
+                    continue
+            except _ERRORS:
+                continue
+            for old in matches:
+                decisions.setdefault(old, []).append(item["entry_id"])
+    return decisions
 
 
 def active(session):
@@ -524,6 +592,9 @@ def _guard(session, rules, command, report, *, recover=None, changed=(), verifie
         except _ERRORS + (RuntimeError,):
             same = False
         if not same:
+            if (recover is None and command and rule.command_hash == digest(command.encode())
+                    and not os.path.lexists(session.workspace.root / rule.test)):
+                report.setdefault("missing_checks", []).append(item["entry_id"])
             report["problems"].append(f"{rule.test}: learned test changed or missing. "
                                       "Restore it or review the check in Learning.")
         elif not command or rule.command_hash != digest(command.encode()):
@@ -602,7 +673,7 @@ def record(report, rules, result):
             if rule.test in report.get("recovered", ()):
                 report["problems"].append(
                     f"{rule.test}: {rule.title}. A previously verified test failed in an isolated copy. "
-                    "Fix the implementation. The test is absent on this branch. Do not recreate it."
+                    "The test is absent on this branch. Do not recreate it."
                     + _assertion_detail(result.output, rule.label))
                 failed = True
                 continue

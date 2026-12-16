@@ -38,7 +38,7 @@ TOOLS: list[dict[str, Any]] = [
                 "after":{"type":"array","items":{"type":"integer","minimum":1,"maximum":6}}},
             "required":["task"]}}},"required":["assignments"]}},
     {"name": "harness_factory_evidence",
-     "description": "Project check outcomes, conflicts, review_required for blocked proposals and browser coverage. Set patterns to true for recurring tool categories and skill IDs. No code, prompts or screenshots.",
+     "description": "Project check outcomes, conflicts including recovered tests, review_required for blocked proposals and browser coverage. Set patterns to true for recurring tool categories and skill IDs. No code, prompts or screenshots.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD,"patterns":{"type":"boolean"}}}},
     {"name": "harness_factory_runs",
      "description": "List recent builds. Set scheduled to true for the project queue and tracker name without ticket details, goals, prompts or commands.",

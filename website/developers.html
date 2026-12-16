@@ -131,6 +131,7 @@ kaos factory forecast --show RUN_ID</code></pre>
 <p>Ask about the project structure next. The agent still has the conversation and tool results. Kaos leaves out the automatic repair instruction, even if you reopen the chat. You can inspect the check history in Learning.</p>
 <h3>What if the requirement changes?</h3>
 <p>You switched an API from <code>/v1/</code> to <code>/v2/</code>. Now you ask to switch back. If the edit demonstrates that reversal and fails the active check on the same file, Kaos keeps your edit and pauses automatic repair. Verification still fails.</p>
+<p>Suppose a report used to show only visible rows. Now it must include every row. Your branch is missing the old test. If Kaos verifies a new test for the change and the saved test fails in an isolated copy, it keeps your edit and asks you to compare both tests. The new check stays pending.</p>
 <p>Choose <strong>Compare checks</strong> in chat. In Learning, disable the earlier check before enabling its replacement, or keep the earlier check and correct the edit. Run <strong>Check session changes</strong> and your project tests again. Kaos rechecks the file even if switching back left an empty diff. A pending decision alone does not lower a lesson’s score.</p>
 <p>Inspect pending conflicts with <code>kaos factory evidence --cwd .</code> or <code>harness_factory_evidence</code>. Look for <code>review_required</code> and the active check IDs in <code>conflicts</code>.</p>
 </section>

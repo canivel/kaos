@@ -214,7 +214,23 @@ def _conflicts(candidates, rule, skip):
 
 
 def conflicts(bank, scope, rule, skip=None):
-    return _conflicts(entries(bank, scope), rule, skip)
+    if not isinstance(rule, Regression) or not skip:
+        return _conflicts(entries(bank, scope), rule, skip)
+    # A previous choice may be reactivated later. Check both directions.
+    from kaos.harness.regression import review_proof
+    current = list(entries(bank, scope))
+    clashes = _conflicts(current, rule, skip) + _review_conflicts(bank, bank.get(skip))
+    clashes.extend(item["entry_id"] for old, item in current if isinstance(old, Regression)
+                   and skip in review_proof(bank, item).get("review_against", ()))
+    return sorted(set(clashes))
+
+
+def _review_conflicts(bank, item):
+    from kaos.harness.regression import review_proof
+    if not item:
+        return []
+    return [eid for eid in review_proof(bank, item).get("review_against", ())
+            if (old := bank.get(eid)) and old["scope"] == item["scope"] and old["status"] == "active"]
 
 
 def _keys(rule):
@@ -423,14 +439,16 @@ def session_paths(session):
 
 def flag_reviews(session, report, *, recheck=False):
     """Show active conflicts and return true only if they explain every failure."""
-    if not session.check_reviews:
+    from kaos.harness.regression import pending_reviews
+    decisions = pending_reviews(session, report)
+    if not session.check_reviews and not decisions:
         return False
     if recheck and not report["problems"]:
         # Preserve path coverage, but never excuse a later regression with an old decision.
         _save_reviews(session, {path: {} for path in session.check_reviews})
         return False
-    alternatives = set()
-    covered = 0
+    alternatives = {eid for ids in decisions.values() for eid in ids}
+    covered = len(decisions)
     for hit in report["hits"]:
         ids = session.check_reviews.get(hit["path"], {}).get(hit["entry_id"])
         if ids:
@@ -442,7 +460,7 @@ def flag_reviews(session, report, *, recheck=False):
     report["note"] = ("Check review required. The edit conflicts with an active check. "
                       "Kaos kept your edit and paused automatic repair. "
                       "Open Learning to compare the checks before continuing.")
-    return covered == len(report["problems"]) == len(report["hits"])
+    return covered == len(report["problems"]) == len(report["hits"]) + len(report.get("missing_checks", ()))
 
 
 class _ScanIndex:
@@ -541,6 +559,8 @@ def timeline(afs, scope, cwd=None):
         verdict = verdicts.get(item["entry_id"], {})
         src = origin(item)
         clashes = index.find(rule, item["entry_id"]) if item["status"] in ("pending", "rejected") else []
+        if isinstance(rule, Regression) and item["status"] == "pending":
+            clashes = sorted(set(clashes + _review_conflicts(bank, item)))
         result.append(dict(describe(rule, item), author=src.get("team",{}).get("author"),
                            observations=src.get("observations", []),
                            team=team.get(item["entry_id"]), copied=bool(src.get("copied_from")),

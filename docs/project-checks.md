@@ -270,6 +270,10 @@ If one check requires retaining original photos and another requires deleting th
 
 In native chat, suppose you ask Kaos to replace `/v1/` with `/v2/`. Later you explicitly ask to switch back. If the edit demonstrates the reverse change and the active check fails on that file, Kaos keeps the edit, pauses automatic repair for the turn and reports `check_failed`. Other failures stay visible. An unrelated proposal or a request without a matching edit does not pause a repair.
 
+An older branch might lack a test that Kaos learned locally. For example, a report used to show only visible rows. The new requirement includes all rows. In chat, a new test fails twice on the previous version and passes twice after your change. Kaos runs the missing test in an isolated copy. If that test fails, Kaos keeps the new code, leaves the earlier check active and holds the new test for review. This can happen even when the two test files have different names. A separate regression could also explain the failure, so inspect both results before choosing.
+
+The review applies to that exact project snapshot and test command. If the project or command changes, Kaos cannot reuse the decision to explain a new failure. A request alone cannot establish that an older regression test is obsolete.
+
 Select **Compare checks** in chat to open **Learning**. To keep the old requirement, reject the proposal or leave the alternative disabled and correct the edit. To change the requirement, disable the conflicting check and enable the replacement. A previously disabled check stays disabled until you restore it. Select **Check session changes** and rerun your project tests before accepting the result.
 
 Suppose the file now contains exactly what it contained when the conversation began. The session diff can be empty while the active check still fails. Kaos rechecks files that triggered checks in this session, including after you reopen it. The review record contains paths and check IDs. It adds no text to the model prompt.

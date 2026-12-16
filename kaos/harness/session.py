@@ -1365,11 +1365,15 @@ class Session:
                 return stop, changed
         proposals = []
         learned = checks.learn(self, snapshot, changed, text, self.check_mode, proposals=proposals)
-        learned += await regression.learn(self, snapshot, changed, command)
+        deferred = []
+        learned += await regression.learn(self, snapshot, changed, command, deferred=deferred)
+        report = checks.scan(self, changed)
+        prior_problems = len(report["problems"])
+        await regression.replay(self, changed, report, learned)
+        for proof in deferred:
+            learned += regression.save_proof(self, *proof, report=report, prior_problems=prior_problems)
         if learned:
             self._check_event(learned=learned)
-        report = checks.scan(self, changed)
-        await regression.replay(self, changed, report, learned)
         if learned or report["hits"]:
             self.checked_correction = True
             self.afs.set_state(self.agent_id, "checked_correction", True)
@@ -1378,8 +1382,11 @@ class Session:
             return stop, changed
         review_only = checks.flag_reviews(self, report)
         conflict = report.get("review_required")
-        repair = bool(not conflict and report["hits"] and getattr(self.permissions, "mode", "") in ("ask", "auto")
-                      and not self._budget_gate())
+        # A new test just passed twice. Never rewrite it to satisfy a
+        # recovered test when the second proof could not be recorded.
+        blocked = deferred and len(report["problems"]) > prior_problems
+        repair = bool(not conflict and not blocked and report["hits"]
+                      and getattr(self.permissions, "mode", "") in ("ask", "auto") and not self._budget_gate())
         self._check_event(**report, repair=repair)
         if repair:
             from kaos.harness import check_credit
