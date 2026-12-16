@@ -1,0 +1,36 @@
+# Try private messages in the local test host
+
+This is an offline prototype for 4.0.x. It has no public webhook, active bot or account enrollment. The tests create temporary keys and sign sample requests in memory. Keep live credentials out of this test.
+
+## What happens when a message arrives?
+
+Imagine you are away from the computer building a field notebook. Your last build has two assignments. The following sequence works with each of the four test adapters.
+
+| Private message | What the host can do | What the sender can see |
+| --- | --- | --- |
+| `start Build a field notebook` | Present the proposal to the local owner | A pending review and expiry |
+| `status` | Read the bound build | State, completed assignments and check counts |
+| `update Save observations offline` | Ask the owner to add the requirement | A pending review and expiry |
+| `stop` | Ask the owner to stop this exact build | A pending review and expiry |
+| `result` | Read the latest local outcome | Counts and state without logs or code |
+
+The host can omit any of the three actions that change work. It chooses the workflow for accepted requests. A message cannot grant a tool permission, choose a folder, apply a patch, publish a release or approve another message.
+
+To try the sequence, run `python -m pytest -q tests/test_message_inbox.py`. The tests cover an expired link, a changed build, a disconnected host, a rejected group message, duplicate deliveries after restart, a modified encrypted request and a locally denied stop. They do not contact providers.
+
+## What each adapter verifies
+
+| Service | Tested input | Still required before enabling |
+| --- | --- | --- |
+| [Slack](https://docs.slack.dev/authentication/verifying-requests-from-slack/) | Signed [direct message](https://docs.slack.dev/reference/events/message.im/) with the paired workspace, app, channel and sender | Installation, webhook challenge, private response delivery and uninstall |
+| [WhatsApp](https://developers.facebook.com/docs/whatsapp/cloud-api/webhooks/components/) | [Signed webhook](https://developers.facebook.com/docs/graph-api/webhooks/getting-started/) with original text on the linked phone number | Number enrollment, webhook challenge, response rules and costs |
+| [Discord](https://docs.discord.com/developers/interactions/overview) | Signed private application command with the linked application and user | Endpoint verification, response deadlines and follow-up authorization |
+| [Telegram](https://core.telegram.org/bots/api#setwebhook) | Per-bot secret header over a trusted connection and an original private message | Bot setup, TLS endpoint, rotation and delivery tests |
+
+Provider verification and delivery are separate. The service and gateway can read the incoming text. The simulated mailbox stores encrypted text plus routing digests, state and timestamps. Keys live with the paired test endpoints. The simulator removes the stored payload on delivery, unlink or expiry cleanup. It retains duplicate markers for ten minutes after the deadline. The test uses one local SQLite file. It cannot establish isolation from a hostile database administrator.
+
+Each private conversation maps to one host and project. Messages from the pairing second or earlier are rejected. The prototype uses second-resolution timestamps. Send distinct requests at least one second apart. If the host crashes after consuming a message, check status and submit a new request when necessary. Delivery alone never means a task finished.
+
+## Before connecting real users
+
+Validate provider enrollment, limits and costs with authorized accounts. Test secure host and device enrollment, key rotation, outbound delivery, rate limiting and reconnect after sleep. Review cross-organization isolation and data retention independently. Keep group chats disabled until membership, consent, thread scope and visibility have their own checks. [See the release plan](roadmap/releases-39-41.md#remote-access-from-messaging-apps).

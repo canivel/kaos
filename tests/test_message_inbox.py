@@ -1,0 +1,245 @@
+"""Offline protocol fixtures. Never send a message or use account credentials."""
+
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+import hashlib
+import hmac
+import json
+import sqlite3
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+import pytest
+
+from kaos.harness.message_gateway import PROVIDERS
+from kaos.harness.message_inbox import Inbox, summary
+
+SCOPE = dict(org="one", project="research", host="desktop")
+SECRET = b"offline_test_credential"
+KEY = Ed25519PrivateKey.generate()
+
+
+def packet(name, text, when, number=1, user="23", edit=False):
+    h = {}
+    key = SECRET
+    if name == "telegram":
+        event = {
+            "chat": {"type": "private", "id": int(user)},
+            "from": {"id": int(user), "is_bot": False},
+            "text": text,
+            "date": when,
+        }
+        if edit:
+            event["forward_origin"] = {}
+        data = {"update_id": number, "message": event}
+        h = {"X-Telegram-Bot-Api-Secret-Token": key.decode()}
+    elif name == "slack":
+        event = dict(
+            type="message", channel_type="im", channel=user, user=user, text=text, ts=f"{when}.123"
+        )
+        if edit:
+            event["subtype"] = "message_changed"
+        data = dict(
+            api_app_id="app",
+            team_id="team",
+            event_id=f"Ev{number}",
+            event=event,
+            type="event_callback",
+        )
+    elif name == "whatsapp":
+        message = {
+            "text": {"body": text},
+            "type": "text",
+            "from": user,
+            "id": f"wamid.{number}=",
+            "timestamp": str(when),
+        }
+        if edit:
+            message["context"] = {"forwarded": True}
+        value = dict(
+            metadata=dict(phone_number_id="app"), messaging_product="whatsapp", messages=[message]
+        )
+        data = dict(
+            object="whatsapp_business_account",
+            entry=[dict(changes=[dict(field="messages", value=value)])],
+        )
+    else:
+        data = dict(
+            application_id="app",
+            type=2,
+            channel_id=user,
+            id=str(number),
+            channel=dict(type=1, id=user),
+            user=dict(id=user),
+            data=dict(name="kaos", options=[dict(type=3, name="command", value=text)]),
+        )
+        if edit:
+            data["guild_id"] = "server"
+    raw = json.dumps(data).encode()
+    timestamp = str(when)
+    if name == "slack":
+        signature = hmac.new(key, b"v0:" + timestamp.encode() + b":" + raw, hashlib.sha256)
+        h = {
+            "X-Slack-Signature": "v0=" + signature.hexdigest(),
+            "X-Slack-Request-Timestamp": timestamp,
+        }
+    elif name == "discord":
+        key = KEY.public_key().public_bytes_raw()
+        h = {
+            "X-Signature-Ed25519": KEY.sign(timestamp.encode() + raw).hex(),
+            "X-Signature-Timestamp": timestamp,
+        }
+    elif name == "whatsapp":
+        h = {"X-Hub-Signature-256": "sha256=" + hmac.new(key, raw, hashlib.sha256).hexdigest()}
+    return PROVIDERS[name], "app", key, h, raw
+
+
+def setup(tmp_path, name):
+    now = [1000]
+    box = Inbox(tmp_path / "relay.db", clock=lambda: now[0])
+    sender = "team:23" if name == "slack" else "23"
+    link = box.pair(PROVIDERS[name], "app", sender, "23", **SCOPE, approved=True)
+    now[0] += 1
+    return now, box, link
+
+
+@pytest.mark.parametrize("name", list(PROVIDERS))
+def test_original_private_command_only(tmp_path, name):
+    now, box, link = setup(tmp_path, name)
+    for params in [dict(user="24"), dict(edit=True)]:
+        with pytest.raises(PermissionError):
+            box.ingest(link, *packet(name, "status", 1001, **params))
+    for text in ("approve", "start", "result now", "stop everything", "/run command", "update "):
+        with pytest.raises(PermissionError):
+            box.ingest(link, *packet(name, text, 1001))
+    provider, app, key, headers, raw = packet(name, "start research electricity demand", 1001)
+    for bad in ({}, {**headers, next(iter(headers)): "wrong"}):
+        with pytest.raises(PermissionError):
+            box.ingest(link, provider, app, key, bad, raw)
+    for number, text in enumerate(
+        ("start research electricity demand", "status", "update add a holdout", "stop", "result"), 1
+    ):
+        raw = packet(name, text, now[0], number)
+        (first,) = box.ingest(link, *raw)
+        assert not first["duplicate"] and first["state"] == "pending"
+        if " " in text:
+            assert text.encode() not in box.path.read_bytes()
+        with pytest.raises(PermissionError):
+            box.take(link, **{**SCOPE, "project": "other"})
+        got = box.take(link, **SCOPE)
+        assert got.action == text.split()[0] and got.text == text.partition(" ")[2]
+        assert got.identifier == first["id"]
+        assert box.ingest(link, *raw)[0]["duplicate"] and box.take(link, **SCOPE) is None
+        now[0] += 1
+    assert "electricity" not in str(box.path.read_bytes())
+
+
+@pytest.mark.parametrize("name", list(PROVIDERS))
+def test_disconnect_stale_and_unlink(tmp_path, name):
+    now, box, link = setup(tmp_path, name)
+    box.ingest(link, *packet(name, "start draft", now[0]), ttl=5)
+    now[0] += 5
+    assert box.take(link, **SCOPE) is None
+    with pytest.raises(ValueError):
+        box.ingest(link, *packet(name, "stop", 1000, 2))
+    with pytest.raises(PermissionError):
+        box.ingest(link, *packet(name, "stop", 10, 2))
+    box.ingest(link, *packet(name, "status", now[0], 2))
+    box.unlink(link)
+    for credential in [link, replace(link, key=b"0" * 32)]:
+        with pytest.raises(PermissionError):
+            box.take(credential, **SCOPE)
+    with sqlite3.connect(box.path) as db:
+        assert not db.execute("SELECT body FROM inbox WHERE body IS NOT NULL").fetchall()
+
+
+def test_concurrent_duplicates_and_reconnect(tmp_path):
+    now, box, link = setup(tmp_path, "slack")
+    raw = packet("slack", "start new project", now[0])
+    with ThreadPoolExecutor(8) as pool:
+        attempts = list(pool.map(lambda _: box.ingest(link, *raw)[0], range(12)))
+        assert sum(not a["duplicate"] for a in attempts) == 1
+        restarted = Inbox(box.path, clock=box.clock)
+        outcomes = list(pool.map(lambda _: restarted.take(link, **SCOPE), range(16)))
+        assert len([o for o in outcomes if o]) == 1
+
+
+def test_tampering_is_rejected(tmp_path):
+    now, box, link = setup(tmp_path, "discord")
+    box.ingest(link, *packet("discord", "status", now[0]))
+    with sqlite3.connect(box.path) as db:
+        db.execute("UPDATE inbox SET deadline=deadline+1")
+    with pytest.raises(InvalidTag):
+        box.take(link, **SCOPE)
+
+
+def test_no_approval_or_detail_from_status():
+    info = summary(
+        dict(
+            state="sensitive",
+            goal="secret",
+            gates=[{"passed": True, "output": "private"}],
+            workers=[dict(state="finished", task="private")],
+        )
+    )
+    assert info == dict(state="unavailable", finished=1, assignments=1, passed=1, checks=1)
+
+
+@pytest.mark.parametrize("name", list(PROVIDERS))
+def test_host_receipts_and_local_approval(tmp_path, name):
+    from kaos.harness.message_host import Conversation
+
+    now, box, link = setup(tmp_path, name)
+    tasks = []
+    host = Conversation(
+        box,
+        link,
+        **SCOPE,
+        current=lambda: dict(
+            state="building", id="private", goal="never send this", workers=[dict(state="finished")]
+        ),
+        handlers={"start": tasks.append, "update": tasks.append, "stop": tasks.append},
+    )
+    for index, text in enumerate(
+        ["start build a trail guide", "status", "update include maps", "stop", "result"]
+    ):
+        now[0] += 1
+        packet_args = packet(name, text, now[0], index + 1)
+        box.ingest(link, *packet_args)
+        response = host.poll()
+        assert "private" not in str(response) and text not in str(response)
+        if text in ("status", "result"):
+            assert response["finished"] == 1
+        else:
+            ticket = host.pending.ticket
+            assert ticket not in str(response)
+            with pytest.raises(PermissionError):
+                host.decide("from-message", approved=True)
+            host.decide(ticket, approved=text != "stop")
+            with pytest.raises(PermissionError):
+                host.decide(ticket, approved=True)
+        assert box.ingest(link, *packet_args)[0]["duplicate"]
+        assert not host.poll()
+    assert [d.action for d in tasks] == ["start", "update"]
+
+
+@pytest.mark.parametrize("reason", ["expired", "revoked", "replaced"])
+def test_stale_approval_never_targets_another_run(tmp_path, reason):
+    from kaos.harness.message_host import Conversation
+
+    now, box, link = setup(tmp_path, "slack")
+    run = dict(id="a", state="building")
+    effects = []
+    host = Conversation(box, link, **SCOPE, current=lambda: run, handlers={"stop": effects.append})
+    box.ingest(link, *packet("slack", "stop", now[0]))
+    host.poll()
+    ticket = host.pending.ticket
+    if reason == "expired":
+        now[0] += 120
+    elif reason == "revoked":
+        box.unlink(link)
+    else:
+        run["id"] = "b"
+    with pytest.raises(PermissionError):
+        host.decide(ticket, approved=True)
+    assert not effects

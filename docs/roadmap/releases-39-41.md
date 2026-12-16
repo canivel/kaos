@@ -22,7 +22,7 @@ For 4.1, let the owner open a short-lived link or scan a QR code to continue an 
 
 ## Remote access from messaging apps
 
-Plan this for 4.0.x, after the managed relay and before the iOS and Android companion apps. Start with one shared session protocol for Slack, WhatsApp, Discord and Telegram. Additional providers can reuse the same operations.
+The [offline messaging pilot](../messaging-pilot.md) tests one shared protocol for Slack, WhatsApp, Discord and Telegram. Enable live messaging in 4.0.x after the managed relay and before native iOS and Android clients. Additional providers can reuse the same operations.
 
 1. In Kaos, pair a verified messaging identity with one workspace and project. Use private conversations by default. Enable group threads separately and show who can see replies.
 2. From the messaging app, start a task, ask for progress, send follow-up requirements, cancel a build or request a concise result. Work runs on the linked computer or an authorized team runner. If the host is asleep, show the pending state and expiry.
