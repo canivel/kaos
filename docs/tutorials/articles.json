@@ -226,5 +226,9 @@
   "levels": {
     "intro": "Photo import, field notes and species lookup all handle bird names. Follow one change from two independent fixes to a reviewed specialist version. Then see what Kaos does when a different specialist fails.",
     "tip": "The example uses scripted workers and real project tests. Use a trusted checkout. Kaos repeats your acceptance command in temporary copies. A level measures local results for this project, model and assignment."
+  },
+  "cases": {
+    "intro": "The shipping service charges three credits per parcel with a nine-credit minimum. The old implementation passes a test for twelve parcels because that shipment costs 36 credits either way. Small orders expose the bug.",
+    "tip": "Kaos suggests cases from the wording of a request. It cannot infer every business rule. You choose the expected values and provide the executable checks. The recording uses a scripted worker with real local tests."
   }
 }

@@ -1,6 +1,6 @@
 # Kaos tutorials
 
-[Search all 57 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
+[Search all 58 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
 
 Select a lesson to open the written steps and screenshot. Each lesson links to a narrated video with English captions.
 
@@ -42,6 +42,7 @@ Plan a build, test each assignment and review the combined patch.
 | [Create a workflow for your project](modules.md) | [▶ 0:59](https://www.kaosharness.com/learn/modules) |
 | [Retry a failed acceptance check](recovery.md) | [▶ 1:00](https://www.kaosharness.com/learn/recovery) |
 | [Evaluate and restore a specialist](levels.md) | [▶ 1:01](https://www.kaosharness.com/learn/levels) |
+| [Catch a missing boundary case](cases.md) | [▶ 0:59](https://www.kaosharness.com/learn/cases) |
 
 ## Deterministic learning
 

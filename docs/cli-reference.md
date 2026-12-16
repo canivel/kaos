@@ -69,6 +69,10 @@ In the [3.11 remote review preview](factory-remote-review.md), start a review fr
 
 Use `kaos factory agents --cwd PATH` to list verified project agents and local teams. Use `--share BUILD_ID` or `--withdraw BUILD_ID` for a portable template. Use `--draft PLAN.json` to generate a file agent per assignment, optionally with `--team TEAM_ID` to use a pooled dependency graph. [See the complete example](factory-specialists.md#reuse-the-agents-on-another-project). For a verified forecast draft, pass `--direct` to `kaos factory specialists`.
 
+### Check assignments
+
+Run `kaos factory preflight plan.json`. Supply `cwd`, `assignments` and an optional `goal`. When relevant, `suggestions` lists a worker number, kind and proposed review text. Put selected text in the assignment’s `criteria`. Only protected path issues affect the exit code. [Complete example](factory-cases.md).
+
 ### Specialist evolution
 
 Inspect first. The other commands below change local settings in a trusted project. Replace identifiers with the current report values. For promotion, inspect the proposed correction before supplying its exact candidate token.

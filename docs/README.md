@@ -12,6 +12,8 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 
 ## In development
 
+[Catch a missing boundary case](factory-cases.md) · [Watch the walkthrough](https://youtu.be/caY03zxhx0Q)
+
 [Evaluate and restore a specialist](factory-levels.md) · [Watch the walkthrough](https://youtu.be/_Ss6cjJxmqs)
 
 [Retry a failed acceptance check](factory-recovery.md) · [Watch the walkthrough](https://youtu.be/EszPOHLsgbg)

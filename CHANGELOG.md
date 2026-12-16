@@ -2,6 +2,12 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.14.1] - 2026-12-15
+
+- [Review missing boundary cases](docs/factory-cases.md) before starting a build. Customize suggestions in Advanced, or inspect them with the CLI and MCP.
+- Preserve the first failure category when a specialist changes from a draft to tools. A verified single-file submission can finish the assignment within the original budget.
+- See how much one changed result would affect a specialist’s recent verification rate.
+
 ## [3.14.0] - 2026-12-15
 
 - [Manage specialist evolution](docs/factory-levels.md) per project. Choose Off, Evaluate, Review or Automatic. Cap daily evaluations and inspect which changes passed independent tests.
