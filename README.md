@@ -60,6 +60,8 @@ A phone retries an upload. Two importers save duplicate photos. After you verify
 
 [Paste a screenshot and a request log](docs/tutorials/paste.md) to investigate a duplicate upload. [Edit your question or fork a reply](docs/tutorials/chat-actions.md) to try another approach. The original chat stays available. Both conversations use the same project files.
 
+In a narrow window, open **Panel** to check the agents. Press Escape to return to your conversation.
+
 ## Build from a single prompt
 
 Open **Software Factory → Simple**. Describe what should work and choose **Plan and build**. Kaos uses your configured model, checks for a matching pattern, plans assignments and runs the build in temporary copies. Review the patch before applying it. **Advanced** lets you choose the models, assignments, checks and schedule yourself.
