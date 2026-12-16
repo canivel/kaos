@@ -1402,7 +1402,8 @@ def _team_view(db_path: str, cwd: str, check_mode: str = "auto") -> dict:
     afs = Kaos(db_path)
     try:
         bank, scope = MemoryBank(afs._get_conn), scope_key(code)
-        shared.sync(bank, scope, root, check_mode=check_mode)
+        review = shared.team_review(root)
+        shared.sync(bank, scope, root, check_mode=check_mode, review=review)
         from kaos.harness import checks
         statuses = {checks.canonical(rule): row["status"] for rule, row in
                     checks.entries(bank, scope, ("active", "pending", "rejected"))}
@@ -1425,7 +1426,7 @@ def _team_view(db_path: str, cwd: str, check_mode: str = "auto") -> dict:
                         item["status"] = local["status"]
             return item
 
-        live = sorted(shared.current(root), key=lambda e: e["op_id"], reverse=True)
+        live = sorted(shared.current(root, review=review), key=lambda e: e["op_id"], reverse=True)
         summary = shared.summary(root, entries=live)
         mine = shared.shareable(bank, scope, root)
         fresh = shared.uncommitted(root)
@@ -1441,6 +1442,7 @@ def _team_view(db_path: str, cwd: str, check_mode: str = "auto") -> dict:
             return " ".join(str(first).split())[:70]
         out.update(
             summary={**summary, "line": inflight.counts(summary)},
+            review_incomplete=review.incomplete,
             entries=[{**pick(e), "uncommitted": e["entry_id"] in fresh} for e in live[:200]],
             not_shared={"count": len(mine),
                         "entries": [{"entry_id": e["entry_id"], "text": shared.display_text(e)[:200],
@@ -1519,7 +1521,7 @@ def _team_change(db_path: str, action: str, body: dict) -> dict:
         res = shared.forget(bank, scope, root, str(body.get("entry_id") or ""),
                             str(body.get("reason") or ""))
         return {"forgot": res["entry"]["entry_id"], "path": res["path"],
-                "still_shared": res["still_shared"]}
+                "still_shared": res["still_shared"], "review_incomplete": res["review_incomplete"]}
     finally:
         afs.close()
 

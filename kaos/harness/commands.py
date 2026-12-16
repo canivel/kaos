@@ -994,6 +994,8 @@ class Commands:
             if sp is not None:
                 await asyncio.to_thread(teamspace.pull, sp)
         got = shared.sync(s.bank, s.scope, mem, check_mode=s.check_mode)
+        if got.get("review_incomplete"):
+            self.say(shared.REVIEW_NOTICE, "warn")
         if got["imported"] or got["activated"] or got["removed"]:
             self.say(f"Team memory: {got['imported'] + got['activated']} new, "
                      f"{got['removed']} removed.", "")

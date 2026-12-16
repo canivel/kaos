@@ -115,6 +115,7 @@ kaos factory forecast --show RUN_ID</code></pre>
 <pre><code>kaos team status</code></pre>
 <p>The old zoom check stops running. Other checks, such as the cache lifetime, still apply. A new zoom check waits until its reviewed definition reaches the checkout. Offline, Kaos uses the last review data available on the machine.</p>
 <p>If two people shared the same rule, Kaos runs it once. Removing one copy keeps the other in effect. Call <code>harness_team</code> in MCP to inspect the local team view. The <code>removal_pending</code> field shows which removals still need review. This tool cannot fetch or change checks.</p>
+<p>If <code>review_incomplete</code> is true, Kaos could not read all the Git files needed to update your checks. Your current checks stay in effect. Fetch any missing team files, run <code>kaos team status</code> and check again.</p>
 </section>
 <section id="repair-context"><p class="label">Developer preview · Native chat</p>
 <h2>What carries over after a repair?</h2>

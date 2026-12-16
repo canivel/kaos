@@ -332,10 +332,12 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
                            **({"removal_pending": e.get("removal_pending", False)}
                               if e["kind"] == "check" else {}),
                            "needs_verification": e["needs_verification"]}
-        entries = sorted(shared.current(root), key=lambda e: e["op_id"],
+        review = shared.team_review(root)
+        entries = sorted(shared.current(root, review=review), key=lambda e: e["op_id"],
                          reverse=True)
         return json.dumps({
             "team": team["name"], "summary": shared.summary(root, entries=entries),
+            "review_incomplete": review.incomplete,
             "entries": [brief(e) for e in entries[:limit]],
             "organisation": [brief(e) for e in
                              list(shared.live(shared.org_ops(team)).values())[:limit]],

@@ -1603,6 +1603,7 @@ def team_status(ctx):
     from kaos.harness import inflight, shared
     o = ctx.obj
     from kaos.harness import teamspace
+    review = None
     if shared.load(o["root"]) is not None:
         inflight.fetch(o["code"])
         shared.org_fetch(shared.load(o["root"]))
@@ -1611,21 +1612,24 @@ def team_status(ctx):
             if sp is not None:
                 teamspace.pull(sp)
         from kaos.harness.autopilot import settings
-        shared.sync(o["bank"], o["scope"], o["root"], check_mode=settings(load_config(None))["mode"])
+        review = shared.team_review(o["root"])
+        shared.sync(o["bank"], o["scope"], o["root"], check_mode=settings(load_config(None))["mode"],
+                    review=review)
     teams = [{"name": s["name"], "url": s["url"], "members": len(teamspace.members(s)),
               "projects": [p["name"] for p in teamspace.team_projects(s)]}
              for s in teamspace.spaces()]
     if _as_json(ctx):
         team = shared.load(o["root"])
-        entries = shared.current(o["root"]) if team else []
+        entries = shared.current(o["root"], review=review) if team else []
         click.echo(json.dumps({
             "team": team, "summary": shared.summary(o["root"], entries=entries) if team else None,
+            "review_incomplete": bool(review and review.incomplete),
             "entries": entries,
             "in_flight": inflight.in_flight(o["code"], my_id=shared.me(o["code"])["id"])
             if team else [], "teams": teams,
             "project": (o["project"] or {}).get("name")}, indent=2))
         return
-    for style, line in inflight.report(o["code"], o["bank"], o["scope"]):
+    for style, line in inflight.report(o["code"], o["bank"], o["scope"], review=review):
         console.print(escape(line), style=_STYLES.get(style))
     if teams and shared.load(o["root"]) is None:
         console.print("\nYour teams: " + ", ".join(escape(t["name"]) for t in teams)
@@ -1689,7 +1693,9 @@ def team_forget(ctx, entry_id, reason):
     except shared.TeamError as e:
         raise click.ClickException(str(e)) from e
     console.print(f"Removed: {escape(shared.display_text(res['entry'])[:120])}")
-    if res["still_shared"]:
+    if res["review_incomplete"]:
+        console.print(shared.REVIEW_NOTICE)
+    elif res["still_shared"]:
         console.print("Another reviewed copy still defines this check. Your local decision stays in effect.")
     if shared.in_space(o["root"]):
         console.print("Check the private team's sync status to confirm publication.")

@@ -86,7 +86,17 @@ Kaos selects active checks after edits. Exact text, settings and Python syntax c
 
 If two people independently share the same rule, Kaos runs one check. Withdrawing one copy preserves the local approval, measured outcomes and history for the remaining copy. To retire it across the team, remove all reviewed copies. A rule with a different value, project folder or test fingerprint is a separate decision.
 
-The Team view labels proposed removals **Removal pending review**. A proposed removal on an unmerged branch cannot disable another developer’s check. Offline, Kaos can only use the last reviewed data available locally. In a partial Git clone, reading review status does not download missing objects. If part of the reviewed snapshot is unavailable, Kaos waits to update the local checks. Fetch the missing team files and retry sync after reconnecting. The read-only MCP tool `harness_team` shows the team view from the local checkout and cached review data. It does not fetch or change your learning settings.
+The Team view labels proposed removals **Removal pending review**. A proposed removal on an unmerged branch cannot disable another developer’s check. Offline, Kaos can only use the last reviewed data available locally.
+
+### When Git cannot read the full review
+
+A partial clone can have the original rule on disk while the file that withdrew it is missing. Kaos keeps the last local decision and shows **Team review data is incomplete**. New checks wait. An existing check can still run until Kaos reads the complete review.
+
+1. Reconnect and fetch the missing team files from the default branch. If a sync timed out, retry it. For a partial clone, make sure the actual file contents are available locally.
+2. Run `kaos team status` or `/sync`. The next complete sync applies the reviewed changes without switching branches.
+3. Inspect `review_incomplete` in the JSON status or the read-only `harness_team` MCP response. When it is true, the listed files alone cannot tell you which rules are active. The per-check `removal_pending` field separately identifies a proposed removal.
+
+Reading the cached review does not fetch missing Git objects. The CLI sync commands can contact your configured remote. The MCP tool reads the local checkout and cached Git data only.
 
 ### What gets shared
 

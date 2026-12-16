@@ -1567,12 +1567,16 @@ async function drawTeam(pane, cwd, stillHere) {
   }
 
   kids.push(el('h3', { text: 'Shared memory · ' + T.entries.length }));
-  if (!T.entries.length) kids.push(el('div', { class: 'empty', text: 'Nothing shared yet. What Kaos learns here is shared when a conversation ends.' }));
+  if (T.review_incomplete) kids.push(el('div', { class: 'conn', role: 'status' },
+    el('b', { text: 'Team review data is incomplete' }),
+    el('div', { class: 'body', text: 'Local checks are unchanged. Fetch the missing team files in Git, then sync again.' })));
+  if (!T.review_incomplete && !T.entries.length) kids.push(el('div', { class: 'empty', text: 'Nothing shared yet. What Kaos learns here is shared when a conversation ends.' }));
   for (const e of T.entries) {
     const forget = el('button', { class: 'btn', text: 'Forget for team', onclick: () => {
       forget.replaceWith(el('span', { class: 'who', text: 'Remove for everyone? ' }),
         el('button', { class: 'btn', text: 'yes, forget', onclick: () => act('forget', { entry_id: e.entry_id }, (r) =>
-          (r.still_shared ? 'Another reviewed copy still defines this check. ' : '') +
+          (r.review_incomplete ? 'Local checks will stay unchanged until review data is available. ' :
+            r.still_shared ? 'Another reviewed copy still defines this check. ' : '') +
           (T.in_space ? 'Syncing removal to the team space.' : 'Commit and merge the removal to update the team.')) }),
         el('button', { class: 'btn', text: 'keep', onclick: redraw }));
     } });
