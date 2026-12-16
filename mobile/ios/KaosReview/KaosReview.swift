@@ -135,7 +135,7 @@ struct ReviewView: View {
     private var pairing: some View {
         Group {
             Text("Review a build").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-            Text("Open Pair a device in Factory. Use a trusted local tunnel and enter the one-time invitation.").foregroundStyle(detail)
+            Text("In Factory, open Pair a device. Enter the local port and paste the full direct or encrypted relay code.").foregroundStyle(detail)
             TextField("Local port",text:$port).accessibilityLabel("Local port").keyboardType(.numberPad).textFieldStyle(.roundedBorder)
             SecureField("Invitation code",text:$code).accessibilityLabel("Invitation code").textFieldStyle(.roundedBorder).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Request access") {

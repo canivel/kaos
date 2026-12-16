@@ -1411,7 +1411,11 @@
     const info = node('stack'), peers = node('stack'), notes = node('stack');
     const note = el('input', {placeholder:'Send a note to reviewers and controllers',maxlength:480});
     const alerts = el('p',{role:'alert'});
-    const invite = button('Create invitation',()=>send('invite',{role:role.value}),'primary');
+    const transport = el('select',{'aria-label':'Connection'},
+      el('option',{value:'direct',text:'Direct · browser or phone'}),
+      el('option',{value:'relay',text:'Encrypted relay · local mobile test'}));
+    const invite = button('Create invitation',()=>send('invite',{role:role.value,transport:transport.value}),'primary');
+    let relayPort;
     const stop = button('End review',()=>send('disconnect'));
     const post = button('Send',()=>send('note',{text:note.value}));
     const discussion = node('stack',notes,line(note,post));
@@ -1430,7 +1434,7 @@
         alerts.textContent='';
         if(change==='disconnect'){dialog.close();return;}
         if(change==='note')note.value='';
-        if(data.invite){invitation=data.invite;deadline=Date.now()+120000;}
+        if(data.invite){relayPort=data.relay_port;invitation=data.invite;deadline=Date.now()+120000;}
         if(!data.inviting || Date.now()>=deadline)invitation='';
         stop.hidden=!data.port;
         invite.disabled=!!data.other;
@@ -1445,7 +1449,11 @@
           }));
         }
         if(!data.port)return;
-        info.append(small('On the second computer, replace user@host with your trusted SSH login.'),
+        if(relayPort){
+          info.append(small('Local mobile test · port '+relayPort),
+            small('Use Kaos Review in the iOS simulator or forward this port to the Android emulator. Paste the code, then confirm the matching device ID here.'),
+            small('Review ends at '+new Date(data.expires*1000).toLocaleTimeString()+'. Closing this panel keeps it active.'));
+        }else info.append(small('On the second computer, replace user@host with your trusted SSH login.'),
           el('code',{text:'kaos factory connect user@host --port '+data.port}),
           small('Then open http://127.0.0.1:48731/ in a private window. On this computer, use http://127.0.0.1:'+data.port+'/ directly.'),
           small('Review ends at '+new Date(data.expires*1000).toLocaleTimeString()+'. Closing this panel keeps it active.'));
@@ -1467,7 +1475,7 @@
     dialog.append(line(title('Pair a device'),button('Close',()=>dialog.close())),
       small('Only this build · '+r.id),el('strong',{text:r.goal}),
       small('Only invite a trusted person. Diffs, images and discussion may contain sensitive information. A new code replaces the previous one.'),
-      role,line(invite,stop),info,peers,discussion,alerts);
+      role,transport,line(invite,stop),info,peers,discussion,alerts);
     dialog.onclose=()=>{clearTimeout(timer);dialog.remove();};
     modal.append(dialog);dialog.showModal();send();
   }

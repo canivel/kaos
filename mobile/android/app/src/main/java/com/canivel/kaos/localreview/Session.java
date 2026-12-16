@@ -1,5 +1,10 @@
 package com.canivel.kaos.localreview;
 
+import android.util.Base64;
+import java.util.Arrays;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -19,6 +24,14 @@ import java.util.Locale;
 /** Session credentials remain in memory. Only a single executor calls this class. */
 final class Session {
     private URL endpoint;
+    private String relayClient;
+    private SecretKeySpec relayKey;
+
+    private static byte[] concat(byte[] first, byte[] second) {
+        byte[] joined = Arrays.copyOf(first, first.length + second.length);
+        System.arraycopy(second, 0, joined, first.length, second.length);
+        return joined;
+    }
     private KeyPair keys;
     private String device;
     private long sequence;
@@ -51,6 +64,17 @@ final class Session {
 
     private JSONObject post(byte[] body, String authorization) throws Exception {
         if (body.length>4096) throw new IOException();
+        byte[] nonce = null;
+        if (relayKey != null) {
+            String prefix = (System.currentTimeMillis()/1000L) + "\n" + authorization + "\n";
+            Cipher box = Cipher.getInstance("AES/GCM/NoPadding");
+            box.init(Cipher.ENCRYPT_MODE, relayKey);
+            nonce = box.getIV();
+            if (nonce.length != 12) throw new IOException();
+            box.updateAAD("kaos-request-v1".getBytes(StandardCharsets.UTF_8));
+            body = concat(nonce, box.doFinal(concat(prefix.getBytes(StandardCharsets.UTF_8), body)));
+            authorization = "Relay " + relayClient;
+        }
         HttpURLConnection c=(HttpURLConnection) endpoint.openConnection(Proxy.NO_PROXY);
         try {
             c.setConnectTimeout(4000);
@@ -60,7 +84,7 @@ final class Session {
             c.setDoOutput(true);
             c.setRequestMethod("POST");
             c.setFixedLengthStreamingMode(body.length);
-            c.setRequestProperty("Content-Type","application/json");
+            c.setRequestProperty("Content-Type",relayKey == null ? "application/json" : "application/octet-stream");
             c.setRequestProperty("Authorization",authorization);
             try (OutputStream stream=c.getOutputStream()) { stream.write(body); }
             int status=c.getResponseCode();
@@ -73,14 +97,37 @@ final class Session {
                     if (n+all.size()>4_000_000) throw new IOException();
                     all.write(chunk,0,n);
                 }
+                if (relayKey != null) {
+                    byte[] packet = all.toByteArray();
+                    if (packet.length < 29) throw new IOException();
+                    Cipher box = Cipher.getInstance("AES/GCM/NoPadding");
+                    box.init(Cipher.DECRYPT_MODE, relayKey, new GCMParameterSpec(128,packet,0,12));
+                    box.updateAAD(concat("kaos-response-v1".getBytes(StandardCharsets.UTF_8),nonce));
+                    byte[] plain = box.doFinal(packet,12,packet.length-12);
+                    if (plain[0] == 0) throw new SecurityException();
+                    if (plain[0] != 1) throw new IOException();
+                    return new JSONObject(new String(plain,1,plain.length-1,StandardCharsets.UTF_8));
+                }
                 return new JSONObject(all.toString("UTF-8"));
             }
         } finally { c.disconnect(); }
     }
 
+    String confirmation() {
+        return "Compare device ID " + device + " with Factory before confirming on your computer.";
+    }
+
     void pair(String code,int port) throws Exception {
+        relayClient = null;
+        relayKey = null;
+        if (code.matches("k4(\\.[a-zA-Z0-9_-]{43}){3}")) {
+            String[] parts = code.split("\\.");
+            relayClient = parts[1];
+            relayKey = new SecretKeySpec(Base64.decode(parts[2], Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING), "AES");
+            code = parts[3];
+        }
         if (!code.matches("[a-zA-Z0-9_-]{43}") || port<1 || port>65535) throw new IOException();
-        endpoint=new URL("http://127.0.0.1:"+port+"/v1/build");
+        endpoint=new URL("http://127.0.0.1:"+port+"/v1/"+(relayKey == null ? "build" : "relay/send"));
         KeyPairGenerator generator=KeyPairGenerator.getInstance("EC");
         generator.initialize(new ECGenParameterSpec("secp256r1"));
         keys=generator.generateKeyPair();

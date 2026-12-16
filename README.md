@@ -36,6 +36,8 @@ A skipped suite can still return exit code zero. Kaos flags recognized empty and
 
 The [4.0 roadmap](docs/roadmap/releases-39-41.md#one-40-release) brings together [team budgets and shared checks](docs/team-runners.md), managed remote access, [Slack, WhatsApp, Discord and Telegram](docs/messaging-pilot.md), and [iOS and Android](mobile/README.md). The current prototypes run locally. The public release still requires provider, device and hosted isolation tests.
 
+[Try an encrypted mobile review](docs/local-relay.md) with a disposable project. Run `kaos factory relay-check` to test the connection and revocation. For a phone preview, open **Factory → Pair a device → Encrypted relay**. The trial runs on your computer.
+
 In a configured development build, open **Factory → Build queue** to see available calls and requests awaiting a decision. Use `kaos factory team-status --cwd .` for budget details or `kaos factory message-status --cwd .` for delivery and review deadlines.
 
 ## Bug fixes and regression tests
@@ -137,7 +139,7 @@ The [team runner development preview](docs/team-runners.md) shows which builds n
 
 [Replay seven revisions in four local projects](docs/team-runners.md#catch-up-before-the-next-approval) and inspect the exact lines each copy flags after reconnecting.
 
-The [messaging pilot](docs/messaging-pilot.md#inspect-an-offline-link) runs sample requests from Slack, Discord, Telegram and WhatsApp through a disposable Factory build. The local queue shows link expiry, waiting messages and [private reply status](docs/messaging-pilot.md#test-a-private-reply-offline). Live provider connections are still in development.
+The [messaging pilot](docs/messaging-pilot.md#inspect-an-offline-link) runs sample requests from Slack, Discord, Telegram and WhatsApp through a disposable Factory build. The local queue shows link expiry, waiting messages and [private reply status](docs/messaging-pilot.md#test-a-private-reply-offline). The [loopback listener](docs/messaging-pilot.md#test-a-webhook) accepts private status requests. Real replies require explicit opt-in. Live account testing is pending.
 
 ## Design your own Factory workflow
 

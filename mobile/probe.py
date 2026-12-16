@@ -117,6 +117,11 @@ class Interruption:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         request = await receive()
+        while request.get("more_body"):
+            chunk = await receive()
+            if chunk["type"] != "http.request":
+                return
+            request = {**chunk, "body": request["body"] + chunk.get("body", b"")}
         action = json.loads(request["body"])["action"]
         self.sent.append(action)
 
@@ -144,6 +149,7 @@ async def probe(
     interrupt=False,
     denied=False,
     away=False,
+    relay=False,
     ios_ui_build=None,
 ):
     if platform == "ios" and interact and not (interrupt and ios_ui_build):
@@ -168,7 +174,11 @@ async def probe(
             server = uvicorn.Server(
                 uvicorn.Config(network, lifespan="off", proxy_headers=False, log_level="warning")
             )
-            with socket.socket() as sock:
+            from contextlib import AsyncExitStack
+            from kaos.harness.relay_host import Bridge
+
+            async with AsyncExitStack() as stack:
+                sock = stack.enter_context(socket.socket())
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
                 serving = asyncio.create_task(server.serve(sockets=[sock]))
@@ -176,7 +186,12 @@ async def probe(
                     async with asyncio.timeout(130):
                         while not server.started:
                             await asyncio.sleep(0.05)
-                        token = host.invite("review")
+                        if relay:
+                            bridge = await stack.enter_async_context(Bridge(host, network))
+                            token = await bridge.invite("review")
+                            port = bridge.port
+                        else:
+                            token = host.invite("review")
                         await asyncio.to_thread(launch, platform, device, port, token)
                         while not host.devices:
                             await asyncio.sleep(0.1)
@@ -184,11 +199,6 @@ async def probe(
                         assert (
                             peer["name"] == {"ios": "Kaos iOS", "android": "Kaos Android"}[platform]
                         )
-                        host.manage("confirm", key)
-                        host.say("host", "The duplicate acknowledgement test passed.")
-                        while peer["sequence"] < 2 or not peer.get("receipt"):
-                            await asyncio.sleep(0.1)
-                        await asyncio.sleep(1)
 
                         def capture(name):
                             target = shots / (platform + "-" + name + ".png")
@@ -198,6 +208,15 @@ async def probe(
                                 target.write_bytes(
                                     command("adb", "-s", device, "exec-out", "screencap", "-p")
                                 )
+
+                        if relay:
+                            await asyncio.sleep(1)
+                            await asyncio.to_thread(capture, "pending")
+                        host.manage("confirm", key)
+                        host.say("host", "The duplicate acknowledgement test passed.")
+                        while peer["sequence"] < 2 or not peer.get("receipt"):
+                            await asyncio.sleep(0.1)
+                        await asyncio.sleep(1)
 
                         await asyncio.to_thread(capture, "review")
                         if interrupt:
@@ -376,6 +395,7 @@ if __name__ == "__main__":
     parser.add_argument("platform", choices=["ios", "android"])
     parser.add_argument("device")
     parser.add_argument("shots", type=Path)
+    parser.add_argument("--relay", action="store_true")
     parser.add_argument("--denied", action="store_true")
     parser.add_argument("--ios-ui-build", type=Path)
     parser.add_argument("--interact", action="store_true")

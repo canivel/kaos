@@ -8,6 +8,8 @@
 
 The example fixes a counter that doubles when a client acknowledges the same message twice. The host wants a second person to check the fix before applying it. The reviewer can see the verified patch and ask what happens when a client reconnects.
 
+For the 4.0 mobile clients, follow the [local encrypted relay trial](local-relay.md). The browser steps below use **Direct**.
+
 ## Run the local preview
 
 1. Open Kaos 3.11 or later. In **Software factory**, open an existing build. Use a disposable project for the first trial.

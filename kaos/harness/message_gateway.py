@@ -1,4 +1,4 @@
-"""Local protocol tests for message ingress. No listener or provider enrollment.
+"""Private message authentication shared by fixtures and the loopback listener.
 
 Accept only explicit, original commands in a verified private conversation.
 A credential and the provider installation are chosen by the trusted host.
@@ -58,12 +58,16 @@ def _time(value):
     return int(value)
 
 
-def _slack(app, secret, headers, raw, now):
+def verify_slack(secret, headers, raw, now):
     timestamp = headers["x-slack-request-timestamp"]
     _require(abs(now - _time(timestamp)) <= 300)
     mac = hmac.new(secret, b"v0:" + timestamp.encode() + b":" + raw, hashlib.sha256)
     _require(hmac.compare_digest(headers["x-slack-signature"], "v0=" + mac.hexdigest()))
-    data = json.loads(raw, object_pairs_hook=_unique)
+    return json.loads(raw, object_pairs_hook=_unique)
+
+
+def _slack(app, secret, headers, raw, now):
+    data = verify_slack(secret, headers, raw, now)
     event = data["event"]
     _require(
         data["api_app_id"] == app
@@ -145,13 +149,17 @@ def _whatsapp(app, secret, headers, raw, now):
     return events
 
 
-def _discord(app, public, headers, raw, now):
+def verify_discord(public, headers, raw, now):
     timestamp = headers["x-signature-timestamp"]
     _require(abs(now - _time(timestamp)) <= 300)
     Ed25519PublicKey.from_public_bytes(public).verify(
         bytes.fromhex(headers["x-signature-ed25519"]), timestamp.encode() + raw
     )
-    data = json.loads(raw, object_pairs_hook=_unique)
+    return json.loads(raw, object_pairs_hook=_unique)
+
+
+def _discord(app, public, headers, raw, now):
+    data = verify_discord(public, headers, raw, now)
     _require(
         data["application_id"] == app
         and data["type"] == 2
@@ -168,7 +176,7 @@ def _discord(app, public, headers, raw, now):
             _id(data["user"]["id"]),
             _id(data["channel"]["id"]),
             _id(data["id"]),
-            _time(timestamp),
+            _time(headers["x-signature-timestamp"]),
             option["value"],
         )
     ]

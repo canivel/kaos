@@ -1427,6 +1427,12 @@ The revision belongs to the coordinator. The command cannot prove a disconnected
 
 The budget separates confirmed use (`spent`), interrupted work awaiting a receipt (`held`), active reservations (`reserved`) and calls available to start new work (`available`).
 
-### Local messaging preview
+### Local relay and messaging preview
 
-Use `kaos factory message-status --cwd .` to read active link counts and request deadlines in the [offline messaging pilot](messaging-pilot.md#inspect-an-offline-link). This command cannot send a message, grant access or schedule work. An optional `review` field shows the number of [outstanding decisions](messaging-pilot.md#find-a-request-awaiting-a-decision) and the first deadline. It contains no request text or approval ticket.
+| Command | What it does |
+| --- | --- |
+| `kaos factory relay-check` | Sends a random encrypted message to a temporary loopback relay, verifies its reply and tests revocation. |
+| `kaos factory relay-serve --workspaces 2` | Runs a [separate relay](local-relay.md#test-the-relay-separately) for one to four temporary workspaces on macOS or Linux. Ctrl+C ends the session. |
+| `kaos factory message-listen RUN_ID --provider slack` | Accepts private `status` and `result` at `127.0.0.1:48732/webhook`. Change the port with `--port`. Choose slack, whatsapp, discord or telegram. Replies require `--send`, credentials and local confirmation. See [webhook testing](messaging-pilot.md#test-a-webhook). |
+
+Use `kaos factory message-status --cwd .` to read active link counts and request deadlines in the [local messaging pilot](messaging-pilot.md#inspect-an-offline-link). This command cannot send a message, grant access or schedule work. An optional `review` field shows the number of [outstanding decisions](messaging-pilot.md#find-a-request-awaiting-a-decision) and the first deadline. It contains no request text or approval ticket.

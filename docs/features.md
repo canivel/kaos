@@ -93,6 +93,7 @@ Kaos looks up the checks that apply to each changed file in the current project.
 [One release](roadmap/releases-39-41.md#one-40-release) covers the team queue, paid relay, messaging and both native clients. In the local messaging pilot, the queue distinguishes an unread message from a request awaiting a host decision.
 
 - [Team runners](team-runners.md) reserve a shared call budget, require a separate reviewer and protect a specific check revision. The local host can expose aggregate counts in the desktop queue, CLI and MCP.
-- [Private messages](messaging-pilot.md) use offline samples for four providers. The host chooses which actions are available. No live bot is enabled.
+- [Encrypted review](local-relay.md) connects a simulator to one build. Try two temporary workspaces on a separate local relay and revoke access independently.
+- [Private messages](messaging-pilot.md#test-a-webhook) support authenticated status and result requests on loopback. Sending a reply requires explicit opt-in. Provider account tests are pending.
 - [Native iOS and Android review clients](../mobile/README.md) show one Factory build through a local connection. Test device approval, change review and revocation in simulators. Public mobile distribution remains pending.
 - [Dictate a review note](../mobile/README.md#dictate-a-review-note) using local recognition. Check the transcript before sending. Permission denial keeps the typed draft.

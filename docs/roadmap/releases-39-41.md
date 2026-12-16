@@ -18,6 +18,8 @@ These are the release targets and the evidence required for each. Kaos 3.9 cover
 
 ## One 4.0 release
 
+The [local 4.0 trial](../local-relay.md) connects both native clients to a temporary relay. The [messaging listener](../messaging-pilot.md#test-a-webhook) accepts status requests on loopback. Hosted deployment, provider accounts, physical devices and release approval remain open.
+
 The team queue, paid remote access, four messaging integrations and both native clients share a release target. The order below describes testing. These features remain development previews until they work together.
 
 1. Verify the [team queue](../team-runners.md) with separate organizations, shared checks and a bounded budget. Disconnect a runner, rotate a check and prove the old approval cannot spend again.

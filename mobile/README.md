@@ -6,6 +6,10 @@ These development clients connect to the existing single-build Factory review ho
 | --- | --- |
 | ![Factory review on iOS](screens/ios-review.webp) | ![Factory review on Android](screens/android-review.webp) |
 
+## Try the local relay
+
+[Open a disposable Factory review](../docs/local-relay.md). The same invitation field accepts direct codes and encrypted relay codes beginning with `k4.`. Compare the device ID on both screens before confirming. To repeat the automated trial, add `--relay --interrupt --away` to either probe below. Check the pending, review, interrupted, recovered and revoked screenshots.
+
 ## Try a build
 
 1. Start a disposable Factory build. Choose **Pair a device** and **Review** on the computer running Kaos. Keep the invitation private. It expires in two minutes.

@@ -175,11 +175,13 @@ class Inbox:
                 (link.handle,),
             )
 
-    def ingest(self, link, provider, app, credential, headers, raw, *, ttl=120):
+    def ingest(self, link, provider, app, credential, headers, raw, *, ttl=120, allowed=None):
         if type(ttl) is not int or not 1 <= ttl <= 300:
             raise ValueError("Choose a short delivery deadline.")
         self.prune()
         messages = list(provider.verify(app, credential, headers, raw, now=self._now()))
+        if allowed is not None and any(m.command()[0] not in allowed for m in messages):
+            raise PermissionError("Command disabled for this link.")
         replies = []
         with self._db() as db:
             # Verification or the wait for SQLite may consume the entire lifetime.

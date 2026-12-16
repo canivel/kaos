@@ -788,3 +788,112 @@ def message_status(cwd):
     from kaos.harness.message_report import report
 
     emit({"messaging": execute(lambda: report(cwd))})
+
+
+@factory.command("relay-check")
+def relay_check():
+    """Test one local encrypted exchange and revocation. No cloud or model calls."""
+    from kaos.harness.relay_host import check
+
+    emit(execute(lambda: asyncio.run(check())))
+
+
+@factory.command("message-listen")
+@click.argument("run_id")
+@click.option(
+    "--provider", type=click.Choice(["slack", "whatsapp", "telegram", "discord"]), required=True
+)
+@click.option("--port", type=click.IntRange(1024, 65535), default=48732, show_default=True)
+@click.option("--send", is_flag=True, help="Allow real HTTPS replies with build state and counts.")
+@click.pass_obj
+def message_listen(obj, run_id, provider, port, send):
+    """Accept status and result for one private chat on 127.0.0.1/webhook."""
+    import sqlite3
+    import uvicorn
+
+    from kaos.harness.message_gateway import PROVIDERS
+    from kaos.harness.message_inbox import Inbox
+    from kaos.harness.message_listener import Listener, sender_for
+    from kaos.harness.message_report import mailbox
+
+    service = obj[0]
+    run = execute(lambda: service.get(run_id))
+    folder = run["cwd"]
+    app = click.prompt("App ID (WhatsApp phone number ID or Telegram bot ID)")
+    sender = click.prompt("Private sender ID (Slack uses TEAM:USER)")
+    channel = (
+        click.prompt("Private channel or chat ID") if provider in ("discord", "slack") else sender
+    )
+    secret = click.prompt(
+        "Discord public key in hex"
+        if provider == "discord"
+        else "Webhook signing secret or Telegram webhook secret",
+        hide_input=True,
+    )
+    verify = (
+        click.prompt("Webhook verification token", hide_input=True)
+        if provider == "whatsapp"
+        else None
+    )
+    transport = None
+    if send:
+        version = click.prompt("Graph API version") if provider == "whatsapp" else None
+        token = click.prompt("Bot or API access token", hide_input=True)
+        if provider == "telegram" and token.partition(":")[0] != app:
+            raise click.ClickException("The Telegram bot ID must match its token.")
+        transport = execute(lambda: sender_for(provider, token, version))
+    click.echo(f"One hour · {folder} · {run_id} · {provider} · {app} · {sender} · {channel}")
+    click.confirm(
+        "Send real status replies to this conversation?"
+        if send
+        else "Accept local webhook tests without replies?",
+        abort=True,
+    )
+
+    def current():
+        result = service.get(run_id)
+        if result.get("cwd") != folder or result.get("generation") != run.get("generation"):
+            raise PermissionError("The build changed.")
+        return result
+
+    try:
+        listener = execute(
+            lambda: Listener(
+                Inbox(mailbox()),
+                PROVIDERS[provider],
+                app,
+                sender,
+                channel,
+                bytes.fromhex(secret) if provider == "discord" else secret.encode(),
+                current=current,
+                scope=dict(org="local", project=folder, host=run_id),
+                approved=True,
+                send=transport,
+                verify_token=verify,
+                folder=folder,
+            )
+        )
+    except sqlite3.IntegrityError:
+        raise click.ClickException(
+            "This chat is already linked. End the previous link or wait for expiry."
+        ) from None
+    click.echo(f"Local webhook http://127.0.0.1:{port}/webhook · Ctrl+C unlinks this conversation.")
+    uvicorn.run(
+        listener.app(),
+        host="127.0.0.1",
+        port=port,
+        proxy_headers=False,
+        access_log=False,
+        log_level="warning",
+        ws="none",
+        limit_concurrency=12,
+    )
+
+
+@factory.command("relay-serve")
+@click.option("--workspaces", type=click.IntRange(1, 4), default=1, show_default=True)
+def relay_serve(workspaces):
+    """Run a separate loopback relay with temporary workspace grants on macOS or Linux."""
+    from kaos.harness.relay import run_trial
+
+    execute(lambda: asyncio.run(run_trial(workspaces, click.echo)))

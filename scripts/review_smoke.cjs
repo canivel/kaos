@@ -3,7 +3,7 @@ const {chromium} = require('playwright-core');
 const assert = require('node:assert/strict');
 
 async function run(url) {
-  assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/desk#run=[A-Za-z0-9]+$/);
+  assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/desk#tab=factory&run=[A-Za-z0-9]+$/);
   const browser = await chromium.launch({channel:'chrome',headless:true});
   try {
     const host = await browser.newPage({viewport:{width:1300,height:910}});
@@ -11,14 +11,10 @@ async function run(url) {
     for (const page of [host,peer]) page.setDefaultTimeout(15000);
     await host.goto(url);
     await host.waitForFunction(()=>typeof S!=='undefined' && S?.prefs);
-    await host.evaluate(()=>{
-      if(!document.getElementById('factory').open)
-        window.dispatchEvent(new CustomEvent('kaos-open-build',{detail:location.hash.split('=')[1]}));
-    });
     await host.getByRole('button',{name:'Pair a device'}).click();
     const panel = host.locator('.fx-review');
-    assert.equal(await panel.locator('select').inputValue(),'observe');
-    await panel.locator('select').selectOption('review');
+    assert.equal(await panel.getByLabel('Device access').inputValue(),'observe');
+    await panel.getByLabel('Device access').selectOption('review');
     await panel.getByText('Create invitation').click();
     const code = await panel.locator('input[readonly]').inputValue();
     const port = (await panel.locator('code').first().innerText()).split(' ').pop();
@@ -58,6 +54,15 @@ async function run(url) {
     await panel.getByText('Revoke').click();
     await peer.getByText(/changed or revoked/).waitFor();
     assert.equal(await peer.locator('#proof').textContent(),'');
+    await panel.getByLabel('Connection').selectOption('relay');
+    await panel.getByText('Create invitation').click();
+    await panel.getByText(/Local mobile test · port/).waitFor();
+    const encrypted = await panel.locator('input[readonly]').inputValue();
+    assert.ok(/^k4(\.[A-Za-z0-9_-]{43}){3}$/.test(encrypted), 'expected mobile relay invitation');
+    assert.equal(await panel.locator('code').count(),0);
+    await panel.getByText('End review').click();
+    await panel.waitFor({state:'detached'});
+    console.log('Encrypted relay invitation verified.');
     console.log('Pairing, confirmation, reconnect, discussion and revocation passed on loopback.');
   } finally {
     await browser.close();

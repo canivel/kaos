@@ -41,8 +41,8 @@ TOOLS: list[dict[str, Any]] = [
      "description": "Project check outcomes, conflicts including recovered tests, review_required for blocked proposals and browser coverage. Set patterns to true for recurring tool categories and skill IDs. No code, prompts or screenshots.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD,"patterns":{"type":"boolean"}}}},
     {"name": "harness_factory_runs",
-     "description": "List recent builds. Set messaging to true for local pilot link counts, deadlines and reply states. Set team to true for aggregate local runner usage without names or job IDs. Set scheduled to true for the project queue and tracker name without ticket details, goals, prompts or commands.",
-     "input_schema": {"type":"object", "properties":{"cwd":_CWD,"scheduled":{"type":"boolean"},"team":{"type":"boolean"},"messaging":{"type":"boolean"}}}},
+     "description": "List recent builds. Set relay to true for local preview capabilities without opening a connection. Set messaging to true for local pilot link counts, deadlines and reply states. Set team to true for aggregate local runner usage without names or job IDs. Set scheduled to true for the project queue and tracker name without ticket details, goals, prompts or commands.",
+     "input_schema": {"type":"object", "properties":{"cwd":_CWD,"scheduled":{"type":"boolean"},"team":{"type":"boolean"},"messaging":{"type":"boolean"},"relay":{"type":"boolean"}}}},
     {"name": "harness_factory_show",
      "description": "Read worker checkpoints, routing, acceptance, retry diagnostics including missing exports, issue reproduction, preview type, skipped checks and browser verdicts. Set remote_audit for recent review action names and times. No secrets or patches.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD, "run_id":{"type":"string"}, "remote_audit":{"type":"boolean"}},
@@ -197,6 +197,9 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         return json.dumps(dict(checks=[dict(observations=len(r.get("observations",[])),**{k:r[k] for k in ("entry_id","kind","status","pairs","improved",
             "worse","conflicts","review_required","team","retired","false_alarms","timed_pairs","evaluation_ms")}) for r in rows],scenarios=len(browser.library(afs,scope))))
     if name == "harness_factory_runs":
+        if args.get("relay") is True:
+            from kaos.harness.relay_host import capabilities
+            return json.dumps({"relay": capabilities()})
         if args.get("messaging") is True:
             from kaos.harness.message_report import report
             return json.dumps({"messaging": report(args.get("cwd","."))})

@@ -1,8 +1,27 @@
 # Try private messages in the local test host
 
-This is an offline prototype for 4.0. It has no public webhook, active bot or account enrollment. The tests create temporary keys and sign sample requests in memory. Keep live credentials out of this test.
+Kaos 4.0 includes a loopback listener and offline test fixtures. No account is connected by default. Use the fixtures first.
 
-## What happens when a message arrives?
+## Test a webhook
+
+Run `python -m pytest -q tests/test_message_listener.py`. The tests use private messages, setup challenges and simulated HTTPS endpoints for four providers. They check for duplicates, bad signatures, rejected writes, uncertain delivery and cleanup. No credentials are needed.
+
+For a local listener, choose a disposable build with `kaos factory list`, then run `kaos factory message-listen RUN_ID --provider slack`. Use the same database as Desk. Enter the test app and private conversation IDs and webhook secret when prompted. Confirm the project. Post the original JSON with its authentication headers to `http://127.0.0.1:48732/webhook`. The listener accepts only `status` and `result`. A link lasts one hour. Ctrl+C ends it early.
+
+| Provider | Pair with | Reply transport |
+| --- | --- | --- |
+| Slack | App ID, TEAM:USER, direct channel and signing secret | [chat.postMessage](https://docs.slack.dev/reference/methods/chat.postMessage/) |
+| WhatsApp | Phone number ID, sender number, app secret and verification token | [Cloud API messages](https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages) using the configured Graph API version |
+| Discord | App ID, user ID, bot DM channel and public key in hex | [Interaction acknowledgement](https://docs.discord.com/developers/interactions/receiving-and-responding) followed by a [bot DM](https://docs.discord.com/developers/resources/message#create-message) |
+| Telegram | Bot ID, private chat ID and webhook secret | [sendMessage](https://core.telegram.org/bots/api#sendmessage) |
+
+`--send` allows real outbound HTTPS requests after a separate credential prompt and confirmation. Use only authorized test accounts. Provider fees may apply. The reply contains build state and counts. A timeout leaves delivery uncertain. The listener does not open a tunnel or register a public URL. Keep it private. Actual enrollment, live delivery and provider limits still need testing.
+
+## Try the offline workflow
+
+The following examples use the programmable test host. Only this fixture enables the optional actions that change work.
+
+### What happens when a message arrives?
 
 Imagine you are away from the computer building a field notebook. Your last build has two assignments. The following sequence works with each of the four test adapters.
 

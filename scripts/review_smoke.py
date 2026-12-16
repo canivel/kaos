@@ -15,13 +15,24 @@ from tests.test_factory import Editor, FIX
 from tests.test_factory39 import plan
 
 
-async def trial(base):
+async def trial(base, manual=False):
     root = base / "acknowledgements"
     root.mkdir()
     (root / "resume.py").write_text("def advance(a,b): return a+b\n")
     os.environ["KAOS_HOME"] = str(base / "home")
     db = Kaos(str(base / "demo.db"))
     desk = Desk(db, {}, token=secrets.token_hex(32))
+    desk.save_prefs(
+        dict(
+            onboarded=True,
+            auto_update=False,
+            agent="native",
+            mode="ask",
+            learning="auto",
+            model="Scripted worker",
+        )
+    )
+    desk._remember_folder(str(root))
     desk.factory.backend = lambda _: Editor(FIX)
     try:
         run = desk.factory.start(**plan(root), mode="auto")
@@ -29,7 +40,7 @@ async def trial(base):
         assert run["state"] == "review", run.get("error")
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
-            url = f"http://127.0.0.1:{sock.getsockname()[1]}/desk#run={run['id']}"
+            url = f"http://127.0.0.1:{sock.getsockname()[1]}/desk#tab=factory&run={run['id']}"
             server = uvicorn.Server(
                 uvicorn.Config(
                     create_app(desk), log_level="warning", lifespan="off", proxy_headers=False
@@ -40,6 +51,17 @@ async def trial(base):
                 async with asyncio.timeout(5):
                     while not server.started:
                         await asyncio.sleep(0.02)
+                if manual:
+                    import webbrowser
+
+                    print("Disposable Factory review", url, flush=True)
+                    print(
+                        "Choose Pair a device, then Encrypted relay. Ctrl+C ends this trial.",
+                        flush=True,
+                    )
+                    webbrowser.open(url)
+                    await asyncio.wait({task}, timeout=3600)
+                    return
                 process = await asyncio.create_subprocess_exec(
                     "node", str(Path(__file__).with_suffix(".cjs")), url
                 )
@@ -54,5 +76,17 @@ async def trial(base):
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--manual", action="store_true", help="Open a disposable Factory review for up to an hour."
+    )
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
-        asyncio.run(trial(Path(folder).resolve()))
+        try:
+            asyncio.run(trial(Path(folder).resolve(), args.manual))
+        except KeyboardInterrupt:
+            if not args.manual:
+                raise
+            print("Local Factory review ended.")

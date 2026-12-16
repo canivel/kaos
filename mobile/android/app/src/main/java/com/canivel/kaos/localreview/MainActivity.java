@@ -106,7 +106,7 @@ public final class MainActivity extends Activity {
         expanded=false;
         header();
         text(screen,"Review a build",31,WHITE);
-        text(screen,"Open Pair a device in Factory. Use a trusted local tunnel and enter the one-time invitation.",16,DIM);
+        text(screen,"In Factory, open Pair a device. Enter the local port and paste the full direct or encrypted relay code.",16,DIM);
         EditText port=entry("Local port",InputType.TYPE_CLASS_NUMBER);
         port.setText("48731");
         EditText code=entry("Invitation code",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -127,7 +127,7 @@ public final class MainActivity extends Activity {
                     if (isDestroyed()) return;
                     session=next;
                     busy=false;
-                    waiting("Confirm Kaos Android on the computer running Factory.");
+                    waiting(next.confirmation());
                     refresh();
                 });
             } catch (Exception failure) {
@@ -173,7 +173,8 @@ public final class MainActivity extends Activity {
                     }
                     if (!active) return;
                     if (started!=viewID) { refresh();return; }
-                    if (!result.optString("state").equals("pending")) show(result);
+                    if (result.optString("state").equals("pending")) waiting(client.confirmation());
+                    else show(result);
                     if (active) main.postDelayed(tick,4000);
                 });
             } catch (Exception failure) {

@@ -59,6 +59,7 @@ final class ReviewSession: ObservableObject {
     private var uncertain = false
     private var key: P256.Signing.PrivateKey?
     private var endpoint: URL?
+    private var relay: (client: String, key: SymmetricKey)?
     private var device = ""
     private var sequence = 0
     private var generation = UUID()
@@ -76,24 +77,55 @@ final class ReviewSession: ObservableObject {
         let active = generation
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.httpBody = body
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(authorization, forHTTPHeaderField: "Authorization")
+        var responseAAD = Data("kaos-response-v1".utf8)
+        if let relay {
+            let stamp = Int(Date().timeIntervalSince1970)
+            let payload = Data("\(stamp)\n\(authorization)\n".utf8) + body
+            let box = try AES.GCM.seal(payload, using: relay.key, authenticating: Data("kaos-request-v1".utf8))
+            guard let packet = box.combined else { throw URLError(.badServerResponse) }
+            responseAAD.append(packet.prefix(12))
+            request.httpBody = packet
+            request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+            request.setValue("Relay " + relay.client, forHTTPHeaderField: "Authorization")
+        } else {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue(authorization, forHTTPHeaderField: "Authorization")
+        }
         let (data, reply) = try await network.data(for: request)
         if (reply as? HTTPURLResponse)?.statusCode == 403 { throw URLError(.userAuthenticationRequired) }
         guard active == generation, let result = reply as? HTTPURLResponse,
               result.statusCode == 200, result.url == url, data.count <= 4_000_000
         else { throw URLError(.badServerResponse) }
+        if let relay {
+            let opened = try AES.GCM.open(AES.GCM.SealedBox(combined: data), using: relay.key, authenticating: responseAAD)
+            if opened.first == 0 { throw URLError(.userAuthenticationRequired) }
+            guard opened.first == 1 else { throw URLError(.badServerResponse) }
+            return Data(opened.dropFirst())
+        }
         return data
     }
 
     func pair(_ input: String, port: String) async {
         let code = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !busy, !connected else { return }
-        guard let n = UInt16(port), n > 0, code.utf8.count == 43,
-              code.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil
-        else { message = "Enter the local port and the 43-character invitation."; return }
-        endpoint = URL(string: "http://127.0.0.1:\(n)/v1/build")
+        let parts = code.components(separatedBy: ".")
+        let encrypted = parts.count == 4 && parts[0] == "k4"
+        guard let n = UInt16(port), n > 0, parts.count == 1 || encrypted,
+              parts.suffix(encrypted ? 3 : 1).allSatisfy({
+                  $0.utf8.count == 43 && $0.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil
+              })
+        else { message = "Enter the local port and the full invitation."; return }
+        relay = nil
+        if encrypted {
+            let b64 = parts[2].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/") + "="
+            guard let bytes = Data(base64Encoded: b64), bytes.count == 32 else {
+                message = "Check the invitation."; return
+            }
+            relay = (parts[1], SymmetricKey(data: bytes))
+        }
+        let route = encrypted ? "relay/send" : "build"
+        endpoint = URL(string: "http://127.0.0.1:\(n)/v1/\(route)")
         busy = true
         defer { busy = false }
         do {
@@ -101,12 +133,12 @@ final class ReviewSession: ObservableObject {
             let body = try JSONSerialization.data(withJSONObject: [
                 "action":"pair", "name":"Kaos iOS", "public":signer.publicKey.x963Representation.hex
             ])
-            let data = try await post(body, authorization: "Bearer " + code)
+            let data = try await post(body, authorization: "Bearer " + parts[parts.count - 1])
             struct Pair: Decodable { let device: String }
             device = try JSONDecoder().decode(Pair.self, from: data).device
             key = signer
             connected = true
-            message = "Confirm Kaos iOS on the computer running Factory."
+            message = "Compare device ID \(device) with Factory before confirming on your computer."
         } catch { reset("Check the local connection and request a new invitation.") }
     }
 
@@ -141,7 +173,10 @@ final class ReviewSession: ObservableObject {
             if action == "status" {
                 guard foreground, started == viewID else { return }
                 let next = try JSONDecoder().decode(Build.self, from: data)
-                if next.state == "pending" { return }
+                if next.state == "pending" {
+                    message = "Compare device ID \(device) with Factory before confirming on your computer."
+                    return
+                }
                 guard next.version == 1 else { throw URLError(.cannotParseResponse) }
                 build = next
                 message = uncertain ? "Delivery uncertain. Check the discussion and build before trying again." : ""
@@ -180,6 +215,7 @@ final class ReviewSession: ObservableObject {
         sequence = 0
         key = nil
         endpoint = nil
+        relay = nil
         connected = false
         build = nil
         message = explanation
