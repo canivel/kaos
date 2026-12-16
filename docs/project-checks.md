@@ -144,6 +144,8 @@ Suppose an edit counts voided refunds in a total. A saved test fails and Kaos as
 
 Kaos keeps the test, the check result and the conversation, including tool output. It records a short marker where it requested the repair. The model can still see your own messages and earlier answers, even when they quote an error. This applies to new native turns. It does not rewrite existing history or control how external agents store conversations.
 
+When a connected agent cannot reopen its session, Kaos sends a short conversation summary through the Agent Client Protocol (ACP). It keeps the most recent turns that fit. For new turns, Kaos records where the agent’s reply ends. It keeps generated check diagnostics and suggested next steps in your transcript and omits them from this summary. A failed check retains a short `check_failed` marker. Older messages without that boundary retain their original wording.
+
 ### When an edit gets stuck
 
 For an eligible correction, Kaos asks the agent to write and run the test before implementing the fix. For a numeric limit, it asks for examples below, at and above the limit. For example, if a booking ends at minute 10, a second booking starting at minute 19 leaves a nine-minute gap. A start at minute 20 leaves a ten-minute gap.
@@ -272,7 +274,9 @@ In native chat, suppose you ask Kaos to replace `/v1/` with `/v2/`. Later you ex
 
 An older branch might lack a test that Kaos learned locally. For example, a report used to show only visible rows. The new requirement includes all rows. In chat, a new test fails twice on the previous version and passes twice after your change. Kaos runs the missing test in an isolated copy. If that test fails, Kaos keeps the new code, leaves the earlier check active and holds the new test for review. This can happen even when the two test files have different names. A separate regression could also explain the failure, so inspect both results before choosing.
 
-The review applies to that exact project snapshot and test command. If the project or command changes, Kaos cannot reuse the decision to explain a new failure. A request alone cannot establish that an older regression test is obsolete.
+Suppose you update the README before deciding which behavior to keep. If the same saved assertion fails again and the proposed test is still present and unchanged, Kaos pauses automatic repair again. The README task cannot silently switch the report back. A different test, an absent proposal file or a rejected proposal removes that protection.
+
+Only the original project snapshot and matching test command qualify for an unscored review. A failure after another edit counts toward the results even when automatic repair is paused. A request alone cannot establish that an older regression test is obsolete.
 
 Select **Compare checks** in chat to open **Learning**. To keep the old requirement, reject the proposal or leave the alternative disabled and correct the edit. To change the requirement, disable the conflicting check and enable the replacement. A previously disabled check stays disabled until you restore it. Select **Check session changes** and rerun your project tests before accepting the result.
 

@@ -70,7 +70,7 @@ TOOLS: list[dict[str, Any]] = [
          "required": ["text"]}},
     {"name": "harness_sessions",
      "description": "Recent coding sessions in a project (or everywhere): agent, turns, "
-                    "tool calls, outcome, unscored_reason and pass rates with and without memory.",
+                    "tool calls, outcome, unscored_reason and pass rates with and without memory. Later failures count even during review.",
      "input_schema": {"type": "object", "properties": {
          "cwd": _CWD, "all": {"type": "boolean", "default": False},
          "limit": {"type": "integer", "default": 20}}}},

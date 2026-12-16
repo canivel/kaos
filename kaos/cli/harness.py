@@ -1021,7 +1021,7 @@ def usage(ctx, db, days, config_file):
 @click.option("--all", "all_scopes", is_flag=True, help="Every repository")
 @click.pass_context
 def sessions(ctx, db, cwd, all_scopes):
-    """Show session outcomes, unscored reviews and the improvement curve."""
+    """Show outcomes and the improvement curve. A review alone is unscored. Later failures count."""
     from kaos.harness.consensus import win_rates
     from kaos.harness.learning import improvement_curve
     from kaos.harness.workspace import scope_key

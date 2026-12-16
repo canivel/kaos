@@ -1428,6 +1428,7 @@ class Session:
         if report["problems"]:
             source = "check_review" if review_only else "project_check"
             self.set_outcome("fail", "empty_suite" if report.get("empty_suite") else source)
+            self._assistant_chars = len("".join(self._turn_text).strip())
             if conflict:
                 self._turn_text.append("\n" + report["note"])
             self._turn_text.append("\nProject checks failed:\n" + "\n".join(report["problems"]))
@@ -1441,6 +1442,7 @@ class Session:
             raise RuntimeError("session not started")
         t0 = time.time()
         self._turn_text, self._turn_tools, self._turn_errors = [], 0, 0
+        self._assistant_chars = None
         self._after_tool = 0
         self._checks_passed = False
         snapshot = self.workspace.snapshot(f"turn {self.turns + 1}")
@@ -1514,6 +1516,8 @@ class Session:
             final = "".join(self._turn_text[self._after_tool:]).strip()
             note = recap.fallback(self.workspace, snapshot, changed, final, stop, self._checks_passed)
             if note:
+                if self._assistant_chars is None:
+                    self._assistant_chars = len("".join(self._turn_text).strip())
                 shown = ("\n\n" if self._turn_text else "") + note
                 self._turn_text.append(shown)
                 self._emit(Event("text", {"text": shown}))
@@ -1523,7 +1527,8 @@ class Session:
         result = TurnResult(reply, stop, snapshot, changed, self._turn_tools,
                             self._turn_errors, int((time.time() - t0) * 1000))
         if not internal:
-            self._save_turn(text, reply, snapshot, changed, context=context)
+            self._save_turn(text, reply, snapshot, changed, context=context,
+                            assistant_chars=self._assistant_chars, check_failed=stop == "check_failed")
         self._sync_row()
         self.afs.heartbeat(self.agent_id)
         if self.team_link:
@@ -1629,15 +1634,22 @@ class Session:
 
     # ── workspace helpers ────────────────────────────────────────────
 
-    def _save_turn(self, text: str, reply: str, snapshot: str, changed: list[str], *, context=None) -> None:
+    def _save_turn(self, text: str, reply: str, snapshot: str, changed: list[str], *, context=None,
+                   assistant_chars: int | None = None, check_failed: bool = False) -> None:
         self.turns += 1
         self.turn_snapshots.append(snapshot)
         user = {"role": "user", "text": text}
         if context and context.names:
             user["files"] = context.names
         self.transcript.append(user)
-        self.transcript.append({"role": "assistant", "text": reply,
-                                "changed_files": changed})
+        # Keep the complete display text for the person. Store only an offset
+        # for handoff so a generated diagnostic never becomes a new instruction.
+        answer = {"role": "assistant", "text": reply, "changed_files": changed}
+        if assistant_chars is not None:
+            answer["assistant_chars"] = assistant_chars
+        if check_failed:
+            answer["check_failed"] = True
+        self.transcript.append(answer)
         self.afs.set_state(self.agent_id, "transcript", self.transcript)
         self.afs.set_state(self.agent_id, "turn_snapshots", self.turn_snapshots)
 
@@ -1785,12 +1797,35 @@ def _clip(d: dict, limit: int = 4000) -> dict:
 
 
 def _transcript_digest(transcript: list[dict], max_chars: int = 6000) -> str:
-    lines = ["<previous_conversation>",
-             "This session is being resumed. Earlier turns, most recent last:"]
-    for m in transcript[-12:]:
-        lines.append(f"[{m['role']}] {m['text'][:800]}")
-    lines.append("</previous_conversation>")
-    return "\n".join(lines)[:max_chars]
+    start = "<previous_conversation>\nEarlier turns, most recent last:"
+    end = "\n</previous_conversation>"
+    budget = max_chars - len(start) - len(end)
+    # Prefer recent requests. Keep complete turns together when trimming.
+    turns = []
+    for message in transcript[-12:]:
+        role, text = message["role"], message["text"]
+        if role == "user" or not turns:
+            turns.append("")
+        if role == "assistant":
+            size = message.get("assistant_chars")
+            if type(size) is int and 0 <= size <= len(text):
+                text = text[:size]
+            if message.get("check_failed"):
+                role = "assistant check_failed"
+            elif not text:
+                continue
+        turns[-1] += f"\n[{role}] {text[:800]}"
+    selected = []
+    for turn in reversed(turns):
+        if len(turn) > budget:
+            if not selected and budget > 0:
+                selected.append(turn[:budget])
+            break
+        selected.append(turn)
+        budget -= len(turn)
+    if not selected:
+        return ""
+    return start + "".join(reversed(selected)) + end
 
 
 def resolve_session(afs, token: str | None = None, *, cwd: str | None = None) -> str | None:
