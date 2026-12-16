@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:12.092
+In this wildlife survey app, the same bird appears under different names. I choose Review so I can approve each improvement. The workers are scripted. The tests really run.
+
+00:00:12.592 --> 00:00:25.008
+Photo import and field notes both switched to canonical names. Before the next edit, Kaos predicted the same fix for species lookup. A separate test with a barn owl confirmed it.
+
+00:00:25.508 --> 00:00:35.800
+I promote this version. Next time this specialist sees the same call, Kaos can correct it in the draft. The project still has to pass its tests.
+
+00:00:36.300 --> 00:00:48.425
+Here’s another specialist. Observation history reached level one after six distinct results. For each one, the test passed twice with the change and failed twice without it.
+
+00:00:48.925 --> 00:01:00.425
+Offline sync failed its test. Kaos stopped using that specialist and switched back to a standard draft. I can review the failure and restore the baseline when I’m ready.

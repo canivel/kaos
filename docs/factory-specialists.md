@@ -73,6 +73,8 @@ An electricity meter reports its 9 a.m. reading at noon. You want the forecast m
 
 ![Kaos evaluates each file independently](../website/assets/factory/evaluation.webp)
 
+[Manage project controls and specialist revisions](factory-levels.md). The project setting limits each build. In Simple, an eligible file plan with independent verification can use a saved mode. Choose General to skip specialist selection.
+
 ### From two corrections to a check
 
 Suppose two importers call `photos.insert(upload)` and save duplicates. Your fix replaces that call with `photos.upsert(upload)`. Both files must pass independent tests and appear in separate applied builds in the same folder and project, under the same verification command. The change must be an eligible single-line call substitution. With **Automatic checks** and **Automatic** project learning enabled on both builds, Kaos can activate the check. The next eligible draft using the old call gets a repair request before verification. The original owner command stays out of the prompt.

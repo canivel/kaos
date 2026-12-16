@@ -12,6 +12,8 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 
 ## In development
 
+[Evaluate and restore a specialist](factory-levels.md) · [Watch the walkthrough](https://youtu.be/_Ss6cjJxmqs)
+
 [Retry a failed acceptance check](factory-recovery.md) · [Watch the walkthrough](https://youtu.be/EszPOHLsgbg)
 
 [Create, combine and pin Factory patterns](factory-modules.md) · [Use General for one build](factory-modules.md#decide-when-to-reuse-it)

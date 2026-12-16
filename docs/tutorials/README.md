@@ -1,6 +1,6 @@
 # Kaos tutorials
 
-[Search all 56 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
+[Search all 57 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
 
 Select a lesson to open the written steps and screenshot. Each lesson links to a narrated video with English captions.
 
@@ -41,6 +41,7 @@ Plan a build, test each assignment and review the combined patch.
 | [Check a Factory assignment before spending model calls](preflight.md) | [▶ 0:39](https://www.kaosharness.com/learn/preflight) |
 | [Create a workflow for your project](modules.md) | [▶ 0:59](https://www.kaosharness.com/learn/modules) |
 | [Retry a failed acceptance check](recovery.md) | [▶ 1:00](https://www.kaosharness.com/learn/recovery) |
+| [Evaluate and restore a specialist](levels.md) | [▶ 1:01](https://www.kaosharness.com/learn/levels) |
 
 ## Deterministic learning
 
