@@ -70,8 +70,13 @@ def report(folder, *, now=None):
     p = json.loads(row[0])
     _sweep(p, time.time() if now is None else now)
     counts = Counter(job["state"] for job in p["jobs"].values())
+    # The scheduler conservatively charges interrupted leases against capacity.
+    # Show the outstanding allowance separately from confirmed consumption.
+    totals = _usage(p)
+    totals["held"] = sum(j["spent"] for j in p["jobs"].values() if j["state"] == "uncertain")
+    totals["spent"] -= totals["held"]
     return dict(
-        **_usage(p),
+        **totals,
         revision=p["revision"],
         pending=sum(draft["state"] == "pending" for draft in p["proposals"].values()),
         jobs=dict(counts),

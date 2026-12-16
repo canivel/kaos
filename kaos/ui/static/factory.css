@@ -325,6 +325,8 @@
   min-width:0; overflow-wrap:anywhere
 }
 .fx-team-card h3 {margin:0}
+.fx-channel-list {display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(198px,100%),1fr))}
+.fx-channel {display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;min-width:0}
 .fx-team-card .fx-line {justify-content:space-between;flex-wrap:wrap}
 .fx-team-stats {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}
 .fx-team-metric {display:grid;gap:3px}
@@ -332,6 +334,7 @@
 .fx-team-meter {display:flex;gap:2px;height:7px;overflow:hidden;border-radius:5px}
 .fx-team-meter > div {flex-basis:0}
 .fx-team-spent {background:var(--dim)}
+.fx-team-held {background:#e5ad69}
 .fx-team-reserved {background:var(--accent)}
 .fx-team-free {background:var(--good)}
 .fx-team-alert {display:grid;gap:4px;border-left:3px solid var(--warn);padding:6px 12px}

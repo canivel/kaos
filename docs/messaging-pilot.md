@@ -34,3 +34,15 @@ Each private conversation maps to one host and project. Messages from the pairin
 ## Before connecting real users
 
 Validate provider enrollment, limits and costs with authorized accounts. Test secure host and device enrollment, key rotation, outbound delivery, rate limiting and reconnect after sleep. Review cross-organization isolation and data retention independently. Keep group chats disabled until membership, consent, thread scope and visibility have their own checks. [See the release plan](roadmap/releases-39-41.md#remote-access-from-messaging-apps).
+
+## Inspect an offline link
+
+The developer running the pilot can create an `Inbox` at `message_report.mailbox()` and pass `display_folder=root` when pairing it. This explicitly enables a read-only view for that exact folder. Omit the folder to keep a link private. The host still holds the key. Opening the view cannot renew a link or consume a message.
+
+Open **Software Factory → Build queue → Messaging**. Each connected test adapter shows how many links are active, how many requests are waiting and when the next link expires. If the host misses a request deadline, the sender needs to submit a new request.
+
+![Queue with four offline messaging adapters and a build awaiting review](../website/assets/factory/runner-queue.webp)
+
+Run `kaos factory message-status --cwd .` or call `harness_factory_runs` with `{"cwd":".","messaging":true}`. Both show the same counts, with deadlines in Unix seconds. A folder without exposed links returns `{"messaging":[]}`. Neither view includes sender IDs, message text, project names or pairing keys.
+
+To reproduce the full local handoff, run `python -m pytest -q tests/test_message_factory.py` with the offline sandbox available. Each adapter delivers a signed or authenticated sample request. The test confirms the host decision, runs a scripted editor with real verification, restarts the mailbox and delivers the same request again. The host must keep one build in review and leave the project untouched.

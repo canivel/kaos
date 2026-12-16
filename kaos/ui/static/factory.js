@@ -82,12 +82,12 @@
   function teamReport(panel, team, folder) {
     panel.replaceChildren();
     if(!team) return;
-    const {jobs, budget, spent, reserved, available, pending, revision, passed}=team;
+    const {jobs, budget, spent, held=0, reserved, available, pending, revision, passed}=team;
     const stat=(number,label)=>node('team-metric',el('strong',{text:number.toLocaleString()}),small(label));
     const waiting=(jobs.queued||0), active=(jobs.running||0)+(jobs.leased||0);
     const ready=jobs.approved||0, uncertain=jobs.uncertain||0;
     const bar=node('team-meter');
-    for(const [kind,count] of [['spent',spent],['reserved',reserved],['free',available]]) {
+    for(const [kind,count] of [['spent',spent],['held',held],['reserved',reserved],['free',available]]) {
       if(!count)continue;
       const part=node('team-'+kind);
       part.style.flexGrow=String(count);
@@ -100,7 +100,7 @@
       node('team-stats',stat(waiting,'Awaiting approval'),stat(ready,'Ready to start'),
         stat(active,'In progress'),stat(passed,'Passed review checks')),
       line(el('strong',{text:available.toLocaleString()+' calls available'}),small(budget.toLocaleString()+' total')),
-      bar,line(small(spent.toLocaleString()+' used'),small(reserved.toLocaleString()+' reserved')),
+      bar,line(small(spent.toLocaleString()+' used'),held>0&&small(held.toLocaleString()+' held'),small(reserved.toLocaleString()+' reserved')),
       pending>0&&node('hint',pending===1?'One check update needs review.':pending+' check updates need review.'),
       uncertain>0&&node('team-alert',title('Confirm runner usage'),
         small(uncertain+' interrupted. Kaos holds the full call allowance until an administrator checks the receipt.')));
@@ -151,6 +151,18 @@
         if(ticket!==epoch)return;
         jobs=data.jobs;render();
         teamReport(team,view.team,folder);
+        if(view.messaging?.length) {
+          const providers={slack:'Slack',whatsapp:'WhatsApp',discord:'Discord',telegram:'Telegram'};
+          const clock=epoch=>new Date(epoch*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
+          team.append(node('team-card',
+            line(node('cap','Messaging'),small('Local pilot')),
+            node('channel-list',...view.messaging.map(row=>node('channel',
+              line(el('strong',{text:providers[row.provider]||'Custom adapter'}),
+                small(row.links===1?'1 link':row.links+' links')),
+              small(row.waiting?row.waiting+' waiting · First expires at '+clock(row.earliest):'No messages waiting'),
+              small('Link expires at '+clock(row.expires))))),
+            small('Simulated delivery. No live messages are sent.')));
+        }
         if(view.unavailable)team.append(small('Team status unavailable. Local schedules are still shown.'));
       } catch(e) {if(ticket===epoch)error(e);}
       if(ticket===epoch)timer=setTimeout(refresh,5000);

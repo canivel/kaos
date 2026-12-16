@@ -1685,7 +1685,9 @@ async def api_factory(request: Request) -> JSONResponse:
             return JSONResponse(false_alarm(d.afs,scope_key(cwd),data["entry"],data["event"]))
         if action == "team_status":
             from kaos.harness.runner_report import report
-            return JSONResponse({"team":await asyncio.to_thread(report,cwd)})
+            from kaos.harness.message_report import report as channels
+            return JSONResponse({"team":await asyncio.to_thread(report,cwd),
+                                 "messaging":await asyncio.to_thread(channels,cwd)})
         if action == "queue":
             return JSONResponse({"jobs":Queue(f).list()})
         if action == "schedule_change":
