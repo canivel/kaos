@@ -115,3 +115,35 @@ def install(project, bank, scope, rows, *, revision, enabled):
                 (scope, team, revision, pin, json.dumps(owned)),
             )
     return dict(added=added, retired=retired, revision=revision, checks=pin)
+
+
+def refresh(project, bank, scope, *, enabled, fetch):
+    """Resolve the current approved set before sealing a *local* runner plan.
+
+    A host-owned resolver accepts only the bound team, revision and digest.
+    Never hold the coordinator lock across a fetch. install checks both the
+    grant and the pin again, including when all rules are already local.
+    """
+    if enabled is not True:
+        raise PermissionError("Runner synchronization is off.")
+    if not isinstance(scope, str) or not scope or not callable(fetch):
+        raise ValueError("Supply a local scope and a trusted check resolver.")
+    with project._transaction("run") as (policy, _):
+        revision, pin = policy["revision"], policy["checks"]
+    local = sorted({checks.canonical(rule) for rule, _ in checks.entries(bank, scope)})
+    if _fingerprint(["team-checks-v1", local]) == pin:
+        rows = local
+    else:
+        rows = fetch(*project.scope, revision, pin)
+    return install(project, bank, scope, rows, revision=revision, enabled=True)
+
+
+def for_review(project, scope, *, enabled, fetch):
+    """Bind a trusted host's opt-in to one local workspace before plan approval."""
+
+    def sync(bank, current_scope):
+        if current_scope != scope:
+            raise PermissionError("The selected workspace differs from this runner's link.")
+        return refresh(project, bank, scope, enabled=enabled, fetch=fetch)
+
+    return sync

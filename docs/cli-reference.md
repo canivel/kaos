@@ -1446,6 +1446,8 @@ Review the selection, commands, folder and cost limit before using `kaos factory
 
 Run `kaos factory team-status --cwd .` to see the call budget, reservations, job counts, active check revision and number of pending changes for an explicitly linked project. An unlinked folder returns `{"team":null}`. This command has no approval or dispatch options. [Run the local trial](team-runners.md).
 
+The revision belongs to the coordinator. The command cannot prove a disconnected worker received it. [Check an offline copy](team-runners.md#catch-up-before-the-next-approval) before the next approval.
+
 The budget separates confirmed use (`spent`), interrupted work awaiting a receipt (`held`), active reservations (`reserved`) and calls available to start new work (`available`).
 
 ### Local messaging preview

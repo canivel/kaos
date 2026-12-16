@@ -18,6 +18,8 @@ These are the release targets and the evidence required for each. Kaos 3.9 cover
 
 For 4.0, plan an opt-in outbound relay for paid customers. Work stays on the original computer. Keep command data, prompts, code and credentials out of relay logs. Test device binding, expiry, encryption, tenant isolation, lost devices, cost limits and revocation. Require an independent security review before launch.
 
+[Reproduce the local status relay](../team-runners.md#test-an-offline-status-relay). The separate process trial covers two simulated projects and existing confirmed observers. Hosted enrollment, remote control and internet delivery remain open.
+
 For 4.1, let the owner open a short-lived link or scan a QR code to continue an active conversation on another computer or a native iOS or Android client. Show messages, active tasks and one-time permission requests. Test reconnect after sleep, airplane mode, session changes and host restarts. A stale action must never repeat a command. The 3.11 Factory viewer only shares one build.
 
 ## Remote access from messaging apps

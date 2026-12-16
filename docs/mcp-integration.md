@@ -633,6 +633,8 @@ Call `harness_factory_workflow` with `{"cwd":"/projects/demand","goal":"Inspect 
 
 Call `harness_factory_runs` with `{"cwd":"/projects/festival","team":true}` for aggregate local runner counts. This selects the team view even if `scheduled` is also present. An unlinked folder returns `{"team":null}`. The host controls which project folders can display a summary. The client cannot select an identity, read a worker token or approve a plan. [Inspect a sample budget](team-runners.md).
 
+The revision describes the coordinator. This read-only tool cannot fetch or install checks. [Test worker catch-up](team-runners.md#catch-up-before-the-next-approval) separately.
+
 The budget separates confirmed use (`spent`), interrupted work awaiting a receipt (`held`), active reservations (`reserved`) and calls available to start new work (`available`).
 
 ### Local messaging preview
