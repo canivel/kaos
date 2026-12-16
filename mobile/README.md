@@ -161,3 +161,41 @@ PYTHONPATH=. python mobile/chat_probe.py "$SIMULATOR_ID" /tmp/KaosChatBuild
 ```
 
 On Android, install the debug app as above. Run `PYTHONPATH=. python mobile/chat_probe.py "$EMULATOR"` to start a task and approve its edit. Both tests check the file on disk.
+
+## Test on a physical iPhone over Wi-Fi
+
+Use a development iPhone paired with Xcode, a private Wi-Fi network and a disposable Desk project. The physical trial uses a separate bundle identifier. The default build keeps its simulator transport. The [internet relay plan](../docs/phone-relay-plan.md) describes what remains before you can leave the local network.
+
+1. Boot and unlock the iPhone. Use a development team with an existing profile that covers the phone and the test app. Set `DEVICE_ID` and `TEAM_ID` locally.
+2. Build and install the development app from the repository root.
+
+```sh
+(cd mobile/ios && xcodegen generate)
+xcodebuild -project mobile/ios/KaosReview.xcodeproj -scheme KaosReview \
+  -configuration Debug -destination "id=$DEVICE_ID" -derivedDataPath /tmp/KaosPhone \
+  -sdk iphoneos CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Automatic \
+  CODE_SIGN_IDENTITY="Apple Development" DEVELOPMENT_TEAM="$TEAM_ID" \
+  PRODUCT_BUNDLE_IDENTIFIER=com.canivel.kaos.phonepreview \
+  INFOPLIST_KEY_CFBundleDisplayName="Kaos Remote" \
+  INFOPLIST_KEY_NSLocalNetworkUsageDescription="Connect to the encrypted Kaos trial on your Mac over Wi-Fi." \
+  SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG KAOS_PHONE_TRIAL' build
+xcrun devicectl device install app --device "$DEVICE_ID" /tmp/KaosPhone/Build/Products/Debug-iphoneos/KaosReview.app
+```
+
+3. From a local development harness with a running Desk, call the following helper. Use a real private IPv4 address assigned to the Mac's Wi-Fi interface. The context owns the temporary listener. Bound it to one hour and exit on disconnect.
+
+```python
+import asyncio
+from mobile.phone_trial import connect
+
+async def test_iphone(desk, conversation, wifi_address, device_id):
+    async with asyncio.timeout(3600):
+        async with connect(desk, conversation, wifi_address, device_id) as host:
+            while desk.phone.host is host and host.connected:
+                await asyncio.sleep(1)
+```
+
+4. The helper transfers a single-use invitation and a temporary TLS certificate through the paired developer connection, then opens Kaos Remote. Allow Local Network access. In Desk click **Check ID** and confirm only when the IDs match. The client pins the certificate for this trial. No device-wide trust changes are needed.
+5. Follow the [greeting edit](../docs/phone-chat.md#make-a-change-and-check-it). End phone access in Desk when finished. Closing the app discards the device key, so start a fresh trial to connect again.
+
+Only encrypted requests for one client at `/v1/relay/send` reach the local broker. The test helper binds the selected private address. Keep Desk and the model on loopback. Never forward the test port to the internet.

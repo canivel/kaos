@@ -112,7 +112,11 @@ struct ReviewView: View {
         }
         .task(id: phase) {
             guard phase == .active else { return }
-            #if DEBUG && targetEnvironment(simulator)
+            #if DEBUG && KAOS_PHONE_TRIAL
+            if !session.connected && session.phoneTrial != nil {
+                await session.requestTrial()
+            }
+            #elseif DEBUG && targetEnvironment(simulator)
             let file = URL.documentsDirectory.appending(path:"local-pilot.json")
             if let data = try? Data(contentsOf:file),
                let trial = try? JSONDecoder().decode([String:String].self,from:data) {
@@ -139,6 +143,16 @@ struct ReviewView: View {
     private var pairing: some View {
         Group {
             Text("Connect to Kaos").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+            #if DEBUG && KAOS_PHONE_TRIAL
+            Text("Keep this iPhone and your Mac on the same Wi-Fi. Allow local network access, then compare the IDs on both screens.").foregroundStyle(detail)
+            if session.phoneTrial != nil {
+                Button(session.busy ? "Connecting…" : "Try again") {
+                    Task { await session.requestTrial() }
+                }.buttonStyle(ReviewPrimaryButton()).disabled(session.busy)
+            } else {
+                Text("Start a new iPhone trial on your Mac to connect.")
+            }
+            #else
             Text("Open Phone in Kaos chat or Pair a device in Factory. Enter the port and paste the full invitation.").foregroundStyle(detail)
             TextField("Local port",text:$port).accessibilityLabel("Local port").keyboardType(.numberPad).textFieldStyle(.roundedBorder)
             SecureField("Invitation code",text:$code).accessibilityLabel("Invitation code").textFieldStyle(.roundedBorder).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -147,6 +161,7 @@ struct ReviewView: View {
                 code=""
                 Task { await session.pair(token,port:port) }
             }.buttonStyle(ReviewPrimaryButton()).disabled(code.isEmpty || session.busy)
+            #endif
         }
     }
 

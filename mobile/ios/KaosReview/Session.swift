@@ -49,6 +49,26 @@ struct Build: Decodable {
 }
 
 private final class LocalOnly: NSObject, URLSessionTaskDelegate {
+    #if DEBUG && KAOS_PHONE_TRIAL
+    let trial: PhoneTrial?
+    init(_ trial: PhoneTrial? = nil) { self.trial = trial }
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        let space = challenge.protectionSpace
+        guard let trial, space.host == trial.host, space.port == Int(trial.port),
+              space.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+              let trust = space.serverTrust,
+              let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
+              let leaf = chain.first, SecCertificateCopyData(leaf) as Data == trial.certificate,
+              SecTrustSetAnchorCertificates(trust, [leaf] as CFArray) == errSecSuccess,
+              SecTrustSetAnchorCertificatesOnly(trust, true) == errSecSuccess,
+              SecTrustEvaluateWithError(trust, nil) else {
+            completionHandler(.cancelAuthenticationChallenge, nil)
+            return
+        }
+        completionHandler(.useCredential, URLCredential(trust: trust))
+    }
+    #endif
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest,
@@ -89,13 +109,30 @@ final class ReviewSession: ObservableObject {
     private var device = ""
     private var sequence = 0
     private var generation = UUID()
-    private let network: URLSession = {
+    #if DEBUG && KAOS_PHONE_TRIAL
+    @Published private(set) var phoneTrial = PhoneTrial.take()
+    func requestTrial() async {
+        guard let trial = phoneTrial, trial.expires > Date().timeIntervalSince1970 else {
+            message = "Start a fresh iPhone trial on your Mac."
+            return
+        }
+        await pair(trial.code, port: String(trial.port))
+        if connected { phoneTrial = nil }
+    }
+    #endif
+    private lazy var network: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForResource = 8
         config.httpShouldSetCookies = false
         config.urlCache = nil
         config.urlCredentialStorage = nil
+        #if DEBUG && KAOS_PHONE_TRIAL
+        config.waitsForConnectivity = true
+        config.timeoutIntervalForResource = 25
+        return URLSession(configuration: config, delegate: LocalOnly(phoneTrial), delegateQueue: nil)
+        #else
         return URLSession(configuration: config, delegate: LocalOnly(), delegateQueue: nil)
+        #endif
     }()
 
     private func post(_ body: Data, authorization: String) async throws -> Data {
@@ -152,6 +189,11 @@ final class ReviewSession: ObservableObject {
         }
         let route = encrypted ? "relay/send" : "build"
         endpoint = URL(string: "http://127.0.0.1:\(n)/v1/\(route)")
+        #if DEBUG && KAOS_PHONE_TRIAL
+        guard let trial = phoneTrial, encrypted, trial.code == code, n == trial.port,
+              let url = URL(string: "https://\(trial.host):\(n)/v1/relay/send") else { return }
+        endpoint = url
+        #endif
         busy = true
         defer { busy = false }
         do {
