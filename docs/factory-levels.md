@@ -36,6 +36,14 @@ Use a trusted checkout. Factory repeats your commands in temporary copies, so ke
 3. Choose **Agent evolution → Review learned checks** and **Select specialists**. Inspect the files and tests before running. Kaos tests the combined change twice. It also removes each worker’s contribution in turn and repeats the test. Two passes with the change and two failures with exit code 1 without it support attribution. Check the reason for failure. An import error can also exit with code 1.
 4. Inspect the patch and apply only the work you want. A successful preview alone earns no credit. Duplicated inputs and rechecks cannot accumulate credit.
 
+### When Kaos leaves a specialist unscored
+
+Imagine a deduplication fix. With the fix, the test passes twice. Without it, the first run fails on a duplicate sighting and the second cannot import a module. Both commands exited with code 1. Their failure categories differ, so the result is inconclusive. The patch can still pass review. This assignment cannot earn a level or supply automatic promotion evidence.
+
+If the runner reports a recognizable resource error such as a full disk, check storage, memory and file limits. A failed acceptance check still blocks delivery. The runner failure alone cannot demote a specialist. Rerun after fixing the environment.
+
+Open **Build details → Independent evaluation** or inspect `kaos factory show RUN_ID --summary`. In an MCP client, call `harness_factory_show` with the project folder and run ID. Kaos returns a short reason for these two cases. Classification uses the last 2,000 characters of diagnostics and can miss unfamiliar errors. Two failures in the same category do not establish that a test covers every requirement.
+
 ## 3. Inspect a proposed correction
 
 In the example, photo import and field notes previously switched from `names.display(value)` to `names.canonical(value)` in different files and separate applied builds. A matching project check must already be active. Review any pending [project check](learning-310.md) separately.

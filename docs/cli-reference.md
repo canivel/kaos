@@ -86,6 +86,8 @@ kaos factory evolution --cwd . --action restore --key ID --approve
 kaos factory evolution --cwd . --mode off --approve
 ```
 
+Use `kaos factory show RUN_ID --summary` to inspect `evaluations` when a specialist was assessed. Each row names the worker number and verdict. An inconclusive row can include `reason` set to `runner_capacity` or `different_failures`. [Read the two examples](factory-levels.md#when-kaos-leaves-a-specialist-unscored).
+
 Modes are `off`, `evaluate`, `review` and `auto`. Use `reject` or `withdraw` with a verified run. Use `freeze`, `unfreeze`, `retire` and `restore` with the specialist key. [How levels and promotion work](factory-levels.md).
 
 ### Retrying acceptance

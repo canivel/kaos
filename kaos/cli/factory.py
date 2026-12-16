@@ -204,7 +204,16 @@ def show(obj, run_id, summary):
     run = execute(lambda: obj[0].get(run_id))
     if summary:
         keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed", "diagnosis", "recovery")
-        emit({k: run[k] for k in keys if k in run})
+        from kaos.harness.specialists import evaluation_summary
+        result = {k: run[k] for k in keys if k in run}
+        evaluations = [
+            {"worker": number, **summary}
+            for number, worker in enumerate(run.get("workers", []), 1)
+            if (summary := evaluation_summary(worker))
+        ]
+        if evaluations:
+            result["evaluations"] = evaluations
+        emit(result)
     else:
         emit(run)
 

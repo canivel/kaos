@@ -96,7 +96,7 @@ Three parts of a wildlife app need the same fix. Photo import and field notes al
 
 **Specialist evolution starts off.** Choose a project, set a daily limit and decide who can promote a revision. See which changes helped, give feedback or restore the baseline. A level alone never authorizes a change.
 
-[Follow the example](docs/factory-levels.md) · [Watch the scripted walkthrough](https://youtu.be/_Ss6cjJxmqs) · [Inspect the evaluation](benchmarks/factory/evolution)
+[See why a specialist can go unscored](docs/factory-levels.md#when-kaos-leaves-a-specialist-unscored) · [Follow the example](docs/factory-levels.md) · [Watch the scripted walkthrough](https://youtu.be/_Ss6cjJxmqs) · [Inspect the evaluation](benchmarks/factory/evolution)
 
 ## Retry the part that failed
 
