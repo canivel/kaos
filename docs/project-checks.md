@@ -86,7 +86,7 @@ Kaos selects active checks after edits. Exact text, settings and Python syntax c
 
 If two people independently share the same rule, Kaos runs one check. Withdrawing one copy preserves the local approval, measured outcomes and history for the remaining copy. To retire it across the team, remove all reviewed copies. A rule with a different value, project folder or test fingerprint is a separate decision.
 
-The Team view labels proposed removals **Removal pending review**. A proposed removal on an unmerged branch cannot disable another developer’s check. Offline, Kaos can only use the last reviewed data available locally. Retry sync after reconnecting. The read-only MCP tool `harness_team` shows the team view from the local checkout and cached review data. It does not fetch or change your learning settings.
+The Team view labels proposed removals **Removal pending review**. A proposed removal on an unmerged branch cannot disable another developer’s check. Offline, Kaos can only use the last reviewed data available locally. In a partial Git clone, reading review status does not download missing objects. If part of the reviewed snapshot is unavailable, Kaos waits to update the local checks. Fetch the missing team files and retry sync after reconnecting. The read-only MCP tool `harness_team` shows the team view from the local checkout and cached review data. It does not fetch or change your learning settings.
 
 ### What gets shared
 

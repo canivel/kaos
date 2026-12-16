@@ -64,10 +64,17 @@ class TeamError(Exception):
     pass
 
 
+def _local_git_env():
+    # Even ls-tree -l may request missing objects in a partial clone.
+    # Block transports too, including on Git versions predating NO_LAZY_FETCH.
+    return {**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "",
+            "GIT_NO_REPLACE_OBJECTS": "1", "GIT_TERMINAL_PROMPT": "0"}
+
+
 def _git(root: Path | str, *args: str, timeout: int = 20) -> tuple[int, str]:
     try:
         r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
-                           timeout=timeout, stdin=subprocess.DEVNULL)
+                           timeout=timeout, stdin=subprocess.DEVNULL, env=_local_git_env())
         return r.returncode, r.stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return 1, ""
@@ -492,14 +499,19 @@ def reviewed_paths(root: Path | str, *, sizes: dict | None = None) -> dict[str, 
     rc, out = _git(root, "ls-tree", "-rl", ref, "--", where.as_posix())
     if rc:
         return {}
-    files = {}
+    files, lengths = {}, {}
     for line in out.splitlines():
         meta, _, path = line.partition("\t")
         fields = meta.split()
-        if meta.startswith("100") and path and len(fields) == 4 and fields[3].isdigit():
+        if meta.startswith("100") and path:
+            if len(fields) != 4 or not fields[3].isdigit():
+                # A missing blob may contain a withdrawal or another copy of
+                # a still-valid check. Do not reconcile a partial snapshot.
+                return {}
             files[path] = fields[2]
-            if sizes is not None:
-                sizes[path] = int(fields[3])
+            lengths[path] = int(fields[3])
+    if sizes is not None:
+        sizes.update(lengths)
     return files
 
 
@@ -517,7 +529,7 @@ def _missing_reviews(root, sizes, reviewed, verified):
             result = subprocess.run(
                 ["git", "--no-replace-objects", "-C", str(root), "cat-file", "--batch"],
                 input="".join(f"{oid}\n" for _, oid, _ in batch).encode(),
-                env={**os.environ, "GIT_NO_LAZY_FETCH": "1"}, capture_output=True, timeout=10)
+                env=_local_git_env(), capture_output=True, timeout=10)
         except (OSError, subprocess.SubprocessError):
             return
         if result.returncode:
