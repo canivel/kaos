@@ -31,6 +31,12 @@ Provider verification and delivery are separate. The service and gateway can rea
 
 Each private conversation maps to one host and project. Messages from the pairing second or earlier are rejected. The prototype uses second-resolution timestamps. Send distinct requests at least one second apart. If the host crashes after consuming a message, check status and submit a new request when necessary. Delivery alone never means a task finished.
 
+### Set limits for each private conversation
+
+The local test host accepts up to 30 new requests per rolling minute per link. It holds up to 20 waiting requests while a host is away. To try different settings, pass `per_minute` and `pending_limit` to `Inbox` on every process that receives messages. Use positive integers. Accepted counts survive process restarts. Retries of the same event and rejected requests do not consume additional capacity.
+
+The host checks the deadline again after verifying the message and obtaining the database lock. An expired reply cannot shorten the minimum time between sends. On cleanup, Kaos keeps inbound timestamps for up to 60 seconds and outbound attempt timestamps for up to 300 seconds to cover the longest supported interval. Unlinking clears those timestamps. No message text is stored in the counters.
+
 ## Before connecting real users
 
 Validate provider enrollment, limits and costs with authorized accounts. Test secure host and device enrollment, key rotation, outbound delivery, rate limiting and reconnect after sleep. Review cross-organization isolation and data retention independently. Keep group chats disabled until membership, consent, thread scope and visibility have their own checks. [See the release plan](roadmap/releases-39-41.md#remote-access-from-messaging-apps).
@@ -46,3 +52,19 @@ Open **Software Factory → Build queue → Messaging**. Each connected test ada
 Run `kaos factory message-status --cwd .` or call `harness_factory_runs` with `{"cwd":".","messaging":true}`. Both show the same counts, with deadlines in Unix seconds. A folder without exposed links returns `{"messaging":[]}`. Neither view includes sender IDs, message text, project names or pairing keys.
 
 To reproduce the full local handoff, run `python -m pytest -q tests/test_message_factory.py` with the offline sandbox available. Each adapter delivers a signed or authenticated sample request. The test confirms the host decision, runs a scripted editor with real verification, restarts the mailbox and delivers the same request again. The host must keep one build in review and leave the project untouched.
+
+## Test a private reply offline
+
+Run `python -m pytest -q tests/test_message_replies.py`. Each fixture pairs one private conversation and asks for the current build status. The sender receives only the state and counts. The project name, request, notes, patch and logs stay on the host.
+
+Outgoing replies are off by default. The test host opts in with `Conversation(..., replies=True)`. A poll of `status` or `result` stores one encrypted snapshot until its original deadline. Pass the original route and a local callback to `message_replies.deliver`. You can configure the minimum interval between attempts and the maximum number of tries within the request deadline.
+
+| Local transport result | What happens next |
+| --- | --- |
+| `True` | The transport accepted the reply. This gives no evidence that a person read it. |
+| `Refused(delay=5)` | The transport confirms it declined the reply. Wait at least five seconds before trying again, within the attempt and expiry limits. |
+| `Refused()` | Stop trying. |
+| Timeout or missing acknowledgment | Delivery is uncertain. Request a new status. |
+| Host interrupted during a send | The attempt stays marked as sending until expiry. Kaos will not repeat it. |
+
+The Factory queue, `kaos factory message-status --cwd .` and `harness_factory_runs` with `{"cwd":".","messaging":true}` show the reply counts for explicitly enabled projects. Counts expire with the request. Unlinking drops pending replies. A reply already passed to a transport cannot be recalled.

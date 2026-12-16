@@ -20,6 +20,23 @@ def report(folder, *, now=None):
     now = int(time.time() if now is None else now)
     db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=1)
     try:
+        db.execute("BEGIN")
+        replies = {}
+        if db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='outbox'"
+        ).fetchone():
+            for provider, state, count in db.execute(
+                """
+                SELECT v.provider, o.state, count(*)
+                  FROM message_views v JOIN links l ON v.handle=l.handle
+                  JOIN outbox o ON o.handle=l.handle
+                 WHERE v.folder=? AND l.created<=? AND l.expires>? AND o.deadline>?
+                 GROUP BY v.provider, o.state
+                """,
+                (_key(folder), now, now, now),
+            ):
+                if state in {"waiting", "sending", "uncertain", "accepted", "refused"}:
+                    replies.setdefault(provider, {})[state] = count
         rows = db.execute(
             """
             SELECT provider,count(DISTINCT l.handle),count(i.identifier),
@@ -34,6 +51,13 @@ def report(folder, *, now=None):
     finally:
         db.close()
     return [
-        dict(provider=provider, links=links, waiting=waiting, expires=expires, earliest=deadline)
+        dict(
+            provider=provider,
+            links=links,
+            waiting=waiting,
+            expires=expires,
+            earliest=deadline,
+            **({"replies": replies[provider]} if provider in replies else {}),
+        )
         for provider, links, waiting, expires, deadline in rows
     ]
