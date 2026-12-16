@@ -217,7 +217,9 @@ struct ReviewView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(white: 0.14), in: RoundedRectangle(cornerRadius: 14))
             }
-            TextField("Add a note",text:$session.draft.text).textFieldStyle(.roundedBorder)
+            TextField("Add a note", text: $session.draft.text,
+                      prompt: Text("Add a note").foregroundColor(detail))
+                .textFieldStyle(.roundedBorder)
                 .focused($editingNote)
                 .submitLabel(.done)
                 .onSubmit { editingNote = false }
@@ -245,7 +247,9 @@ struct ReviewView: View {
                 !voice.hint.isEmpty ? voice.hint :
                 voice.supported ? "On-device speech adds text here. Review before sending." :
                 "Local speech is unavailable. Type your note.")
-                .font(.footnote).foregroundStyle(detail)
+                .font(.subheadline).foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 4)
             Button(session.draft.needsConfirmation ? "Review resend" : "Send note") {
                 if session.draft.needsConfirmation {
                     resend = draft
