@@ -850,6 +850,13 @@ Three rules:
 2. **Every lesson can be measured.**
    `kaos lessons credit <id> --task "..." --verify "..."` replays the task on
    isolated worktrees with and without the entry and records the difference.
+   If either run reports an empty or fully skipped suite, Kaos excludes the pair.
+   In JSON, `trials` counts completed pairs, `skipped` counts excluded pairs and
+   `delta` is null when none completed. The cost still includes every attempt.
+   After an inconclusive evaluation, automatic replay defers that lesson for
+   24 hours. In MCP, `harness_lessons` reports average `credit` and the number
+   of completed evaluations in `credit_n`. A zero average means no net change.
+   A null value means there is no measurement yet.
 3. **One switch turns it off.** `--no-learn` makes KAOS a journaled wrapper
    and nothing more.
 

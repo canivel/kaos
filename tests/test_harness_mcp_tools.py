@@ -80,3 +80,36 @@ def test_task_preview_is_read_only_and_matches_cli(afs, repo):
     assert cli.exit_code == 0, cli.exception
     assert json.loads(cli.output) == result
     assert bank.entries(scope) == before
+
+
+def test_lessons_show_unmeasured_and_neutral_credit_separately(afs, repo):
+    bank = MemoryBank(afs._get_conn)
+    item = bank.add(scope_key(str(repo)), "record", "Keep image metadata intact", kind="lesson")
+    [entry] = call(afs, "harness_lessons", cwd=str(repo))["entries"]
+    assert entry["credit"] is None and entry["credit_n"] == 0
+    bank.record_credit(item.entry_id, 0)
+    [entry] = call(afs, "harness_lessons", cwd=str(repo))["entries"]
+    assert entry["credit"] == 0 and entry["credit_n"] == 1
+
+
+def test_cli_shows_inconclusive_evaluations_without_scoring(afs, repo, monkeypatch):
+    from click.testing import CliRunner
+    from kaos.cli.harness import lessons
+    from kaos.harness import learning
+
+    async def no_result(*args, **kwargs):
+        return {"trials": 0, "delta": None, "skipped": 1}
+
+    monkeypatch.setattr(learning, "measure_credit", no_result)
+    db = afs.conn.execute("pragma database_list").fetchone()[2]
+    bank = MemoryBank(afs._get_conn)
+    item = bank.add(scope_key(str(repo)), "record", "Keep image metadata intact", kind="lesson")
+    options = ["--db", db, "--cwd", str(repo)]
+    runner = CliRunner()
+    show = runner.invoke(lessons, [*options, "show", item.entry_id])
+    assert show.exit_code == 0 and "unmeasured" in show.output
+    action = [*options, "credit", item.entry_id, "--agent", "fake", "--task", "Resize",
+              "--verify", "score"]
+    result = runner.invoke(lessons, action)
+    assert result.exit_code == 0 and "Inconclusive" in result.output
+    assert runner.invoke(lessons, [*action, "--trials", "0"]).exit_code == 2

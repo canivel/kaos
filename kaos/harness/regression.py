@@ -33,6 +33,33 @@ _LIMIT = 128_000
 _ERRORS = (OSError, WorkspaceError, ValueError, subprocess.SubprocessError)
 
 
+_EMPTY = re.compile(r"^[= \t]*(?:Ran 0 tests?\b|(?:#|ℹ) tests 0[ \t]*$|no tests (?:ran|found)\b)", re.I | re.M)
+
+
+# A test runner can exit zero when it skipped every case. Never turn this
+# into positive evidence for keeping a check, or negative evidence against it.
+_SKIPPED = re.compile(
+    r"^[= ]*\d+ (?:skipped|xfailed|deselected)(?:, \d+ (?:skipped|xfailed|deselected|warnings?))*"
+    r" in [\d.]+s(?: \([\d:]+\))?[= ]*$"  # pytest
+    r"|^Ran (\d+) tests? in [\d.]+s\s+OK \(skipped=\1\)$"  # unittest
+    r"|^(?:#|ℹ) pass 0[ \t]*$"  # Node's TAP and spec summaries
+    r"|^Tests:\s+(?:\d+ (?:skipped|todo),\s+)+\d+ total\s*$",  # Jest
+    re.I | re.M,
+)
+_COLOR = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def no_tests(output: str, *, success: bool = True) -> bool:
+    """Recognize explicit empty or all-skipped summaries. Silent commands are valid."""
+    clean = _COLOR.sub("", output).replace("\r", "")
+    # Node also reports zero passes when every assertion failed.
+    return bool(_EMPTY.search(clean) or (success and _SKIPPED.search(clean)))
+
+
+def passed(result):
+    return result.returncode == 0 and not no_tests(result.output)
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -161,7 +188,7 @@ class TestFeedback:
         except _ERRORS:
             session._check_event(note="Kaos could not recheck the previously failing tests.")
             return stop
-        if result.returncode == 0:
+        if passed(result):
             return stop
         note = ("The project tests still fail after the edit." if 0 < result.returncode < 124
                 else "The final project test run did not complete.")
@@ -318,7 +345,7 @@ def _validate(workspace, before, after, command, rule, data):
             return None
         if new is None:
             new = _run(workspace, after, command)
-        if new.returncode:
+        if not passed(new):
             return None
         labels = {label: pos for label, pos in labels.items()
                   if "KAOS_EXPECT:" + label not in new.output}
@@ -369,7 +396,7 @@ async def retry_loop(session, before, command):
                 and await _permit(session, command, "Verify the repaired edit")):
             after = ws.snapshot("loop repair")
             result = await asyncio.to_thread(_run, ws, after, command)
-            if not result.returncode:
+            if passed(result):
                 return stop
     except _ERRORS:
         pass
@@ -531,6 +558,10 @@ def repair_examples(session, report):
 
 def record(report, rules, result):
     """Attribute failures only to tests whose marker the runner actually emitted."""
+    if not result.returncode and no_tests(result.output):
+        report["problems"].append(
+            "No tests ran. Check test discovery and skip conditions before relying on this result.")
+        return
     report["checked"] += len(rules)
     report["regressions"] = [rule.test for rule, _ in rules]
     if not result.returncode:
@@ -567,21 +598,32 @@ def verify(session, command, result, report):
     valid = _guard(session, active(session), command, report, verified=verified)
     if verified:
         report["recovered"] = [rule.test for rule, _ in valid if rule in verified]
-    if valid:
+    if valid and not result.returncode and no_tests(result.output) and all(
+            rule in verified for rule, _ in valid):
+        # An older branch can contain zero tests. Only an unchanged tree with
+        # an actual successful isolated run for every missing test qualifies.
+        report["checked"] += len(valid)
+        report["regressions"] = [rule.test for rule, _ in valid]
+    elif valid:
         record(report, valid, result)
 
 
+def _failure_labels(result):
+    return {m[1] for m in _MARK.finditer(result.output.encode())}
+
+
 def _alternate_failure(valid, recovered, result):
-    """Find one other failing assertion in a locally proven, missing test file."""
+    """All labels must belong uniquely to the same missing test file."""
     if len(recovered) != 1 or not 0 < result.returncode < 124:
         return None
-    markers = {m[1] for m in _MARK.finditer(result.output.encode())}
-    if len(markers) != 1 or any(rule.label.encode() in markers for rule, _ in valid):
+    markers = _failure_labels(result)
+    if not markers or any(rule.label.encode() in markers for rule, _ in valid):
         return None
     path, data = recovered[0]
     matches = [m for m in _MARK.finditer(data) if m[1] in markers]
-    if len(matches) != 1:
+    if len(matches) != len(markers) or {m[1] for m in matches} != markers:
         return None
+    # One diagnostic in source order, independent of test scheduling.
     match = matches[0]
     return path, match[1].decode(), data.count(b"\n", 0, match.start()) + 1
 
@@ -597,10 +639,11 @@ async def _confirm_alternate(session, snapshot, command, valid, recovered, resul
     if not failure or not await _permit(session, command, "Confirm failure with and without the saved test"):
         return valid
     baseline = await asyncio.to_thread(_run, session.workspace, snapshot, command)
-    if baseline.returncode:
+    if not passed(baseline):
         return valid
     repeat = await asyncio.to_thread(_run, session.workspace, snapshot, command, recovered=recovered)
-    if _alternate_failure(valid, recovered, repeat) != failure:
+    if (_alternate_failure(valid, recovered, repeat) != failure
+            or _failure_labels(repeat) != _failure_labels(result)):
         return valid
     path, label, line = failure
     return [(replace(rule, label=label, line=line) if rule.test == path else rule, item)
@@ -638,7 +681,7 @@ async def replay(session, changed, report, learned=(), *, retry=False):
                 report["problems"].append("Project changed during isolated replay. Check again.")
                 return
             report["recovered"] = [path for path, _ in recovered]
-            if not result.returncode:
+            if passed(result):
                 session._replay_receipt = (command, snapshot, tuple(
                     rule for rule, _ in valid if rule.test in report["recovered"]))
         record(report, valid, result)

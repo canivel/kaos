@@ -16,25 +16,10 @@ _RUNNER = {"package.json", "pyproject.toml", "Makefile", "Cargo.toml", "pytest.i
            "setup.cfg", "tox.ini", "conftest.py", "go.mod", "pom.xml", "build.gradle"}
 _ASSERTION = re.compile(r"AssertionError|ERR_ASSERTION|assertion failed|KAOS_EXPECT:|"
                         r"(?m:^E +assert |^FAIL: )", re.I)
-_EMPTY = re.compile(r"Ran 0 tests?\b|^(?:#|ℹ) tests 0\s*$|no tests (?:ran|found)", re.I | re.M)
-
-
-# A test runner can exit zero when it skipped every case. Never turn this
-# into positive evidence for keeping a check, or negative evidence against it.
-_SKIPPED = re.compile(
-    r"^[= ]*\d+ (?:skipped|xfailed|deselected)(?:, \d+ (?:skipped|xfailed|deselected|warnings?))*"
-    r" in [\d.]+s(?: \([\d:]+\))?[= ]*$"  # pytest
-    r"|^Ran (\d+) tests? in [\d.]+s\s+OK \(skipped=\1\)$"  # unittest
-    r"|^(?:#|ℹ) pass 0[ \t]*$"  # Node's TAP and spec summaries
-    r"|^Tests:\s+(?:\d+ (?:skipped|todo),\s+)+\d+ total\s*$",  # Jest
-    re.I | re.M,
-)
-_COLOR = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def _score(result):
-    output = _COLOR.sub("", result.output).replace("\r", "")
-    if _EMPTY.search(output) or (result.returncode == 0 and _SKIPPED.search(output)):
+    if regression.no_tests(result.output, success=result.returncode == 0):
         return None
     if result.returncode == 0:
         return True

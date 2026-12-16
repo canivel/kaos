@@ -879,6 +879,9 @@ def lessons_show(ctx, entry):
     console.print(f"[bold]{escape(display_text(e))}[/bold]\n"
                   f"{e['layer']}/{e['kind']} · {e['status']} · uses {e['uses']} · wins {e['wins']}"
                   f" · session {e['source_session']}")
+    if e["kind"] in ("lesson", "check"):
+        credit = f"{e['credit']:+.2f}" if e["credit_n"] else "unmeasured"
+        console.print(f"Credit {credit} · {e['credit_n']} completed evaluations")
     for op in trace["ops"]:
         console.print(f"  op {op['operation']} at {op['created_at']} "
                       f"{'' if op['accepted'] else '(rejected: ' + str(op['reject_reason']) + ')'}")
@@ -899,7 +902,7 @@ def lessons_show(ctx, entry):
 @click.option("--task", required=True, help="Task to replay")
 @click.option("--verify", "verify_cmd", required=True, help="Test command that scores it")
 @click.option("-a", "--agent", default=None)
-@click.option("--trials", default=1)
+@click.option("--trials", type=click.IntRange(min=1), default=1)
 @click.option("--config-file", default=None)
 @click.pass_context
 def lessons_credit(ctx, entry, task, verify_cmd, agent, trials, config_file):
@@ -920,9 +923,13 @@ def lessons_credit(ctx, entry, task, verify_cmd, agent, trials, config_file):
         on_progress=None if _as_json(ctx) else lambda m: console.print(f"[dim]{m}[/dim]")))
     if _as_json(ctx):
         click.echo(json.dumps(out, indent=2))
+    elif out["delta"] is None:
+        console.print("Inconclusive. No tests ran in at least one arm of each pair. Credit is unchanged.")
     else:
-        console.print(f"with: {out['with_pass']}/{trials} pass · without: "
-                      f"{out['without_pass']}/{trials} pass · credit {out['delta']:+.2f}")
+        console.print(f"with: {out['with_pass']}/{out['trials']} pass · without: "
+                      f"{out['without_pass']}/{out['trials']} pass · credit {out['delta']:+.2f}")
+        if out["skipped"]:
+            console.print(f"Excluded {out['skipped']} pairs with missing test results.")
 
 
 # ── kaos usage ──────────────────────────────────────────────────────

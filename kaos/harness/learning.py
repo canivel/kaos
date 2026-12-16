@@ -498,7 +498,10 @@ async def measure_credit(
     with the outcome (``credit_measurement``): a lesson can pay for itself in
     effort without changing pass or fail. Nothing acts on the cost yet.
     """
+    from kaos.harness.regression import no_tests
     from kaos.harness.session import Permissions, Session
+    if trials < 1:
+        raise ValueError("At least one comparison is required.")
     bank = MemoryBank(afs._get_conn)
     scope = workspace.scope
     entry = bank.get(entry_id)
@@ -529,6 +532,8 @@ async def measure_credit(
             try:
                 await session.prompt(task)
                 passed = session.verify(verify_cmd)
+                if no_tests(session.last_verify_output, success=passed):
+                    passed = None
             finally:
                 await session.close()
             used = session.usage_total
@@ -545,24 +550,31 @@ async def measure_credit(
             if on_progress:
                 on_progress(f"trial {i + 1}/{trials}: {label}")
             runs.append(await arm(label, without, i))
-    w = [r["passed"] for r in runs if r["arm"] == "with"]
-    wo = [r["passed"] for r in runs if r["arm"] == "without"]
-    delta = (sum(w) / len(w)) - (sum(wo) / len(wo))
-    bank.record_credit(entry_id, delta)
+    # Keep cost and provenance for both arms. A missing result voids its
+    # whole pair, otherwise a skipped arm could reward or retire a lesson.
+    pairs = [(a["passed"], b["passed"]) for a, b in zip(runs[::2], runs[1::2])
+             if a["passed"] is not None and b["passed"] is not None]
+    with_pass = sum(a for a, _ in pairs)
+    without_pass = sum(b for _, b in pairs)
+    delta = (with_pass - without_pass) / len(pairs) if pairs else None
+    if delta is not None:
+        bank.record_credit(entry_id, delta)
 
     def mean(arm: str, key: str) -> float:
         vals = [r[key] for r in runs if r["arm"] == arm]
         return round(sum(vals) / len(vals), 1) if vals else 0.0
-    out = {"entry_id": entry_id, "delta": delta, "with_pass": sum(w),
-           "without_pass": sum(wo), "trials": trials, "runs": runs,
+    out = {"entry_id": entry_id, "delta": delta, "with_pass": with_pass,
+           "without_pass": without_pass, "trials": len(pairs), "skipped": trials - len(pairs),
+           "runs": runs,
            "snapshot": snapshot, "left_out": len(taught_there),
            "cost": {arm: {"tool_calls": mean(arm, "turn_tools"), "tokens": mean(arm, "tokens")}
                     for arm in ("with", "without")},
            "models": sorted({r["model"] for r in runs if r["model"]})}
     try:
         # every measurement by itself, not only the running mean kept on the entry
-        afs.events.log(runs[0]["session_id"], "credit_measurement", {
-            k: out[k] for k in ("entry_id", "delta", "with_pass", "without_pass", "trials",
+        event = "credit_measurement" if pairs else "lesson_credit_skipped"
+        afs.events.log(runs[0]["session_id"], event, {
+            k: out[k] for k in ("entry_id", "delta", "with_pass", "without_pass", "trials", "skipped",
                                 "left_out", "cost", "models")})
         afs.conn.commit()
     except Exception:  # noqa: BLE001 — the record is an extra

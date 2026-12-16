@@ -256,3 +256,8 @@ def test_partial_skips_do_not_erase_success(output):
 def test_zero_passes_with_real_assertion_failure():
     result = SimpleNamespace(output="ERR_ASSERTION\n# pass 0\n# fail 1", returncode=1)
     assert check_credit._score(result) is False
+
+
+def test_a_quoted_error_in_a_pass_is_not_an_empty_suite():
+    result = SimpleNamespace(returncode=0, output="Checking error message 'No tests found'\n# pass 1")
+    assert check_credit._score(result) is True

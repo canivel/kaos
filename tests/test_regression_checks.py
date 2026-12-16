@@ -636,3 +636,78 @@ async def test_native_agent_cannot_override_a_failing_suite_by_saying_done(proje
         assert result.stop_reason == ("end_turn" if correct else "check_failed")
         if not correct:
             assert session.outcome == "fail"
+
+
+# A zero exit status can come from a missing fixture, not a passing assertion.
+CONDITIONAL = TEST.replace("        data =", """        if Path('offline').exists():
+            self.skipTest('fixture unavailable')
+        data =""")
+
+
+@pytest.mark.asyncio
+async def test_all_skipped_cannot_prove_a_correction(project):
+    project[1].write_text("report.json", BAD)
+    async with configured(project, {**FIX, "offline": "1", "test_report.py": CONDITIONAL}) as s:
+        await s.prompt("Fix hidden totals.")
+        assert not regression.active(s)
+        assert not s.checked_correction
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing", [False, True])
+async def test_no_repair_prompt_or_receipt_when_all_regressions_skipped(project, missing):
+    _, ws = project
+    ws.write_text("report.json", BAD)
+    async with configured(project, {**FIX, "test_report.py": CONDITIONAL}) as s:
+        await s.prompt("Fix hidden totals.")
+        assert regression.active(s)
+    if missing:
+        (ws.root / "test_report.py").unlink()
+    async with configured(project, {"offline": "1", "report.json": BAD}) as s:
+        result = await s.prompt("Change the export.")
+        assert result.stop_reason == "check_failed"
+        assert len(s.backend.prompts) == 1
+        assert "only_visible_rows" not in s.backend.prompts[0]
+        assert not s._replay_receipt
+        assert not s.verify(COMMAND)
+        assert not checks.timeline(s.afs, s.scope)[0]["recent"]
+
+
+@pytest.mark.asyncio
+async def test_receipt_for_recovered_test_survives_empty_live_branch(project):
+    _, ws = project
+    ws.write_text("report.json", BAD)
+    async with configured(project, FIX) as s:
+        await s.prompt("Fix hidden totals.")
+    (ws.root / "test_report.py").unlink()
+    async with configured(project, {"report.json": GOOD + "\n"}) as s:
+        assert (await s.prompt("Format the export.")).stop_reason == "end_turn"
+        # Some runners exit zero when no tests are present in the live tree.
+        from kaos.harness.workspace import CommandResult
+        report = checks.scan(s, [])
+        regression.verify(s, COMMAND, CommandResult(0, "Ran 0 tests in 0.00s"), report)
+        assert report["recovered"] == ["test_report.py"] and not report["problems"]
+        assert not (ws.root / "test_report.py").exists()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("repeat,permitted", [
+    ("KAOS_EXPECT:second KAOS_EXPECT:first", True),
+    ("KAOS_EXPECT:first", False),
+    ("KAOS_EXPECT:first KAOS_EXPECT:second KAOS_EXPECT:unknown", False),
+    ("", False),
+])
+async def test_recovered_multiple_assertions_require_same_complete_set(project, monkeypatch, repeat, permitted):
+    from kaos.harness.workspace import CommandResult
+    rule = regression.Regression("regression", "test.py", "original", "a"*64, "b"*64, 1)
+    rules = [(rule, {})]
+    data = b"KAOS_EXPECT:original\nKAOS_EXPECT:first\nKAOS_EXPECT:second"
+    saved = [("test.py", data)]
+    failure = CommandResult(1, "KAOS_EXPECT:first KAOS_EXPECT:second")
+    runs = iter([CommandResult(0, "1 passed"), CommandResult(int(bool(repeat)), repeat)])
+    monkeypatch.setattr(regression, "_run", lambda *_args, **_kwargs: next(runs))
+    async with configured(project) as s:
+        confirmed = await regression._confirm_alternate(s, "s", COMMAND, rules, saved, failure)
+    assert confirmed[0][0].label == ("first" if permitted else "original")
+    assert rules[0][0] == rule
+    assert regression._alternate_failure(rules, [("test.py", data + b"\nKAOS_EXPECT:first")], failure) is None
