@@ -1,6 +1,7 @@
 """A suggestion does not count as evidence or give permission to edit."""
 
 import json
+import os
 import sys
 
 from click.testing import CliRunner
@@ -12,6 +13,12 @@ from kaos.harness.factory import preflight
 from kaos.harness.mcp_tools import dispatch
 from tests.test_component_agents import build, env, proposal, OK  # noqa: F401
 from tests.test_harness_session import reply
+
+
+# The Windows isolation runner can only read the dedicated test interpreter.
+PYTHON = ("& " if os.name == "nt" else "") + f'"{os.getenv("KAOS_TEST_PYTHON", sys.executable)}"'
+VERIFY = f'{PYTHON} -B -c "import core;assert core.value()>=1"'
+ACCEPT = f'{PYTHON} -B -c "import core;assert core.value()==2"'
 
 
 def test_independent_signals_and_custom_contract():
@@ -65,7 +72,7 @@ def test_multi_worker_cases_match_local_tasks(tmp_path):
 async def test_repair_keeps_first_failure_without_sending_diagnostics(env):  # noqa: F811
     root, db = env
     (root / "smoke.py").write_text("import core\nassert core.value() == 2, 'PRIVATE_LOG'\n")
-    verify = f'"{sys.executable}" -B smoke.py'
+    verify = f"{PYTHON} -B smoke.py"
     run, seen = await build(
         env,
         [
@@ -74,6 +81,7 @@ async def test_repair_keeps_first_failure_without_sending_diagnostics(env):  # n
             reply(calls=[("write_file", dict(path="core.py", content=OK))]),
         ],
         verify=verify,
+        accept=ACCEPT,
     )
     assert run["state"] == "review", run["error"]
     assert len(seen) == 3
@@ -84,7 +92,9 @@ async def test_repair_keeps_first_failure_without_sending_diagnostics(env):  # n
 
 @pytest.mark.asyncio
 async def test_abort_on_budget_still_leaves_project_intact(env):  # noqa: F811
-    run, seen = await build(env, [proposal("def value():return 0\n")] * 2, limit="2 calls")
+    run, seen = await build(
+        env, [proposal("def value():return 0\n")] * 2, limit="2 calls", verify=VERIFY, accept=ACCEPT
+    )
     assert run["state"] == "failed" and len(seen) == 2 and not run["files"]
 
 
