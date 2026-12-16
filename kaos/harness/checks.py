@@ -389,16 +389,60 @@ def learn(session, snapshot, changed, text, mode, *, proposals=None):
     return saved
 
 
-def review_required(session, proposals, hits):
-    """Only this turn's proven replacements can interrupt a conflicting repair."""
-    if not proposals or not hits:
-        return []
+def _save_reviews(session, reviews):
+    if reviews != session.check_reviews:
+        session.afs.set_state(session.agent_id, "check_reviews", reviews)
+        session.check_reviews = reviews
+
+
+def remember_reviews(session, changed, proposals, hits):
+    """Remember failing paths for session checks, with conflicting IDs only for proven reversals."""
+    if not hits and not session.check_reviews:
+        return
+    touched = set(changed)
+    reviews = {p: {} if p in touched else rules for p, rules in session.check_reviews.items()}
     by_path = {}
     for hit in hits:
-        by_path.setdefault(hit["path"], set()).add(hit["entry_id"])
-    active = ConflictIndex(entries(session.bank, session.scope))
-    return sorted({eid for path, rule, eid in proposals if path in by_path
-                   and by_path[path].intersection(active.find(rule))})
+        path = hit["path"]
+        if path in touched:
+            reviews.setdefault(path, {})
+            by_path.setdefault(path, set()).add(hit["entry_id"])
+    if proposals and by_path:
+        active = ConflictIndex(entries(session.bank, session.scope))
+        for path, rule, eid in proposals:
+            for clash in by_path.get(path, set()).intersection(active.find(rule)):
+                reviews[path].setdefault(clash, []).append(eid)
+    _save_reviews(session, reviews)
+
+
+def session_paths(session):
+    """Reverting to the session's starting bytes can itself break a newer rule."""
+    changed = session.workspace.changed_files(session.start_snapshot)
+    return sorted(set(changed).union(session.check_reviews))
+
+
+def flag_reviews(session, report, *, recheck=False):
+    """Show active conflicts and return true only if they explain every failure."""
+    if not session.check_reviews:
+        return False
+    if recheck and not report["problems"]:
+        # Preserve path coverage, but never excuse a later regression with an old decision.
+        _save_reviews(session, {path: {} for path in session.check_reviews})
+        return False
+    alternatives = set()
+    covered = 0
+    for hit in report["hits"]:
+        ids = session.check_reviews.get(hit["path"], {}).get(hit["entry_id"])
+        if ids:
+            alternatives.update(ids)
+            covered += 1
+    if not alternatives:
+        return False
+    report["review_required"] = sorted(alternatives)
+    report["note"] = ("Check review required. The edit conflicts with an active check. "
+                      "Kaos kept your edit and paused automatic repair. "
+                      "Open Learning to compare the checks before continuing.")
+    return covered == len(report["problems"]) == len(report["hits"])
 
 
 class _ScanIndex:

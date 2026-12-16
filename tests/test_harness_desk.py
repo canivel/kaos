@@ -1118,3 +1118,30 @@ def test_unfinished_desktop_turn_reports_partial_edits(desk, client, repo, stop)
     assert "Removed `a.txt`." in text and "Next step" in text
     assert ("Verification failed" if stop == "check_failed" else "partial changes") in text
     assert "passed" not in text
+
+
+def test_compare_checks_rechecks_original_file_after_reversal(client, desk, repo):
+    from kaos.harness import checks
+
+    client.post("/api/desk/prefs", json={"agent": "fake", "learning": "auto"})
+    path = repo / "export.ts"
+    path.write_text("compact")
+    info = client.post("/api/desk/conversations", json={"cwd": str(repo)}).json()
+    s = desk.conversations[info["id"]].session
+    path.write_text("wide")
+    old, = checks.learn(s, s.start_snapshot, [path.name], "Replace `compact` with `wide`.", "auto")
+    second = s.workspace.snapshot("export")
+    path.write_text("compact")
+    proposals = []
+    new, = checks.learn(s, second, [path.name], "Replace `wide` with `compact`.", "auto",
+                        proposals=proposals)
+    hits = checks.scan(s, [path.name])["hits"]
+    checks.remember_reviews(s, [path.name], proposals, hits)
+    url = "/api/desk/conversations/" + s.agent_id + "/checks"
+    report = client.post(url, json={}).json()
+    assert report["review_required"] == [new["entry_id"]] and report["problems"]
+    for entry, status in [(old, "rejected"), (new, "active")]:
+        assert client.post("/api/desk/learning/entry",
+                           json={"entry_id": entry["entry_id"], "status": status}).is_success
+    report = client.post(url, json={}).json()
+    assert report["checked"] == 1 and not report["problems"] and not report.get("review_required")

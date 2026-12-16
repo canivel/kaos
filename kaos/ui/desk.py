@@ -1147,14 +1147,15 @@ async def api_action(request: Request) -> JSONResponse:
             conv.emit("note", {"text": "last turn undone" if conv.session.undo()
                                else "nothing to undo"})
         elif action == "checks":
-            from kaos.harness.checks import scan
+            from kaos.harness.checks import flag_reviews, scan, session_paths
             s = conv.session
             if conv.busy or not s.learning or s.check_mode == "off":
                 raise ValueError("Finish the turn and enable learning first.")
-            changed = s.workspace.changed_files(s.start_snapshot)
+            changed = session_paths(s)
             from kaos.harness.regression import replay
             report = scan(s, changed)
             await replay(s, changed or ["."], report)
+            flag_reviews(s, report, recheck=True)
             conv.emit("project_check", report)
             return JSONResponse(report)
         elif action == "verify":

@@ -32,7 +32,7 @@ from typing import Any, Awaitable, Callable
 from kaos.harness import budget as _budget
 from kaos.harness import recap
 from kaos.harness.acp import ACPClient, ACPError, AgentSpec, content_text
-from kaos.harness.bank import MemoryBank
+from kaos.harness.bank import UNSCORED_SOURCES, MemoryBank
 from kaos.harness.loop_guard import LoopGuard
 from kaos.harness.permissions import MUTATING_KINDS, Permissions  # noqa: F401 — re-exported
 from kaos.harness.remote import REMOTE_TOOLS as _REMOTE_TOOLS
@@ -1086,6 +1086,7 @@ class Session:
         from kaos.harness.autopilot import settings
         self.check_mode = settings(config)["mode"] if learning else "off"
         self.checked_correction = False
+        self.check_reviews: dict[str, dict[str, list[str]]] = {}
         self.agent_id: str | None = session_id
         self.metadata = metadata or {}
         self.bank = MemoryBank(afs._get_conn)
@@ -1286,6 +1287,7 @@ class Session:
                 "cwd": str(self.workspace.root), "scope": self.scope,
                 **self.metadata})
         else:
+            self.check_reviews = self.afs.get_state_or(self.agent_id, "check_reviews", {})
             self.checked_correction = self.afs.get_state_or(self.agent_id, "checked_correction", False)
             self.transcript = self.afs.get_state_or(self.agent_id, "transcript", [])
             self.turn_snapshots = self.afs.get_state_or(self.agent_id, "turn_snapshots", [])
@@ -1371,16 +1373,11 @@ class Session:
         if learned or report["hits"]:
             self.checked_correction = True
             self.afs.set_state(self.agent_id, "checked_correction", True)
+        checks.remember_reviews(self, changed, proposals, report["hits"])
         if not report["checked"] and not report["problems"]:
             return stop, changed
-        conflict = checks.review_required(self, proposals, report["hits"])
-        if conflict:
-            # Neither approve a new policy nor ask the agent to undo this edit.
-            # Keep the failing result until the person resolves the conflict.
-            report["review_required"] = conflict
-            report["note"] = ("Check review required. The edit conflicts with an active check. "
-                              "Kaos kept your edit and paused automatic repair. "
-                              "Open Learning to compare the checks before continuing.")
+        review_only = checks.flag_reviews(self, report)
+        conflict = report.get("review_required")
         repair = bool(not conflict and report["hits"] and getattr(self.permissions, "mode", "") in ("ask", "auto")
                       and not self._budget_gate())
         self._check_event(**report, repair=repair)
@@ -1422,7 +1419,8 @@ class Session:
                             "Review the edit and the check in Learning.")
             self._check_event(**report, retried=True, recurrences=recurrences)
         if report["problems"]:
-            self.set_outcome("fail", "empty_suite" if report.get("empty_suite") else "project_check")
+            source = "check_review" if review_only else "project_check"
+            self.set_outcome("fail", "empty_suite" if report.get("empty_suite") else source)
             if conflict:
                 self._turn_text.append("\n" + report["note"])
             self._turn_text.append("\nProject checks failed:\n" + "\n".join(report["problems"]))
@@ -1668,11 +1666,12 @@ class Session:
         from kaos.harness import checks, regression
         result = self.workspace.run(command, timeout=timeout, pipefail=True)
         problems = []
-        recovered = False
+        recovered = review_only = False
         if self.learning and self.check_mode != "off" and self.start_snapshot:
             if self.bank.entries(self.scope, kind="check", limit=1):
-                report = checks.scan(self, self.workspace.changed_files(self.start_snapshot))
+                report = checks.scan(self, checks.session_paths(self))
                 recovered = regression.verify(self, command, result, report)
+                review_only = checks.flag_reviews(self, report, recheck=True)
                 problems = report["problems"]
                 if report["checked"] or problems:
                     self._check_event(**report)
@@ -1686,7 +1685,8 @@ class Session:
         self._journal("verify", {"command": command[:500], "passed": passed,
                                  "returncode": result.returncode,
                                  "tail": result.output[-1500:]})
-        self.set_outcome("pass" if passed else "fail", "empty_suite" if empty else "verify")
+        source = "check_review" if review_only and not result.returncode else "verify"
+        self.set_outcome("pass" if passed else "fail", "empty_suite" if empty else source)
         self.last_verify_output = result.output
         return passed
 
@@ -1736,8 +1736,8 @@ class Session:
                     "strftime('%Y-%m-%dT%H:%M:%f','now') WHERE session_id = ?",
                     (self.agent_id,))
                 self.afs.conn.commit()
-                # Fail verification visibly without attributing a missing test to memory.
-                scored = self.learning and self.outcome and self.outcome_source != "empty_suite"
+                # Fail verification visibly without scoring inconclusive evidence.
+                scored = self.learning and self.outcome and self.outcome_source not in UNSCORED_SOURCES
                 if scored and self.applied_entries:
                     self.bank.record_use(self.applied_entries, self.outcome == "pass")
                     # The counters above are model-blind and cost-blind. Keep

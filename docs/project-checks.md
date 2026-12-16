@@ -272,6 +272,10 @@ In native chat, suppose you ask Kaos to replace `/v1/` with `/v2/`. Later you ex
 
 Select **Compare checks** in chat to open **Learning**. To keep the old requirement, reject the proposal or leave the alternative disabled and correct the edit. To change the requirement, disable the conflicting check and enable the replacement. A previously disabled check stays disabled until you restore it. Select **Check session changes** and rerun your project tests before accepting the result.
 
+Suppose the file now contains exactly what it contained when the conversation began. The session diff can be empty while the active check still fails. Kaos rechecks files that triggered checks in this session, including after you reopen it. The review record contains paths and check IDs. It adds no text to the model prompt.
+
+When a decision is the only reason verification failed, `kaos sessions` shows **review**. Kaos excludes that result from lesson scores, skill scores and the rolling pass rate. An independent test failure or another violation still counts as a failure. After a clean recheck, a later regression counts normally.
+
 Use `kaos factory evidence --cwd .` or `harness_factory_evidence` to inspect the decision. A pending check with an active conflict has `review_required: true`. The `conflicts` field lists active check IDs for pending and disabled alternatives. Neither command changes the active checks.
 
 Kaos compares typed settings, competing literal or call replacements in overlapping directory scopes, and regression tests with different content or commands at the same path. It normalizes equivalent JSON rule definitions. It cannot infer arbitrary logical contradictions in code. Equivalent rejected entries stay rejected. The timeline separates reported team evidence from local evaluations.

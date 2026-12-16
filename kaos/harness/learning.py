@@ -24,7 +24,7 @@ import json
 import re
 from typing import TYPE_CHECKING, Callable
 
-from kaos.harness.bank import MAX_CONTEXT_CHARS, MemoryBank
+from kaos.harness.bank import MAX_CONTEXT_CHARS, UNSCORED_SOURCES, MemoryBank
 
 if TYPE_CHECKING:
     from kaos.harness.session import Session
@@ -531,7 +531,7 @@ async def measure_credit(
             try:
                 await session.prompt(task)
                 passed = session.verify(verify_cmd)
-                if session.outcome_source == "empty_suite":
+                if session.outcome_source in UNSCORED_SOURCES:
                     passed = None
             finally:
                 await session.close()
@@ -611,7 +611,7 @@ def improvement_curve(afs, scope: str | None = None, window: int = 5) -> dict:
                "duration_ms": r[7], "outcome": r[8], "outcome_source": r[9],
                "learning": bool(r[10]), "applied": len(applied),
                "consensus_run_id": r[12], "rolling_pass_rate": None}
-        if r[9] == "empty_suite":
+        if r[9] in UNSCORED_SOURCES:
             row["outcome"] = None
         elif r[8] in ("pass", "fail"):
             recent.append(1 if r[8] == "pass" else 0)

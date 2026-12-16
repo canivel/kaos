@@ -41,7 +41,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from kaos.harness.bank import MemoryBank
+from kaos.harness.bank import UNSCORED_SOURCES, MemoryBank
 
 log = logging.getLogger(__name__)
 
@@ -277,7 +277,7 @@ async def wrap_up(session: "Session", config: dict | None = None,
     if getattr(session, "_wrapped_at", None) == session.turns:
         return out                     # nothing new since the last wrap-up
     out["verified"] = auto_verify(session, config)
-    if getattr(session, "outcome_source", None) == "empty_suite":
+    if getattr(session, "outcome_source", None) in UNSCORED_SOURCES:
         session._wrapped_at = session.turns
         return out
     from kaos.harness.learning import reflect

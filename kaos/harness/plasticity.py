@@ -34,7 +34,7 @@ import re
 import sqlite3
 from typing import TYPE_CHECKING
 
-from kaos.harness.bank import MemoryBank
+from kaos.harness.bank import UNSCORED_SOURCES, MemoryBank
 
 if TYPE_CHECKING:
     from kaos.harness.session import Session
@@ -326,12 +326,13 @@ def lesson_pass_rates(conn: sqlite3.Connection, scope: str, entry_id: str) -> di
     got, not_got = [], []
     try:
         rows = conn.execute(
-            "SELECT applied_entries, outcome, metadata FROM harness_sessions "
-            "WHERE scope = ? AND outcome IN ('pass','fail') "
-            "AND outcome_source IS NOT 'empty_suite'", (scope,)).fetchall()
+            "SELECT applied_entries, outcome, metadata, outcome_source FROM harness_sessions "
+            "WHERE scope = ? AND outcome IN ('pass','fail')", (scope,)).fetchall()
     except sqlite3.Error:
         rows = []
-    for applied, outcome, meta in rows:
+    for applied, outcome, meta, source in rows:
+        if source in UNSCORED_SOURCES:
+            continue
         try:
             m = json.loads(meta or "{}")
             ids = json.loads(applied or "[]")

@@ -70,7 +70,7 @@ TOOLS: list[dict[str, Any]] = [
          "required": ["text"]}},
     {"name": "harness_sessions",
      "description": "Recent coding sessions in a project (or everywhere): agent, turns, "
-                    "tool calls, outcome, and the pass rate with and without memory.",
+                    "tool calls, outcome, unscored_reason and pass rates with and without memory.",
      "input_schema": {"type": "object", "properties": {
          "cwd": _CWD, "all": {"type": "boolean", "default": False},
          "limit": {"type": "integer", "default": 20}}}},
@@ -272,13 +272,16 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
                     if ok else str(res.reason or "refused")}, indent=1)
 
     if name == "harness_sessions":
+        from kaos.harness.bank import UNSCORED_SOURCES
         from kaos.harness.learning import improvement_curve
         data = improvement_curve(afs, None if args.get("all") else _scope(args.get("cwd")))
         limit = max(1, min(int(args.get("limit") or 20), 200))
         rows = [{"id": s["session_id"][-8:], "started": s["started_at"][:16],
                  "agent": s["backend"], "turns": s["turns"], "tool_calls": s["tool_calls"],
                  "tool_errors": s["tool_errors"], "outcome": s["outcome"],
-                 "memory_entries": s["applied"]} for s in data["sessions"][-limit:]]
+                 "memory_entries": s["applied"],
+                 "unscored_reason": s["outcome_source"] if s["outcome_source"] in UNSCORED_SOURCES else None}
+                for s in data["sessions"][-limit:]]
         return json.dumps({"sessions": rows, "summary": data["summary"]}, indent=1,
                           default=str)
 

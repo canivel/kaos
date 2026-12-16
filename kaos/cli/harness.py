@@ -1021,7 +1021,7 @@ def usage(ctx, db, days, config_file):
 @click.option("--all", "all_scopes", is_flag=True, help="Every repository")
 @click.pass_context
 def sessions(ctx, db, cwd, all_scopes):
-    """Harness sessions and the improvement curve."""
+    """Show session outcomes, unscored reviews and the improvement curve."""
     from kaos.harness.consensus import win_rates
     from kaos.harness.learning import improvement_curve
     from kaos.harness.workspace import scope_key
@@ -1042,7 +1042,9 @@ def sessions(ctx, db, cwd, all_scopes):
                 "outcome", "rolling pass", "used"):
         t.add_column(col)
     for s in data["sessions"][-40:]:
-        o = {"pass": "[green]pass[/green]", "fail": "[red]fail[/red]"}.get(s["outcome"], "—")
+        unscored = {"check_review": "[yellow]review[/yellow]", "empty_suite": "[yellow]no tests[/yellow]"}
+        o = {"pass": "[green]pass[/green]", "fail": "[red]fail[/red]"}.get(
+            s["outcome"], unscored.get(s["outcome_source"], "—"))
         t.add_row(s["session_id"][-8:], s["started_at"][:16], s["backend"], str(s["turns"]),
                   str(s["tool_calls"]), str(s["tool_errors"]), str(s["applied"]), o,
                   "—" if s["rolling_pass_rate"] is None else f"{s['rolling_pass_rate']:.0%}",
