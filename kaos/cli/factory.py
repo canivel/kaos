@@ -737,7 +737,7 @@ def templates(ctx, goal, cwd, plan, save, match, use, delete, approve):
 @click.option("--cwd",default=".",type=click.Path(exists=True,file_okay=False,resolve_path=True))
 @click.option("--target",default="auto",help="auto, static, node, python-web, python, ios, android or manual")
 def environment(goal,cwd,target):
-    """Check preview requirements without a model call or installation."""
+    """Check preview requirements without a model call or installation. Use --target to override automatic detection."""
     from kaos.harness.factory_environment import plan
 
     emit(execute(lambda:plan(cwd,goal,target)))

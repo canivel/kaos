@@ -177,6 +177,8 @@ kaos factory --help</code></pre></div><p><a href="https://github.com/canivel/kao
 <h2>Where will the project run?</h2>
 <p><a href="https://youtu.be/lDraiqO-AyM">Watch the 58-second walkthrough on YouTube ↗</a></p>
 <p>Open <strong>Software Factory → Simple</strong> and choose <strong>New folder</strong>. Ask for an iPhone and Android habit tracker that shows weekly progress. Before the first model call, <strong>Run plan</strong> checks this computer for both platforms.</p>
+
+<p>You can save <code>plan.json</code> in that folder. To check one platform, choose the preview target in <strong>Advanced</strong> or run <code>kaos factory environment "Build a tablet app" --target ios</code>. An MCP client can request the same target with <code>environment</code> set to <code>true</code> and <code>target</code> set to <code>ios</code>. Use the desktop or CLI to check installed tools.</p>
 <a href="assets/factory/phone-plan.webp"><img class="plan-shot" src="assets/factory/phone-plan.webp" alt="The proposed plan includes both phone platforms and a smoke test" width="1320" height="890" loading="lazy"></a>
 <h3>What if a simulator is missing?</h3>
 <p>For iPhone you need a Mac with Xcode and an iOS 17 or newer simulator runtime. Android needs a JDK, SDK, emulator and system image on macOS or Linux. Kaos lists missing tools. Set them up and choose <strong>Check again</strong>, or clear <strong>Preview supported projects</strong> to build without launching. You still need a test runner. Kaos keeps the requested platform and leaves SDK installation to you.</p>

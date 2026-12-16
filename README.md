@@ -70,6 +70,8 @@ Open **Software Factory → Simple**. Describe what should work and choose **Pla
 
 Ask for an iPhone and Android habit tracker. **Run plan** checks both platforms before the first model call. If a simulator is missing, you can set it up and check again, or build without a preview. Kaos keeps the platforms you asked for.
 
+Keep `plan.json` alongside the project. [Check an explicit preview target](docs/factory-results.md) in Advanced, the CLI or MCP.
+
 [![Factory lists an iPhone Simulator and Android Emulator for the same habit tracker](website/assets/factory/phone-plan.webp)](docs/factory-results.md)
 
 [Watch the 58-second walkthrough](https://youtu.be/lDraiqO-AyM) · [Try a web app, model or simulator](docs/factory-results.md)
