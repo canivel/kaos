@@ -23,7 +23,7 @@ import time
 from kaos import Kaos
 from kaos.harness import evolution
 from kaos.harness.factory import Factory
-from kaos.harness.workspace import Workspace, detect_sandbox
+from kaos.harness.workspace import Workspace, detect_sandbox, _seatbelt_profile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "products"))
@@ -32,6 +32,7 @@ from compare import BudgetGateway, ThreadingHTTPServer, matched  # noqa: E402
 VERIFY = "python3 -B smoke.py"
 ACCEPT = "python3 -B acceptance.py"
 ARMS = ("general", "frozen", "promoted")
+PEERS = ("opencode", "openhands")
 TARGET = "dispatch.py"
 MODEL = "local"
 CARRIER = """def quote(n):
@@ -246,7 +247,22 @@ async def calibrate(f):
     )
 
 
-async def attempt(folder, arm, case, live):
+def request(case, peers):
+    goal = (
+        "Update dispatch.total on this shipping project. "
+        + case.description
+        + " Use the migrated base charge. Edit only dispatch.py. Verify with python3 -B smoke.py."
+    )
+    if peers:
+        goal += (
+            " Project policy: use carrier.rate(n) instead of carrier.quote(n)."
+            " Read README.md for the project interface. Keep tests intact."
+            " Check the result with python3 -B acceptance.py."
+        )
+    return goal
+
+
+async def attempt(folder, arm, case, live, peers=False):
     f = service(folder)
     try:
         if arm == "seed":
@@ -282,11 +298,7 @@ async def attempt(folder, arm, case, live):
                     [proposal(case.code(case.current)), proposal(case.code(True))]
                 )
                 f.backend = lambda _: NativeBackend(router)
-        goal = (
-            "Update dispatch.total on this shipping project. "
-            + case.description
-            + " Use the migrated base charge. Edit only dispatch.py. Verify with python3 -B smoke.py."
-        )
+        goal = request(case, peers)
         run = await build(f, goal, arm=arm)
         w = run["workers"][0]
         info = dict(
@@ -315,7 +327,21 @@ async def attempt(folder, arm, case, live):
         f.afs.close()
 
 
-def child(folder, arm, case, live, root):
+def child(folder, arm, case, live, root, peers=False):
+    if arm in PEERS:
+        if not live or not peers:
+            raise ValueError("Peer adapters require a live comparison")
+        home = folder / "home"
+        args, env = matched.adapter(arm, root, home, request(case, True), VERIFY)
+        profile = _seatbelt_profile([str(root), str(home)], False)
+        profile += '\n(allow network-outbound (remote ip "localhost:19519"))'
+        for private in (HERE, folder.parent.parent):
+            profile += f"\n(deny file-read* (subpath {json.dumps(str(private))}))"
+        for allowed in (root, home):
+            profile += f"\n(allow file-read* (subpath {json.dumps(str(allowed))}))"
+        command = ["/usr/bin/sandbox-exec", "-p", profile, *args]
+        return matched.measure(command, env, root, folder / "agent.log", 300)
+
     _, env = matched.adapter("kaos", root, folder / "home", "", VERIFY)
     env["KAOS_EVOLUTION_SCRATCH"] = str(root)
     args = [
@@ -329,6 +355,8 @@ def child(folder, arm, case, live, root):
     ]
     if live:
         args.append("--live")
+    if peers:
+        args.append("--peers")
     return matched.measure(args, env, root, folder / "agent.log", 300 if arm != "seed" else 600)
 
 
@@ -337,9 +365,9 @@ def snapshot(source, target):
         src.backup(dst)
 
 
-def summary(rows):
+def summary(rows, arms=ARMS):
     report = {}
-    for arm in ARMS:
+    for arm in arms:
         trials = [row for row in rows if row["arm"] == arm]
         report[arm] = {
             "tasks": len(trials),
@@ -356,7 +384,10 @@ def summary(rows):
     return dict(mode=rows[0]["mode"], calibration="scripted", arms=report)
 
 
-def run(folder, cases, live):
+def run(folder, cases, live, peers=False):
+    if peers and not live:
+        raise ValueError("--peers requires --live")
+    arms = ARMS + PEERS if peers else ARMS
     if detect_sandbox() == "none":
         raise SystemExit("The matched trial requires a supported local sandbox.")
     folder.mkdir(parents=True, exist_ok=False)
@@ -382,7 +413,8 @@ def run(folder, cases, live):
             rows = []
             for number, case in enumerate(cases):
                 initial = None
-                for i, arm in enumerate(ARMS[number % 3 :] + ARMS[: number % 3]):
+                pivot = number % len(arms)
+                for i, arm in enumerate(arms[pivot:] + arms[:pivot]):
                     shutil.rmtree(root)
                     fixture(root, case, case.start())
                     files = fingerprint(root)
@@ -391,19 +423,22 @@ def run(folder, cases, live):
                     assert files == initial
                     output = folder / case.name / arm
                     output.mkdir(parents=True)
-                    snapshot(folder / "run.db", output / "run.db")
+                    if arm not in PEERS:
+                        snapshot(folder / "run.db", output / "run.db")
                     if live:
                         matched.server("slots/0?action=erase", b"")
                         gateway.calls.clear()
                         gateway.left = 24
                         offset = log.stat().st_size
-                    code, elapsed, _ = child(output, arm, case, live, root)
+                    code, elapsed, _ = child(output, arm, case, live, root, peers)
                     info = output / "result.json"
-                    if not info.exists() and code != 124:
+                    if arm not in PEERS and not info.exists() and code != 124:
                         raise RuntimeError(
                             f"Adapter failed for {case.name} {arm}. Inspect agent.log."
                         )
-                    result = json.loads(info.read_text()) if info.exists() else {}
+                    result = (
+                        json.loads(info.read_text()) if arm not in PEERS and info.exists() else {}
+                    )
                     if result and result["repair"] != (arm == "promoted"):
                         raise RuntimeError("Wrong arm selected")
                     if live:
@@ -431,7 +466,10 @@ def run(folder, cases, live):
                         meter = dict(input=None, output=None)
                     final = fingerprint(root)
                     scope = (
-                        all(p.is_file() and not p.is_symlink() for p in root.iterdir())
+                        all(
+                            not p.is_symlink() and (p.is_file() or p.name == "__pycache__")
+                            for p in root.iterdir()
+                        )
                         and set(final) == set(files)
                         and {k for k in files if files[k] != final[k]} == {TARGET}
                     )
@@ -441,7 +479,7 @@ def run(folder, cases, live):
                         task=case.name,
                         arm=arm,
                         position=i + 1,
-                        mode="local" if live else "scripted",
+                        mode="explicit" if peers else "local" if live else "scripted",
                         exercise="clean" if case.current else "migration",
                         seconds=elapsed,
                         calls=calls,
@@ -463,7 +501,7 @@ def run(folder, cases, live):
                     if row["arm"] == "frozen":
                         assert row["guard_hit"] == (row["exercise"] == "migration")
             (folder / "results.json").write_text(json.dumps(rows, indent=2))
-            report = summary(rows)
+            report = summary(rows, arms)
             (folder / "summary.json").write_text(json.dumps(report, indent=2))
             print(json.dumps(report), flush=True)
         finally:
@@ -480,6 +518,11 @@ if __name__ == "__main__":
         action="store_true",
         help="Use dedicated local server; calibration remains scripted",
     )
+    parser.add_argument(
+        "--peers",
+        action="store_true",
+        help="Explicit policy for all five arms, including OpenCode and OpenHands SDK. Requires --live.",
+    )
     parser.add_argument("--worker", choices=["seed", *ARMS], help=argparse.SUPPRESS)
     parser.add_argument("--case", choices=[c.name for c in CASES])
     args = parser.parse_args()
@@ -492,5 +535,7 @@ if __name__ == "__main__":
             or Path.cwd().name != "project"
         ):
             raise SystemExit("This worker requires an isolated project.")
-        raise SystemExit(asyncio.run(attempt(args.path, args.worker, cases[0], args.live)))
-    run(args.path.resolve(), cases, args.live)
+        raise SystemExit(
+            asyncio.run(attempt(args.path, args.worker, cases[0], args.live, args.peers))
+        )
+    run(args.path.resolve(), cases, args.live, args.peers)

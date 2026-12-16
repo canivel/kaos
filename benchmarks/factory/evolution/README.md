@@ -67,3 +67,25 @@ are left empty. The scripted run forces stale drafts and clean controls to check
 the harness. Only the six tasks per arm in a `--live` run involve the model.
 This is a small same-project comparison. It does not measure independent discovery
 by the model or transfer to new projects.
+
+### Compare with OpenCode and OpenHands SDK
+
+Use a separate empty output directory. Install the same local adapters and set
+`PATH`, `OH_PYTHON` and `RUN` as described in the [product trials](../products).
+The peer run uses the macOS sandbox and a local model endpoint. It requires a
+disposable development host.
+
+```sh
+PYTHONPATH=$PWD python benchmarks/factory/evolution/live.py /tmp/kaos-evolution-peers --live --peers
+```
+
+This adds OpenCode and OpenHands SDK and explicitly tells **all five** procedures
+to use `carrier.rate(n)` in place of `carrier.quote(n)`. The three Kaos procedures
+start with the same previously calibrated project check. Only one has the
+promoted specialist revision. No private Kaos database is passed to either peer.
+The peer adapters receive the task directly and choose their own steps.
+
+The six follow-ups are development regression cases. The explicit-policy run
+answers whether each procedure delivers a change when given the same instruction.
+It does not test the ability to learn that policy from earlier edits. Keep the
+three-procedure trial and the five-procedure comparison separate.

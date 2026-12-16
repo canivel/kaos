@@ -350,7 +350,7 @@
   function retryOption(){
     const control=el('input',{type:'checkbox'});
     const label=el('label',{class:'fx-consent'},control,
-      'Retry once if a separate acceptance test fails and Kaos can identify a worker. Rebuild dependent work within the same budget.');
+      'Retry once if a separate acceptance test fails and Kaos can identify a worker. Rebuild dependent work within the same budget. Workers under evaluation need a new review instead.');
     return {control,label};
   }
   function simpleBuild(path='',text=''){
