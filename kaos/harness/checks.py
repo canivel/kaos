@@ -440,7 +440,7 @@ def session_paths(session):
 def flag_reviews(session, report, *, recheck=False):
     """Show active conflicts and return true only if they explain every failure."""
     from kaos.harness.regression import pending_reviews
-    decisions = pending_reviews(session, report)
+    decisions, exact = pending_reviews(session, report)
     if not session.check_reviews and not decisions:
         return False
     if recheck and not report["problems"]:
@@ -448,7 +448,7 @@ def flag_reviews(session, report, *, recheck=False):
         _save_reviews(session, {path: {} for path in session.check_reviews})
         return False
     alternatives = {eid for ids in decisions.values() for eid in ids}
-    covered = len(decisions)
+    covered = len(exact)
     for hit in report["hits"]:
         ids = session.check_reviews.get(hit["path"], {}).get(hit["entry_id"])
         if ids:
@@ -460,6 +460,10 @@ def flag_reviews(session, report, *, recheck=False):
     report["note"] = ("Check review required. The edit conflicts with an active check. "
                       "Kaos kept your edit and paused automatic repair. "
                       "Open Learning to compare the checks before continuing.")
+    if decisions.keys() - exact:
+        report["note"] = ("A previously saved test failed again while its replacement is pending. "
+                          "Kaos paused automatic repair. Compare the tests in Learning, "
+                          "then verify the latest changes.")
     return covered == len(report["problems"]) == len(report["hits"]) + len(report.get("missing_checks", ()))
 
 

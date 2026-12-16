@@ -470,7 +470,7 @@ async def learn(session, before, changed, command, *, deferred=None):
 
 def save_proof(session, before, after, rule, *, report=None, prior_problems=0):
     from kaos.harness import checks
-    conflicts = []
+    failed_lines = {}
     if report is not None:
         try:
             changed = session.workspace.changed_files(after)
@@ -479,13 +479,14 @@ def save_proof(session, before, after, rule, *, report=None, prior_problems=0):
         if changed:
             report["problems"].append("The project changed during validation. No regression test was learned.")
             return []
-        conflicts = sorted({hit["entry_id"] for hit in report["hits"]
-                            if hit["path"] in report.get("recovered", ())})
+        failed_lines = {hit["entry_id"]: hit["line"] for hit in report["hits"]
+                        if hit["path"] in report.get("recovered", ())}
     pending = session.check_mode == "review" or (report is not None and len(report["problems"]) > prior_problems)
     proof = session._journal("check_proof", dict(snapshot=before, corrected=after, path=rule.test,
                                                  rule=asdict(rule), before_failures=2, after_passes=2,
-                                                 review_against=conflicts))
-    if conflicts and not proof:
+                                                 review_against=sorted(failed_lines),
+                                                 recovered_lines=failed_lines))
+    if failed_lines and not proof:
         report["problems"].append("The new test could not be recorded. Review the earlier test in Learning.")
         return []
     result = session.bank.add(session.scope, "record", json.dumps(asdict(rule), sort_keys=True),
@@ -515,26 +516,39 @@ def review_proof(bank, item):
 def pending_reviews(session, report):
     """Never turn an unresolved review into a pass or blame a later edit for it."""
     from kaos.harness import checks
-    missing = report.get("missing_checks", ())
-    failed = {h["entry_id"] for h in report["hits"] if h["path"] in report.get("recovered", ())}
-    decisions = {}
-    if missing or failed:
-        for rule, item in checks.entries(session.bank, session.scope, "pending"):
-            if not isinstance(rule, Regression):
+    missing = set(report.get("missing_checks", ()))
+    failed = {h["entry_id"]: h["line"] for h in report["hits"] if h["path"] in report.get("recovered", ())}
+    decisions, exact = {}, set()
+    if not missing and not failed:
+        return decisions, exact
+    for rule, item in checks.entries(session.bank, session.scope, "pending"):
+        if not isinstance(rule, Regression):
+            continue
+        proof = review_proof(session.bank, item)
+        matches = (missing | failed.keys()).intersection(proof.get("review_against", ()))
+        if not matches:
+            continue
+        try:
+            snapshot = proof["corrected"]
+            if not session.workspace.has_snapshot(snapshot):
                 continue
-            proof = review_proof(session.bank, item)
-            matches = (failed | set(missing)).intersection(proof.get("review_against", ()))
-            if not matches:
-                continue
-            try:
-                snapshot = proof["corrected"]
-                if not session.workspace.has_snapshot(snapshot) or session.workspace.changed_files(snapshot):
+            if not session.workspace.changed_files(snapshot):
+                exact.update(matches)
+            else:
+                # A fresh failure of the same assertion still calls for a
+                # decision if the competing test survives byte-for-byte.
+                # Never use this weaker match to discount the current failure.
+                lines = proof.get("recovered_lines")
+                if not isinstance(lines, dict) or not failed:
                     continue
-            except _ERRORS:
-                continue
-            for old in matches:
-                decisions.setdefault(old, []).append(item["entry_id"])
-    return decisions
+                matches = {eid for eid in matches if eid in failed and lines.get(eid) == failed[eid]}
+                if not matches or digest(_read(session.workspace.root, rule.test)) != rule.content_hash:
+                    continue
+        except _ERRORS + (RuntimeError,):
+            continue
+        for old in matches:
+            decisions.setdefault(old, []).append(item["entry_id"])
+    return decisions, exact
 
 
 def active(session):
