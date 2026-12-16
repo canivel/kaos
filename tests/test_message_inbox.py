@@ -243,3 +243,44 @@ def test_stale_approval_never_targets_another_run(tmp_path, reason):
     with pytest.raises(PermissionError):
         host.decide(ticket, approved=True)
     assert not effects
+
+
+@pytest.mark.parametrize("provider", list(PROVIDERS))
+def test_opt_in_counter_report_and_unlink(tmp_path, monkeypatch, provider):
+    from click.testing import CliRunner
+    from kaos.cli.factory import factory
+    from kaos.harness import message_report
+    from kaos.harness.mcp_tools import dispatch
+
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path))
+    now = [2000]
+    monkeypatch.setattr(
+        message_report, "time", type("Clock", (), {"time": staticmethod(lambda: now[0])})
+    )
+    root = tmp_path / "app"
+    root.mkdir()
+    assert message_report.report(root) == [] and not message_report.mailbox().exists()
+    box = Inbox(message_report.mailbox(), clock=lambda: now[0])
+    sender = "team:23" if provider == "slack" else "23"
+    link = box.pair(
+        PROVIDERS[provider], "app", sender, "23", **SCOPE, approved=True, display_folder=root
+    )
+    box.pair(PROVIDERS[provider], "hidden", "not-visible", "23", **SCOPE, approved=True)
+    now[0] += 1
+    box.ingest(link, *packet(provider, "start Private notes", now[0]))
+    expected = [dict(provider=provider, links=1, waiting=1, expires=5600, earliest=2121)]
+    assert message_report.report(tmp_path) == []
+    assert message_report.report(root) == expected
+    assert not message_report.report(root, now=5600)
+    result = json.loads(
+        dispatch(None, "harness_factory_runs", {"messaging": True, "cwd": str(root)})
+    )
+    assert result == {"messaging": expected}
+    cli = CliRunner().invoke(
+        factory, ["--db", str(tmp_path / "cli.db"), "message-status", "--cwd", str(root)]
+    )
+    assert cli.exit_code == 0 and json.loads(cli.output) == result, cli.output
+    assert box.take(link, **SCOPE).text == "Private notes"
+    assert message_report.report(root)[0]["waiting"] == 0
+    box.unlink(link)
+    assert message_report.report(root) == []

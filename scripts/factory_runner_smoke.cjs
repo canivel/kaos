@@ -9,7 +9,14 @@ const assert=require('node:assert/strict');
     page.setDefaultTimeout(7000);
     await page.goto(process.argv[2]);
     await page.locator('#factory .fx-queue-open').click();
-    const card=page.locator('.fx-team-card');
+    const cards=page.locator('.fx-team-card');
+    const card=cards.first();
+    const channels=cards.nth(1);
+    await channels.getByText('Messaging',{exact:true}).waitFor();
+    for(const name of ['Slack','Discord','Telegram','WhatsApp']){
+      assert((await channels.innerText()).includes(name));
+    }
+    assert(!(await channels.innerText()).includes('tester'));
     await card.getByText('32 calls available').waitFor();
     assert.match(await card.innerText(),/Confirm runner usage/);
     assert.match(await card.innerText(),/One check update needs review/);
@@ -17,6 +24,7 @@ const assert=require('node:assert/strict');
       await page.setViewportSize({width,height:880});
       await page.waitForTimeout(250);
       assert(await card.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'card overflow '+width);
+      assert(await channels.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'message overflow '+width);
       if(process.env.KAOS_SHOTS)await page.screenshot({path:process.env.KAOS_SHOTS+'/team-'+width+'.png'});
     }
     assert.deepEqual(errors,[]);

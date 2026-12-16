@@ -151,6 +151,18 @@
         if(ticket!==epoch)return;
         jobs=data.jobs;render();
         teamReport(team,view.team,folder);
+        if(view.messaging?.length) {
+          const providers={slack:'Slack',whatsapp:'WhatsApp',discord:'Discord',telegram:'Telegram'};
+          const clock=epoch=>new Date(epoch*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
+          team.append(node('team-card',
+            line(node('cap','Messaging'),small('Local pilot')),
+            node('channel-list',...view.messaging.map(row=>node('channel',
+              line(el('strong',{text:providers[row.provider]||'Custom adapter'}),
+                small(row.links===1?'1 link':row.links+' links')),
+              small(row.waiting?row.waiting+' waiting · First expires at '+clock(row.earliest):'No messages waiting'),
+              small('Link expires at '+clock(row.expires))))),
+            small('Simulated delivery. No live messages are sent.')));
+        }
         if(view.unavailable)team.append(small('Team status unavailable. Local schedules are still shown.'));
       } catch(e) {if(ticket===epoch)error(e);}
       if(ticket===epoch)timer=setTimeout(refresh,5000);

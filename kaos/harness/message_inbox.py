@@ -51,6 +51,8 @@ class Inbox:
             db.execute("""CREATE TABLE IF NOT EXISTS links(
                 handle TEXT PRIMARY KEY, binding TEXT UNIQUE NOT NULL, scope TEXT NOT NULL,
                 verifier TEXT NOT NULL, created INTEGER, expires INTEGER, high_water INTEGER)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS message_views(
+                handle TEXT PRIMARY KEY, folder TEXT NOT NULL, provider TEXT NOT NULL)""")
             db.execute("""CREATE TABLE IF NOT EXISTS inbox(
                 identifier TEXT PRIMARY KEY, handle TEXT NOT NULL, deadline INTEGER,
                 state TEXT NOT NULL, body BLOB)""")
@@ -72,6 +74,7 @@ class Inbox:
         now = self._now()
         with self._db() as db:
             db.execute("DELETE FROM links WHERE expires<=?", (now,))
+            db.execute("DELETE FROM message_views WHERE handle NOT IN (SELECT handle FROM links)")
             db.execute(
                 "UPDATE inbox SET body=NULL,state='expired' WHERE state='pending' AND (deadline<=? OR handle NOT IN (SELECT handle FROM links))",
                 (now,),
@@ -90,6 +93,7 @@ class Inbox:
         host,
         approved,
         lifetime=3600,
+        display_folder=None,
     ):
         """Host-only pairing following a verified conversation and local confirmation."""
         if approved is not True or type(lifetime) is not int or not 1 <= lifetime <= 86400:
@@ -117,6 +121,15 @@ class Inbox:
                     now,
                 ),
             )
+            if display_folder is not None:
+                from kaos.harness.message_gateway import PROVIDERS
+                from kaos.harness.runner_report import _key
+
+                label = provider.name if PROVIDERS.get(provider.name) is provider else "custom"
+                db.execute(
+                    "INSERT INTO message_views VALUES(?,?,?)",
+                    (link.handle, _key(display_folder), label),
+                )
         return link
 
     @staticmethod
@@ -134,6 +147,7 @@ class Inbox:
         with self._db() as db:
             self._check(db, link, self._now())
             db.execute("DELETE FROM links WHERE handle=?", (link.handle,))
+            db.execute("DELETE FROM message_views WHERE handle=?", (link.handle,))
             db.execute(
                 "UPDATE inbox SET body=NULL,state='revoked' WHERE handle=? AND state='pending'",
                 (link.handle,),

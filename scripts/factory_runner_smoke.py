@@ -13,6 +13,24 @@ from kaos.ui.desk import Desk
 
 
 def seed(root):
+    from kaos.harness.message_gateway import PROVIDERS
+    from kaos.harness.message_inbox import Inbox
+    from kaos.harness.message_report import mailbox
+
+    box = Inbox(mailbox())
+    for adapter in PROVIDERS.values():
+        box.pair(
+            adapter,
+            "fixture",
+            "tester",
+            "private",
+            org="studio",
+            project="research",
+            host="lab",
+            approved=True,
+            display_folder=root,
+        )
+
     store = Coordinator(host_path())
     store.provision("studio", "research", "owner", 120, "a" * 64)
     host, author, review, runner = (
