@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.13.0" src="https://img.shields.io/badge/version-3.13.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.13.1" src="https://img.shields.io/badge/version-3.13.1-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -79,6 +79,14 @@ Ask for an iPhone and Android habit tracker. **Run plan** checks both platforms 
 The smoke test skipped the multiplayer server. Factory shows that warning above the game. Start a second player in another tab and check that both names appear. Review the files and choose **Apply** to save them.
 
 [Watch the 54-second replay](https://youtu.be/fOZNjpPtehA) · [Follow the steps and check preview support](docs/factory-results.md)
+
+## Retry the part that failed
+
+A bird journal loads correctly but fails when you save a sighting. The journal worker forgot to import the name formatter. Kaos keeps the formatter, retries the journal worker and checks both files together. Enable **Retry once** to allow this within the existing budget.
+
+[![Two workers in Kaos, with one retained checkpoint and one successful retry](website/assets/tutorials/recovery.webp)](https://youtu.be/EszPOHLsgbg)
+
+[Set up a retry](docs/factory-recovery.md) · [Watch the scripted example](https://youtu.be/EszPOHLsgbg)
 
 ## Design your own Factory workflow
 

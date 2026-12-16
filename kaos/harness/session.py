@@ -698,7 +698,7 @@ class NativeBackend(Backend):
         self._task_message = self.conversation[-1]
         try:
             spent = 0
-            finish = None
+            finish = getattr(s, "file_handoff", None) if not (context or proposal) else None
             if not context and not proposal and getattr(s, "component", None):
                 from kaos.harness import component
                 stop, spent = await component.attempt(self, text, **s.component)

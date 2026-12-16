@@ -24,6 +24,7 @@ from kaos.harness import (
     browser,
     checks,
     factory_evidence,
+    factory_recovery,
     hooks,
     hostos,
     intake,
@@ -228,6 +229,14 @@ def _command(value):
 
 class BuildSession(Session):
     """Use private check ids during edits, preserving original proof ownership."""
+
+    async def _decide(self, title, kind, detail=None, *, tool=None, preview=""):
+        target = getattr(self, "factory_target", None)
+        if target and tool in ("write_file", "edit_file") and isinstance(detail, dict):
+            if str(detail.get("path", "")).removeprefix("./") != target:
+                self.permissions.last_refusal = f"This assignment allows changes to {target} alone."
+                return False
+        return await super()._decide(title, kind, detail, tool=tool, preview=preview)
 
     def connect(self, factory, run, source):
         from kaos.harness.repair_focus import RepairFocus
@@ -763,6 +772,8 @@ class Factory:
         _prior=None,
         _simple=None,
         _delivery=None,
+        retry_acceptance=False,
+        full_turns=False,
     ):
         self._idle()
         goal = _valid_text(goal, "a goal", 4000)
@@ -907,6 +918,10 @@ class Factory:
                 error="",
                 patch="",
             )
+        if full_turns is True:
+            run["full_turns"] = True
+        if retry_acceptance is True and acceptance and acceptance != verify:
+            run["retry_acceptance"] = True
         if _delivery or (_prior and _prior.get("delivery")):
             run["delivery"] = _delivery or _prior["delivery"]
         if _simple or (_prior and _prior.get("simple")):
@@ -1125,6 +1140,7 @@ class Factory:
                 if (
                     self.stopping
                     or attempt == 2
+                    or run.get("recovery")
                     or not worker["fallback"]
                     or not isinstance(exc, RetryAssignment)
                 ):
@@ -1172,7 +1188,7 @@ class Factory:
                 session.connect(self, run, source)
                 from kaos.harness.factory_modules import brief
 
-                requirements = brief(worker)
+                requirements = brief(worker) + factory_recovery.instruction(run, worker)
                 session.factory_assignment = worker["task"]
                 session.check_mode = run["mode"]
                 self.sessions.append(session)
@@ -1184,7 +1200,10 @@ class Factory:
                             "Other workers handle the rest. Stay within your assignment. Keep edits, tests and replies concise. "
                             "Keep existing tests intact. Verify with " + run["verify"]
                         )
+                        from kaos.harness.factory_finish import configure
+
                         prompt += specialists.prompt(worker)
+                        prompt += configure(session, worker, run)
                         if session.learning and not regression._restricted(prompt):
                             prompt += (
                                 "\nNew behavior must have a focused test when applicable. "
@@ -1462,12 +1481,23 @@ class Factory:
                                     )
                                 self._checkpoint()
                             self._save(run, reproduced=True, baseline=result["output"])
-                with budget.within(ledger):
-                    patches = await self._schedule(run, source, rules)
-                self._checkpoint()
-                files = sorted({path for worker in run["workers"] for path in worker["files"]})
-                self._save(run, state="verifying", files=files, patch="".join(patches))
-                await self._verify(run, source, rules)
+                while True:
+                    with budget.within(ledger):
+                        patches = await self._schedule(run, source, rules)
+                    self._checkpoint()
+                    files = sorted({path for worker in run["workers"] for path in worker["files"]})
+                    self._save(run, state="verifying", files=files, patch="".join(patches))
+                    try:
+                        await self._verify(run, source, rules)
+                    except factory_recovery.AcceptanceFailure:
+                        self._checkpoint()
+                        if not factory_recovery.prepare(run, ledger):
+                            raise
+                        self._save(run)
+                        continue
+                    if run.get("recovery"):
+                        run["recovery"]["status"] = "passed"
+                    break
                 self._checkpoint()
                 if run.get("issue"):
                     await asyncio.to_thread(intake.verify, source.root, run["issue"])
@@ -1488,6 +1518,8 @@ class Factory:
                 error=str(exc) or type(exc).__name__,
             )
         finally:
+            if run.get("recovery", {}).get("status") == "running" and run["state"] in ("failed", "stopped"):
+                run["recovery"]["status"] = run["state"]
             self.afs.conn.execute(
                 "UPDATE harness_sessions SET ended_at=strftime('%Y-%m-%dT%H:%M:%f','now'),"
                 " duration_ms=? WHERE session_id=?",
@@ -1568,7 +1600,8 @@ class Factory:
                             from kaos.harness import evolution
 
                             evolution.failed(self, run, n, evidence, ws, before)
-                            raise ValueError(
+                            run["diagnosis"] = factory_recovery.diagnose(run, n, evidence)
+                            raise factory_recovery.AcceptanceFailure(
                                 "Independent acceptance failed on the combined change."
                             )
                 from kaos.harness import evolution

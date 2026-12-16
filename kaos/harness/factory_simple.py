@@ -75,6 +75,7 @@ async def start(
     approved=False,
     preview_required=False,
     general=False,
+    retry_acceptance=False,
 ):
     if approved is not True:
         raise ValueError("Approve planning and building in temporary copies first.")
@@ -168,4 +169,5 @@ async def start(
         acceptance=acceptance,
         _simple={"pattern": pattern, "generated_test": not bool(checks["verify"])},
         _delivery=delivery,
+        **({"retry_acceptance": True} if retry_acceptance else {}),
     )

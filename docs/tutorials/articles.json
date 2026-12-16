@@ -218,5 +218,9 @@
   "modules": {
     "intro": "Build a workflow for recording wildlife sightings. Define the survey form yourself, reuse the restart step from Mobile and keep that combination for this project.",
     "tip": "A review criterion describes what to inspect. An acceptance test runs a command. Review both before approving a build."
+  },
+  "recovery": {
+    "intro": "One worker normalizes bird names. Another records sightings. A missing import breaks the journal when you save a bird. Keep the first patch and retry the second assignment.",
+    "tip": "The walkthrough uses scripted workers in an isolated Python project. The project tests really run. A fresh model may solve the problem on its first attempt."
   }
 }
