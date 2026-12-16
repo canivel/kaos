@@ -1741,6 +1741,7 @@ async def api_factory(request: Request) -> JSONResponse:
                     model = next((m["name"] for m in d.models()), None)
                 task = asyncio.create_task(factory_simple.start(
                     f, cwd, data.get("goal"), model, mode, prefs["budget"], approved=True,
+                    **({"retry_acceptance": True} if data.get("retry_acceptance") is True else {}),
                     **({"general": True} if data.get("general") is True else {}),
                     **({"preview_required":True} if data.get("autoPreview") is True else {})))
             else:
@@ -1770,7 +1771,8 @@ async def api_factory(request: Request) -> JSONResponse:
             if data.get("autoPreview") is True and not delivery["ready"]:
                 raise ValueError("Check the preview requirements or turn off the automatic preview.")
             run = f.start(cwd, data.get("goal"), assignments, data.get("verify"), mode, prefs["budget"],
-                          acceptance=data.get("acceptance", ""),scenario=data.get("scenario"),issue=data.get("issue"),_delivery=delivery)
+                          acceptance=data.get("acceptance", ""),scenario=data.get("scenario"),issue=data.get("issue"),_delivery=delivery,
+                          retry_acceptance=data.get("retry_acceptance") is True, full_turns=data.get("full_turns") is True)
             return JSONResponse(run)
         raise ValueError("Choose an available Kaos model and a valid factory action.")
     except Exception as exc:

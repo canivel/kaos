@@ -69,6 +69,8 @@ In the [3.11 remote review preview](factory-remote-review.md), start a review fr
 
 Use `kaos factory agents --cwd PATH` to list verified project agents and local teams. Use `--share BUILD_ID` or `--withdraw BUILD_ID` for a portable template. Use `--draft PLAN.json` to generate a file agent per assignment, optionally with `--team TEAM_ID` to use a pooled dependency graph. [See the complete example](factory-specialists.md#reuse-the-agents-on-another-project). For a verified forecast draft, pass `--direct` to `kaos factory specialists`.
 
+Add `--retry-acceptance` to `kaos factory simple` to enable [one targeted retry](factory-recovery.md). A trusted run plan can specify `retry_acceptance` and `full_turns`. Read `diagnosis` and `recovery` with `kaos factory show RUN_ID --summary`.
+
 Run `kaos factory simple "Build a tip calculator" --cwd . --approve` in a trusted project to plan, build and verify in temporary copies. The command uses the configured model order unless you supply `--model NAME`. It leaves the patch for review. A worker can add a smoke test when no project test is available.
 
 Use `kaos factory modules --cwd .` to list [available patterns and version hashes](factory-modules.md#inspect-from-a-terminal-or-mcp-client). Review the selected steps, then run `kaos factory modules ID --cwd . --pin DIGEST --approve`. Use `kaos factory modules --cwd . --unpin --approve` to restore automatic selection. Pass `--general` to `kaos factory simple` to ignore the pattern and automatic file specialists once.

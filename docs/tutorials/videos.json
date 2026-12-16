@@ -328,5 +328,11 @@
     "start": 0,
     "video": 0,
     "end": 60
+  },
+  "recovery": {
+    "youtube": "EszPOHLsgbg",
+    "start": 0,
+    "video": 0,
+    "end": 60
   }
 }

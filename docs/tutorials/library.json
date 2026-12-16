@@ -2256,5 +2256,49 @@
         "time": 47.71
       }
     ]
+  },
+  {
+    "id": "recovery",
+    "title": "Retry a failed acceptance check",
+    "ref": "factory-recovery.md",
+    "check": "Confirm the second build passes both checks and the original project stays unchanged until Apply.",
+    "commands": [
+      "factory"
+    ],
+    "topic": "Software factory",
+    "prep": "Choose Advanced in Software Factory.",
+    "steps": [
+      {
+        "label": "One sighting per species",
+        "text": "Two workers are building an offline bird journal. The first cleans up names. The second saves each species once. These workers are scripted so we can reproduce a missing import.",
+        "detail": "In Advanced, select the project and give each worker a file. Check After 1 for the second worker so it receives the first change.",
+        "time": 0
+      },
+      {
+        "label": "Test what the user will do",
+        "text": "The first check only loads the files. The acceptance test saves the same bird twice, then adds a different bird. We should end up with exactly two species.",
+        "detail": "Open Advanced under Verification plan. Specify a project test and a different command that exercises the combined behavior.",
+        "time": 13
+      },
+      {
+        "label": "Allow one retry",
+        "text": "I turn on Retry once. If a separate acceptance test fails and Kaos can identify a worker, it can try again within the original budget. I still review the result.",
+        "detail": "Under Run limits, select Retry once. Review the model, limits and project commands before starting. The option resets for each new build.",
+        "time": 24
+      },
+      {
+        "label": "Keep the work that passed",
+        "text": "The first build failed. The journal called a function it forgot to import. Kaos kept worker one’s change and sent worker two a short description of the problem.",
+        "detail": "The retry summary shows which assignments ran again and which checkpoints Kaos kept. Workers receive a category such as a missing dependency. Kaos keeps the acceptance log out of its retry message.",
+        "time": 37
+      },
+      {
+        "label": "Check the combined result",
+        "text": "Both checks passed on the new build. I can inspect the patch and decide whether to apply it. When Kaos can’t identify a worker, it stops and shows me the failure.",
+        "detail": "Open Build details to inspect the combined patch and final checks. If a retry also fails, inspect the project and revise the plan before starting again.",
+        "time": 48
+      }
+    ],
+    "duration": 59.96
   }
 ]
