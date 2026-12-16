@@ -81,7 +81,7 @@ class ActionRealizationProbe(Probe):
 
         def _mk(name, *, acc_action, acc_non_action, acc_sanity,
                 seed, n_per=220):
-            rng = random.Random(hash((name, seed)) & 0xffffffff)
+            rng = random.Random(f"{name}\0{seed}")
             a = ArmResults(arm=name)
             for label, p in (("action", acc_action),
                              ("non_action", acc_non_action),

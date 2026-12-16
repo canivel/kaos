@@ -78,7 +78,7 @@ def _try_canonicalize(incident: Incident) -> tuple[bool, str]:
 
 
 def _seeded_rng(incident: Incident, arm: str) -> random.Random:
-    return random.Random(hash((incident.incident_id, arm)) & 0xffffffff)
+    return random.Random(f"{incident.incident_id}\0{arm}")
 
 
 # ─────────────────────────────────────────────────────────────────────
