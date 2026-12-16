@@ -160,6 +160,9 @@
               line(el('strong',{text:providers[row.provider]||'Custom adapter'}),
                 small(row.links===1?'1 link':row.links+' links')),
               small(row.waiting?row.waiting+' waiting · First expires at '+clock(row.earliest):'No messages waiting'),
+              ...(row.replies?[small('Replies · '+Object.entries(row.replies)
+                .map(([state,count])=>count+' '+state).join(' · '))]:[]),
+              ...(row.replies?.uncertain?[small('Delivery unknown. Ask for a fresh status.')]:[]),
               small('Link expires at '+clock(row.expires))))),
             small('Simulated delivery. No live messages are sent.')));
         }

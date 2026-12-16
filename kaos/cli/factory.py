@@ -881,7 +881,7 @@ def team_status(cwd):
 @factory.command("message-status")
 @click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True))
 def message_status(cwd):
-    """Read link counts and deadlines from the local messaging pilot."""
+    """Read link counts, deadlines and reply states from the local messaging pilot."""
     from kaos.harness.message_report import report
 
     emit({"messaging": execute(lambda: report(cwd))})

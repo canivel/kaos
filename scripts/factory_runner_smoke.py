@@ -17,19 +17,41 @@ def seed(root):
     from kaos.harness.message_inbox import Inbox
     from kaos.harness.message_report import mailbox
 
-    box = Inbox(mailbox())
+    from kaos.harness.message_host import Conversation
+    from kaos.harness.message_replies import deliver
+    from tests.test_message_inbox import packet
+    import time
+
+    when = int(time.time()) - len(PROVIDERS) - 1
+    box = Inbox(mailbox(), clock=lambda: when)
     for adapter in PROVIDERS.values():
-        box.pair(
+        sender = "team:23" if adapter.name == "slack" else "23"
+        link = box.pair(
             adapter,
-            "fixture",
-            "tester",
-            "private",
+            "app",
+            sender,
+            "23",
             org="studio",
             project="research",
             host="lab",
             approved=True,
             display_folder=root,
         )
+
+        when += 1
+        host = Conversation(
+            box,
+            link,
+            org="studio",
+            project="research",
+            host="lab",
+            current=lambda: {"state": "building", "goal": "private sample"},
+            replies=True,
+        )
+        box.ingest(link, *packet(adapter.name, "status", when))
+        host.poll()
+        if adapter.name == "slack":
+            assert deliver(box, link, adapter, "app", sender, "23", lambda *_: None) == "uncertain"
 
     store = Coordinator(host_path())
     store.provision("studio", "research", "owner", 120, "a" * 64)
