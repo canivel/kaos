@@ -31,7 +31,28 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGNING_ALLOWED: NO
         SWIFT_VERSION: "5.0"
+  KaosReviewUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: KaosReview
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.canivel.kaos.localreview.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: KaosReview
+        SWIFT_VERSION: "5.0"
+        SUPPORTED_PLATFORMS: iphonesimulator
 schemes:
+  KaosReceiptProbe:
+    build:
+      targets:
+        KaosReview: all
+        KaosReviewUITests: [test]
+    test:
+      targets:
+        - KaosReviewUITests
   KaosReview:
     build:
       targets:

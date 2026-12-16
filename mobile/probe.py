@@ -136,7 +136,18 @@ class Interruption:
         self.dropped.set()
 
 
-async def probe(platform, device, shots, interact=False, interrupt=False, denied=False, away=False):
+async def probe(
+    platform,
+    device,
+    shots,
+    interact=False,
+    interrupt=False,
+    denied=False,
+    away=False,
+    ios_ui_build=None,
+):
+    if platform == "ios" and interact and not (interrupt and ios_ui_build):
+        raise ValueError("iOS interaction requires --interrupt and --ios-ui-build.")
     if denied and (not interact or platform != "android" or not device.startswith("emulator-")):
         raise ValueError(
             "The denied speech test needs --interact on a disposable Android emulator."
@@ -201,6 +212,38 @@ async def probe(platform, device, shots, interact=False, interrupt=False, denied
                             await asyncio.to_thread(capture, "recovered")
                             assert set(network.sent) == {"pair", "status"}
                             print("Recovered after a lost status response with no other action.")
+                        if interact and platform == "ios":
+                            network.drop("note")
+                            await asyncio.to_thread(
+                                subprocess.run,
+                                [
+                                    "xcodebuild",
+                                    "-project",
+                                    str(Path(__file__).parent / "ios/KaosReview.xcodeproj"),
+                                    "-scheme",
+                                    "KaosReceiptProbe",
+                                    "-destination",
+                                    "id=" + device,
+                                    "-derivedDataPath",
+                                    str(ios_ui_build),
+                                    "-parallel-testing-enabled",
+                                    "NO",
+                                    "test-without-building",
+                                ],
+                                check=True,
+                                timeout=90,
+                            )
+                            assert network.dropped.is_set()
+                            actions = [a for a in network.sent if a != "status"]
+                            assert actions == ["pair", "endorse", "note"], actions
+                            assert peer.get("endorsement")
+                            assert [n["text"] for n in host.notes if n["author"] == key] == [
+                                "Reviewed"
+                            ]
+                            await asyncio.to_thread(capture, "declined")
+                            print(
+                                "Retained the draft. Declined a duplicate. One note and one endorsement."
+                            )
                         if interact and platform == "android":
                             if interrupt:
                                 await asyncio.to_thread(press, device, "Endorse changes")
@@ -334,6 +377,7 @@ if __name__ == "__main__":
     parser.add_argument("device")
     parser.add_argument("shots", type=Path)
     parser.add_argument("--denied", action="store_true")
+    parser.add_argument("--ios-ui-build", type=Path)
     parser.add_argument("--interact", action="store_true")
     parser.add_argument("--interrupt", action="store_true")
     parser.add_argument(

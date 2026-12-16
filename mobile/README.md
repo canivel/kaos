@@ -65,7 +65,7 @@ Repeat the simulator commands above with `--interrupt`. The local probe delibera
 
 On a disposable Android emulator, combine `--interact --interrupt`. The probe opens the endorsement dialog, backgrounds the client and returns to the build. The dialog must close. The probe then confirms a fresh endorsement, sends a note and drops the note receipt. It counts one endorsement and one note at the host. If delivery is uncertain, read the discussion before sending anything again.
 
-For larger text, increase the simulator's text size and repeat the review. The iOS view stacks assignment labels and actions at accessibility sizes. Android labels the progress indicator and uses the system text scale. You can use a keyboard with dictation to draft a note, then review it and tap **Send note**. The app does not request microphone access. Keyboard providers control whether voice input is available and how audio is processed.
+For larger text, increase the simulator's text size and repeat the review. The iOS view stacks assignment labels and actions at accessibility sizes. Android labels the progress indicator and uses the system text scale. You can use a keyboard with dictation to draft a note, then review it and tap **Send note**. The keyboard provider controls how keyboard dictation processes audio. The separate **Dictate** button in Kaos requests microphone permission for on-device recognition.
 
 These trials cover a dropped response on the local transport. Physical sleep, changing networks, VoiceOver, TalkBack, live microphone input and background notifications still need device tests.
 
@@ -73,7 +73,7 @@ These trials cover a dropped response on the local transport. Physical sleep, ch
 
 The draft stays in memory for this paired session. A successful receipt clears the matching text. If you edited the draft while waiting for a receipt, the new text stays in the editor. Closing the client, losing access or disconnecting can discard an unsent draft.
 
-If a receipt is lost, read the discussion after reconnecting. On iOS, tap **Review resend** to check whether to send the unchanged note again. On Android, tapping **Send note** again opens a confirmation. Tap **Back** if the note already appears. Status checks never send your note.
+If a receipt is lost, read the discussion after reconnecting. If the note already appears, choose **Review resend → Keep draft** on iOS or **Send note → Back** on Android. You can edit the draft or clear it yourself. Status checks never send your note.
 
 ![Android asking before sending an unconfirmed note twice](screens/android-resend.webp)
 
@@ -86,6 +86,34 @@ swiftc mobile/ios/KaosReview/Session.swift mobile/ios/DraftChecks.swift -o ./dra
 ```
 
 The first test drops a real receipt on a disposable loopback host and checks the surviving draft, a different note and revocation. The second covers editing the text before the first receipt arrives. Neither test exercises the iOS confirmation dialog on a physical phone.
+
+### Test the iOS confirmation in the simulator
+
+![iOS offering to keep the draft after a lost receipt](screens/ios-resend.webp)
+
+Use the disposable iPhone simulator from the first exercise with English controls. Keep the simulator in the foreground. Generate the Xcode project again if you added the UI test since your last build.
+
+```sh
+(cd mobile/ios && xcodegen generate)
+BUILD=$(mktemp -d)
+SHOTS=$(mktemp -d)
+xcodebuild -project mobile/ios/KaosReview.xcodeproj -scheme KaosReceiptProbe \
+  -configuration Debug -sdk iphonesimulator -destination "id=$SIMULATOR_ID" \
+  -derivedDataPath "$BUILD" build-for-testing
+xcrun simctl install "$SIMULATOR_ID" "$BUILD/Build/Products/Debug-iphonesimulator/KaosReview.app"
+PYTHONPATH=. python mobile/probe.py ios "$SIMULATOR_ID" "$SHOTS" \
+  --interact --interrupt --ios-ui-build "$BUILD"
+```
+
+Factory accepts the note and the probe discards the reply. The test waits for the note to appear in the discussion, chooses **Keep draft** and checks that the text is still editable. The host counts one note and one endorsement. Compare `ios-declined.png` and `ios-revoked.png` in the screenshots folder. Revocation should clear the note and review.
+
+#### Check the review at both text sizes
+
+Run the exercise again with `xcrun simctl ui "$SIMULATOR_ID" content_size accessibility-extra-large`. Return the disposable simulator to its default size with `xcrun simctl ui "$SIMULATOR_ID" content_size large`. After typing, **Done** dismisses the keyboard and leaves the text in place. Only **Send note** sends it.
+
+The test audits the initial review and returns to the same viewport after declining a resend to audit the changed review. It also measures the rendered note while scrolled into view. A separate test checks the pixel measurement against high and low contrast controls. This measurement assumes light text on a flat, dark background.
+
+**Open accessibility check** · During a separate audit after scrolling to the bottom, Xcode flagged static text contrast and possible missing accessibility labels. The captured report showed a different scroll position from the visible screen. The note itself measured 15.5 to 1. Repeat the scrolled audit on a device, navigate through each message with VoiceOver and confirm the resend options are announced before distribution.
 
 ## Dictate a review note
 

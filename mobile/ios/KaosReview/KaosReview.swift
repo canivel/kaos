@@ -14,6 +14,21 @@ struct KaosMark: Shape {
     }
 }
 
+private struct ReviewPrimaryButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            .frame(minHeight: 48)
+            .foregroundStyle(enabled ? Color.black : Color(white: 0.81))
+            .background(enabled ? Color(red: 0.74, green: 0.65, blue: 1) : Color(white: 0.19), in: Capsule())
+            .opacity(configuration.isPressed ? 0.84 : 1)
+            .contentShape(Capsule())
+    }
+}
+
 @main
 struct KaosReview: App {
     var body: some Scene { WindowGroup { ReviewView() } }
@@ -25,42 +40,58 @@ struct ReviewView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @StateObject private var voice = Dictation()
     @StateObject private var session = ReviewSession()
+    @FocusState private var editingNote: Bool
     @State private var port = "48731"
     @State private var code = ""
     @State private var resend: String?
     @State private var pending: String?
     @State private var ticket: String?
+    private let success = Color(red: 0.56, green: 1, blue: 0.88)
+    private let detail = Color(white: 0.76)
     private let violet = Color(red:0.74, green:0.65, blue:1)
     private let labels = ["pause":"Pause build", "cancel":"Cancel build", "endorse":"Endorse changes"]
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment:.leading, spacing:20) {
-                    HStack(spacing:0) {
-                        KaosMark().fill(violet).frame(width:logoWidth,height:logoWidth*0.91)
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    KaosMark().fill(violet).frame(width: min(logoWidth, 28), height: min(logoWidth, 28) * 0.91)
+                    if textSize.isAccessibilitySize {
+                        Text("Factory").font(.headline).padding(.leading, 8)
+                    } else {
                         Text("aos").font(.title2.bold())
-                        Text("  /  Factory").foregroundStyle(.secondary).font(.headline)
-                    }.accessibilityElement(children:.ignore).accessibilityLabel("Kaos Factory")
-                    if let b = session.build { dashboard(b) }
-                    else if !session.connected { pairing }
-                    else { ProgressView("Waiting for Factory") }
-                    if !session.message.isEmpty { Text(session.message).foregroundStyle(.secondary) }
-                    if session.connected {
-                        let layout = textSize.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(alignment:.leading))
-                            : AnyLayout(HStackLayout())
-                        layout {
-                            Button("Refresh") { Task { await session.send() } }
-                            if !textSize.isAccessibilitySize { Spacer() }
-                            Button("Disconnect", role:.destructive) {
-                                Task { await session.send("leave") }
-                            }
-                        }.disabled(session.busy)
+                        Text("  /  Factory").foregroundStyle(detail).font(.headline)
                     }
-                }.padding(22).frame(maxWidth:660,alignment:.leading)
+                }
+                .padding(.vertical, 10).padding(.horizontal, 22)
+                .frame(maxWidth: 660, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Kaos Factory")
+                .accessibilityIdentifier("review-header")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        if let b = session.build { dashboard(b) }
+                        else if !session.connected { pairing }
+                        else { ProgressView("Waiting for Factory") }
+                        if !session.message.isEmpty { Text(session.message).foregroundStyle(detail) }
+                        if session.connected {
+                            let layout = textSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment:.leading))
+                                : AnyLayout(HStackLayout())
+                            layout {
+                                Button("Refresh") { Task { await session.send() } }
+                                if !textSize.isAccessibilitySize { Spacer() }
+                                Button("Disconnect", role:.destructive) {
+                                    Task { await session.send("leave") }
+                                }
+                            }.disabled(session.busy)
+                        }
+                    }.padding(22).frame(maxWidth:660,alignment:.leading)
+                }
+                .clipped()
             }
             .background(Color(red:0.053,green:0.051,blue:0.077))
+            .scrollDismissesKeyboard(.immediately)
             .privacySensitive()
             .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
         }
@@ -104,14 +135,14 @@ struct ReviewView: View {
     private var pairing: some View {
         Group {
             Text("Review a build").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-            Text("Open Pair a device in Factory. Use a trusted local tunnel and enter the one-time invitation.").foregroundStyle(.secondary)
+            Text("Open Pair a device in Factory. Use a trusted local tunnel and enter the one-time invitation.").foregroundStyle(detail)
             TextField("Local port",text:$port).accessibilityLabel("Local port").keyboardType(.numberPad).textFieldStyle(.roundedBorder)
             SecureField("Invitation code",text:$code).accessibilityLabel("Invitation code").textFieldStyle(.roundedBorder).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Request access") {
                 let token=code
                 code=""
                 Task { await session.pair(token,port:port) }
-            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(code.isEmpty || session.busy)
+            }.buttonStyle(ReviewPrimaryButton()).disabled(code.isEmpty || session.busy)
         }
     }
 
@@ -124,14 +155,24 @@ struct ReviewView: View {
             Text(b.state == "review" ? "Ready for review" : b.state.capitalized).font(.largeTitle.bold())
                 .accessibilityAddTraits(.isHeader)
             Text("Access · " + (b.role ?? "observe").capitalized).foregroundStyle(violet)
-            Text(workers.count == 1 ? (finished == 1 ? "Assignment finished" : "One assignment in progress") : "\(finished) of \(workers.count) assignments finished")
-            ProgressView(value:Double(finished), total:Double(max(1,workers.count))).tint(.mint)
-                .accessibilityLabel("Assignment progress")
-            if let calls=b.usage?.calls { Text("\(calls) model calls").foregroundStyle(.secondary) }
+            VStack(alignment: .leading, spacing: 10) {
+                Text(workers.count == 1 ? (finished == 1 ? "Assignment finished" : "One assignment in progress") : "\(finished) of \(workers.count) assignments finished")
+                ProgressView(value: Double(finished), total: Double(max(1, workers.count)))
+                    .tint(.mint)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .accessibilityElement(children: .combine)
+            if let calls=b.usage?.calls { Text("\(calls) model calls").foregroundStyle(detail) }
         }.padding(18).background(violet.opacity(0.1),in:RoundedRectangle(cornerRadius:20))
-        Label(b.verified == true ? "Verification passed" : "Verification incomplete",
-              systemImage:b.verified == true ? "checkmark.circle.fill" : "circle.dotted")
-            .font(.headline).foregroundStyle(b.verified == true ? Color.mint : .secondary)
+        Label {
+            Text(b.verified == true ? "Verification passed" : "Verification incomplete")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.white)
+        } icon: {
+            Image(systemName: b.verified == true ? "checkmark.circle.fill" : "circle.dotted")
+                .foregroundStyle(b.verified == true ? success : detail)
+        }
         if !tests.isEmpty { Text("\(passed) of \(tests.count) checks passed") }
         ForEach(workers,id:\.number) { w in
             let layout = textSize.isAccessibilitySize
@@ -140,7 +181,7 @@ struct ReviewView: View {
             layout {
                 Text("Assignment \(w.number)")
                 if !textSize.isAccessibilitySize { Spacer() }
-                Text(w.state.capitalized).foregroundStyle(.secondary)
+                Text(w.state.capitalized).foregroundStyle(detail)
             }.accessibilityElement(children:.combine)
         }
         if let patch=b.patch {
@@ -149,8 +190,15 @@ struct ReviewView: View {
             }
         }
         if b.endorsed == true {
-            Label("Endorsed. The owner can apply these changes.", systemImage:"checkmark.seal")
-                .foregroundStyle(.mint)
+            Label {
+                Text("Endorsed. The owner can apply these changes.")
+                    .font(.headline).foregroundStyle(.white)
+            } icon: {
+                Image(systemName: "checkmark.seal.fill").foregroundStyle(success)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(red: 0.07, green: 0.18, blue: 0.17), in: RoundedRectangle(cornerRadius: 14))
         }
         ForEach(b.actions ?? [],id:\.self) { action in
             if let name=labels[action] {
@@ -160,8 +208,19 @@ struct ReviewView: View {
         if ["review","control","evidence"].contains(b.role ?? "") {
             Divider()
             Text("Discussion").font(.headline).accessibilityAddTraits(.isHeader)
-            ForEach(b.notes ?? [],id:\.id) { n in Text(n.text).textSelection(.enabled) }
+            ForEach(b.notes ?? [], id: \.id) { note in
+                Text(note.text)
+                    .font(.body)
+                    .foregroundStyle(.white)
+                    .textSelection(.enabled)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(white: 0.14), in: RoundedRectangle(cornerRadius: 14))
+            }
             TextField("Add a note",text:$session.draft.text).textFieldStyle(.roundedBorder)
+                .focused($editingNote)
+                .submitLabel(.done)
+                .onSubmit { editingNote = false }
                 .accessibilityLabel("Add a note")
                 .accessibilityHint("Use the keyboard to type or dictate. Review before sending.")
             let draft = session.draft.message
@@ -186,7 +245,7 @@ struct ReviewView: View {
                 !voice.hint.isEmpty ? voice.hint :
                 voice.supported ? "On-device speech adds text here. Review before sending." :
                 "Local speech is unavailable. Type your note.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(detail)
             Button(session.draft.needsConfirmation ? "Review resend" : "Send note") {
                 if session.draft.needsConfirmation {
                     resend = draft
@@ -194,15 +253,15 @@ struct ReviewView: View {
                 } else {
                     Task { await session.send("note",text:draft,ticket:b.ticket) }
                 }
-            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(voice.listening || draft.isEmpty || invalid || session.busy)
-            .confirmationDialog("This note may already be in the discussion.",
-                isPresented:Binding(get:{resend != nil},set:{if !$0 {resend=nil}}), titleVisibility:.visible) {
+            }.buttonStyle(ReviewPrimaryButton()).disabled(voice.listening || draft.isEmpty || invalid || session.busy)
+            .alert("This note may already be in the discussion.",
+                isPresented:Binding(get:{resend != nil},set:{if !$0 {resend=nil}})) {
                 if let text=resend {
                     Button("Send again") {
                         let pin=ticket
                         Task { await session.send("note", text:text, ticket:pin) }
                     }
-                    Button("Back",role:.cancel) {}
+                    Button("Keep draft",role:.cancel) {}
                 }
             }
         }
