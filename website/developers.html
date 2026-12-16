@@ -114,7 +114,7 @@ kaos factory forecast --show RUN_ID</code></pre>
 <p>Your map viewer now supports zoom 18. A teammate still has a branch where Kaos required zoom 14. Remove the old check in Team and merge the removal. On the older branch, run the command below to fetch and sync.</p>
 <pre><code>kaos team status</code></pre>
 <p>The old zoom check stops running. Other checks, such as the cache lifetime, still apply. A new zoom check waits until its reviewed definition reaches the checkout. Offline, Kaos uses the last review data available on the machine.</p>
-<p>Call <code>harness_team</code> in MCP to inspect the local team view. It cannot fetch or change checks.</p>
+<p>If two people shared the same rule, Kaos runs it once. Removing one copy keeps the other in effect. Call <code>harness_team</code> in MCP to inspect the local team view. The <code>removal_pending</code> field shows which removals still need review. This tool cannot fetch or change checks.</p>
 </section>
 <section id="factory-evaluation"><p class="label">Factory 3.9 · 240 attempts</p><h2>Factory on 40 new Python requests</h2>
 <p>Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures.</p><p>We ran each request from three starting points, giving each version 120 attempts with the same local Qwen3.8 27B model and automatic learning. A pass requires the project tests, separate examples the worker never saw and changes to exactly the requested files.</p>

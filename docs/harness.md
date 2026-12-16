@@ -407,7 +407,7 @@ is a new file naming what it replaces.
   disagrees on, and who has what in flight.
 - **`/share`** lists what is not shared yet; `/share all` or `/share <id>`
   shares it now. Text that looks like a key, token or password is refused.
-- **`kaos team forget <id>`** records a team removal. In the [team sync preview](project-checks.md#when-a-team-changes-a-requirement), older branches stop applying a shared check after fetching and syncing the reviewed removal. New checks still require matching reviewed files locally.
+- **`kaos team forget <id>`** records a team removal. In the [team sync preview](project-checks.md#when-a-team-changes-a-requirement), older branches stop applying a shared check after fetching and syncing the reviewed removal. New checks still require matching reviewed files locally. For identical checks, Kaos preserves the existing local decision until the team withdraws the last reviewed copy.
 - **`/sync`** fetches, imports the team's memory, trial-merges your branch
   with each overlapping branch in flight (nothing is changed), and when the
   default branch has moved asks the agent to bring your branch up to date.

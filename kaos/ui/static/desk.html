@@ -1571,7 +1571,9 @@ async function drawTeam(pane, cwd, stillHere) {
   for (const e of T.entries) {
     const forget = el('button', { class: 'btn', text: 'Forget for team', onclick: () => {
       forget.replaceWith(el('span', { class: 'who', text: 'Remove for everyone? ' }),
-        el('button', { class: 'btn', text: 'yes, forget', onclick: () => act('forget', { entry_id: e.entry_id }, () => T.in_space ? 'Syncing removal to the team space.' : 'Commit and merge the removal to update the team.') }),
+        el('button', { class: 'btn', text: 'yes, forget', onclick: () => act('forget', { entry_id: e.entry_id }, (r) =>
+          (r.still_shared ? 'Another reviewed copy still defines this check. ' : '') +
+          (T.in_space ? 'Syncing removal to the team space.' : 'Commit and merge the removal to update the team.')) }),
         el('button', { class: 'btn', text: 'keep', onclick: redraw }));
     } });
     const check = e.kind === 'check';
@@ -1584,7 +1586,9 @@ async function drawTeam(pane, cwd, stillHere) {
       check ? el('div', { class: 'check-path', text: 'Shared by ' + e.author + ' · ' + e.subject }) : null,
       check ? el('div', { class: 'check-path', text: e.scope }) : null,
       check && e.status === 'active' && T.learning !== 'off' ? el('div', { class: 'body', text: 'Kaos selects this check automatically after matching edits.' }) : null,
-      el('div', { class: 'row' }, e.uncommitted
+      el('div', { class: 'row' }, e.removal_pending
+        ? el('span', { class: 'tag warn', text: 'Removal pending review' })
+        : e.uncommitted
         ? el('button', { class: 'btn', text: 'take back', title: 'Not committed yet: nobody else has it', onclick: () => act('take_back', { entry_id: e.entry_id }, () => 'Taken back. It is yours only again.') })
         : forget)));
   }

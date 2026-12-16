@@ -558,14 +558,14 @@ def _missing_reviews(root, sizes, reviewed, verified):
         yield from read()
 
 
-def _withdrawals(root, sizes, reviewed, verified, *, folder=None):
+def _reviewed_checks(root, sizes, reviewed, verified, *, folder=None, exclude=None):
     """Reconcile a reviewed check and its removal, independent of checkout order."""
     folded = gone(root, reviewed)
-    definitions, removals = set(), set()
+    definitions, removals = {}, set()
 
     def consider(op):
         if op.get("kind") == "check" and (folder is None or op["folder"] == folder):
-            definitions.add(op["entry_id"])
+            definitions[op["entry_id"]] = op["text"]
         elif op["operation"] == "STATUS":
             removals.add(op["target"])
 
@@ -581,7 +581,8 @@ def _withdrawals(root, sizes, reviewed, verified, *, folder=None):
             consider(op)
     # A normal removal must name a check in this project. Folding deliberately
     # removes the old definitions and keeps their IDs in the reviewed archive.
-    return folded | (removals & definitions)
+    removed = folded | (removals & definitions.keys())
+    return removed, {text for eid, text in definitions.items() if eid not in removed and eid != exclude}
 
 
 def _write(root: Path | str, op: dict) -> str:
@@ -631,10 +632,18 @@ def current(root: Path | str) -> list[dict]:
     checks = {o["entry_id"] for o in local if o.get("kind") == "check"}
     if not checks:
         return list(live(local).values())
-    removed = _withdrawals(root, sizes, reviewed, [o for o in local if o["reviewed"]])
+    removed, _ = _reviewed_checks(root, sizes, reviewed, [o for o in local if o["reviewed"]])
     # Keep proposed removals from hiding checks that still run locally.
     visible = [o for o in local if o["operation"] != "STATUS" or o["target"] not in checks]
-    return [e for e in live(visible).values() if e["kind"] != "check" or e["entry_id"] not in removed]
+    proposed = {o["target"] for o in local if o["operation"] == "STATUS" and not o["reviewed"]}
+    result = []
+    for e in live(visible).values():
+        if e["kind"] == "check":
+            if e["entry_id"] in removed:
+                continue
+            e["removal_pending"] = e["entry_id"] in proposed
+        result.append(e)
+    return result
 
 
 def summary(root: Path | str, *, entries=None) -> dict:
@@ -673,10 +682,11 @@ def sync(bank: MemoryBank, scope: str, root: Path | str, *, check_mode: str = "a
     verified = [o for o in all_ops if o["reviewed"]]
     folder = _check_folder(root, scope)
     group = [team.get("team_id"), team["project_id"]]
-    removed = _withdrawals(root, sizes, reviewed, verified, folder=folder) if folder else set()
+    removed, remaining = (_reviewed_checks(root, sizes, reviewed, verified, folder=folder)
+                          if folder else (set(), set()))
     # Retire before considering new definitions. An obsolete rule must never
     # run, enter the review queue or make its replacement look conflicting.
-    out["removed"] += _retire_shared_checks(bank, scope, removed, group)
+    out["removed"] += _retire_shared_checks(bank, scope, removed, remaining, group)
     team_ids = {o["entry_id"] for o in all_ops if o["operation"] in ("ADD", "UPDATE")}
     # the organisation's entries come from its own repository, already reviewed
     # there. Its files may only refer to its own entries, and the team's to theirs.
@@ -751,18 +761,23 @@ def sync(bank: MemoryBank, scope: str, root: Path | str, *, check_mode: str = "a
     return out
 
 
-def _retire_shared_checks(bank: MemoryBank, scope: str, removed: set[str], group: list) -> int:
+def _retire_shared_checks(bank: MemoryBank, scope: str, removed: set[str],
+                          remaining: set[str], group: list) -> int:
     """Keep prior failed imports in the log. Only local provenance permits removal."""
     if not removed:
         return 0
+    from kaos.harness import checks
+    # The bank deduplicates equivalent checks. Withdrawing one teammate's
+    # copy does not withdraw another's, or reset local approval and credit.
+    supported = {checks.canonical(checks.decode(text)) for text in remaining}
     targets = bank.conn.execute(
-        "SELECT b.entry_id, o.payload FROM memory_bank b "
+        "SELECT b.entry_id, o.payload, b.text FROM memory_bank b "
         "JOIN memory_bank_ops o ON b.created_op=o.op_id WHERE b.scope=? AND b.kind='check' "
         "AND b.status IN ('active','pending')", (scope,)).fetchall()
     shared_here = None
     count = 0
-    for eid, payload in targets:
-        if eid not in removed:
+    for eid, payload, text in targets:
+        if eid not in removed or checks.canonical(checks.decode(text)) in supported:
             continue
         source = json.loads(payload).get("team")
         if isinstance(source, dict) and source:
@@ -843,6 +858,11 @@ def shareable(bank: MemoryBank, scope: str, root: Path | str,
                 if e["entry_id"] not in have and _ID.match(e["entry_id"])
                 and (session_id is None or e["source_session"] == session_id)
                 and not _from_team(bank, e["created_op"])]
+    # A fold can remove a source while its equivalent is still enforced.
+    # Do not publish the withdrawn ID as if it were a new local decision.
+    if any(e["kind"] == "check" for e in out) and any((team_dir(root) / "memory").glob("*/fold-*.json")):
+        archived = gone(root, reviewed_paths(root))
+        out = [e for e in out if e["kind"] != "check" or e["entry_id"] not in archived]
     return sorted(out, key=lambda e: e["entry_id"])
 
 
@@ -949,14 +969,31 @@ def forget(bank: MemoryBank, scope: str, root: Path | str, entry_id: str,
           "status": "deleted", "reason": " ".join(reason.split())[:300],
           "author": who["name"], "author_id": who["id"],
           "observed_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    local = bank.get(op["target"])
+    supported = False
+    if hits[0]["kind"] == "check":
+        from kaos.harness import checks
+        sizes = {}
+        reviewed = reviewed_paths(root, sizes=sizes)
+        verified = [o for o in ops(root, blobs=reviewed) if o["reviewed"]]
+        _, remaining = _reviewed_checks(root, sizes, reviewed, verified,
+                                        folder=hits[0]["folder"], exclude=op["target"])
+        rule = checks.canonical(checks.decode(hits[0]["text"]))
+        supported = any(checks.canonical(checks.decode(text)) == rule for text in remaining)
     path = _write(root, op)
-    if bank.get(op["target"]):
+    if local and local["kind"] == "check":
+        team = load(root)
+        if team and hits[0].get("folder") == _check_folder(root, scope) and not supported:
+            group = [team.get("team_id"), team["project_id"]]
+            _retire_shared_checks(bank, scope, {op["target"]}, set(), group)
+        _mark(bank, scope, op["op_id"], {"team": {"forgot": op["target"]}})
+    elif local and hits[0]["kind"] != "check":
         bank.apply(scope, {"operation": "STATUS", "target": op["target"], "status": "deleted",
                            "team": {"author": who["name"]}}, _op_id=op["op_id"])
     else:
         _mark(bank, scope, op["op_id"], {"team": {"forgot": op["target"]}})
     published(root, f"{who['name']} removed an entry")
-    return {"entry": hits[0], "path": path}
+    return {"entry": hits[0], "path": path, "still_shared": supported}
 
 
 # ── the organisation above the team ─────────────────────────────────

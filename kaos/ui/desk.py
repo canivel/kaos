@@ -1403,17 +1403,26 @@ def _team_view(db_path: str, cwd: str, check_mode: str = "auto") -> dict:
     try:
         bank, scope = MemoryBank(afs._get_conn), scope_key(code)
         shared.sync(bank, scope, root, check_mode=check_mode)
+        from kaos.harness import checks
+        statuses = {checks.canonical(rule): row["status"] for rule, row in
+                    checks.entries(bank, scope, ("active", "pending", "rejected"))}
+        project_folder = shared._check_folder(root, scope)
 
         def pick(e):
             item = {k: e.get(k) for k in (
                 "entry_id", "author", "kind", "subject", "needs_verification")}
             item["text"] = shared.display_text(e)
             if e["kind"] == "check":
-                from kaos.harness.checks import decode, describe
-                item["scope"] = describe(decode(e["text"]), {**e, "status": ""})["scope"]
-                local = bank.get(e["entry_id"])
-                item["status"] = (local["status"] if local and local["scope"] == scope
-                                  and local["text"] == e["text"] else "not imported")
+                rule = checks.decode(e["text"])
+                item["scope"] = checks.describe(rule, {**e, "status": ""})["scope"]
+                item["removal_pending"] = e.get("removal_pending", False)
+                item["status"] = "not imported"
+                if e.get("reviewed") and e["folder"] == project_folder:
+                    item["status"] = statuses.get(checks.canonical(rule), "not imported")
+                else:
+                    local = bank.get(e["entry_id"])
+                    if local and local["scope"] == scope and local["text"] == e["text"]:
+                        item["status"] = local["status"]
             return item
 
         live = sorted(shared.current(root), key=lambda e: e["op_id"], reverse=True)
@@ -1509,7 +1518,8 @@ def _team_change(db_path: str, action: str, body: dict) -> dict:
             return {"took_back": res["entry"]["entry_id"]}
         res = shared.forget(bank, scope, root, str(body.get("entry_id") or ""),
                             str(body.get("reason") or ""))
-        return {"forgot": res["entry"]["entry_id"], "path": res["path"]}
+        return {"forgot": res["entry"]["entry_id"], "path": res["path"],
+                "still_shared": res["still_shared"]}
     finally:
         afs.close()
 

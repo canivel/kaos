@@ -1689,6 +1689,8 @@ def team_forget(ctx, entry_id, reason):
     except shared.TeamError as e:
         raise click.ClickException(str(e)) from e
     console.print(f"Removed: {escape(shared.display_text(res['entry'])[:120])}")
+    if res["still_shared"]:
+        console.print("Another reviewed copy still defines this check. Your local decision stays in effect.")
     if shared.in_space(o["root"]):
         console.print("Check the private team's sync status to confirm publication.")
     else:

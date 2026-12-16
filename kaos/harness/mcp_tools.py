@@ -329,6 +329,8 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         brief = lambda e: {"id": e["entry_id"][-6:], "kind": e["kind"],  # noqa: E731
                            "subject": e.get("subject") or "", "text": e["text"],
                            "author": e["author"],
+                           **({"removal_pending": e.get("removal_pending", False)}
+                              if e["kind"] == "check" else {}),
                            "needs_verification": e["needs_verification"]}
         entries = sorted(shared.current(root), key=lambda e: e["op_id"],
                          reverse=True)

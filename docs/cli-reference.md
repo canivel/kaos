@@ -608,7 +608,7 @@ Two more forms: `@path` attaches a file, and `/connector:prompt` runs a connecto
 |---|---|---|
 | `/team` | `/who` | Your team: shared memory and who is changing what |
 | `/share [id or all]` | | Share what KAOS learned here with your team |
-| `/sync` | | Fetch team changes, apply reviewed check removals and check for conflicts with work in flight |
+| `/sync` | | Fetch team changes and check for conflicts. A check stays in effect while another identical reviewed copy remains. |
 | `/handoff [to whom]` | | Write a handoff note so someone else can continue |
 | `/pickup` | | Continue from the newest handoff note on this branch |
 

@@ -84,7 +84,9 @@ Kaos selects active checks after edits. Exact text, settings and Python syntax c
 3. On the other machine, run `kaos team status` or `/sync`. Once the reviewed removal is available locally, Kaos stops applying the old zoom check even on a branch that predates the removal. The cache check still runs. A teammate can keep working on that branch.
 4. To require exactly 18, share a new check. For a repository team, bring the reviewed definition into the checkout before expecting it to run. In **Ask me first**, approve the new check in Learning.
 
-A proposed removal on an unmerged branch cannot disable another developer’s check. Offline, Kaos can only use the last reviewed data available locally. Retry sync after reconnecting. The read-only MCP tool `harness_team` shows the team view from the local checkout and cached review data. It does not fetch or change your learning settings.
+If two people independently share the same rule, Kaos runs one check. Withdrawing one copy preserves the local approval, measured outcomes and history for the remaining copy. To retire it across the team, remove all reviewed copies. A rule with a different value, project folder or test fingerprint is a separate decision.
+
+The Team view labels proposed removals **Removal pending review**. A proposed removal on an unmerged branch cannot disable another developer’s check. Offline, Kaos can only use the last reviewed data available locally. Retry sync after reconnecting. The read-only MCP tool `harness_team` shows the team view from the local checkout and cached review data. It does not fetch or change your learning settings.
 
 ### What gets shared
 
