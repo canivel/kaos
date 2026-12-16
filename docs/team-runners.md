@@ -88,3 +88,20 @@ For the host integration, [Checkpoints](../kaos/harness/runner_archive.py) keeps
 ## Release criteria
 
 The local tests do not establish hosted isolation. Before a public rollout, verify identity and revocation on separate machines, encrypted transport, durable audit export, disaster recovery without stale grants, deletion of backups, service costs and an independent security review. [Track the rollout](roadmap/releases-39-41.md).
+
+## Test an offline status relay
+
+The local prototype answers one question. Can a paired observer check build progress through a separate forwarding process without sending the project contents to that process?
+
+From a source checkout, run the experiment and its negative controls.
+
+```sh
+PYTHONPATH=. python benchmarks/factory/runners/relay_trial.py
+python -m pytest -q tests/test_relay_trial.py
+```
+
+A temporary Kaos database holds two simulated builds. The fixture confirms one observer per build through the existing device protocol. It provisions temporary keys in memory. The forwarding process starts separately and handles only opaque route identifiers and encrypted packets. On the computer running the build, Kaos checks the observer, signed sequence, build generation and current account before returning the state and four counts. There are no remote write operations.
+
+The supplied trial makes 100 local round trips and deliberately routes each request to the wrong second project before delivering it correctly. Look for 100 successful replies and 100 rejected misroutes. Each frame has 820 bytes including the route. The test also checks delayed replies, modified packets, revocation and attempted commands. A reply already issued can remain readable for the rest of its 15-second window. A sender cannot recall information the recipient has already seen.
+
+The fixture uses [AES-GCM with authenticated metadata](https://cryptography.io/en/latest/hazmat/primitives/aead/) and separate request and response keys. Timing, traffic volume and the opaque route remain visible. The fixture skips enrollment and key distribution. Keep it offline. Real deployments still need authenticated enrollment, independent security review, real network and sleep tests, privacy controls and a service cost evaluation.
