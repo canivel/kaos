@@ -31,6 +31,38 @@
         el('i', {text:i < index || index === 4 ? '✓' : String(i+1)}), name)));
   }
 
+  // Resolve the folder at click time. Simple can switch folders without a rebuild.
+  const defaultFolder = () => cur?.info?.cwd || $('cwd').value.trim();
+  let evolutionFolder = defaultFolder, watchEvolution;
+  // Show the saved project policy before approval without loading full evidence.
+  function projectPolicy(path, simple=false) {
+    const label=small('');
+    label.className='evo-policy';
+    label.hidden=true;
+    const {signal}=watchEvolution;
+    let last, sequence=0;
+    async function refresh(force=false){
+      const cwd=path();
+      if(signal.aborted||(!force&&last===cwd))return;
+      const current=++sequence;
+      label.hidden=true;
+      last=cwd;
+      if(!cwd)return;
+      try {
+        const policy=await request('evolution_policy',{cwd});
+        if(signal.aborted||current!==sequence||cwd!==path()||!policy.configured)return;
+        const name={off:'Off',evaluate:'Evaluate',review:'Review',auto:'Automatic'}[policy.mode];
+        const remaining=Math.max(0,policy.limit-policy.used);
+        label.textContent=(simple?'Specialist evolution':'Project limit')+' · '+name+
+          (policy.mode==='off'?'':S.prefs.learning==='off'?' · Paused while learning is off':
+          ' · '+remaining+' of '+policy.limit+' evaluations left today');
+        label.hidden=false;
+      } catch {/* An empty or incomplete path is validated when the user submits. */}
+    }
+    window.addEventListener('kaos-evolution-change',()=>refresh(true),{signal});
+    refresh();
+    return {label,refresh};
+  }
   function drawHistory() {
     history.replaceChildren(node('cap', 'Recent builds'), ...latest.map(r =>
       button('', () => openRun(r.id), r.id === selected ? 'selected' : '')));
@@ -43,7 +75,8 @@
         .toLocaleDateString(undefined, {month:'short', day:'numeric'}))));
     });
     if (!latest.length) history.append(small('Builds you start here stay on this computer.'));
-    history.prepend(button('◷  Build queue', showQueue, 'fx-queue-open'));
+    history.prepend(button('◷  Build queue', showQueue, 'fx-queue-open'),
+      button('Specialist evolution',()=>specialistEvolution.open(evolutionFolder()),'fx-evolution-open'));
   }
 
   async function showQueue() {
@@ -96,6 +129,9 @@
     clearTimeout(timer); clearTimeout(previewTimer);
     if(id!==previewOnReview)previewOnReview='';
     selected = id;
+    evolutionFolder = defaultFolder;
+    watchEvolution?.abort();
+    watchEvolution = new AbortController();
     epoch++;
     error('');
     drawHistory();
@@ -314,13 +350,14 @@
   function retryOption(){
     const control=el('input',{type:'checkbox'});
     const label=el('label',{class:'fx-consent'},control,
-      'Retry once if a separate acceptance test fails and Kaos can identify a worker. Rebuild dependent work within the same budget.');
+      'Retry once if a separate acceptance test fails and Kaos can identify a worker. Rebuild dependent work within the same budget. Workers under evaluation need a new review instead.');
     return {control,label};
   }
   function simpleBuild(path='',text=''){
     const ticket=reset();
     steps();
     simpleMode=true;
+    evolutionFolder=()=>path;
     const models=native()?.models||[];
     const model=models.find(m=>m.name===S.prefs.model)||native()?.order?.map(name=>models.find(m=>m.name===name)).find(Boolean)||models[0];
     const disabled=!model?'Connect a model in Settings first.':
@@ -341,9 +378,11 @@
     const environment=environmentPanel(()=>({goal:prompt.value,cwd:path}),ticket);
     const moduleCard=el('div',{hidden:true});
     const skipPattern=el('input',{type:'checkbox'});
+    const policy=projectPolicy(()=>skipPattern.checked?'':path,true);
     skipPattern.onchange=()=>describe();
     let change=0;
     function describe(){
+      policy.refresh();
       environment.refresh();
       location.textContent=path||'New folder in ~/Kaos Projects';
       fresh.hidden=!path;
@@ -432,7 +471,7 @@
     body.replaceChildren(node('intro',line(node('cap','New build'),options)),
       node('simple',el('h2',{text:'What should we build?'}),
         line(location,project,fresh),prompt,explain,moduleCard,
-        el('label',{class:'fx-consent'},skipPattern,'Use General for this build'),environment.card,
+        el('label',{class:'fx-consent'},skipPattern,'Use General for this build'),policy.label,environment.card,
         autoPreview,retry.label,
         line(small(model?.label||'No model connected'),launch),
         small(disabled||'Use a trusted folder. This sends context and matching pattern instructions to your model and allows edits and shell commands in temporary copies. Review the patch before applying it.'),
@@ -448,6 +487,7 @@
     const plan = initial || draft || {cwd:cur?.info?.cwd || $('cwd').value, goal:$('first').value,
       workers:[{task:'', model:fallback}]};
     const cwd = el('input', {value:plan.cwd, placeholder:'Choose a local project', required:true, spellcheck:false});
+    evolutionFolder=()=>cwd.value.trim();
     const goal = el('textarea', {rows:2, maxlength:4000, placeholder:'What should work when this build is done?', required:true}, plan.goal);
     const environment=environmentPanel(()=>({cwd:cwd.value.trim(),goal:goal.value}),ticket,true,plan.target||plan.delivery?.choice);
     goal.addEventListener('input',()=>environment.refresh());
@@ -533,7 +573,7 @@
       catalog,workers:fields.map(f => ({task:f.task.value.trim(),...(f.label.value.trim()?{label:f.label.value.trim()}:{}),
         ...(f.deliverable.value.trim()?{deliverable:f.deliverable.value.trim()}:{}),
         ...(f.criteria.value.trim()?{criteria:f.criteria.value.trim()}:{}),model:f.model.value,
-        ...(f.evolution?{evolution:f.evolution}:{}),
+        ...(f.evolution?{evolution:f.evolution,evolution_revision:f.evolution_revision}:{}),
         ...(f.role?{role:f.role.id,procedure:f.role.procedure,
           outputs:f.outputs.value.split(',').map(p=>p.trim()).filter(Boolean)}:{}),
         auto_route:f.auto.checked, fallback:f.retry.value, acceptance:f.gate.value.trim(),
@@ -624,7 +664,7 @@
       const label=el('input',{value:w.label||'',maxlength:60,placeholder:'Role or step name'});
       const deliverable=el('input',{value:w.deliverable||'',maxlength:300});
       const criteria=el('textarea',{rows:2,maxlength:500,'aria-label':'What to verify'},w.criteria||'');
-      const f = {label,deliverable,criteria,number, model, task, remove, retry, gate, auto, links, role,outputs,evolution:w.evolution,needs:new Set()};
+      const f = {label,deliverable,criteria,number, model, task, remove, retry, gate, auto, links, role,outputs,evolution:w.evolution,evolution_revision:w.evolution_revision,needs:new Set()};
       const row = node('assignment',role&&line(title(role.title),node('tag',role.procedure)),
         role&&small(role.description),line(number, model, remove), task,
         details('Stage details',node('stack',field('Role or step name',label),field('Expected result',deliverable),
@@ -931,7 +971,7 @@
     const general=button('Use General',()=>{
       active='';
       evolution.value='off';decision.replaceChildren();
-      const jobs=read().workers.map(({role,procedure,evolution,outputs,...job})=>job);
+      const jobs=read().workers.map(({role,procedure,evolution,evolution_revision,outputs,...job})=>job);
       fields.length=0;assignments.replaceChildren();populate(jobs);
       remember();
     });
@@ -1015,21 +1055,12 @@
     const evolution=el('select',{'aria-label':'Agent evolution'},
       ...[['off','Off'],['evaluate','Evaluate contributions'],['review','Review learned checks'],['auto','Automatic checks']].map(([value,text])=>el('option',{value,text})));
     evolution.value=plan.workers.find(w=>w.evolution)?.evolution||'off';
-    const decision=node('stack'), evidence=node('stack');
-    cwd.addEventListener('input',()=>evidence.replaceChildren());
-    const inspectEvidence=async()=>{
-      const path=cwd.value.trim();
-      try{
-        const rows=await request('evidence',{cwd:path});
-        if(epoch!==ticket||path!==cwd.value.trim())return;
-        evidence.replaceChildren(...rows.map(r=>line(small(r.role+' · '+r.id.slice(0,8)+' · '+r.verified+' verified · '+r.failed+' failed'),
-          button(r.frozen?'Restore':'Freeze',async()=>{
-            if(path!==cwd.value.trim()||!confirm((r.frozen?'Restore':'Freeze')+' this project specialist for future drafts?'))return;
-            try{await request('hold_specialist',{cwd:path,key:r.id,enabled:!r.frozen,approved:true});remember();await inspectEvidence();}catch(e){error(e);}
-          }))));
-        if(!rows.length)evidence.append(small('No applied contributions or attributed failures in this folder yet.'));
-      }catch(e){error(e);}
+    const decision=node('stack');
+    const inspectEvidence=()=>specialistEvolution.open(cwd.value.trim(),'specialists');
+    const invalidate=event=>{
+      if(ticket===epoch && event.detail.cwd===cwd.value.trim())remember();
     };
+    window.addEventListener('kaos-evolution-change',invalidate,{signal:watchEvolution.signal});
     async function selectAgents(){
       if(planningId||evolution.value==='off')return;
       const at=revision,{cwd,workers,verify,acceptance}=read();
@@ -1039,15 +1070,22 @@
         const data=await request('evolve',{cwd,assignments:workers,verify,acceptance,mode:evolution.value});
         if(epoch!==ticket||at!==revision)return;
         useAgents(data.assignments);
-        const sources={new:'Created',project:'Reused here',pool:'From local pool',rollback:'Previous check failed · standard draft',frozen:'Frozen · standard draft'};
-        decision.replaceChildren(...data.selection.map((r,i)=>line(node('tag',sources[r.source]),small((i+1)+' · '+r.role+' · '+r.procedure))));
+        const sources={new:'Created',project:'Reused here',pool:'From local pool',rollback:'Previous check failed · standard draft',frozen:'Frozen · standard draft',retired:'Retired · standard draft'};
+        decision.replaceChildren(...data.selection.map((r,i)=>line(node('tag',sources[r.source]||r.source),small((i+1)+' · '+r.role+' · '+r.procedure))));
       }catch(e){if(at===revision)decision.replaceChildren(small(e.message));}
     }
     evolution.onchange=()=>{if(evolution.value==='off')general.click();else selectAgents();};
-    const evolutionBox=node('box',field('Agent evolution',evolution),
+    const policy=projectPolicy(()=>cwd.value.trim());
+    let policyTimer;
+    cwd.addEventListener('input',()=>{
+      policy.label.hidden=true;
+      clearTimeout(policyTimer);
+      policyTimer=setTimeout(()=>policy.refresh(true),350);
+    });
+    const evolutionBox=node('box',field('Agent evolution',evolution),policy.label,
       small('Give each agent one file. Kaos selects a role and repeats your final test with and without that file’s change.'),
-      small('Automatic checks also require Automatic learning and two applied fixes in different files. Review keeps checks pending.'),
-      line(button('Select specialists',selectAgents),button('View results',inspectEvidence)),decision,evidence);
+      small('Automatic evolution needs Automatic learning. A correction must work in two files and predict a fix on a fresh input before you can promote it.'),
+      line(button('Select specialists',selectAgents),button('View results',inspectEvidence)),decision);
     const savePlan=button('Save as pattern',fromPlan);
     const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval && e.target!==message) remember(); }},
       node('work', field('Project folder', line(cwd, choose)), issueOptions,linearOptions,selectedIssue,field('Build goal',goal),
@@ -1683,6 +1721,7 @@
   }
 
   function view(r) {
+    evolutionFolder=()=>r.cwd;
     steps(r);
     const w = r.workers, count = r.files.length;
     const verified = ['review','applied'].includes(r.state);
@@ -1806,7 +1845,10 @@
     const finished=verified||r.state==='failed';
     const intro=node('intro', line(chip(r.state),!finished&&small(r.cwd),pause,again,primary),r.reconciled&&small('Independent edits to the same file were combined. Review the merged diff.'),r.recheck_of&&small('Rechecked from '+r.recheck_of),!finished&&node('summary',r.goal),
       line(small(elapsed((r.finished || Date.now()/1000) - r.started)), r.usage.calls>0&&small(plural(r.usage.calls,'model call')),
-        button('Pair a device',()=>remoteReview(r)), r.usage.calls>0&&small(total(r.usage)), r.usage.usd != null && small('$' + r.usage.usd.toFixed(4))));
+        button('Pair a device',()=>remoteReview(r)),
+        assessed.length>0 && ['applied','failed'].includes(r.state) &&
+          button('Review specialists',()=>specialistEvolution.open(r.cwd,'specialists',assessed[0].evaluation.key)),
+        r.usage.calls>0&&small(total(r.usage)), r.usage.usd != null && small('$' + r.usage.usd.toFixed(4))));
     const evidence=node('evidence', flow, ...(resumable ? [node('route',title('Resume from saved work'),
         small(w.filter(x=>x.checkpoint).length + ' of ' + w.length + ' patches saved. Resume approves running unfinished work and tests with the same models and commands.'),
         el('code',{text:[r.verify,r.acceptance,...w.map(x=>x.acceptance)].filter(Boolean).join(' · ')}))] : []),

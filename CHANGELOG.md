@@ -2,6 +2,12 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.14.0] - 2026-12-15
+
+- [Manage specialist evolution](docs/factory-levels.md) per project. Choose Off, Evaluate, Review or Automatic. Cap daily evaluations and inspect which changes passed independent tests.
+- Give feedback, see levels rise or fall, freeze a specialist and restore its baseline. Kaos can reuse a verified single-call correction in matching drafts after it predicts a fresh result. Existing checks and approvals remain in force.
+- Use `kaos factory evolution` to manage local settings. Read the evidence through `harness_factory_workflow` with `evolution` enabled.
+
 ## [3.13.1] - 2026-12-15
 
 - [Retry a failed acceptance check](docs/factory-recovery.md) once within the build budget. Keep unaffected checkpoints and reverify the combined change.

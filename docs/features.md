@@ -15,6 +15,10 @@
 | Share a rule | Review the rule and sync it through a private team. | [Project checks](project-checks.md) |
 | Extend the harness | Use the CLI, connect an MCP server or inspect Factory runs and evidence from an editor. | [MCP integration](mcp-integration.md) |
 
+## Kaos 3.14.0
+
+[Review specialist evolution](factory-levels.md). Set project limits, inspect individual contributions, give feedback, review or automatically promote eligible call corrections, and restore the baseline. Levels are optional. Evolution starts off.
+
 ## Kaos 3.13.1
 
 [Retry once](factory-recovery.md) after a failed acceptance test. Keep unrelated work, rebuild dependencies and review the combined result.

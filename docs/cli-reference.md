@@ -69,6 +69,23 @@ In the [3.11 remote review preview](factory-remote-review.md), start a review fr
 
 Use `kaos factory agents --cwd PATH` to list verified project agents and local teams. Use `--share BUILD_ID` or `--withdraw BUILD_ID` for a portable template. Use `--draft PLAN.json` to generate a file agent per assignment, optionally with `--team TEAM_ID` to use a pooled dependency graph. [See the complete example](factory-specialists.md#reuse-the-agents-on-another-project). For a verified forecast draft, pass `--direct` to `kaos factory specialists`.
 
+### Specialist evolution
+
+Inspect first. The other commands below change local settings in a trusted project. Replace identifiers with the current report values. For promotion, inspect the proposed correction before supplying its exact candidate token.
+
+```sh
+kaos factory evolution --cwd .
+kaos factory evolution --cwd . --mode review --limit 8 --approve
+kaos factory evolution --cwd . --action promote --key ID --candidate TOKEN --approve
+kaos factory evolution --cwd . --action accept --key ID --run RUN_ID --approve
+kaos factory evolution --cwd . --action restore --key ID --approve
+kaos factory evolution --cwd . --mode off --approve
+```
+
+Modes are `off`, `evaluate`, `review` and `auto`. Use `reject` or `withdraw` with a verified run. Use `freeze`, `unfreeze`, `retire` and `restore` with the specialist key. [How levels and promotion work](factory-levels.md).
+
+### Retrying acceptance
+
 Add `--retry-acceptance` to `kaos factory simple` to enable [one targeted retry](factory-recovery.md). A trusted run plan can specify `retry_acceptance` and `full_turns`. Read `diagnosis` and `recovery` with `kaos factory show RUN_ID --summary`.
 
 Run `kaos factory simple "Build a tip calculator" --cwd . --approve` in a trusted project to plan, build and verify in temporary copies. The command uses the configured model order unless you supply `--model NAME`. It leaves the patch for review. A worker can add a smoke test when no project test is available.

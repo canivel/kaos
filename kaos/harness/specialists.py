@@ -83,6 +83,10 @@ def profile(spec):
     if version == EVOLVED:
         from kaos.harness.evolution import MODES
 
+        if "evolution_revision" in spec and (
+            type(spec["evolution_revision"]) is not int or spec["evolution_revision"] < 0
+        ):
+            raise ValueError("Invalid specialist revision.")
         if len(outputs) != 1 or spec.get("evolution") not in MODES:
             raise ValueError("Choose a single output and an evolution mode.")
     elif spec.get("evolution"):
@@ -100,6 +104,11 @@ def profile(spec):
         title=title,
         guidance=procedure if version == VERSION else "",
         **({"evolution": spec["evolution"]} if version == EVOLVED else {}),
+        **(
+            {"evolution_revision": spec["evolution_revision"]}
+            if version == EVOLVED and "evolution_revision" in spec
+            else {}
+        ),
     )
 
 

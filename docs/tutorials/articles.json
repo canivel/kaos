@@ -222,5 +222,9 @@
   "recovery": {
     "intro": "One worker normalizes bird names. Another records sightings. A missing import breaks the journal when you save a bird. Keep the first patch and retry the second assignment.",
     "tip": "The walkthrough uses scripted workers in an isolated Python project. The project tests really run. A fresh model may solve the problem on its first attempt."
+  },
+  "levels": {
+    "intro": "Photo import, field notes and species lookup all handle bird names. Follow one change from two independent fixes to a reviewed specialist version. Then see what Kaos does when a different specialist fails.",
+    "tip": "The example uses scripted workers and real project tests. Use a trusted checkout. Kaos repeats your acceptance command in temporary copies. A level measures local results for this project, model and assignment."
   }
 }

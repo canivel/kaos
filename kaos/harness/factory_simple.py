@@ -148,6 +148,14 @@ async def start(
         _with_smoke(jobs, filename, verify)
     elif not general and result.get("file_agents"):
         jobs = factory_modules.auto_team(jobs, verify, acceptance)
+        if mode != "off" and all(job.get("role") for job in jobs):
+            from kaos.harness import evolution, evolution_policy
+
+            settings = evolution_policy.read(factory, root)
+            if settings["mode"] != "off" and settings["used"] + len(jobs) <= settings["limit"]:
+                jobs = evolution.select(factory, root, jobs, verify, acceptance, settings["mode"])[
+                    "assignments"
+                ]
     await asyncio.sleep(0)  # Honor cancellation before starting workers.
     if selection() != selected:
         raise ValueError(

@@ -1613,6 +1613,27 @@ async def api_factory(request: Request) -> JSONResponse:
                 result = patterns.save(d.afs, data.get("name"), data.get("assignments"),
                     data.get("terms", []), approved=data.get("approved"), replace=rid)
             return JSONResponse(result)
+        if action in ("evolution_dashboard", "evolution_policy", "manage_evolution"):
+            from kaos.harness import evolution
+            if not isinstance(cwd, str) or not cwd.strip() or not Path(cwd).is_dir():
+                raise ValueError("Choose an existing project folder.")
+            if action == "evolution_dashboard":
+                return JSONResponse(evolution.dashboard(f, cwd))
+            if action == "evolution_policy":
+                from kaos.harness import evolution_policy
+                return JSONResponse(evolution_policy.public(evolution_policy.read(f, cwd)))
+            change = data.get("change")
+            if data.get("approved") is not True:
+                raise ValueError("Confirm the project change first.")
+            if mode == "off" and (change == "promote" or (
+                change == "configure" and data.get("mode") != "off"
+            )):
+                raise ValueError("Enable project learning in Settings first.")
+            return JSONResponse(evolution.manage(
+                f, cwd, change, key=data.get("key"), mode=data.get("mode"),
+                limit=data.get("limit"), run=data.get("run"),
+                candidate=data.get("candidate"), approved=True,
+            ))
         if action in ("evolve", "evidence", "hold_specialist"):
             from kaos.harness import evolution
             if not isinstance(cwd, str) or not cwd.strip():

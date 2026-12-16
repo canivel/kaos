@@ -834,6 +834,8 @@ class Factory:
                             "Specialist evaluation requires project learning and an unlinked build."
                         )
                     worker["evolution"] = item["evolution"]
+                    if "evolution_revision" in item:
+                        worker["evolution_revision"] = item["evolution_revision"]
         limits = budget.from_config(self.config, ceiling or None)
         with Workspace(
             _valid_text(cwd, "a project folder", 4096),
@@ -882,6 +884,9 @@ class Factory:
                     raise ValueError(
                         "This scenario already runs automatically. Leave the scenario field empty."
                     )
+            from kaos.harness import evolution
+
+            tuning = evolution.prepare(self, cwd, workers, verify, acceptance) if not _prior else {}
             rid = self.afs.spawn("factory", config={"scope": ws.scope, "cwd": str(ws.root)})
             self.afs.conn.execute(
                 "INSERT INTO harness_sessions (session_id,scope,backend,learning,metadata) VALUES (?,?,?,?,?)",
@@ -899,6 +904,7 @@ class Factory:
                 limits=limits,
                 policy=_policy(ws, self.config, workers),
                 **({"specialist_plan": specialists.seal(workers)[0]} if profiles else {}),
+                **tuning,
                 pid=os.getpid(),
                 cwd=str(ws.root),
                 goal=goal,
@@ -1065,6 +1071,10 @@ class Factory:
         )
 
     def _checkpoint(self):
+        from kaos.harness.evolution_policy import guard
+
+        if self.current:
+            guard(self, self.current)
         if self._stop_requested(self.current):
             self.stopping = True
         if self.stopping:
@@ -1217,6 +1227,7 @@ class Factory:
                             worker.get("procedure") in (specialists.DIRECT, specialists.EVOLVED)
                             and len(worker["outputs"]) == 1
                         ):
+                            session.specialist_repair = worker.get("repair")
                             session.component = dict(
                                 evolved=bool(worker.get("evolution")),
                                 path=worker["outputs"][0],
@@ -1438,6 +1449,10 @@ class Factory:
                 ):
                     raise ValueError("Project or permissions changed. Start a new build.")
                 self._check_scenarios(run)
+                if "evolution_revision" in run:
+                    from kaos.harness import evolution_cases
+
+                    evolution_cases.seal(run, source, base, rules)
                 if run.get("base"):
                     known = autopilot.known_verify(self.afs, source.scope, self.config)
                     if (
@@ -1532,6 +1547,10 @@ class Factory:
                     run["state"], "failed"
                 ),
             )
+            if run["state"] == "failed" and "evolution_revision" in run:
+                from kaos.harness import evolution
+
+                evolution.finish(self, run)
 
     async def _verify(self, run, source, rules):
         with _copy(source, run["base"], rules) as (ws, db):
@@ -1677,6 +1696,9 @@ class Factory:
         run = self.get(rid)
         if run["state"] != "review" or mode != run["mode"]:
             raise ValueError("Review a verified build with the original learning settings first.")
+        from kaos.harness import evolution_policy
+
+        evolution_policy.guard(self, run)
         self._claim(run, "applying")
         if self.current and self.current["id"] == rid:
             self.current.update(run)
@@ -1707,6 +1729,7 @@ class Factory:
                 self._check_scenarios(run)
                 if run.get("issue"):
                     await asyncio.to_thread(intake.verify, ws.root, run["issue"])
+                evolution_policy.guard(self, run)
                 ws.apply_patch(run["patch"])
                 self._save(run, write_attempted=True)
                 corrected = ws.snapshot("accepted factory changes")
@@ -1756,6 +1779,11 @@ class Factory:
                     self.afs.set_state(rid, browser.KEY, item)
                     run["savedScenario"] = item["status"]
                 self.afs.set_status(rid, "completed")
+                if "evolution_revision" in run:
+                    from kaos.harness import evolution
+
+                    self._save(run)
+                    evolution.finish(self, run)
         except Exception as exc:
             if run["state"] == "applied":
                 run["error"] = f"Patch applied. Could not finish saving checks: {exc}"

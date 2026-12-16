@@ -2300,5 +2300,49 @@
       }
     ],
     "duration": 59.96
+  },
+  {
+    "id": "levels",
+    "title": "Evaluate and restore a specialist",
+    "ref": "factory-levels.md",
+    "check": "Confirm the reviewed correction becomes active and the failed specialist shows Rolled back.",
+    "commands": [
+      "factory"
+    ],
+    "topic": "Software factory",
+    "prep": "Open Specialist evolution in a trusted project.",
+    "steps": [
+      {
+        "label": "Choose who approves changes",
+        "text": "In this wildlife survey app, the same bird appears under different names. I choose Review so I can approve each improvement. The workers are scripted. The tests really run.",
+        "detail": "In Software Factory, open Specialist evolution and check the folder. In Controls, select Review, choose a daily limit and save. The limit counts worker evaluations. In Advanced, give each worker one file, a model and a separate final acceptance test. Select specialists and inspect the plan before starting.",
+        "time": 0
+      },
+      {
+        "label": "Check a new example",
+        "text": "Photo import and field notes both switched to canonical names. Before the next edit, Kaos predicted the same fix for species lookup. A separate test with a barn owl confirmed it.",
+        "detail": "An active project check already identifies the old call. Two applied changes in different files demonstrate the correction. For species lookup, Kaos records a prediction before the worker edits the file. The output must match exactly and pass the new case. Repeating a previous input gives no additional confirmation.",
+        "time": 12
+      },
+      {
+        "label": "Use the verified correction",
+        "text": "I promote this version. Next time this specialist sees the same call, Kaos can correct it in the draft. The project still has to pass its tests.",
+        "detail": "In Specialists, select Species lookup. Inspect the proposed change from names.display to names.canonical, review the supporting results and choose Promote version. Only a matching draft in this project can use the correction. Use Restore baseline to remove the revision.",
+        "time": 25
+      },
+      {
+        "label": "See what counted",
+        "text": "Here’s another specialist. Observation history reached level one after six distinct results. For each one, the test passed twice with the change and failed twice without it.",
+        "detail": "Select Observation history and expand How Kaos evaluates this specialist. The score includes verified results, repeatability, tests with the change removed, efficiency and your feedback. Choose Yes or No on a verified delivery, or withdraw your feedback. Hide levels if you prefer just the results.",
+        "time": 36
+      },
+      {
+        "label": "Recover from a failure",
+        "text": "Offline sync failed its test. Kaos stopped using that specialist and switched back to a standard draft. I can review the failure and restore the baseline when I’m ready.",
+        "detail": "Select Offline sync and inspect the failed result. A failed evaluation suspends reuse. Check Activity for changes. Restore baseline clears the revision for future selections. It leaves applied files alone. Choose Off in Controls to stop further evolution.",
+        "time": 49
+      }
+    ],
+    "duration": 60.62
   }
 ]

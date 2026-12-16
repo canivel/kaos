@@ -337,6 +337,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
 </style>
 <link rel="stylesheet" href="/static/desk.css">
 <link rel="stylesheet" href="/static/factory.css">
+<link rel="stylesheet" href="/static/evolution.css">
 </head>
 <body>
 
@@ -616,7 +617,8 @@ function wizard(step, draft, isSettings) {
       el('div', { class: 'top' }, a.name === 'native' ? mark() : null, el('b', { text: a.label }),
         el('span', { class: 'state' + (draft.agent === a.name ? ' pick' : a.available ? ' ready' : ''), text: draft.agent === a.name ? 'selected' : a.available ? (a.recommended ? 'recommended' : 'ready') : 'not found' })),
       el('small', { text: a.available ? a.description : (a.name === 'native' ? 'Needs a model to think with: ' + a.missing + '.' : 'Needs ' + a.missing + ' installed and signed in.') })));
-    if (isSettings) body.append(el('button', {id:'update-open',class:'btn',text:'Software updates  ›',onclick:updates.open}), reportBug());
+    if (isSettings) body.append(el('button', {class:'btn', text:'Specialist evolution  ›',
+      onclick:()=>specialistEvolution.open(undefined, 'controls')}), el('button', {id:'update-open',class:'btn',text:'Software updates  ›',onclick:updates.open}), reportBug());
     body.append(grid);
     if (!avail.length) body.append(el('p', { class: 'errline', text: 'No agent was found. Install Claude Code, Codex CLI or Gemini CLI, sign in once in a terminal, then reopen Kaos.' }));
     next = () => go(1);
@@ -1843,10 +1845,11 @@ $('hide-panel').onclick = $('h-panel').onclick = () => $('app').classList.toggle
 $('pick').onclick = async () => { try { const r = await api('pick-folder', {}); if (r.path) $('cwd').value = r.path; } catch (e) { $('cwd').focus(); $('home-err').textContent = 'type or paste the folder path'; } };
 for (const b of document.querySelectorAll('.tabs button[data-tab]')) b.onclick = () => { tab = b.dataset.tab; for (const x of document.querySelectorAll('.tabs button[data-tab]')) x.classList.toggle('on', x === b); renderPane(); };
 SUGGESTIONS.forEach(([title, desc, prompt], i) => $('suggs').append(el('button', { class: 'sugg', onclick: () => { $('first').value = prompt; $('first').focus(); } }, el('span', { class: 'n', text: '0' + (i + 1) }), el('b', { text: title }), el('small', { text: desc }))));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('factory').open && cur && cur.busy) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]') && cur && cur.busy) api('conversations/' + cur.id + '/cancel', {}).catch(() => {}); });
 
 </script>
 <script src="/static/conversation.js"></script>
+<script src="/static/evolution.js"></script>
 <script src="/static/routes.js"></script>
 <script src="/static/voice.js"></script>
 <script src="/static/updates.js"></script>

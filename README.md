@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.13.1" src="https://img.shields.io/badge/version-3.13.1-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.0" src="https://img.shields.io/badge/version-3.14.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -79,6 +79,16 @@ Ask for an iPhone and Android habit tracker. **Run plan** checks both platforms 
 The smoke test skipped the multiplayer server. Factory shows that warning above the game. Start a second player in another tab and check that both names appear. Review the files and choose **Apply** to save them.
 
 [Watch the 54-second replay](https://youtu.be/fOZNjpPtehA) · [Follow the steps and check preview support](docs/factory-results.md)
+
+## Decide what a specialist can reuse
+
+Three parts of a wildlife app need the same fix. Photo import and field notes already use a consistent species name. Before the next edit, Kaos predicts the change for species lookup. An independent test checks a new bird. You can inspect the result and approve the correction for future drafts.
+
+[![Review a correction in Kaos](website/assets/tutorials/levels.webp)](https://youtu.be/_Ss6cjJxmqs)
+
+**Specialist evolution starts off.** Choose a project, set a daily limit and decide who can promote a revision. See which changes helped, give feedback or restore the baseline. A level alone never authorizes a change.
+
+[Follow the example](docs/factory-levels.md) · [Watch the scripted walkthrough](https://youtu.be/_Ss6cjJxmqs) · [Inspect the evaluation](benchmarks/factory/evolution)
 
 ## Retry the part that failed
 

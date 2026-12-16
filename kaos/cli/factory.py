@@ -806,3 +806,64 @@ def modules(ctx, module, cwd, pin, unpin, approve):
             modules=[dict(id=item["id"], name=item["name"], **item["module"]) for item in items],
         )
     )
+
+
+@factory.command("evolution")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False))
+@click.option(
+    "--mode",
+    type=click.Choice(["off", "evaluate", "review", "auto"]),
+    help="Set the project evolution policy. Default is off.",
+)
+@click.option(
+    "--limit",
+    type=click.IntRange(0, 100),
+    help="Daily specialist evaluations per project, reset at UTC midnight.",
+)
+@click.option(
+    "--action",
+    type=click.Choice(
+        ["freeze", "unfreeze", "retire", "restore", "promote", "accept", "reject", "withdraw"]
+    ),
+)
+@click.option("--key", help="Specialist ID from this project's dashboard.")
+@click.option("--run", help="Applied delivery ID for feedback.")
+@click.option("--candidate", help="Exact reviewed candidate digest for promotion.")
+@click.option(
+    "--approve", is_flag=True, help="Allow this one local policy, feedback or revision change."
+)
+@click.pass_obj
+def evolution_command(obj, cwd, mode, limit, action, key, run, candidate, approve):
+    """Read project specialist history, or approve a local change. No model calls."""
+    from kaos.harness import evolution
+
+    service, learning = obj
+    if not mode and not action and not (limit is not None or key or run or candidate):
+        return emit(execute(lambda: evolution.dashboard(service, cwd)))
+    if (
+        bool(mode) == bool(action)
+        or bool(action) != bool(key)
+        or (action and limit is not None)
+        or (action in ("accept", "reject", "withdraw")) != bool(run)
+        or (action == "promote") != bool(candidate)
+    ):
+        raise click.UsageError(
+            "Choose --mode [--limit], or --action with --key and the required --run or --candidate."
+        )
+    if learning == "off" and ((mode and mode != "off") or action == "promote"):
+        raise click.UsageError("Enable project learning first.")
+    emit(
+        execute(
+            lambda: evolution.manage(
+                service,
+                cwd,
+                action or "configure",
+                mode=mode,
+                limit=limit,
+                key=key,
+                run=run,
+                candidate=candidate,
+                approved=approve,
+            )
+        )
+    )
