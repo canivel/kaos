@@ -2388,5 +2388,93 @@
       }
     ],
     "duration": 58.79
+  },
+  {
+    "id": "conversation",
+    "title": "Paste files and try a different prompt",
+    "ref": "app.md",
+    "check": "Open the original conversation and confirm its first question is unchanged. Inspect the revised question and the fork separately.",
+    "commands": [
+      "app"
+    ],
+    "topic": "Desktop",
+    "prep": "Open a disposable project in Desktop. Copy a sample chart and a short text file. Use files you are comfortable sending to your model.",
+    "steps": [
+      {
+        "label": "Check the attachments",
+        "text": "Here is a local test chat with a scripted reply. I pasted a chart and a short note. Both files appear above the request. I can remove either one before sending.",
+        "detail": "Paste into the composer. Inspect the file chips before sending. Try removing one and adding it again.",
+        "time": 0
+      },
+      {
+        "label": "Copy a snippet",
+        "text": "Copy code takes just the snippet. Copy under the message includes the whole reply. In a narrow window, the agents panel stays closed until I open it.",
+        "detail": "Ask why June is absent and request a code example. Compare the clipboard after copying the example and after copying the whole response.",
+        "time": 12
+      },
+      {
+        "label": "Share a short extract",
+        "text": "I want to send one line to a colleague. Share opens a draft, so I can delete the rest. Copy text puts just my selection on the clipboard. Nothing has been sent to my colleague.",
+        "detail": "Select the sentence you need and inspect the sharing draft. Remove private paths and customer details before copying it.",
+        "time": 23
+      },
+      {
+        "label": "Edit your question",
+        "text": "I can edit my own question. Sending the revision starts a separate conversation. I need to attach the files again if the new request needs them.",
+        "detail": "Ask for a zero in months without orders. Confirm the chart is attached if the revised question needs it.",
+        "time": 36
+      },
+      {
+        "label": "Fork from the answer",
+        "text": "Fork includes the selected reply. Here I can ask for more detail without changing the earlier conversation. Both chats still use the same project files.",
+        "detail": "Return to the original reply and choose Fork. Ask what happens when a month has refunds but no new orders.",
+        "time": 46
+      }
+    ],
+    "duration": 58.17
+  },
+  {
+    "id": "scoring",
+    "title": "Why a passing build can leave a specialist unscored",
+    "ref": "factory-levels.md",
+    "check": "Compare the delivery state with the individual evaluation. Record which test reached its assertion and which stopped before it could evaluate the work.",
+    "commands": [
+      "factory"
+    ],
+    "topic": "Software factory",
+    "prep": "Use an existing Factory build with an independent acceptance test and specialist evaluation enabled. This example uses simulated failures. You can inspect it without causing a real disk or dependency error.",
+    "steps": [
+      {
+        "label": "Read the build result",
+        "text": "Here is a test build in Kaos. We asked a specialist to count a wildlife sighting once, even if two observers entered it. The fix passed, and we applied it. Should that increase the specialist’s level?",
+        "detail": "Check which change the specialist owned and whether the complete project passed its independent acceptance test.",
+        "time": 0
+      },
+      {
+        "label": "Compare the controls",
+        "text": "Open Build details. Kaos repeated the test without that change. In this demonstration, we simulated two different failures. First, a repeated sighting. Then, a missing module. Both returned the same exit code.",
+        "detail": "Open Build details and inspect both attempts without the change. Look for the assertion and the missing dependency.",
+        "time": 14
+      },
+      {
+        "label": "Separate the two decisions",
+        "text": "The second test never checked the count. Kaos leaves this assignment unscored. The accepted fix stays in the project. Check the test environment before using this result to rank the specialist.",
+        "detail": "The project can pass even when Kaos lacks evidence for attributing that success to a particular worker. The assignment receives no score.",
+        "time": 30
+      },
+      {
+        "label": "Recognize a blocked delivery",
+        "text": "Here is another build. We simulated a full disk during the acceptance test. Kaos blocked the delivery. The specialist’s level stayed the same.",
+        "detail": "The next example fails before the final test can finish. Do not simulate this by filling your disk.",
+        "time": 44
+      },
+      {
+        "label": "Rerun after repairing the environment",
+        "text": "The evaluation shows a resource error. Check the computer running the test, make space available, and rerun the build. The new result needs to pass the same acceptance test.",
+        "detail": "Confirm the required dependencies and storage are available. Repeat the same acceptance test and inspect the new result. Use kaos factory show RUN_ID --summary to read the reason from a terminal.",
+        "time": 55
+      }
+    ],
+    "duration": 67.17
   }
 ]

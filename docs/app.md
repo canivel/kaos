@@ -215,6 +215,8 @@ Local dictation processes audio on this computer and removes the temporary recor
 
 ## A conversation
 
+[Paste files and try a different prompt](tutorials/conversation.md) · [Watch the walkthrough](https://youtu.be/H14E-wJdXck)
+
 - **Home** lets you choose a folder, adjust agent, permission and learning settings, and edit a quick task before sending it.
 - **Replies** appear as they are written. Each tool call is one row with its
   output.

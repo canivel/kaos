@@ -2,6 +2,12 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.14.4] - 2026-12-16
+
+- [Keep a long project request intact](docs/factory-patterns.md#run-from-one-prompt). The editor keeps excess text for revision and counts emoji consistently with the planner. Workflow, preview and smoke test instructions have separate space.
+- Check explicit edits to existing tests in a single worker’s project goal in Desktop, CLI and MCP. Schedules run the same check before saving.
+- Make the [evaluation controls](benchmarks/README.md) repeatable across Python sessions. The acceptance thresholds are unchanged.
+
 ## [3.14.3] - 2026-12-16
 
 - [Keep chat actions visible](docs/app.md) in a narrow window. Open Panel when you need it and press Escape to return to the chat.

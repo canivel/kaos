@@ -17,6 +17,11 @@
 
 [Check an inconclusive evaluation](factory-levels.md#when-kaos-leaves-a-specialist-unscored) when a runner runs out of resources or repeated controls disagree.
 
+## Kaos 3.14.4
+
+- [Paste a full project brief](factory-patterns.md#run-from-one-prompt) and switch between Simple and Advanced without losing the end of your draft. Kaos reserves 4,000 characters for your goal.
+- Before a single worker starts, check test paths named in both the goal and the assignment. Desktop, `kaos factory preflight` and `harness_factory_preflight` show the same conflicts.
+
 ## Kaos 3.14.3
 
 - [Conversation actions](app.md) stay visible when a narrow window opens a chat. The panel is available on demand.

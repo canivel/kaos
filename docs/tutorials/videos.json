@@ -346,5 +346,17 @@
     "start": 0,
     "video": 0,
     "end": 59
+  },
+  "conversation": {
+    "youtube": "H14E-wJdXck",
+    "start": 0,
+    "video": 0,
+    "end": 59
+  },
+  "scoring": {
+    "youtube": "exuGPF8OeRM",
+    "start": 0,
+    "video": 0,
+    "end": 68
   }
 }

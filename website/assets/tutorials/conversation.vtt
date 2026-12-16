@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:11.842
+Here is a local test chat with a scripted reply. I pasted a chart and a short note. Both files appear above the request. I can remove either one before sending.
+
+00:00:12.342 --> 00:00:23.258
+Copy code takes just the snippet. Copy under the message includes the whole reply. In a narrow window, the agents panel stays closed until I open it.
+
+00:00:23.758 --> 00:00:35.675
+I want to send one line to a colleague. Share opens a draft, so I can delete the rest. Copy text puts just my selection on the clipboard. Nothing has been sent to my colleague.
+
+00:00:36.175 --> 00:00:46.175
+I can edit my own question. Sending the revision starts a separate conversation. I need to attach the files again if the new request needs them.
+
+00:00:46.675 --> 00:00:57.967
+Fork includes the selected reply. Here I can ask for more detail without changing the earlier conversation. Both chats still use the same project files.

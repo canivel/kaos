@@ -230,5 +230,13 @@
   "cases": {
     "intro": "The shipping service charges three credits per parcel with a nine-credit minimum. The old implementation passes a test for twelve parcels because that shipment costs 36 credits either way. Small orders expose the bug.",
     "tip": "Kaos suggests cases from the wording of a request. It cannot infer every business rule. You choose the expected values and provide the executable checks. The recording uses a scripted worker with real local tests."
+  },
+  "conversation": {
+    "intro": "Your chart skips June. You want to ask for a different calculation, keep the first answer and share just one sentence. Here is how to do all three in the same project.",
+    "tip": "Both conversations use the same project folder. Use separate working copies if you want to compare two sets of file edits."
+  },
+  "scoring": {
+    "intro": "Two tests returned the same exit code. One caught a duplicate wildlife sighting. The other stopped because a module was missing. Only one reached the behavior under review.",
+    "tip": "An exit code describes how a process ended. Review the reason for each failure before drawing a conclusion about the code."
   }
 }

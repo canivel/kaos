@@ -1,5 +1,9 @@
 # Kaos recordings
 
+[Why a passing build can leave a specialist unscored](https://youtu.be/exuGPF8OeRM) · [Captions](scoring.vtt) · [Cover](covers/scoring-cover.jpg)
+
+[Paste files and try a different prompt](https://youtu.be/H14E-wJdXck) · [Captions](conversation.vtt) · [Cover](covers/conversation-cover.jpg)
+
 [Catch a missing boundary case](https://youtu.be/caY03zxhx0Q) · [Captions](cases.vtt) · [Cover](covers/cases-cover.jpg)
 
 [Evaluate and restore a specialist](https://youtu.be/_Ss6cjJxmqs) · [Captions](levels.vtt) · [Cover](covers/levels-cover.jpg)

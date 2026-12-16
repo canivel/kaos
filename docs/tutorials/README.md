@@ -1,6 +1,6 @@
 # Kaos tutorials
 
-[Search all 58 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
+[Search all 60 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
 
 Select a lesson to open the written steps and screenshot. Each lesson links to a narrated video with English captions.
 
@@ -21,6 +21,7 @@ Start a conversation, control access and keep Kaos updated.
 | [Connect a custom MCP server](connectors.md) | [▶ 0:31](https://www.kaosharness.com/learn/connectors) |
 | [Paste screenshots and files into chat](paste.md) | [▶ 0:35](https://www.kaosharness.com/learn/paste) |
 | [Edit, fork and share a conversation](chat-actions.md) | [▶ 0:32](https://www.kaosharness.com/learn/chat-actions) |
+| [Paste files and try a different prompt](conversation.md) | [▶ 0:58](https://www.kaosharness.com/learn/conversation) |
 
 ## Software factory
 
@@ -43,6 +44,7 @@ Plan a build, test each assignment and review the combined patch.
 | [Retry a failed acceptance check](recovery.md) | [▶ 1:00](https://www.kaosharness.com/learn/recovery) |
 | [Evaluate and restore a specialist](levels.md) | [▶ 1:01](https://www.kaosharness.com/learn/levels) |
 | [Catch a missing boundary case](cases.md) | [▶ 0:59](https://www.kaosharness.com/learn/cases) |
+| [Why a passing build can leave a specialist unscored](scoring.md) | [▶ 1:07](https://www.kaosharness.com/learn/scoring) |
 
 ## Deterministic learning
 
