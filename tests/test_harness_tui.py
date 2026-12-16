@@ -241,6 +241,9 @@ async def test_shared_commands_queueing_and_file_completion(env):
         assert app.session.turns == 2 and app._queue == []
         users = [t for k, t in texts(app) if k == "user"]
         assert users[-1].endswith("and then this")
+        proc = app.session.backend.client.proc
+        assert proc.returncode is None
+    assert proc.returncode is not None and proc.stdin.is_closing()
 
 
 async def test_a_list_is_picked_with_arrows_and_enter_or_a_number(env):
@@ -274,3 +277,4 @@ async def test_a_list_is_picked_with_arrows_and_enter_or_a_number(env):
         await pilot.pause(0.2)
         await pilot.press("escape")
         assert app._choice is None and app.session.permissions.mode == "readonly"
+    assert app.session.backend.client.proc.returncode is not None

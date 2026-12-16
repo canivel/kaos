@@ -231,6 +231,7 @@ class ChatApp(App[dict]):
         self._turn_started = 0.0
         self._pending_cards: list[dict] = []
         self._finishing = False
+        self._closing_session: asyncio.Task | None = None
 
     # /verify and /second live in the shared commands; these keep one copy
     @property
@@ -955,6 +956,18 @@ class ChatApp(App[dict]):
             self._last_ctrl_c = now
             self._note("[dim]press ctrl+c again to finish the session[/dim]")
 
+    async def _close_session(self) -> None:
+        # A worker doing a normal finish can be cancelled during app teardown.
+        # Keep its cleanup alive so unmount can await the same close operation.
+        if self._closing_session is None:
+            self._closing_session = asyncio.create_task(self.session.close())
+        await asyncio.shield(self._closing_session)
+
+    async def on_unmount(self) -> None:
+        # Textual can shut down without the user choosing Finish. Release the
+        # backend and its pipes without opening a lesson dialog during exit.
+        await self._close_session()
+
     async def action_finish(self) -> None:
         if self._finishing:
             return
@@ -985,7 +998,7 @@ class ChatApp(App[dict]):
                                           s.agent_id)
         loop: dict = {}
         try:
-            await s.close()
+            await self._close_session()
             if self._started and s.learning:
                 from kaos.harness.autopilot import cycle
                 loop = cycle(self.afs, s.scope, "auto" if self.auto_accept else "review")
