@@ -2476,5 +2476,49 @@
       }
     ],
     "duration": 67.17
+  },
+  {
+    "id": "requests",
+    "title": "Check a long project request before starting a build",
+    "ref": "factory-patterns.md",
+    "check": "Run Check assignments again. Confirm the warning about the existing test is gone. After the build, look for the new test in the changes and confirm it ran in the verification output.",
+    "commands": [
+      "factory"
+    ],
+    "topic": "Software factory",
+    "prep": "Open Software factory in a disposable project with a test file you want to keep. Copy its relative path. Prepare sample stops with fictional place names.",
+    "steps": [
+      {
+        "label": "Paste the full request",
+        "text": "I'm building an offline trail guide. I pasted a long list of example stops. Kaos kept every line and tells me how much to remove.",
+        "detail": "Ask for an offline trail guide, include enough sample stops to exceed 4,000 characters and finish by asking for a regression test in the existing test file. Read the counter and scroll to the last line.",
+        "time": 0
+      },
+      {
+        "label": "Shorten the examples",
+        "text": "I'll remove a few sample rows. I have four thousand characters for the request. Kaos adds its planning instructions separately.",
+        "detail": "Remove repeated stops until the request fits. Keep any requirements about offline behavior, invalid stops and tests. You can use the full 4,000 characters for your instructions.",
+        "time": 10
+      },
+      {
+        "label": "Inspect the assignment",
+        "text": "I switch to Advanced. The last line still says to add a regression test. I can leave the single assignment empty and use the project goal.",
+        "detail": "Switch to Advanced. Check that the last line survived. For one worker, leave the assignment blank to use the goal. If you add workers, give each one a distinct task.",
+        "time": 19
+      },
+      {
+        "label": "Find the file conflict",
+        "text": "Check assignments catches a problem. That test file already exists, and Kaos protects it. This check runs locally, before any worker starts.",
+        "detail": "Choose Check assignments. Read the path in the warning and compare it with the test you want to keep. This step checks the plan without running the test.",
+        "time": 30
+      },
+      {
+        "label": "Choose a new path",
+        "text": "I change the request to name a new file. The path check passes. I still need to include the new test in verification and review what the worker builds.",
+        "detail": "Name a new test file that your project can discover. Check the assignments again. Set verification to run that test and the existing suite before starting the build.",
+        "time": 41
+      }
+    ],
+    "duration": 51.71
   }
 ]

@@ -1,6 +1,6 @@
 # Kaos tutorials
 
-[Search all 60 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
+[Search all 61 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
 
 Select a lesson to open the written steps and screenshot. Each lesson links to a narrated video with English captions.
 
@@ -45,6 +45,7 @@ Plan a build, test each assignment and review the combined patch.
 | [Evaluate and restore a specialist](levels.md) | [▶ 1:01](https://www.kaosharness.com/learn/levels) |
 | [Catch a missing boundary case](cases.md) | [▶ 0:59](https://www.kaosharness.com/learn/cases) |
 | [Why a passing build can leave a specialist unscored](scoring.md) | [▶ 1:07](https://www.kaosharness.com/learn/scoring) |
+| [Check a long project request before starting a build](requests.md) | [▶ 0:52](https://www.kaosharness.com/learn/requests) |
 
 ## Deterministic learning
 
