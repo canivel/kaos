@@ -384,7 +384,12 @@ async def test_shell_results_say_what_to_do_next(tmp_path, monkeypatch):
     assert "shell call itself failed" in out and "job-0001.log" in out
 
 
-@pytest.mark.skipif(not shutil.which("pkill"), reason="detached process cleanup needs POSIX pkill")
+def _wait_for_test_cleanup(seconds):
+    # Keep cleanup local to this job. Matching command lines can kill unrelated processes.
+    return (f"n={seconds}; while [ $n -gt 0 ] && [ ! -e stop-wait ]; do "
+            "sleep 1; n=$((n-1)); done")
+
+
 async def test_a_slow_command_keeps_running_and_hands_back_control(tmp_path, monkeypatch):
     """A command that outlives its wait is not killed: the model gets what it
     wrote so far, the log to follow, and can pick up the result later."""
@@ -413,9 +418,9 @@ async def test_a_slow_command_keeps_running_and_hands_back_control(tmp_path, mon
     # the wait is cut to a share of what is left of the task's time
     late = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path), deadline=time.time() + 8)
     t0 = time.time()
-    assert "still running after" in await late.bash("sleep 30", timeout=200)
+    assert "still running after" in await late.bash(_wait_for_test_cleanup(30), timeout=200)
     assert time.time() - t0 < 12
-    await t.bash("pkill -f 'sleep 30' || true")
+    (tmp_path / "stop-wait").touch()
 
 
 def test_only_the_mark_on_its_own_last_line_confirms():
@@ -643,10 +648,10 @@ async def test_the_free_profile_waits_as_long_as_the_model_asks(tmp_path, monkey
     await near.bash("true", timeout=3000)
     assert waits[-1] <= 66
     # a command that outlives even that is left running, said as a fact
-    out = await free.bash("echo started; sleep 5", timeout=1)
+    out = await free.bash("echo started; " + _wait_for_test_cleanup(5), timeout=1)
     assert "still running after 1s; it was not stopped" in out and "job-0003.log" in out
     assert "Do other work" not in out and out.rstrip().endswith("used]")
-    await free.bash("pkill -f 'sleep 5' || true")
+    (tmp_path / "stop-wait").touch()
 
 
 async def test_external_timeout_drains_the_turn_before_verification(tmp_path):
