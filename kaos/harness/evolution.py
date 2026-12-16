@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import ast
+import time
 import json
 from pathlib import Path
 import re
 
-from kaos.harness import checks, specialists
+from kaos.harness import checks, specialists, evolution_policy as policy, evolution_repair as repair
 from kaos.harness.workspace import scope_key
+from kaos.harness import evolution_cases
 
 MODES = ("evaluate", "review", "auto")
 HINTS = {
@@ -69,7 +71,7 @@ def identity(config, job, verify, acceptance):
             acceptance.strip(),
             specialists.EVOLVED,
             *(
-                [job.get("label") or "", job.get("deliverable"), job.get("criteria")]
+                [str(job.get("label") or "")[:60], job.get("deliverable"), job.get("criteria")]
                 if _named(job)
                 else []
             ),
@@ -96,40 +98,213 @@ def records(service, cwd):
             if key in seen:
                 continue
             seen.add(key)
+            ev.update(at=run.get("applied") or run.get("finished") or run["started"])
             yield w, passed, run["id"]
 
 
-def overview(service, cwd):
+def _report(service, cwd, state):
+    """Join attributed, distinct deliveries with the current owner policy."""
     rows = {}
+    lessons = {}
+    now = time.time()
     for w, passed, rid in records(service, cwd):
-        key = w["evaluation"]["key"]
+        ev = w["evaluation"]
+        key = ev["key"]
+        settings = policy.control(state, key)
         item = rows.setdefault(
             key,
             dict(
                 id=key,
                 role=w["role"],
-                version=w["procedure"],
+                label=w.get("label", ""),
+                title=w.get("title", w["role"]),
+                model=w["model"],
+                path=w["outputs"][0],
                 verified=0,
                 failed=0,
-                last="verified" if passed else "failed",
+                last=ev["verdict"],
                 latest=rid,
-                frozen=False,
+                evidence=[],
+                retired=settings.get("retired", False),
+                frozen=settings.get("frozen", False),
+                active=None,
+                candidate=None,
+                rollback=(ev["verdict"] == "failed" and ev["at"] > settings.get("reset", 0))
+                or settings.get("rollback", False),
+                rule=None,
+                evaluator=w.get("prediction", {}).get("evaluator"),
             ),
         )
-        item["verified" if passed else "failed"] += 1
-        if service.afs.get_state_or(rid, HOLD + "." + key, False):
+        if "frozen" not in settings and service.afs.get_state_or(rid, HOLD + "." + key, False):
             item["frozen"] = True
+        item["verified" if passed else "failed"] += 1
+        sample = policy.sample(w, passed, rid, state)
+        item["evidence"].append(sample)
+        if passed and ev.get("lesson") and sample["at"] >= now - policy.MAX_AGE:
+            lessons.setdefault(ev["lesson"], []).append((key, ev, sample))
+    active = (
+        {repair.signature(r): r for r, _ in checks.entries(service.bank, scope_key(cwd))}
+        if rows
+        else set()
+    )
+    for key, item in rows.items():
+        settings = policy.control(state, key)
+        item.update(policy.progress(item["evidence"]))
+        item["feedback"] = item["evidence"][0]["feedback"]
+        item["version"] = specialists.EVOLVED
+        item["confirmations"] = 0
+        if not (item["frozen"] or item["retired"] or item["rollback"] or item["stale"]):
+            if state["mode"] in ("review", "auto"):
+                for digest, observations in lessons.items():
+                    if (
+                        not item["evaluator"]
+                        or digest not in active
+                        or not any(record[0] == key for record in observations)
+                    ):
+                        continue
+                    # Discovery needs independent files in separate builds. Neither
+                    # qualifies as a confirmation. A third build must exercise the
+                    # previously frozen rule on a new original input.
+                    discovery = {}
+                    confirmations = []
+                    seen = set()
+                    cases = set()
+                    for identity_, ev, sample in sorted(observations, key=lambda o: o[2]["at"]):
+                        if (
+                            sample["feedback"] == "reject"
+                            or not sample["control"]
+                            or not sample["repeat"]
+                        ):
+                            continue
+                        if not ev.get("case") or ev["case"] in cases or ev["original"] in seen:
+                            continue
+                        cases.add(ev["case"])
+                        seen.add(ev["original"])
+                        if len(discovery) < 2:
+                            if sample["run"] not in discovery.values():
+                                discovery.setdefault(rows[identity_]["path"], sample["run"])
+                        elif (
+                            identity_ == key
+                            and ev["held_out"]
+                            and ev.get("predicted")
+                            and ev.get("evaluator") == item["evaluator"]
+                            and sample["run"] not in discovery.values()
+                            and sample["at"] > settings.get("reset", 0)
+                        ):
+                            confirmations.append(sample["run"])
+                    if not confirmations:
+                        continue
+                    if settings.get("active") and (
+                        settings["active"] != digest
+                        or settings.get("evaluator") != item["evaluator"]
+                    ):
+                        continue
+                    rule = active[digest]
+                    item["rule"] = dict(
+                        title=rule.title, target=rule.target, replacement=rule.replacement
+                    )
+                    item["confirmations"] = len(confirmations)
+                    if (
+                        settings.get("active") == digest
+                        and settings.get("evaluator") == item["evaluator"]
+                    ):
+                        item["active"] = digest
+                        item["version"] = policy.version(digest)
+                    elif not settings.get("active"):
+                        item["candidate"] = digest
+                    break
+        item["status"] = policy.status(item)
     return list(rows.values())
+
+
+def dashboard(service, cwd, *, public=False):
+    state = policy.read(service, cwd)
+    items = _report(service, cwd, state)
+    for item in items:
+        if item["candidate"]:
+            item["candidate"] = evolution_cases.approval(state, item)
+        item.pop("evaluator")
+    if public:
+        for item in items:
+            for key in ("path", "title", "label", "model", "rule"):
+                item.pop(key)
+    return dict(specialists=items, policy=policy.public(state), history=state["history"])
+
+
+def overview(service, cwd):
+    return dashboard(service, cwd, public=True)["specialists"]
+
+
+def manage(
+    service,
+    cwd,
+    action,
+    *,
+    key=None,
+    mode=None,
+    limit=None,
+    run=None,
+    candidate=None,
+    approved=False,
+):
+    if approved is not True:
+        raise ValueError("Approve the local specialist change first.")
+    with policy.change(service, cwd) as state:
+        if action == "configure":
+            if limit is None:
+                limit = state["limit"] or 8
+            if (
+                mode not in policy.MODES
+                or type(limit) is not int
+                or not (int(mode != "off") <= limit <= 100)
+            ):
+                raise ValueError("Choose an evolution mode and a daily limit from 1 to 100.")
+            state.update(configured=True, mode=mode, limit=limit)
+            policy.log(state, action, version=mode)
+        elif action in policy.ACTIONS:
+            rows = _report(service, cwd, state)
+            item = next((i for i in rows if i["id"] == key), None)
+            if not item:
+                raise ValueError("Choose a specialist from this project.")
+            spec = state["roles"].setdefault(key, {})
+            if action in ("freeze", "unfreeze"):
+                spec["frozen"] = action == "freeze"
+            elif action == "retire":
+                spec.update(retired=True, active=None, reset=time.time())
+            elif action == "restore":
+                spec.update(
+                    retired=False, active=None, frozen=False, rollback=False, reset=time.time()
+                )
+            elif action == "promote":
+                if (
+                    not item["candidate"]
+                    or candidate != evolution_cases.approval(state, item)
+                    or not evolution_cases.unchanged(service, cwd, item)
+                ):
+                    raise ValueError("Review the current eligible revision first.")
+                spec.update(active=item["candidate"], evaluator=item["evaluator"])
+            else:
+                if not any(
+                    row["run"] == run and row["verdict"] == "verified" for row in item["evidence"]
+                ):
+                    raise ValueError("Choose a verified delivery from this specialist.")
+                votes = state["votes"].setdefault(key, {})
+                if action == "withdraw":
+                    votes.pop(run, None)
+                else:
+                    votes[run] = action
+                    if action == "reject" and spec.get("active"):
+                        spec.update(active=None, rollback=True, reset=time.time())
+            policy.log(state, action, key, policy.version(spec.get("active")))
+        else:
+            raise ValueError("Unknown specialist action.")
+    return dashboard(service, cwd)
 
 
 def freeze(service, cwd, key, enabled):
     if type(enabled) is not bool:
         raise ValueError("Choose freeze or restore.")
-    items = [rid for w, _, rid in records(service, cwd) if w["evaluation"]["key"] == key]
-    if not items:
-        raise ValueError("Choose a specialist from this project.")
-    for rid in items:
-        service.afs.set_state(rid, HOLD + "." + key, enabled)
+    manage(service, cwd, "freeze" if enabled else "unfreeze", key=key, approved=True)
     return overview(service, cwd)
 
 
@@ -142,6 +317,8 @@ def select(service, cwd, assignments, verify, acceptance, mode):
         raise ValueError("Choose evaluate, review or auto.")
     if not _command(verify) or not _command(acceptance) or verify.strip() == acceptance.strip():
         raise ValueError("Choose separate verification and final acceptance tests.")
+    state = policy.read(service, cwd)
+    policy.allowed(state, mode)
     jobs = agent_pool.compile_team(assignments)
     if any(not isinstance(w.get("model"), str) or not w["model"].strip() for w in jobs):
         raise ValueError("Choose a model for each assignment.")
@@ -168,9 +345,12 @@ def select(service, cwd, assignments, verify, acceptance, mode):
         key = identity(service.config, w, verify, acceptance)
         prior = evidence.get(key)
         source = "new"
-        if prior and prior["frozen"]:
+        w.pop("evolution_revision", None)
+        if prior and prior["retired"]:
+            source = "retired"
+        elif prior and prior["frozen"]:
             source = "frozen"
-        elif prior and prior["last"] == "failed":
+        elif prior and prior["rollback"]:
             source = "rollback"
         elif prior and (prior["role"] == w["role"] or (w["role"] == "component" and not _named(w))):
             w["role"] = prior["role"]
@@ -178,10 +358,12 @@ def select(service, cwd, assignments, verify, acceptance, mode):
         elif len(matches) == 1:
             w["role"] = matches[0]["steps"][index]["role"]
             source = "pool"
-        if source in ("frozen", "rollback"):
+        if source in ("frozen", "rollback", "retired"):
             w["procedure"] = specialists.DIRECT
         else:
             w.update(procedure=specialists.EVOLVED, evolution=mode)
+            if state["configured"]:
+                w["evolution_revision"] = state["revision"]
         decisions.append(
             dict(
                 source=source,
@@ -226,6 +408,13 @@ def conflicts(session, path, code):
     return issues[:3]
 
 
+def _input(ws, path, snapshot):
+    try:
+        return evolution_cases.structural(path, checks._source(ws, path, snapshot))
+    except (OSError, ValueError, RecursionError):
+        return "unknown"
+
+
 async def evaluate(service, run, gate, before, after, worker):
     """Replay a withheld owner test with and without exactly this worker's change."""
     from kaos.harness.factory import _fingerprint
@@ -243,8 +432,7 @@ async def evaluate(service, run, gate, before, after, worker):
         return
     path = worker["outputs"][0]
     ws = gate.workspace
-    raw = ws._shadow("rev-parse", before + ":" + path, check=False)
-    original = raw.stdout.strip() if not raw.returncode else "absent"
+    original = _input(ws, path, before)
     ev = dict(
         key=identity(service.config, worker, run["verify"], run["acceptance"]),
         input=_fingerprint([original, path]),
@@ -278,6 +466,8 @@ async def evaluate(service, run, gate, before, after, worker):
         ev.update(without=verdicts, with_output=[0, 0])
         if verdicts == [1, 1]:
             ev["verdict"] = "verified"
+            if worker.get("evolution") in ("review", "auto"):
+                ev.update(repair.proof(worker, ws, before, after, run))
     worker["notes"].append("Independent evaluation · " + ev["verdict"])
 
 
@@ -294,10 +484,10 @@ def failed(service, run, number, evidence, ws, before):
     if attempt.get("mixed") or attempt.get("served", w["current"]) != w["model"]:
         return
     path = w["outputs"][0]
-    raw = ws._shadow("rev-parse", before + ":" + path, check=False)
+    original = _input(ws, path, before)
     w["evaluation"] = dict(
         key=identity(service.config, w, run["verify"], run["acceptance"]),
-        input=_fingerprint([raw.stdout.strip() if not raw.returncode else "absent", path]),
+        input=_fingerprint([original, path]),
         verdict="failed",
     )
 
@@ -335,3 +525,68 @@ def activate(service, run, path, earlier, earlier_file, rule):
         for old in prev.get("files", [])
         if old != path
     )
+
+
+def prepare(service, cwd, workers, verify, acceptance):
+    jobs = [w for w in workers if w.get("evolution")]
+    if not jobs:
+        return {}
+    state = policy.read(service, cwd)
+    overview_ = {item["id"]: item for item in _report(service, cwd, state)}
+    for w in jobs:
+        if state["configured"] and w.get("evolution_revision") != state["revision"]:
+            raise ValueError("Evolution settings changed. Review the plan again.")
+        if w["evolution"] in ("review", "auto"):
+            key = identity(service.config, w, verify, acceptance)
+            active = overview_.get(key, {}).get("active")
+            if active:
+                w["repair"] = active
+                w["repair_evaluator"] = overview_[key]["evaluator"]
+    revision = policy.reserve(service, cwd, jobs, state["revision"])
+    return dict(
+        evolution_revision=revision,
+        prior_lessons=[
+            repair.signature(rule) for rule, _ in checks.entries(service.bank, scope_key(cwd))
+        ],
+    )
+
+
+def finish(service, run):
+    """Preserve review mode. Only automatic, corroborated, applied trials promote."""
+    if "evolution_revision" not in run or run.get("recheck_of") or run.get("issue"):
+        return
+    if run["state"] not in ("applied", "failed"):
+        return
+    state = policy.read(service, run["cwd"], run["scope"])
+    if not state["configured"] or state["revision"] != run["evolution_revision"]:
+        return
+    if state["mode"] not in ("review", "auto"):
+        return
+    with policy.change(service, run["cwd"]) as state:
+        if state["revision"] != run["evolution_revision"]:
+            return
+        rows = {i["id"]: i for i in _report(service, run["cwd"], state)}
+        for w in run["workers"]:
+            ev = w.get("evaluation", {})
+            key = ev.get("key")
+            item = rows.get(key)
+            if not item or item["latest"] != run["id"]:
+                continue
+            spec = state["roles"].setdefault(key, {})
+            if item["last"] == "failed" and spec.get("active"):
+                spec.update(active=None, rollback=True, reset=time.time())
+                policy.log(state, "rollback", key, specialists.EVOLVED)
+            elif (
+                state["mode"] == run["mode"] == w.get("evolution") == "auto"
+                and run["state"] == "applied"
+                and not run.get("error")
+                and ev.get("predicted")
+                and item["candidate"] == ev.get("lesson")
+                and item["candidate"]
+                and item["confirmations"] >= 2
+                and item["level"] >= 1
+                and not item["failed"]
+                and not any(row["feedback"] == "reject" for row in item["evidence"])
+            ):
+                spec.update(active=item["candidate"], evaluator=item["evaluator"])
+                policy.log(state, "promote", key, policy.version(spec["active"]))

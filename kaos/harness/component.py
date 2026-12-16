@@ -122,7 +122,14 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
             or block[1] == files.get(path)
         ):
             return None, calls
-        detail = {"path": path, "content": block[1]}
+        content = block[1]
+        if evolved and getattr(s, "specialist_repair", None):
+            from kaos.harness.evolution_repair import proposal
+
+            content = proposal(s, path, content)
+            if content == files.get(path) or len(content.encode()) > 12000:
+                return None, calls
+        detail = {"path": path, "content": content}
         if not await s._decide(
             f"Apply {path} if verification passes",
             "edit",
@@ -134,7 +141,7 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         if evolved:
             from kaos.harness.evolution import conflicts
 
-            problems = conflicts(s, path, block[1])
+            problems = conflicts(s, path, content)
             if problems:
                 s._check_event(note="Draft violates a project check. Requesting a correction.")
                 messages.extend(
@@ -151,9 +158,9 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         if not await regression._permit(s, command, "Verify proposed component"):
             return _stop(backend, "Component verification denied.", "cancelled"), calls
         change = (
-            {"replacement": (path, files[path].encode(), block[1].encode())}
+            {"replacement": (path, files[path].encode(), content.encode())}
             if path in files
-            else {"overlay": (path, block[1].encode())}
+            else {"overlay": (path, content.encode())}
         )
         check = await backend._guard(
             asyncio.to_thread(regression._run, s.workspace, s.start_snapshot, command, **change)
@@ -161,7 +168,7 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         if backend._cancelled:
             return "cancelled", calls
         if check.returncode == 0:
-            s.workspace.write_text(path, block[1])
+            s.workspace.write_text(path, content)
             s._check_event(note=f"Verified {path} in an isolated copy.")
             return _stop(backend, f"Verified {path}.", "end_turn"), calls
         s._check_event(note=f"Verification failed for {path}.")

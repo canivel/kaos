@@ -25,7 +25,7 @@ _CWD = {"type": "string",
 
 TOOLS: list[dict[str, Any]] = [
     {"name": "harness_factory_workflow",
-     "description": "Suggest a workflow and preview discovered check targets and timing. Set environment for a preview plan using file metadata only. Set patterns for workflow suggestions, version hashes and module evidence requirements. Set module to inspect one built-in without project data. Set specialists for Data Science and direct for verified file drafts. Set evolution for project verdict counts and freeze state. Set agent_pool to preview local portable teams without source tasks. Optional change edits this draft only. Never approves or runs a command.",
+     "description": "Suggest a workflow and preview discovered check targets and timing. Set environment for a preview plan using file metadata only. Set patterns for workflow suggestions, version hashes and module evidence requirements. Set module to inspect one built-in without project data. Set specialists for Data Science and direct for verified file drafts. Set evolution for project policy, levels, attributed evidence and specialist revision history. Set agent_pool to preview local portable teams without source tasks. Optional change edits this draft only. Never approves or runs a command.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD,"goal":{"type":"string"},"change":{"type":"string","maxLength":400},"specialists":{"type":"boolean"},"direct":{"type":"boolean"},"patterns":{"type":"boolean"},"module":{"type":"string"},"environment":{"type":"boolean"},"agent_pool":{"type":"boolean"},"evolution":{"type":"boolean"}},"required":["goal"]}},
     {"name": "harness_factory_forecast",
      "description": "Read a completed Factory forecast verdict by ID. No readings, predictions or model parameters.",
@@ -155,7 +155,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             from kaos.harness.factory import Factory as EvidenceFactory
             if any(args.get(k) for k in ("agent_pool", "specialists", "change", "direct")):
                 raise ValueError("Inspect specialist evidence separately.")
-            return json.dumps(dict(specialists=evolution.overview(EvidenceFactory(afs,None), cwd),
+            return json.dumps(dict(**evolution.dashboard(EvidenceFactory(afs,None), cwd, public=True),
                                    requires_approval=True))
         if args.get("agent_pool") is True:
             from kaos.harness.agent_pool import teams
