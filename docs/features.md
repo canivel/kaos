@@ -17,6 +17,13 @@
 
 [See how Factory chooses workers](factory-planning.md) and [keep reusable checks](factory-cases.md) across builds.
 
+## Kaos 3.14.7
+
+- If the connection drops after a file edit, [inspect the changes](project-checks.md#when-a-connection-drops-after-an-edit) with `/diff`. Use `/undo` before the next request to restore working files to their previous state. Kaos clears the old score and skips automatic reflection on the interrupted edit.
+- A test run that skips every test cannot approve a Factory change or earn credit for a learned check. When a new requirement contradicts a saved test, Kaos keeps the change available for review.
+- [Team check history](project-checks.md#when-a-team-changes-a-requirement) respects reviewed removals across older branches. Incomplete history holds the decision for review.
+- The CLI and MCP expose interrupted sessions. Agent handoff keeps recent requests and leaves generated repair advice in the local history.
+
 ## Kaos 3.14.6
 
 Factory now [plans assignments for each request](factory-planning.md). The model can adapt a project pattern. Older specialist builds remain readable. Specialist creation, selection, scoring and promotion controls have been retired.

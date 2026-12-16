@@ -1,6 +1,6 @@
 """KAOS — Kernel for Agent Orchestration & Sandboxing."""
 
-__version__ = "3.14.6"
+__version__ = "3.14.7"
 
 import sys
 

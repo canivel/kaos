@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.6" src="https://img.shields.io/badge/version-3.14.6-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.7" src="https://img.shields.io/badge/version-3.14.7-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -24,6 +24,7 @@
 
 - **Deterministic checks** run on matching edits. Kaos can compare independent project tests before and after a repair, rank checks by their results and retire checks that repeatedly cause regressions.
 - **Changed requirements** can put two tests in conflict. If a new test passes but an earlier saved test fails in an isolated copy, Kaos keeps your edit and [asks you to compare the tests](docs/project-checks.md#resolve-conflicting-checks). It pauses automatic repair while that conflict remains open.
+- **Recover an interrupted edit.** If a model disconnects, inspect `/diff` and use `/undo` before your next request to keep the earlier work. [See what gets restored](docs/project-checks.md#when-a-connection-drops-after-an-edit).
 - **Conversation history** stays available for review. Kaos keeps [old repair instructions](docs/project-checks.md#what-the-next-task-sees) out of later native requests. When a connected agent needs a recap to resume, Kaos prioritizes the most recent turns.
 - Kaos ranks **written lessons** by relevance, recency and past results, then selects up to six for the next task. It can replay the same task with and without a lesson, then retire advice that consistently hurts results.
 
