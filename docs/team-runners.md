@@ -15,7 +15,7 @@ Suppose you give a project 120 model calls. Six builds each reserve 16. One fini
 | Four reservations | 64 |
 | Available for new jobs | 32 |
 
-An interrupted job may still be running. Kaos keeps its full allowance and prevents a second start. If a different administrator verifies that the runner attempted only five calls, reconciling its final receipt releases eleven. The job remains interrupted. A budget counts requests to the model router. A provider can retry a network request internally, so the count cannot predict a bill.
+The desktop, CLI and MCP show **8 used**, **16 held**, **64 reserved** and **32 available**. The four counts add up to 120. An interrupted job may still be running. Kaos keeps its full allowance and prevents a second start. If a different administrator verifies that the runner attempted only five calls, reconciling its final receipt releases eleven. The job remains interrupted. A budget counts requests to the model router. A provider can retry a network request internally, so the count cannot predict a bill.
 
 ## Inspect the queue
 

@@ -18,6 +18,9 @@ const assert=require('node:assert/strict');
     }
     assert(!(await channels.innerText()).includes('tester'));
     await card.getByText('32 calls available').waitFor();
+    for(const label of ['8 used','16 held','64 reserved']){
+      await card.getByText(label,{exact:true}).waitFor();
+    }
     assert.match(await card.innerText(),/Confirm runner usage/);
     assert.match(await card.innerText(),/One check update needs review/);
     for(const width of [1300,720,390]){

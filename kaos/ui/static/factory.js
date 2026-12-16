@@ -82,12 +82,12 @@
   function teamReport(panel, team, folder) {
     panel.replaceChildren();
     if(!team) return;
-    const {jobs, budget, spent, reserved, available, pending, revision, passed}=team;
+    const {jobs, budget, spent, held=0, reserved, available, pending, revision, passed}=team;
     const stat=(number,label)=>node('team-metric',el('strong',{text:number.toLocaleString()}),small(label));
     const waiting=(jobs.queued||0), active=(jobs.running||0)+(jobs.leased||0);
     const ready=jobs.approved||0, uncertain=jobs.uncertain||0;
     const bar=node('team-meter');
-    for(const [kind,count] of [['spent',spent],['reserved',reserved],['free',available]]) {
+    for(const [kind,count] of [['spent',spent],['held',held],['reserved',reserved],['free',available]]) {
       if(!count)continue;
       const part=node('team-'+kind);
       part.style.flexGrow=String(count);
@@ -100,7 +100,7 @@
       node('team-stats',stat(waiting,'Awaiting approval'),stat(ready,'Ready to start'),
         stat(active,'In progress'),stat(passed,'Passed review checks')),
       line(el('strong',{text:available.toLocaleString()+' calls available'}),small(budget.toLocaleString()+' total')),
-      bar,line(small(spent.toLocaleString()+' used'),small(reserved.toLocaleString()+' reserved')),
+      bar,line(small(spent.toLocaleString()+' used'),held>0&&small(held.toLocaleString()+' held'),small(reserved.toLocaleString()+' reserved')),
       pending>0&&node('hint',pending===1?'One check update needs review.':pending+' check updates need review.'),
       uncertain>0&&node('team-alert',title('Confirm runner usage'),
         small(uncertain+' interrupted. Kaos holds the full call allowance until an administrator checks the receipt.')));

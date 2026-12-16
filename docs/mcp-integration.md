@@ -633,6 +633,8 @@ Call `harness_factory_workflow` with `{"cwd":"/projects/demand","goal":"Inspect 
 
 Call `harness_factory_runs` with `{"cwd":"/projects/festival","team":true}` for aggregate local runner counts. This selects the team view even if `scheduled` is also present. An unlinked folder returns `{"team":null}`. The host controls which project folders can display a summary. The client cannot select an identity, read a worker token or approve a plan. [Inspect a sample budget](team-runners.md).
 
+The budget separates confirmed use (`spent`), interrupted work awaiting a receipt (`held`), active reservations (`reserved`) and calls available to start new work (`available`).
+
 ### Local messaging preview
 
 Use `harness_factory_runs` with `{"cwd":".","messaging":true}` for explicitly exposed [offline adapter counts](messaging-pilot.md#inspect-an-offline-link). Messaging takes precedence over the team and schedule views. Each row includes the provider, number of links and pending requests, earliest link expiry and earliest waiting request deadline. Dates are Unix seconds. No message body or key is returned.

@@ -77,6 +77,8 @@ kaos factory modules mobile --cwd . --pin "$DIGEST" --approve</code></pre>
 <h2>See why a build is waiting</h2>
 <p>In a linked project, open <strong>Software Factory → Build queue</strong>. Check which jobs need approval and which calls are reserved. If a worker disconnects after starting, Kaos keeps its allowance until an administrator confirms usage.</p>
 <p>Use <code>kaos factory team-status --cwd .</code> or call <code>harness_factory_runs</code> with <code>{"cwd":".","team":true}</code>. Both show counts without names, prompts or source files. An unlinked folder returns <code>{"team":null}</code>.</p>
+
+<p>After a runner disconnects, Kaos shows the calls on hold separately from confirmed usage. An administrator checks the receipt before releasing any unused calls.</p>
 <p>In the offline messaging pilot, <code>kaos factory message-status --cwd .</code> and <code>harness_factory_runs</code> with <code>{"cwd":".","messaging":true}</code> show link counts and deadlines for each simulated provider. Only folders the host explicitly enabled can display these counts.</p>
 <p><a href="https://github.com/canivel/kaos/blob/main/docs/team-runners.md">Reproduce the local test</a>. Hosted access is still under development.</p></section>
 <section id="cases"><p class="label">Factory · Preflight</p>

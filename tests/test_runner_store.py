@@ -307,3 +307,30 @@ def test_folder_display_opt_in_redacted_and_revocable(group, tmp_path, monkeypat
     assert cli.exit_code == 0 and json.loads(cli.output) == result, cli.output
     runner_report.expose(u["owner"], folder, enabled=False)
     assert runner_report.report(folder) is None
+
+
+def test_budget_report_separates_held_from_confirmed_usage(group, tmp_path, monkeypatch):
+    from kaos.harness import runner_report
+
+    store, now, u = group
+    monkeypatch.setattr(runner_report, "host_path", lambda: store.path)
+    folder = tmp_path / "demo"
+    folder.mkdir()
+    runner_report.expose(u["owner"], folder, enabled=True)
+    job = approved(u)
+    runner = u["east"]
+    token = runner.claim(**FILES)["token"]
+    runner.start(job, token, **PLAN)
+    runner.authorize_call(job, token)
+
+    def counts():
+        report = runner_report.report(folder, now=now[0])
+        values = [report[key] for key in ("spent", "held", "reserved", "available")]
+        assert sum(values) == report["budget"] == 20
+        return values
+
+    assert counts() == [0, 0, 10, 10]
+    runner.interrupt(job, token)
+    assert counts() == [0, 10, 0, 10]
+    u["owner"].reconcile(job, calls=1, evidence="d" * 64)
+    assert counts() == [1, 0, 0, 19]
