@@ -174,3 +174,20 @@ def test_only_visible_counters_in_cli_mcp_and_desk(tmp_path, monkeypatch, name):
     assert "replies" not in message_report.report(root)[0]
     host.unlink()
     assert not message_report.report(root)
+
+
+@pytest.mark.parametrize("name", PROVIDERS)
+def test_expiring_a_receipt_preserves_the_minimum_send_interval(tmp_path, name):
+    now, box, route, host = paired(tmp_path, name)
+    send = Mock(return_value=True)
+    now[0] += 119
+    assert deliver(box, *route, send, interval=10) == "accepted"
+    now[0] += 1
+    box.ingest(route[0], *packet(name, "result", now[0], 2))
+    host.poll()
+    restarted = Inbox(box.path, clock=box.clock)
+    assert deliver(restarted, *route, send, interval=10) is None
+    send.assert_called_once()
+    now[0] += 9
+    assert deliver(restarted, *route, send, interval=10) == "accepted"
+    assert send.call_count == 2

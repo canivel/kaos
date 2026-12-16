@@ -284,3 +284,84 @@ def test_opt_in_counter_report_and_unlink(tmp_path, monkeypatch, provider):
     assert message_report.report(root)[0]["waiting"] == 0
     box.unlink(link)
     assert message_report.report(root) == []
+
+
+@pytest.mark.parametrize("name", PROVIDERS)
+def test_local_rate_limit_counts_received_commands_not_retries(tmp_path, name):
+    now, box, link = setup(tmp_path, name)
+
+    def open_inbox():
+        return Inbox(box.path, clock=box.clock, per_minute=2, pending_limit=1)
+
+    first = packet(name, "status", now[0], 1)
+    assert not open_inbox().ingest(link, *first)[0]["duplicate"]
+    assert open_inbox().ingest(link, *first)[0]["duplicate"]
+    now[0] += 1
+    second = packet(name, "result", now[0], 2)
+    with pytest.raises(ValueError, match="reconnect"):
+        open_inbox().ingest(link, *second)
+    assert open_inbox().take(link, **SCOPE).action == "status"
+    open_inbox().ingest(link, *second)
+    assert open_inbox().take(link, **SCOPE).action == "result"
+    now[0] += 1
+    third = packet(name, "status", now[0], 3)
+    with pytest.raises(ValueError, match="minute"):
+        open_inbox().ingest(link, *third)
+    assert open_inbox().ingest(link, *first)[0]["duplicate"]
+    assert open_inbox().take(link, **SCOPE) is None
+    now[0] += 58
+    open_inbox().ingest(link, *third)
+    assert open_inbox().take(link, **SCOPE).action == "status"
+    open_inbox().unlink(link)
+    with box._db() as db:
+        assert not db.execute("SELECT 1 FROM traffic").fetchone()
+
+
+def test_receipt_time_is_rechecked_after_verification(tmp_path):
+    now, box, link = setup(tmp_path, "telegram")
+    provider, *args = packet("telegram", "status", now[0], 1)
+    clock = now
+
+    class Delayed:
+        name = provider.name
+
+        def verify(self, *args, **kwargs):
+            result = provider.verify(*args, **kwargs)
+            clock[0] += 10
+            return result
+
+    with pytest.raises(ValueError, match="Expired"):
+        box.ingest(link, Delayed(), *args, ttl=5)
+    assert box.take(link, **SCOPE) is None
+
+
+@pytest.mark.parametrize("field", ["per_minute", "pending_limit"])
+@pytest.mark.parametrize("bad", [0, False, 2.5, None])
+def test_limits_require_positive_integers(tmp_path, field, bad):
+    with pytest.raises(ValueError, match="whole numbers"):
+        Inbox(tmp_path / "rate.db", **{field: bad})
+
+
+def test_parallel_arrivals_share_a_limit_and_other_links_are_independent(tmp_path):
+    now, box, link = setup(tmp_path, "telegram")
+    second = box.pair(PROVIDERS["discord"], "app", "23", "23", **SCOPE, approved=True)
+    now[0] += 20
+    limited = Inbox(box.path, clock=box.clock, per_minute=1)
+
+    def submit(index):
+        try:
+            limited.ingest(link, *packet("telegram", "status", now[0] - index, index + 1))
+            return True
+        except ValueError:
+            return False
+
+    with ThreadPoolExecutor(6) as pool:
+        assert sum(pool.map(submit, range(10))) == 1
+    assert limited.take(link, **SCOPE).action == "status"
+    assert limited.take(link, **SCOPE) is None
+    limited.ingest(second, *packet("discord", "status", now[0], 1))
+    assert limited.take(second, **SCOPE).action == "status"
+    now[0] += 60
+    limited.prune()
+    with box._db() as db:
+        assert db.execute("SELECT count(*) FROM traffic").fetchone()[0] == 0

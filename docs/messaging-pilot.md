@@ -31,6 +31,12 @@ Provider verification and delivery are separate. The service and gateway can rea
 
 Each private conversation maps to one host and project. Messages from the pairing second or earlier are rejected. The prototype uses second-resolution timestamps. Send distinct requests at least one second apart. If the host crashes after consuming a message, check status and submit a new request when necessary. Delivery alone never means a task finished.
 
+### Set limits for each private conversation
+
+The local test host accepts up to 30 new requests per rolling minute per link. It holds up to 20 waiting requests while a host is away. To try different settings, pass `per_minute` and `pending_limit` to `Inbox` on every process that receives messages. Use positive integers. Accepted counts survive process restarts. Retries of the same event and rejected requests do not consume additional capacity.
+
+The host checks the deadline again after verifying the message and obtaining the database lock. An expired reply cannot shorten the minimum time between sends. On cleanup, Kaos keeps inbound timestamps for up to 60 seconds and outbound attempt timestamps for up to 300 seconds to cover the longest supported interval. Unlinking clears those timestamps. No message text is stored in the counters.
+
 ## Before connecting real users
 
 Validate provider enrollment, limits and costs with authorized accounts. Test secure host and device enrollment, key rotation, outbound delivery, rate limiting and reconnect after sleep. Review cross-organization isolation and data retention independently. Keep group chats disabled until membership, consent, thread scope and visibility have their own checks. [See the release plan](roadmap/releases-39-41.md#remote-access-from-messaging-apps).
