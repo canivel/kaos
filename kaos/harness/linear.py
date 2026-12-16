@@ -59,12 +59,16 @@ async def _lookup(key):
     return await asyncio.wait_for(_fetch(key), timeout=30)
 
 
-def ticket(repo, key, *, preview=False):
+def issue_key(key):
     if not isinstance(key, str) or not re.fullmatch(
         r"[a-zA-Z][a-zA-Z0-9]{0,31}-[1-9][0-9]{0,12}", key
     ):
         raise ValueError("Enter one Linear issue key such as APP-123.")
-    key = key.upper()
+    return key.upper()
+
+
+def ticket(repo, key, *, preview=False, watch=False):
+    key = issue_key(key)
     # Factory.start can run inside an active event loop. Keep MCP startup,
     # the request and cleanup together on a separate loop in that case.
     try:
@@ -85,7 +89,11 @@ def ticket(repo, key, *, preview=False):
             raise
         raise ValueError(_ERROR) from None
     if fields["archivedAt"] is not None or fields["statusType"] not in _ACTIVE:
+        if watch:
+            return None
         raise ValueError("Choose an active Linear issue.")
+    if watch and fields["assigneeId"] is not None:
+        return None
     revision = hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
     result = dict(repo=repo, provider="linear", number=key, revision=revision)
     if preview:

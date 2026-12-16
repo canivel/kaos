@@ -1423,6 +1423,8 @@ kaos factory queue
 kaos factory watch /tmp/upload.json --label reproduce-upload --budget "12 calls" --once --approve
 ```
 
+To [watch specific Linear issues](factory-39.md#watch-specific-linear-issues), replace `--label reproduce-upload` with `--linear APP-123`. Repeat `--linear` for other issues that use the same plan. Only active, unassigned issues qualify. Remove `--once` and set `--limit` to keep polling until that many new jobs have been queued. The default limit is one.
+
 Run `kaos factory work` to keep polling. With `--once` the runner checks for a due job and exits immediately if none is ready. Select `kaos factory queue pause JOB_ID`, `resume` or `cancel` before dispatch. For a running worker see [attempt-specific actions](factory-39.md#intervene-without-restarting-the-whole-build). A verified result waits for review. If the base changed, use `kaos factory recheck RUN_ID --approve` before applying it.
 
 For a browser change that passed review and was applied, see [local trial and rollback](factory-39.md#try-a-local-canary-and-rollback).

@@ -13,7 +13,7 @@ Both need the `mcp` extra: `pip install "kaos-harness[mcp]"` (or `[all]`).
 
 ## Reviewing issue fixes
 
-Factory can also act as an MCP client. After signing in to Linear under Connectors, [link a single Linear ticket](factory-39.md#link-a-linear-issue-through-mcp) with `kaos factory issues --linear APP-123`. Kaos uses `get_issue` for a title and revision metadata. This lookup cannot update the ticket or grant permission to start a build.
+Factory can also act as an MCP client. After signing in to Linear under Connectors, [link a single Linear ticket](factory-39.md#link-a-linear-issue-through-mcp) with `kaos factory issues --linear APP-123`. Kaos uses `get_issue` for a title and revision metadata. This lookup cannot update the ticket or grant permission to start a build. From the CLI you can [approve a plan for selected issue keys](factory-39.md#watch-specific-linear-issues). Ask `harness_factory_runs` for `scheduled: true` in the project directory to inspect the queue. Each schedule includes a `tracker` field with `linear`, `github` or `null`. The tool omits issue keys, titles, descriptions and commands.
 
 In the [3.11 remote review preview](factory-remote-review.md), pass `{"cwd":"/projects/studio","run_id":"RUN_ID","remote_audit":true}` to `harness_factory_show` for up to 100 review action names and timestamps. The project must match the run. Pairing, handoff and revocation stay with the host. The response omits codes, names, device IDs and discussion.
 

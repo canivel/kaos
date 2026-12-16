@@ -96,7 +96,7 @@ class Queue:
 
     @staticmethod
     def summary(r):
-        return {
+        result = {
             key: r[key]
             for key in (
                 "id",
@@ -113,6 +113,9 @@ class Queue:
                 "owner",
             )
         }
+        issue = r["plan"].get("issue")
+        result["tracker"] = issue.get("provider", "github") if issue else None
+        return result
 
     def add(
         self,

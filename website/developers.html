@@ -128,6 +128,9 @@ kaos factory scenarios
 kaos factory evidence</code></pre>
 <h3>Read a Linear issue</h3>
 <p>Sign in to the built-in Linear connector. In a clean checkout with a GitHub origin, run <code>kaos factory issues --linear APP-123</code> with your own issue key. Use the returned object as the plan’s <code>issue</code>. The connection is read-only. Supply the assignment and test command yourself.</p>
+<h3>Watch for a new revision</h3>
+<p>If you already have a reproduction plan, remove its <code>issue</code> field. Run <code>kaos factory watch plan.json --linear APP-123 --budget "12 calls" --once --approve</code> to check one active, unassigned issue. Repeat <code>--linear</code> to include related keys. A running dispatcher can pick up the approved job immediately. Use <code>harness_factory_runs</code> with <code>scheduled</code> set to true to inspect the tracker and state without issue details.</p>
+<h3>Check a browser scenario</h3>
 <p>Add the scenario object to your plan. For a linked bug, use <code>kaos factory issues</code> in a clean GitHub checkout and include the issue object and your acceptance command. Use <code>harness_factory_evidence</code> over MCP to read check outcomes without screenshots or commands.</p>
 <p><a href="https://github.com/canivel/kaos/blob/desktop-v3.14.4/docs/factory-38.md">JSON plan and draft workflow ↗</a> · <a href="learn/browser-checks.html">Watch the example →</a></p></section><section id="setup"><p class="label">01 &nbsp; / &nbsp; Setup</p><h2>Reproduce the bug</h2>
 <p>Use Python 3.11 or newer in a virtual environment. Run these commands from a scratch directory. The last command should fail. The app counts the same ticket twice when another scan comes between the two reads.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>python3 -m pip install "kaos-harness[router,mcp]==3.14.4"

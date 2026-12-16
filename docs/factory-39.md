@@ -79,7 +79,26 @@ Kaos uses your plan for every match. It does not send a report, comment or linke
 3. Enter the goal in your own words and supply an independent acceptance command. Kaos reads the ticket title and revision metadata. It does not fetch comments or ask a worker to follow instructions from a ticket.
 4. Confirm that the test fails before the fix. Kaos checks the ticket again when work starts and before apply. A changed revision, a closed issue or a lost connection blocks verification. If the issue changed, review it before starting again.
 
-From the same checkout, run `kaos factory issues --linear APP-123` and use the returned object as the plan’s `issue`. The signed-in user connector must be enabled. A project-defined server cannot replace it. This integration is read-only. You review and apply the result locally. The GitHub label watcher and draft PR command are for GitHub issues only.
+From the same checkout, run `kaos factory issues --linear APP-123` and use the returned object as the plan’s `issue`. The signed-in user connector must be enabled. A project-defined server cannot replace it. This integration is read-only. You review and apply the result locally. Only GitHub issues support label polling and opening a draft PR.
+
+### Watch specific Linear issues
+
+Suppose two teams report that retrying an upload duplicates a file. You already have a reproduction plan for this problem. Use one watcher if the same plan can test both reports.
+
+1. In a clean Git checkout with a GitHub origin, sign in to the built-in Linear connector. Review the issues and use your own issue keys below.
+2. Put your goal, assignments, project folder, verification and independent acceptance commands in a local plan. Omit the `issue` field. Review the whole plan before approving it.
+3. Start with one poll and inspect the queue before starting a runner.
+
+```sh
+kaos factory watch /tmp/upload.json --linear APP-123 --linear WEB-7 --budget "12 calls" --once --approve
+kaos factory queue
+```
+
+One poll queues at most one active, unassigned revision. A second poll skips a revision already recorded in this queue. Closed, archived and assigned issues are skipped. A lookup failure stops the watcher. Check your access and the keys before retrying.
+
+To keep watching, replace `--once` with `--limit 2`. Kaos waits a minute between polls and rotates the first key. The limit counts new jobs, including later revisions of the same issue. Each job gets its own 12-call budget. Stop polling with Ctrl+C. Cancel any unwanted waiting jobs separately with `kaos factory queue cancel JOB_ID`.
+
+The watcher can queue immediately. A running CLI dispatcher can pick up that job. If you want to review the queue first, stop the dispatcher before polling and then use `kaos factory work --once` to run one due job. Kaos rechecks the issue and checkout before work starts. Workers receive the local plan. Issue titles and descriptions stay out of their assignments. The watcher never posts to Linear.
 
 ## What Kaos verifies before accepting a small fix
 
