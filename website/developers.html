@@ -84,6 +84,7 @@ kaos factory modules mobile --cwd . --pin "$DIGEST" --approve</code></pre>
 
 <p>After a runner disconnects, Kaos shows the calls on hold separately from confirmed usage. An administrator checks the receipt before releasing any unused calls.</p>
 <p>In the offline messaging pilot, <code>kaos factory message-status --cwd .</code> and <code>harness_factory_runs</code> with <code>{"cwd":".","messaging":true}</code> show link counts, deadlines and reply states for each simulated provider. If delivery is uncertain, request a fresh status. Kaos won’t repeat the previous reply. Only folders the host explicitly enabled can display these counts.</p>
+<p>The local mobile preview can append on-device speech to a review note. You choose whether to send it. <a href="https://github.com/canivel/kaos/blob/main/mobile/README.md#dictate-a-review-note">Test denied microphone access on both platforms</a>.</p>
 <p><a href="https://github.com/canivel/kaos/blob/main/docs/team-runners.md">Reproduce the local test</a>. Hosted access is still under development.</p></section>
 <section id="cases"><p class="label">Factory · Preflight</p>
 <h2>Find a missing case before the build</h2>
