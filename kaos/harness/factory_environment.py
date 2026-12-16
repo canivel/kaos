@@ -301,6 +301,21 @@ def plan(cwd, goal, choice="auto", *, probe=True):
             and {"package.json", "kaos_web.py", "kaos_preview.py", "index.html"} & files
         ):
             reason = "Uses the existing project structure"
+    # A recognized goal is weak evidence about the stack. Keep project-native
+    # launch instructions when there is no matching local preview entry point.
+    if choice=="auto":
+        entries = {
+            "static":{"index.html"}, "node":{"server.js","app.js","server"},
+            "python-web":{"kaos_web.py"}, "python":{"kaos_preview.py"},
+            "ios":{name for name in files if name.endswith(".swift")},
+            "android":{"MainActivity.java"},
+        }
+        content=files-{"README.md","LICENSE","__pycache__","tests","smoke.py","acceptance.py"}
+        if content and any(k in entries and not (files & entries[k]) for k in targets) and not (
+            targets==["python"] and {"model.py","serve.py"}<=files
+        ):
+            targets=["manual"]
+            reason="Keep the project’s own setup and launch steps"
     items = []
     for kind in targets:
         label, check, hint = TARGETS[kind]
@@ -323,6 +338,9 @@ def instructions(delivery):
 
 def planning_goal(goal, delivery):
     hint = instructions(delivery)
+    if hint and delivery.get("choice")=="auto" and delivery["targets"][0]["kind"]!="manual":
+        hint = ("Optional preview if compatible with the requested stack and project. "
+                "Otherwise keep their conventions and document how to run and check the result. " + hint)
     if not delivery["ready"]:
         hint += " The requested preview cannot run here yet. Keep the requested platform. Document setup and what remains untested."
     if not hint:

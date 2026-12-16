@@ -260,6 +260,20 @@
     if(!simpleMode||draft)return edit();
     simpleBuild(cur?.info?.cwd||$('cwd').value,$('first').value);
   }
+  function modulePlan(item,compact=false) {
+    const spec=item.module;
+    const stages=spec.stages.map((s,i)=>node('module-stage',
+      line(node('cap',String(i+1).padStart(2,'0')),small(s.after.length?'After '+s.after.join(' + '):'Starts first')),
+      el('strong',{text:s.title}),s.output&&small(s.output),
+      !compact&&s.proof&&small(s.proof)));
+    const view=node('module',line(title(item.name),node('tag',spec.version)),
+      node('module-grid',...stages));
+    if(compact&&spec.stages.some(s=>s.proof)){
+      view.append(details('What to verify',node('stack',...spec.stages.filter(s=>s.proof).map(s=>node('rule',el('strong',{text:s.title}),small(s.proof))))));
+    }else view.append(small('Review these checks against the project’s independent acceptance test. Module '+spec.digest.slice(0,12)));
+    return view;
+  }
+
   function environmentPanel(read,ticket,selectable=false,initial='auto'){
     const choice=el('select',{'aria-label':'Preview target'},...Object.entries({
       auto:'Choose from the request and project',static:'Static browser page',node:'Node server',
@@ -319,20 +333,32 @@
     });
     const fresh=button('New folder',()=>{path='';describe();});
     const environment=environmentPanel(()=>({goal:prompt.value,cwd:path}),ticket);
+    const moduleCard=el('div',{hidden:true});
+    const skipPattern=el('input',{type:'checkbox'});
+    skipPattern.onchange=()=>describe();
     let change=0;
     function describe(){
       environment.refresh();
       location.textContent=path||'New folder in ~/Kaos Projects';
       fresh.hidden=!path;
       explain.textContent='Auto-detect · Kaos will plan the work and choose tests.';
+      moduleCard.hidden=true;moduleCard.replaceChildren();
       const id=++change;
+      if(skipPattern.checked){
+        explain.textContent='General · Kaos plans from your request and files. Saved patterns and file specialists are off for this build.';
+        return;
+      }
       setTimeout(async()=>{
         if(ticket!==epoch||id!==change||planningId)return;
         try{
           const data=await request('patterns',{cwd:path,goal:prompt.value});
           if(ticket!==epoch||id!==change||planningId)return;
           const item=data.patterns.find(p=>p.id===data.suggested);
-          if(item)explain.textContent='Auto-detect · Kaos will adapt “'+item.name+'” to your request.';
+          if(item)explain.textContent=data.reason+' · Kaos will adapt “'+item.name+'” to your request.';
+          if(item?.module&&prompt.value.trim()){
+            moduleCard.hidden=false;
+            moduleCard.append(modulePlan(item,true),small('Proposed stages · Kaos adapts the work to your files and checks.'));
+          }else if(!item&&data.reason!=='General')explain.textContent=data.reason+' · Using General.';
         }catch(e){if(id===change&&ticket===epoch)error(e);}
       },260);
     }
@@ -346,7 +372,7 @@
       if(!prompt.value.trim()){prompt.focus();return;}
       error('');
       const id=planningId=crypto.randomUUID(),began=performance.now();
-      const controls=[launch,project,fresh,prompt,autoPreview.querySelector('input'),$('fx-new'),...options.querySelectorAll('button')];
+      const controls=[launch,project,fresh,prompt,skipPattern,autoPreview.querySelector('input'),$('fx-new'),...options.querySelectorAll('button')];
       controls.forEach(n=>n.disabled=true);
       history.inert=true;
       const label=title('Reading the project'),clock=small('0m 00s');
@@ -377,7 +403,7 @@
         }catch{/* The build request reports failures. */}
       },1000);
       try{
-        const run=await request('simple',{id,cwd:path,goal:prompt.value.trim(),approved:true,autoPreview:autoPreview.querySelector('input').checked});
+        const run=await request('simple',{id,cwd:path,general:skipPattern.checked,goal:prompt.value.trim(),approved:true,autoPreview:autoPreview.querySelector('input').checked});
         if(ticket!==epoch)return;
         if(run.cancelled){progress.replaceChildren(small('Planning stopped. No build started.'));return;}
         draft=null;
@@ -398,7 +424,8 @@
     describe();
     body.replaceChildren(node('intro',line(node('cap','New build'),options)),
       node('simple',el('h2',{text:'What should we build?'}),
-        line(location,project,fresh),prompt,explain,environment.card,
+        line(location,project,fresh),prompt,explain,moduleCard,
+        el('label',{class:'fx-consent'},skipPattern,'Use General for this build'),environment.card,
         autoPreview,
         line(small(model?.label||'No model connected'),launch),
         small(disabled||'Use a trusted folder. This sends context and matching pattern instructions to your model and allows edits and shell commands in temporary copies. Review the patch before applying it.'),
@@ -496,7 +523,9 @@
     }));
     const read = () => ({cwd:cwd.value.trim(), goal:goal.value.trim(),target:environment.choice.value, verify:command.value.trim(), schedule:snapshot(),
       acceptance:acceptance.value.trim(),scenarioText:scenario.value,issue,
-      catalog,workers:fields.map(f => ({task:f.task.value.trim(),...(f.label?{label:f.label}:{}),model:f.model.value,
+      catalog,workers:fields.map(f => ({task:f.task.value.trim(),...(f.label.value.trim()?{label:f.label.value.trim()}:{}),
+        ...(f.deliverable.value.trim()?{deliverable:f.deliverable.value.trim()}:{}),
+        ...(f.criteria.value.trim()?{criteria:f.criteria.value.trim()}:{}),model:f.model.value,
         ...(f.evolution?{evolution:f.evolution}:{}),
         ...(f.role?{role:f.role.id,procedure:f.role.procedure,
           outputs:f.outputs.value.split(',').map(p=>p.trim()).filter(Boolean)}:{}),
@@ -585,9 +614,14 @@
         procedure:w.procedure,description:'One owned source file. Kaos verifies the draft in a temporary copy.'}:
         catalog.find(role=>role.id===w.role&&role.procedure===w.procedure);
       const outputs=el('input',{value:(w.outputs||[]).join(', '),required:true,spellcheck:false});
-      const f = {label:w.label, number, model, task, remove, retry, gate, auto, links, role,outputs,evolution:w.evolution,needs:new Set()};
+      const label=el('input',{value:w.label||'',maxlength:60,placeholder:'Role or step name'});
+      const deliverable=el('input',{value:w.deliverable||'',maxlength:300});
+      const criteria=el('textarea',{rows:2,maxlength:500,'aria-label':'What to verify'},w.criteria||'');
+      const f = {label,deliverable,criteria,number, model, task, remove, retry, gate, auto, links, role,outputs,evolution:w.evolution,needs:new Set()};
       const row = node('assignment',role&&line(title(role.title),node('tag',role.procedure)),
         role&&small(role.description),line(number, model, remove), task,
+        details('Stage details',node('stack',field('Role or step name',label),field('Expected result',deliverable),
+          field('What to verify',criteria),small('These notes guide the worker. Configure executable tests separately.')),!!(w.criteria||w.deliverable)),
         role&&field('Required outputs · comma separated',outputs),links,
         details('Worker options',node('options', field('If this worker fails',retry),
           field('Acceptance test',gate)),!!(w.fallback||w.acceptance||w.auto_route)),
@@ -894,8 +928,8 @@
       if(planningId)return;
       const current=read().workers;
       evolution.value=jobs.find(w=>w.evolution)?.evolution||'off';
-      catalog=jobs.filter(w=>w.role).map(w=>({id:w.role,procedure:w.procedure,
-        title:({data:'Data engineer',model:'Model developer',evaluation:'Evaluation engineer',serving:'Serving engineer'})[w.role]||'Component developer',
+      catalog=jobs.filter(w=>w.role).map(w=>({id:w.role,procedure:w.procedure,module:w.module,
+        title:w.title||({data:'Data engineer',model:'Model developer',evaluation:'Evaluation engineer',serving:'Serving engineer'})[w.role]||'Component developer',
         description:'Kaos supplies the assigned source and its prerequisites, then runs your check.'}));
       fields.length=0;assignments.replaceChildren();
       populate(jobs.map((w,i)=>({model:current[i]?.model||fallback,...w})));
@@ -957,7 +991,7 @@
           small(needs.length?'After '+needs.join(' + '):'Starts first'));
       });
       const direct=fields.every(f=>['science/2','science/3'].includes(f.role.procedure));
-      handoff.replaceChildren(node('cap','Project build · '+fields[0].role.procedure),node('chain',...stages),
+      handoff.replaceChildren(node('cap','Project build · '+(fields[0].role.module||fields[0].role.procedure)),node('chain',...stages),
         small('Each specialist uses the model on its assignment. Kaos passes prerequisite files to the next worker and checks their hashes on the combined patch.'),
         small('Review the targets, final test and budget. Model calls can send project context to the selected providers. No model runs until approval.'));
       if(direct)handoff.append(small('Verified drafts · Kaos checks each eligible file. The agent can use tools if it needs more context.'));
@@ -1083,9 +1117,15 @@
       try{
         const res=await request('patterns',context());
         if(!valid(rev))return;
+        if(res.pinned?.id)list.append(line(node('tag',res.reason),button('Remove project pin',async()=>{
+          try{
+            await request('pin_module',{id:'auto',approved:true,cwd:cwd.value});
+            if(valid(rev)){active='';recommend();libraryView();}
+          }catch(e){error(e);}
+        })));
         for(const item of res.patterns){
           list.append(line(button(item.name,()=>previewPattern(item.id),'pattern-name'),
-            small((item.built_in?'Built in':'On this device')+' · '+item.steps+(item.steps===1?' step':' steps')),
+            small(item.module?item.module.stages.map(s=>s.title).join(' · '):(item.built_in?'Built in':'On this device')+' · '+item.steps+(item.steps===1?' step':' steps')),
             item.id===res.suggested&&node('tag','Suggested')));
         }
       }catch(e){if(valid(rev))error(e);}
@@ -1107,12 +1147,19 @@
             const plan=await request('pattern',{id,goal:goal.value});
             if(!valid(rev))return;
             active=plan.name;closePicker();
-            useAgents(plan.assignments.map(w=>({...w,model:fallback})));
+            useAgents(plan.assignments.map((w,i)=>({...w,model:fallback,title:plan.module?.stages[i]?.title,module:plan.module?.version})));
             const first=fields[0].task;
             first.scrollIntoView({block:'center'});first.focus({preventScroll:true});
           }catch(e){if(valid(rev))error(e);}
         },'primary'),button(item.built_in?'Make a copy':'Edit pattern',()=>editor(item)),
           button('All patterns',()=>libraryView()));
+        if(item.module&&cwd.value.trim())actions.append(button('Pin to this project',async()=>{
+          try{
+            await request('pin_module',{cwd:cwd.value,id,digest:item.module.digest,approved:true});
+            if(valid(rev)){active='';recommend();libraryView();}
+          }catch(e){error(e);}
+        }));
+        if(item.module)details.append(modulePlan(item));
         if(!item.built_in)actions.append(button('Delete',async()=>{
           if(!confirm('Delete “'+item.name+'” from this device? Existing builds will stay unchanged.'))return;
           try{
@@ -1123,7 +1170,7 @@
         details.append(line(title(item.name),node('tag',item.built_in?'Built in':'On this device')),
           small('Review the assignment text and files. Your goal and project checks stay in place. You choose models and approve the build separately.'));
         for(const [i,w] of item.assignments.entries()){
-          details.append(node('rule',el('strong',{text:(i+1)+' · '+(w.outputs?.join(', ')||'Worker '+(i+1))+
+          details.append(node('rule',el('strong',{text:(i+1)+' · '+(w.label||w.outputs?.join(', ')||'Worker '+(i+1))+
             (w.after.length?' · After '+w.after.join(', '):' · Starts first')}),node('brief',w.task)));
         }
         details.append(actions);
@@ -1149,6 +1196,23 @@
       const name=el('input',{maxlength:64,value:updating?item.name:'',placeholder:'e.g. Subscription billing'});
       const terms=el('input',{value:(item.terms||[]).join(', '),placeholder:'e.g. subscriptions, recurring billing'});
       const rows=node('steps'),steps=item.assignments;
+      const source=el('select',{'aria-label':'Stage to import'},el('option',{value:'',text:'Choose a step from another pattern'}));
+      const importStep=button('Import step',async()=>{
+        if(!source.value||steps.length>=4||steps[0].role)return;
+        const [id,index]=source.value.split(':');
+        try{
+          const other=await request('pattern',{id});
+          if(!valid(rev)||steps.length>=4)return;
+          const {task,label,deliverable,criteria}=other.assignments[Number(index)];
+          steps.push({task,label,deliverable,criteria,after:[]});
+          draw();
+        }catch(e){if(valid(rev))error(e);}
+      });
+      const unbind=button('Use flexible assignments',()=>{
+        steps.forEach(step=>{delete step.role;delete step.outputs;delete step.procedure;});
+        draw();
+      });
+      const importRow=line(source,importStep);
       const addStep=button('Add step',()=>{steps.push({task:'',after:[]});draw();});
       const draw=()=>{
         rows.replaceChildren();
@@ -1167,7 +1231,14 @@
             for(const w of steps)w.after=w.after.filter(n=>n!==i+1).map(n=>n>i+1?n-1:n);
             draw();
           });
-          const row=node('rule',line(title('Step '+(i+1)),step.role&&node('tag',step.role),steps.length>1&&remove),text,links);
+          const label=el('input',{maxlength:60,value:step.label||''});
+          label.oninput=()=>step.label=label.value;
+          const output=el('input',{maxlength:300,value:step.deliverable||''});
+          output.oninput=()=>step.deliverable=output.value;
+          const criteria=el('textarea',{rows:2,maxlength:500,'aria-label':'What to verify'},step.criteria||'');
+          criteria.oninput=()=>step.criteria=criteria.value;
+          const row=node('rule',line(title('Step '+(i+1)),step.role&&node('tag',step.role),steps.length>1&&remove),
+            node('pair',field('Role or step name',label),field('Expected result',output)),text,field('What to verify',criteria),links);
           if(step.role){
             const paths=el('input',{value:step.outputs.join(', ')});
             paths.oninput=()=>step.outputs=paths.value.split(',').map(s=>s.trim());
@@ -1176,6 +1247,8 @@
           rows.append(row);
         });
         addStep.disabled=steps.length===4||!!steps[0].role;
+        importRow.hidden=addStep.disabled;
+        unbind.hidden=!steps[0].role;
       };
       draw();
       const save=button('Save pattern',async()=>{
@@ -1183,7 +1256,7 @@
         try{
           const result=await request('save_pattern',{approved:true,name:name.value,
             id:updating?item.id:undefined,terms:terms.value.split(',').map(s=>s.trim()).filter(Boolean),
-            assignments:steps.map(({task,role,outputs,after})=>({task,role,outputs,after}))});
+            assignments:steps.map(({label,deliverable,criteria,task,role,outputs,after})=>({label,deliverable,criteria,task,role,outputs,after}))});
           if(valid(rev)){recommend();previewPattern(result.id);}
         }catch(e){if(valid(rev))error(e);}
         finally{save.disabled=false;}
@@ -1191,7 +1264,14 @@
       const rev=panel(updating?'Edit pattern':'New pattern',
         small('Saved on this device. Remove project details and secrets. Use {{goal}} for the next build goal. Match phrases let Simple send these steps to your model.'),
         node('pair',field('Pattern name',name),field('Suggest for these phrases · optional',terms)),
-        rows,line(addStep,save,button('Cancel',closePicker)));
+        rows,importRow,small('Up to four assignments per build. Choose dependencies after importing a step. Review criteria are notes. Add test commands when you run the build.'),
+        line(unbind,addStep,save,button('Cancel',closePicker)));
+      request('patterns',context()).then(data=>{
+        if(!valid(rev))return;
+        for(const p of data.patterns)for(const [i,step] of p.module.stages.entries()){
+          source.append(el('option',{value:p.id+':'+i,text:p.name+' · '+step.title}));
+        }
+      }).catch(e=>{if(valid(rev))error(e);});
       name.focus();
     }
     recommend();
@@ -1574,6 +1654,9 @@
       ...(r.delivery?.targets||[]).flatMap(t=>t.missing.map(msg=>node('skip','At planning time · '+msg))),
       ...unmet.map(t=>node('skip',t.label+' was planned but the required preview files are missing. Review the plan and run the project manually.')),
       verified&&!r.error&&info.runtime&&info.runtime!=='none'&&launchPanel(r),
+      info.handoffs?.length>0&&details('Module review · '+info.handoffs.length+' stages',
+        node('stack',small('A delivered file can still fail a behavior check. Verify each item before release.'),
+        ...info.handoffs.map(s=>node('rule',line(el('strong',{text:s.title}),small(s.delivered?'File hash recorded':'Review required')),s.output&&small(s.output),s.proof&&small(s.proof))))),
       controls.length>0&&node('controls',...controls.map(([action,key,touch])=>node('key',el('strong',{text:action}),small(key),touch&&small(touch)))),
       verified&&node('route',title('How to run it'),how,info.instructions&&el('pre',{text:info.instructions}),info.readme&&small('See README.md in the project for instructions.')),
       changes.length>0&&node('changes',title(verified?'What changed':'Changes prepared'),...changes.map(c=>

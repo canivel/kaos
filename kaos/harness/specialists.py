@@ -124,6 +124,7 @@ def seal(assignments):
             **item,
             after=sorted(set(a.get("after", []))),
             task=a["task"].strip(),
+            **{k:a[k] for k in ("deliverable","criteria") if a.get(k)},
             acceptance=(a.get("acceptance") or "").strip(),
         )
         for a, item in zip(assignments, items)

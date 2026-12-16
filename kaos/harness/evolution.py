@@ -60,6 +60,7 @@ def identity(config, job, verify, acceptance):
             (job.get("acceptance") or acceptance).strip(),
             acceptance.strip(),
             specialists.EVOLVED,
+            *([job.get("deliverable"),job.get("criteria")] if job.get("criteria") or job.get("deliverable") else []),
         ]
     )
 

@@ -5,63 +5,12 @@ import re
 import sqlite3
 from uuid import uuid4
 
-from kaos.harness import specialists
+from kaos.harness import factory_modules, specialists
 from kaos.harness.factory import _dependencies
 from kaos.harness.workflows import recommend
 
 
-def _science():
-    stages = [
-        (
-            "data",
-            "features.py",
-            [],
-            "Validate inputs, document missing data and prepare leakage-free features.",
-        ),
-        (
-            "model",
-            "model.py",
-            [1],
-            "Train a reproducible baseline and a candidate on the training split.",
-        ),
-        (
-            "evaluation",
-            "evaluate.py",
-            [1],
-            "Compare the candidate with the baseline on held-out data. Define rejection criteria.",
-        ),
-        (
-            "serving",
-            "serve.py",
-            [2, 3],
-            "Serve the accepted model with the same transformations and a tested fallback.",
-        ),
-    ]
-    return [
-        dict(
-            role=role,
-            procedure=specialists.DIRECT,
-            outputs=[path],
-            after=after,
-            task=f"Edit only {path}. {brief}",
-        )
-        for role, path, after, brief in stages
-    ]
-
-
-BUILTINS = {
-    "science": dict(
-        name="Data Science",
-        assignments=_science(),
-        terms=[
-            "data science",
-            "machine learning",
-            "train a classifier",
-            "train a model",
-            "predict churn",
-        ],
-    ),
-}
+BUILTINS = factory_modules.MODULES
 
 
 def _text(value, limit):
@@ -79,6 +28,9 @@ def extract(assignments):
         if not isinstance(job, dict):
             raise ValueError("Each step needs an assignment.")
         step = dict(task=_text(job.get("task"), 3000), after=job.get("after", []))
+        for field, limit in (("label", 60), ("deliverable", 300), ("criteria", 500)):
+            if job.get(field) not in ("", None):
+                step[field] = _text(job[field], limit)
         if job.get("role"):
             step.update(role=job["role"], outputs=job.get("outputs"), procedure=specialists.DIRECT)
         steps.append(step)
@@ -117,7 +69,7 @@ def save(db, name, assignments, terms, *, approved=False, replace=None):
             )
     except sqlite3.IntegrityError as exc:
         raise ValueError("A pattern with this name already exists.") from exc
-    return dict(id=key, **item)
+    return dict(id=key, module=factory_modules.describe(key, item), **item)
 
 
 def _remove(conn, key):
@@ -159,9 +111,13 @@ def preview(db, key, goal=None):
                             step["task"].replace("{{goal}}", _text(goal, 4000)), 3000
                         )
                 specialists.contracts(steps)
-            return dict(id=key, **item, built_in=key in BUILTINS, requires_approval=True) | {
-                "assignments": steps
-            }
+            return dict(
+                id=key,
+                module=factory_modules.describe(key, item),
+                **item,
+                built_in=key in BUILTINS,
+                requires_approval=True,
+            ) | {"assignments": steps}
     raise ValueError("Pattern unavailable. Reopen Patterns.")
 
 
@@ -182,14 +138,16 @@ def discover(db, goal="", cwd=None, tasks=None):
     for key, item in _library(db):
         items.append(
             dict(
-                id=key, name=item["name"], built_in=key in BUILTINS, steps=len(item["assignments"])
+                id=key,
+                name=item["name"],
+                built_in=key in BUILTINS,
+                steps=len(item["assignments"]),
+                module=factory_modules.describe(key, item),
             )
         )
         for priority, text in inputs:
             hits = [
-                t
-                for t in item["terms"]
-                if re.search(r"(?<!\w)" + re.escape(t) + r"(?!\w)", text)
+                t for t in item["terms"] if re.search(r"(?<!\w)" + re.escape(t) + r"(?!\w)", text)
             ]
             if hits:
                 scores[key] = (priority, len(hits), max(map(len, hits)))
@@ -198,10 +156,23 @@ def discover(db, goal="", cwd=None, tasks=None):
         scores.setdefault("science", (2, 1, 0))
     top = max(scores.values(), default=None)
     best = [key for key, score in scores.items() if score == top]
+    pin = factory_modules.preference(db, cwd)
+    modules = [
+        key for key, score in scores.items() if score[0] == 2 and key in factory_modules.MODULES
+    ]
+    reason = None
+    if pin:
+        best = [pin["id"]] if pin["valid"] else []
+        reason = "Pinned for this project" if best else "Review the updated project module"
+    elif len(modules) > 1 and not (len(best) == 1 and best[0] not in BUILTINS):
+        best = []
+        reason = "Multiple workflows match. Combine steps in Advanced"
     return dict(
+        pinned=pin,
         patterns=items,
         suggested=best[0] if len(best) == 1 else None,
-        reason=(
+        reason=reason
+        or (
             "Choose between matches"
             if len(best) > 1
             else "Matches your goal"
