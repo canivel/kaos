@@ -34,6 +34,7 @@ final class Session {
     }
     private KeyPair keys;
     private String device;
+    boolean chat;
     private long sequence;
 
     private static String hex(byte[] raw) {
@@ -114,7 +115,7 @@ final class Session {
     }
 
     String confirmation() {
-        return "Compare device ID " + device + " with Factory before confirming on your computer.";
+        return "Compare device ID " + device + " with Kaos before confirming on your computer.";
     }
 
     void pair(String code,int port) throws Exception {
@@ -136,14 +137,16 @@ final class Session {
                 publicKey.getW().getAffineX(),publicKey.getW().getAffineY());
         byte[] body=new JSONObject().put("action","pair").put("name","Kaos Android")
                 .put("public",publicPoint).toString().getBytes(StandardCharsets.UTF_8);
-        device=post(body,"Bearer "+code).getString("device");
+        JSONObject pair=post(body,"Bearer "+code);
+        device=pair.getString("device");
+        chat="chat".equals(pair.optString("role"));
         sequence=0;
     }
 
     JSONObject send(String action,String ticket,String text) throws Exception {
         JSONObject data=new JSONObject().put("device",device).put("sequence",++sequence)
                 .put("action",action);
-        if (ticket!=null) data.put("ticket",ticket);
+        if (ticket!=null) data.put(action.equals("status") ? "after" : "ticket",ticket);
         if (text!=null) data.put("text",text);
         byte[] body=data.toString().getBytes(StandardCharsets.UTF_8);
         Signature signer=Signature.getInstance("SHA256withECDSA");

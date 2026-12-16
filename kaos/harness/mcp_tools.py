@@ -41,7 +41,7 @@ TOOLS: list[dict[str, Any]] = [
      "description": "Project check outcomes, conflicts including recovered tests, review_required for blocked proposals and browser coverage. Set patterns to true for recurring tool categories and skill IDs. No code, prompts or screenshots.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD,"patterns":{"type":"boolean"}}}},
     {"name": "harness_factory_runs",
-     "description": "List recent builds. Set relay to true for local preview capabilities without opening a connection. Set messaging to true for local pilot link counts, deadlines and reply states. Set team to true for aggregate local runner usage without names or job IDs. Set scheduled to true for the project queue and tracker name without ticket details, goals, prompts or commands.",
+     "description": "List recent builds. Set relay to true for local phone chat actions and permissions without opening a connection. Set messaging to true for local pilot link counts, deadlines and reply states. Set team to true for aggregate local runner usage without names or job IDs. Set scheduled to true for the project queue and tracker name without ticket details, goals, prompts or commands.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD,"scheduled":{"type":"boolean"},"team":{"type":"boolean"},"messaging":{"type":"boolean"},"relay":{"type":"boolean"}}}},
     {"name": "harness_factory_show",
      "description": "Read worker checkpoints, routing, acceptance, retry diagnostics including missing exports, issue reproduction, preview type, skipped checks and browser verdicts. Set remote_audit for recent review action names and times. No secrets or patches.",

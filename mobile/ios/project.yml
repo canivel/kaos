@@ -44,7 +44,28 @@ targets:
         TEST_TARGET_NAME: KaosReview
         SWIFT_VERSION: "5.0"
         SUPPORTED_PLATFORMS: iphonesimulator
+  KaosChatUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ChatUITests]
+    dependencies:
+      - target: KaosReview
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.canivel.kaos.localreview.chattests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: KaosReview
+        SWIFT_VERSION: "5.0"
+        SUPPORTED_PLATFORMS: iphonesimulator
 schemes:
+  KaosChatProbe:
+    build:
+      targets:
+        KaosReview: all
+        KaosChatUITests: [test]
+    test:
+      targets:
+        - KaosChatUITests
   KaosReceiptProbe:
     build:
       targets:

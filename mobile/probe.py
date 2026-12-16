@@ -78,7 +78,8 @@ def press(device, label, attempts=2):
     tree = ElementTree.fromstring(command(*adb, "cat", "/data/local/tmp/kaos-qa.xml"))
     command(*adb, "rm", "-f", "/data/local/tmp/kaos-qa.xml")
     controls = [n for n in tree.iter("node") if n.get("package") == "com.canivel.kaos.localreview"]
-    for n in controls:
+    # Alert titles can have the same text as the confirmation button.
+    for n in sorted(controls, key=lambda item: item.get("clickable") != "true"):
         if label.casefold() in {
             n.get(key, "").casefold() for key in ("text", "content-desc", "hint")
         }:

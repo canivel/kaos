@@ -18,6 +18,7 @@ import socket
 import time
 
 from starlette.applications import Starlette
+from starlette.requests import ClientDisconnect
 from starlette.responses import Response
 from starlette.routing import Route
 import uvicorn
@@ -110,10 +111,13 @@ class Broker:
         ):
             return response(413)
         body = bytearray()
-        async for chunk in request.stream():
-            if len(body) + len(chunk) > int(length):
-                return response(413)
-            body.extend(chunk)
+        try:
+            async for chunk in request.stream():
+                if len(body) + len(chunk) > int(length):
+                    return response(413)
+                body.extend(chunk)
+        except ClientDisconnect:
+            return response(400)
         body = bytes(body)
         if (
             len(body) != int(length)

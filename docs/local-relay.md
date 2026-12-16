@@ -2,6 +2,8 @@
 
 Use this guide with the development checkout and its Python dependencies. Kaos 3.14.7 remains the public version. The examples run locally without a paid model, a provider account or a cloud deployment.
 
+For an interactive agent, [start a task from your phone](phone-chat.md). The agent uses your normal model budget. The scripted Factory review below runs without a model.
+
 ## See a real review
 
 The sample project has a bug. A repeated acknowledgement increments the same counter twice. A scripted worker changes the code, then Factory runs the tests. The phone can inspect the verified change. Applying it stays on your computer.

@@ -158,6 +158,12 @@ def capabilities():
         mobile=["ios", "android"],
         invitation_seconds=120,
         review_seconds=3600,
+        remote_chat=dict(
+            actions=["new", "send", "switch", "stop", "allow", "deny"],
+            permissions="once",
+            project="desktop_selected",
+            idle_seconds=900,
+        ),
         providers=sorted(PROVIDERS),
         webhook_commands=["status", "result"],
         outbound_default=False,

@@ -651,6 +651,6 @@ The budget separates confirmed use (`spent`), interrupted work awaiting a receip
 
 ### Local messaging preview
 
-Call `harness_factory_runs` with `{"relay":true}` for the [local relay](local-relay.md) capabilities, supported mobile clients, webhook commands and expiry limits. This view takes precedence over other views. It cannot open a listener, create an invitation, check network reachability or send a reply.
+Call `harness_factory_runs` with `{"relay":true}` for the [local relay](local-relay.md) capabilities, supported mobile clients, webhook commands and expiry limits. Inspect `remote_chat.actions` and `remote_chat.permissions` for the [phone chat](phone-chat.md) controls. Only the desktop can invite a phone. This view takes precedence over other views. It cannot open a listener, create an invitation, check network reachability or send a reply.
 
 Use `harness_factory_runs` with `{"cwd":".","messaging":true}` for explicitly exposed [offline adapter counts](messaging-pilot.md#inspect-an-offline-link). Messaging takes precedence over the team and schedule views. Each row includes the provider, number of links and pending requests, earliest link expiry and earliest waiting request deadline. Dates are Unix seconds. No message body or key is returned. An optional `review` field shows the number of [outstanding decisions](messaging-pilot.md#find-a-request-awaiting-a-decision) and the first deadline. It contains no request text or approval ticket.

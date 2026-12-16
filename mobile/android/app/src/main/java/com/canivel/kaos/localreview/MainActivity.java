@@ -33,7 +33,7 @@ public final class MainActivity extends Activity {
     private ScrollView scroll;
     private EditText note;
     private JSONObject current;
-    private boolean expanded;
+    private boolean expanded, newTask;
     private String lastFrame="";
     private final Runnable tick=()->refresh();
 
@@ -90,8 +90,8 @@ public final class MainActivity extends Activity {
     private void header() {
         dictation.clear();
         screen.removeAllViews();
-        TextView brand=text(screen,"aos    /    Factory",19,WHITE);
-        brand.setContentDescription("Kaos Factory");
+        TextView brand=text(screen,session!=null && session.chat ? "aos    /    Remote" : "aos    /    Factory",19,WHITE);
+        brand.setContentDescription(session!=null && session.chat ? "Kaos Remote" : "Kaos Factory");
         brand.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.kaos_mark,0,0,0);
         brand.setPadding(0,dp(8),0,dp(18));
     }
@@ -99,14 +99,15 @@ public final class MainActivity extends Activity {
         main.removeCallbacks(tick);
         session=null;
         draft=unconfirmed="";
+        newTask=false;
         uncertain=false;
         note=null;
         lastFrame="";
         current=null;
         expanded=false;
         header();
-        text(screen,"Review a build",31,WHITE);
-        text(screen,"In Factory, open Pair a device. Enter the local port and paste the full direct or encrypted relay code.",16,DIM);
+        text(screen,"Connect to Kaos",31,WHITE);
+        text(screen,"Open Phone in Kaos chat or Pair a device in Factory. Enter the port and paste the full invitation.",16,DIM);
         EditText port=entry("Local port",InputType.TYPE_CLASS_NUMBER);
         port.setText("48731");
         EditText code=entry("Invitation code",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -145,7 +146,7 @@ public final class MainActivity extends Activity {
         button("Disconnect",()->send("leave",null,null));
     }
     private void refresh() {
-        if (active && !busy && !confirming && session!=null) send("status",null,null);
+        if (active && !busy && !confirming && session!=null) send("status",session.chat && current!=null ? current.optString("ticket",null) : null,null);
     }
     private void send(String action,String ticket,String message) {
         Session client=session;
@@ -162,6 +163,11 @@ public final class MainActivity extends Activity {
                     if (action.equals("leave")) { home(""); return; }
                     if (!action.equals("status")) {
                         uncertain=false;
+                        if (action.equals("send") || action.equals("new")) {
+                            draft="";
+                            newTask=false;
+                            if (note!=null) note.setText("");
+                        }
                         if (action.equals("note")) {
                             if (unconfirmed.equals(message)) unconfirmed="";
                             if (draft.trim().equals(message)) draft="";
@@ -174,8 +180,9 @@ public final class MainActivity extends Activity {
                     if (!active) return;
                     if (started!=viewID) { refresh();return; }
                     if (result.optString("state").equals("pending")) waiting(client.confirmation());
-                    else show(result);
-                    if (active) main.postDelayed(tick,4000);
+                    else if (!result.optString("state").equals("unchanged")) show(result);
+                    if (active) main.postDelayed(tick,client.chat ?
+                            (current!=null && current.optString("state").equals("working") ? 1000 : 2000) : 4000);
                 });
             } catch (Exception failure) {
                 runOnUiThread(()->{
@@ -208,8 +215,82 @@ public final class MainActivity extends Activity {
         dialog.setOnDismissListener(d->{confirmation=null;confirming=false;if(!busy)refresh();});
         dialog.show();
     }
+    private void decision(String title,String description,String action,String value) {
+        String ticket=current.optString("ticket");
+        confirming=true;
+        main.removeCallbacks(tick);
+        confirmation=new AlertDialog.Builder(this).setTitle(title).setMessage(description)
+                .setPositiveButton(title,(d,which)->send(action,ticket,value))
+                .setNegativeButton("Back",null).create();
+        confirmation.setOnDismissListener(d->{confirmation=null;confirming=false;if(!busy)refresh();});
+        confirmation.show();
+    }
+
+    private void conversation(JSONObject data) {
+        String revision=data.optString("ticket");
+        if (lastFrame.equals(revision)) return;
+        lastFrame=revision;
+        if (note!=null) draft=note.getText().toString();
+        note=null;
+        header();
+        String state=data.optString("state");
+        text(screen,data.optString("project"),24,WHITE);
+        text(screen,data.optString("agent")+" · "+data.optString("mode"),14,DIM);
+        String label=state.equals("permission") ? "Permission needed" :
+                state.equals("working") ? "Working" : state.equals("starting") ? "Starting task" : "Ready";
+        text(screen,label,17,MINT).setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        JSONArray rows=data.optJSONArray("messages");
+        for (int i=0;rows!=null && i<rows.length();i++) {
+            JSONObject row=rows.optJSONObject(i);
+            String role=row.optString("kind");
+            if (role.equals("activity")) text(screen,row.optString("text"),14,LILAC);
+            else {
+                text(screen,role.equals("user") ? "YOU" : "AGENT",13,LILAC);
+                text(screen,row.optString("text"),16,WHITE).setTextIsSelectable(true);
+            }
+        }
+        if (uncertain) text(screen,"Check the conversation before repeating your last request.",15,WHITE);
+        if (!data.optString("notice").isEmpty()) text(screen,data.optString("notice"),15,WHITE);
+        JSONObject request=data.optJSONObject("permission");
+        if (request!=null) {
+            String detail=request.optString("title")+"\n"+request.optString("detail");
+            text(screen,request.optString("title"),16,WHITE);
+            if (request.optBoolean("canAllow")) button("Review request",()->
+                    decision("Allow once",detail,"allow",request.optString("id")));
+            button("Deny",()->decision("Deny",detail,"deny",request.optString("id")));
+        } else if (state.equals("ready")) {
+            note=entry(newTask ? "Describe the new task" : "Message the agent",InputType.TYPE_CLASS_TEXT);
+            note.setText(draft);
+            note.setSelection(draft.length());
+            button(newTask ? "Start task" : "Send message",()->{
+                String value=note.getText().toString().trim();
+                if (value.isEmpty() || value.startsWith("/") || value.getBytes(StandardCharsets.UTF_8).length>3200) {
+                    note.setError("Enter a plain message up to 3,200 bytes.");return;
+                }
+                send(newTask?"new":"send",revision,value);
+            });
+            JSONArray tasks=data.optJSONArray("tasks");
+            if (tasks!=null && tasks.length()<20) button(newTask?"Cancel new task":"New task",()->{
+                if (!newTask && note.length()>0) {note.setError("Clear this draft first.");return;}
+                newTask=!newTask;lastFrame="";conversation(data);
+            });
+            for(int i=0;tasks!=null && i<tasks.length();i++) {
+                JSONObject task=tasks.optJSONObject(i);
+                if (!task.optString("id").equals(data.optString("conversation")))
+                    button("Open · "+task.optString("title"),()->{
+                        if(note.length()>0){note.setError("Clear this draft first.");return;}
+                        newTask=false;send("switch",revision,task.optString("id"));
+                    });
+            }
+        } else if (state.equals("working"))
+            button("Stop task",()->decision("Stop task","Stop this turn on the computer?","stop",null));
+        button("Disconnect",()->send("leave",null,null));
+        scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
     private void show(JSONObject build) {
         current=build;
+        if ("chat".equals(build.optString("role"))) {conversation(build);return;}
         String frame=build.optString("state")+build.optString("workers")+build.optString("notes")+
             build.optString("updated")+build.optString("actions")+build.optString("usage")+
             build.optString("role")+build.optString("verified")+build.optString("tests")+

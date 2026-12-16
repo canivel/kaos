@@ -7,6 +7,28 @@ extension Data {
 }
 
 struct Build: Decodable {
+    struct Message: Decodable, Identifiable {
+        let id: Int
+        let kind: String
+        let text: String
+    }
+    struct Chat: Decodable, Identifiable { let id: String; let title: String }
+    struct Request: Decodable, Identifiable {
+        let id: String
+        let kind: String
+        let title: String
+        let detail: String
+        let canAllow: Bool
+    }
+    let conversation: String?
+    let agent: String?
+    let project: String?
+    let mode: String?
+    let messages: [Message]?
+    let tasks: [Chat]?
+    let permission: Request?
+    let pendingCount: Int?
+    let notice: String?
     struct Worker: Decodable { let number: Int; let state: String; let attempts: Int }
     struct Test: Decodable { let passed: Bool }
     struct Note: Decodable { let id: Int; let text: String }
@@ -50,6 +72,10 @@ struct NoteDraft {
 @MainActor
 final class ReviewSession: ObservableObject {
     @Published var draft = NoteDraft()
+    @Published var chatDraft = ""
+    @Published var composingNew = false
+    @Published private(set) var isChat = false
+    @Published private(set) var chatWarning = ""
     @Published private(set) var build: Build?
     @Published private(set) var message = ""
     @Published private(set) var busy = false
@@ -134,11 +160,13 @@ final class ReviewSession: ObservableObject {
                 "action":"pair", "name":"Kaos iOS", "public":signer.publicKey.x963Representation.hex
             ])
             let data = try await post(body, authorization: "Bearer " + parts[parts.count - 1])
-            struct Pair: Decodable { let device: String }
-            device = try JSONDecoder().decode(Pair.self, from: data).device
+            struct Pair: Decodable { let device: String; let role: String? }
+            let pair = try JSONDecoder().decode(Pair.self, from: data)
+            device = pair.device
+            isChat = pair.role == "chat"
             key = signer
             connected = true
-            message = "Compare device ID \(device) with Factory before confirming on your computer."
+            message = "Compare device ID \(device) with Kaos before confirming on your computer."
         } catch { reset("Check the local connection and request a new invitation.") }
     }
 
@@ -158,12 +186,15 @@ final class ReviewSession: ObservableObject {
         defer { busy = false }
         sequence += 1
         var values: [String:Any] = ["device":device, "action":action, "sequence":sequence]
+        if action == "status" && isChat, let revision = build?.ticket {
+            values["after"] = revision
+        }
         if !["status","leave"].contains(action) {
             guard let ticket, ticket == build?.ticket else {
                 message = "The build changed. Check its current state."; return
             }
             values["ticket"] = ticket
-            if action == "note" { values["text"] = text }
+            if action == "note" || isChat { values["text"] = text }
         }
         do {
             let body = try JSONSerialization.data(withJSONObject: values)
@@ -174,15 +205,31 @@ final class ReviewSession: ObservableObject {
                 guard foreground, started == viewID else { return }
                 let next = try JSONDecoder().decode(Build.self, from: data)
                 if next.state == "pending" {
-                    message = "Compare device ID \(device) with Factory before confirming on your computer."
+                    message = "Compare device ID \(device) with Kaos before confirming on your computer."
                     return
                 }
                 guard next.version == 1 else { throw URLError(.cannotParseResponse) }
+                if next.state == "unchanged" { return }
+                isChat = next.role == "chat"
                 build = next
                 message = uncertain ? "Delivery uncertain. Check the discussion and build before trying again." : ""
             } else {
                 struct Receipt: Decodable { let accepted: String }
-                guard try JSONDecoder().decode(Receipt.self, from: data).accepted == action
+                let accepted = try JSONDecoder().decode(Receipt.self, from: data).accepted
+                if isChat {
+                    if accepted == action {
+                        if action == "send" || action == "new" {
+                            if chatDraft.trimmingCharacters(in: .whitespacesAndNewlines) == text { chatDraft = "" }
+                            composingNew = false
+                        }
+                        chatWarning = ""
+                    } else {
+                        chatWarning = "Request was not accepted. Check the current task before trying again."
+                    }
+                    Task { await self.send() }
+                    return
+                }
+                guard accepted == action
                 else { throw URLError(.badServerResponse) }
                 if action == "note" { draft.accepted(text) }
                 uncertain = false
@@ -201,6 +248,10 @@ final class ReviewSession: ObservableObject {
             } else {
                 build = nil
                 if action == "note" { draft.interrupted(text) }
+                if isChat {
+                    chatWarning = "Delivery uncertain. Check the conversation before trying again."
+                    return
+                }
                 uncertain = true
                 message = "Could not confirm delivery. Check the build before trying again."
             }
@@ -210,6 +261,10 @@ final class ReviewSession: ObservableObject {
     private func reset(_ explanation: String) {
         generation = UUID()
         draft = NoteDraft()
+        chatDraft = ""
+        composingNew = false
+        isChat = false
+        chatWarning = ""
         uncertain = false
         device = ""
         sequence = 0

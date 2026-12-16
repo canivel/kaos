@@ -1,6 +1,6 @@
 # Kaos Review on iOS and Android
 
-These development clients connect to the existing single-build Factory review host through a local connection. They use disposable credentials and require host confirmation. The desktop keeps the workspace and the authority to apply changes.
+These development clients support [live chat and new tasks](../docs/phone-chat.md) from Desk and single-build reviews from Factory. They use disposable credentials and require host confirmation. The desktop keeps the workspace and the authority to apply changes.
 
 | iOS simulator | Android emulator |
 | --- | --- |
@@ -144,3 +144,20 @@ adb -s "$ANDROID_ID" shell pm clear-permission-flags com.canivel.kaos.localrevie
 ```
 
 Check that the iOS denial test passed without skipping. The Android test requires an emulator with an on-device recognition service and the English controls. It enters a draft, requests dictation with permission denied, verifies no note was sent, then sends the typed text. It simulates a lost receipt and declines a duplicate.
+
+## Test phone chat
+
+[Pair a live Desk chat](../docs/phone-chat.md) for an interactive session. The following automated tests use disposable projects, a scripted agent and real file operations. Run from the checkout with the test dependencies installed. Use separate devices so the probe leaves your own pairing intact.
+
+For iOS, boot a disposable simulator and set `SIMULATOR_ID`. This test starts a task, approves an edit, denies the next edit and stops a follow-up.
+
+```sh
+(cd mobile/ios && xcodegen generate)
+xcodebuild -project mobile/ios/KaosReview.xcodeproj -scheme KaosChatProbe \
+  -destination "id=$SIMULATOR_ID" -derivedDataPath /tmp/KaosChatBuild \
+  -parallel-testing-enabled NO build-for-testing
+xcrun simctl install "$SIMULATOR_ID" /tmp/KaosChatBuild/Build/Products/Debug-iphonesimulator/KaosReview.app
+PYTHONPATH=. python mobile/chat_probe.py "$SIMULATOR_ID" /tmp/KaosChatBuild
+```
+
+On Android, install the debug app as above. Run `PYTHONPATH=. python mobile/chat_probe.py "$EMULATOR"` to start a task and approve its edit. Both tests check the file on disk.

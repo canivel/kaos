@@ -60,7 +60,7 @@ struct ReviewView: View {
                         Text("Factory").font(.headline).padding(.leading, 8)
                     } else {
                         Text("aos").font(.title2.bold())
-                        Text("  /  Factory").foregroundStyle(detail).font(.headline)
+                        Text(session.isChat ? "  /  Remote" : "  /  Factory").foregroundStyle(detail).font(.headline)
                     }
                 }
                 .padding(.vertical, 10).padding(.horizontal, 22)
@@ -68,11 +68,14 @@ struct ReviewView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Kaos Factory")
                 .accessibilityIdentifier("review-header")
+                if let b = session.build, b.role == "chat" {
+                    RemoteConversation(session: session, view: b)
+                } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         if let b = session.build { dashboard(b) }
                         else if !session.connected { pairing }
-                        else { ProgressView("Waiting for Factory") }
+                        else { ProgressView("Waiting for Kaos") }
                         if !session.message.isEmpty { Text(session.message).foregroundStyle(detail) }
                         if session.connected {
                             let layout = textSize.isAccessibilitySize
@@ -89,6 +92,7 @@ struct ReviewView: View {
                     }.padding(22).frame(maxWidth:660,alignment:.leading)
                 }
                 .clipped()
+                }
             }
             .background(Color(red:0.053,green:0.051,blue:0.077))
             .scrollDismissesKeyboard(.immediately)
@@ -118,7 +122,7 @@ struct ReviewView: View {
             #endif
             while !Task.isCancelled {
                 if pending == nil && resend == nil && session.connected { await session.send() }
-                try? await Task.sleep(for:.seconds(4))
+                try? await Task.sleep(for:.seconds(session.isChat ? (session.build?.state == "working" ? 1 : 2) : 4))
             }
         }
         .confirmationDialog("Confirm this action on the current build",
@@ -134,8 +138,8 @@ struct ReviewView: View {
 
     private var pairing: some View {
         Group {
-            Text("Review a build").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-            Text("In Factory, open Pair a device. Enter the local port and paste the full direct or encrypted relay code.").foregroundStyle(detail)
+            Text("Connect to Kaos").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+            Text("Open Phone in Kaos chat or Pair a device in Factory. Enter the port and paste the full invitation.").foregroundStyle(detail)
             TextField("Local port",text:$port).accessibilityLabel("Local port").keyboardType(.numberPad).textFieldStyle(.roundedBorder)
             SecureField("Invitation code",text:$code).accessibilityLabel("Invitation code").textFieldStyle(.roundedBorder).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Request access") {

@@ -36,6 +36,8 @@ A skipped suite can still return exit code zero. Kaos flags recognized empty and
 
 The [4.0 roadmap](docs/roadmap/releases-39-41.md#one-40-release) brings together [team budgets and shared checks](docs/team-runners.md), managed remote access, [Slack, WhatsApp, Discord and Telegram](docs/messaging-pilot.md), and [iOS and Android](mobile/README.md). The current prototypes run locally. The public release still requires provider, device and hosted isolation tests.
 
+[Start a task from your phone](docs/phone-chat.md) in the local 4.0 preview. Select **Phone** in a desktop chat. Use the iOS simulator or Android emulator to follow the agent, inspect an edit, allow it once or deny it, then ask a follow-up. The agent runs on your computer.
+
 [Try an encrypted mobile review](docs/local-relay.md) with a disposable project. Run `kaos factory relay-check` to test the connection and revocation. For a phone preview, open **Factory → Pair a device → Encrypted relay**. The trial runs on your computer.
 
 In a configured development build, open **Factory → Build queue** to see available calls and requests awaiting a decision. Use `kaos factory team-status --cwd .` for budget details or `kaos factory message-status --cwd .` for delivery and review deadlines.

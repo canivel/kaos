@@ -1431,7 +1431,7 @@ The budget separates confirmed use (`spent`), interrupted work awaiting a receip
 
 | Command | What it does |
 | --- | --- |
-| `kaos factory relay-check` | Sends a random encrypted message to a temporary loopback relay, verifies its reply and tests revocation. |
+| `kaos factory relay-check` | Sends a random encrypted message to a temporary loopback relay, verifies its reply and tests revocation. The `remote_chat` field lists [phone actions](phone-chat.md), permission scope and idle timeout. Pair in the desktop app. |
 | `kaos factory relay-serve --workspaces 2` | Runs a [separate relay](local-relay.md#test-the-relay-separately) for one to four temporary workspaces on macOS or Linux. Ctrl+C ends the session. |
 | `kaos factory message-listen RUN_ID --provider slack` | Accepts private `status` and `result` at `127.0.0.1:48732/webhook`. Change the port with `--port`. Choose slack, whatsapp, discord or telegram. Replies require `--send`, credentials and local confirmation. See [webhook testing](messaging-pilot.md#test-a-webhook). |
 

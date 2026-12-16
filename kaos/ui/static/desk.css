@@ -323,3 +323,19 @@ select.pill { appearance: auto; min-width: 0; padding-inline: 5px; }
   #factory:has(#restart-factory:not([hidden])) header strong { display:none; }
   #restart-factory { padding:7px 9px; }
 }
+
+/* A phone session belongs to one selected project. */
+#phone-pair { width:min(440px,94vw); max-height:90vh; border:1px solid #403952; border-radius:22px; padding:24px; background:#14131c; color:#f6f5ff; box-shadow:0 20px 80px #0008; }
+#phone-pair::backdrop { background:#07060bc9; backdrop-filter:blur(6px); }
+#phone-pair header { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+#phone-title { font-size:21px; letter-spacing:-.04em; margin:0; }
+#phone-content { display:grid; gap:13px; min-width:0; }
+#phone-content > * { min-width:0; overflow-wrap:anywhere; }
+#phone-content p { margin:0; font-size:14px; line-height:1.5; color:#c2bfd2; }
+#phone-content code, #phone-content input { color:#d7c8ff; background:#0b0a10; font:15px/1.5 var(--mono); border:1px solid #403952; border-radius:10px; padding:12px; width:100%; }
+#phone-content button { min-height:42px; justify-content:center; }
+#phone-content .phone-primary { background:#bca6ff; color:#140f1b; font-weight:650; }
+#phone-error, #phone-content .phone-end { color:#ffacaf; }
+#phone-error:empty { margin:0; }
+#phone-head.linked, #phone-home.linked { color:#80edc6; }
+#head:has(#phone-head) { flex-wrap:wrap; }

@@ -792,7 +792,7 @@ def message_status(cwd):
 
 @factory.command("relay-check")
 def relay_check():
-    """Test one local encrypted exchange and revocation. No cloud or model calls."""
+    """Test local encryption and revocation. List phone actions without pairing or model calls."""
     from kaos.harness.relay_host import check
 
     emit(execute(lambda: asyncio.run(check())))
