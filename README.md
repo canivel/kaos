@@ -66,6 +66,8 @@ In a narrow window, open **Panel** to check the agents. Press Escape to return t
 
 Open **Software Factory → Simple**. Describe what should work and choose **Plan and build**. Kaos uses your configured model, checks for a matching pattern, plans assignments and runs the build in temporary copies. Review the patch before applying it. **Advanced** lets you choose the models, assignments, checks and schedule yourself.
 
+Paste up to 4,000 characters into the [project request](docs/factory-patterns.md#run-from-one-prompt). If your brief is longer, Kaos keeps the full text while you edit it.
+
 [Try the tip calculator](https://kaosharness.com/docs#simple-build) · [Watch it run](https://youtu.be/X90bRnZjMTo)
 
 ### Check where the project will run

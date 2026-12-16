@@ -310,6 +310,29 @@
     return view;
   }
 
+  // HTML maxlength truncates pasted requirements and counts many emoji twice.
+  // Keep the entire draft, and count code points like Factory.plan on the host.
+  const requestLimit=4000;
+  const requestLength=value=>value.length<3600?value.length:Array.from(value).length;
+  const goalTask=goal=>requestLength(goal)>3000?'Implement the full project goal above.':goal;
+  function requestRoom(input){
+    const hint=node('hint');
+    hint.id='fx-request-room';
+    hint.setAttribute('role','status');
+    input.setAttribute('aria-describedby',hint.id);
+    function update(){
+      const length=requestLength(input.value),over=length-requestLimit;
+      const issue=over>0?'Remove '+over.toLocaleString('en-US')+' character'+(over===1?'':'s')+' to continue.':'';
+      input.setCustomValidity(issue);
+      input.setAttribute('aria-invalid',String(!!issue));
+      hint.classList.toggle('fx-block',!!issue);
+      hint.textContent=issue||(length>=3600?length.toLocaleString('en-US')+' of 4,000 characters':'');
+    }
+    input.addEventListener('input',update);
+    update();
+    return hint;
+  }
+
   function environmentPanel(read,ticket,selectable=false,initial='auto'){
     const choice=el('select',{'aria-label':'Preview target'},...Object.entries({
       auto:'Choose from the request and project',static:'Static browser page',node:'Node server',
@@ -322,7 +345,7 @@
       clearTimeout(check);
       const i=++seq;
       const {goal,cwd}=read();
-      card.hidden=!goal.trim();card.style.display=card.hidden?'none':'';
+      card.hidden=!goal.trim()||requestLength(goal)>requestLimit;card.style.display=card.hidden?'none':'';
       if(card.hidden)return;
       list.replaceChildren(small('Checking local tools and project files…'));
       check=setTimeout(async()=>{
@@ -363,7 +386,7 @@
     const disabled=!model?'Connect a model in Settings first.':
       !['ask','auto'].includes(S.prefs.mode)?'Choose Ask before edits or Allow everything in Settings.':
       S.sandbox==='none'&&S.platform!=='win32'?'Install the project sandbox to build here.':'';
-    const prompt=el('textarea',{rows:3,maxlength:4000,required:true,'aria-label':'Project request',
+    const prompt=el('textarea',{rows:3,required:true,'aria-label':'Project request',
       placeholder:'Describe the app, feature or fix you want. What should it do?'},text);
     const progress=node('hint');
     const location=small('');
@@ -375,6 +398,7 @@
       }catch(e){error(e);}
     });
     const fresh=button('New folder',()=>{path='';describe();});
+    const room=requestRoom(prompt);
     const environment=environmentPanel(()=>({goal:prompt.value,cwd:path}),ticket);
     const moduleCard=el('div',{hidden:true});
     const skipPattern=el('input',{type:'checkbox'});
@@ -389,6 +413,7 @@
       explain.textContent='Auto-detect · Kaos will plan the work and choose tests.';
       moduleCard.hidden=true;moduleCard.replaceChildren();
       const id=++change;
+      if(prompt.validity.customError){explain.textContent='';return;}
       if(skipPattern.checked){
         explain.textContent='General · Kaos plans from your request and files. Saved patterns and file specialists are off for this build.';
         return;
@@ -470,7 +495,7 @@
     describe();
     body.replaceChildren(node('intro',line(node('cap','New build'),options)),
       node('simple',el('h2',{text:'What should we build?'}),
-        line(location,project,fresh),prompt,explain,moduleCard,
+        line(location,project,fresh),prompt,room,explain,moduleCard,
         el('label',{class:'fx-consent'},skipPattern,'Use General for this build'),policy.label,environment.card,
         autoPreview,retry.label,
         line(small(model?.label||'No model connected'),launch),
@@ -488,7 +513,8 @@
       workers:[{task:'', model:fallback}]};
     const cwd = el('input', {value:plan.cwd, placeholder:'Choose a local project', required:true, spellcheck:false});
     evolutionFolder=()=>cwd.value.trim();
-    const goal = el('textarea', {rows:2, maxlength:4000, placeholder:'What should work when this build is done?', required:true}, plan.goal);
+    const goal = el('textarea', {rows:2, placeholder:'What should work when this build is done?', required:true}, plan.goal);
+    const room=requestRoom(goal);
     const environment=environmentPanel(()=>({cwd:cwd.value.trim(),goal:goal.value}),ticket,true,plan.target||plan.delivery?.choice);
     goal.addEventListener('input',()=>environment.refresh());
     cwd.addEventListener('input',()=>environment.refresh());
@@ -585,9 +611,10 @@
       revision++; recommend(); review.replaceChildren();decision.replaceChildren();showPlan();renderHandoff();
     };
     const checkPlan = button('Check assignments', async () => {
+      if(goal.validity.customError){goal.reportValidity();return;}
       const {cwd:path, goal:objective, workers} = read();
       const useGoal = workers.length === 1 && !workers[0].task;
-      if (useGoal) workers[0].task = objective;
+      if (useGoal) workers[0].task = goalTask(objective);
       if (!path || workers.some(w => !w.task)) {
         review.replaceChildren(small('Choose a project and fill in each assignment first.'));
         return;
@@ -1112,7 +1139,7 @@
       line(button('Select specialists',selectAgents),button('View results',inspectEvidence)),decision);
     const savePlan=button('Save as pattern',fromPlan);
     const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval && e.target!==message) remember(); }},
-      node('work', field('Project folder', line(cwd, choose)), issueOptions,linearOptions,selectedIssue,field('Build goal',goal),
+      node('work', field('Project folder', line(cwd, choose)), issueOptions,linearOptions,selectedIssue,field('Build goal',goal),room,
         line(title('Assignments'),general,suggest,add,savePlan),handoff,pool,planning,
         small('Workers start together unless you select a prerequisite. Each worker owns different files. Choose a model for one automatic retry in a fresh copy.'),
         assignments,line(checkPlan,small('Local check · no model calls')),review),
@@ -1128,7 +1155,7 @@
       const data = read();
       if(evolution.value!=='off'&&data.workers.some(w=>w.evolution!==evolution.value&&w.procedure!=='science/2'))
         return error('Select specialists again or turn off evolution.');
-      if (data.workers.length === 1 && !data.workers[0].task) data.workers[0].task = data.goal;
+      if (data.workers.length === 1 && !data.workers[0].task) data.workers[0].task = goalTask(data.goal);
       if (data.workers.some(w => !w.task)) return error('Fill in each assignment or remove unused workers.');
       start.disabled = true;
       try {
@@ -1162,7 +1189,7 @@
       const rev=++routeRevision;
       match='';suggested.hidden=true;
       summary.textContent=active?'Pattern · '+active:'Auto-detect';
-      if(active)return;
+      if(active||goal.validity.customError)return;
       setTimeout(async()=>{
         if(ticket!==epoch||rev!==routeRevision)return;
         try{
@@ -1264,9 +1291,9 @@
     }
     function fromPlan(){
       const jobs=read().workers;
-      if(jobs.length===1&&!jobs[0].task)jobs[0].task=goal.value;
       const original=goal.value.trim();
       for(const job of jobs)if(original)job.task=job.task.replaceAll(original,'{{goal}}');
+      if(jobs.length===1&&!jobs[0].task&&original)jobs[0].task='{{goal}}';
       editor({assignments:jobs});
     }
     function editor(item){

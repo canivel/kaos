@@ -44,7 +44,12 @@ def execute(action):
 @click.argument("spec", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.pass_context
 def preflight(ctx, spec):
-    """Check protected test paths and suggest boundary cases. Runs no commands."""
+    """Check protected test paths and suggest boundary cases. Runs no commands.
+
+    A plan can include a goal of up to 4,000 characters and one to four tasks
+    of up to 3,000 characters each. For a single task, Kaos also checks paths
+    named for editing in the goal.
+    """
     from kaos.harness.factory import preflight as inspect_assignments
 
     def inspect():

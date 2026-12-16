@@ -113,3 +113,29 @@ def test_do_not_probe_outside_project(project, tmp_path):  # noqa: F811
         pytest.skip("symlinks unavailable")
     assert preflight(root, [dict(task="edit tests/a.py")])["clear"]
     assert not edit_targets("edit /tmp/tests/test_a.py")
+
+
+def test_lone_assignment_keeps_protected_file_checks_in_long_goals(project):  # noqa: F811
+    root, db = project
+    plan = fixture(root, "Implement the full project goal above.")
+    plan["goal"] = "Build an accessible reader. ".ljust(3999 - len(BAD), "x") + " " + BAD
+    assert not preflight(root, plan["assignments"], plan["goal"])["clear"]
+    service = Factory(db, lambda _: pytest.fail("no model should start"))
+    with pytest.raises(ValueError, match="Worker 1.*new test file"):
+        service.start(**plan, mode="off")
+    with pytest.raises(ValueError, match="Worker 1.*new test file"):
+        Queue(service).add(plan, "auto")
+    assert not service.history() and not Queue(service).list()
+
+
+def test_goal_path_check_matches_across_cli_and_mcp(project, tmp_path):  # noqa: F811
+    root, db = project
+    plan = fixture(root, "Implement the requested change.")
+    plan["goal"] = "Fix the limit. ".ljust(3999 - len(BAD), "x") + " " + BAD
+    spec = tmp_path / "goal.json"
+    spec.write_text(json.dumps(plan))
+    result = CliRunner().invoke(factory, ["--db", str(tmp_path / "cli.db"), "preflight", str(spec)])
+    assert result.exit_code == 1
+    report = json.loads(dispatch(db, "harness_factory_preflight", plan))
+    assert not report["clear"] and json.loads(result.output) == report
+    assert "PRIVATE TEST DATA" not in result.output and plan["goal"] not in result.output

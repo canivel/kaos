@@ -133,11 +133,15 @@ def preflight(cwd, assignments, goal=""):
         raise ValueError("Choose an existing project folder.")
     root = root.resolve()
     issues = []
+    # A lone worker may refer to the project goal instead of repeating it.
+    goal_targets = []
+    if len(assignments) == 1 and goal:
+        goal_targets = edit_targets(_valid_text(goal, "a goal", 4000))
     for number, worker in enumerate(assignments, 1):
         if not isinstance(worker, dict):
             raise ValueError("Invalid worker.")
         task = _valid_text(worker.get("task"), "a task", 3000)
-        for target in dict.fromkeys([*edit_targets(task), *worker.get("outputs", [])]):
+        for target in dict.fromkeys([*edit_targets(task), *goal_targets, *worker.get("outputs", [])]):
             if not TEST.search(target) or ".." in Path(target).parts:
                 continue
             # Only examine regular files in the project. Never follow a link
@@ -165,8 +169,8 @@ def preflight(cwd, assignments, goal=""):
     return report
 
 
-def check_assignments(cwd, assignments):
-    result = preflight(cwd, assignments)
+def check_assignments(cwd, assignments, goal=""):
+    result = preflight(cwd, assignments, goal)
     if result["issues"]:
         raise ValueError(result["issues"][0]["message"])
 
@@ -831,7 +835,7 @@ class Factory:
             raise ValueError("Plan one to four assignments.")
         inputs = _dependencies(assignments)
         profiles = specialists.contracts(assignments)
-        check_assignments(cwd, assignments)
+        check_assignments(cwd, assignments, goal)
         acceptance = _command(acceptance)
         if profiles and not acceptance:
             raise ValueError("Specialists need an independent final acceptance command.")
