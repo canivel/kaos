@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:10.883
+A customer says retrying an upload creates a second file. I have a local test for that. The worker gets my plan. It never needs the customer’s report.
+
+00:00:11.383 --> 00:00:20.592
+I stopped the runner so I can review the queue first. This command checks one unassigned issue and approves up to twelve model calls.
+
+00:00:21.092 --> 00:00:29.008
+I checked the same revision twice. In the build queue, I can search by issue key. There’s just one job waiting.
+
+00:00:29.508 --> 00:00:38.925
+I can pause the job here. Resuming makes it available to the command line runner again. Kaos checks that the issue and checkout still match.
+
+00:00:39.425 --> 00:00:47.967
+This was a test, so I’ll cancel it. The customer’s issue stays open in Linear. No worker ran and no files changed.

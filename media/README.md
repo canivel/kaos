@@ -1,5 +1,7 @@
 # Kaos recordings
 
+[Watch a Linear issue and control the queue](https://youtu.be/HjKNCakANk8) · [Captions](linear-watch.vtt) · [Cover](covers/linear-watch-cover.jpg)
+
 [Check a long project request before starting a build](https://youtu.be/ZOBpQMfUqx8) · [Captions](requests.vtt) · [Cover](covers/requests-cover.jpg)
 
 [Why a passing build can leave a specialist unscored](https://youtu.be/exuGPF8OeRM) · [Captions](scoring.vtt) · [Cover](covers/scoring-cover.jpg)

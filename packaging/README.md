@@ -56,6 +56,8 @@ GitHub Actions builds the four installers. The build workflow has read-only acce
 
 ### Local verification and recovery
 
+If `hdiutil create` reports `Resource busy`, the packager retries after two seconds and then six seconds. Each attempt creates a temporary image in its own directory. The packager verifies the image before replacing the destination. Other disk errors and failed verification stop the build immediately. This retry applies only to image creation. The signing, notarization and release checks still run separately.
+
 Use Xcode and a valid Developer ID Application identity and notarytool profile. Set `KAOS_SIGN_IDENTITY` and `KAOS_NOTARY_PROFILE` together to sign a local build.
 
 For prebuilt artifacts, verify the workflow commit and download only the two matching Mac artifacts. Run the following on the signing Mac from a trusted checkout. Use a new output directory for each release.
