@@ -242,5 +242,9 @@
   "requests": {
     "intro": "You want a trail guide that works offline. Your request includes example stops and one last instruction to add a regression test. Here is how to keep that instruction, check the file name and catch a conflict before a worker starts.",
     "tip": "Keep one example for each distinct behavior. Move long lists of sample data into a project file and tell the worker which file to read."
+  },
+  "linear-watch": {
+    "intro": "A customer reports a duplicate upload after a retry. You already have a test that reproduces the bug. Here is how to check for an active issue, queue your plan once and inspect it before work starts.",
+    "tip": "A running CLI dispatcher can start an approved job immediately. Pause or cancel waiting jobs individually. Stopping a watcher does not undo existing approvals."
   }
 }

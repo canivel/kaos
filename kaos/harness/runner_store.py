@@ -556,7 +556,7 @@ class Project:
         with self.host._db() as db:
             self._retire(db, expected)
 
-    def _retire(self, db, expected, *, attached=False):
+    def _admin_snapshot(self, db, expected, *, attached):
         schema = "live" if attached else "main"
         row = db.execute(
             f"SELECT payload FROM {schema}.runner_projects WHERE org=? AND project=?", self.scope
@@ -564,10 +564,28 @@ class Project:
         p = json.loads(row[0]) if row else None
         if not p or "admin" not in p["members"].get(self.actor, []):
             raise PermissionError("This project action is unavailable.")
+        if not hmac.compare_digest(_hash(_archive(self.scope, p)), _digest(expected)):
+            raise ValueError("The checkpoint changed. Review the current state first.")
+        return p
+
+    def _rotate_checkpoint(self, db, expected):
+        """Append the receipt inside the checkpoint database's attached transaction."""
+        p = self._admin_snapshot(db, expected, attached=True)
+        _audit(p, self.host.clock(), self.actor, "checkpoint_rotated", previous=expected)
+        changed = db.execute(
+            "UPDATE live.runner_projects SET payload=? WHERE org=? AND project=?",
+            (json.dumps(p), *self.scope),
+        )
+        if changed.rowcount != 1:
+            raise ValueError("Checkpoint event could not be recorded.")
+        raw = _archive(self.scope, p)
+        return raw, _hash(raw)
+
+    def _retire(self, db, expected, *, attached=False):
+        schema = "live" if attached else "main"
+        p = self._admin_snapshot(db, expected, attached=attached)
         if any(j["state"] in ACTIVE | {"uncertain"} for j in p["jobs"].values()):
             raise ValueError("Resolve all outstanding jobs before deletion.")
-        if not hmac.compare_digest(_hash(_archive(self.scope, p)), _digest(expected)):
-            raise ValueError("The checkpoint changed. Review before deleting.")
         db.execute(f"INSERT INTO {schema}.retired_projects VALUES (?)", (_scope_hash(*self.scope),))
         db.execute(f"DELETE FROM {schema}.runner_views WHERE org=? AND project=?", self.scope)
         db.execute(f"DELETE FROM {schema}.runner_projects WHERE org=? AND project=?", self.scope)

@@ -83,6 +83,8 @@ From the same checkout, run `kaos factory issues --linear APP-123` and use the r
 
 ### Watch specific Linear issues
 
+[Watch a Linear issue and control the queue](tutorials/linear-watch.md) · [Watch the walkthrough](https://youtu.be/HjKNCakANk8)
+
 Suppose two teams report that retrying an upload duplicates a file. You already have a reproduction plan for this problem. Use one watcher if the same plan can test both reports.
 
 1. In a clean Git checkout with a GitHub origin, sign in to the built-in Linear connector. Review the issues and use your own issue keys below.

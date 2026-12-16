@@ -68,6 +68,12 @@ def deliver(inbox, link, provider, app, sender, conversation, send, *, interval=
     with inbox._db() as db:
         now = inbox._now()
         inbox._check(db, link, now)
+        # An expired receipt must not reset the paired conversation's send interval.
+        if db.execute(
+            "SELECT 1 FROM traffic WHERE handle=? AND direction='out' AND at>? LIMIT 1",
+            (link.handle, now - interval),
+        ).fetchone():
+            return None
         # A slow or interrupted transport must never cause a second send.
         if db.execute(
             """SELECT 1 FROM outbox WHERE handle=? AND
@@ -93,6 +99,7 @@ def deliver(inbox, link, provider, app, sender, conversation, send, *, interval=
         receipt = json.loads(
             AESGCM(link.key).decrypt(body[:12], body[12:], _aad(link, identifier, deadline))
         )
+        db.execute("INSERT INTO traffic VALUES(?,'out',?)", (link.handle, now))
         db.execute(
             """UPDATE outbox SET state='sending',attempted=?,attempts=attempts+1,body=NULL
                WHERE identifier=?""",

@@ -44,7 +44,11 @@ class Delivery:
 
 
 class Inbox:
-    def __init__(self, path, clock=time.time):
+    def __init__(self, path, clock=time.time, *, per_minute=30, pending_limit=20):
+        if any(type(n) is not int or n < 1 for n in (per_minute, pending_limit)):
+            raise ValueError("Set positive whole numbers for message limits.")
+        self.per_minute = per_minute
+        self.pending_limit = pending_limit
         self.path = Path(path)
         self.clock = clock
         with self._db() as db:
@@ -57,6 +61,9 @@ class Inbox:
                 identifier TEXT PRIMARY KEY, handle TEXT NOT NULL, deadline INTEGER,
                 state TEXT NOT NULL, body BLOB)""")
 
+            db.execute("""CREATE TABLE IF NOT EXISTS traffic(
+                handle TEXT NOT NULL, direction TEXT NOT NULL, at INTEGER NOT NULL)""")
+            db.execute("CREATE INDEX IF NOT EXISTS traffic_link ON traffic(handle, direction, at)")
             db.execute("""CREATE TABLE IF NOT EXISTS outbox(
                 identifier TEXT PRIMARY KEY, handle TEXT NOT NULL, deadline INTEGER NOT NULL,
                 ready INTEGER, attempts INTEGER, attempted INTEGER, state TEXT NOT NULL, body BLOB)""")
@@ -75,10 +82,15 @@ class Inbox:
         return int(self.clock())
 
     def prune(self):
-        now = self._now()
         with self._db() as db:
+            now = self._now()
             db.execute("DELETE FROM links WHERE expires<=?", (now,))
             db.execute("DELETE FROM message_views WHERE handle NOT IN (SELECT handle FROM links)")
+            db.execute(
+                """DELETE FROM traffic WHERE (direction='in' AND at<=?)
+                   OR at<=? OR handle NOT IN (SELECT handle FROM links)""",
+                (now - 60, now - 300),
+            )
             db.execute(
                 "UPDATE inbox SET body=NULL,state='expired' WHERE state='pending' AND (deadline<=? OR handle NOT IN (SELECT handle FROM links))",
                 (now,),
@@ -157,6 +169,7 @@ class Inbox:
             db.execute("DELETE FROM links WHERE handle=?", (link.handle,))
             db.execute("DELETE FROM message_views WHERE handle=?", (link.handle,))
             db.execute("DELETE FROM outbox WHERE handle=?", (link.handle,))
+            db.execute("DELETE FROM traffic WHERE handle=?", (link.handle,))
             db.execute(
                 "UPDATE inbox SET body=NULL,state='revoked' WHERE handle=? AND state='pending'",
                 (link.handle,),
@@ -165,11 +178,12 @@ class Inbox:
     def ingest(self, link, provider, app, credential, headers, raw, *, ttl=120):
         if type(ttl) is not int or not 1 <= ttl <= 300:
             raise ValueError("Choose a short delivery deadline.")
-        now = self._now()
         self.prune()
-        messages = provider.verify(app, credential, headers, raw, now=now)
+        messages = list(provider.verify(app, credential, headers, raw, now=self._now()))
         replies = []
         with self._db() as db:
+            # Verification or the wait for SQLite may consume the entire lifetime.
+            now = self._now()
             expires, latest = self._check(db, link, now)
             for m in messages:
                 if link.binding != _digest([provider.name, app, m.sender, m.conversation]):
@@ -189,8 +203,15 @@ class Inbox:
                     "SELECT count(*) FROM inbox WHERE handle=? AND deadline>? AND state='pending'",
                     (link.handle, now),
                 ).fetchone()[0]
-                if count >= 20:
+                if count >= self.pending_limit:
                     raise ValueError("Wait for the host to reconnect.")
+                received = db.execute(
+                    "SELECT count(*) FROM traffic WHERE handle=? AND direction='in' AND at>?",
+                    (link.handle, now - 60),
+                ).fetchone()[0]
+                if received >= self.per_minute:
+                    raise ValueError("Too many new messages in one minute. Try again later.")
+                db.execute("INSERT INTO traffic VALUES(?,'in',?)", (link.handle, now))
                 authenticated = _data([link.handle, link.binding, link.scope, identifier, deadline])
                 nonce = secrets.token_bytes(12)
                 body = nonce + AESGCM(link.key).encrypt(nonce, m.text.encode(), authenticated)
