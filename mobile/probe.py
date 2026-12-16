@@ -27,6 +27,27 @@ def command(*args, body=None):
     return subprocess.run(args, check=True, input=body, stdout=subprocess.PIPE, timeout=40).stdout
 
 
+def android_launcher(device):
+    # Use the same launcher intent at startup and when restoring the original task.
+    return (
+        "adb",
+        "-s",
+        device,
+        "shell",
+        "am",
+        "start",
+        "-W",
+        "-a",
+        "android.intent.action.MAIN",
+        "-c",
+        "android.intent.category.LAUNCHER",
+        "-f",
+        "0x10200000",
+        "-n",
+        "com.canivel.kaos.localreview/.MainActivity",
+    )
+
+
 def launch(platform, device, port, token):
     package = "com.canivel.kaos.localreview"
     invitation = json.dumps(dict(port=str(port), code=token)).encode()
@@ -48,7 +69,7 @@ def launch(platform, device, port, token):
         command(*adb, "shell", "am", "force-stop", package)
         command(*adb, "shell", "run-as", package, "mkdir", "-p", "files")
         command(*adb, "shell", "run-as", package, "tee", "files/local-pilot.json", body=invitation)
-        command(*adb, "shell", "am", "start", "-W", "-n", package + "/.MainActivity")
+        command(*android_launcher(device))
 
 
 def press(device, label, attempts=2):
@@ -115,9 +136,11 @@ class Interruption:
         self.dropped.set()
 
 
-async def probe(platform, device, shots, interact=False, interrupt=False, denied=False):
+async def probe(platform, device, shots, interact=False, interrupt=False, denied=False, away=False):
     if denied and (not interact or platform != "android" or not device.startswith("emulator-")):
-        raise ValueError("The denied speech test needs --interact on a disposable Android emulator.")
+        raise ValueError(
+            "The denied speech test needs --interact on a disposable Android emulator."
+        )
     with tempfile.TemporaryDirectory() as temp:
         base = Path(temp).resolve()
         root = base / "acknowledgements"
@@ -187,15 +210,7 @@ async def probe(platform, device, shots, interact=False, interrupt=False, denied
                                 )
                                 await asyncio.sleep(1)
                                 previous = peer["sequence"]
-                                await asyncio.to_thread(
-                                    command,
-                                    *adb,
-                                    "am",
-                                    "start",
-                                    "-W",
-                                    "-n",
-                                    "com.canivel.kaos.localreview/.MainActivity",
-                                )
+                                await asyncio.to_thread(command, *android_launcher(device))
                                 while peer["sequence"] <= previous:
                                     await asyncio.sleep(0.2)
                                 assert "endorse" not in network.sent
@@ -221,9 +236,15 @@ async def probe(platform, device, shots, interact=False, interrupt=False, denied
                             )
                             if denied:
                                 adb = ("adb", "-s", device, "shell")
+
                                 def check_denied():
-                                    result = command(*adb, "dumpsys", "package", "com.canivel.kaos.localreview")
-                                    assert re.search(rb"android.permission.RECORD_AUDIO: granted=false,[^\n]*USER_FIXED", result)
+                                    result = command(
+                                        *adb, "dumpsys", "package", "com.canivel.kaos.localreview"
+                                    )
+                                    assert re.search(
+                                        rb"android.permission.RECORD_AUDIO: granted=false,[^\n]*USER_FIXED",
+                                        result,
+                                    )
 
                                 await asyncio.to_thread(check_denied)
                                 await asyncio.to_thread(press, device, "Dictate")
@@ -264,8 +285,34 @@ async def probe(platform, device, shots, interact=False, interrupt=False, denied
                                 )
                             await asyncio.to_thread(capture, "discussion")
                             print("Verified endorsement and signed discussion.")
+                        if away:
+                            # Put just this test client in the background. Keep its process alive.
+                            package = "com.canivel.kaos.localreview"
+                            if platform == "ios":
+                                switch = (
+                                    "xcrun",
+                                    "simctl",
+                                    "launch",
+                                    device,
+                                    "com.apple.Preferences",
+                                )
+                                back = ("xcrun", "simctl", "launch", device, package)
+                            else:
+                                shell = ("adb", "-s", device, "shell")
+                                switch = (*shell, "input", "keyevent", "KEYCODE_HOME")
+                                back = android_launcher(device)
+                            await asyncio.to_thread(command, *switch)
+                            await asyncio.sleep(2)
+                            quiet = len(network.sent)
+                            await asyncio.sleep(6)
+                            assert len(network.sent) == quiet, "Unexpected traffic while inactive"
                         host.manage("revoke", key)
+                        if away:
+                            await asyncio.to_thread(command, *back)
                         await asyncio.sleep(6)
+                        if away:
+                            assert network.sent[quiet:] == ["status"], network.sent[quiet:]
+                            print("No inactive requests. One status check after return.")
                         await asyncio.to_thread(capture, "revoked")
                         assert not host.devices and run["state"] == "review"
                         print(
@@ -289,5 +336,10 @@ if __name__ == "__main__":
     parser.add_argument("--denied", action="store_true")
     parser.add_argument("--interact", action="store_true")
     parser.add_argument("--interrupt", action="store_true")
+    parser.add_argument(
+        "--away",
+        action="store_true",
+        help="Revoke while a disposable test client is in the background.",
+    )
     args = parser.parse_args()
     asyncio.run(probe(**vars(args)))

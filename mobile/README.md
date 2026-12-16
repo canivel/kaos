@@ -51,6 +51,14 @@ Compare both screenshots per platform. The review should show one finished assig
 
 On a fresh Android emulator with standard display settings, add `--interact` to the probe command to exercise the endorsement confirmation and a signed note. The probe targets only controls in the QA app and checks both actions on the disposable host. It never applies the patch.
 
+## Revoke access while the app is in the background
+
+Use a disposable simulator or emulator. Add `--away` to the probe for that platform. The probe opens Settings on the iOS simulator or returns to the Android home screen. It leaves the client process running.
+
+After two seconds for pending requests to settle, the host checks for six seconds of silence. It revokes access and brings the same task back to the foreground. The client must request status once. Inspect the revoked screenshot. It should ask for another invitation and show no build, diff or notes. Restarting the app would discard its key and miss the return path.
+
+This check covers a change in visibility on a local connection. Physical sleep, network changes and push delivery need separate testing.
+
 ## Check a lost reply
 
 Repeat the simulator commands above with `--interrupt`. The local probe deliberately discards a reply after Factory has processed the request. The client hides the old review, requests status again and displays the current build. The probe records the interrupted and recovered screens. A status refresh cannot send a note or act on a build.
