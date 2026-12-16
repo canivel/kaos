@@ -186,7 +186,8 @@ class MemoryBank:
 
     def apply(self, scope: str, op: dict, session_id: str | None = None,
               *, _log: bool = True, _op_id: str | None = None,
-              _entry_id: str | None = None, _trusted: bool = False) -> OpResult:
+              _entry_id: str | None = None, _trusted: bool = False,
+              _commit: bool = True) -> OpResult:
         """Validate and execute one operation. Rejected ops are logged too."""
         operation = str(op.get("operation", "")).upper()
         op_id = _op_id or new_ulid()
@@ -213,7 +214,8 @@ class MemoryBank:
                 "target_entry, payload, accepted, reject_reason) VALUES (?,?,?,?,?,?,?,?)",
                 (op_id, scope, session_id, operation or "?", op.get("target"),
                  json.dumps(payload), 0 if reason else 1, reason))
-        self.conn.commit()
+        if _commit:
+            self.conn.commit()
         return OpResult(op_id, operation, reason is None, entry_id, reason)
 
     def _execute(self, scope: str, operation: str, op: dict, session_id: str | None,

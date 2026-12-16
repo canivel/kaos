@@ -1,0 +1,82 @@
+"""Exercise the local team view with temporary coordinator records."""
+
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+from kaos import Kaos
+from kaos.desktop import start_server, stop
+from kaos.harness.runner_store import Coordinator
+from kaos.harness.runner_report import expose, host_path
+from kaos.ui.desk import Desk
+
+
+def seed(root):
+    store = Coordinator(host_path())
+    store.provision("studio", "research", "owner", 120, "a" * 64)
+    host, author, review, runner = (
+        store.bind("studio", "research", u) for u in ("owner", "author", "review", "runner")
+    )
+    for u, role in [("author", "submit"), ("review", "review"), ("runner", "run")]:
+        host.grant(u, [role])
+    expose(host, root, enabled=True)
+    pins = dict(base="e" * 64, plan="9" * 64, checks="a" * 64)
+    for n in range(6):
+        key = author.submit(f"example-{n}", limit=16, **pins)["id"]
+        if n >= 4:
+            continue
+        review.approve(key, **pins)
+        if n == 3:
+            continue
+        lease = key, runner.claim(**pins)["token"]
+        runner.start(*lease, **pins)
+        if n == 0:
+            runner.finish(*lease, calls=8, passed=True, evidence="b" * 64)
+        elif n == 1:
+            runner.interrupt(*lease)
+    author.propose(revision=1, checks="b" * 64, evidence="a" * 64)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as folder:
+        base = Path(folder).resolve()
+        root = base / "Wildlife surveys"
+        root.mkdir()
+        os.environ.update(KAOS_HOME=str(base / "home"), OPENAI_API_KEY="local")
+        db = Kaos(str(base / "demo.db"))
+        config = dict(
+            models={
+                "Scripted worker": dict(
+                    provider="openai", model_id="local", endpoint="http://127.0.0.1:1/v1"
+                )
+            },
+            router=dict(fallback_model="Scripted worker"),
+        )
+        desk = Desk(db, config)
+        desk.save_prefs(
+            dict(
+                onboarded=True,
+                auto_update=False,
+                agent="native",
+                mode="ask",
+                learning="auto",
+                model="Scripted worker",
+            )
+        )
+        desk._remember_folder(str(root))
+        seed(root)
+        server, thread, url = start_server(desk)
+        try:
+            subprocess.run(
+                ["node", Path(__file__).with_suffix(".cjs"), url + "#tab=factory"],
+                check=True,
+                timeout=120,
+            )
+        finally:
+            if stop(desk, server, thread):
+                db.close()
+
+
+if __name__ == "__main__":
+    main()

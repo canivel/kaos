@@ -1,0 +1,25 @@
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  try {
+    const page=await browser.newPage({viewport:{width:1300,height:880},reducedMotion:'reduce'});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.setDefaultTimeout(7000);
+    await page.goto(process.argv[2]);
+    await page.locator('#factory .fx-queue-open').click();
+    const card=page.locator('.fx-team-card');
+    await card.getByText('32 calls available').waitFor();
+    assert.match(await card.innerText(),/Confirm runner usage/);
+    assert.match(await card.innerText(),/One check update needs review/);
+    for(const width of [1300,720,390]){
+      await page.setViewportSize({width,height:880});
+      await page.waitForTimeout(250);
+      assert(await card.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'card overflow '+width);
+      if(process.env.KAOS_SHOTS)await page.screenshot({path:process.env.KAOS_SHOTS+'/team-'+width+'.png'});
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Team jobs, pending rules, interruption, budget and all three widths passed.');
+  } finally {await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});
