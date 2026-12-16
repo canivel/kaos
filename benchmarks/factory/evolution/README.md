@@ -21,3 +21,49 @@ python -m pytest -q tests/test_factory_evolution_matrix.py tests/test_evolution_
 For a real comparison, follow the [evaluation protocol](../../../docs/roadmap/factory-modules.md#automated-benchmark-protocol). Keep an external record of previously used families, including demos, tuning tasks and earlier confirmation attempts. A family name or exact content fingerprint can reject known overlap. Neither catches all equivalent tasks. Review similarity before revealing a new task.
 
 Use the same starting project, tool permissions, model version, budgets and seeds across the three procedures. Preserve failures and report unavailable resources separately. The level simulation cannot demonstrate an improvement in completion, cost or reliability, or authorize a promotion.
+
+## Measure a revision on six follow-up tasks
+
+Use a disposable development machine with a supported sandbox. Run the scripted
+check from the repository root with an unused output directory.
+
+```sh
+PYTHONPATH=$PWD python benchmarks/factory/evolution/live.py /tmp/kaos-evolution-check
+```
+
+For model trials, start a dedicated local Qwen3-Coder server as in the
+[matched product trials](../products/README.md). Use a single slot on port
+19518. Leave port 19519 free for the local gateway. Set `RUN` to the directory
+containing the server's `server.log`.
+
+```sh
+PYTHONPATH=$PWD python benchmarks/factory/evolution/live.py /tmp/kaos-evolution-model --live
+```
+
+The setup uses seven scripted, accepted API migrations across two files. It
+checks that the production evaluator promoted a revision. Each measured attempt
+starts with a fresh copy of that database and a fresh project at the same
+path. The three procedures rotate order across six tasks.
+
+- **General** uses a regular Factory assignment.
+- **Restored** (`frozen` in results) uses the specialist after restoring its
+  original procedure. Project checks can still request a corrected draft.
+- **Promoted** uses the same specialist with the approved substitution enabled.
+
+Each attempt gets up to 24 model requests and 300 seconds. Four initial files
+still call the old API. Two already use the new API. Each task adds a different
+pricing requirement. The judge checks file scope, syntax, owner acceptance and
+hidden boundary cases. The judge also changes the carrier's rate and checks
+that prices still come from the module. Before any trial starts, it checks
+a correct implementation, a stale API and a hardcoded price for every task.
+Each submission runs in a sandbox. The hidden cases are outside the generated
+project and visible to anyone who reads this development benchmark. The
+scripted cases helped identify a missed nested call during development. Treat
+these as known regression fixtures when interpreting model results.
+
+Read `summary.json` and `results.json`. The detailed rows distinguish a revision
+being available from a substitution actually happening. Incomplete token counts
+are left empty. The scripted run forces stale drafts and clean controls to check
+the harness. Only the six tasks per arm in a `--live` run involve the model.
+This is a small same-project comparison. It does not measure independent discovery
+by the model or transfer to new projects.
