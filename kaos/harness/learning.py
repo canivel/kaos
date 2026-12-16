@@ -24,7 +24,7 @@ import json
 import re
 from typing import TYPE_CHECKING, Callable
 
-from kaos.harness.bank import MemoryBank
+from kaos.harness.bank import MAX_CONTEXT_CHARS, UNSCORED_SOURCES, MemoryBank
 
 if TYPE_CHECKING:
     from kaos.harness.session import Session
@@ -82,26 +82,26 @@ TRIAL_USES = 3                 # a lesson is "new" until it was in this many sco
 
 def select_memory(bank: MemoryBank, scope: str, query: str = "", *,
                   force: tuple[str, ...] = (), exclude: frozenset = frozenset()) -> dict:
-    """Choose what a conversation about ``query`` is handed, instead of
-    everything the repository ever learned.
+    """Select active prose for one task. Executable checks run separately.
 
-    A repository with no more than ``MAX_CONTEXT_LESSONS`` lessons gets all of
-    them. Beyond that, the slots go, in order, to:
+    Session-derived context requires a matching term. Project-wide entries
+    saved without a source session retain their existing ranking. Credit
+    replay may force the target, but never restore an excluded record.
+    """
+    from kaos.harness.plasticity import MIN_CREDIT_RUNS, task_terms
+    from kaos.recall import tokens
 
-    1. lessons in ``force`` (the one a credit replay is measuring);
-    2. lessons that match the task, ordered by the plasticity ranker
-       (relevance × success record × recency), then by plain term overlap for
-       any the ranker cannot see;
-    3. lessons with the best evidence regardless of wording (measured credit,
-       then pass rate), because a rule like "run codegen before the tests"
-       matters to tasks that never mention it;
-    4. ``TRIAL_SLOTS`` reserved for the newest lessons without a verdict, so
-       every lesson gets used enough to be kept or retired.
+    terms = task_terms(query)
 
-    Facts are treated the same way with a larger limit, and up to
-    ``MAX_CONTEXT_RELATED`` earlier observations that match the task are added.
-    Returns ``{"lessons", "state", "related", "total_lessons", "total_facts",
-    "ranked"}``; ``ranked`` is false when everything fitted."""
+    def eligible(entry):
+        if entry["entry_id"] in force:
+            return True
+        if entry["credit_n"] >= MIN_CREDIT_RUNS and (entry["credit"] or 0) < 0:
+            return False
+        if not entry["source_session"] and (entry["kind"] == "lesson" or entry["layer"] == "state"):
+            return True
+        return bool(terms.intersection(tokens(entry["text"] + " " + entry["subject"])))
+
     # ``exclude``: entries left out before anything is chosen (a credit replay
     # drops what the replayed session itself taught: it would hand both arms
     # the answer).
@@ -109,8 +109,11 @@ def select_memory(bank: MemoryBank, scope: str, query: str = "", *,
     state = [e for e in bank.entries(scope, layer="state", kind="fact")
              if e["entry_id"] not in exclude]
     out = {"total_lessons": len(lessons), "total_facts": len(state), "ranked": False}
+    lessons = [e for e in lessons if eligible(e)]
+    state = [e for e in state if eligible(e)]
+    out["ranked"] = len(lessons) < out["total_lessons"] or len(state) < out["total_facts"]
     matches = [e for e in (bank.search(scope, query, limit=60) if query else [])
-               if e["entry_id"] not in exclude]
+               if e["entry_id"] not in exclude and eligible(e)]
     out["related"] = [e for e in matches if e["kind"] not in ("lesson", "procedure")
                       and e["layer"] != "state"][:MAX_CONTEXT_RELATED]
 
@@ -122,7 +125,7 @@ def select_memory(bank: MemoryBank, scope: str, query: str = "", *,
     out["state"] = state
 
     if len(lessons) <= MAX_CONTEXT_LESSONS:
-        out["lessons"] = lessons
+        out["lessons"] = sorted(lessons, key=lambda e: e["entry_id"] not in force)
         return out
     out["ranked"] = True
     by_id = {e["entry_id"]: e for e in lessons}
@@ -186,14 +189,38 @@ def build_preface(bank: MemoryBank, scope: str, query: str = "",
               [e["entry_id"] for e in bank.entries(scope, layer="state", kind="fact")]
         return text, ids
     chosen = select_memory(bank, scope, query, force=force, exclude=exclude)
-    entries, related = chosen["lessons"] + chosen["state"], chosen["related"]
     if without_entry:
-        # the same choice minus the entry and anything that only exists because of it
+        # Fix the control arm before removing the target. Never fill the
+        # vacated space with a lesson absent from the treatment.
+        render_selection(bank, scope, chosen)
         alive = {e["entry_id"] for e in bank.replay(scope, without_entry=without_entry)}
-        entries = [e for e in entries if e["entry_id"] in alive]
-        related = [e for e in related if e["entry_id"] in alive]
-    text = bank.render(scope, query, entries=entries, relevant=related)
-    return text, [e["entry_id"] for e in entries]
+        for group in ("lessons", "state", "related"):
+            chosen[group] = [e for e in chosen[group] if e["entry_id"] in alive]
+    return render_selection(bank, scope, chosen)
+
+
+def render_selection(bank: MemoryBank, scope: str, chosen: dict) -> tuple[str, list[str]]:
+    """Fit complete entries, so a cut-off lesson cannot receive outcome credit."""
+    while True:
+        entries = chosen["lessons"] + chosen["state"]
+        text = bank.render(scope, entries=entries, relevant=chosen["related"], max_chars=None)
+        if len(text) <= MAX_CONTEXT_CHARS:
+            return text, [e["entry_id"] for e in entries]
+        (chosen["related"] or chosen["state"] or chosen["lessons"]).pop()
+        chosen["ranked"] = True
+
+
+def preview_memory(bank: MemoryBank, scope: str, task: str) -> dict:
+    """Preview the same selection without recording a session or a use."""
+    if not isinstance(task, str) or not task.strip():
+        raise ValueError("A task is required.")
+    chosen = select_memory(bank, scope, task)
+    text, _ = render_selection(bank, scope, chosen)
+    return {"chars": len(text), "total_lessons": chosen["total_lessons"],
+            "total_facts": chosen["total_facts"],
+            "entries": [{"id": e["entry_id"], "kind": e["kind"], "text": e["text"],
+                         "subject": e["subject"]}
+                        for group in ("lessons", "state", "related") for e in chosen[group]]}
 
 
 def diagnostic_report(session: "Session") -> tuple[str, list[int]]:
@@ -380,7 +407,7 @@ async def reflect(session: "Session", auto_accept: bool = False,
     """Ask the session's own agent what it learned; store the proposals.
     Returns the proposal cards (empty when learning is off or nothing was
     proposed). Never raises — a failed reflection must not fail the session."""
-    if not session.learning or session.turns == 0:
+    if not session.learning or session.turns == 0 or getattr(session, "outcome_source", None) == "interrupted":
         return []
     # The correction already has executable evidence. Don't ask for another
     # version of it as instructions, facts or an automatically suggested skill.
@@ -472,6 +499,8 @@ async def measure_credit(
     effort without changing pass or fail. Nothing acts on the cost yet.
     """
     from kaos.harness.session import Permissions, Session
+    if trials < 1:
+        raise ValueError("At least one comparison is required.")
     bank = MemoryBank(afs._get_conn)
     scope = workspace.scope
     entry = bank.get(entry_id)
@@ -502,6 +531,8 @@ async def measure_credit(
             try:
                 await session.prompt(task)
                 passed = session.verify(verify_cmd)
+                if session.outcome_source in UNSCORED_SOURCES:
+                    passed = None
             finally:
                 await session.close()
             used = session.usage_total
@@ -518,24 +549,31 @@ async def measure_credit(
             if on_progress:
                 on_progress(f"trial {i + 1}/{trials}: {label}")
             runs.append(await arm(label, without, i))
-    w = [r["passed"] for r in runs if r["arm"] == "with"]
-    wo = [r["passed"] for r in runs if r["arm"] == "without"]
-    delta = (sum(w) / len(w)) - (sum(wo) / len(wo))
-    bank.record_credit(entry_id, delta)
+    # Keep cost and provenance for both arms. A missing result voids its
+    # whole pair, otherwise a skipped arm could reward or retire a lesson.
+    pairs = [(a["passed"], b["passed"]) for a, b in zip(runs[::2], runs[1::2])
+             if a["passed"] is not None and b["passed"] is not None]
+    with_pass = sum(a for a, _ in pairs)
+    without_pass = sum(b for _, b in pairs)
+    delta = (with_pass - without_pass) / len(pairs) if pairs else None
+    if delta is not None:
+        bank.record_credit(entry_id, delta)
 
     def mean(arm: str, key: str) -> float:
         vals = [r[key] for r in runs if r["arm"] == arm]
         return round(sum(vals) / len(vals), 1) if vals else 0.0
-    out = {"entry_id": entry_id, "delta": delta, "with_pass": sum(w),
-           "without_pass": sum(wo), "trials": trials, "runs": runs,
+    out = {"entry_id": entry_id, "delta": delta, "with_pass": with_pass,
+           "without_pass": without_pass, "trials": len(pairs), "skipped": trials - len(pairs),
+           "runs": runs,
            "snapshot": snapshot, "left_out": len(taught_there),
            "cost": {arm: {"tool_calls": mean(arm, "turn_tools"), "tokens": mean(arm, "tokens")}
                     for arm in ("with", "without")},
            "models": sorted({r["model"] for r in runs if r["model"]})}
     try:
         # every measurement by itself, not only the running mean kept on the entry
-        afs.events.log(runs[0]["session_id"], "credit_measurement", {
-            k: out[k] for k in ("entry_id", "delta", "with_pass", "without_pass", "trials",
+        event = "credit_measurement" if pairs else "lesson_credit_skipped"
+        afs.events.log(runs[0]["session_id"], event, {
+            k: out[k] for k in ("entry_id", "delta", "with_pass", "without_pass", "trials", "skipped",
                                 "left_out", "cost", "models")})
         afs.conn.commit()
     except Exception:  # noqa: BLE001 — the record is an extra
@@ -573,7 +611,9 @@ def improvement_curve(afs, scope: str | None = None, window: int = 5) -> dict:
                "duration_ms": r[7], "outcome": r[8], "outcome_source": r[9],
                "learning": bool(r[10]), "applied": len(applied),
                "consensus_run_id": r[12], "rolling_pass_rate": None}
-        if r[8] in ("pass", "fail"):
+        if r[9] in UNSCORED_SOURCES:
+            row["outcome"] = None
+        elif r[8] in ("pass", "fail"):
             recent.append(1 if r[8] == "pass" else 0)
             tail = recent[-window:]
             row["rolling_pass_rate"] = sum(tail) / len(tail)

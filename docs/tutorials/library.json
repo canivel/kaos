@@ -175,7 +175,7 @@
       {
         "label": "Inspect the patch",
         "text": "Ask for the diff and check the changed files. Use undo if the last turn touched unrelated code.",
-        "detail": "Use /undo to revert the last turn. Run each slash command in a separate message.",
+        "detail": "If the connection failed after an edit, inspect /diff first. Send /undo separately to restore files to before the last request. This also removes any manual edits made since it started.",
         "code": "/diff",
         "time": 9.4
       },

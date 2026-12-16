@@ -261,7 +261,7 @@ async def test_credit_replay_leaves_out_what_the_replayed_conversation_taught(
     # a task that is not the source's (no source_session): nothing is left out
     seen.clear()
     await measure_credit(
-        afs, Workspace(repo, sandbox="none"), cand["entry_id"], "another task",
+        afs, Workspace(repo, sandbox="none"), cand["entry_id"], "run tests for another task",
         "grep -qx one a.txt", lambda: ACPBackend(spec(FAKE_ACTIONS=[{"say": "ok"}])),
         snapshot=cand["snapshot"])
     assert all(e["text"] in seen[0] for e in taught if e["layer"] == "state")
@@ -280,3 +280,46 @@ async def test_each_use_of_memory_is_recorded_with_its_model_and_cost(afs, repo)
     data = json.loads(row[0])
     assert data["outcome"] == "pass" and data["entries"] == nxt.applied_entries
     assert {"model", "input", "output", "tool_calls", "turns"} <= set(data)
+
+
+async def test_no_credit_if_the_comparison_skipped_all_tests(afs, repo):
+    from tests._test_command import python_command
+
+    src = await learned_session(afs, repo)
+    cand = autopilot.credit_candidate(afs, src.scope)
+    out = await measure_credit(
+        afs, Workspace(repo, sandbox="none"), cand["entry_id"], cand["task"],
+        f'{python_command()} -m unittest discover', lambda: ACPBackend(spec(FAKE_ACTIONS=[{"say": "ok"}])),
+        snapshot=cand["snapshot"])
+    assert out["delta"] is None and out["trials"] == 0
+    assert out["skipped"] == 1 and len(out["runs"]) == 2
+    assert src.bank.get(cand["entry_id"])["credit_n"] == 0
+    assert autopilot._credit_runs_today(afs) == 1
+    assert not autopilot.credit_candidate(afs, src.scope)
+    afs.conn.execute("UPDATE events SET timestamp='2000-01-01' WHERE event_type='lesson_credit_skipped'")
+    assert autopilot.credit_candidate(afs, src.scope)["entry_id"] == cand["entry_id"]
+
+
+async def test_only_complete_pairs_change_lesson_credit(afs, repo, monkeypatch):
+    from kaos.harness.workspace import CommandResult
+    src = await learned_session(afs, repo)
+    cand = autopilot.credit_candidate(afs, src.scope)
+    outcomes = iter([CommandResult(0, "1 skipped in 0.01s"), CommandResult(0, "1 passed"),
+                     CommandResult(0, "1 passed"), CommandResult(1, "AssertionError")])
+    run = Workspace.run
+
+    def runner(ws, command, *args, **kwargs):
+        if command == "score":
+            return next(outcomes)
+        return run(ws, command, *args, **kwargs)
+
+    monkeypatch.setattr(Workspace, "run", runner)
+    result = await measure_credit(
+        afs, Workspace(repo, sandbox="none"), cand["entry_id"], cand["task"],
+        "score", lambda: ACPBackend(spec(FAKE_ACTIONS=[{"say": "ok"}])),
+        snapshot=cand["snapshot"], trials=2)
+    assert result["delta"] == 1 and result["trials"] == result["skipped"] == 1
+    assert result["with_pass"] == 1 and result["without_pass"] == 0
+    assert [r["passed"] for r in result["runs"]] == [None, True, True, False]
+    assert src.bank.get(cand["entry_id"])["credit_n"] == 1
+    assert autopilot._credit_runs_today(afs) == 2

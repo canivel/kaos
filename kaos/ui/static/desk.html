@@ -933,7 +933,8 @@ function handle(ev) {
     case 'plan': if ((d.entries || []).length) add(el('div', { class: 'cardx' }, el('h4', { text: 'Plan' }), el('ul', {}, d.entries.map(e => el('li', { text: (e.status === 'completed' ? '✓ ' : e.status === 'in_progress' ? '▸ ' : '') + (e.content || '') }))))); cur.text = null; break;
     case 'project_check': {
       cur.text = null;
-      if (d.note) add(el('div', { class: 'note', text: d.note }));
+      const needsReview = d.review_required?.length > 0;
+      if (d.note && !needsReview) add(el('div', { class: 'note', text: d.note }));
       for (const rule of d.learned || []) {
         add(el('div', { class: 'cardx learn check-result' },
           el('h4', { text: rule.status === 'pending' ? 'Check ready for review' : rule.kind === 'regression' ? 'Validated a regression test' : 'Learned a project check' }),
@@ -943,12 +944,20 @@ function handle(ev) {
       if (d.problems) {
         const bad = d.problems.length;
         add(el('div', { class: 'cardx check-result ' + (bad ? 'fail' : 'pass') },
-          el('h4', { text: bad ? 'Project check failed' : d.checked ? (d.retried ? 'Fix passed the project checks' : 'Project checks passed') : 'No matching changes' }),
+          el('h4', { text: needsReview ? 'Conflicting project checks' : bad ? 'Project check failed' : d.checked ? (d.retried ? 'Fix passed the project checks' : 'Project checks passed') : 'No matching changes' }),
           ...(d.regressions || []).map(test => el('div', { class: 'check-path', text:
             (d.recovered || []).includes(test) ? 'Replayed from a verified local snapshot · ' + test : 'Regression test · ' + test })),
           ...d.problems.slice(0, 8).map(text => el('div', { class: 'check-path', text })),
           d.impact != null ? el('div', { class: 'check-path', text: d.impact > 0 ? 'Independent tests failed before repair and passed afterward.' :
             d.impact < 0 ? 'Independent tests regressed after repair.' : 'Independent tests passed on both edits.' }) : null,
+          needsReview ? el('div', { role: 'status' },
+            el('p', { text: 'Kaos kept the edit and paused automatic repair. The current check still applies until you decide which one to use.' }),
+            el('button', { class: 'btn primary', text: 'Compare checks', onclick: () => {
+              cur.reviewChecks = d.review_required;
+              cur.focusReview = true;
+              $('app').classList.remove('nopanel');
+              document.querySelector('.tabs button[data-tab=learning]').click();
+            }})) : null,
           d.repair ? el('div', { text: 'Kaos sent the failure to the agent for one repair.' }) : null));
       }
       if (tab === 'learning' && !cur.replay) renderPane();
@@ -1567,11 +1576,17 @@ async function drawTeam(pane, cwd, stillHere) {
   }
 
   kids.push(el('h3', { text: 'Shared memory · ' + T.entries.length }));
-  if (!T.entries.length) kids.push(el('div', { class: 'empty', text: 'Nothing shared yet. What Kaos learns here is shared when a conversation ends.' }));
+  if (T.review_incomplete) kids.push(el('div', { class: 'conn', role: 'status' },
+    el('b', { text: 'Team review data is incomplete' }),
+    el('div', { class: 'body', text: 'Local checks are unchanged. Fetch the missing team files in Git, then sync again.' })));
+  if (!T.review_incomplete && !T.entries.length) kids.push(el('div', { class: 'empty', text: 'Nothing shared yet. What Kaos learns here is shared when a conversation ends.' }));
   for (const e of T.entries) {
     const forget = el('button', { class: 'btn', text: 'Forget for team', onclick: () => {
       forget.replaceWith(el('span', { class: 'who', text: 'Remove for everyone? ' }),
-        el('button', { class: 'btn', text: 'yes, forget', onclick: () => act('forget', { entry_id: e.entry_id }, () => T.in_space ? 'Syncing removal to the team space.' : 'Commit and merge the removal to update the team.') }),
+        el('button', { class: 'btn', text: 'yes, forget', onclick: () => act('forget', { entry_id: e.entry_id }, (r) =>
+          (r.review_incomplete ? 'Local checks will stay unchanged until review data is available. ' :
+            r.still_shared ? 'Another reviewed copy still defines this check. ' : '') +
+          (T.in_space ? 'Syncing removal to the team space.' : 'Commit and merge the removal to update the team.')) }),
         el('button', { class: 'btn', text: 'keep', onclick: redraw }));
     } });
     const check = e.kind === 'check';
@@ -1584,7 +1599,9 @@ async function drawTeam(pane, cwd, stillHere) {
       check ? el('div', { class: 'check-path', text: 'Shared by ' + e.author + ' · ' + e.subject }) : null,
       check ? el('div', { class: 'check-path', text: e.scope }) : null,
       check && e.status === 'active' && T.learning !== 'off' ? el('div', { class: 'body', text: 'Kaos selects this check automatically after matching edits.' }) : null,
-      el('div', { class: 'row' }, e.uncommitted
+      el('div', { class: 'row' }, e.removal_pending
+        ? el('span', { class: 'tag warn', text: 'Removal pending review' })
+        : e.uncommitted
         ? el('button', { class: 'btn', text: 'take back', title: 'Not committed yet: nobody else has it', onclick: () => act('take_back', { entry_id: e.entry_id }, () => 'Taken back. It is yours only again.') })
         : forget)));
   }
@@ -1688,9 +1705,15 @@ async function drawPane() {
         L.sessions.map(s => el('i', { class: (s.outcome || '') + (s.applied ? ' mem' : '') }))),
       el('div', { class: 'empty', text: (L.mode === 'auto' ? 'Learning is automatic; you can overrule any of it. ' : L.mode === 'review' ? 'Review new entries before Kaos uses them. ' : 'Learning is off. ') + 'Depth: ' + level(B.depth).label + (E.judged ? '; ' + E.useful + ' of ' + E.judged + ' with a verdict earned their place so far.' : '; none has a verdict yet.') + (B.tuning ? '' : ' Suggestions are off.') })].filter(Boolean);
     const checks = [el('div', { class: 'section-title', text: 'Project checks' })];
-    for (const c of L.checks) {
+    const requested = new Set(cur.reviewChecks || []);
+    const related = new Set(L.checks.filter(c => requested.has(c.entry_id)).flatMap(c => c.conflicts || []));
+    const rank = c => requested.has(c.entry_id) ? 0 : related.has(c.entry_id) ? 1 : 2;
+    const ordered = requested.size ? [...L.checks].sort((a,b) => rank(a) - rank(b)) : L.checks;
+    if (related.size) checks.push(el('div', { class: 'note warn', text:
+      'To keep the current check, reject the proposal or leave the alternative disabled, then revise the edit. To switch, disable the current check and enable the alternative. Run the checks again.' }));
+    for (const c of ordered) {
       const active = c.status === 'active', pending = c.status === 'pending';
-      checks.push(el('div', { class: 'lesson rule' },
+      checks.push(el('div', { class: 'lesson rule', tabindex: requested.has(c.entry_id) ? '-1' : null },
         el('div', { class: 'who', text: pending ? 'Review required' : c.retired ? 'Retired automatically' : active ? 'Active · ' + (c.type || 'Python') : 'Disabled' }),
         el('b', { text: c.title }),
         el('div', { class: 'check-path', text: 'Learned in ' + c.file }),
@@ -1782,6 +1805,11 @@ async function drawPane() {
         a.what === 'retired' && a.status === 'rejected' && a.kind === 'lesson' ? el('button', { class: 'link', text: 'put it back', onclick: () => setStatus(a.entry_id, 'active') }) : null));
     }
     pane.replaceChildren(...kids);
+    if (cur.focusReview) {
+      cur.focusReview = false;
+      pane.scrollTop = 0;
+      pane.querySelector('.rule[tabindex]')?.focus({ preventScroll: true });
+    }
   }
 }
 

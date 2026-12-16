@@ -1185,6 +1185,9 @@ class Factory:
         self._checkpoint()
         result = await asyncio.to_thread(regression._run, session.workspace, snapshot, command)
         self._checkpoint()
+        if regression.no_tests(result.output, success=result.returncode == 0):
+            # Missing evidence cannot justify a retry, reroute or negative credit.
+            raise ValueError("Acceptance ran no tests. Check discovery and skip conditions.")
         return dict(
             passed=result.returncode == 0, exit=result.returncode, output=result.output[-2000:]
         )
@@ -1326,6 +1329,8 @@ class Factory:
                             )
                         try:
                             result = await self._prompt_worker(session, worker, prompt)
+                        except regression.EmptySuite:
+                            raise
                         except Exception as exc:
                             if receipt_action := worker["attempts"][-1].get("intervention"):
                                 if receipt_action == "cancel" or isinstance(exc, RetryAssignment):
@@ -1682,7 +1687,12 @@ class Factory:
                 result = await asyncio.to_thread(
                     regression._run, ws, after, run["verify"], recovered=recovered
                 )
-                if valid:
+                empty = regression.no_tests(result.output, success=result.returncode == 0)
+                if empty:
+                    report["problems"].append(
+                        "Verification ran no tests. Check discovery and skip conditions."
+                    )
+                elif valid:
                     regression.record(report, valid, result)
                 report["recovered"] = [path for path, _ in recovered]
                 run["tree"] = ws._shadow("rev-parse", after + "^{tree}").stdout.strip()
@@ -1690,6 +1700,8 @@ class Factory:
 
                 run["result"] = describe(ws.root, run, result.output)
                 self._save(run, output=result.output[-4000:], exit=result.returncode, report=report)
+                if empty:
+                    raise ValueError(report["problems"][-1])
                 if result.returncode or report["problems"]:
                     raise ValueError("Combined changes failed verification.")
                 for n, command in [(w["number"], w["acceptance"]) for w in run["workers"]] + [

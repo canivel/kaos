@@ -315,16 +315,16 @@ These read what the coding harness (`docs/harness.md`) knows. `cwd` is the proje
 
 | Tool | What it does |
 |---|---|
-| `harness_lessons` | What KAOS learned for a project: lessons and facts, with uses and wins. `status`: `active` (default), `pending` or `all`. `query` ranks by relevance to a task. |
+| `harness_lessons` | Pass `preview_task` with `cwd` to preview a new chat’s written memory without recording a use. Otherwise list what Kaos learned for a project: lessons and facts, with uses and wins. `status`: `active` (default), `pending` or `all`. `query` ranks by relevance to a task. |
 | `harness_lesson_propose` | Store `text` as a **pending** lesson or fact for a project. A person accepts it with `kaos lessons accept`, in the app, or with `/accept`. |
 | `harness_factory_workflow` | Set `patterns` to true with a goal to discover local patterns. Use `{"goal":"Inspect","module":"mobile"}` to inspect bundled stages. Choose `saas`, `mobile`, `game`, `research` or `science`. The planner may adapt these stages. Otherwise preview the workflow and checks from the goal and project. This does not schedule or approve a build. |
 | `harness_factory_forecast` | Supply `run_id` for state, version, stage count and holdout verdict. Excludes raw readings, model parameters and project paths. |
 | `harness_factory_preflight` | Check explicit protected test edits with `{"cwd":"/projects/checkout","assignments":[{"task":"Edit tests/test_cart.py"}]}`. Returns worker numbers and conflicts. No workers or commands run. |
-| `harness_factory_evidence` | Include `"patterns":true` for recurring tool categories and skill IDs. Pass `cwd` for active browser scenario count and check IDs, conflict IDs, evaluation counts, retirements and aggregate team results. Read only. |
+| `harness_factory_evidence` | Include `"patterns":true` for recurring tool categories and skill IDs. Pass `cwd` for active browser scenario count and check IDs, active conflict IDs, `review_required` for pending conflicts, evaluation counts, retirements and aggregate team results. Read only. |
 | `harness_factory_runs` | List recent build IDs, states and update times in the project at `cwd`. Pass `scheduled: true` to see the owner, due time, interval, remaining runs and build IDs for each schedule. |
 | `harness_factory_show` | Includes [retry diagnostics](factory-recovery.md) and status when available. Pass `cwd` and `run_id` for worker states, prerequisites, attempts, usage, acceptance results, check counts, `resumable`, `resumes` and `extensions`. The response includes issue reproduction and draft flags and browser pass, replay and qualification outcomes. Screenshots, steps, command output and patches stay local. Each worker includes a `checkpoint` boolean and an optional `route` with model names, trial counts and the selection reason. |
-| `harness_sessions` | Recent coding sessions (agent, turns, tool calls, outcome) and the pass rate with and without memory. |
-| `harness_session_show` | One session's transcript, by id or the short id `kaos sessions` prints. |
+| `harness_sessions` | Recent coding sessions and pass rates with and without memory. The score is null when `unscored_reason` is `check_review`, `empty_suite` or `interrupted`. Independent failures still count. |
+| `harness_session_show` | Pass a session ID or short ID from `kaos sessions`. A reply with `interrupted: true` marks an incomplete request. Review `changed_files` and verify the work before continuing. |
 | `harness_models` | The models the KAOS agent can use on this machine and the order a person chose. |
 | `harness_connectors` | A project's connectors: name, source, on or off, approved, signed in. Names of secrets only, never a value. |
 | `harness_commands` | The slash commands of the KAOS clients and what each does. |

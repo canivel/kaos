@@ -15,17 +15,22 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.6" src="https://img.shields.io/badge/version-3.14.6-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.7" src="https://img.shields.io/badge/version-3.14.7-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
 
 **Kaos learns from the results of one session to guide the next.** It looks for recurring failures, verifies fixes against your tests and uses the results to decide what to keep. When a project fact changes, Kaos keeps the earlier version in its history. Your team can reuse project memory across frontier and local models.
 
-- **Deterministic checks** run automatically on matching edits. When a check triggers a repair, Kaos can run independent project tests before and after the change. It ranks checks by the results and can retire a check that repeatedly causes regressions.
+- **Deterministic checks** run on matching edits. Kaos can compare independent project tests before and after a repair, rank checks by their results and retire checks that repeatedly cause regressions.
+- **Changed requirements** can put two tests in conflict. If a new test passes but an earlier saved test fails in an isolated copy, Kaos keeps your edit and [asks you to compare the tests](docs/project-checks.md#resolve-conflicting-checks). It pauses automatic repair while that conflict remains open.
+- **Recover an interrupted edit.** If a model disconnects, inspect `/diff` and use `/undo` before your next request to keep the earlier work. [See what gets restored](docs/project-checks.md#when-a-connection-drops-after-an-edit).
+- **Conversation history** stays available for review. Kaos keeps [old repair instructions](docs/project-checks.md#what-the-next-task-sees) out of later native requests. When a connected agent needs a recap to resume, Kaos prioritizes the most recent turns.
 - Kaos ranks **written lessons** by relevance, recency and past results, then selects up to six for the next task. It can replay the same task with and without a lesson, then retire advice that consistently hurts results.
 
-[How Kaos matches checks to files](benchmarks/factory/scan-profile.md) · [How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](benchmarks/matched/paired-results/README.md)
+A skipped suite can still return exit code zero. Kaos flags recognized empty and fully skipped runs during verification and excludes them from learning decisions. Use `kaos lessons show <id>` to see how many evaluations counted.
+
+[How Kaos matches checks to files](benchmarks/factory/scan-profile.md) · [How Kaos evaluates learning](docs/roadmap/durable-checks.md) · [How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](benchmarks/matched/paired-results/README.md)
 
 ## Bug fixes and regression tests
 
@@ -289,6 +294,8 @@ Mia presses Undo and deletes Leo’s card. She tells her agent to remove only he
 
 In the replay, Leo’s prompt was “Use the history adapter to store board changes.” It said nothing about Undo. The check ran because it belonged to the project. The model saw the failure when it needed to fix the code.
 
+**When the requirement changes** · In the [team sync preview](docs/project-checks.md#when-a-team-changes-a-requirement), a reviewed removal reaches older branches after a fetch and sync. If two people shared the same check, Kaos keeps running it once until the last reviewed copy is withdrawn. A replacement check waits for its reviewed definition to reach the checkout. If Git cannot read the full review, Kaos keeps your current checks and shows a warning in Team.
+
 **[Replay automatic sync in two Kaos sessions](examples/team-board/README.md#replay-automatic-sync)** · [Set up team checks](docs/project-checks.md#sharing-a-regression-test-with-a-teammate) · [Watch the original team walkthrough](https://www.kaosharness.com/#team)
 
 The automatic replay uses recorded edits and real Kaos sessions. Desktop 3.3.0 includes automatic sync. In the original Desktop 3.2.1 recording, Leo runs the shared test manually.
@@ -372,7 +379,7 @@ Run `kaos chat` inside a project for the terminal client. Use `kaos acp` for an 
 | --- | --- |
 | Review a repair | [Project checks](docs/project-checks.md) can request one repair under the same permissions and budget, then check the result. |
 | Keep project knowledge available across models | [Written memory](docs/harness.md#learning-you-can-see) selects up to six lessons for a task. Project facts, such as a required tool version, are stored separately. |
-| Find out why a change happened | [Session history](docs/app.md#a-conversation) records calls, edits and test outcomes. Inspect a diff, undo a turn or trace a check to the correction that created it. |
+| Find out why a change happened | [Session history](docs/app.md#a-conversation) records calls, edits and test outcomes. Inspect a diff after an interruption, undo a turn or trace a check to the correction that created it. |
 | Compare two solutions | [Consensus](docs/harness.md#consensus) runs agents in separate Git worktrees. Your tests help decide which change to keep. |
 
 Kaos works with Claude Code, Codex, Gemini CLI, Copilot, opencode and OpenHands. You can also run the Kaos agent with its own tools on a model you choose. [Agent setup](docs/harness.md#bring-your-own-agent)

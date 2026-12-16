@@ -91,7 +91,7 @@ Use `kaos factory preflight PLAN.json` to check explicit protected test edits be
 
 To restrict a worker to a single relative file, begin its task with a complete directive such as `Edit only src/checkout.py.` The worker patch must contain exactly that path. This check applies after the worker runs. Preflight only looks for explicit edits to protected tests.
 
-Inspect repeated activity with `kaos factory patterns --cwd .`. To suspend a check, inspect the latest event with `kaos factory evidence --cwd .` first. Run `kaos factory false-alarm ENTRY_ID EVENT_ID --cwd . --approve` after confirming the event was incorrect. [Review a repeated change](learning-310.md).
+Inspect repeated activity with `kaos factory patterns --cwd .`. In `kaos factory evidence --cwd .`, look for `review_required: true` on a pending check and compare the active IDs in `conflicts`. [Resolve the conflict in Learning](project-checks.md#resolve-conflicting-checks) and rerun your tests. A review alone blocks verification and appears as `review` in `kaos sessions`. In session history JSON the outcome is null and `outcome_source` is `check_review`. To suspend a check, inspect the latest event with `kaos factory evidence --cwd .` first. Run `kaos factory false-alarm ENTRY_ID EVENT_ID --cwd . --approve` after confirming the event was incorrect. [Review a repeated change](learning-310.md).
 
 [Kaos 3.9 guide](factory-39.md) with the waiting queue, worker controls and rechecks. CLI schedules require a running CLI worker. Desktop schedules use the desktop app.
 
@@ -178,7 +178,7 @@ kaos chat [OPTIONS]
 | `--review` | Hold proposed lessons for your review instead of using them automatically |
 | `--resume TEXT` | Conversation to resume: its id or the short id `kaos sessions` prints |
 | `-c`, `--continue` | Resume the most recent conversation in this folder |
-| `--verify TEXT` | Test command; its exit code becomes the outcome |
+| `--verify TEXT` | Verify the edit. Empty or fully skipped suites need a matching isolated replay. |
 | `--sandbox-agent` | Run the whole agent process inside the workspace sandbox |
 | `--plain` | Line-by-line prompt instead of the full-screen client |
 | `--budget TEXT` | Ceiling for this conversation and the agents it starts: `2m` or `500k` (tokens), `$5`, `'40 calls'`, or `off`. `/budget` changes it later |
@@ -462,6 +462,7 @@ kaos lessons [OPTIONS] [COMMAND]
 
 | Sub-command | What it does | Options |
 |---|---|---|
+| `kaos lessons preview TASK` | Preview selected written memory and character count for a new chat. Makes no model call. | |
 | `kaos lessons ls` | List the memory bank for this repository | `--all`: include rejected and superseded |
 | `kaos lessons show ENTRY` | Show one entry's provenance: operations, versions, source events | none |
 | `kaos lessons add TEXT` | Add a lesson (or a state fact) by hand | `--state TEXT`: store as a state fact with this subject |
@@ -575,7 +576,7 @@ Two more forms: `@path` attaches a file, and `/connector:prompt` runs a connecto
 | `/go [note]` | `/approve` | Approve the plan and let the agent build it |
 | `/mode ask\|auto\|readonly\|plan` | | Who approves the agent's actions |
 | `/permissions [allow\|deny\|remove <rule>]` | `/rules` | Saved rules for this project |
-| `/undo` | `/rewind` | Roll the project back to before the last turn |
+| `/undo` | `/rewind` | Restore files to before the last turn, including interrupted edits. `kaos sessions` shows interrupted edits as unscored until you verify or continue the work. |
 | `/diff` | | Everything this conversation changed |
 | `/verify <command>` | | Run the tests; the result is the outcome |
 | `/good` | | Mark the outcome as passed |
@@ -608,7 +609,7 @@ Two more forms: `@path` attaches a file, and `/connector:prompt` runs a connecto
 |---|---|---|
 | `/team` | `/who` | Your team: shared memory and who is changing what |
 | `/share [id or all]` | | Share what KAOS learned here with your team |
-| `/sync` | | Get the team's latest and check for conflicts with work in flight |
+| `/sync` | | Fetch team changes and check for conflicts. A check stays in effect while another identical reviewed copy remains. If review data is incomplete, Kaos preserves the current checks. [Resolve missing Git files](project-checks.md#when-git-cannot-read-the-full-review). |
 | `/handoff [to whom]` | | Write a handoff note so someone else can continue |
 | `/pickup` | | Continue from the newest handoff note on this branch |
 

@@ -29,6 +29,7 @@ import os
 import re
 import sqlite3
 import subprocess
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -64,10 +65,17 @@ class TeamError(Exception):
     pass
 
 
+def _local_git_env():
+    # Even ls-tree -l may request missing objects in a partial clone.
+    # Block transports too, including on Git versions predating NO_LAZY_FETCH.
+    return {**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "",
+            "GIT_NO_REPLACE_OBJECTS": "1", "GIT_TERMINAL_PROMPT": "0"}
+
+
 def _git(root: Path | str, *args: str, timeout: int = 20) -> tuple[int, str]:
     try:
         r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
-                           timeout=timeout, stdin=subprocess.DEVNULL)
+                           timeout=timeout, stdin=subprocess.DEVNULL, env=_local_git_env())
         return r.returncode, r.stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return 1, ""
@@ -483,21 +491,155 @@ def fold(root: Path | str) -> dict:
     return {"folded": len(paths), "kept": len(current), "path": target.relative_to(root).as_posix()}
 
 
-def reviewed_paths(root: Path | str) -> dict[str, str]:
+class _IncompleteReview(Exception):
+    """The cached default branch could not be read in full."""
+
+
+REVIEW_NOTICE = ("Team review data is incomplete. Local checks are unchanged. "
+                 "Fetch the team's missing Git files and retry sync.")
+
+
+def reviewed_paths(root: Path | str, *, sizes: dict | None = None) -> dict[str, str]:
+    try:
+        return _reviewed_paths(root, sizes=sizes)
+    except _IncompleteReview:
+        return {}
+
+
+def _reviewed_paths(root: Path | str, *, sizes: dict | None = None) -> dict[str, str]:
     """Map default-branch memory files to their exact Git blob IDs."""
     ref = default_ref(root)
     if not ref:
         return {}
     where = team_dir(root).relative_to(Path(root)) / "memory"
-    rc, out = _git(root, "ls-tree", "-r", ref, "--", where.as_posix())
+    rc, out = _git(root, "ls-tree", "-rl", ref, "--", where.as_posix())
     if rc:
-        return {}
-    files = {}
+        raise _IncompleteReview
+    files, lengths = {}, {}
     for line in out.splitlines():
         meta, _, path = line.partition("\t")
+        fields = meta.split()
         if meta.startswith("100") and path:
-            files[path] = meta.split()[-1]
+            if len(fields) != 4 or not fields[3].isdigit():
+                # A missing blob may contain a withdrawal or another copy of
+                # a still-valid check. Do not reconcile a partial snapshot.
+                raise _IncompleteReview
+            files[path] = fields[2]
+            lengths[path] = int(fields[3])
+    if sizes is not None:
+        sizes.update(lengths)
     return files
+
+
+def _missing_reviews(root, sizes, reviewed, verified):
+    """Read only cached default-branch blobs absent or modified on this branch.
+
+    Never fetch missing objects or import a new rule from these bytes. Bound
+    each batch before asking Git for content, and verify its hash again.
+    """
+    present = {op["path"] for op in verified}
+    batch, total = [], 0
+
+    def read():
+        try:
+            result = subprocess.run(
+                ["git", "--no-replace-objects", "-C", str(root), "cat-file", "--batch"],
+                input="".join(f"{oid}\n" for _, oid, _ in batch).encode(),
+                env=_local_git_env(), capture_output=True, timeout=10)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise _IncompleteReview from exc
+        if result.returncode:
+            raise _IncompleteReview
+        pos = 0
+        for path, oid, size in batch:
+            header = f"{oid} blob {size}\n".encode()
+            if not result.stdout.startswith(header, pos):
+                raise _IncompleteReview
+            pos += len(header)
+            raw = result.stdout[pos:pos + size]
+            pos += size + 1
+            if not _matches(raw, oid) or result.stdout[pos - 1:pos] != b"\n":
+                raise _IncompleteReview
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except (ValueError, RecursionError):
+                continue
+            if isinstance(data, dict):
+                yield path, data
+
+    base = (team_dir(root) / "memory").relative_to(root)
+    count = 0
+    for rel, oid in reviewed.items():
+        path = Path(rel)
+        if not rel.endswith(".json") or path.parent.parent != base:
+            continue
+        count += 1
+        if count > MAX_FILES:
+            raise _IncompleteReview
+        if rel in present:
+            continue
+        size = sizes[rel]
+        if size > (MAX_FOLD_BYTES if path.name.startswith("fold-") else MAX_FILE_BYTES):
+            continue
+        if total + size > MAX_FOLD_BYTES:
+            yield from read()
+            batch, total = [], 0
+        batch.append((path, oid, size))
+        total += size
+    if batch:
+        yield from read()
+
+
+@dataclass
+class TeamReview:
+    """One consistent read for a sync and the corresponding team view."""
+    paths: dict[str, str]
+    local: list[dict]
+    verified: list[dict]
+    extra: list[dict]
+    folded: set[str]
+    incomplete: bool = False
+
+
+def team_review(root: Path | str) -> TeamReview:
+    sizes = {}
+    try:
+        paths = _reviewed_paths(root, sizes=sizes)
+        local = ops(root, blobs=paths)
+        verified = [o for o in local if o["reviewed"]]
+        folded = gone(root, paths)
+        extra = []
+        for path, raw in _missing_reviews(root, sizes, paths, verified):
+            if path.name.startswith("fold-"):
+                extra.extend(_fold_ops(raw))
+                if isinstance(raw.get("ops"), list) and isinstance(raw.get("gone"), list):
+                    folded.update(g for g in raw["gone"] if isinstance(g, str) and _ID.match(g))
+            elif op := _clean(raw, path.stem):
+                extra.append(op)
+    except _IncompleteReview:
+        # Never combine part of a new snapshot with old local decisions.
+        return TeamReview({}, ops(root, blobs={}), [], [], set(), incomplete=True)
+    return TeamReview(paths, local, verified, extra, folded)
+
+
+def _reviewed_checks(review, *, folder=None, exclude=None):
+    """Use absent Git files only to reconcile withdrawals, never for new imports."""
+    definitions, removals = {}, set()
+
+    def consider(op):
+        if op.get("kind") == "check" and (folder is None or op["folder"] == folder):
+            definitions[op["entry_id"]] = op["text"]
+        elif op["operation"] == "STATUS":
+            removals.add(op["target"])
+
+    for op in review.verified:
+        consider(op)
+    for op in review.extra:
+        consider(op)
+    # A normal removal must name a check in this project. Folding deliberately
+    # removes the old definitions and keeps their IDs in the reviewed archive.
+    removed = review.folded | (removals & definitions.keys())
+    return removed, {text for eid, text in definitions.items() if eid not in removed and eid != exclude}
 
 
 def _write(root: Path | str, op: dict) -> str:
@@ -512,8 +654,11 @@ def _write(root: Path | str, op: dict) -> str:
 def live(all_ops: list[dict]) -> dict[str, dict]:
     """The team's current entries by id, after corrections and removals."""
     entries: dict[str, dict] = {}
+    withdrawn = {o["target"] for o in all_ops if o["operation"] == "STATUS"}
     for op in all_ops:
         if op["operation"] == "ADD":
+            if op["kind"] == "check" and op["entry_id"] in withdrawn:
+                continue  # A teammate's clock may predate the original ADD.
             entries.setdefault(op["entry_id"], dict(op))
         elif (op["operation"] == "UPDATE" and op["target"] in entries
               and entries[op["target"]]["kind"] != "check"):
@@ -536,8 +681,30 @@ def disagreements(root: Path | str) -> list[list[dict]]:
             if len({e["text"].lower() for e in g}) > 1]
 
 
-def summary(root: Path | str) -> dict:
-    entries = list(live(ops(root)).values())
+def current(root: Path | str, *, review: TeamReview | None = None) -> list[dict]:
+    """What team clients can show from this checkout after reviewed removals."""
+    review = review or team_review(root)
+    local = review.local
+    checks = {o["entry_id"] for o in local if o.get("kind") == "check"}
+    if not checks:
+        return list(live(local).values())
+    removed, _ = _reviewed_checks(review)
+    # Keep proposed removals from hiding checks that still run locally.
+    visible = [o for o in local if o["operation"] != "STATUS" or o["target"] not in checks]
+    proposed = {o["target"] for o in local if o["operation"] == "STATUS" and not o["reviewed"]}
+    result = []
+    for e in live(visible).values():
+        if e["kind"] == "check":
+            if e["entry_id"] in removed:
+                continue
+            e["removal_pending"] = e["entry_id"] in proposed
+        result.append(e)
+    return result
+
+
+def summary(root: Path | str, *, entries=None) -> dict:
+    if entries is None:
+        entries = current(root)
     return {"checks": sum(1 for e in entries if e["kind"] == "check"),
             "lessons": sum(1 for e in entries if e["kind"] == "lesson"),
             "facts": sum(1 for e in entries if e["kind"] == "fact"),
@@ -558,22 +725,29 @@ def _mark(bank: MemoryBank, scope: str, op_id: str, note: dict) -> None:
         bank.apply(scope, {"operation": "NOOP", **note}, _op_id=op_id)
 
 
-def sync(bank: MemoryBank, scope: str, root: Path | str, *, check_mode: str = "auto") -> dict:
+def sync(bank: MemoryBank, scope: str, root: Path | str, *, check_mode: str = "auto",
+         review: TeamReview | None = None) -> dict:
     """Bring the team's files into this machine's bank. Safe to call often:
     an operation is applied once. Returns counts for the client to show."""
     out = {"imported": 0, "held": 0, "activated": 0, "removed": 0}
-    if load(root) is None:
+    team = load(root)
+    if team is None:
         return out
-    reviewed = reviewed_paths(root)
-    all_ops = ops(root, blobs=reviewed)
-    verified = [o for o in all_ops if o["reviewed"]]
+    review = review or team_review(root)
+    if review.incomplete:
+        return {**out, "review_incomplete": True}
+    reviewed, all_ops, verified = review.paths, review.local, review.verified
     folder = _check_folder(root, scope)
-    check_ids = {o["entry_id"] for o in verified if o.get("kind") == "check"
-                 and o["folder"] == folder}
+    group = [team.get("team_id"), team["project_id"]]
+    removed, remaining = (_reviewed_checks(review, folder=folder)
+                          if folder else (set(), set()))
+    # Retire before considering new definitions. An obsolete rule must never
+    # run, enter the review queue or make its replacement look conflicting.
+    out["removed"] += _retire_shared_checks(bank, scope, removed, remaining, group)
     team_ids = {o["entry_id"] for o in all_ops if o["operation"] in ("ADD", "UPDATE")}
     # the organisation's entries come from its own repository, already reviewed
     # there. Its files may only refer to its own entries, and the team's to theirs.
-    upper = org_ops(load(root))
+    upper = org_ops(team)
     org_ids = {o["entry_id"] for o in upper if o["operation"] in ("ADD", "UPDATE")}
     team_ids -= org_ids
     for op in sorted(upper + all_ops, key=lambda o: o["op_id"]):
@@ -583,12 +757,12 @@ def sync(bank: MemoryBank, scope: str, root: Path | str, *, check_mode: str = "a
         trusted = from_org or op["reviewed"]
         is_check = op.get("kind") == "check"
         if is_check and (from_org or not trusted or check_mode not in ("auto", "review")
-                         or op["folder"] != folder):
+                         or op["folder"] != folder or op["entry_id"] in removed):
             continue
         if op["operation"] == "STATUS":
             target = bank.get(op["target"])
-            if target and target["kind"] == "check" and (from_org or op["target"] not in check_ids):
-                continue
+            if not target or target["kind"] == "check":
+                continue  # Check withdrawals were reconciled before import.
         pending = not trusted or (is_check and check_mode == "review")
         if not from_org and op.get("entry_id") in org_ids:
             continue                            # a team file cannot restate an org entry
@@ -608,7 +782,7 @@ def sync(bank: MemoryBank, scope: str, root: Path | str, *, check_mode: str = "a
                     "operation": "ADD", "layer": op["layer"], "kind": op["kind"],
                     "subject": op["subject"], "text": op["text"],
                     "status": "pending" if pending else "active",
-                    "team": {"author": op["author"], "held": not trusted},
+                    "team": {"author": op["author"], "held": not trusted, "group": group},
                 }, _op_id=op["op_id"], _entry_id=op["entry_id"])
             elif op["operation"] == "UPDATE":
                 if op["target"] not in team_ids_for or not trusted:
@@ -635,13 +809,60 @@ def sync(bank: MemoryBank, scope: str, root: Path | str, *, check_mode: str = "a
             out["held" if pending else "imported"] += 1
     for gid in gone(root, reviewed):
         e = bank.get(gid)
-        if e and e["scope"] == scope and e["status"] in ("active", "pending") \
+        if e and e["scope"] == scope and e["kind"] != "check" and e["status"] in ("active", "pending") \
                 and _from_team(bank, e["created_op"]):
             bank.apply(scope, {"operation": "STATUS", "target": gid, "status": "deleted",
                                "team": {"folded": True}})
             out["removed"] += 1
     _settle(bank, scope, verified, team_ids | org_ids, upper)
     return out
+
+
+def _shared_here(bank, scope, group):
+    """An author's share receipts survive removal of the original files."""
+    ids = set()
+    for (payload,) in bank.conn.execute(
+            "SELECT payload FROM memory_bank_ops WHERE scope=? AND operation='NOOP' "
+            "AND accepted=1", (scope,)):
+        receipt = json.loads(payload).get("team") or {}
+        if isinstance(receipt, dict) and receipt.get("group", group) == group:
+            ids.add(receipt.get("shared"))
+    return ids
+
+
+def _retire_shared_checks(bank: MemoryBank, scope: str, removed: set[str],
+                          remaining: set[str], group: list) -> int:
+    """Keep prior failed imports in the log. Only local provenance permits removal."""
+    if not removed:
+        return 0
+    from kaos.harness import checks
+    # The bank deduplicates equivalent checks. Withdrawing one teammate's
+    # copy does not withdraw another's, or reset local approval and credit.
+    supported = {checks.canonical(checks.decode(text)) for text in remaining}
+    targets = bank.conn.execute(
+        "SELECT b.entry_id, o.payload, b.text FROM memory_bank b "
+        "JOIN memory_bank_ops o ON b.created_op=o.op_id WHERE b.scope=? AND b.kind='check' "
+        "AND b.status IN ('active','pending')", (scope,)).fetchall()
+    shared_here = None
+    count = 0
+    for eid, payload, text in targets:
+        if eid not in removed or checks.canonical(checks.decode(text)) in supported:
+            continue
+        source = json.loads(payload).get("team")
+        if isinstance(source, dict) and source:
+            # Earlier clients recorded team origin without a project identifier.
+            if source.get("group", group) != group:
+                continue
+        else:
+            # The author has a local ADD and a separate share receipt.
+            if shared_here is None:
+                shared_here = _shared_here(bank, scope, group)
+            if eid not in shared_here:
+                continue
+        result = bank.apply(scope, {"operation": "STATUS", "target": eid, "status": "deleted",
+                                    "team": {"withdrawn": True}})
+        count += int(result.accepted)
+    return count
 
 
 def _from_team(bank: MemoryBank, op_id: str | None) -> bool:
@@ -700,6 +921,17 @@ def shareable(bank: MemoryBank, scope: str, root: Path | str,
                 if e["entry_id"] not in have and _ID.match(e["entry_id"])
                 and (session_id is None or e["source_session"] == session_id)
                 and not _from_team(bank, e["created_op"])]
+    # A fold can remove a source while its equivalent is still enforced.
+    # Do not publish the withdrawn ID as if it were a new local decision.
+    if any(e["kind"] == "check" for e in out) and any((team_dir(root) / "memory").glob("*/fold-*.json")):
+        try:
+            archived = gone(root, _reviewed_paths(root))
+        except _IncompleteReview:
+            # Older copies may be absent because a fold retired them.
+            # Leave new decisions shareable while the archive is unavailable.
+            team = load(root) or {}
+            archived = _shared_here(bank, scope, [team.get("team_id"), team.get("project_id")])
+        out = [e for e in out if e["kind"] != "check" or e["entry_id"] not in archived]
     return sorted(out, key=lambda e: e["entry_id"])
 
 
@@ -738,7 +970,8 @@ def share(bank: MemoryBank, scope: str, root: Path | str,
     Returns ``{"shared": [...], "refused": [(entry, why)], "paths": [...]}``.
     Repository files travel with the next commit. A private team space
     schedules its own commit and push."""
-    if load(root) is None:
+    team = load(root)
+    if team is None:
         raise TeamError("This project is not a team's yet. `kaos team` shows how to make it one.")
     who = me(root)
     team_now = live(ops(root))
@@ -784,7 +1017,8 @@ def share(bank: MemoryBank, scope: str, root: Path | str,
             op.update(operation="UPDATE", target=older[0])
             del op["layer"], op["kind"]
         out["paths"].append(_write(root, op))
-        _mark(bank, scope, op["op_id"], {"team": {"shared": e["entry_id"]}})
+        _mark(bank, scope, op["op_id"], {"team": {
+            "shared": e["entry_id"], "group": [team.get("team_id"), team["project_id"]]}})
         out["shared"].append(e)
     if out["shared"]:
         published(root, f"{who['name']} shared {len(out['shared'])} from a conversation")
@@ -804,14 +1038,29 @@ def forget(bank: MemoryBank, scope: str, root: Path | str, entry_id: str,
           "status": "deleted", "reason": " ".join(reason.split())[:300],
           "author": who["name"], "author_id": who["id"],
           "observed_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    local = bank.get(op["target"])
+    supported = incomplete = False
+    if hits[0]["kind"] == "check":
+        from kaos.harness import checks
+        review = team_review(root)
+        incomplete = review.incomplete
+        _, remaining = _reviewed_checks(review, folder=hits[0]["folder"], exclude=op["target"])
+        rule = checks.canonical(checks.decode(hits[0]["text"]))
+        supported = any(checks.canonical(checks.decode(text)) == rule for text in remaining)
     path = _write(root, op)
-    if bank.get(op["target"]):
+    if local and local["kind"] == "check":
+        team = load(root)
+        if team and not incomplete and not supported and hits[0].get("folder") == _check_folder(root, scope):
+            group = [team.get("team_id"), team["project_id"]]
+            _retire_shared_checks(bank, scope, {op["target"]}, set(), group)
+        _mark(bank, scope, op["op_id"], {"team": {"forgot": op["target"]}})
+    elif local and hits[0]["kind"] != "check":
         bank.apply(scope, {"operation": "STATUS", "target": op["target"], "status": "deleted",
                            "team": {"author": who["name"]}}, _op_id=op["op_id"])
     else:
         _mark(bank, scope, op["op_id"], {"team": {"forgot": op["target"]}})
     published(root, f"{who['name']} removed an entry")
-    return {"entry": hits[0], "path": path}
+    return {"entry": hits[0], "path": path, "still_shared": supported, "review_incomplete": incomplete}
 
 
 # ── the organisation above the team ─────────────────────────────────

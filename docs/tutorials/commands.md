@@ -27,7 +27,7 @@ Send the first line on its own. Use the second only when you agree with the plan
 
 Ask for the diff and check the changed files. Use undo if the last turn touched unrelated code.
 
-Use /undo to revert the last turn. Run each slash command in a separate message.
+If the connection failed after an edit, inspect /diff first. Send /undo separately to restore files to before the last request. This also removes any manual edits made since it started.
 
 ```
 /diff

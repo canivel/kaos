@@ -890,3 +890,28 @@ async def test_six_long_pattern_steps_fit_beside_the_project_request(setup):
     factory._plan = AsyncMock(return_value={"assignments": []})
     await factory.plan(str(root), "g" * 4000, "local", "off", _guidance=guidance)
     assert guidance in factory._plan.await_args.args[1]
+
+
+@pytest.mark.parametrize("stage", ["worker", "combined", "acceptance"])
+async def test_empty_factory_evidence_stops_without_retry_or_credit(setup, stage):
+    from tests._test_command import python_command
+
+    root, factory, agents = setup
+    # A runner can return success with no executable cases.
+    skipped = f'{python_command()} -c "print(\'1 skipped in 0.05s\')"'
+    agents["primary"] = Editor({"view.py": "ok = True\n"})
+    agents["backup"] = Editor({"view.py": "ok = False\n"})
+    task = dict(model="primary", task="Implement view.")
+    if stage == "worker":
+        task.update(acceptance=skipped, fallback="backup", auto_route=True)
+    run = factory.start(str(root), "Improve view", [task],
+                        skipped if stage == "combined" else VERIFY, "auto",
+                        acceptance=skipped if stage == "acceptance" else "")
+    await factory.wait(run["id"])
+    assert run["state"] == "failed" and "no tests" in run["error"].lower()
+    assert not agents["backup"].prompts
+    assert not run.get("learned") and not run.get("recovery")
+    assert not list(checks.entries(factory.bank, run["scope"]))
+    assert (root / "view.py").read_text() == "import sqlite3\n"
+    route = factory.route(run["scope"], task["task"], "primary", "backup", skipped)
+    assert all(not score["trials"] for score in route["scores"].values())

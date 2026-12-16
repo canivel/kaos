@@ -1147,14 +1147,15 @@ async def api_action(request: Request) -> JSONResponse:
             conv.emit("note", {"text": "last turn undone" if conv.session.undo()
                                else "nothing to undo"})
         elif action == "checks":
-            from kaos.harness.checks import scan
+            from kaos.harness.checks import flag_reviews, scan, session_paths
             s = conv.session
             if conv.busy or not s.learning or s.check_mode == "off":
                 raise ValueError("Finish the turn and enable learning first.")
-            changed = s.workspace.changed_files(s.start_snapshot)
+            changed = session_paths(s)
             from kaos.harness.regression import replay
             report = scan(s, changed)
             await replay(s, changed or ["."], report)
+            flag_reviews(s, report, recheck=True)
             conv.emit("project_check", report)
             return JSONResponse(report)
         elif action == "verify":
@@ -1402,22 +1403,32 @@ def _team_view(db_path: str, cwd: str, check_mode: str = "auto") -> dict:
     afs = Kaos(db_path)
     try:
         bank, scope = MemoryBank(afs._get_conn), scope_key(code)
-        shared.sync(bank, scope, root, check_mode=check_mode)
+        review = shared.team_review(root)
+        shared.sync(bank, scope, root, check_mode=check_mode, review=review)
+        from kaos.harness import checks
+        statuses = {checks.canonical(rule): row["status"] for rule, row in
+                    checks.entries(bank, scope, ("active", "pending", "rejected"))}
+        project_folder = shared._check_folder(root, scope)
 
         def pick(e):
             item = {k: e.get(k) for k in (
                 "entry_id", "author", "kind", "subject", "needs_verification")}
             item["text"] = shared.display_text(e)
             if e["kind"] == "check":
-                from kaos.harness.checks import decode, describe
-                item["scope"] = describe(decode(e["text"]), {**e, "status": ""})["scope"]
-                local = bank.get(e["entry_id"])
-                item["status"] = (local["status"] if local and local["scope"] == scope
-                                  and local["text"] == e["text"] else "not imported")
+                rule = checks.decode(e["text"])
+                item["scope"] = checks.describe(rule, {**e, "status": ""})["scope"]
+                item["removal_pending"] = e.get("removal_pending", False)
+                item["status"] = "not imported"
+                if e.get("reviewed") and e["folder"] == project_folder:
+                    item["status"] = statuses.get(checks.canonical(rule), "not imported")
+                else:
+                    local = bank.get(e["entry_id"])
+                    if local and local["scope"] == scope and local["text"] == e["text"]:
+                        item["status"] = local["status"]
             return item
 
-        live = sorted(shared.live(shared.ops(root)).values(), key=lambda e: e["op_id"],
-                      reverse=True)
+        live = sorted(shared.current(root, review=review), key=lambda e: e["op_id"], reverse=True)
+        summary = shared.summary(root, entries=live)
         mine = shared.shareable(bank, scope, root)
         fresh = shared.uncommitted(root)
 
@@ -1431,7 +1442,8 @@ def _team_view(db_path: str, cwd: str, check_mode: str = "auto") -> dict:
                 first = ""
             return " ".join(str(first).split())[:70]
         out.update(
-            summary={**shared.summary(root), "line": inflight.counts(shared.summary(root))},
+            summary={**summary, "line": inflight.counts(summary)},
+            review_incomplete=review.incomplete,
             entries=[{**pick(e), "uncommitted": e["entry_id"] in fresh} for e in live[:200]],
             not_shared={"count": len(mine),
                         "entries": [{"entry_id": e["entry_id"], "text": shared.display_text(e)[:200],
@@ -1509,7 +1521,8 @@ def _team_change(db_path: str, action: str, body: dict) -> dict:
             return {"took_back": res["entry"]["entry_id"]}
         res = shared.forget(bank, scope, root, str(body.get("entry_id") or ""),
                             str(body.get("reason") or ""))
-        return {"forgot": res["entry"]["entry_id"], "path": res["path"]}
+        return {"forgot": res["entry"]["entry_id"], "path": res["path"],
+                "still_shared": res["still_shared"], "review_incomplete": res["review_incomplete"]}
     finally:
         afs.close()
 

@@ -320,12 +320,16 @@ class Link:
     def start(self) -> str:
         """Import the team's memory; returns the line to show the person."""
         s = self.session
-        got = shared.sync(s.bank, s.scope, self.mem, check_mode=getattr(s, "check_mode", "auto"))
+        review = shared.team_review(self.mem)
+        got = shared.sync(s.bank, s.scope, self.mem, check_mode=getattr(s, "check_mode", "auto"),
+                          review=review)
         if hasattr(s.permissions, "extra_deny"):
             s.permissions.extra_deny = shared.deny_rules(self.team)
         if has_remote(self.root) or self.team.get("organisation") or shared.in_space(self.mem):
             self._fetch.start()
-        info = shared.summary(self.mem)
+        if got.get("review_incomplete"):
+            return shared.REVIEW_NOTICE
+        info = shared.summary(self.mem, entries=shared.current(self.mem, review=review))
         label = (f"{self.team['team_name']} · project {self.team['name']}"
                  if self.team.get("team_name") else self.team["name"])
         if not (info["lessons"] or info["facts"] or info.get("checks")):
@@ -436,7 +440,7 @@ class Link:
             pass
 
 
-def report(root, bank=None, scope: str = "") -> list[tuple[str, str]]:
+def report(root, bank=None, scope: str = "", *, review=None) -> list[tuple[str, str]]:
     """The team in plain words, as ``(style, line)`` pairs: its memory, what
     it disagrees on, and who has what in flight."""
     code, root = root, shared.home(root)        # the code; the team's memory for it
@@ -446,12 +450,14 @@ def report(root, bank=None, scope: str = "") -> list[tuple[str, str]]:
                         "a team and `kaos team link` adds this project to it; a teammate "
                         "who invited you sends a `kaos team join` line.")]
     who = shared.me(code)
-    info = shared.summary(root)
+    review = review or shared.team_review(root)
+    entries = sorted(shared.current(root, review=review), key=lambda e: e["op_id"], reverse=True)
+    info = shared.summary(root, entries=entries)
     out = [("title", f"Team {team.get('team_name') or team['name']}"
                      + (f" · project {team['name']}" if team.get("team_name") else "")),
            ("", f"  memory: {counts(info)}")]
-    entries = sorted(shared.live(shared.ops(root)).values(), key=lambda e: e["op_id"],
-                     reverse=True)
+    if review.incomplete:
+        out.append(("warn", shared.REVIEW_NOTICE))
     for e in entries[:12]:
         mark = " (not verified yet)" if e["needs_verification"] else ""
         subj = f"{e['subject']}: " if e.get("subject") else ""

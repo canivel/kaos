@@ -205,6 +205,8 @@ class StreamPrinter:
             self._nl()
             if d.get("note"):
                 console.print(escape(d["note"]))
+            if d.get("review_required"):
+                console.print("[yellow]Compare the conflicting checks with kaos factory evidence --cwd .[/yellow]")
             for rule in d.get("learned", []):
                 console.print("Project check (" + rule["status"] + "): " + escape(rule["title"]))
             for problem in d.get("problems", []):
@@ -431,6 +433,9 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
             result = await session.prompt(prompt)
             if verify_cmd:
                 ok = session.verify(verify_cmd)
+                if not as_json and session.outcome_source == "empty_suite":
+                    from kaos.harness.regression import EMPTY_SUITE
+                    console.print(EMPTY_SUITE)
                 if not as_json:
                     console.print(f"\nverify: {'[green]PASS[/green]' if ok else '[red]FAIL[/red]'}")
         else:
@@ -504,7 +509,8 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
             "reply": result.text if result else None,
             "stop_reason": result.stop_reason if result else None,
             "changed_files": result.changed_files if result else [],
-            "outcome": session.outcome, "tool_calls": session.tool_calls,
+            "outcome": session.outcome, "outcome_source": session.outcome_source,
+            "tool_calls": session.tool_calls,
             "tool_errors": session.tool_errors, "proposals": cards,
             "usage": _budget.usage_of(afs, session.agent_id)["total"]
             if session.agent_id else None,
@@ -538,7 +544,7 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
 @click.option("-c", "--continue", "resume_last", is_flag=True,
               help="Resume the most recent conversation in this folder")
 @click.option("--verify", "verify_cmd", default=None,
-              help="Test command; its exit code becomes the outcome")
+              help="Verify the edit. Empty or fully skipped suites need a matching isolated replay.")
 @click.option("--sandbox-agent", is_flag=True,
               help="Run the whole agent process inside the workspace sandbox")
 @click.option("--plain", is_flag=True, help="Line-by-line prompt instead of the full-screen client")
@@ -713,6 +719,19 @@ def lessons_ls(ctx, show_all=False):
         _print_entries(entries)
 
 
+@lessons.command("preview")
+@click.argument("task")
+@click.pass_context
+def lessons_preview(ctx, task):
+    """Show which written memories a new chat would receive for TASK."""
+    from kaos.harness.learning import preview_memory
+
+    if not task.strip():
+        raise click.UsageError("A task is required.")
+    result = preview_memory(ctx.obj["bank"], ctx.obj["scope"], task)
+    click.echo(json.dumps(result, indent=2, ensure_ascii=False))
+
+
 @lessons.command("accept")
 @click.argument("ids", nargs=-1)
 @click.pass_context
@@ -866,6 +885,9 @@ def lessons_show(ctx, entry):
     console.print(f"[bold]{escape(display_text(e))}[/bold]\n"
                   f"{e['layer']}/{e['kind']} · {e['status']} · uses {e['uses']} · wins {e['wins']}"
                   f" · session {e['source_session']}")
+    if e["kind"] in ("lesson", "check"):
+        credit = f"{e['credit']:+.2f}" if e["credit_n"] else "unmeasured"
+        console.print(f"Credit {credit} · {e['credit_n']} completed evaluations")
     for op in trace["ops"]:
         console.print(f"  op {op['operation']} at {op['created_at']} "
                       f"{'' if op['accepted'] else '(rejected: ' + str(op['reject_reason']) + ')'}")
@@ -886,7 +908,7 @@ def lessons_show(ctx, entry):
 @click.option("--task", required=True, help="Task to replay")
 @click.option("--verify", "verify_cmd", required=True, help="Test command that scores it")
 @click.option("-a", "--agent", default=None)
-@click.option("--trials", default=1)
+@click.option("--trials", type=click.IntRange(min=1), default=1)
 @click.option("--config-file", default=None)
 @click.pass_context
 def lessons_credit(ctx, entry, task, verify_cmd, agent, trials, config_file):
@@ -907,9 +929,13 @@ def lessons_credit(ctx, entry, task, verify_cmd, agent, trials, config_file):
         on_progress=None if _as_json(ctx) else lambda m: console.print(f"[dim]{m}[/dim]")))
     if _as_json(ctx):
         click.echo(json.dumps(out, indent=2))
+    elif out["delta"] is None:
+        console.print("Inconclusive. No tests ran in at least one arm of each pair. Credit is unchanged.")
     else:
-        console.print(f"with: {out['with_pass']}/{trials} pass · without: "
-                      f"{out['without_pass']}/{trials} pass · credit {out['delta']:+.2f}")
+        console.print(f"with: {out['with_pass']}/{out['trials']} pass · without: "
+                      f"{out['without_pass']}/{out['trials']} pass · credit {out['delta']:+.2f}")
+        if out["skipped"]:
+            console.print(f"Excluded {out['skipped']} pairs with missing test results.")
 
 
 # ── kaos usage ──────────────────────────────────────────────────────
@@ -995,7 +1021,7 @@ def usage(ctx, db, days, config_file):
 @click.option("--all", "all_scopes", is_flag=True, help="Every repository")
 @click.pass_context
 def sessions(ctx, db, cwd, all_scopes):
-    """Harness sessions and the improvement curve."""
+    """Show outcomes and the improvement curve. A review alone is unscored. Later failures count."""
     from kaos.harness.consensus import win_rates
     from kaos.harness.learning import improvement_curve
     from kaos.harness.workspace import scope_key
@@ -1016,7 +1042,10 @@ def sessions(ctx, db, cwd, all_scopes):
                 "outcome", "rolling pass", "used"):
         t.add_column(col)
     for s in data["sessions"][-40:]:
-        o = {"pass": "[green]pass[/green]", "fail": "[red]fail[/red]"}.get(s["outcome"], "—")
+        unscored = {"check_review": "[yellow]review[/yellow]", "empty_suite": "[yellow]no tests[/yellow]",
+                    "interrupted": "[yellow]interrupted[/yellow]"}
+        o = {"pass": "[green]pass[/green]", "fail": "[red]fail[/red]"}.get(
+            s["outcome"], unscored.get(s["outcome_source"], "—"))
         t.add_row(s["session_id"][-8:], s["started_at"][:16], s["backend"], str(s["turns"]),
                   str(s["tool_calls"]), str(s["tool_errors"]), str(s["applied"]), o,
                   "—" if s["rolling_pass_rate"] is None else f"{s['rolling_pass_rate']:.0%}",
@@ -1599,10 +1628,11 @@ def team_group(ctx, db, cwd):
 @team_group.command("status")
 @click.pass_context
 def team_status(ctx):
-    """The team's memory and the work in flight."""
+    """Sync reviewed changes, including check removals, and show the team's work."""
     from kaos.harness import inflight, shared
     o = ctx.obj
     from kaos.harness import teamspace
+    review = None
     if shared.load(o["root"]) is not None:
         inflight.fetch(o["code"])
         shared.org_fetch(shared.load(o["root"]))
@@ -1611,20 +1641,24 @@ def team_status(ctx):
             if sp is not None:
                 teamspace.pull(sp)
         from kaos.harness.autopilot import settings
-        shared.sync(o["bank"], o["scope"], o["root"], check_mode=settings(load_config(None))["mode"])
+        review = shared.team_review(o["root"])
+        shared.sync(o["bank"], o["scope"], o["root"], check_mode=settings(load_config(None))["mode"],
+                    review=review)
     teams = [{"name": s["name"], "url": s["url"], "members": len(teamspace.members(s)),
               "projects": [p["name"] for p in teamspace.team_projects(s)]}
              for s in teamspace.spaces()]
     if _as_json(ctx):
         team = shared.load(o["root"])
+        entries = shared.current(o["root"], review=review) if team else []
         click.echo(json.dumps({
-            "team": team, "summary": shared.summary(o["root"]) if team else None,
-            "entries": list(shared.live(shared.ops(o["root"])).values()) if team else [],
+            "team": team, "summary": shared.summary(o["root"], entries=entries) if team else None,
+            "review_incomplete": bool(review and review.incomplete),
+            "entries": entries,
             "in_flight": inflight.in_flight(o["code"], my_id=shared.me(o["code"])["id"])
             if team else [], "teams": teams,
             "project": (o["project"] or {}).get("name")}, indent=2))
         return
-    for style, line in inflight.report(o["code"], o["bank"], o["scope"]):
+    for style, line in inflight.report(o["code"], o["bank"], o["scope"], review=review):
         console.print(escape(line), style=_STYLES.get(style))
     if teams and shared.load(o["root"]) is None:
         console.print("\nYour teams: " + ", ".join(escape(t["name"]) for t in teams)
@@ -1687,10 +1721,17 @@ def team_forget(ctx, entry_id, reason):
         res = shared.forget(o["bank"], o["scope"], o["root"], entry_id, reason)
     except shared.TeamError as e:
         raise click.ClickException(str(e)) from e
-    console.print(f"Removed: {escape(res['entry']['text'][:120])}\n"
-                  f"Commit {escape(res['path'])}; it is gone for everyone when merged.\n"
-                  f"[dim]The text stays in git history. If it was a secret, rotate the "
-                  f"secret.[/dim]")
+    console.print(f"Removed: {escape(shared.display_text(res['entry'])[:120])}")
+    if res["review_incomplete"]:
+        console.print(shared.REVIEW_NOTICE)
+    elif res["still_shared"]:
+        console.print("Another reviewed copy still defines this check. Your local decision stays in effect.")
+    if shared.in_space(o["root"]):
+        console.print("Check the private team's sync status to confirm publication.")
+    else:
+        console.print(f"Commit {escape(res['path'])} for review. Teammates receive the "
+                      "removal when they fetch and sync after merge.")
+    console.print("[dim]The text stays in Git history. Rotate any exposed secret.[/dim]")
 
 
 def _one_team(name: str | None):

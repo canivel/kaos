@@ -1,6 +1,6 @@
 [project]
 name = "kaos-harness"
-version = "3.14.6"
+version = "3.14.7"
 description = "KAOS — Kernel for Agent Orchestration & Sandboxing. Isolated, auditable, portable agent runtimes backed by SQLite."
 readme = "README.md"
 license = "MIT"

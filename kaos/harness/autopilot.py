@@ -41,7 +41,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from kaos.harness.bank import MemoryBank
+from kaos.harness.bank import UNSCORED_SOURCES, MemoryBank
 
 log = logging.getLogger(__name__)
 
@@ -252,6 +252,8 @@ def known_verify(afs, scope: str, config: dict | None = None) -> str | None:
 def auto_verify(session: "Session", config: dict | None = None) -> bool | None:
     """Score a session nobody scored: if it changed files and the repository
     has a known test command, run it. Returns the result, or None if skipped."""
+    if getattr(session, "outcome_source", None) == "interrupted":
+        return None
     if session.outcome or not session.turns or not session.start_snapshot:
         return None
     try:
@@ -277,6 +279,9 @@ async def wrap_up(session: "Session", config: dict | None = None,
     if getattr(session, "_wrapped_at", None) == session.turns:
         return out                     # nothing new since the last wrap-up
     out["verified"] = auto_verify(session, config)
+    if getattr(session, "outcome_source", None) in UNSCORED_SOURCES:
+        session._wrapped_at = session.turns
+        return out
     from kaos.harness.learning import reflect
     budget = load_budget(config)
     try:
@@ -672,9 +677,17 @@ def credit_candidate(afs, scope: str, workspace: "Workspace | None" = None) -> d
     # never measured first (newest first), then the ones still short of the
     # number of runs a verdict needs
     waiting = sorted(bank.lessons(scope), key=lambda e: 1 if e["credit_n"] else 0)
+    # Leave inconclusive trials out of credit counts. Also avoid spending the
+    # remaining daily allowance on the same unavailable test suite.
+    deferred = {row[0] for row in afs.conn.execute(
+        "SELECT json_extract(e.payload, '$.entry_id') FROM events e "
+        "JOIN harness_sessions s ON e.agent_id=s.session_id "
+        "WHERE s.scope=? AND e.event_type='lesson_credit_skipped' "
+        "AND e.timestamp >= strftime('%Y-%m-%dT%H:%M:%f','now','-1 day')", (scope,))}
+
     for e in waiting:
         src = e["source_session"]
-        if (e["credit_n"] or 0) >= MIN_CREDIT_RUNS or not src or src == AUTOPILOT:
+        if e["entry_id"] in deferred or (e["credit_n"] or 0) >= MIN_CREDIT_RUNS or not src or src == AUTOPILOT:
             continue
         task = verify = None
         for etype, payload in afs.conn.execute(

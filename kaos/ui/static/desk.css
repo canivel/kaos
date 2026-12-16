@@ -278,7 +278,7 @@ select.pill { appearance: auto; min-width: 0; padding-inline: 5px; }
 .turn-review summary {cursor:pointer}
 .turn-review .turn-path {overflow-wrap:anywhere; font:12px/1.6 var(--mono); padding-left:13px}
 .turn-review .btn {color:var(--accent); font-size:12px}
-.simple .tabs button[data-tab=changes].on {display:block}
+.simple .tabs button[data-tab=changes].on, .simple .tabs button[data-tab=learning].on {display:block}
 
 /* Pending permission stays visible independently of the transcript scroll position. */
 .ask-status { color:var(--warn); font:550 12px/1.6 var(--sans) }

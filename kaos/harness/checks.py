@@ -214,7 +214,23 @@ def _conflicts(candidates, rule, skip):
 
 
 def conflicts(bank, scope, rule, skip=None):
-    return _conflicts(entries(bank, scope), rule, skip)
+    if not isinstance(rule, Regression) or not skip:
+        return _conflicts(entries(bank, scope), rule, skip)
+    # A previous choice may be reactivated later. Check both directions.
+    from kaos.harness.regression import review_proof
+    current = list(entries(bank, scope))
+    clashes = _conflicts(current, rule, skip) + _review_conflicts(bank, bank.get(skip))
+    clashes.extend(item["entry_id"] for old, item in current if isinstance(old, Regression)
+                   and skip in review_proof(bank, item).get("review_against", ()))
+    return sorted(set(clashes))
+
+
+def _review_conflicts(bank, item):
+    from kaos.harness.regression import review_proof
+    if not item:
+        return []
+    return [eid for eid in review_proof(bank, item).get("review_against", ())
+            if (old := bank.get(eid)) and old["scope"] == item["scope"] and old["status"] == "active"]
 
 
 def _keys(rule):
@@ -309,18 +325,30 @@ def _parse(workspace, path, snapshot=None):
 _PARSE_ERRORS = (OSError, ValueError, RuntimeError, SyntaxError, subprocess.SubprocessError)
 
 
-def learn(session, snapshot, changed, text, mode):
+def learn(session, snapshot, changed, text, mode, *, proposals=None):
     if mode == "off":
         return []
     patterns = list(dict.fromkeys(candidates(text)))
     literals = list(_literal_candidates(text))
     words = settings_checks.mentions(text)
+    values = settings_checks.explicit_values(text) if words else None
     if not patterns and not literals and not words:
         return []
     saved = []
-    known = {rule for rule, _ in entries(session.bank, session.scope, None)}
+
+    def identity(rule):
+        # Python considers True and 1 equal. Typed setting checks do not.
+        return (rule, type(rule.expected)) if isinstance(rule, Setting) else rule
+
+    known = {identity(rule): item for rule, item in entries(session.bank, session.scope, None)}
 
     def save(rule, path, line):
+        key = identity(rule)
+        if key in known:
+            item = known[key]
+            if proposals is not None and item["status"] in ("pending", "rejected"):
+                proposals.append((path, rule, item["entry_id"]))
+            return
         proof = session._journal("check_proof", dict(
             snapshot=snapshot, path=path, line=line, rule=asdict(rule)))
         res = session.bank.add(session.scope, "record", json.dumps(asdict(rule), sort_keys=True),
@@ -328,8 +356,10 @@ def learn(session, snapshot, changed, text, mode):
                                source_events=[proof] if proof else [],
                                status="pending" if mode == "review" else "active")
         if res.accepted:
-            known.add(rule)
-            saved.append(describe(rule, session.bank.get(res.entry_id)))
+            item = known[key] = session.bank.get(res.entry_id)
+            if proposals is not None and item["status"] == "pending":
+                proposals.append((path, rule, res.entry_id))
+            saved.append(describe(rule, item))
 
     for path in changed:
         if literals or (words and path.endswith(settings_checks.SUFFIXES)):
@@ -338,13 +368,12 @@ def learn(session, snapshot, changed, text, mode):
                 edited = _source(session.workspace, path)
                 if original is not None and edited is not None:
                     if words and path.endswith(settings_checks.SUFFIXES):
-                        for rule in settings_checks.learn(path, original, edited, words):
-                            if rule not in known:
-                                save(rule, path, 1)
+                        for rule in settings_checks.learn(path, original, edited, words, values):
+                            save(rule, path, 1)
                     for target, replacement in literals:
                         file = PurePosixPath(path)
                         rule = Literal("literal", str(file.parent), file.suffix, target, replacement)
-                        if (rule not in known and rule.violations(original) and not rule.violations(edited)
+                        if (rule.violations(original) and not rule.violations(edited)
                                 and (not replacement or edited.count(replacement) > original.count(replacement))):
                             save(rule, path, rule.violations(original)[0])
             except _PARSE_ERRORS:
@@ -363,7 +392,7 @@ def learn(session, snapshot, changed, text, mode):
                 rule = Rule(str(PurePosixPath(path).parent), *pattern)
             except ValueError:
                 continue
-            if rule in known or not list(rule.violations(old)) or list(rule.violations(new)):
+            if not list(rule.violations(old)) or list(rule.violations(new)):
                 continue
             if rule.replacement:
                 preferred = Rule(rule.directory, "call", rule.replacement)
@@ -374,6 +403,68 @@ def learn(session, snapshot, changed, text, mode):
                 continue
             save(rule, path, min(rule.violations(old)))
     return saved
+
+
+def _save_reviews(session, reviews):
+    if reviews != session.check_reviews:
+        session.afs.set_state(session.agent_id, "check_reviews", reviews)
+        session.check_reviews = reviews
+
+
+def remember_reviews(session, changed, proposals, hits):
+    """Remember failing paths for session checks, with conflicting IDs only for proven reversals."""
+    if not hits and not session.check_reviews:
+        return
+    touched = set(changed)
+    reviews = {p: {} if p in touched else rules for p, rules in session.check_reviews.items()}
+    by_path = {}
+    for hit in hits:
+        path = hit["path"]
+        if path in touched:
+            reviews.setdefault(path, {})
+            by_path.setdefault(path, set()).add(hit["entry_id"])
+    if proposals and by_path:
+        active = ConflictIndex(entries(session.bank, session.scope))
+        for path, rule, eid in proposals:
+            for clash in by_path.get(path, set()).intersection(active.find(rule)):
+                reviews[path].setdefault(clash, []).append(eid)
+    _save_reviews(session, reviews)
+
+
+def session_paths(session):
+    """Reverting to the session's starting bytes can itself break a newer rule."""
+    changed = session.workspace.changed_files(session.start_snapshot)
+    return sorted(set(changed).union(session.check_reviews))
+
+
+def flag_reviews(session, report, *, recheck=False):
+    """Show active conflicts and return true only if they explain every failure."""
+    from kaos.harness.regression import pending_reviews
+    decisions, exact = pending_reviews(session, report)
+    if not session.check_reviews and not decisions:
+        return False
+    if recheck and not report["problems"]:
+        # Preserve path coverage, but never excuse a later regression with an old decision.
+        _save_reviews(session, {path: {} for path in session.check_reviews})
+        return False
+    alternatives = {eid for ids in decisions.values() for eid in ids}
+    covered = len(exact)
+    for hit in report["hits"]:
+        ids = session.check_reviews.get(hit["path"], {}).get(hit["entry_id"])
+        if ids:
+            alternatives.update(ids)
+            covered += 1
+    if not alternatives:
+        return False
+    report["review_required"] = sorted(alternatives)
+    report["note"] = ("Check review required. The edit conflicts with an active check. "
+                      "Kaos kept your edit and paused automatic repair. "
+                      "Open Learning to compare the checks before continuing.")
+    if decisions.keys() - exact:
+        report["note"] = ("A previously saved test failed again while its replacement is pending. "
+                          "Kaos paused automatic repair. Compare the tests in Learning, "
+                          "then verify the latest changes.")
+    return covered == len(report["problems"]) == len(report["hits"]) + len(report.get("missing_checks", ()))
 
 
 class _ScanIndex:
@@ -471,11 +562,14 @@ def timeline(afs, scope, cwd=None):
     for rule, item in rows:
         verdict = verdicts.get(item["entry_id"], {})
         src = origin(item)
+        clashes = index.find(rule, item["entry_id"]) if item["status"] in ("pending", "rejected") else []
+        if isinstance(rule, Regression) and item["status"] == "pending":
+            clashes = sorted(set(clashes + _review_conflicts(bank, item)))
         result.append(dict(describe(rule, item), author=src.get("team",{}).get("author"),
                            observations=src.get("observations", []),
                            team=team.get(item["entry_id"]), copied=bool(src.get("copied_from")),
                            recent=found[item["entry_id"]][:8],
-                           conflicts=index.find(rule, item["entry_id"]) if item["status"] == "pending" else [],
+                           conflicts=clashes, review_required=item["status"] == "pending" and bool(clashes),
                            false_alarms=verdict.get("false_alarms", 0),
                            timed_pairs=verdict.get("timed_pairs", 0),
                            evaluation_ms=verdict.get("evaluation_ms", 0),

@@ -126,13 +126,13 @@ async def test_reflection_proposes_pending_entries_then_memory_is_applied(afs, r
     # pending entries are NOT injected
     s2 = Session(afs, ws(repo), ACPBackend(fake_spec()), permissions=Permissions("auto"))
     async with s2:
-        assert "MEMORY_SEEN" not in (await s2.prompt("again")).text
+        assert "MEMORY_SEEN" not in (await s2.prompt("run the tests")).text
     for c in cards:
         if c["status"] == "pending":
             s2.bank.set_status(scope, c["entry_id"], "active")
     s3 = Session(afs, ws(repo), ACPBackend(fake_spec()), permissions=Permissions("auto"))
     async with s3:
-        assert "MEMORY_SEEN" in (await s3.prompt("again")).text
+        assert "MEMORY_SEEN" in (await s3.prompt("run the tests")).text
         assert len(s3.applied_entries) == 2
         s3.set_outcome("pass")
     lesson = s3.bank.lessons(scope)[0]
@@ -141,7 +141,7 @@ async def test_reflection_proposes_pending_entries_then_memory_is_applied(afs, r
     s4 = Session(afs, ws(repo), ACPBackend(spec), permissions=Permissions("auto"),
                  learning=False)
     async with s4:
-        assert "MEMORY_SEEN" not in (await s4.prompt("again")).text
+        assert "MEMORY_SEEN" not in (await s4.prompt("run the tests")).text
         assert await reflect(s4) == []
     curve = improvement_curve(afs, scope)
     assert curve["summary"]["sessions"] == 4

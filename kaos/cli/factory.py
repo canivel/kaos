@@ -358,7 +358,7 @@ def reuse(obj, entry_id, source, cwd):
 )
 @click.pass_obj
 def evidence(obj, cwd):
-    """Show check history, conflicts and aggregate team evidence."""
+    """Show check history, pending conflicts including recovered tests and team evidence."""
     from kaos.harness import checks
     from kaos.harness.workspace import scope_key
 

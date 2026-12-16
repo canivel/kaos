@@ -29,6 +29,7 @@ from copy import copy
 from dataclasses import dataclass, field
 
 from kaos._ids import new_ulid
+from kaos.harness import regression
 from kaos.harness.consensus import (REVIEW_PROMPT, REVISE_PROMPT, Candidate,
                                     ConsensusBuilder, ConsensusResult, _clip)
 from kaos.harness.learning import parse_reflection
@@ -379,12 +380,14 @@ class Team(ConsensusBuilder):
                 update(c.label, phase="applied" if u.landed else
                        ("failed" if u.landed is False else "unchanged"), note=u.note)
             passed, rounds = None, 1
+            empty = False
             landed = [u for u in units if u.landed]
             if verify_cmd and landed:
                 update("check", phase="testing", name=verify_cmd)
                 check = await asyncio.to_thread(self.workspace.run, verify_cmd, timeout=900, pipefail=True)
-                passed = check.returncode == 0
-                if not passed:
+                empty = regression.no_tests(check.output, success=check.returncode == 0)
+                passed = check.returncode == 0 and not empty
+                if not passed and not empty:
                     rounds = 2
                     self._say("verifier", "check failed; repairing once")
                     update("repair", phase="running", agent=lead, name="Repair failed check")
@@ -404,7 +407,9 @@ class Team(ConsensusBuilder):
             reason = f"{len(landed)} of {len(units)} unit(s) landed"
             if missing:
                 reason += "; not landed: " + ", ".join(f"{u.name} ({u.note})" for u in missing)
-            if passed is not None:
+            if empty:
+                reason += ". " + regression.EMPTY_SUITE
+            elif passed is not None:
                 reason += "; check " + ("passed" if passed else "FAILED")
             self._finish(run_id, "swarm", task, verify_cmd, cands, reason, rounds, lead)
             update("run", phase="incomplete" if len(landed) != len(units) or passed is False

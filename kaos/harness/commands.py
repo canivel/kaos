@@ -163,7 +163,7 @@ COMMANDS: list[Command] = [
     Command("mode", "ask|auto|readonly|plan", "who approves the agent's actions", "Work"),
     Command("permissions", "[allow|deny|remove <rule>]", "saved rules for this project", "Work",
             ("rules",)),
-    Command("undo", "", "roll the project back to before the last turn", "Work", ("rewind",)),
+    Command("undo", "", "restore files to before the last turn, including interrupted edits", "Work", ("rewind",)),
     Command("diff", "", "everything this conversation changed", "Work"),
     Command("verify", "<command>", "run the tests; the result is the outcome", "Work",
             long=True),
@@ -994,6 +994,8 @@ class Commands:
             if sp is not None:
                 await asyncio.to_thread(teamspace.pull, sp)
         got = shared.sync(s.bank, s.scope, mem, check_mode=s.check_mode)
+        if got.get("review_incomplete"):
+            self.say(shared.REVIEW_NOTICE, "warn")
         if got["imported"] or got["activated"] or got["removed"]:
             self.say(f"Team memory: {got['imported'] + got['activated']} new, "
                      f"{got['removed']} removed.", "")

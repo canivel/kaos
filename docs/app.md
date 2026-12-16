@@ -226,6 +226,11 @@ Local dictation processes audio on this computer and removes the temporary recor
   your message for the next turn.
 - **Changes** (right panel) lists changed files with the diff, runs the
   tests, and undoes the last turn.
+  If the model connection fails after an edit, Kaos keeps the files in place.
+  Run `/diff` to inspect the session. Use `/undo` before starting another turn
+  to restore the working files to their state just before that request.
+  This also discards manual edits made since the request began. Git commits
+  and the staging area are separate. Run your tests again if you keep the edits.
 - **Learning** (right panel) shows the rules in use for this project, the
   pass rate with and without memory, and a feed of everything the learning
   loop did and why. Each item can be overruled.

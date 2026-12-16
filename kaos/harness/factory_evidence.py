@@ -132,7 +132,7 @@ def extension(source, bank, files, proof, command, base):
             if regression._validate(source, before, after, command, old, data) != old:
                 continue
             for _ in range(2):
-                if regression._run(source, base, command).returncode != 0:
+                if not regression.passed(regression._run(source, base, command)):
                     return None
             return dict(
                 parent=item["entry_id"],
