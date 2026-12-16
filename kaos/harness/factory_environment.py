@@ -264,7 +264,7 @@ def plan(cwd, goal, choice="auto", *, probe=True):
     reason = "Based on your request"
     if choice != "auto":
         targets = [choice]
-        reason = "Selected in Advanced"
+        reason = "Selected preview target"
     elif framework or project_native or {"pubspec.yaml", "Podfile", "next.config.js"} & files:
         targets = ["manual"]
         reason = "Keep the existing or requested framework"
@@ -318,6 +318,8 @@ def plan(cwd, goal, choice="auto", *, probe=True):
             if Path(name).suffix.lower() not in data_suffixes
             and Path(name).suffix and not name.startswith(("test_", "test."))
             and name not in ("smoke.py", "acceptance.py")
+            # Saved plans can sit beside the inputs. Keep this metadata-only.
+            and not re.search(r"(?:^|[-_. ])plan(?:[-_. ]v?[0-9]+)?\.json$", name, re.I)
         }
         if sources and any(k in entries and not (files & entries[k]) for k in targets) and not (
             targets == ["python"] and {"model.py", "serve.py"} <= files

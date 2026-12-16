@@ -1774,9 +1774,12 @@
       try{await navigator.clipboard.writeText(text);copy.textContent='Copied';}
       catch{panel.append(el('textarea',{readonly:true,rows:8},text));copy.disabled=true;}
     });
+    const reasons=new Set(r.workers.map(w=>w.evaluation?.reason));
     const panel=node('delivery',line(node('cap',saved?'Saved build':verified?'Review build':'Build interrupted'),copy),
       el('h2',{text:heading}),info.description&&node('description',info.description),small(location),
       r.error&&node('block',r.error),line(node(verified&&!skipped.length?'green':'tag',test),small(acceptance)),
+      reasons.has('runner_capacity')&&node('skip','Kaos skipped specialist scoring for an affected assignment. Check the runner’s storage, memory and file limits before retrying.'),
+      reasons.has('different_failures')&&node('skip','The test failed in different ways without a specialist’s change. Kaos left that assignment unscored. Review the test before relying on it.'),
       ...skipped.map(msg=>node('skip',msg)),
       ...(r.delivery?.targets||[]).flatMap(t=>t.missing.map(msg=>node('skip','At planning time · '+msg))),
       ...unmet.map(t=>node('skip',t.label+' was planned but the required preview files are missing. Review the plan and run the project manually.')),
@@ -1803,9 +1806,11 @@
     const assessed=w.filter(one=>one.evaluation);
     const contributions=assessed.length?node('box',line(title('Independent evaluation'),node('tag',assessed.filter(x=>x.evaluation.verdict==='verified').length+' of '+assessed.length+' verified')),
       node('chain',...assessed.map(x=>node('proof',small(x.title),node(x.evaluation.verdict==='verified'?'green':'tag',
+        ({runner_capacity:'Runner out of resources · no score',different_failures:'Different failures without this change · no score'})[x.evaluation.reason] ||
         ({verified:'Passed twice · failed twice without this change',failed:'Acceptance failed',unattributed:'Model changed · no credit',inconclusive:'Contribution unclear'})[x.evaluation.verdict])))),
       small(reviewMessage())):null;
     function reviewMessage(){
+      if(assessed.every(x=>x.evaluation.verdict==='inconclusive'))return 'This build will not affect specialist rankings.';
       if(!verified)return 'Kaos records credit only for applied builds.';
       return (r.state==='applied'?'Applied results count toward future selections.':'Apply the reviewed patch to save evidence for future selections.')+
         ' A verified contribution alone cannot activate a new rule.';

@@ -177,6 +177,8 @@ These are design questions and proposed milestones. No remote service, mobile ap
 
 ### 1. Measure Python overhead before considering Rust
 
+The [local replay profile](../../benchmarks/factory/scan-profile.md) identified repeated path parsing. A Python index reduced the median scan of 256 rules in one directory from 41.16 to 14.44 ms. The next priority is the time spent waiting for Git on large trees and contention between simultaneous readers.
+
 The [49-task development retest](../../benchmarks/matched/paired-results/README.md#how-we-measured-speed-and-cost) spent 6.51 of 8.28 seconds per completed fix in local inference. Even eliminating every other delay on this workload would save about 21% of elapsed time. The remaining time includes tools, process startup and test execution. We have no measurement showing Python accounts for that entire interval.
 
 Profile cold launch, time to first event, memory retrieval on large projects, workspace snapshots, 100,000 file diffs, check replay and 1, 4 and 16 simultaneous workers. Separate CPU profiles from model, SQLite, disk, subprocess and network wait. Record median and p95 latency, peak memory, packaging size and build time on all supported platforms. Compare a no-model replay with the same real model calls.

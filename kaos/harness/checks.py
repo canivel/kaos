@@ -376,15 +376,47 @@ def learn(session, snapshot, changed, text, mode):
     return saved
 
 
+class _ScanIndex:
+    """Index one ranked snapshot. Never reuse an old scope, status or ranking."""
+
+    def __init__(self, rows):
+        self.rows = list(rows)
+        self.files = {}
+        self.directories = {}
+        for rank, (rule, _) in enumerate(self.rows):
+            if isinstance(rule, Regression):
+                continue
+            if isinstance(rule, Setting):
+                self.files.setdefault(rule.path, []).append(rank)
+            else:
+                # Python rules use endswith(".py"), even for a file named ".py".
+                # Literal checks use pathlib suffixes, including the empty suffix.
+                suffix = None if isinstance(rule, Rule) else rule.suffix
+                key = PurePosixPath(rule.directory), suffix
+                self.directories.setdefault(key, []).append(rank)
+
+    def applicable(self, path):
+        hits = list(self.files.get(path, ()))
+        if self.directories:
+            file = PurePosixPath(path)
+            suffix = file.suffix
+            python = path.endswith(".py")
+            for parent in file.parents:
+                hits.extend(self.directories.get((parent, suffix), ()))
+                if python:
+                    hits.extend(self.directories.get((parent, None), ()))
+        # Settings and rules from multiple ancestor directories can interleave.
+        return [self.rows[rank] for rank in sorted(hits)]
+
+
 def scan(session, paths):
     """Scan changed text, configuration and Python files. Project tests run separately."""
-    rules = list(entries(session.bank, session.scope))
+    index = _ScanIndex(entries(session.bank, session.scope))
     hits = []
     checked = 0
     problems = []
     for path in sorted(set(paths)):
-        applicable = [(r, e) for r, e in rules if not isinstance(r, Regression)
-                      and (not isinstance(r, Rule) or path.endswith(".py")) and r.applies(path)]
+        applicable = index.applicable(path)
         if not applicable:
             continue
         try:

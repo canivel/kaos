@@ -25,8 +25,8 @@ _CWD = {"type": "string",
 
 TOOLS: list[dict[str, Any]] = [
     {"name": "harness_factory_workflow",
-     "description": "Suggest a workflow and preview discovered check targets and timing. Set environment for a preview plan using file metadata only. Set patterns for workflow suggestions, version hashes and module evidence requirements. Set module to inspect one built-in without project data. Set specialists for Data Science and direct for verified file drafts. Set evolution for project policy, levels, attributed evidence and specialist revision history. Set agent_pool to preview local portable teams without source tasks. Optional change edits this draft only. Never approves or runs a command.",
-     "input_schema": {"type":"object","properties":{"cwd":_CWD,"goal":{"type":"string"},"change":{"type":"string","maxLength":400},"specialists":{"type":"boolean"},"direct":{"type":"boolean"},"patterns":{"type":"boolean"},"module":{"type":"string"},"environment":{"type":"boolean"},"agent_pool":{"type":"boolean"},"evolution":{"type":"boolean"}},"required":["goal"]}},
+     "description": "Suggest a workflow and preview discovered check targets and timing. Set environment for a preview plan using file metadata only. Optionally specify a target to override detection. Set patterns for workflow suggestions, version hashes and module evidence requirements. Set module to inspect one built-in without project data. Set specialists for Data Science and direct for verified file drafts. Set evolution for project policy, levels, attributed evidence and specialist revision history. Set agent_pool to preview local portable teams without source tasks. Optional change edits this draft only. Never approves or runs a command.",
+     "input_schema": {"type":"object","properties":{"cwd":_CWD,"goal":{"type":"string"},"change":{"type":"string","maxLength":400},"specialists":{"type":"boolean"},"direct":{"type":"boolean"},"patterns":{"type":"boolean"},"module":{"type":"string"},"environment":{"type":"boolean"},"target":{"type":"string","enum":["auto","static","node","python-web","python","ios","android","manual"]},"agent_pool":{"type":"boolean"},"evolution":{"type":"boolean"}},"required":["goal"]}},
     {"name": "harness_factory_forecast",
      "description": "Read a completed Factory forecast verdict by ID. No readings, predictions or model parameters.",
      "input_schema": {"type":"object","properties":{"run_id":{"type":"string"}},"required":["run_id"]}},
@@ -130,6 +130,8 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         from kaos.harness.workflows import recommend
         from kaos.harness.verification_plan import discover, revise
         cwd = args.get("cwd") or "."
+        if "target" in args and (args.get("environment") is not True or "module" in args):
+            raise ValueError("Use target with an environment preview only.")
         if "module" in args:
             from kaos.harness import factory_modules
             name=args["module"]
@@ -138,7 +140,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             return json.dumps(dict(id=name,**factory_modules.describe(name),requires_approval=True))
         if args.get("environment") is True:
             from kaos.harness.factory_environment import plan
-            return json.dumps(plan(cwd,args["goal"],probe=False))
+            return json.dumps(plan(cwd,args["goal"],args.get("target","auto"),probe=False))
         if args.get("patterns") is True:
             from kaos.harness import factory_patterns as patterns
             if any(args.get(k) for k in ("agent_pool", "specialists", "change", "direct", "evolution")):

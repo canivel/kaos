@@ -23,7 +23,7 @@ from demo_action_realization_bench.gates import compute_gates
 
 def _mk_arm(name: str, *, acc_action: float, acc_non_action: float,
             acc_sanity: float, seed: int, n_per: int = 220) -> ArmResults:
-    rng = random.Random(hash((name, seed)) & 0xffffffff)
+    rng = random.Random(f"{name}\0{seed}")
     a = ArmResults(arm=name)
     for label, p in (("action", acc_action),
                      ("non_action", acc_non_action),

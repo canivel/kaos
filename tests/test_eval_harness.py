@@ -181,13 +181,17 @@ class TestGateFirstFalsification:
     def _mk_arm(self, name: str, hard_acc: float, seed: int,
                 n_per: int = 200) -> ArmResults:
         import random
-        rng = random.Random(hash((name, seed)) & 0xffffffff)
+        # This control tests a known effect size. Do not resample the effect
+        # or let Python's per-process hash salt decide whether it exists.
+        correct = round(n_per * hard_acc)
+        labels = [True] * correct + [False] * (n_per - correct)
+        random.Random(seed).shuffle(labels)
         a = ArmResults(arm=name)
         for cls in ("hard_class",):
             for i in range(n_per):
                 a.per_query.append(QueryResult(
                     qid=f"{name}-{cls}-{i}", qclass=cls,
-                    correct=(rng.random() < hard_acc),
+                    correct=labels[i],
                     split="in_dist",
                 ))
         return a
@@ -216,9 +220,15 @@ class TestGateFirstFalsification:
         assert v.startswith("REJECT")
         assert "G1" in v
 
+    def test_eight_point_gain_still_fails(self):
+        arms = {"B0": self._mk_arm("B0", 0.565, 1), "FULL": self._mk_arm("FULL", 0.645, 2)}
+        assert not self._gates(arms)[0].passed
+
     def test_genuine_lift_passes(self):
         b0 = self._mk_arm("B0", hard_acc=0.40, seed=1)
         full = self._mk_arm("FULL", hard_acc=0.70, seed=2)
+        assert b0.acc({"hard_class"}) == 0.40
+        assert full.acc({"hard_class"}) == 0.70
         arms = {"B0": b0, "FULL": full}
         outs = self._gates(arms)
         v = compute_verdict(outs, judge_kappa=1.0)

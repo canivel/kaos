@@ -10,6 +10,8 @@ Open **Software Factory → Simple**. Pick a trusted project, or choose **New fo
 
 **Run plan** uses your request, the files in the folder and local tool checks. It lists both platforms when you ask for both. A generic mobile request lets Kaos suggest one based on this computer. Switch to **Advanced** to change the target or test commands.
 
+You can keep `plan.json`, `team-plan.json` or `plan-v2.json` beside the inputs. Preview detection uses filenames only. A project manifest or existing source can still make Kaos suggest the project’s own runner. If you saved the plan under an unrelated name, move it outside the folder or choose the target in **Advanced**. Check that the proposed runner fits your project.
+
 If a required tool is missing, automatic preview pauses the build before the first model call. Install the missing tool yourself and choose **Check again**, or clear **Preview supported projects** to build without launching. A build still needs a working test command. In a new folder Simple uses Python or Node for a generated smoke test. Kaos never installs an SDK or changes a native request to a browser app.
 
 Choose **Plan and build**. Kaos gives the planner the launch requirements, rechecks the environment before starting Simple workers and looks for matching output after verification. **Planned** means Kaos found the prerequisites it checks. **Server responded** means a page loaded. You still need to exercise the requested behavior. Applying files and testing a live app are separate steps.
