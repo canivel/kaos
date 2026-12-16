@@ -49,7 +49,7 @@ TOOLS: list[dict[str, Any]] = [
                       "required":["run_id"]}},
     {"name": "harness_lessons",
      "description": "List Kaos project memory with usage and measured credit. "
-                    "Credit is null until a comparison is conclusive.",
+                    "Empty or fully skipped suites earn no credit. Null means no conclusive comparison.",
      "input_schema": {"type": "object", "properties": {
          "cwd": _CWD,
          "preview_task": {"type": "string",

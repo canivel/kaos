@@ -498,7 +498,6 @@ async def measure_credit(
     with the outcome (``credit_measurement``): a lesson can pay for itself in
     effort without changing pass or fail. Nothing acts on the cost yet.
     """
-    from kaos.harness.regression import no_tests
     from kaos.harness.session import Permissions, Session
     if trials < 1:
         raise ValueError("At least one comparison is required.")
@@ -532,7 +531,7 @@ async def measure_credit(
             try:
                 await session.prompt(task)
                 passed = session.verify(verify_cmd)
-                if no_tests(session.last_verify_output, success=passed):
+                if session.outcome_source == "empty_suite":
                     passed = None
             finally:
                 await session.close()
@@ -612,7 +611,9 @@ def improvement_curve(afs, scope: str | None = None, window: int = 5) -> dict:
                "duration_ms": r[7], "outcome": r[8], "outcome_source": r[9],
                "learning": bool(r[10]), "applied": len(applied),
                "consensus_run_id": r[12], "rolling_pass_rate": None}
-        if r[8] in ("pass", "fail"):
+        if r[9] == "empty_suite":
+            row["outcome"] = None
+        elif r[8] in ("pass", "fail"):
             recent.append(1 if r[8] == "pass" else 0)
             tail = recent[-window:]
             row["rolling_pass_rate"] = sum(tail) / len(tail)

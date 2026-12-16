@@ -1297,7 +1297,7 @@ class Factory:
                                 "\nComplete only your assignment. Other workers handle their files. "
                                 "Kaos checks the combined result after they finish."
                             )
-                        from kaos.harness.factory_finish import EmptySuite, configure
+                        from kaos.harness.factory_finish import configure
 
                         prompt += specialists.prompt(worker)
                         prompt += configure(session, worker, run)
@@ -1329,7 +1329,7 @@ class Factory:
                             )
                         try:
                             result = await self._prompt_worker(session, worker, prompt)
-                        except EmptySuite:
+                        except regression.EmptySuite:
                             raise
                         except Exception as exc:
                             if receipt_action := worker["attempts"][-1].get("intervention"):

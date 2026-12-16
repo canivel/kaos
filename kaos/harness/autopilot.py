@@ -277,6 +277,9 @@ async def wrap_up(session: "Session", config: dict | None = None,
     if getattr(session, "_wrapped_at", None) == session.turns:
         return out                     # nothing new since the last wrap-up
     out["verified"] = auto_verify(session, config)
+    if getattr(session, "outcome_source", None) == "empty_suite":
+        session._wrapped_at = session.turns
+        return out
     from kaos.harness.learning import reflect
     budget = load_budget(config)
     try:

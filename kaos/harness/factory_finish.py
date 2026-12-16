@@ -7,10 +7,6 @@ from kaos.harness import regression
 from kaos.harness.focused import _stop
 
 
-class EmptySuite(ValueError):
-    """Reassigning a worker cannot fix a missing verification result."""
-
-
 class FileHandoff:
     """A native worker can submit a complete file without another inference."""
 
@@ -37,8 +33,7 @@ class FileHandoff:
             return False
         after = ws.snapshot("submitted file")
         check = await backend._guard(asyncio.to_thread(regression._run, ws, after, self.command))
-        if regression.no_tests(check.output, success=check.returncode == 0):
-            raise EmptySuite("Verification ran no tests. Check discovery and skip conditions.")
+        regression.require_tests(check)
         if check.returncode:
             results[0]["content"] += "\nThe assigned check failed. Inspect and correct the edit."
             return False

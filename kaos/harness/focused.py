@@ -206,11 +206,13 @@ async def _verify(backend, before, command, item, source, test, code):
     ws = backend._session.workspace
     args = (ws, before, command, (item.test, test))
     old = await backend._guard(asyncio.to_thread(regression._run, *args))
+    regression.require_tests(old)
     if not 0 < old.returncode < 124 or not any(
             match[0] in old.output.encode() for match in regression._MARK.finditer(test)):
         return "New test must fail on the original code with the labeled assertion. " + old.output[-1000:]
     after = await backend._guard(asyncio.to_thread(
         regression._run, *args, replacement=(item.path, source, code)))
+    regression.require_tests(after)
     if after.returncode:
         # Show the first failure (often an existing project test) as well as the summary.
         output = after.output
@@ -589,6 +591,9 @@ async def attempt(backend, text, context, before, command):
             return "cancelled", calls
         try:
             problem = await _verify(backend, before, command, item, source, test, code)
+        except regression.EmptySuite as exc:
+            s.set_outcome("fail", "empty_suite")
+            return _stop(backend, f"{exc} No proposal applied.", "check_failed"), calls
         except regression._ERRORS:
             return None, calls
         s._journal("proposed_correction", {"file": item.path, "attempt": calls, "passed": not problem})

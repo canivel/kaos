@@ -1103,6 +1103,7 @@ class Session:
         self.start_snapshot: str | None = None
         self.turns = self.tool_calls = self.tool_errors = 0
         self.outcome: str | None = None
+        self.outcome_source: str | None = None
         self._turn_text: list[str] = []
         self._turn_tools = self._turn_errors = 0
         self._muted = False
@@ -1326,7 +1327,7 @@ class Session:
         if not changed:
             return stop, changed
         if self.outcome:
-            self.outcome = None  # a previous test run no longer describes the edits
+            self.outcome = self.outcome_source = None  # the previous run predates these edits
             self.afs.conn.execute("UPDATE harness_sessions SET outcome=NULL, outcome_source=NULL "
                                   "WHERE session_id=?", (self.agent_id,))
             self.afs.conn.commit()
@@ -1389,7 +1390,7 @@ class Session:
                             "Review the edit and the check in Learning.")
             self._check_event(**report, retried=True, recurrences=recurrences)
         if report["problems"]:
-            self.set_outcome("fail", "project_check")
+            self.set_outcome("fail", "empty_suite" if report.get("empty_suite") else "project_check")
             self._turn_text.append("\nProject checks failed:\n" + "\n".join(report["problems"]))
             stop = "check_failed"
         return stop, changed
@@ -1629,31 +1630,36 @@ class Session:
             if self.start_snapshot else ""
 
     def verify(self, command: str, timeout: int = 900) -> bool:
-        """Run a verification command (tests); its exit code sets the outcome."""
+        """Verify the edit, allowing an empty live suite only with a matching replay."""
+        from kaos.harness import checks, regression
         result = self.workspace.run(command, timeout=timeout, pipefail=True)
         problems = []
+        recovered = False
         if self.learning and self.check_mode != "off" and self.start_snapshot:
-            from kaos.harness import checks, regression
             if self.bank.entries(self.scope, kind="check", limit=1):
                 report = checks.scan(self, self.workspace.changed_files(self.start_snapshot))
-                regression.verify(self, command, result, report)
+                recovered = regression.verify(self, command, result, report)
                 problems = report["problems"]
                 if report["checked"] or problems:
                     self._check_event(**report)
+        empty = not recovered and regression.no_tests(result.output, success=result.returncode == 0)
+        if empty and not problems:
+            problems.append(regression.EMPTY_SUITE)
+            self._check_event(checked=0, problems=problems)
         passed = result.returncode == 0 and not problems
         if problems:
             result.output += "\nProject checks failed:\n" + "\n".join(problems)
         self._journal("verify", {"command": command[:500], "passed": passed,
                                  "returncode": result.returncode,
                                  "tail": result.output[-1500:]})
-        self.set_outcome("pass" if passed else "fail", "verify")
+        self.set_outcome("pass" if passed else "fail", "empty_suite" if empty else "verify")
         self.last_verify_output = result.output
         return passed
 
     def set_outcome(self, outcome: str, source: str = "user") -> None:
         if outcome not in ("pass", "fail"):
             raise ValueError("outcome must be 'pass' or 'fail'")
-        self.outcome = outcome
+        self.outcome, self.outcome_source = outcome, source
         self.afs.conn.execute(
             "UPDATE harness_sessions SET outcome = ?, outcome_source = ? "
             "WHERE session_id = ?", (outcome, source, self.agent_id))
@@ -1696,7 +1702,9 @@ class Session:
                     "strftime('%Y-%m-%dT%H:%M:%f','now') WHERE session_id = ?",
                     (self.agent_id,))
                 self.afs.conn.commit()
-                if self.learning and self.applied_entries and self.outcome:
+                # Fail verification visibly without attributing a missing test to memory.
+                scored = self.learning and self.outcome and self.outcome_source != "empty_suite"
+                if scored and self.applied_entries:
                     self.bank.record_use(self.applied_entries, self.outcome == "pass")
                     # The counters above are model-blind and cost-blind. Keep
                     # what this use looked like; nothing acts on it yet.
@@ -1706,7 +1714,7 @@ class Session:
                         "model": used.get("model") or "", "input": used.get("input") or 0,
                         "output": used.get("output") or 0, "tool_calls": self.tool_calls,
                         "tool_errors": self.tool_errors, "turns": self.turns})
-                if self.learning and self.skills and self.outcome:
+                if scored and self.skills:
                     try:
                         from kaos.harness.plasticity import record_session_outcome
                         record_session_outcome(self)

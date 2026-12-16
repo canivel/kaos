@@ -56,6 +56,18 @@ def no_tests(output: str, *, success: bool = True) -> bool:
     return bool(_EMPTY.search(clean) or (success and _SKIPPED.search(clean)))
 
 
+EMPTY_SUITE = "Verification ran no tests. Check discovery and skip conditions."
+
+
+class EmptySuite(ValueError):
+    """Retrying the model cannot supply missing verification evidence."""
+
+
+def require_tests(result):
+    if no_tests(result.output, success=result.returncode == 0):
+        raise EmptySuite(EMPTY_SUITE)
+
+
 def passed(result):
     return result.returncode == 0 and not no_tests(result.output)
 
@@ -190,6 +202,11 @@ class TestFeedback:
             return stop
         if passed(result):
             return stop
+        if no_tests(result.output, success=result.returncode == 0):
+            session._check_event(note=EMPTY_SUITE)
+            session._turn_text.append("\n\n" + EMPTY_SUITE)
+            session.set_outcome("fail", "empty_suite")
+            return "check_failed"
         note = ("The project tests still fail after the edit." if 0 < result.returncode < 124
                 else "The final project test run did not complete.")
         session._check_event(note=note)
@@ -371,10 +388,15 @@ async def retry_loop(session, before, command):
             return "tool_loop"
         stalled = ws.snapshot("stalled edit")
         result = await asyncio.to_thread(_run, ws, stalled, command)
+        require_tests(result)
         failures = {m[1] for m in _MARK.finditer(result.output.encode())}
         label = next((m[1].decode() for m in _MARK.finditer(data) if m[1] in failures), None)
         if not 0 < result.returncode < 124:
             return "tool_loop"
+    except EmptySuite:
+        session.set_outcome("fail", "empty_suite")
+        session._check_event(note=EMPTY_SUITE)
+        return "check_failed"
     except _ERRORS:
         return "tool_loop"
 
@@ -396,8 +418,13 @@ async def retry_loop(session, before, command):
                 and await _permit(session, command, "Verify the repaired edit")):
             after = ws.snapshot("loop repair")
             result = await asyncio.to_thread(_run, ws, after, command)
+            require_tests(result)
             if passed(result):
                 return stop
+    except EmptySuite:
+        session.set_outcome("fail", "empty_suite")
+        session._check_event(note=EMPTY_SUITE)
+        return "check_failed"
     except _ERRORS:
         pass
     session.set_outcome("fail", "project_check")
@@ -558,7 +585,8 @@ def repair_examples(session, report):
 
 def record(report, rules, result):
     """Attribute failures only to tests whose marker the runner actually emitted."""
-    if not result.returncode and no_tests(result.output):
+    if no_tests(result.output, success=result.returncode == 0):
+        report["empty_suite"] = True
         report["problems"].append(
             "No tests ran. Check test discovery and skip conditions before relying on this result.")
         return
@@ -586,7 +614,7 @@ def record(report, rules, result):
 
 
 def verify(session, command, result, report):
-    """Reuse the explicitly requested test run. Never execute a second command here."""
+    """Return whether a verified replay covers an empty live suite. Never rerun here."""
     verified = ()
     receipt = getattr(session, "_replay_receipt", None)
     if receipt and command == receipt[0] and not result.returncode:
@@ -604,8 +632,10 @@ def verify(session, command, result, report):
         # an actual successful isolated run for every missing test qualifies.
         report["checked"] += len(valid)
         report["regressions"] = [rule.test for rule, _ in valid]
-    elif valid:
+        return True
+    if valid:
         record(report, valid, result)
+    return False
 
 
 def _failure_labels(result):

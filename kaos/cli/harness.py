@@ -431,6 +431,9 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
             result = await session.prompt(prompt)
             if verify_cmd:
                 ok = session.verify(verify_cmd)
+                if not as_json and session.outcome_source == "empty_suite":
+                    from kaos.harness.regression import EMPTY_SUITE
+                    console.print(EMPTY_SUITE)
                 if not as_json:
                     console.print(f"\nverify: {'[green]PASS[/green]' if ok else '[red]FAIL[/red]'}")
         else:
@@ -504,7 +507,8 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
             "reply": result.text if result else None,
             "stop_reason": result.stop_reason if result else None,
             "changed_files": result.changed_files if result else [],
-            "outcome": session.outcome, "tool_calls": session.tool_calls,
+            "outcome": session.outcome, "outcome_source": session.outcome_source,
+            "tool_calls": session.tool_calls,
             "tool_errors": session.tool_errors, "proposals": cards,
             "usage": _budget.usage_of(afs, session.agent_id)["total"]
             if session.agent_id else None,
@@ -538,7 +542,7 @@ async def _chat(db, cwd, agent, prompt, mode, learn, resume, verify_cmd, sandbox
 @click.option("-c", "--continue", "resume_last", is_flag=True,
               help="Resume the most recent conversation in this folder")
 @click.option("--verify", "verify_cmd", default=None,
-              help="Test command; its exit code becomes the outcome")
+              help="Verify the edit. Empty or fully skipped suites need a matching isolated replay.")
 @click.option("--sandbox-agent", is_flag=True,
               help="Run the whole agent process inside the workspace sandbox")
 @click.option("--plain", is_flag=True, help="Line-by-line prompt instead of the full-screen client")

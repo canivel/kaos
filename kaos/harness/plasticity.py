@@ -327,7 +327,8 @@ def lesson_pass_rates(conn: sqlite3.Connection, scope: str, entry_id: str) -> di
     try:
         rows = conn.execute(
             "SELECT applied_entries, outcome, metadata FROM harness_sessions "
-            "WHERE scope = ? AND outcome IN ('pass','fail')", (scope,)).fetchall()
+            "WHERE scope = ? AND outcome IN ('pass','fail') "
+            "AND outcome_source IS NOT 'empty_suite'", (scope,)).fetchall()
     except sqlite3.Error:
         rows = []
     for applied, outcome, meta in rows:

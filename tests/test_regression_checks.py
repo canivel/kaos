@@ -674,7 +674,7 @@ async def test_no_repair_prompt_or_receipt_when_all_regressions_skipped(project,
 
 
 @pytest.mark.asyncio
-async def test_receipt_for_recovered_test_survives_empty_live_branch(project):
+async def test_receipt_for_recovered_test_survives_empty_live_branch(project, monkeypatch):
     _, ws = project
     ws.write_text("report.json", BAD)
     async with configured(project, FIX) as s:
@@ -688,6 +688,13 @@ async def test_receipt_for_recovered_test_survives_empty_live_branch(project):
         regression.verify(s, COMMAND, CommandResult(0, "Ran 0 tests in 0.00s"), report)
         assert report["recovered"] == ["test_report.py"] and not report["problems"]
         assert not (ws.root / "test_report.py").exists()
+        # Python 3.12 returns 5 for empty discovery. Exercise both runner policies.
+        for code in (5, 0):
+            monkeypatch.setattr(ws, "run", lambda *a, **kw: CommandResult(code, "Ran 0 tests in 0.00s"))
+            assert s.verify(COMMAND) is (code == 0)
+        assert not s.verify(COMMAND + " -v")
+        ws.write_text("report.json", BAD)
+        assert not s.verify(COMMAND)
 
 
 @pytest.mark.asyncio
@@ -711,3 +718,64 @@ async def test_recovered_multiple_assertions_require_same_complete_set(project, 
     assert confirmed[0][0].label == ("first" if permitted else "original")
     assert rules[0][0] == rule
     assert regression._alternate_failure(rules, [("test.py", data + b"\nKAOS_EXPECT:first")], failure) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("learning", [True, False])
+async def test_verify_needs_nonempty_evidence_even_without_checks(project, monkeypatch, learning):
+    from kaos.harness.workspace import CommandResult
+    async with Session(*project, Editor(), learning=learning) as s:
+        for output in ("Ran 0 tests in 0.001s\nOK", "3 skipped in 0.2s"):
+            monkeypatch.setattr(s.workspace, "run", lambda *a, **kw: CommandResult(0, output))
+            assert not s.verify(COMMAND)
+            assert s.outcome == "fail" and "no tests" in s.last_verify_output.lower()
+        for output in ("", "1 passed, 1 skipped in 0.2s"):
+            monkeypatch.setattr(s.workspace, "run", lambda *a, **kw: CommandResult(0, output))
+            assert s.verify(COMMAND)
+
+
+@pytest.mark.asyncio
+async def test_failed_discovery_neither_penalizes_memory_nor_calls_a_reviewer(project, monkeypatch):
+    from kaos.harness import autopilot, learning, plasticity
+    from kaos.harness.workspace import CommandResult
+
+    async with Session(*project, Editor({})) as s:
+        await s.prompt("Check the report")
+        s.applied_entries = ["test-memory"]
+        monkeypatch.setattr(s.bank, "record_use", lambda *args: pytest.fail("counted missing tests"))
+        monkeypatch.setattr(plasticity, "record_session_outcome", lambda *args: pytest.fail("scored a skill"))
+        monkeypatch.setattr(learning, "reflect", lambda *a, **kw: pytest.fail("called the reviewer"))
+        monkeypatch.setattr(s.workspace, "run", lambda *a, **kw: CommandResult(0, "2 skipped in 0.03s"))
+        assert not s.verify(COMMAND)
+        assert s.outcome == "fail" and s.outcome_source == "empty_suite"
+        assert not (await autopilot.wrap_up(s, mode="auto"))["cards"]
+    db = project[0]
+    curve = learning.improvement_curve(db, s.scope)
+    assert curve["sessions"][0]["outcome"] is None
+    assert curve["sessions"][0]["outcome_source"] == "empty_suite"
+    rates = plasticity.lesson_pass_rates(db.conn, s.scope, "test-memory")
+    assert rates == {"with": (None, 0), "without": (None, 0)}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("after_repair", [False, True])
+async def test_stalled_edit_without_verification_evidence(project, monkeypatch, after_repair):
+    from kaos.harness.workspace import CommandResult
+    ws = project[1]
+    ws.write_text("report.json", "[]")
+    empty = CommandResult(0, "1 skipped in 0.02s") if after_repair else CommandResult(5, "Ran 0 tests")
+    outcomes = [CommandResult(1, "AssertionError"), empty] if after_repair else [empty]
+    monkeypatch.setattr(regression, "_run", lambda *args, **kwargs: outcomes.pop(0))
+    calls = []
+
+    async def repair(prompt):
+        calls.append(prompt)
+        ws.write_text("report.json", GOOD)
+        return "end_turn"
+
+    async with configured(project) as s:
+        monkeypatch.setattr(s.backend, "retry_loop", repair, raising=False)
+        ws.write_text("report.json", BAD)
+        assert await regression.retry_loop(s, s.start_snapshot, COMMAND) == "check_failed"
+        assert s.outcome == "fail" and s.outcome_source == "empty_suite"
+        assert len(calls) == int(after_repair) and not outcomes

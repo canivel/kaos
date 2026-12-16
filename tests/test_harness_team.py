@@ -173,3 +173,12 @@ async def test_unusable_plan_tries_another_selected_model_before_work(afs, repo)
     assert r.passed is True
     assert [ev.data["agent"] for _, ev in events if ev.data.get("phase") == "planning"] == ["a", "b"]
     assert [u["agent"] for u in r.units] == ["a", "b"]
+
+
+async def test_swarm_does_not_launch_repair_when_no_tests_ran(afs, repo):
+    split = json.dumps({"units": [{"name": "fix", "brief": "fix add", "files": ["calc.py"]}]})
+    t = team(afs, repo, [[reply(split)], [write("calc.py", GOOD), reply("done")]])
+    command = f'"{sys.executable}" -c "print(\'1 skipped in 0.01s\')"'
+    result = await t.swarm("fix add", ["a"], verify_cmd=command)
+    assert result.passed is False and "no tests" in result.reason.lower()
+    assert result.rounds == 1
