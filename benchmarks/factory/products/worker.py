@@ -13,7 +13,7 @@ from kaos.harness.session import make_backend
 from kaos.harness.workspace import Workspace
 
 
-async def main(folder, goal, jobs):
+async def main(folder, goal, jobs, limit=24):
     cfg = dict(
         models=dict(
             local=dict(
@@ -38,9 +38,9 @@ async def main(folder, goal, jobs):
 
     factory = Factory(db, backend, cfg)
     try:
-        remaining = 24
+        remaining = limit
         if jobs is None:
-            planned = await factory.plan(str(Path.cwd()), goal, "local", "auto", ceiling="24 calls")
+            planned = await factory.plan(str(Path.cwd()), goal, "local", "auto", ceiling=f"{remaining} calls")
             remaining -= planned["usage"]["calls"]
             if remaining <= 0:
                 return 1

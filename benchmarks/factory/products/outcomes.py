@@ -45,7 +45,7 @@ assert median([[1,1,2,3],[2,2,3,5]],5)==4""",
 from history import known
 r=[[3,1,2,9],[1,1,3,-1],[2,3,3,0],[3,1,4,55],[2,0,2,8],[2,0,2,1]]
 assert known(r,3)==[-1,1,9] and median(r,3)==1
-assert median(r,2)==1 and median(r,1) is None and median([],2) is None
+assert median(r,2)==5 and median(r,1) is None and median([],2) is None
 assert known(r,4)==[-1,1,55] and r[0]==[3,1,2,9]""",
     ),
     "undo": javascript(

@@ -80,7 +80,7 @@ def prepare(case, folder, arm):
         "kaos" if arm in ARMS[:2] else arm, root, home, goal, "python3 -B smoke.py"
     )
     if arm in ARMS[:2]:
-        (folder / "plan.json").write_text(json.dumps(dict(goal=goal, jobs=jobs)))
+        (folder / "plan.json").write_text(json.dumps(dict(goal=goal, jobs=jobs, limit=LIMIT)))
         args = [sys.executable, str(HERE / "worker.py"), str(folder)]
     else:
         # Restrict competing agents to disposable paths and one loopback model.
