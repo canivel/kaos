@@ -2,6 +2,12 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.14.3] - 2026-12-16
+
+- [Keep chat actions visible](docs/app.md) in a narrow window. Open Panel when you need it and press Escape to return to the chat.
+- [See why an evaluation was inconclusive](docs/factory-levels.md#when-kaos-leaves-a-specialist-unscored) when control runs fail in different ways or the runner reports a resource problem. A failed acceptance test still blocks delivery.
+- [Check platform requirements](docs/factory-results.md) with a saved plan in the project folder. MCP clients can choose an explicit preview target without running a command.
+
 ## [3.14.2] - 2026-12-16
 
 - [Match checks to changed files](benchmarks/factory/scan-profile.md) by directory, file extension and settings path. Kaos rebuilds the lookup for every scan so it respects changes to ranking, scope and retirement.
