@@ -31,7 +31,7 @@ TOOLS: list[dict[str, Any]] = [
      "description": "Read a completed Factory forecast verdict by ID. No readings, predictions or model parameters.",
      "input_schema": {"type":"object","properties":{"run_id":{"type":"string"}},"required":["run_id"]}},
     {"name": "harness_factory_preflight",
-     "description": "Check assignments for protected test edits and suggest review cases from the goal and task text. Reads file metadata only. No workers or commands run. A clear result is not approval.",
+     "description": "Check assignments for protected test edits and suggest review cases. For a single assignment, also check explicit edits in the project goal. Reads file metadata only. No workers or commands run. A clear result is not approval.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD,"goal":{"type":"string","maxLength":4000},
         "assignments":{"type":"array","minItems":1,"maxItems":4,"items":{
             "type":"object","properties":{"task":{"type":"string","maxLength":3000}},

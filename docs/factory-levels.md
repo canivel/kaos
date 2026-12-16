@@ -38,6 +38,8 @@ Use a trusted checkout. Factory repeats your commands in temporary copies, so ke
 
 ### When Kaos leaves a specialist unscored
 
+[Why a passing build can leave a specialist unscored](tutorials/scoring.md) · [Watch the walkthrough](https://youtu.be/exuGPF8OeRM)
+
 Imagine a deduplication fix. With the fix, the test passes twice. Without it, the first run fails on a duplicate sighting and the second cannot import a module. Both commands exited with code 1. Their failure categories differ, so the result is inconclusive. The patch can still pass review. This assignment cannot earn a level or supply automatic promotion evidence.
 
 If the runner reports a recognizable resource error such as a full disk, check storage, memory and file limits. A failed acceptance check still blocks delivery. The runner failure alone cannot demote a specialist. Rerun after fixing the environment.

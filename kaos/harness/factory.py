@@ -133,11 +133,15 @@ def preflight(cwd, assignments, goal=""):
         raise ValueError("Choose an existing project folder.")
     root = root.resolve()
     issues = []
+    # A lone worker may refer to the project goal instead of repeating it.
+    goal_targets = []
+    if len(assignments) == 1 and goal:
+        goal_targets = edit_targets(_valid_text(goal, "a goal", 4000))
     for number, worker in enumerate(assignments, 1):
         if not isinstance(worker, dict):
             raise ValueError("Invalid worker.")
         task = _valid_text(worker.get("task"), "a task", 3000)
-        for target in dict.fromkeys([*edit_targets(task), *worker.get("outputs", [])]):
+        for target in dict.fromkeys([*edit_targets(task), *goal_targets, *worker.get("outputs", [])]):
             if not TEST.search(target) or ".." in Path(target).parts:
                 continue
             # Only examine regular files in the project. Never follow a link
@@ -165,8 +169,8 @@ def preflight(cwd, assignments, goal=""):
     return report
 
 
-def check_assignments(cwd, assignments):
-    result = preflight(cwd, assignments)
+def check_assignments(cwd, assignments, goal=""):
+    result = preflight(cwd, assignments, goal)
     if result["issues"]:
         raise ValueError(result["issues"][0]["message"])
 
@@ -682,14 +686,18 @@ class Factory:
                 sandbox=ws.check_sandbox,
             )
 
-    async def plan(self, cwd, goal, model, mode, ceiling=None, delivery=None):
+    async def plan(self, cwd, goal, model, mode, ceiling=None, delivery=None, *, _guidance=""):
         """Use the existing Team planner, with no write or network tools."""
         self._idle()
         self.planning = True
         self.plan_progress = {"phase": "snapshot"}
         try:
             from kaos.harness import factory_environment
+            goal = _valid_text(goal, "a goal", 4000)
             delivery = delivery or await asyncio.to_thread(factory_environment.plan, cwd, goal)
+            if _guidance:
+                # The four validated workflow steps have their own space, separate from user input.
+                goal += "\n\n" + _valid_text(_guidance, "workflow suggestions", 16384)
             prompt = factory_environment.planning_goal(goal,delivery)
             result = await self._plan(cwd,prompt,model,mode,ceiling)
             return dict(result,delivery=delivery)
@@ -700,7 +708,6 @@ class Factory:
     async def _plan(self, cwd, goal, model, mode, ceiling):
         from kaos.harness.team import Team
 
-        goal = _valid_text(goal, "a goal", 4000)
         limits = budget.from_config(self.config, ceiling or None)
         with Workspace(
             _valid_text(cwd, "a project folder", 4096),
@@ -828,7 +835,7 @@ class Factory:
             raise ValueError("Plan one to four assignments.")
         inputs = _dependencies(assignments)
         profiles = specialists.contracts(assignments)
-        check_assignments(cwd, assignments)
+        check_assignments(cwd, assignments, goal)
         acceptance = _command(acceptance)
         if profiles and not acceptance:
             raise ValueError("Specialists need an independent final acceptance command.")
@@ -1243,6 +1250,11 @@ class Factory:
                 requirements = brief(worker) + factory_recovery.instruction(run, worker)
                 if not run.get("issue") and not run.get("full_turns"):
                     requirements += case_plan.brief(run["goal"], worker, single=len(run["workers"]) == 1)
+                simple = run.get("simple") or {}
+                if simple.get("smoke_file") and worker["number"] == simple.get("smoke_owner"):
+                    from kaos.harness.factory_simple import smoke_brief
+
+                    requirements += smoke_brief(simple["smoke_file"], run["verify"])
                 session.factory_assignment = worker["task"]
                 session.check_mode = run["mode"]
                 self.sessions.append(session)

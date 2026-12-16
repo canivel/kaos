@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:14.008
+Here is a test build in Kaos. We asked a specialist to count a wildlife sighting once, even if two observers entered it. The fix passed, and we applied it. Should that increase the specialist’s level?
+
+00:00:14.508 --> 00:00:30.175
+Open Build details. Kaos repeated the test without that change. In this demonstration, we simulated two different failures. First, a repeated sighting. Then, a missing module. Both returned the same exit code.
+
+00:00:30.675 --> 00:00:44.050
+The second test never checked the count. Kaos leaves this assignment unscored. The accepted fix stays in the project. Check the test environment before using this result to rank the specialist.
+
+00:00:44.550 --> 00:00:54.508
+Here is another build. We simulated a full disk during the acceptance test. Kaos blocked the delivery. The specialist’s level stayed the same.
+
+00:00:55.008 --> 00:01:06.967
+The evaluation shows a resource error. Check the computer running the test, make space available, and rerun the build. The new result needs to pass the same acceptance test.

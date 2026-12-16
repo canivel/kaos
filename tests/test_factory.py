@@ -760,3 +760,53 @@ async def test_preview_only_serves_verified_changed_assets(setup):
     finally:
         await viewer.close()
     assert viewer.status(run["id"])["url"] is None
+
+
+@pytest.mark.parametrize("pattern", ["custom", "general", "fallback"])
+async def test_long_request_reaches_planner_and_worker(setup, monkeypatch, pattern):
+    from kaos.harness import factory_patterns, factory_simple
+    from kaos.harness.team import Team, Unit
+
+    root, factory, agents = setup
+    goal = "Build a browser game for wetlands. ".ljust(3996, "x") + " end"
+    factory_patterns.save(
+        factory.afs, "Marsh", [dict(task=("water" * 600)) for _ in range(4)],
+        ["wetlands"], approved=True,
+    )
+    seen = []
+
+    async def split(self, task, *args, **kwargs):
+        seen.append(task)
+        if pattern == "fallback":
+            return []
+        return [Unit(name="map", brief="t" * 3000, files=[])]
+
+    monkeypatch.setattr(Team, "split", split)
+    monkeypatch.setattr(
+        factory_simple, "_smoke",
+        lambda _: ("test_kaos_smoke.py", f'"{sys.executable}" -B test_kaos_smoke.py'),
+    )
+    monkeypatch.setattr(factory_simple.verification_plan, "suggestion",
+                        lambda *args: dict(verify="", acceptance="", reason="", choices={}))
+    agents["a"] = Editor({"test_kaos_smoke.py": "assert 1 + 1 == 2\n"})
+    run = await factory_simple.start(
+        factory, str(root), goal, "a", "off", approved=True, general=pattern == "general"
+    )
+    await factory.wait(run["id"])
+    assert seen[0].startswith(goal) and len(seen[0]) > len(goal)
+    if pattern == "custom":
+        assert seen[0].count("water" * 600) == 4
+    elif pattern == "general":
+        assert "water" * 600 not in seen[0]
+    assert run["goal"] == goal
+    prompt = agents["a"].prompts[0]
+    assert goal in prompt and "Also create test_kaos_smoke.py" in prompt
+    if pattern != "fallback":
+        assert "t" * 3000 in prompt
+    assert run["state"] == "review", run.get("error")
+
+
+async def test_request_size_checked_even_with_explicit_delivery(setup):
+    root, factory, _ = setup
+    with pytest.raises(ValueError, match="4000"):
+        await factory.plan(str(root), "g" * 4001, "a", "off", delivery={"ready": True})

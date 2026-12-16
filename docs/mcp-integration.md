@@ -625,6 +625,8 @@ All take `--cwd PATH` on the group (`kaos connectors --cwd PATH ls`) to name the
 
 ## Suggest review cases
 
+A project goal can contain 4,000 characters. Each assignment can contain 3,000. With one assignment, preflight checks explicit edits in both fields. You can keep the detailed requirements in the goal.
+
 Call `harness_factory_preflight` with `{"cwd":"/path/to/project","goal":"Apply a minimum charge","assignments":[{"task":"Edit only pricing.py."}]}`. The optional `suggestions` array contains a worker number, a kind and review text. A clear result only covers protected test paths. This read-only check starts no models or test processes. [Walkthrough](factory-cases.md).
 
 ## Inspect specialist evaluation

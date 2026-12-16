@@ -153,7 +153,7 @@ class Queue:
             final = _command(plan.get("acceptance"))
             if not final or final == plan.get("verify"):
                 raise ValueError("Specialists need an independent final acceptance command.")
-        check_assignments(plan["cwd"], workers)
+        check_assignments(plan["cwd"], workers, plan.get("goal"))
         _valid_text(plan.get("verify"), "a test command", 300)
         _valid_text(plan.get("goal"), "a goal", 4000)
         if plan.get("issue") is not None:

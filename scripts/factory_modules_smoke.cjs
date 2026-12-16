@@ -15,6 +15,25 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  };
  await p.goto(process.argv[2]);
  const goal=body.getByLabel('Project request');
+ const long='Build a travel log. '.padEnd(3999,'a')+'🌊';
+ const extra=long+'more';
+ await goal.focus();
+ await p.keyboard.insertText(extra);
+ assert.equal(await goal.inputValue(),extra,'A long paste must stay editable');
+ await body.getByText('Remove 4 characters to continue.',{exact:true}).waitFor();
+ await goal.press('Control+Enter');
+ assert.equal(await goal.evaluate(e=>e.validity.customError),true);
+ await click('Advanced');
+ const advanced=body.getByPlaceholder('What should work when this build is done?');
+ assert.equal(await advanced.inputValue(),extra);
+ await advanced.fill(long);
+ assert.equal(await advanced.inputValue(),long);
+ assert.equal(await advanced.evaluate(e=>e.validity.valid),true);
+ await click('Check assignments');
+ await body.getByText('No protected test edits detected',{exact:true}).waitFor();
+ await click('Simple');
+ assert.equal(await goal.inputValue(),long);
+ await body.getByText('4,000 of 4,000 characters',{exact:true}).waitFor();
  await goal.fill('Build a multi-tenant SaaS to track AI costs. Count retries once and show cost per successful run.');
  await body.locator('.fx-module-grid').getByText('Data boundaries',{exact:true}).waitFor();
  await shot('saas');
@@ -74,6 +93,6 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await body.getByLabel('Use General for this build').uncheck();
  await body.locator('.fx-module').getByText('Offline field surveys',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);
- console.log('Discovery, proof, narrow layout, pin, clear, assignments and approval passed');
+ console.log('Full paste, Unicode, mode switches, discovery, proof, narrow layout, pin, assignments and approval passed');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

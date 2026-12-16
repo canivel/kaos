@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.3" src="https://img.shields.io/badge/version-3.14.3-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.4" src="https://img.shields.io/badge/version-3.14.4-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -65,6 +65,10 @@ In a narrow window, open **Panel** to check the agents. Press Escape to return t
 ## Build from a single prompt
 
 Open **Software Factory → Simple**. Describe what should work and choose **Plan and build**. Kaos uses your configured model, checks for a matching pattern, plans assignments and runs the build in temporary copies. Review the patch before applying it. **Advanced** lets you choose the models, assignments, checks and schedule yourself.
+
+Paste up to 4,000 characters into the [project request](docs/factory-patterns.md#run-from-one-prompt). If your brief is longer, Kaos keeps the full text while you edit it.
+
+[Why a passing build can leave a specialist unscored](docs/tutorials/scoring.md) · [Paste files, edit a prompt and fork a reply](docs/tutorials/conversation.md)
 
 [Try the tip calculator](https://kaosharness.com/docs#simple-build) · [Watch it run](https://youtu.be/X90bRnZjMTo)
 

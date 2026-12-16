@@ -355,6 +355,4 @@ def planning_goal(goal, delivery):
         hint += " The requested preview cannot run here yet. Keep the requested platform. Document setup and what remains untested."
     if not hint:
         return goal
-    if len(goal) + len(hint) > 3998:
-        raise ValueError("Shorten this request to leave room for the preview instructions.")
     return goal + "\n\n" + hint

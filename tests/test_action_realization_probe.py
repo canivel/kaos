@@ -115,3 +115,25 @@ class TestGatesTamperEvidence:
         monkeypatch.setattr(gates, "LOCK_PATH", edited)
         with pytest.raises(LockTamperError):
             gates.load()
+
+
+def test_demo_samples_are_stable_across_interpreters():
+    import os
+    import subprocess
+    import sys
+
+    # Check actual samples. Two processes can agree on a verdict by chance.
+    script = """
+from types import SimpleNamespace
+from demo_action_realization_bench.arms import _seeded_rng
+from demo_action_realization_bench.falsify import _mk_arm
+print(_seeded_rng(SimpleNamespace(incident_id="sample"), "B0").random())
+sample = _mk_arm("B1", acc_action=.25, acc_non_action=.35, acc_sanity=.99, seed=1)
+print(sample.labels({"action"}))
+"""
+    def sample(salt):
+        env = {**os.environ, "PYTHONHASHSEED": str(salt),
+               "PYTHONPATH": os.pathsep.join([str(PROBE_DIR.parent), str(PROBE_DIR.parents[1])])}
+        return subprocess.check_output([sys.executable, "-c", script], env=env, timeout=30)
+
+    assert sample(0) == sample(5663)
