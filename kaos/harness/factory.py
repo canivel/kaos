@@ -118,7 +118,7 @@ def _existing_file(root, target):
         return False
 
 
-def preflight(cwd, assignments):
+def preflight(cwd, assignments, goal=""):
     """Check explicit protected test edits without executing any project or model code."""
     from kaos.harness.plan_checks import edit_targets
 
@@ -151,7 +151,17 @@ def preflight(cwd, assignments):
                     "Write the regression in a new test file and include it in the test command.",
                 )
             )
-    return dict(clear=not issues, workers=len(assignments), issues=issues)
+    from kaos.harness.case_plan import suggestions
+
+    report = dict(clear=not issues, workers=len(assignments), issues=issues)
+    cases = [
+        dict(worker=i, **case)
+        for i, job in enumerate(assignments, 1)
+        for case in suggestions(goal if len(assignments) == 1 else "", job["task"])
+    ]
+    if cases:
+        report["suggestions"] = cases
+    return report
 
 
 def check_assignments(cwd, assignments):
@@ -1198,7 +1208,11 @@ class Factory:
                 session.connect(self, run, source)
                 from kaos.harness.factory_modules import brief
 
+                from kaos.harness import case_plan
+
                 requirements = brief(worker) + factory_recovery.instruction(run, worker)
+                if not run.get("issue") and not run.get("full_turns"):
+                    requirements += case_plan.brief(run["goal"], worker, single=len(run["workers"]) == 1)
                 session.factory_assignment = worker["task"]
                 session.check_mode = run["mode"]
                 self.sessions.append(session)

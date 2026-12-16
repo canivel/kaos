@@ -1,0 +1,56 @@
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
+(async()=>{
+ const b=await chromium.launch({channel:'chrome',headless:true});
+ try{
+ const p=await b.newPage({viewport:{width:1320,height:890},reducedMotion:'reduce'});
+ p.setDefaultTimeout(8600);
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));
+ p.on('response',async r=>{if(r.url().endsWith('/factory')&&!r.ok())console.log('API',r.status(),(await r.text()).slice(-150));});
+ const ui=p.locator('#factory'),body=p.locator('#fx-body');
+ const click=name=>ui.getByRole('button',{name,exact:true}).click();
+ const shot=async name=>{
+    await p.waitForTimeout(380);
+    assert(await body.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(process.env.KAOS_SHOTS)await p.screenshot({path:process.env.KAOS_SHOTS+'/'+name+'.png'});
+ };
+ await p.goto(process.argv[2]);
+ const goal=body.getByLabel('Project request');
+ const brief='Bill three credits per parcel with a minimum of nine credits per shipment.';
+ await goal.fill(brief);
+ await click('Advanced');
+ await body.getByPlaceholder('What should work when this build is done?').fill(brief);
+ const task=body.getByLabel('Worker 1 assignment');
+ await task.fill('Edit only pricing.py. Keep the total function and apply the minimum charge.');
+ const center=loc=>loc.evaluate(e=>e.scrollIntoView({block:'center'}));
+ await center(task);
+ await shot('request');
+ await click('Check assignments');
+ const add=body.getByRole('button',{name:'Add to criteria'});
+ await add.waitFor();
+ await center(body.getByText('Suggested cases',{exact:true}));
+ await shot('suggest');
+ await p.setViewportSize({width:390,height:844});
+ await shot('small');
+ await p.setViewportSize({width:1320,height:890});
+ await add.click();
+ const criteria=body.getByLabel('What to verify');
+ assert.match(await criteria.inputValue(),/minimum/);
+ await criteria.fill('Check 0, 1, 3 and 4 parcels. Expect 9, 9, 9 and 12 credits.');
+ await center(criteria);
+ await shot('adjust');
+ await body.locator('summary').filter({hasText:/^Advanced$/}).first().click();
+ await body.getByPlaceholder('e.g. npm test').fill('python3 -B smoke.py');
+ await body.getByPlaceholder('Optional independent test command').fill('python3 -B acceptance.py');
+ await center(body.getByPlaceholder('Optional independent test command'));
+ await shot('execute');
+ await body.getByRole('checkbox',{name:/Allow automatic edits/}).check();
+ await click('Start build →');
+ const details=body.locator('summary').filter({hasText:/Build details/});
+ await details.waitFor({timeout:30000});
+ if(!await details.evaluate(e=>e.parentElement.open))await details.click();
+ await center(body.getByText('Final acceptance passed',{exact:true}).last());
+ await shot('evidence');
+ assert.deepEqual(errors,[]);
+ console.log('Case planning, custom criteria, independent boundary checks and narrow layout passed');
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exit(1)});

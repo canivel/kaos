@@ -704,6 +704,7 @@ class NativeBackend(Backend):
                 stop, spent = await component.attempt(self, text, **s.component)
                 if stop:
                     return stop
+                finish = component.handoff(self) or finish
             if proposal:
                 from kaos.harness import focused
                 stop, spent = await focused.attempt(self, *proposal)

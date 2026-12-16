@@ -1677,7 +1677,7 @@ async def api_factory(request: Request) -> JSONResponse:
         from kaos.harness.factory_queue import Queue
         if action == "preflight":
             from kaos.harness.factory import preflight
-            return JSONResponse(await asyncio.to_thread(preflight, cwd, data.get("assignments")))
+            return JSONResponse(await asyncio.to_thread(preflight, cwd, data.get("assignments"), data.get("goal", "")))
         if action == "false_alarm":
             from kaos.harness.checks import false_alarm
             if data.get("approved") is not True:

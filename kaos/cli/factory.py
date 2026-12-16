@@ -44,14 +44,14 @@ def execute(action):
 @click.argument("spec", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.pass_context
 def preflight(ctx, spec):
-    """Check a JSON plan for edits to protected tests. No workers or commands run."""
+    """Check protected test paths and suggest boundary cases. Runs no commands."""
     from kaos.harness.factory import preflight as inspect_assignments
 
     def inspect():
         data = json.loads(spec.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             raise ValueError("Expected a JSON plan object.")
-        return inspect_assignments(data["cwd"], data["assignments"])
+        return inspect_assignments(data["cwd"], data["assignments"], data.get("goal", ""))
 
     report = execute(inspect)
     emit(report)

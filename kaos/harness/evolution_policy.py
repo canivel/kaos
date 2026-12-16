@@ -187,3 +187,23 @@ def sample(w, passed, run, state):
         control=passed and ev.get("without") == [1, 1],
         efficient=passed and 0 < calls <= 2 and 0 < elapsed <= 60,
     )
+
+
+def window_summary(evidence, level):
+    """Sensitivity to one changed result in the same recent window used for scoring."""
+    cutoff = time.time() - MAX_AGE
+    rows = [r for r in evidence if r["at"] >= cutoff][:50]
+    n = len(rows)
+    hits = sum(r["verdict"] == "verified" for r in rows)
+    next_level = level + 1
+    target = None
+    if next_level < len(THRESHOLDS):
+        count, threshold = THRESHOLDS[next_level]
+        target = dict(level=next_level, verified=count, score=threshold)
+    return dict(
+        deliveries=n,
+        verified=hits,
+        pass_percent=round(100 * hits / n, 1) if n else None,
+        one_result_points=round(100 / n, 1) if n else None,
+        next_level=target,
+    )
