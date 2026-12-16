@@ -98,7 +98,8 @@ def test_path(command):
     if len(paths) != 1 or not re.fullmatch(r"[\w./-]+", paths[0]):
         return None
     path = Path(paths[0])
-    if path.is_absolute() or ".." in path.parts or path.name.startswith("-"):
+    # A rooted Windows path without a drive is still outside the project.
+    if path.anchor or ".." in path.parts or path.name.startswith("-"):
         return None
     # The command must invoke this script directly. A path passed to an
     # unrelated wrapper or inline expression is not evidence of a test run.

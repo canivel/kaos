@@ -311,7 +311,7 @@ def test_changed_evaluator_invalidates_proof(monkeypatch):
         "x.js", "// ignore\nx= foo(1)"
     )
     assert cases.structural("x.py", "x = foo(1)") == cases.structural("x.py", "x=foo(1) # ignore")
-    for cmd in ["test", "python ../other.py", "python /external/root.py", "python x.py y.py"]:
+    for cmd in ["test", "python ../other.py", "python /external/root.py", "python C:/external/root.py", "python //server/share/root.py", "python x.py y.py"]:
         assert cases.test_path(cmd) is None
 
 

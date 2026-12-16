@@ -4,6 +4,7 @@ import asyncio
 import json
 from pathlib import Path
 import time
+import os
 import shutil
 import subprocess
 from types import SimpleNamespace
@@ -414,7 +415,9 @@ async def test_a_slow_command_keeps_running_and_hands_back_control(tmp_path, mon
     # quoting, heredocs and a fresh shell each time survive the wrapper
     out = await t.bash("cat <<'EOF'\n$HOME \"q\" 'x' \\n\nEOF\ncd / && pwd")
     assert out == "$HOME \"q\" 'x' \\n\n/\n"
-    assert (await t.bash("pwd")).strip() == str(tmp_path.resolve())
+    # Git Bash prints /c/... on Windows. Compare the native absolute path.
+    pwd = 'cygpath -w "$PWD"' if os.name == "nt" else "pwd"
+    assert Path((await t.bash(pwd)).strip()).resolve() == tmp_path.resolve()
     # the wait is cut to a share of what is left of the task's time
     late = H.EnvironmentTools(LocalEnv(tmp_path), cwd=str(tmp_path), deadline=time.time() + 8)
     t0 = time.time()
