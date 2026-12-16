@@ -24,7 +24,7 @@ The following sections preserve the original design and research. Specialist dev
 | 3.14 | Choose whether each specialist evolves. Inspect levels, replay evidence, freeze a version or undo a change. | Automated comparisons, opt-out, human feedback, promotion, demotion, retirement and recovery work in all five modules. |
 | 4.0 | Share reviewed deterministic checks with team runners. | 3.14 complete. Verify team isolation, budgets, independent approvals and audit history. A personal setting never enrolls the team. |
 
-Implementation can start alongside 3.11 remote review. Developing a mobile app inside Factory is separate from the Kaos phone clients planned for 4.1.
+Implementation can start alongside 3.11 remote review. Developing a mobile app inside Factory is separate from the Kaos phone clients planned for 4.0.
 
 ## Design constraint for every module
 

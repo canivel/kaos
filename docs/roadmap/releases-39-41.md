@@ -25,6 +25,16 @@ The team queue, paid remote access, four messaging integrations and both native 
 3. Exercise the same project through [Slack, WhatsApp, Discord and Telegram](../messaging-pilot.md). Confirm retries never create duplicate jobs or approvals.
 4. Continue the same session on [iOS and Android](../../mobile/README.md). Confirm the user can revoke access and recover a pending decision after reconnecting. Require signed upgrades and independent review before public availability.
 
+### What we verified locally
+
+| Test | Observed result | Still needed |
+| --- | --- | --- |
+| Team queue at 390, 720 and 1300 pixels | Project budget, pending checks and private message decisions stayed visible. | Separate runner machines, tenant isolation and hosted recovery. |
+| Four simulated providers | A pending request required local confirmation. An expired or revoked decision could not act, and an older decision could not target a newer build. | Live enrollment, delivery receipts and rate limits for each provider. |
+| iOS Simulator and Android Emulator | Each client reviewed a disposable build. We revoked access while the app was in the background. Each made zero requests while inactive and checked once on return. | Signed upgrades on phones, accessibility, dictation, notifications and reconnection over the managed relay. |
+
+Reproduce the [mobile checks](../../mobile/README.md#reproduce-the-simulator-trial) and [message checks](../messaging-pilot.md#find-a-request-awaiting-a-decision) with a disposable project. Keep hosted access disabled until independent review and device testing are complete.
+
 ## Paid cloud and mobile remote control
 
 For 4.0, plan an opt-in outbound relay for paid customers. Work stays on the original computer. Keep command data, prompts, code and credentials out of relay logs. Test device binding, expiry, encryption, tenant isolation, lost devices, cost limits and revocation. Require an independent security review before launch.
