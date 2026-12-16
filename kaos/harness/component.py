@@ -6,7 +6,7 @@ import asyncio
 import re
 from pathlib import Path
 
-from kaos.harness import regression
+from kaos.harness import factory_recovery, regression
 from kaos.harness.focused import _stop
 
 SOURCE = {
@@ -26,9 +26,44 @@ SOURCE = {
 BLOCK = re.compile(r"```[\w.+-]*[ \t]*\r?\n(.*?)^```", re.S | re.M)
 
 
+_ADVICE = {
+    "dependency": "Check imports and references to other files.",
+    "syntax": "Check the file syntax.",
+    "interface": "Check the public signature and input and output types.",
+    "behavior": "Check the requested behavior on small and boundary inputs.",
+    "rule": "Keep the active project check when revising the implementation.",
+}
+
+
+def handoff(backend):
+    """Keep the first failed check in view when the model switches to tools."""
+    reason = getattr(backend, "_component_failure", None)
+    if not reason:
+        return None
+    from kaos.harness.factory_finish import FileHandoff
+
+    s = backend._session
+    run = s.run
+    message = "The draft was not applied. " + _ADVICE[reason]
+    finish = None
+    if (
+        not run.get("full_turns")
+        and not run.get("issue")
+        and run.get("acceptance")
+        and run["acceptance"] != run["verify"]
+        and getattr(s, "factory_target", None) == s.component["path"]
+    ):
+        finish = FileHandoff(s.component["path"], s.component["command"])
+        message += " Submit the complete assigned file with write_file. Kaos verifies it."
+    backend._task_message["content"] += "\n" + message
+    s._check_event(note="Continuing with tools. " + message)
+    return finish
+
+
 async def attempt(backend, text, path, inputs, command, original, brief, evolved=False):
     """No model-selected paths, commands or tools. Return calls spent even on defer."""
     s = backend._session
+    backend._component_failure = None
     if (
         backend.plan
         or backend.depth
@@ -143,10 +178,11 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
 
             problems = conflicts(s, path, content)
             if problems:
+                backend._component_failure = backend._component_failure or "rule"
                 s._check_event(note="Draft violates a project check. Requesting a correction.")
                 messages.extend(
                     [
-                        {"role": "assistant", "content": response.content},
+                        {"role": "assistant", "content": f"```\n{content}\n```"},
                         {
                             "role": "user",
                             "content": "Project check failed. Repair this file.\n"
@@ -171,14 +207,16 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
             s.workspace.write_text(path, content)
             s._check_event(note=f"Verified {path} in an isolated copy.")
             return _stop(backend, f"Verified {path}.", "end_turn"), calls
-        s._check_event(note=f"Verification failed for {path}.")
+        reason = factory_recovery.failure_kind(check.output)
+        backend._component_failure = backend._component_failure or reason
+        s._check_event(note=f"Verification failed for {path}. " + _ADVICE[reason])
         messages.extend(
             [
-                {"role": "assistant", "content": response.content},
+                {"role": "assistant", "content": f"```\n{content}\n```"},
                 {
                     "role": "user",
                     "content": "Verification failed. Repair this file or reply DEFER.\n"
-                    + check.output[-1000:],
+                    + _ADVICE[reason],
                 },
             ]
         )
