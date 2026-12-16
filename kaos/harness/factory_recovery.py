@@ -24,11 +24,79 @@ def failure_kind(output):
     return category
 
 
+def _missing_export(command, output):
+    """Locate a direct import in the owner's script. Never forward the requested name."""
+    from pathlib import PurePosixPath
+
+    from kaos.harness.evolution_cases import test_path
+
+    script = test_path(command)
+    if not script:
+        return None
+    lines = output.strip().replace("\\", "/").splitlines()
+    if script.endswith(".py") and len(lines) == 4:
+        if lines[0] != "Traceback (most recent call last):":
+            return None
+        frame = re.fullmatch(
+            r'  File "([^"]+/)' + re.escape(script) + r'", line \d+, in <module>', lines[1]
+        )
+        error = re.fullmatch(
+            r"ImportError: cannot import name '(\w+)' from '([\w.]+)' \((.+)\)", lines[3]
+        )
+        if not frame or not error:
+            return None
+        symbol, module, origin = error.groups()
+        if lines[2].strip() != f"from {module} import {symbol}":
+            return None
+        if not all(part.isidentifier() for part in module.split(".")):
+            return None
+        target = module.replace(".", "/") + ".py"
+        if origin == frame[1] + target:
+            return target
+    if script.endswith((".js", ".mjs")) and len(lines) >= 4:
+        if not re.fullmatch(r"file:///.+/" + re.escape(script) + r":\d+", lines[0]):
+            return None
+        error = re.fullmatch(
+            r"SyntaxError: The requested module '\./((?:[\w-]+/)*[\w-]+\.m?js)' "
+            r"does not provide an export named '([\w$]+)'",
+            lines[3],
+        )
+        if not error or not re.fullmatch(r"\s*\^+", lines[2]):
+            return None
+        if any(
+            line
+            and not re.fullmatch(r"(?:\s+at (?:.*\()?node:[\w/.:_-]+\)?|Node\.js v[\w.-]+)", line)
+            for line in lines[4:]
+        ):
+            return None
+        target, symbol = error.groups()
+        if re.fullmatch(
+            r"""import\s*\{\s*"""
+            + re.escape(symbol)
+            + r"""\s*\}\s*from\s*(['"])\./"""
+            + re.escape(target)
+            + r"""\1;?""",
+            lines[1].strip(),
+        ):
+            return (PurePosixPath(script).parent / target).as_posix()
+    return None
+
+
 def diagnose(run, number, evidence):
     """Return a coarse category and a routing hint, never the command or test output."""
     output = evidence["output"]
     category = failure_kind(output)
     workers = run["workers"]
+    if not number and (target := _missing_export(run.get("acceptance", ""), output)):
+        # Keep this a hint for the existing opt-in retry. Never use it for scoring.
+        owners = [w["number"] for w in workers if target in w["files"]]
+        if len(owners) == 1:
+            return dict(
+                category="dependency",
+                worker=owners[0],
+                exit=evidence["exit"],
+                reason="missing_export",
+            )
     if not number and len(workers) == 1:
         number = 1
     if not number:
@@ -88,6 +156,11 @@ def instruction(run, worker):
     info = run.get("recovery")
     if not info or info["worker"] != worker["number"]:
         return ""
+    if info.get("reason") == "missing_export":
+        return (
+            "\nThe combined check could not import a public name. "
+            "Check the exact spelling and export in the assigned interface."
+        )
     return (
         "\nThe combined acceptance check failed. "
         + {

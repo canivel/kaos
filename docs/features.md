@@ -17,6 +17,10 @@
 
 [Check an inconclusive evaluation](factory-levels.md#when-kaos-leaves-a-specialist-unscored) when a runner runs out of resources or repeated controls disagree.
 
+## Kaos 3.14.6
+
+- [Find the worker responsible for a missing export](factory-recovery.md#when-the-final-test-cannot-import-a-name). Read the reason in Desktop, the CLI summary or MCP. Recovery stays optional.
+
 ## Kaos 3.14.5
 
 - [Watch a Linear issue](factory-39.md#watch-specific-linear-issues) or a GitHub label from the CLI. Workers use your own reproduction plan. Kaos rechecks the revision before dispatch.

@@ -2,6 +2,11 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.14.6] - 2026-12-16
+
+- [Identify a missing export](docs/factory-recovery.md#when-the-final-test-cannot-import-a-name) reported by a direct Python or JavaScript module import in the final check. Show the worker in Desktop, CLI and MCP when the changed file has one owner.
+- With **Retry once** enabled, give that worker a general reminder about public names. Keep unrelated work and run the checks again. The retry message omits names and test output.
+
 ## [3.14.5] - 2026-12-16
 
 - [Watch specific Linear issues](docs/factory-39.md#watch-specific-linear-issues) from the CLI with the same sign-in you use in chat. Supply a fixed plan, an independent acceptance test and a budget for each job. Only active, unassigned revisions qualify.

@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.5" src="https://img.shields.io/badge/version-3.14.5-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.6" src="https://img.shields.io/badge/version-3.14.6-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -109,6 +109,8 @@ Three parts of a wildlife app need the same fix. Photo import and field notes al
 ## Retry the part that failed
 
 A bird journal loads correctly but fails when you save a sighting. The journal worker forgot to import the name formatter. Kaos keeps the formatter, retries the journal worker and checks both files together. Enable **Retry once** to allow this within the existing budget.
+
+A different failure can happen before the test even starts. If the test imports `record` and the worker wrote `append_item`, the module loads but the import fails. Kaos can [identify the worker from a direct Python or JavaScript import](docs/factory-recovery.md#when-the-final-test-cannot-import-a-name). The retry message leaves out the test output and the name it expected.
 
 [![Two workers in Kaos, with one retained checkpoint and one successful retry](website/assets/tutorials/recovery.webp)](https://youtu.be/EszPOHLsgbg)
 

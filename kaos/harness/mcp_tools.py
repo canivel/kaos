@@ -43,7 +43,7 @@ TOOLS: list[dict[str, Any]] = [
      "description": "List recent builds. Set scheduled to true for the project queue and tracker name without ticket details, goals, prompts or commands.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD,"scheduled":{"type":"boolean"}}}},
     {"name": "harness_factory_show",
-     "description": "Read worker checkpoints, routing, acceptance, retry diagnostics, issue reproduction, preview type, skipped checks and browser verdicts. Set remote_audit for recent review action names and times. No secrets or patches.",
+     "description": "Read worker checkpoints, routing, acceptance, retry diagnostics including missing exports, issue reproduction, preview type, skipped checks and browser verdicts. Set remote_audit for recent review action names and times. No secrets or patches.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD, "run_id":{"type":"string"}, "remote_audit":{"type":"boolean"}},
                       "required":["run_id"]}},
     {"name": "harness_lessons",

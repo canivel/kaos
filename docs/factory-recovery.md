@@ -34,6 +34,25 @@ The worker receives a general diagnostic such as a missing dependency. The retry
 
 Ambiguous ownership, overlapping edits that needed reconciliation, exhausted budgets and failed retries stop automatic recovery. Scheduled runs, issue jobs, checkpoint rechecks and affected workers already retried or undergoing evolution need separate review. Individual worker checks still use the fallback configured for that assignment.
 
+## When the final test cannot import a name
+
+Suppose a bird journal should expose `record`. The worker implements the right behavior under a different name. The project check imports the module successfully, but the first line of the final test fails.
+
+```python
+from journal import record
+```
+
+Kaos 3.14.6 can identify the worker who changed `journal.py` even though the failure happened in the test file. A direct named JavaScript import such as `import { record } from './journal.mjs'` works the same way with Node.
+
+1. Put the required public name in your project interface or assignment. Give the final check its own script and invoke it directly, for example with `python3 -B acceptance.py` or `node acceptance.mjs`.
+2. Leave **Retry once** off to inspect the diagnosis first. Select it before the build to let Kaos retry within the existing budget. The usual limits on retries still apply.
+3. Look for the worker number in the result. When recovery runs, inspect **Retry** and **Kept** to see whose work was repeated. Kaos repeats dependent assignments if their input changed.
+4. Review the new patch and both checks before applying. The worker gets a reminder to check spelling and exports. Kaos leaves the expected name, path and test output out of that reminder. The worker may still read files in its workspace.
+
+The matching logic looks for a single direct import, a recognizable interpreter error and one owner of the changed module. It does not follow package aliases or resolve arbitrary import graphs. Wrappers, custom error formatting, additional output and indirect imports can prevent this match. Other diagnostics still apply. The hint cannot promote or demote an agent.
+
+For an isolated walkthrough from a source checkout with Playwright and Chrome available, run `KAOS_SMOKE_MISSING_EXPORT=1 PYTHONPATH=. python scripts/factory_recovery_smoke.py`. This uses scripted workers, real checks and a temporary project. The default walkthrough still shows the missing dependency example above.
+
 ## Let General finish a file earlier
 
 For a native General assignment that starts with `Edit only PATH.` and has a separate final check, a complete file submitted with `write_file` can finish the worker after the project check passes. Partial edits continue normally. Final checks still run on the combined patch. Choose **Keep General workers running** under the advanced verification settings for longer workflows. Omit the single-file directive for a multi-file assignment.
@@ -45,4 +64,4 @@ kaos factory simple "Prevent duplicate sightings" --cwd . --retry-acceptance --a
 kaos factory show RUN_ID --summary
 ```
 
-The first command spends model calls and runs project commands in temporary copies. For a trusted JSON plan passed to `kaos factory run`, set `"retry_acceptance": true` to enable recovery or `"full_turns": true` to keep General workers running after a full-file submission. Both options default to false. Read `diagnosis` and `recovery` with `harness_factory_show`. The MCP response omits raw logs and cannot approve a retry.
+The first command spends model calls and runs project commands in temporary copies. For a trusted JSON plan passed to `kaos factory run`, set `"retry_acceptance": true` to enable recovery or `"full_turns": true` to keep General workers running after a full-file submission. Both options default to false. Read `diagnosis` and `recovery` with `harness_factory_show`. A matched export failure includes `"reason": "missing_export"` and a worker number. The reason identifies the first failure on a retry, even when the final result passes. The MCP response omits raw logs and cannot approve a retry.

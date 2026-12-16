@@ -21,6 +21,8 @@ Call `harness_factory_workflow` with `{"cwd":"/projects/habits","goal":"Build fo
 
 To check a specific platform, add `"target":"ios"` to that environment request. The available values match `kaos factory environment --help`. The override applies to this preview only.
 
+In 3.14.6, `harness_factory_show` can report `diagnosis.reason` or `recovery.reason` as `missing_export` when the final test cannot import a name from one worker’s file. Look at `worker` and, for a retry, `rerun` and `status`. A reason on a passed recovery describes the first attempt. The diagnosis omits test output and imported names. [Try the example](factory-recovery.md#when-the-final-test-cannot-import-a-name).
+
 For a specialist, inspect `workers[].evaluation` on `harness_factory_show`. An inconclusive verdict can include `evaluation_reason`. A value of `runner_capacity` calls for checking runner resources. With `different_failures`, inspect the independent test before using it for credit. These fields omit the underlying test output.
 
 The `result` object on `harness_factory_show` reports `files_changed`, `applied`, `generated_test`, `skipped_checks` (up to four detected skip messages) and `preview` (static, node, node-ws, python-web, python, forecast, ios, android or none). Preview type describes support. This tool does not start a server or return project text. [Inspect a local result](factory-results.md).

@@ -40,7 +40,7 @@ The retry summary shows which assignments ran again and which checkpoints Kaos k
 
 Both checks passed on the new build. I can inspect the patch and decide whether to apply it. When Kaos can’t identify a worker, it stops and shows me the failure.
 
-Open Build details to inspect the combined patch and final checks. If a retry also fails, inspect the project and revise the plan before starting again.
+Open Build details to inspect the combined patch and final checks. If a retry also fails, inspect the project and revise the plan before starting again. If the final test imports a missing name directly from a Python or JavaScript module, look for the worker who changed that file. Check its public names against the assignment.
 
 ## Check your result
 

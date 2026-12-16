@@ -1936,11 +1936,14 @@
       const info=node('box',line(title(label),node(retry?.status==='passed'?'green':'tag',retry?'1 of 1 retries':'No automatic retry')));
       if(retry){
         const kept=w.filter(one=>!retry.rerun.includes(one.number)).map(one=>one.number);
-        const reported=category[retry.category]||'an error';
+        const reported=retry.reason==='missing_export'?'a missing export in Worker '+retry.worker+'’s file':category[retry.category]||'an error';
         info.append(small('The first acceptance test reported '+reported+'. '+(retry.status==='passed'?'The new build passed the project and acceptance checks.':'The original budget still applies.')),
           line(node('tag','Retry · '+retry.rerun.map(i=>'Worker '+i).join(', ')),kept.length>0&&node('green','Kept · '+kept.map(i=>'Worker '+i).join(', '))));
       }
-      if(r.diagnosis)info.append(small((reason.worker?'Worker '+reason.worker+' · ':'No single worker identified. ')+(names[reason.category]||'Review the evidence')+'.'));
+      if(r.diagnosis){
+        const advice=reason.reason==='missing_export'?'Check the spelling and export of the public name the final test imports':names[reason.category]||'Review the evidence';
+        info.append(small((reason.worker?'Worker '+reason.worker+' · ':'No single worker identified. ')+advice+'.'));
+      }
       intro.append(info);
     }
     body.replaceChildren(intro,...(finished?[outcome(r,verified),details('Build details · workers, patch and tests',evidence,!verified || !!r.issue)]:
