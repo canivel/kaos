@@ -44,6 +44,8 @@ When a single check triggers a repair, Kaos can compare the actual edit immediat
 | Pass | Assertion fails | Flag the turn for review and count one regression. Inspect or undo the edit. Kaos leaves it in the workspace. |
 | Fail | Fail | Skip the comparison. |
 
+A test runner can exit successfully when every test was skipped. Kaos treats recognized all-skipped summaries from pytest, unittest, Node and Jest as inconclusive. When one test runs and another is skipped, the passing test can still count. A custom command without a recognizable summary still relies on its exit status.
+
 Kaos records at most one result per check per conversation. It skips ambiguous triggers, recognized test or runner changes, missing permissions, unavailable isolation, timeouts, inconsistent runs and unrecognized failures. A skipped comparison has no effect on the decision. The comparison measures the repair, so a poor repair can count against a useful rule.
 
 The comparison needs a known project test command and uses one slot in the rolling 24-hour replay budget shared with lesson evaluations. It makes no additional model calls. Set `harness.auto.credit_per_day` to `0` to turn off automatic comparisons while keeping checks active.
