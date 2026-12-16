@@ -110,6 +110,8 @@ A bird journal loads correctly but fails when you save a sighting. The journal w
 
 The [team runner development preview](docs/team-runners.md) shows which builds need review, how many calls are reserved and which check revision is active. You can reproduce a lost worker and an offline rule update with temporary local projects. Hosted access is still under development.
 
+[Replay seven revisions in four local projects](docs/team-runners.md#catch-up-before-the-next-approval) and inspect the exact lines each copy flags after reconnecting.
+
 The [messaging pilot](docs/messaging-pilot.md#inspect-an-offline-link) runs sample requests from Slack, Discord, Telegram and WhatsApp through a disposable Factory build. The local queue shows link expiry and waiting messages. Live provider connections are still in development.
 
 ## Design your own Factory workflow

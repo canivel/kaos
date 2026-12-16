@@ -140,3 +140,47 @@ async def test_worker_cancel_keeps_full_budget(bound, env):
     with pytest.raises(asyncio.CancelledError):
         await asyncio.wait_for(job, 10)
     assert owner.status()["jobs"][0]["state"] == "uncertain" and owner.status()["spent"] == 4
+
+
+@pytest.mark.asyncio
+async def test_sync_before_review_and_never_after_approval(env, tmp_path):
+    from kaos.harness.runner_sync import for_review, export_selection
+    from kaos.harness.workspace import scope_key
+
+    if detect_sandbox() == "none":
+        pytest.skip("Requires an offline sandbox.")
+    root, db = env
+    service = Factory(db, None)
+    plan = dict(
+        cwd=str(root), goal="Return two", verify=VERIFY, acceptance=ACCEPT,
+        assignments=agent_pool.compile_team([JOB]),
+    )
+    rule = checks.Rule(".", "call", "obsolete")
+    key = service.bank.add("author", "record", checks.canonical(rule), kind="check").entry_id
+    pin, rows = export_selection(service.bank, "author", [key])
+    store = Coordinator(tmp_path / "control.db")
+    store.provision("one", "app", "owner", 5, pin)
+    submitter, reviewer, worker = (store.bind("one", "app", x) for x in "abc")
+    owner = store.bind("one", "app", "owner")
+    for user, role in [("a", "submit"), ("b", "review"), ("c", "run")]:
+        owner.grant(user, [role])
+    seen = []
+
+    def resolve(*args):
+        seen.append(args)
+        return rows
+
+    with pytest.raises(PermissionError):
+        prepare(service, plan, "auto", 4, sync_checks=for_review(
+            worker, "another", enabled=True, fetch=resolve
+        ))
+    assert not seen
+    link = for_review(worker, scope_key(root), enabled=True, fetch=resolve)
+    inputs = prepare(service, plan, "auto", 4, sync_checks=link)
+    assert inputs["checks"] == pin and seen == [("one", "app", 1, pin)]
+    request = submitter.submit("work", limit=4, **inputs)
+    reviewer.approve(request["id"], **inputs)
+    router = ScriptedRouter([proposal("def value():return 2\n")])
+    outcome = await execute(worker, db, router, {}, plan, "auto", 4)
+    assert outcome["receipt"]["passed"] and owner.status()["spent"] == 1
+    assert len(seen) == 1

@@ -42,7 +42,7 @@ def _limits(config, limit):
     return ceiling, actual
 
 
-def prepare(service, plan, mode, limit):
+def prepare(service, plan, mode, limit, *, sync_checks=None):
     """Capture the same project, active checks and tool policy Factory verifies."""
     if not isinstance(plan, dict) or set(plan) - set(FIELDS) or mode not in ("auto", "review"):
         raise ValueError("Choose an explicit team plan and active check policy.")
@@ -53,6 +53,8 @@ def prepare(service, plan, mode, limit):
         Factory._validate_root(ws)
         if ws.check_sandbox == "none":
             raise ValueError("An offline sandbox is required.")
+        if sync_checks is not None:
+            sync_checks(service.bank, ws.scope)
         base = seal(service, ws, ws.snapshot("team runner approval"), mode, plan["assignments"])
         active = manifest(service.bank, ws.scope)
     return dict(plan=_fingerprint([plan, mode, limits, ceiling, limit]), base=base, checks=active)

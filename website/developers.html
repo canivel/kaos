@@ -75,6 +75,8 @@ kaos factory modules mobile --cwd . --pin "$DIGEST" --approve</code></pre>
 <p><a href="docs.html#run-plan">Test a server, model or mobile app →</a></p></section>
 <section id="team-runners"><p class="label">Development preview · Local host</p>
 <h2>See why a build is waiting</h2>
+
+<p>An opted-in runner can refresh approved checks before the next review. Try <code>PYTHONPATH=. python benchmarks/factory/runners/reconnect.py</code> from a source checkout. Four local projects reconnect at different times. The test checks which lines each one flags after a rule changes or a reviewer restores an earlier version.</p>
 <p>In a linked project, open <strong>Software Factory → Build queue</strong>. Check which jobs need approval and which calls are reserved. If a worker disconnects after starting, Kaos keeps its allowance until an administrator confirms usage.</p>
 <p>Use <code>kaos factory team-status --cwd .</code> or call <code>harness_factory_runs</code> with <code>{"cwd":".","team":true}</code>. Both show counts without names, prompts or source files. An unlinked folder returns <code>{"team":null}</code>.</p>
 

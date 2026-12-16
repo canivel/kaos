@@ -39,6 +39,20 @@ The first command opens a temporary desktop server and checks the screen in head
 2. A submitter proposes the new digest against the current revision and attaches an evidence digest. A different reviewer checks the actual change and evidence locally. The coordinator stores only the digests and decision.
 3. Approval advances the revision. Competing proposals become stale. Unstarted work under the old version is cancelled. Running work becomes uncertain and cannot return a successful receipt.
 4. A connected runner with sync enabled can install the reviewed selection in a single local transaction. An offline worker can skip intermediate revisions. If its private checks differ or someone retired a rule locally, resolve the difference before reconnecting. A failed import leaves the previous checks intact.
+
+### Catch up before the next approval
+
+A developer works offline while a reviewer retires a check, approves a replacement and then restores an earlier set. On reconnect, only the current reviewed set matters. Run the following local exercise from the repository root.
+
+```sh
+PYTHONPATH=. python benchmarks/factory/runners/reconnect.py
+```
+
+Four disposable copies close and reopen their local databases on different schedules. The test applies seven revisions, including three rollbacks. It checks the exact lines flagged in each copy and repeats each refresh with the same pin. The 19 repeated checks require no additional transfers. All four copies finish with 32 matching lines and no model calls.
+
+A trusted host can bind `runner_sync.for_review(worker, scope, enabled=True, fetch=resolver)` to the linked local workspace and pass that callback to `runner_factory.prepare` as `sync_checks`. The resolver receives the bound organization, project, revision and digest. It returns only a list of canonical check strings. Keep the resolver local to each authorized host. A plan cannot provide one.
+
+Kaos verifies the runner’s permission before fetching and again before installing. A changed revision or a local disagreement stops preparation. Review the local change before retrying. Approve the resulting plan on the intended runner. Execution checks the approved snapshot again without refreshing it. Every local path needs its own approval.
 5. To restore an earlier selection, submit its digest for review again. Approval creates a new revision. Previous leases stay invalid.
 
 ## Host integration

@@ -99,3 +99,58 @@ def test_local_retirement_is_not_undone_on_reconnect(pilot):
     with pytest.raises(ValueError, match="local rule changes"):
         install(runner, bank, "local", rows, revision=2, enabled=True)
     assert bank.get(key)["status"] == "superseded"
+
+
+def test_refresh_skips_missed_versions_and_keeps_fresh_replica_offline(pilot):
+    from kaos.harness.runner_sync import refresh
+
+    owner, runner, bank, publish, add, empty = pilot
+    x, y = add("retired"), add("current")
+    publish([x])
+    rows = publish([y])
+    fetched = []
+
+    def resolve(*args):
+        fetched.append(args)
+        return rows
+
+    def pull(enabled=True):
+        return refresh(runner, bank, "local", enabled=enabled, fetch=resolve)
+
+    with pytest.raises(PermissionError):
+        pull(False)
+    assert not fetched
+    first = pull()
+    assert first["added"] == 1 and first["revision"] == 3
+    assert pull()["added"] == 0
+    assert fetched == [("org", "app", 3, first["checks"])]
+    rows = publish([], rollback=1)
+    assert pull()["retired"] == 1
+    assert manifest(bank, "local") == empty
+    owner.grant("c", [])
+    with pytest.raises(PermissionError):
+        pull()
+    assert len(fetched) == 2
+
+
+@pytest.mark.parametrize("change", ["offline", "revoke", "newer", "wrong-set"])
+def test_refresh_rechecks_grant_and_version_after_fetch(pilot, change):
+    from kaos.harness.runner_sync import refresh
+
+    owner, runner, bank, publish, add, empty = pilot
+    rows = publish([add("old")])
+
+    def resolve(*args):
+        if change == "offline":
+            raise ConnectionError("offline")
+        if change == "revoke":
+            owner.grant("c", [])
+        if change == "newer":
+            publish([], rollback=1)
+        return [] if change == "wrong-set" else rows
+
+    expected = {"revoke": PermissionError, "offline": ConnectionError}.get(change, ValueError)
+    with pytest.raises(expected):
+        refresh(runner, bank, "local", enabled=True, fetch=resolve)
+    assert manifest(bank, "local") == empty
+    assert not list(checks.entries(bank, "local", None))
