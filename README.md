@@ -114,6 +114,14 @@ A bird journal loads correctly but fails when you save a sighting. The journal w
 
 [Set up a retry](docs/factory-recovery.md) · [Watch the scripted example](https://youtu.be/EszPOHLsgbg)
 
+## Test a team queue locally
+
+The [team runner development preview](docs/team-runners.md) shows which builds need review, how many calls are reserved and which check revision is active. You can reproduce a lost worker and an offline rule update with temporary local projects. Hosted access is still under development.
+
+[Replay seven revisions in four local projects](docs/team-runners.md#catch-up-before-the-next-approval) and inspect the exact lines each copy flags after reconnecting.
+
+The [messaging pilot](docs/messaging-pilot.md#inspect-an-offline-link) runs sample requests from Slack, Discord, Telegram and WhatsApp through a disposable Factory build. The local queue shows link expiry and waiting messages. Live provider connections are still in development.
+
 ## Design your own Factory workflow
 
 A wildlife survey needs to work offline. Define what a valid sighting looks like, import the **Application state** step from Mobile and tell the second worker to wait for the form. Pin that plan to the survey project. For a different task, choose **Use General for this build**.

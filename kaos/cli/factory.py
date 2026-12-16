@@ -895,3 +895,21 @@ def evolution_command(obj, cwd, mode, limit, action, key, run, candidate, approv
             )
         )
     )
+
+
+@factory.command("team-status")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True))
+def team_status(cwd):
+    """Read aggregate runner usage for a locally linked project."""
+    from kaos.harness.runner_report import report
+
+    emit({"team": execute(lambda: report(cwd))})
+
+
+@factory.command("message-status")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True))
+def message_status(cwd):
+    """Read link counts and deadlines from the local messaging pilot."""
+    from kaos.harness.message_report import report
+
+    emit({"messaging": execute(lambda: report(cwd))})

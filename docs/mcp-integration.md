@@ -634,3 +634,15 @@ Call `harness_factory_preflight` with `{"cwd":"/path/to/project","goal":"Apply a
 Read the project policy, daily usage, recent decisions and per-specialist evidence with the existing read-only call. The public report omits model names and rule text. Changes to [specialist evolution](factory-levels.md) require local approval.
 
 Call `harness_factory_workflow` with `{"cwd":"/projects/demand","goal":"Inspect specialist results","evolution":true}`. You get project-scoped specialist IDs, roles, versions, outcome counts, latest result and freeze state. The tool excludes prompts, filenames and commands. Use `harness_factory_show` on the individual build for worker verdicts. Selection, freezing and approval remain in the desktop and CLI. [Walkthrough](factory-specialists.md#evaluate-each-change)
+
+### Team runner preview
+
+Call `harness_factory_runs` with `{"cwd":"/projects/festival","team":true}` for aggregate local runner counts. This selects the team view even if `scheduled` is also present. An unlinked folder returns `{"team":null}`. The host controls which project folders can display a summary. The client cannot select an identity, read a worker token or approve a plan. [Inspect a sample budget](team-runners.md).
+
+The revision describes the coordinator. This read-only tool cannot fetch or install checks. [Test worker catch-up](team-runners.md#catch-up-before-the-next-approval) separately.
+
+The budget separates confirmed use (`spent`), interrupted work awaiting a receipt (`held`), active reservations (`reserved`) and calls available to start new work (`available`).
+
+### Local messaging preview
+
+Use `harness_factory_runs` with `{"cwd":".","messaging":true}` for explicitly exposed [offline adapter counts](messaging-pilot.md#inspect-an-offline-link). Messaging takes precedence over the team and schedule views. Each row includes the provider, number of links and pending requests, earliest link expiry and earliest waiting request deadline. Dates are Unix seconds. No message body or key is returned.
