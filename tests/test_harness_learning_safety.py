@@ -283,11 +283,13 @@ async def test_each_use_of_memory_is_recorded_with_its_model_and_cost(afs, repo)
 
 
 async def test_no_credit_if_the_comparison_skipped_all_tests(afs, repo):
+    from tests._test_command import python_command
+
     src = await learned_session(afs, repo)
     cand = autopilot.credit_candidate(afs, src.scope)
     out = await measure_credit(
         afs, Workspace(repo, sandbox="none"), cand["entry_id"], cand["task"],
-        f'"{sys.executable}" -m unittest discover', lambda: ACPBackend(spec(FAKE_ACTIONS=[{"say": "ok"}])),
+        f'{python_command()} -m unittest discover', lambda: ACPBackend(spec(FAKE_ACTIONS=[{"say": "ok"}])),
         snapshot=cand["snapshot"])
     assert out["delta"] is None and out["trials"] == 0
     assert out["skipped"] == 1 and len(out["runs"]) == 2

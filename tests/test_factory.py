@@ -894,9 +894,11 @@ async def test_six_long_pattern_steps_fit_beside_the_project_request(setup):
 
 @pytest.mark.parametrize("stage", ["worker", "combined", "acceptance"])
 async def test_empty_factory_evidence_stops_without_retry_or_credit(setup, stage):
+    from tests._test_command import python_command
+
     root, factory, agents = setup
     # A runner can return success with no executable cases.
-    skipped = f'"{sys.executable}" -c "print(\'1 skipped in 0.05s\')"'
+    skipped = f'{python_command()} -c "print(\'1 skipped in 0.05s\')"'
     agents["primary"] = Editor({"view.py": "ok = True\n"})
     agents["backup"] = Editor({"view.py": "ok = False\n"})
     task = dict(model="primary", task="Implement view.")
