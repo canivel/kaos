@@ -10,7 +10,7 @@
   <a href="https://www.kaosharness.com/#factory">Watch Software factory</a> ·
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
-  <a href="docs/tutorials/README.md"><strong>54 written and video tutorials</strong></a> · <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
+  <a href="docs/tutorials/README.md"><strong>55 written and video tutorials</strong></a> · <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
   <a href="#bug-fixes-and-regression-tests">Benchmarks</a> · <a href="https://github.com/canivel/kaos/issues/new/choose">Report a bug or suggest a feature</a>
 </p>
 

@@ -322,5 +322,11 @@
     "start": 50,
     "video": 52,
     "end": 92
+  },
+  "modules": {
+    "youtube": "wC7Viu3uAiQ",
+    "start": 0,
+    "video": 0,
+    "end": 60
   }
 }

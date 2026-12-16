@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:11.092
+I need a field survey app. A wildlife researcher should be able to record a sighting without a signal. In Advanced, open Patterns and choose Create pattern.
+
+00:00:11.592 --> 00:00:23.842
+I named mine Offline field surveys. My first worker designs the form. Under What to verify, I wrote down the behavior I care about. I still need a test to prove it works.
+
+00:00:24.342 --> 00:00:35.592
+The Mobile pattern already covers what happens when the app restarts. I imported its Application state step and selected After one. That worker will get the form first.
+
+00:00:36.092 --> 00:00:47.508
+Save the pattern and check the order. Use pattern lets you edit this build. Pin to this project tells Kaos which version to suggest next time you open this folder.
+
+00:00:48.008 --> 00:00:59.092
+Back in Simple, I can see both steps and what to verify. Kaos adapts them to the request. To change the workflow, edit it in Patterns and pin the new version.
