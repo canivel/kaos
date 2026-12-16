@@ -2,6 +2,12 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.14.2] - 2026-12-16
+
+- [Match checks to changed files](benchmarks/factory/scan-profile.md) by directory, file extension and settings path. Kaos rebuilds the lookup for every scan so it respects changes to ranking, scope and retirement.
+- Close the model session when terminal chat exits, including exits that bypass Finish.
+- Drain the local model process’s input and output pipes after cancellation or timeout.
+
 ## [3.14.1] - 2026-12-15
 
 - [Review missing boundary cases](docs/factory-cases.md) before starting a build. Customize suggestions in Advanced, or inspect them with the CLI and MCP.
