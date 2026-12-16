@@ -139,3 +139,26 @@ def test_goal_path_check_matches_across_cli_and_mcp(project, tmp_path):  # noqa:
     report = json.loads(dispatch(db, "harness_factory_preflight", plan))
     assert not report["clear"] and json.loads(result.output) == report
     assert "PRIVATE TEST DATA" not in result.output and plan["goal"] not in result.output
+
+
+def test_dependency_review_is_local_and_does_not_echo_tasks(tmp_path):
+    from kaos import Kaos
+    from kaos.harness.mcp_tools import dispatch
+
+    db = Kaos(str(tmp_path / "local.db"))
+    try:
+        jobs = [dict(task=f"PRIVATE change {n}", after=[]) for n in range(6)]
+        jobs[-1]["after"] = [1, 3]
+        data = dict(cwd=str(tmp_path), assignments=jobs)
+        text = dispatch(db, "harness_factory_preflight", data)
+        assert "PRIVATE" not in text
+        assert json.loads(text)["dependencies"][-1] == dict(worker=6, after=[1, 3])
+        jobs[0]["after"] = [6]
+        with pytest.raises(ValueError, match="Circular"):
+            dispatch(db, "harness_factory_preflight", data)
+        jobs[0]["after"] = []
+        jobs.append(dict(task="another"))
+        with pytest.raises(ValueError, match="six"):
+            dispatch(db, "harness_factory_preflight", data)
+    finally:
+        db.close()

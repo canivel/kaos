@@ -38,7 +38,25 @@ async function run(url) {
     assert.equal(await request.inputValue(),'Build a recipe book');
     assert.doesNotMatch(await body.innerText(),/Data Science|Assignment|Run limits/);
     await page.click('#fx-close');
+    // Reopening a draft restores its previous commands before the project scan replies.
+    let resumeScan;
+    const hold=new Promise(resolve=>{resumeScan=resolve;});
+    const inspecting=page.waitForRequest(r=>r.url().endsWith('/factory')&&r.postDataJSON()?.action==='inspect');
+    const pauseScan=async route=>{
+      if(route.request().postDataJSON()?.action==='inspect')await hold;
+      await route.continue();
+    };
+    await page.route('**/factory',pauseScan);
     await draft('');
+    await inspecting;
+    const edit=page.getByLabel('Change the verification plan');
+    await edit.waitFor();
+    try {
+      assert(await edit.isDisabled(), 'Wait for project checks before accepting edits');
+      assert(await body.getByLabel(/Allow automatic edits and shell commands/).isDisabled());
+    } finally {resumeScan();}
+    await page.locator('input[aria-label="Change the verification plan"]:enabled').waitFor();
+    await page.unroute('**/factory',pauseScan);
     await show('npm test');
     await show('npm run test:integration');
     assert(!await body.getByLabel(/Preview supported projects/).isChecked());
@@ -95,7 +113,7 @@ async function run(url) {
     page.once('dialog',d=>d.accept());
     await click('Delete');
     await show('Data Science');
-    assert.equal(await body.locator('.fx-patterns .pattern-name').count(),1);
+    assert.equal(await body.locator('.fx-patterns .pattern-name').count(),5);
     await click('Data Science');
     await click('Try UCI example');
     await click('Try July data');
@@ -118,32 +136,7 @@ async function run(url) {
     await click('Step through');
     await click('Stop');
     await show('New forecast');
-    page.once('dialog',d=>d.accept());
-    await click('Build with specialists');
-    await show('Use General');
-    const chain = body.locator('.fx-chain');
-    assert.equal(await chain.locator('strong').count(),4);
-    assert.match(await chain.innerText(),/After 2 \+ 3/);
-    assert.equal(await body.getByText('Data Science team',{exact:true}).isVisible(),false);
-    await approve.check();
-    await click('Try verified drafts');
-    await show('science/2');
-    assert(!await approve.isChecked());
-    await approve.check();
-    await body.getByLabel('Worker 2 assignment').fill('Edit only model.py. Fit the baseline.');
-    assert(!await approve.isChecked());
-    await send('skip final test');
-    await show('This build needs an independent acceptance test.');
-    await click('Use General');
-    await show('Save as pattern');
-    assert.equal(await chain.count(),0);
-    assert.match(await body.getByLabel('Worker 2 assignment').inputValue(),/baseline/);
-    await click('Project agents and local pool');
-    await show('No shared teams on this device.');
-    await click('Create agents from assignments');
-    await show('features.py developer');
-    assert.equal(await chain.locator('strong').count(),4);
-    assert(!await approve.isChecked());
+    assert.doesNotMatch(await body.innerText(),/specialists|agent pool|evolution/i);
     assert(!actions.some(a=>['plan','start','schedule','apply','scenario'].includes(a)));
     assert.deepEqual(errors,[]);
     console.log('Passed chat edits, consent reset, immediate reopen, July rejection, full run, narrow layout and stop.');

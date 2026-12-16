@@ -33,6 +33,7 @@ class FileHandoff:
             return False
         after = ws.snapshot("submitted file")
         check = await backend._guard(asyncio.to_thread(regression._run, ws, after, self.command))
+        regression.require_tests(check)
         if check.returncode:
             results[0]["content"] += "\nThe assigned check failed. Inspect and correct the edit."
             return False
@@ -49,9 +50,18 @@ def configure(session, worker, run):
     from kaos.harness.session import NativeBackend
 
     target = single_target(worker["task"])
-    if not target or not isinstance(session.backend, NativeBackend):
+    if not isinstance(session.backend, NativeBackend):
         return ""
-    session.factory_target = target
+    if target:
+        session.factory_target = target
+    elif len(run["workers"]) > 1 and not run.get("issue") and not run.get("simple", {}).get("smoke_file"):
+        # The planner lists the files it chose. A single path can qualify for
+        # a verified submission, but only an explicit directive limits edits.
+        _, marker, path = worker["task"].rpartition("\nFiles: ")
+        if marker and single_target("Edit only " + path + ".") == path:
+            target = path
+    if not target:
+        return ""
     if (
         run.get("full_turns")
         or worker.get("role")

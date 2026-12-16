@@ -29,11 +29,15 @@ from typing import Any
 
 from kaos._ids import new_ulid
 
+# These stop verification, but say nothing about whether a lesson helped.
+UNSCORED_SOURCES = ("empty_suite", "check_review", "interrupted")
+
 LAYERS = ("state", "history", "record")
 KINDS = ("fact", "lesson", "event", "observation", "procedure", "check")
 OPERATIONS = ("ADD", "UPDATE", "DELETE", "NOOP", "STATUS", "EVALUATE")
 STATUSES = ("pending", "active", "rejected", "superseded", "deleted")
 MAX_TEXT = 2000
+MAX_CONTEXT_CHARS = 6000
 
 
 def _norm(text: str) -> str:
@@ -465,7 +469,7 @@ class MemoryBank:
             (mean, n, entry_id))
         self.conn.commit()
 
-    def render(self, scope: str, query: str = "", max_chars: int = 6000,
+    def render(self, scope: str, query: str = "", max_chars: int | None = MAX_CONTEXT_CHARS,
                entries: list[dict] | None = None,
                relevant: list[dict] | None = None) -> str:
         """The context block injected at session start: active lessons first,
@@ -503,4 +507,4 @@ class MemoryBank:
             parts += [f"- {e['text']}" for e in relevant]
         parts.append("</kaos_memory>")
         text = "\n".join(parts)
-        return text if len(text) <= max_chars else text[:max_chars] + "\n…</kaos_memory>"
+        return text if max_chars is None or len(text) <= max_chars else text[:max_chars] + "\n…</kaos_memory>"

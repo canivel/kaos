@@ -1,5 +1,7 @@
 # Review a specialist’s next change
 
+> **Archived through 3.14.5.** These controls have been retired. For current builds, [let your model plan the workers](factory-planning.md).
+
 A wildlife app records “ Barn Owl ” and “barn owl” as different species. Three parts of the app use a display name as a database key. The team wants a consistent key and wants to keep the original name on screen.
 
 [![Kaos shows the proposed change from names.display to names.canonical](../website/assets/tutorials/levels.webp)](https://youtu.be/_Ss6cjJxmqs)

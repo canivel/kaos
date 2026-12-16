@@ -38,6 +38,9 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await click('Start build →');
  await body.getByText('Retry passed verification',{exact:true}).waitFor({timeout:30000});
  await body.evaluate(e=>e.scrollTop=0);
+ if(process.env.KAOS_SMOKE_MISSING_EXPORT==='1'){
+   await body.getByText(/a missing export in Worker 2/).first().waitFor();
+ }
  await shot('retry');
  await body.locator('summary').filter({hasText:/Build details/}).click();
  await body.getByText('Final acceptance passed',{exact:true}).last().evaluate(e=>e.scrollIntoView({block:'center'}));

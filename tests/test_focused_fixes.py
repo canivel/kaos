@@ -652,3 +652,36 @@ def test_worker_distinguishes_filenames_from_actions(project, name):
         assert not _paired_change(ws, task + " " + limit)
     assert not _paired_change(ws, "Wait for review.\n" + task)
     assert not _paired_change(ws, task + "\nUse separate workers.")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("summary", ["Ran 0 tests in 0.0s\nOK", "1 skipped in 0.03s"])
+async def test_unexecuted_proposal_never_writes_or_retries(project, monkeypatch, summary):
+    from kaos.harness.workspace import CommandResult
+    offline(project)
+    def check(*args, **kwargs):
+        if "replacement" in kwargs:
+            return CommandResult(0, summary)
+        return CommandResult(1, "KAOS_EXPECT:negative_values_become_zero")
+    monkeypatch.setattr(regression, "_run", check)
+    router = ScriptedRouter([reply(PROPOSAL)])
+    async with session(project, router) as s:
+        result = await s.prompt(REQUEST)
+        assert result.stop_reason == "check_failed" and "no tests" in result.text.lower()
+        assert not result.changed_files and len(router.seen) == 1
+        assert s.workspace.read_text("clamp.py") == SOURCE
+        assert not (s.workspace.root / ADDED).exists()
+
+
+@pytest.mark.asyncio
+async def test_component_with_skipped_suite_cannot_write(project, monkeypatch):
+    from kaos.harness.workspace import CommandResult
+    offline(project)
+    monkeypatch.setattr(regression, "_run", lambda *a, **kw: CommandResult(0, "1 skipped in 0.01s"))
+    router = ScriptedRouter([code_reply(FIX)])
+    async with session(project, router) as s:
+        s.factory_assignment = "Update clamp.py"
+        s.component = dict(path="clamp.py", inputs=[], command=COMMAND, original=REQUEST, brief=REQUEST)
+        with pytest.raises(regression.EmptySuite, match="no tests"):
+            await s.prompt("Update clamp.py")
+        assert s.workspace.read_text("clamp.py") == SOURCE and len(router.seen) == 1

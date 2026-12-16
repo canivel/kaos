@@ -806,6 +806,8 @@ def _guard(request: Request) -> JSONResponse | None:
     token = request.headers.get("x-kaos-token") or request.query_params.get("t") or ""
     if not secrets.compare_digest(token, _desk(request).token):
         return JSONResponse({"error": "bad token"}, status_code=403)
+    if request.method == "POST" and _desk(request).updates.restart:
+        return JSONResponse({"error": "Kaos is restarting."}, status_code=409)
     return None
 
 
@@ -842,10 +844,21 @@ async def api_updates(request: Request) -> JSONResponse:
         return bad
     updates = _desk(request).updates
     if request.method == "POST":
-        action = (await _body(request)).get("action")
+        data = await _body(request)
+        action = data.get("action")
         if action == "confirm":
             from kaos import _updates
             _updates.confirm()
+            resume, updates.resume = updates.resume, None
+            return JSONResponse({**updates.status(), "resume": resume}, headers={"Cache-Control":"no-store"})
+        elif action == "restart":
+            from starlette.background import BackgroundTask
+            from kaos.ui import restart
+            try:
+                await restart.prepare(updates.desk, data)
+            except (OSError, ValueError) as e:
+                return _fail(e, 409)
+            return JSONResponse({"restarting": True}, background=BackgroundTask(restart.close, updates.desk))
         elif action in ("check", "install"):
             updates.start(action)
         else:
@@ -1134,14 +1147,15 @@ async def api_action(request: Request) -> JSONResponse:
             conv.emit("note", {"text": "last turn undone" if conv.session.undo()
                                else "nothing to undo"})
         elif action == "checks":
-            from kaos.harness.checks import scan
+            from kaos.harness.checks import flag_reviews, scan, session_paths
             s = conv.session
             if conv.busy or not s.learning or s.check_mode == "off":
                 raise ValueError("Finish the turn and enable learning first.")
-            changed = s.workspace.changed_files(s.start_snapshot)
+            changed = session_paths(s)
             from kaos.harness.regression import replay
             report = scan(s, changed)
             await replay(s, changed or ["."], report)
+            flag_reviews(s, report, recheck=True)
             conv.emit("project_check", report)
             return JSONResponse(report)
         elif action == "verify":
@@ -1389,22 +1403,32 @@ def _team_view(db_path: str, cwd: str, check_mode: str = "auto") -> dict:
     afs = Kaos(db_path)
     try:
         bank, scope = MemoryBank(afs._get_conn), scope_key(code)
-        shared.sync(bank, scope, root, check_mode=check_mode)
+        review = shared.team_review(root)
+        shared.sync(bank, scope, root, check_mode=check_mode, review=review)
+        from kaos.harness import checks
+        statuses = {checks.canonical(rule): row["status"] for rule, row in
+                    checks.entries(bank, scope, ("active", "pending", "rejected"))}
+        project_folder = shared._check_folder(root, scope)
 
         def pick(e):
             item = {k: e.get(k) for k in (
                 "entry_id", "author", "kind", "subject", "needs_verification")}
             item["text"] = shared.display_text(e)
             if e["kind"] == "check":
-                from kaos.harness.checks import decode, describe
-                item["scope"] = describe(decode(e["text"]), {**e, "status": ""})["scope"]
-                local = bank.get(e["entry_id"])
-                item["status"] = (local["status"] if local and local["scope"] == scope
-                                  and local["text"] == e["text"] else "not imported")
+                rule = checks.decode(e["text"])
+                item["scope"] = checks.describe(rule, {**e, "status": ""})["scope"]
+                item["removal_pending"] = e.get("removal_pending", False)
+                item["status"] = "not imported"
+                if e.get("reviewed") and e["folder"] == project_folder:
+                    item["status"] = statuses.get(checks.canonical(rule), "not imported")
+                else:
+                    local = bank.get(e["entry_id"])
+                    if local and local["scope"] == scope and local["text"] == e["text"]:
+                        item["status"] = local["status"]
             return item
 
-        live = sorted(shared.live(shared.ops(root)).values(), key=lambda e: e["op_id"],
-                      reverse=True)
+        live = sorted(shared.current(root, review=review), key=lambda e: e["op_id"], reverse=True)
+        summary = shared.summary(root, entries=live)
         mine = shared.shareable(bank, scope, root)
         fresh = shared.uncommitted(root)
 
@@ -1418,7 +1442,8 @@ def _team_view(db_path: str, cwd: str, check_mode: str = "auto") -> dict:
                 first = ""
             return " ".join(str(first).split())[:70]
         out.update(
-            summary={**shared.summary(root), "line": inflight.counts(shared.summary(root))},
+            summary={**summary, "line": inflight.counts(summary)},
+            review_incomplete=review.incomplete,
             entries=[{**pick(e), "uncommitted": e["entry_id"] in fresh} for e in live[:200]],
             not_shared={"count": len(mine),
                         "entries": [{"entry_id": e["entry_id"], "text": shared.display_text(e)[:200],
@@ -1496,7 +1521,8 @@ def _team_change(db_path: str, action: str, body: dict) -> dict:
             return {"took_back": res["entry"]["entry_id"]}
         res = shared.forget(bank, scope, root, str(body.get("entry_id") or ""),
                             str(body.get("reason") or ""))
-        return {"forgot": res["entry"]["entry_id"], "path": res["path"]}
+        return {"forgot": res["entry"]["entry_id"], "path": res["path"],
+                "still_shared": res["still_shared"], "review_incomplete": res["review_incomplete"]}
     finally:
         afs.close()
 
@@ -1613,57 +1639,6 @@ async def api_factory(request: Request) -> JSONResponse:
                 result = patterns.save(d.afs, data.get("name"), data.get("assignments"),
                     data.get("terms", []), approved=data.get("approved"), replace=rid)
             return JSONResponse(result)
-        if action in ("evolution_dashboard", "evolution_policy", "manage_evolution"):
-            from kaos.harness import evolution
-            if not isinstance(cwd, str) or not cwd.strip() or not Path(cwd).is_dir():
-                raise ValueError("Choose an existing project folder.")
-            if action == "evolution_dashboard":
-                return JSONResponse(evolution.dashboard(f, cwd))
-            if action == "evolution_policy":
-                from kaos.harness import evolution_policy
-                return JSONResponse(evolution_policy.public(evolution_policy.read(f, cwd)))
-            change = data.get("change")
-            if data.get("approved") is not True:
-                raise ValueError("Confirm the project change first.")
-            if mode == "off" and (change == "promote" or (
-                change == "configure" and data.get("mode") != "off"
-            )):
-                raise ValueError("Enable project learning in Settings first.")
-            return JSONResponse(evolution.manage(
-                f, cwd, change, key=data.get("key"), mode=data.get("mode"),
-                limit=data.get("limit"), run=data.get("run"),
-                candidate=data.get("candidate"), approved=True,
-            ))
-        if action in ("evolve", "evidence", "hold_specialist"):
-            from kaos.harness import evolution
-            if not isinstance(cwd, str) or not cwd.strip():
-                raise ValueError("Choose a project first.")
-            if action == "evolve":
-                if mode == "off":
-                    raise ValueError("Enable project learning first.")
-                return JSONResponse(evolution.select(f, cwd, data["assignments"], data["verify"],
-                    data["acceptance"], data["mode"]))
-            if action == "hold_specialist":
-                if data.get("approved") is not True:
-                    raise ValueError("Confirm this change first.")
-                return JSONResponse(evolution.freeze(f, cwd, data["key"], data["enabled"]))
-            return JSONResponse(evolution.overview(f, cwd))
-        if action in ("teams", "share_team", "specialize"):
-            from kaos.harness import agent_pool
-            if not isinstance(cwd, str) or not cwd.strip():
-                raise ValueError("Choose a project folder first.")
-            if action == "teams":
-                return JSONResponse(agent_pool.teams(d.afs, cwd))
-            if action == "share_team":
-                if data.get("approved") is not True:
-                    raise ValueError("Confirm the pool change first.")
-                return JSONResponse(agent_pool.share(d.afs, cwd, rid, data.get("enabled")))
-            return JSONResponse(dict(assignments=agent_pool.draft(
-                d.afs, cwd, data.get("assignments"), data.get("team"))))
-        if action == "specialists":
-            from kaos.harness import specialists
-            return JSONResponse(dict(roles=specialists.catalog(),
-                assignments=specialists.template(data.get("model") or "Choose a model")))
         if action == "workflow" or (isinstance(action, str) and action.startswith("demand_")):
             from kaos.harness.workflows import handle
             return JSONResponse(await handle(f, data))
@@ -1790,6 +1765,8 @@ async def api_factory(request: Request) -> JSONResponse:
                     isinstance(a, dict) and a.get("model") in models
                     and (not a.get("fallback") or a["fallback"] in models) for a in assignments):
                 raise ValueError("Choose an available Kaos model for each assignment.")
+            from kaos.harness.factory import current_assignments
+            current_assignments(assignments)
             if action == "schedule":
                 return JSONResponse(Queue(f).add(data,mode,prefs["budget"],owner="desktop",
                     delay=data["delay"], interval=data["interval"],count=data["count"]))

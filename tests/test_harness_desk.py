@@ -1118,3 +1118,61 @@ def test_unfinished_desktop_turn_reports_partial_edits(desk, client, repo, stop)
     assert "Removed `a.txt`." in text and "Next step" in text
     assert ("Verification failed" if stop == "check_failed" else "partial changes") in text
     assert "passed" not in text
+
+
+def test_compare_checks_rechecks_original_file_after_reversal(client, desk, repo):
+    from kaos.harness import checks
+
+    client.post("/api/desk/prefs", json={"agent": "fake", "learning": "auto"})
+    path = repo / "export.ts"
+    path.write_text("compact")
+    info = client.post("/api/desk/conversations", json={"cwd": str(repo)}).json()
+    s = desk.conversations[info["id"]].session
+    path.write_text("wide")
+    old, = checks.learn(s, s.start_snapshot, [path.name], "Replace `compact` with `wide`.", "auto")
+    second = s.workspace.snapshot("export")
+    path.write_text("compact")
+    proposals = []
+    new, = checks.learn(s, second, [path.name], "Replace `wide` with `compact`.", "auto",
+                        proposals=proposals)
+    hits = checks.scan(s, [path.name])["hits"]
+    checks.remember_reviews(s, [path.name], proposals, hits)
+    url = "/api/desk/conversations/" + s.agent_id + "/checks"
+    report = client.post(url, json={}).json()
+    assert report["review_required"] == [new["entry_id"]] and report["problems"]
+    for entry, status in [(old, "rejected"), (new, "active")]:
+        assert client.post("/api/desk/learning/entry",
+                           json={"entry_id": entry["entry_id"], "status": status}).is_success
+    report = client.post(url, json={}).json()
+    assert report["checked"] == 1 and not report["problems"] and not report.get("review_required")
+
+
+def test_interrupted_edit_shows_recovery_and_undo_keeps_the_first_edit(desk, client, repo):
+    from kaos.harness.acp import ACPError
+    from kaos.harness.session import Backend
+
+    class Interrupted(Backend):
+        async def start(self, session):
+            pass
+
+        async def prompt(self, text):
+            target = repo / "a.txt"
+            if target.read_text() == "one\n":
+                target.write_text("complete")
+                return "end_turn"
+            target.unlink()
+            raise ACPError("connection lost")
+
+    desk.backend_factory = lambda agent: Interrupted()
+    desk.save_prefs({"learning": "off"})
+    cid = client.post("/api/desk/conversations", json={
+        "cwd": str(repo), "agent": "fake", "text": "Edit a.txt"}).json()["id"]
+    wait(client, cid, idle)
+    base = f"/api/desk/conversations/{cid}"
+    client.post(f"{base}/prompt", json={"text": "Revise it"})
+    snap = wait(client, cid, lambda s: idle(s) and any(e["type"] == "error" for e in s["events"]))
+    assert sum(e["type"] == "error" for e in snap["events"]) == 1
+    assert any(e["type"] == "info_note" and "/undo" in e["data"]["text"] for e in snap["events"])
+    assert not (repo / "a.txt").exists()
+    assert client.post(f"{base}/undo", json={}).status_code == 200
+    assert (repo / "a.txt").read_text() == "complete"

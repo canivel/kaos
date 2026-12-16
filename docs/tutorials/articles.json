@@ -224,7 +224,7 @@
     "tip": "The walkthrough uses scripted workers in an isolated Python project. The project tests really run. A fresh model may solve the problem on its first attempt."
   },
   "levels": {
-    "intro": "Photo import, field notes and species lookup all handle bird names. Follow one change from two independent fixes to a reviewed specialist version. Then see what Kaos does when a different specialist fails.",
+    "intro": "Archived through 3.14.5. New Factory builds use model-planned assignments. Photo import, field notes and species lookup all handle bird names. Follow one change from two independent fixes to a reviewed specialist version. Then see what Kaos does when a different specialist fails.",
     "tip": "The example uses scripted workers and real project tests. Use a trusted checkout. Kaos repeats your acceptance command in temporary copies. A level measures local results for this project, model and assignment."
   },
   "cases": {
@@ -236,7 +236,7 @@
     "tip": "Both conversations use the same project folder. Use separate working copies if you want to compare two sets of file edits."
   },
   "scoring": {
-    "intro": "Two tests returned the same exit code. One caught a duplicate wildlife sighting. The other stopped because a module was missing. Only one reached the behavior under review.",
+    "intro": "Archived through 3.14.5. New Factory builds use model-planned assignments. Two tests returned the same exit code. One caught a duplicate wildlife sighting. The other stopped because a module was missing. Only one reached the behavior under review.",
     "tip": "An exit code describes how a process ended. Review the reason for each failure before drawing a conclusion about the code."
   },
   "requests": {
@@ -246,5 +246,13 @@
   "linear-watch": {
     "intro": "A customer reports a duplicate upload after a retry. You already have a test that reproduces the bug. Here is how to check for an active issue, queue your plan once and inspect it before work starts.",
     "tip": "A running CLI dispatcher can start an approved job immediately. Pause or cancel waiting jobs individually. Stopping a watcher does not undo existing approvals."
+  },
+  "adaptive": {
+    "intro": "A rounding fix can stay with one worker. An offline survey may need an importer, a map and a way to synchronize them. Compare the plans, change a dependency and save a pattern for your next survey.",
+    "tip": "Simple plans and starts automatically when you choose Plan and build. Choose Advanced to inspect a draft before starting. A planning request uses model calls. You can edit the plan or start over."
+  },
+  "missing-export": {
+    "intro": "A bird journal opens without errors, but the first attempt to save a sighting fails. The test expects record. The worker wrote append_item. Find the responsible worker, keep the working code and verify the corrected journal.",
+    "tip": "The video uses scripted workers and real tests in a temporary project. The walkthrough shows a direct Python import. A direct named import from a JavaScript module can identify the owner too. Wrappers and ambiguous ownership may prevent a match."
   }
 }

@@ -80,7 +80,7 @@ async def test_auto_mode_learns_without_anyone_accepting(afs, repo):
     s2 = session(afs, repo)
     await s2.start()
     assert s2.preface == "" and s2.applied_entries == []         # chosen with the task
-    await s2.prompt("next task")
+    await s2.prompt("run the tests")
     applied = [bank.get(i)["text"] for i in s2.applied_entries]
     assert "Run make gen before the tests" in applied and "pytest -q" in applied
     ev = json.loads(afs.conn.execute(
@@ -536,3 +536,25 @@ async def test_review_mode_holds_a_procedure_until_accepted(afs, repo):
     MemoryBank(afs._get_conn).set_status(s.scope, cards[0]["entry_id"], "active")
     autopilot.cycle(afs, s.scope, "review")
     assert len(find_skills(afs.conn, "database migration", scope=s.scope)) == 1
+
+
+async def test_unrelated_session_neither_injects_nor_scores_memory(afs, repo, monkeypatch):
+    from kaos.harness import learning
+    s = session(afs, repo)
+    await s.start()
+    lesson = s.bank.add(s.scope, "record", "Run migrations for the database",
+                        kind="lesson", session_id="previous").entry_id
+    original = learning.select_memory
+    queries = []
+
+    def select(bank, scope, query, **kwargs):
+        queries.append(query)
+        return original(bank, scope, query, **kwargs)
+
+    monkeypatch.setattr(learning, "select_memory", select)
+    await s.prompt("Update the portrait")
+    assert not s.applied_entries and "<kaos_memory>" not in s.preface
+    assert queries == ["Update the portrait"]
+    s.set_outcome("fail")
+    await s.close()
+    assert s.bank.get(lesson)["uses"] == 0

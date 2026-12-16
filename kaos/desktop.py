@@ -67,7 +67,9 @@ def run(db: str, config: dict | None = None, *, browser: bool = False, port: int
     from kaos import Kaos
     from kaos.ui.desk import Desk
     afs = Kaos(db)
+    from kaos.ui import restart
     desk = Desk(afs, config)
+    desk.updates.resume = restart.receive()
     server, thread, url = start_server(desk, port)
     try:
         webview = None
@@ -95,8 +97,10 @@ def run(db: str, config: dict | None = None, *, browser: bool = False, port: int
             except KeyboardInterrupt:
                 echo("")
     finally:
-        stop(desk, server, thread, echo)
+        stopped = stop(desk, server, thread, echo)
         afs.close()
+    if stopped and desk.updates.restart:
+        restart.launch(desk.updates.restart, db, config)
 
 
 def stop(desk, server, thread, echo=print, wait: float = 300) -> bool:

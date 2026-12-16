@@ -46,9 +46,12 @@ class Updates:
                       "latest": None, "size": 0}
         self.job = None
         self.generation = 0
+        self.restart = None
+        self.resume = None
 
     def status(self):
-        return {**self.state, "automatic": self.desk.prefs()["auto_update"]}
+        from kaos.ui.restart import available
+        return {**self.state, "native": available(self.desk), "automatic": self.desk.prefs()["auto_update"]}
 
     async def schedule(self):
         if not boot.RUNTIME:
@@ -59,7 +62,7 @@ class Updates:
             await asyncio.sleep(INTERVAL)
 
     def start(self, action):
-        if self.job and not self.job.done():
+        if self.restart or (self.job and not self.job.done()):
             return
         self.state.update(phase="checking")
         self.job = asyncio.create_task(self.check(action, self.generation))

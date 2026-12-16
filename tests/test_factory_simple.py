@@ -206,3 +206,15 @@ def test_smoke_waits_for_all_outputs_even_if_owner_comes_first():
     jobs = [dict(after=[3]), dict(after=[]), dict(after=[])]
     assert factory_simple._order_smoke(jobs) == 2
     assert jobs[1]["after"] == [1]
+
+
+@pytest.mark.asyncio
+async def test_unusable_split_reports_single_worker_fallback(service):
+    f, root = service
+    (root / "smoke.py").touch()
+    f.plan.side_effect = ValueError("The planner could not separate the work.")
+    await factory_simple.start(f, str(root), "Improve the map", "local", "auto", approved=True)
+    jobs = f.start.call_args.args[2]
+    assert len(jobs) == 1 and jobs[0]["model"] == "local"
+    assert not {"role", "procedure", "outputs", "evolution"}.intersection(jobs[0])
+    assert f.start.call_args.kwargs["_simple"]["single_worker_fallback"] is True

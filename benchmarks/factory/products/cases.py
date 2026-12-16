@@ -15,16 +15,6 @@ for path in pathlib.Path('.').glob('*.py'):
     ast.parse(path.read_text())
 """
 
-    def plan(self):
-        from kaos.harness.agent_pool import compile_team
-
-        return compile_team(
-            [
-                dict(task=f"Edit only {name}.", after=list(range(1, i + 1)))
-                for i, name in enumerate(self.files)
-            ]
-        )
-
     def seed(self, root):
         root.mkdir()
         docs = self.goal + "\n\n" + "\n".join(f"{k}: {v}" for k, v in self.files.items())

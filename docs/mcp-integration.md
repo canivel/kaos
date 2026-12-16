@@ -21,7 +21,9 @@ Call `harness_factory_workflow` with `{"cwd":"/projects/habits","goal":"Build fo
 
 To check a specific platform, add `"target":"ios"` to that environment request. The available values match `kaos factory environment --help`. The override applies to this preview only.
 
-For a specialist, inspect `workers[].evaluation` on `harness_factory_show`. An inconclusive verdict can include `evaluation_reason`. A value of `runner_capacity` calls for checking runner resources. With `different_failures`, inspect the independent test before using it for credit. These fields omit the underlying test output.
+In 3.14.6, `harness_factory_show` can report `diagnosis.reason` or `recovery.reason` as `missing_export` when the final test cannot import a name from one worker’s file. Look at `worker` and, for a retry, `rerun` and `status`. A reason on a passed recovery describes the first attempt. The diagnosis omits test output and imported names. [Try the example](factory-recovery.md#when-the-final-test-cannot-import-a-name).
+
+Inspect the worker order with [Factory preflight](#inspect-a-build-plan).
 
 The `result` object on `harness_factory_show` reports `files_changed`, `applied`, `generated_test`, `skipped_checks` (up to four detected skip messages) and `preview` (static, node, node-ws, python-web, python, forecast, ios, android or none). Preview type describes support. This tool does not start a server or return project text. [Inspect a local result](factory-results.md).
 
@@ -313,16 +315,16 @@ These read what the coding harness (`docs/harness.md`) knows. `cwd` is the proje
 
 | Tool | What it does |
 |---|---|
-| `harness_lessons` | What KAOS learned for a project: lessons and facts, with uses and wins. `status`: `active` (default), `pending` or `all`. `query` ranks by relevance to a task. |
+| `harness_lessons` | Pass `preview_task` with `cwd` to preview a new chat’s written memory without recording a use. Otherwise list what Kaos learned for a project: lessons and facts, with uses and wins. `status`: `active` (default), `pending` or `all`. `query` ranks by relevance to a task. |
 | `harness_lesson_propose` | Store `text` as a **pending** lesson or fact for a project. A person accepts it with `kaos lessons accept`, in the app, or with `/accept`. |
-| `harness_factory_workflow` | Set `patterns` to true with a goal for [local pattern suggestions](factory-patterns.md). Returns names, IDs, counts, versions and digests without assignment text or match phrases. Use `{"goal":"Inspect","module":"mobile"}` to [inspect bundled stages](factory-modules.md). Choose `saas`, `mobile`, `game`, `research` or `science`. Local pinning requires separate approval in the CLI or desktop. Set `specialists` to true for a [four-role forecast draft](factory-specialists.md). Add `direct: true` for verified drafts. Pass `agent_pool: true` separately with a goal to list shared team structures without private assignments. Use `harness_factory_show` for per-role evidence after a run. Otherwise preview workflow selection from `goal` and `cwd`. For General, preview detected project checks and an optional `change` such as “run in 30 minutes”. Does not schedule or approve. |
+| `harness_factory_workflow` | Set `patterns` to true with a goal to discover local patterns. Use `{"goal":"Inspect","module":"mobile"}` to inspect bundled stages. Choose `saas`, `mobile`, `game`, `research` or `science`. The planner may adapt these stages. Otherwise preview the workflow and checks from the goal and project. This does not schedule or approve a build. |
 | `harness_factory_forecast` | Supply `run_id` for state, version, stage count and holdout verdict. Excludes raw readings, model parameters and project paths. |
 | `harness_factory_preflight` | Check explicit protected test edits with `{"cwd":"/projects/checkout","assignments":[{"task":"Edit tests/test_cart.py"}]}`. Returns worker numbers and conflicts. No workers or commands run. |
-| `harness_factory_evidence` | Include `"patterns":true` for recurring tool categories and skill IDs. Pass `cwd` for active browser scenario count and check IDs, conflict IDs, evaluation counts, retirements and aggregate team results. Read only. |
+| `harness_factory_evidence` | Include `"patterns":true` for recurring tool categories and skill IDs. Pass `cwd` for active browser scenario count and check IDs, active conflict IDs, `review_required` for pending conflicts, evaluation counts, retirements and aggregate team results. Read only. |
 | `harness_factory_runs` | List recent build IDs, states and update times in the project at `cwd`. Pass `scheduled: true` to see the owner, due time, interval, remaining runs and build IDs for each schedule. |
 | `harness_factory_show` | Includes [retry diagnostics](factory-recovery.md) and status when available. Pass `cwd` and `run_id` for worker states, prerequisites, attempts, usage, acceptance results, check counts, `resumable`, `resumes` and `extensions`. The response includes issue reproduction and draft flags and browser pass, replay and qualification outcomes. Screenshots, steps, command output and patches stay local. Each worker includes a `checkpoint` boolean and an optional `route` with model names, trial counts and the selection reason. |
-| `harness_sessions` | Recent coding sessions (agent, turns, tool calls, outcome) and the pass rate with and without memory. |
-| `harness_session_show` | One session's transcript, by id or the short id `kaos sessions` prints. |
+| `harness_sessions` | Recent coding sessions and pass rates with and without memory. The score is null when `unscored_reason` is `check_review`, `empty_suite` or `interrupted`. Independent failures still count. |
+| `harness_session_show` | Pass a session ID or short ID from `kaos sessions`. A reply with `interrupted: true` marks an incomplete request. Review `changed_files` and verify the work before continuing. |
 | `harness_models` | The models the KAOS agent can use on this machine and the order a person chose. |
 | `harness_connectors` | A project's connectors: name, source, on or off, approved, signed in. Names of secrets only, never a value. |
 | `harness_commands` | The slash commands of the KAOS clients and what each does. |
@@ -629,11 +631,15 @@ A project goal can contain 4,000 characters. Each assignment can contain 3,000. 
 
 Call `harness_factory_preflight` with `{"cwd":"/path/to/project","goal":"Apply a minimum charge","assignments":[{"task":"Edit only pricing.py."}]}`. The optional `suggestions` array contains a worker number, a kind and review text. A clear result only covers protected test paths. This read-only check starts no models or test processes. [Walkthrough](factory-cases.md).
 
-## Inspect specialist evaluation
+## Inspect a build plan
 
-Read the project policy, daily usage, recent decisions and per-specialist evidence with the existing read-only call. The public report omits model names and rule text. Changes to [specialist evolution](factory-levels.md) require local approval.
+Use `harness_factory_preflight` to inspect up to six assignments. For example, pass the following request in a trusted project.
 
-Call `harness_factory_workflow` with `{"cwd":"/projects/demand","goal":"Inspect specialist results","evolution":true}`. You get project-scoped specialist IDs, roles, versions, outcome counts, latest result and freeze state. The tool excludes prompts, filenames and commands. Use `harness_factory_show` on the individual build for worker verdicts. Selection, freezing and approval remain in the desktop and CLI. [Walkthrough](factory-specialists.md#evaluate-each-change)
+```json
+{"assignments":[{"task":"Import observations"},{"task":"Draw pins"},{"task":"Sync both","after":[1,2]}]}
+```
+
+When you supply `after`, the result includes numbered `dependencies` and rejects circular references. The tool checks explicit protected test paths locally. It makes no model calls. Use Desktop or `kaos factory plan` for a model-generated plan. After starting a build, inspect `workers[].after` and `workers[].state` with `harness_factory_show`.
 
 ### Team runner preview
 

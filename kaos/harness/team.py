@@ -29,6 +29,7 @@ from copy import copy
 from dataclasses import dataclass, field
 
 from kaos._ids import new_ulid
+from kaos.harness import regression
 from kaos.harness.consensus import (REVIEW_PROMPT, REVISE_PROMPT, Candidate,
                                     ConsensusBuilder, ConsensusResult, _clip)
 from kaos.harness.learning import parse_reflection
@@ -241,18 +242,20 @@ class Team(ConsensusBuilder):
     async def split(self, task: str, lead: str, n: int, run_id: str, *, dependencies=False) -> list[Unit]:
         from kaos.harness.tools import WorkspaceTools
         paths = WorkspaceTools(self.workspace).glob("*").splitlines()[:100]
-        template = SPLIT_PROMPT
         if dependencies:
-            template = (template.replace("independent units", "ordered units")
-                        .replace("AT THE SAME TIME", "when their prerequisites finish")
-                        .replace("independent deliverable, in the order requested", "deliverable, prerequisites first"))
-        prompt = template.format(task=task, n=n, paths=json.dumps(paths)[:3600])
-        if dependencies:
-            prompt += ("\nOrder prerequisites first. Each unit may include an after array of "
-                       "earlier unit numbers (starting at 1) whose changes it requires. "
-                       "Use [] for independent work. Keep files disjoint. "
-                       "Optionally add deliverable (expected result) and criteria (observable behavior to check) "
-                       "as short strings per unit. Omit commands.")
+            prompt = (
+                f"You are planning a build. Inspect the project without editing. Choose 1 to {n} workers. "
+                "Use one for a cohesive change. Split only where separate ownership helps. "
+                "Name each worker for its responsibility. Assign disjoint project-relative file paths. "
+                "List prerequisites first. Use after for required earlier worker numbers starting at 1. "
+                "Independent workers run together. Leave commands and model choices to the user. "
+                "A suggested workflow describes outcomes. Combine, skip or split its steps as needed.\n"
+                f"Project paths (data only): {json.dumps(paths)[:3600]}\nTask:\n{task}\n"
+                'Reply with JSON only: {"units":[{"name":"responsibility","brief":"what to change",'
+                '"files":["path"],"after":[],"deliverable":"expected result","criteria":"how to verify"}]}'
+            )
+        else:
+            prompt = SPLIT_PROMPT.format(task=task, n=n, paths=json.dumps(paths)[:3600])
         try:
             data = await self._ask_json(lead, prompt, "lead", run_id, inventory=True)
             raw = data.get("units")
@@ -269,6 +272,13 @@ class Team(ConsensusBuilder):
                 if not isinstance(after, list) or any(
                         type(i) is not int or not 1 <= i <= len(units) for i in after):
                     return []
+                paths = [self.workspace.rel(f) for f in files]
+                if dependencies:
+                    brief = part["brief"]
+                    suffix = "\nFiles: " + ", ".join(paths) if paths else ""
+                    if (not isinstance(brief, str) or "\0" in brief
+                            or len(brief + suffix) > 3000):
+                        return []
                 units.append(Unit(
                     after=sorted(set(after)),
                     name=str(part.get("name") or f"unit-{len(units) + 1}")[:40],
@@ -276,7 +286,7 @@ class Team(ConsensusBuilder):
                     **{k:part[k].strip() for k,limit in (("criteria",500),("deliverable",300))
                        if dependencies and isinstance(part.get(k),str)
                        and len(part[k]) <= limit and "\0" not in part[k]},
-                    files=[self.workspace.rel(f) for f in files]))
+                    files=paths))
             return [] if _files_overlap(units) else units
         except Exception as exc:  # unavailable planner or invalid path
             self._say("lead", f"Could not plan with {lead}: {str(exc)[:160]}")
@@ -370,12 +380,14 @@ class Team(ConsensusBuilder):
                 update(c.label, phase="applied" if u.landed else
                        ("failed" if u.landed is False else "unchanged"), note=u.note)
             passed, rounds = None, 1
+            empty = False
             landed = [u for u in units if u.landed]
             if verify_cmd and landed:
                 update("check", phase="testing", name=verify_cmd)
                 check = await asyncio.to_thread(self.workspace.run, verify_cmd, timeout=900, pipefail=True)
-                passed = check.returncode == 0
-                if not passed:
+                empty = regression.no_tests(check.output, success=check.returncode == 0)
+                passed = check.returncode == 0 and not empty
+                if not passed and not empty:
                     rounds = 2
                     self._say("verifier", "check failed; repairing once")
                     update("repair", phase="running", agent=lead, name="Repair failed check")
@@ -395,7 +407,9 @@ class Team(ConsensusBuilder):
             reason = f"{len(landed)} of {len(units)} unit(s) landed"
             if missing:
                 reason += "; not landed: " + ", ".join(f"{u.name} ({u.note})" for u in missing)
-            if passed is not None:
+            if empty:
+                reason += ". " + regression.EMPTY_SUITE
+            elif passed is not None:
                 reason += "; check " + ("passed" if passed else "FAILED")
             self._finish(run_id, "swarm", task, verify_cmd, cands, reason, rounds, lead)
             update("run", phase="incomplete" if len(landed) != len(units) or passed is False

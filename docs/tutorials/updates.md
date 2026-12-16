@@ -30,7 +30,7 @@ On compatible builds Kaos downloads and verifies a signed update. If automatic d
 
 When the update is ready, finish your work. Quit Kaos completely, reopen it and verify the installed version.
 
-If Kaos requests a new installer, choose the matching download. A package-manager installation must be updated through that manager.
+Starting with Kaos Desktop 3.14.6, choose Restart to update at the top right. Finish any active work first. Your conversation and unsent text reopen automatically. A saved Factory result reopens without rerunning it. Older builds use the manual restart shown in the video. If Kaos requests an installer, choose the matching download.
 
 ## Check your result
 

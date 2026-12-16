@@ -20,9 +20,9 @@ Choose **Mobile · Application state** and **Import step**. Review the copied as
 
 ![The imported Application state step depends on Survey design](../website/assets/factory/workflow-compose.webp)
 
-You can change the role, assignment, expected result, review criteria and dependencies. Importing a step copies its wording. It leaves the original dependency numbers, project settings and execution privileges behind. If an older specialist pattern specifies exact file outputs, **Use flexible assignments** removes those bindings before adding other steps. Review any filenames still written in the assignment itself.
+Edit the role label, assignment, expected result, review criteria and dependencies. An imported step only carries its wording. Review filenames carried over from older patterns.
 
-A build supports one to four assignments. For a larger project, split the work into builds with a verifiable result for each.
+A build supports one to six assignments. For a larger project, split the work into builds with a verifiable result for each.
 
 ## Decide when to reuse it
 
@@ -30,13 +30,13 @@ Choose **Save pattern**. Review the steps and their order.
 
 - **Use pattern** opens editable assignments for the current build. Choose models, tests and a budget before approval.
 - **Pin to this project** gives this exact pattern priority in the selected folder. Editing the saved pattern creates a new identity. Review and pin the updated version. Until then Simple uses General in that folder.
-- **Remove project pin** restores automatic suggestions. **Use General for this build** skips the pattern and automatic file specialists once, leaving the pin in place.
+- **Remove project pin** restores automatic suggestions. **Skip patterns for this build** leaves the pin in place and plans this request from scratch.
 
 ![Simple shows the project pin, stage order and checks for an offline survey](../website/assets/factory/workflow-adapted.webp)
 
 ## Check the result
 
-In Simple, Kaos adapts the suggestion to the request and current files. The planner can omit irrelevant steps, combine work or change file ownership. When each assignment identifies a distinct supported source file and the project has separate verification and acceptance commands, Kaos can use file specialists. Other plans use regular workers.
+In Simple, your model uses the request and project files to determine how many workers to use, which steps to combine and who needs another worker’s changes. Review the exact assignments in Advanced.
 
 **What to verify** describes expected behavior. To test it automatically, supply a real project test under **Final acceptance test** in Advanced. For the survey, disable connectivity, save an observation, restart, and verify that the same record appears exactly once. Then add a different observation and check that both survive. Run this on a supported simulator or the project's own device setup. Record anything you could not test. A file hash only identifies the content Kaos received.
 
@@ -71,4 +71,4 @@ Use `kaos factory simple "Update the survey form" --general --approve` in a trus
 
 For a read-only preview call `harness_factory_workflow` with `{"goal":"Inspect","module":"mobile"}`. To list suggestions use `{"goal":"Build a field survey app","patterns":true,"cwd":"/path/to/project"}`. Local summaries omit assignment text, criteria and expected results. MCP cannot approve a pin or start a build through this tool.
 
-[Save a generated plan](factory-patterns.md) · [Check preview requirements](factory-results.md) · [Evaluate specialist contributions](factory-specialists.md)
+[Save a generated plan](factory-patterns.md) · [Check preview requirements](factory-results.md) · [Change worker dependencies](factory-planning.md)

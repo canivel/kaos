@@ -191,3 +191,78 @@ def test_nested_app_lifespans_own_their_update_timers(signer):
         with TestClient(create_app(desk)) as second:
             assert second.get("/api/desk/updates").status_code == 403
         assert first.get("/api/desk/updates").status_code == 200
+
+
+def test_native_restart_returns_to_the_draft_and_activates_the_signed_package(signer, monkeypatch):
+    from types import SimpleNamespace
+
+    from starlette.testclient import TestClient
+
+    from kaos import Kaos
+    from kaos.ui import restart
+    from kaos.ui.desk import Desk, create_app
+
+    db = Kaos(":memory:")
+    desk = Desk(db, token="test")
+    closed = []
+    record = dict(conversation="c123", first="unused", input="draft ✨", cwd="/project",
+                  panel=True, tab="learning", scroll=107, build="run-22")
+    request = dict(action="restart", version="3.6.0", view={**record, "command": "ignored"})
+    url = "/api/desk/updates"
+    try:
+        with TestClient(create_app(desk)) as client:
+            assert client.post(url, json=request).status_code == 403
+            client.headers["X-Kaos-Token"] = "test"
+            desk.updates.state.update(phase="ready", latest="3.6.0")
+            monkeypatch.setattr(boot.sys, "_kaos_desk_launch", True, raising=False)
+            assert client.post(url, json=request).status_code == 409  # web browser
+            desk.window = SimpleNamespace(destroy=lambda: closed.append(True))
+            boot.atomic(boot.directory() / "pending", b"corrupt")
+            assert client.post(url, json=request).status_code == 409
+            boot.atomic(boot.directory() / "pending", signer())
+            assert client.post(url, json=dict(request, version="3.7.0")).status_code == 409
+            desk.factory.planning = True
+            assert client.post(url, json=request).status_code == 409
+            desk.factory.planning = False
+            desk.preview.rid = "preview"
+            assert client.post(url, json=request).status_code == 409
+            desk.preview.rid = None
+            desk.conversations["c123"] = SimpleNamespace(closed=False, busy=True)
+            try:
+                assert client.post(url, json=request).status_code == 409
+            finally:
+                desk.conversations.clear()
+            assert not closed
+            assert client.post(url, json=request).json() == {"restarting": True}
+            assert client.post(url, json=request).status_code == 409
+            assert closed == [True]
+        token = desk.updates.restart
+        assert boot.activate("3.5.0", True, []) == "3.6.0"
+        other = Desk(db, token="new")
+        monkeypatch.setenv("KAOS_DESK_RESUME", token)
+        other.updates.resume = restart.receive()
+        monkeypatch.setenv("KAOS_DESK_RESUME", token)
+        assert restart.receive() is None
+        with TestClient(create_app(other)) as client:
+            client.headers["X-Kaos-Token"] = "new"
+            assert "resume" not in client.get(url).json()
+            assert client.post(url, json={"action": "confirm"}).json()["resume"] == record
+            assert client.post(url, json={"action": "confirm"}).json()["resume"] is None
+            assert boot.installed("active") == "3.6.0"
+    finally:
+        db.close()
+
+
+def test_restart_runs_only_the_current_native_app(monkeypatch):
+    import sys
+    from kaos.ui import restart
+    commands = []
+    monkeypatch.setattr(restart.subprocess, "Popen", lambda args, **kw: commands.append((args, kw)))
+    restart.launch("token", "/tmp/project db", {"_path": "custom.yml"})
+    args, kw = commands[0]
+    assert args == [sys.executable, "app", "--db", "/tmp/project db", "--config-file", "custom.yml"]
+    assert kw["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+    assert kw["env"]["KAOS_DESK_RESUME"] == "token"
+    for data in (None, {"build":"../x"}, {"conversation":"/"}, {"input":"x" * 550000}):
+        with pytest.raises(ValueError):
+            restart.view(data)

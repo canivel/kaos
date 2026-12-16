@@ -69,7 +69,27 @@ def mentions(text):
     return words
 
 
-def learn(path, before, after, words):
+_VALUE = re.compile(
+    r"(?<![\w-])([a-z][\w-]{0,63})[`'\"]?(?:\s+(?:flag|setting|value))?\s+"
+    r"must\s+(?:now\s+)?(?:be|equal)\s+[`'\"]?"
+    r"(true|false|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?)"
+    r"(?![\w%]|\.[0-9])", re.I)
+
+
+def explicit_values(text):
+    """An edit contradicting a stated scalar is not evidence for a new check."""
+    values = {}
+    for key, token in _VALUE.findall(re.sub(r"```.*?```", "", text, flags=re.S)):
+        try:
+            value = json.loads(token.lower())
+        except ValueError:
+            continue
+        if _scalar(value):
+            values.setdefault(key.casefold(), set()).add((type(value), value))
+    return values
+
+
+def learn(path, before, after, words, values=None):
     """Walk mappings only. Bound work on deep documents and recursive YAML aliases."""
     old, new = _parse(path, before), _parse(path, after)
     remaining = 4096
@@ -89,6 +109,9 @@ def learn(path, before, after, words):
             if isinstance(value, dict):
                 visit(left[key], value, keys)
             elif key.casefold() in words and _scalar(value) and _scalar(left[key]):
+                explicit = (values or {}).get(key.casefold())
+                if explicit and explicit != {(type(value), value)}:
+                    continue
                 rule = Setting("setting", path, ".".join(keys), value)
                 if rule.violations(old) and not rule.violations(new):
                     found.append(rule)

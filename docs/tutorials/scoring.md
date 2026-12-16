@@ -1,16 +1,16 @@
 [Tutorials](README.md) / Software factory
 
-# Why a passing build can leave a specialist unscored
+# Archive · Why a passing build can leave a specialist unscored
 
-Two tests returned the same exit code. One caught a duplicate wildlife sighting. The other stopped because a module was missing. Only one reached the behavior under review.
+Archived through 3.14.5. New Factory builds use model-planned assignments. Two tests returned the same exit code. One caught a duplicate wildlife sighting. The other stopped because a module was missing. Only one reached the behavior under review.
 
-[![Why a passing build can leave a specialist unscored](../../website/assets/tutorials/scoring.webp)](https://www.kaosharness.com/learn/scoring)
+[![Archive · Why a passing build can leave a specialist unscored](../../website/assets/tutorials/scoring.webp)](https://www.kaosharness.com/learn/scoring)
 
 **[Watch the narrated tutorial (1:07)](https://youtu.be/exuGPF8OeRM?t=0)** · [Read online](https://www.kaosharness.com/guides/scoring) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/factory-levels.md)
 
 ## Before you start
 
-Use an existing Factory build with an independent acceptance test and specialist evaluation enabled. This example uses simulated failures. You can inspect it without causing a real disk or dependency error.
+Archived through 3.14.5. New Factory builds use model-planned assignments. Use an existing Factory build with an independent acceptance test and specialist evaluation enabled. This example uses simulated failures. You can inspect it without causing a real disk or dependency error.
 
 ## 1. Read the build result
 

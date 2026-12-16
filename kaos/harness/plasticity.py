@@ -34,7 +34,7 @@ import re
 import sqlite3
 from typing import TYPE_CHECKING
 
-from kaos.harness.bank import MemoryBank
+from kaos.harness.bank import UNSCORED_SOURCES, MemoryBank
 
 if TYPE_CHECKING:
     from kaos.harness.session import Session
@@ -58,6 +58,13 @@ where which who how why all any some more most than then also just only very
 please make use using add fix run get set new one two out off over under does
 did done been being help need want let lets like
 """.split())
+
+
+def task_terms(query: str) -> set[str]:
+    """Keep useful words and their local aliases, including non-English tokens."""
+    from kaos.recall import aliases, tokens
+    words = tokens(query) - _STOP - {"after", "before", "during", "while", "until", "through"}
+    return words | aliases(words)
 
 
 def _fts_query(text: str, max_terms: int = 12) -> str:
@@ -319,11 +326,13 @@ def lesson_pass_rates(conn: sqlite3.Connection, scope: str, entry_id: str) -> di
     got, not_got = [], []
     try:
         rows = conn.execute(
-            "SELECT applied_entries, outcome, metadata FROM harness_sessions "
+            "SELECT applied_entries, outcome, metadata, outcome_source FROM harness_sessions "
             "WHERE scope = ? AND outcome IN ('pass','fail')", (scope,)).fetchall()
     except sqlite3.Error:
         rows = []
-    for applied, outcome, meta in rows:
+    for applied, outcome, meta, source in rows:
+        if source in UNSCORED_SOURCES:
+            continue
         try:
             m = json.loads(meta or "{}")
             ids = json.loads(applied or "[]")

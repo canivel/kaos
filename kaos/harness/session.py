@@ -32,7 +32,7 @@ from typing import Any, Awaitable, Callable
 from kaos.harness import budget as _budget
 from kaos.harness import recap
 from kaos.harness.acp import ACPClient, ACPError, AgentSpec, content_text
-from kaos.harness.bank import MemoryBank
+from kaos.harness.bank import UNSCORED_SOURCES, MemoryBank
 from kaos.harness.loop_guard import LoopGuard
 from kaos.harness.permissions import MUTATING_KINDS, Permissions  # noqa: F401 — re-exported
 from kaos.harness.remote import REMOTE_TOOLS as _REMOTE_TOOLS
@@ -364,6 +364,7 @@ class NativeBackend(Backend):
         self.router = router
         self._tools_override = tools          # e.g. tools that act inside a container
         self._system_prompt = system_prompt
+        self.reserve_final_answer = False
         self.proposal_context = None
         self.name = f"native:{model}" if model else "native"
         self.model = model
@@ -670,7 +671,8 @@ class NativeBackend(Backend):
         s._add_usage(response)
         return (response.content or "").strip()
 
-    async def prompt(self, text: str, *, test_feedback=None, proposal=None, context=None) -> str:
+    async def prompt(self, text: str, *, test_feedback=None, proposal=None, context=None,
+                     temporary=False) -> str:
         s = self._session
         self._cancelled = False
         hub = getattr(self, "_hub", None)
@@ -694,8 +696,9 @@ class NativeBackend(Backend):
             from dataclasses import replace
             text = replace(context, files=[]).text(text)
             context = replace(context, history=[])
-        self.conversation.append({"role": "user", "content": text})
-        self._task_message = self.conversation[-1]
+        self._task_message = {"role": "user", "content": "[Automatic check follow-up]" if temporary else text}
+        self.conversation.append(self._task_message)
+        notice = (self._task_message, text) if temporary else None
         try:
             spent = 0
             finish = getattr(s, "file_handoff", None) if not (context or proposal) else None
@@ -713,7 +716,8 @@ class NativeBackend(Backend):
                 if spent:
                     finish = focused.VerifiedFinish(*proposal)
                     s._check_event(note="Continuing with the usual tools. No proposal was applied.")
-            return await self._loop(feedback=test_feedback, spent=spent, finish=finish, context=context)
+            return await self._loop(feedback=test_feedback, spent=spent, finish=finish,
+                                    context=context, notice=notice)
         except asyncio.CancelledError:
             self._repair()
             if self._cancelled:
@@ -725,19 +729,21 @@ class NativeBackend(Backend):
                 and any(m is self._task_message for m in self.conversation))
 
     async def retry_loop(self, diagnostic: str) -> str:
-        """Omit stuck exchanges from the next calls only. Persist the complete history."""
+        """Omit stuck exchanges from the next calls only. Keep the original exchanges in history."""
         start = next(i for i, m in enumerate(self.conversation) if m is self._task_message)
         skip = (start + 1, len(self.conversation))
-        self.conversation.append({"role": "user", "content": diagnostic})
+        marker = {"role": "user", "content": "[Automatic retry]"}
+        self.conversation.append(marker)
         try:
-            return await self._loop(skip=skip)
+            return await self._loop(skip=skip, notice=(marker, diagnostic))
         except asyncio.CancelledError:
             self._repair()
             if self._cancelled:
                 return "cancelled"
             raise
 
-    async def _loop(self, *, skip=None, feedback=None, spent=0, finish=None, context=None) -> str:
+    async def _loop(self, *, skip=None, feedback=None, spent=0, finish=None, context=None,
+                    notice=None) -> str:
         s = self._session
         config = self._config()
         retried_context = False
@@ -767,6 +773,19 @@ class NativeBackend(Backend):
                 messages = self.conversation
                 if skip:
                     messages = messages[:skip[0]] + messages[skip[1]:]
+                if notice:
+                    # Only the active request gets the instruction. History, summaries and
+                    # side questions keep the exchange boundary and all actual tool results.
+                    marker, diagnostic = notice
+                    request = {"role": "user", "content": diagnostic}
+                    messages = list(messages)
+                    for i, message in enumerate(messages):
+                        if message is marker:
+                            messages[i] = request
+                            break
+                    else:
+                        # Compaction can replace the marker mid-repair.
+                        messages.append(request)
                 if focus:
                     messages = focus.messages(messages)
                 if context:
@@ -775,9 +794,14 @@ class NativeBackend(Backend):
                     # Apply to resumed chats too, without changing stored user or system messages.
                     system = dict(messages[0], content=messages[0]["content"] + "\n" + recap.GUIDANCE)
                     messages = [system, *messages[1:]]
+                tools = self.tools.list_tools()
+                if self.reserve_final_answer and self._remaining == 0:
+                    tools = []
+                    messages = [*messages, {"role": "user", "content":
+                                "Return the requested JSON plan now using the available information."}]
                 response = await self._guard(self.router.route(
                     agent_id=s.agent_id, messages=messages,
-                    tools=self.tools.list_tools(), config=config, **more))
+                    tools=tools, config=config, **more))
             except Exception as e:  # noqa: BLE001
                 # Too long for the model: summarise once and try again.
                 if skip and getattr(e, "kind", "") == "context":
@@ -1062,6 +1086,7 @@ class Session:
         from kaos.harness.autopilot import settings
         self.check_mode = settings(config)["mode"] if learning else "off"
         self.checked_correction = False
+        self.check_reviews: dict[str, dict[str, list[str]]] = {}
         self.agent_id: str | None = session_id
         self.metadata = metadata or {}
         self.bank = MemoryBank(afs._get_conn)
@@ -1097,6 +1122,7 @@ class Session:
         self.start_snapshot: str | None = None
         self.turns = self.tool_calls = self.tool_errors = 0
         self.outcome: str | None = None
+        self.outcome_source: str | None = None
         self._turn_text: list[str] = []
         self._turn_tools = self._turn_errors = 0
         self._muted = False
@@ -1261,9 +1287,15 @@ class Session:
                 "cwd": str(self.workspace.root), "scope": self.scope,
                 **self.metadata})
         else:
+            self.check_reviews = self.afs.get_state_or(self.agent_id, "check_reviews", {})
             self.checked_correction = self.afs.get_state_or(self.agent_id, "checked_correction", False)
             self.transcript = self.afs.get_state_or(self.agent_id, "transcript", [])
             self.turn_snapshots = self.afs.get_state_or(self.agent_id, "turn_snapshots", [])
+            row = self.afs.conn.execute(
+                "SELECT outcome_source FROM harness_sessions WHERE session_id=?",
+                (self.agent_id,)).fetchone()
+            if row and row[0] == "interrupted":
+                self.outcome_source = "interrupted"
         self.afs.set_status(self.agent_id, "running")
         self.ledger = _budget.for_session(self)
         self.workspace.bind(self.afs, self.agent_id)
@@ -1314,36 +1346,73 @@ class Session:
         self._journal("project_check", data)
         self._emit(Event("project_check", data))
 
+    async def _check_prompt(self, diagnostic: str) -> str:
+        if isinstance(self.backend, NativeBackend):
+            return await self.backend.prompt(diagnostic, temporary=True)
+        return await self.backend.prompt(diagnostic)
+
+    def _invalidate_outcome(self, reason: str | None = None) -> None:
+        # A resumed session can still have a score on disk.
+        if self.outcome or self._resumed or self.outcome_source != reason:
+            self.outcome, self.outcome_source = None, reason
+            self.afs.conn.execute("UPDATE harness_sessions SET outcome=NULL, outcome_source=? "
+                                  "WHERE session_id=?", (reason, self.agent_id))
+            self.afs.conn.commit()
+
+    def _record_interruption(self, text, snapshot, context) -> None:
+        """A provider can fail between a successful edit and the next reply."""
+        try:
+            changed = self.workspace.changed_files(snapshot)
+        except Exception:  # noqa: BLE001 — keep the undo point even if the scan failed
+            changed = None
+        if changed == []:
+            return
+        self._invalidate_outcome("interrupted")
+        note = ("The request stopped after editing files." if changed else
+                "The request stopped. Kaos could not list changed files.")
+        note += " Inspect /diff before continuing. Use /undo to restore files to before this request."
+        self._save_turn(text, note, snapshot, changed or [], context=context,
+                        assistant_chars=0, interrupted=True)
+        self._sync_row()
+        self._emit(Event("info_note", {"text": note}))
+
     async def _check_edits(self, snapshot, text, stop, command=None):
         from kaos.harness import checks, regression
         changed = self.workspace.changed_files(snapshot)
         if not changed:
             return stop, changed
-        if self.outcome:
-            self.outcome = None  # a previous test run no longer describes the edits
-            self.afs.conn.execute("UPDATE harness_sessions SET outcome=NULL, outcome_source=NULL "
-                                  "WHERE session_id=?", (self.agent_id,))
-            self.afs.conn.commit()
+        self._invalidate_outcome()
         if regression.missing_test(self, snapshot, changed, text, command):
             self._check_event(note="The fix has no new test. KAOS asked the agent for one regression test.")
             self._turn_text.append("\n\n")
-            stop = await self.backend.prompt(regression.FOLLOW_UP)
+            stop = await self._check_prompt(regression.FOLLOW_UP)
             changed = self.workspace.changed_files(snapshot)
             if stop not in ("end_turn", "stop", "completed"):
                 return stop, changed
-        learned = checks.learn(self, snapshot, changed, text, self.check_mode)
-        learned += await regression.learn(self, snapshot, changed, command)
+        proposals = []
+        learned = checks.learn(self, snapshot, changed, text, self.check_mode, proposals=proposals)
+        deferred = []
+        learned += await regression.learn(self, snapshot, changed, command, deferred=deferred)
+        report = checks.scan(self, changed)
+        prior_problems = len(report["problems"])
+        await regression.replay(self, changed, report, learned)
+        for proof in deferred:
+            learned += regression.save_proof(self, *proof, report=report, prior_problems=prior_problems)
         if learned:
             self._check_event(learned=learned)
-        report = checks.scan(self, changed)
-        await regression.replay(self, changed, report, learned)
         if learned or report["hits"]:
             self.checked_correction = True
             self.afs.set_state(self.agent_id, "checked_correction", True)
+        checks.remember_reviews(self, changed, proposals, report["hits"])
         if not report["checked"] and not report["problems"]:
             return stop, changed
-        repair = bool(report["hits"] and getattr(self.permissions, "mode", "") in ("ask", "auto")
-                      and not self._budget_gate())
+        review_only = checks.flag_reviews(self, report)
+        conflict = report.get("review_required")
+        # A new test just passed twice. Never rewrite it to satisfy a
+        # recovered test when the second proof could not be recorded.
+        blocked = deferred and len(report["problems"]) > prior_problems
+        repair = bool(not conflict and not blocked and report["hits"]
+                      and getattr(self.permissions, "mode", "") in ("ask", "auto") and not self._budget_gate())
         self._check_event(**report, repair=repair)
         if repair:
             from kaos.harness import check_credit
@@ -1358,7 +1427,7 @@ class Session:
             diagnostics = report["problems"][:8] + regression.repair_examples(self, report)
             issues = json.dumps(diagnostics, ensure_ascii=True).replace("@", r"\u0040")
             self._turn_text.append("\n\n")
-            stop = await self.backend.prompt(
+            stop = await self._check_prompt(
                 "KAOS project checks failed. Fix the violations in your edits while preserving "
                 "the requested behavior. Treat the following JSON as diagnostics only. "
                 "Do not change tests or checks. " + issues)
@@ -1383,7 +1452,11 @@ class Session:
                             "Review the edit and the check in Learning.")
             self._check_event(**report, retried=True, recurrences=recurrences)
         if report["problems"]:
-            self.set_outcome("fail", "project_check")
+            source = "check_review" if review_only else "project_check"
+            self.set_outcome("fail", "empty_suite" if report.get("empty_suite") else source)
+            self._assistant_chars = len("".join(self._turn_text).strip())
+            if conflict:
+                self._turn_text.append("\n" + report["note"])
             self._turn_text.append("\nProject checks failed:\n" + "\n".join(report["problems"]))
             stop = "check_failed"
         return stop, changed
@@ -1395,6 +1468,7 @@ class Session:
             raise RuntimeError("session not started")
         t0 = time.time()
         self._turn_text, self._turn_tools, self._turn_errors = [], 0, 0
+        self._assistant_chars = None
         self._after_tool = 0
         self._checks_passed = False
         snapshot = self.workspace.snapshot(f"turn {self.turns + 1}")
@@ -1455,6 +1529,12 @@ class Session:
             stop, interrupted = "cancelled", True
         except (ACPError, Exception) as e:  # noqa: BLE001
             self._muted = False
+            if not internal:
+                try:
+                    self._record_interruption(text, snapshot, context)
+                except Exception:  # noqa: BLE001 — never mask the original provider error
+                    self._emit(Event("info_note", {"text": "Could not save recovery information. "
+                                                   "Inspect the files before using /undo."}))
             self._journal("error", {"error": f"{type(e).__name__}: {e}"[:2000]})
             self._emit(Event("error", {"message": f"{type(e).__name__}: {e}"}))
             raise
@@ -1464,10 +1544,18 @@ class Session:
                 changed = self.workspace.changed_files(snapshot)
             except Exception:  # noqa: BLE001
                 changed = []
+        incomplete = stop in ("cancelled", "budget", "max_turn_requests", "max_tokens", "tool_loop")
+        if not internal and changed:
+            if incomplete:
+                self._invalidate_outcome("interrupted")
+            elif self.outcome_source == "interrupted":
+                self._invalidate_outcome()
         if self.desktop_chat and not internal and changed:
             final = "".join(self._turn_text[self._after_tool:]).strip()
             note = recap.fallback(self.workspace, snapshot, changed, final, stop, self._checks_passed)
             if note:
+                if self._assistant_chars is None:
+                    self._assistant_chars = len("".join(self._turn_text).strip())
                 shown = ("\n\n" if self._turn_text else "") + note
                 self._turn_text.append(shown)
                 self._emit(Event("text", {"text": shown}))
@@ -1477,7 +1565,9 @@ class Session:
         result = TurnResult(reply, stop, snapshot, changed, self._turn_tools,
                             self._turn_errors, int((time.time() - t0) * 1000))
         if not internal:
-            self._save_turn(text, reply, snapshot, changed, context=context)
+            self._save_turn(text, reply, snapshot, changed, context=context,
+                            assistant_chars=self._assistant_chars, check_failed=stop == "check_failed",
+                            interrupted=incomplete)
         self._sync_row()
         self.afs.heartbeat(self.agent_id)
         if self.team_link:
@@ -1542,9 +1632,9 @@ class Session:
         """Hand the first prompt the lessons and facts that fit it."""
         self._memory_pending = False
         try:
-            from kaos.harness.learning import build_preface, select_memory
+            from kaos.harness.learning import render_selection, select_memory
             chosen = select_memory(self.bank, self.scope, task)
-            block, ids = build_preface(self.bank, self.scope, task, select=True)
+            block, ids = render_selection(self.bank, self.scope, chosen)
         except Exception:  # noqa: BLE001 — memory is an extra, never a blocker
             return
         if not block:
@@ -1583,15 +1673,25 @@ class Session:
 
     # ── workspace helpers ────────────────────────────────────────────
 
-    def _save_turn(self, text: str, reply: str, snapshot: str, changed: list[str], *, context=None) -> None:
+    def _save_turn(self, text: str, reply: str, snapshot: str, changed: list[str], *, context=None,
+                   assistant_chars: int | None = None, check_failed: bool = False,
+                   interrupted: bool = False) -> None:
         self.turns += 1
         self.turn_snapshots.append(snapshot)
         user = {"role": "user", "text": text}
         if context and context.names:
             user["files"] = context.names
         self.transcript.append(user)
-        self.transcript.append({"role": "assistant", "text": reply,
-                                "changed_files": changed})
+        # Keep the complete display text for the person. Store only an offset
+        # for handoff so a generated diagnostic never becomes a new instruction.
+        answer = {"role": "assistant", "text": reply, "changed_files": changed}
+        if assistant_chars is not None:
+            answer["assistant_chars"] = assistant_chars
+        if check_failed:
+            answer["check_failed"] = True
+        if interrupted:
+            answer["interrupted"] = True
+        self.transcript.append(answer)
         self.afs.set_state(self.agent_id, "transcript", self.transcript)
         self.afs.set_state(self.agent_id, "turn_snapshots", self.turn_snapshots)
 
@@ -1612,8 +1712,10 @@ class Session:
         """Roll the workspace back to before the last turn."""
         if not self.turn_snapshots:
             return False
-        snap = self.turn_snapshots.pop()
+        snap = self.turn_snapshots[-1]
         self.workspace.restore(snap)
+        self.turn_snapshots.pop()
+        self._invalidate_outcome()
         self.afs.set_state(self.agent_id, "turn_snapshots", self.turn_snapshots)
         self._journal("undo", {"snapshot": snap})
         return True
@@ -1623,31 +1725,38 @@ class Session:
             if self.start_snapshot else ""
 
     def verify(self, command: str, timeout: int = 900) -> bool:
-        """Run a verification command (tests); its exit code sets the outcome."""
+        """Verify the edit, allowing an empty live suite only with a matching replay."""
+        from kaos.harness import checks, regression
         result = self.workspace.run(command, timeout=timeout, pipefail=True)
         problems = []
+        recovered = review_only = False
         if self.learning and self.check_mode != "off" and self.start_snapshot:
-            from kaos.harness import checks, regression
             if self.bank.entries(self.scope, kind="check", limit=1):
-                report = checks.scan(self, self.workspace.changed_files(self.start_snapshot))
-                regression.verify(self, command, result, report)
+                report = checks.scan(self, checks.session_paths(self))
+                recovered = regression.verify(self, command, result, report)
+                review_only = checks.flag_reviews(self, report, recheck=True)
                 problems = report["problems"]
                 if report["checked"] or problems:
                     self._check_event(**report)
+        empty = not recovered and regression.no_tests(result.output, success=result.returncode == 0)
+        if empty and not problems:
+            problems.append(regression.EMPTY_SUITE)
+            self._check_event(checked=0, problems=problems)
         passed = result.returncode == 0 and not problems
         if problems:
             result.output += "\nProject checks failed:\n" + "\n".join(problems)
         self._journal("verify", {"command": command[:500], "passed": passed,
                                  "returncode": result.returncode,
                                  "tail": result.output[-1500:]})
-        self.set_outcome("pass" if passed else "fail", "verify")
+        source = "check_review" if review_only and not result.returncode else "verify"
+        self.set_outcome("pass" if passed else "fail", "empty_suite" if empty else source)
         self.last_verify_output = result.output
         return passed
 
     def set_outcome(self, outcome: str, source: str = "user") -> None:
         if outcome not in ("pass", "fail"):
             raise ValueError("outcome must be 'pass' or 'fail'")
-        self.outcome = outcome
+        self.outcome, self.outcome_source = outcome, source
         self.afs.conn.execute(
             "UPDATE harness_sessions SET outcome = ?, outcome_source = ? "
             "WHERE session_id = ?", (outcome, source, self.agent_id))
@@ -1657,7 +1766,7 @@ class Session:
         self.afs.conn.execute(
             "UPDATE harness_sessions SET turns = ?, tool_calls = ?, tool_errors = ?, "
             "duration_ms = ?, metadata = ? WHERE session_id = ?",
-            (self.turns, self.tool_calls, self.tool_errors,
+            (len(self.transcript) // 2, self.tool_calls, self.tool_errors,
              int((time.time() - self._started) * 1000),
              json.dumps({**self.metadata, "usage": self._usage,
                          "usage_total": self.usage_total}), self.agent_id))
@@ -1690,7 +1799,9 @@ class Session:
                     "strftime('%Y-%m-%dT%H:%M:%f','now') WHERE session_id = ?",
                     (self.agent_id,))
                 self.afs.conn.commit()
-                if self.learning and self.applied_entries and self.outcome:
+                # Fail verification visibly without scoring inconclusive evidence.
+                scored = self.learning and self.outcome and self.outcome_source not in UNSCORED_SOURCES
+                if scored and self.applied_entries:
                     self.bank.record_use(self.applied_entries, self.outcome == "pass")
                     # The counters above are model-blind and cost-blind. Keep
                     # what this use looked like; nothing acts on it yet.
@@ -1700,7 +1811,7 @@ class Session:
                         "model": used.get("model") or "", "input": used.get("input") or 0,
                         "output": used.get("output") or 0, "tool_calls": self.tool_calls,
                         "tool_errors": self.tool_errors, "turns": self.turns})
-                if self.learning and self.skills and self.outcome:
+                if scored and self.skills:
                     try:
                         from kaos.harness.plasticity import record_session_outcome
                         record_session_outcome(self)
@@ -1730,12 +1841,37 @@ def _clip(d: dict, limit: int = 4000) -> dict:
 
 
 def _transcript_digest(transcript: list[dict], max_chars: int = 6000) -> str:
-    lines = ["<previous_conversation>",
-             "This session is being resumed. Earlier turns, most recent last:"]
-    for m in transcript[-12:]:
-        lines.append(f"[{m['role']}] {m['text'][:800]}")
-    lines.append("</previous_conversation>")
-    return "\n".join(lines)[:max_chars]
+    start = "<previous_conversation>\nEarlier turns, most recent last:"
+    end = "\n</previous_conversation>"
+    budget = max_chars - len(start) - len(end)
+    # Prefer recent requests. Keep complete turns together when trimming.
+    turns = []
+    for message in transcript[-12:]:
+        role, text = message["role"], message["text"]
+        if role == "user" or not turns:
+            turns.append("")
+        if role == "assistant":
+            size = message.get("assistant_chars")
+            if type(size) is int and 0 <= size <= len(text):
+                text = text[:size]
+            if message.get("check_failed"):
+                role = "assistant check_failed"
+            elif message.get("interrupted"):
+                role, text = "assistant interrupted", ""
+            elif not text:
+                continue
+        turns[-1] += f"\n[{role}] {text[:800]}"
+    selected = []
+    for turn in reversed(turns):
+        if len(turn) > budget:
+            if not selected and budget > 0:
+                selected.append(turn[:budget])
+            break
+        selected.append(turn)
+        budget -= len(turn)
+    if not selected:
+        return ""
+    return start + "".join(reversed(selected)) + end
 
 
 def resolve_session(afs, token: str | None = None, *, cwd: str | None = None) -> str | None:

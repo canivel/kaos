@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:12.883
+I need to round each refund before adding up the total. In Simple, I can just describe that change and choose Plan and build. Here I’ll open Advanced so we can see how the planner decides.
+
+00:00:13.383 --> 00:00:25.342
+I’m using a scripted planner to show two different decisions. For this change it chose one worker. The rounding happens in a single calculation, so there’s no reason to split it up.
+
+00:00:25.842 --> 00:00:37.300
+Here’s a different project. I need offline surveys on a map. Import and Map can start together, in separate copies. Sync waits for both, so it can connect the results.
+
+00:00:37.800 --> 00:00:50.467
+Click a name to jump to its assignment. Say the last worker only needs the importer. I’ll clear After two and name that job Publish observations. Check the order again before you start.
+
+00:00:50.967 --> 00:01:04.050
+With Save as pattern, I can keep these steps for another survey. I’ll remove project details before saving. In Simple, the model can combine steps, skip them, or split them up for the next request.

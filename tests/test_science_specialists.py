@@ -102,7 +102,7 @@ def test_mandatory_acceptance_and_protected_outputs(lab):
     plan["acceptance"] = ""
     with pytest.raises(ValueError, match="independent"):
         service.start(**plan, mode="off")
-    with pytest.raises(ValueError, match="independent"):
+    with pytest.raises(ValueError, match="retired"):
         Queue(service).add(plan, "off")
     root = Path(plan["cwd"])
     (root / "test_owner.py").touch()
@@ -129,14 +129,10 @@ def test_preview_cli_mcp_and_plan_fingerprint(lab):
             ACCEPT,
         ],
     )
-    assert r.exit_code == 0, r.output
-    assignments = json.loads(r.output)["assignments"]
-    mcp = json.loads(
+    assert r.exit_code != 0 and "No such command" in r.output
+    with pytest.raises(ValueError, match="factory plan"):
         dispatch(service.afs, "harness_factory_workflow", dict(goal=GOAL, specialists=True))
-    )
-    assert mcp["requires_approval"] and [a["role"] for a in mcp["assignments"]] == list(
-        specialists.ROLES
-    )
+    assignments = plan["assignments"]
     assert not service.history()
     original = specialists.seal(assignments)
     assignments[-1]["after"] = [2]
@@ -180,13 +176,12 @@ async def test_bad_worker_cannot_deliver_another_roles_output(lab):
 
 @OFFLINE
 @pytest.mark.asyncio
-async def test_role_change_invalidates_schedule(lab, monkeypatch):
+async def test_retired_plan_cannot_be_scheduled(lab):
     service, plan, agents = lab
     q = Queue(service)
-    q.add(plan, "off")
-    monkeypatch.setitem(specialists.ROLES, "data", ("Changed", "Changed"))
-    row = await q.tick("off")
-    assert row["state"] in ("failed", "interrupted", "blocked")
+    with pytest.raises(ValueError, match="retired"):
+        q.add(plan, "off")
+    assert await q.tick("off") is None
     assert not agents["data"].prompts
 
 
@@ -195,6 +190,7 @@ async def test_role_change_invalidates_schedule(lab, monkeypatch):
 async def test_scheduled_commands_cannot_be_substituted(lab):
     service, plan, agents = lab
     q = Queue(service)
+    plan["assignments"] = [dict(model="local", task="Work on the forecast")]
     job = q.add(plan, "off")
     with q.transaction() as rows:
         rows[job["id"]]["plan"]["acceptance"] = "echo swapped"

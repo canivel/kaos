@@ -1,5 +1,9 @@
 # Kaos recordings
 
+[Retry one worker when an import fails](https://youtu.be/BjmRFUG8Hgo) · [Captions](missing-export.vtt) · [Cover](covers/missing-export-cover.jpg)
+
+[How your model divides a Factory build](https://youtu.be/TIF-EUXx7I8) · [Captions](adaptive.vtt) · [Cover](covers/adaptive-cover.jpg)
+
 [Watch a Linear issue and control the queue](https://youtu.be/HjKNCakANk8) · [Captions](linear-watch.vtt) · [Cover](covers/linear-watch-cover.jpg)
 
 [Check a long project request before starting a build](https://youtu.be/ZOBpQMfUqx8) · [Captions](requests.vtt) · [Cover](covers/requests-cover.jpg)

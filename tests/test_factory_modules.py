@@ -105,8 +105,7 @@ async def test_simple_uses_current_plan_even_when_example_files_exist(project):
     prompt = service.plan.await_args.kwargs["_guidance"]
     assert "Data boundaries" in prompt and "ledger.py" not in prompt
     jobs = service.start.call_args.args[2]
-    assert len(jobs) == 1 and jobs[0]["outputs"] == ["src/portal.ts"]
-    assert jobs[0]["label"] == "Portal" and jobs[0]["role"] == "component"
+    assert jobs == [dict(plan[0], model="local")]
     assert service.start.call_args.kwargs["acceptance"] == "python acceptance.py"
 
 
@@ -151,12 +150,10 @@ def test_unfamiliar_domain_composed_steps_and_revision(project):
     assert "Recheck dates" in survey_guidance()[0]
 
 
-def test_optional_specialization_and_review_changes():
-    jobs = [dict(task="Edit only src/index.js.", criteria="Check focus")]
-    assert library.auto_team(jobs, "verify", "verify") == jobs
-    multi = [dict(task="Update docs.\nFiles: a.txt, b.txt")]
-    assert library.auto_team(multi, "verify", "accept") == multi
-    direct = library.auto_team(jobs, "verify", "accept")
+def test_historical_reviews_still_seal_criteria():
+    from kaos.harness.agent_pool import compile_team
+
+    direct = compile_team([dict(task="Edit only src/index.js.", criteria="Check focus")])
     assert specialists.seal(direct) != specialists.seal([dict(direct[0], criteria="Check touch")])
 
 
@@ -205,7 +202,7 @@ async def test_pin_changes_during_planning_stop_execution(project):
 
 
 @pytest.mark.asyncio
-async def test_general_bypasses_pin_and_auto_team_for_one_build(project):
+async def test_general_bypasses_pin_for_one_build(project):
     db, root = project
     library.pin(db, str(root), "game", library.describe("game")["digest"], approved=True)
     for name in ("smoke.py", "acceptance.py"):

@@ -16,11 +16,10 @@ _RUNNER = {"package.json", "pyproject.toml", "Makefile", "Cargo.toml", "pytest.i
            "setup.cfg", "tox.ini", "conftest.py", "go.mod", "pom.xml", "build.gradle"}
 _ASSERTION = re.compile(r"AssertionError|ERR_ASSERTION|assertion failed|KAOS_EXPECT:|"
                         r"(?m:^E +assert |^FAIL: )", re.I)
-_EMPTY = re.compile(r"Ran 0 tests?\b|^(?:#|ℹ) tests 0\s*$|no tests (?:ran|found)", re.I | re.M)
 
 
 def _score(result):
-    if _EMPTY.search(result.output):
+    if regression.no_tests(result.output, success=result.returncode == 0):
         return None
     if result.returncode == 0:
         return True

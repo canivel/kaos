@@ -44,6 +44,12 @@ When a single check triggers a repair, Kaos can compare the actual edit immediat
 | Pass | Assertion fails | Flag the turn for review and count one regression. Inspect or undo the edit. Kaos leaves it in the workspace. |
 | Fail | Fail | Skip the comparison. |
 
+A test runner can exit successfully when every test was skipped. Kaos treats recognized all-skipped summaries from pytest, unittest, Node and Jest as inconclusive. Kaos leaves these runs out of new regression proofs and credit comparisons. If a saved test suite runs no tests, check test discovery and skip conditions. Kaos reports that it could not verify the change and sends no repair request for that result. A successful isolated replay can still verify an older branch with no local tests if the files and command are unchanged and the live runner exits successfully.
+
+An empty run also stops a proposed correction before Kaos writes the files. A team run marks the combined change incomplete and leaves the applied files available for review. Check discovery before rerunning verification. With learning off, the same verification rule applies. In JSON output, an unverified result has `outcome: "fail"` and `outcome_source: "empty_suite"`. Kaos excludes these results from lesson use counts, skill scores and pass rates.
+
+When one test runs and another is skipped, the passing test can still count. A partial result cannot establish which specific assertions ran. A custom command without a recognizable summary still relies on its exit status.
+
 Kaos records at most one result per check per conversation. It skips ambiguous triggers, recognized test or runner changes, missing permissions, unavailable isolation, timeouts, inconsistent runs and unrecognized failures. A skipped comparison has no effect on the decision. The comparison measures the repair, so a poor repair can count against a useful rule.
 
 The comparison needs a known project test command and uses one slot in the rolling 24-hour replay budget shared with lesson evaluations. It makes no additional model calls. Set `harness.auto.credit_per_day` to `0` to turn off automatic comparisons while keeping checks active.
@@ -74,6 +80,29 @@ In the [whiteboard example](../examples/team-board/README.md#replay-automatic-sy
 4. Pull the project changes. Start a new Kaos conversation. Kaos refreshes a linked private team space and imports matching default-branch files. If offline, it uses the cached copy. **Team** lists shared checks. **Learning** shows who shared a check, whether it is enabled and which later edits triggered it.
 
 Kaos selects active checks after edits. Exact text, settings and Python syntax checks use the original file or directory scope. Regression checks run with the recipient’s configured test command, permissions and sandbox. The test file and command must match the saved hashes. A missing test, different line endings or a different command can prevent replay. Inspect the warning and check your local setup. A successful repair requires the same check to pass.
+
+### When a team changes a requirement
+
+**Developer preview.** Suppose a map viewer used to require a maximum zoom of 14. The team now supports zoom 18. A separate check still requires a cache lifetime of 120 seconds.
+
+1. Run `kaos team status` and find the old zoom check. Use **Forget** in Team or `kaos team forget <id> --reason "Zoom 18 is now supported"`. Leave the cache check active.
+2. For a repository team, commit the removal file and merge it through review. A private team space publishes its own changes. If the rule came from a test file, update the test with the code. Forgetting the definition leaves that file intact.
+3. On the other machine, run `kaos team status` or `/sync`. Once the reviewed removal is available locally, Kaos stops applying the old zoom check even on a branch that predates the removal. The cache check still runs. A teammate can keep working on that branch.
+4. To require exactly 18, share a new check. For a repository team, bring the reviewed definition into the checkout before expecting it to run. In **Ask me first**, approve the new check in Learning.
+
+If two people independently share the same rule, Kaos runs one check. Withdrawing one copy preserves the local approval, measured outcomes and history for the remaining copy. To retire it across the team, remove all reviewed copies. A rule with a different value, project folder or test fingerprint is a separate decision.
+
+The Team view labels proposed removals **Removal pending review**. A proposed removal on an unmerged branch cannot disable another developer’s check. Offline, Kaos can only use the last reviewed data available locally.
+
+### When Git cannot read the full review
+
+A partial clone can have the original rule on disk while the file that withdrew it is missing. Kaos keeps the last local decision and shows **Team review data is incomplete**. New checks wait. An existing check can still run until Kaos reads the complete review.
+
+1. Reconnect and fetch the missing team files from the default branch. If a sync timed out, retry it. For a partial clone, make sure the actual file contents are available locally.
+2. Run `kaos team status` or `/sync`. The next complete sync applies the reviewed changes without switching branches.
+3. Inspect `review_incomplete` in the JSON status or the read-only `harness_team` MCP response. When it is true, the listed files alone cannot tell you which rules are active. The per-check `removal_pending` field separately identifies a proposed removal.
+
+Reading the cached review does not fetch missing Git objects. The CLI sync commands can contact your configured remote. The MCP tool reads the local checkout and cached Git data only.
 
 ### What gets shared
 
@@ -109,15 +138,29 @@ For tasks that require exploration or lack a matching test, Kaos can use the nor
 4. **Review the file.** The test is an ordinary project file. You can commit it and run it in CI. Kaos records the path, label, test and command fingerprints and proof in local memory. It never reads a runnable command from the learned rule.
 5. **Check later work.** When the agent edits files, Kaos can rerun the suite in a clean copy. A matching failure can trigger one repair and another run. A changed test or command requires review. Disable the old check before intentionally replacing the test.
 
+### What the next task sees
+
+Suppose an edit counts voided refunds in a total. A saved test fails and Kaos asks the native agent to fix the calculation. The agent can see that diagnostic throughout the repair. Ask about the project structure next and Kaos leaves the repair instruction out of the request. Resuming the chat works the same way.
+
+Kaos keeps the test, the check result and the conversation, including tool output. It records a short marker where it requested the repair. The model can still see your own messages and earlier answers, even when they quote an error. This applies to new native turns. It does not rewrite existing history or control how external agents store conversations.
+
+When a connected agent cannot reopen its session, Kaos sends a short conversation summary through the Agent Client Protocol (ACP). It keeps the most recent turns that fit. For new turns, Kaos records where the agent’s reply ends. It keeps generated check diagnostics and suggested next steps in your transcript and omits them from this summary. A failed check retains a short `check_failed` marker. Older messages without that boundary retain their original wording.
+
 ### When an edit gets stuck
 
 For an eligible correction, Kaos asks the agent to write and run the test before implementing the fix. For a numeric limit, it asks for examples below, at and above the limit. For example, if a booking ends at minute 10, a second booking starting at minute 19 leaves a nine-minute gap. A start at minute 20 leaves a ten-minute gap.
 
 A failing import can mean that a new test targets the wrong function. Kaos asks the agent to use the import and call signature from the original tests. If the same labeled assertion fails twice, it asks the agent to check the arithmetic in its own example. It keeps the original tests out of scope unless you explicitly request a change. After these warnings, a successful run of the configured test command prompts the agent to finish if the request is complete. This reminder does not decide the outcome or the grade. Before accepting a completed edit after either warning, Kaos requests an isolated run of the configured verifier. If the verifier fails, the turn reports a failed check even when the agent says it finished.
 
-If the native agent repeats an identical sequence of tool calls and results four times, Kaos can run the project tests in an isolated copy. A failure allows one repair attempt. The model receives the original instructions and a short diagnostic without the repeated tool exchanges. The full history remains in the session. The repair can use at most ten remaining model calls and still has to respect the permissions and spending limit.
+If the native agent repeats an identical sequence of tool calls and results four times, Kaos can run the project tests in an isolated copy. A failure allows one repair attempt. The model receives the original instructions and a short diagnostic without the repeated tool exchanges. The original tool exchanges remain in the session. The retry instruction expires when that attempt ends. The repair can use at most ten remaining model calls and still has to respect the permissions and spending limit.
 
 Kaos verifies that the repair changed only previously edited implementation files and reruns the tests in a clean copy. If it cannot verify the repair, it reports the failure. A passing project test alone cannot establish that every input works.
+
+### When a connection drops after an edit
+
+Run `/diff` to inspect the files. Finish the change, run a verification command or use `/undo` before sending another request. See [how Undo affects manual edits](app.md#a-conversation).
+
+An earlier pass no longer describes the changed files. `kaos sessions` marks the edit as `interrupted`. Kaos skips automatic verification and reflection on this unfinished work. An explicit test result still counts.
 
 ### When the branch predates the test
 
@@ -127,7 +170,7 @@ Kaos can recover the missing test from the corrected snapshot in this workspace.
 
 If the assertion fails, the repair model can receive the failure label, a numeric comparison and a short excerpt from the verified test. Kaos skips excerpts when its credential filter detects a possible secret. Keep test data synthetic. A repair can include up to three excerpts of 900 characters each. The initial task gets none of them.
 
-One saved file can contain multiple assertions. For example, the original fiscal year bug failed on March 31. A later branch passed March 31 but failed on April 1. When Kaos recovers a single test file and sees a different, unambiguous assertion from that file, it runs the suite without the recovered test and repeats the failure with it. The branch must pass without it. The second failure must identify the same assertion before Kaos can request a repair. The saved rule stays unchanged. [Inspect the fiscal year example](../benchmarks/branch_retention/README.md).
+One saved file can contain multiple assertions. For example, the original fiscal year bug failed on March 31. A later branch passed March 31 but failed on April 1. If several other assertions fail together, Kaos checks that each failure label occurs exactly once in the same recovered file. The suite must pass without that file and fail twice with the same set of labels when Kaos restores it in isolation. Kaos sends one diagnostic for the first failing assertion in source order. Unknown, repeated or inconsistent labels require review. The saved rule stays unchanged. [Inspect the fiscal year example](../benchmarks/branch_retention/README.md).
 
 Kaos cannot recover a test from a team definition alone. If the local snapshot is gone, the agent deletes the test during this edit, or a different file occupies its path, review the check. A missing file alone cannot tell Kaos whether someone intentionally removed a test in an earlier commit. Disable or retire obsolete checks in **Learning**.
 
@@ -232,6 +275,22 @@ A Python syntax rule covers Python files under the corrected file’s directory,
 [Watch the review](https://www.kaosharness.com/learn/rule-review) · [Browser scenarios](factory-38.md)
 
 If one check requires retaining original photos and another requires deleting them, applying both to the same setting would make every edit fail. Kaos holds the new check for review. Open **Learning** and compare the file, key and values. Reject the proposal or disable the earlier check first, then enable the replacement.
+
+In native chat, suppose you ask Kaos to replace `/v1/` with `/v2/`. Later you explicitly ask to switch back. If the edit demonstrates the reverse change and the active check fails on that file, Kaos keeps the edit, pauses automatic repair for the turn and reports `check_failed`. Other failures stay visible. An unrelated proposal or a request without a matching edit does not pause a repair.
+
+An older branch might lack a test that Kaos learned locally. For example, a report used to show only visible rows. The new requirement includes all rows. In chat, a new test fails twice on the previous version and passes twice after your change. Kaos runs the missing test in an isolated copy. If that test fails, Kaos keeps the new code, leaves the earlier check active and holds the new test for review. This can happen even when the two test files have different names. A separate regression could also explain the failure, so inspect both results before choosing.
+
+Suppose you update the README before deciding which behavior to keep. If the same saved assertion fails again and the proposed test is still present and unchanged, Kaos pauses automatic repair again. The README task cannot silently switch the report back. A different test, an absent proposal file or a rejected proposal removes that protection.
+
+Only the original project snapshot and matching test command qualify for an unscored review. A failure after another edit counts toward the results even when automatic repair is paused. A request alone cannot establish that an older regression test is obsolete.
+
+Select **Compare checks** in chat to open **Learning**. To keep the old requirement, reject the proposal or leave the alternative disabled and correct the edit. To change the requirement, disable the conflicting check and enable the replacement. A previously disabled check stays disabled until you restore it. Select **Check session changes** and rerun your project tests before accepting the result.
+
+Suppose the file now contains exactly what it contained when the conversation began. The session diff can be empty while the active check still fails. Kaos rechecks files that triggered checks in this session, including after you reopen it. The review record contains paths and check IDs. It adds no text to the model prompt.
+
+When a decision is the only reason verification failed, `kaos sessions` shows **review**. Kaos excludes that result from lesson scores, skill scores and the rolling pass rate. An independent test failure or another violation still counts as a failure. After a clean recheck, a later regression counts normally.
+
+Use `kaos factory evidence --cwd .` or `harness_factory_evidence` to inspect the decision. A pending check with an active conflict has `review_required: true`. The `conflicts` field lists active check IDs for pending and disabled alternatives. Neither command changes the active checks.
 
 Kaos compares typed settings, competing literal or call replacements in overlapping directory scopes, and regression tests with different content or commands at the same path. It normalizes equivalent JSON rule definitions. It cannot infer arbitrary logical contradictions in code. Equivalent rejected entries stay rejected. The timeline separates reported team evidence from local evaluations.
 
