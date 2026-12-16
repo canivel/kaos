@@ -111,6 +111,8 @@ kaos factory reuse ENTRY_ID --source /path/to/original --cwd .
 ~~~
 
 
+Use `kaos factory environment "Build a habit tracker for iOS and Android" --cwd .` to see the proposed targets, the checks Kaos plans to run and missing prerequisites. To inspect one target, add `--target android`. Options are `auto`, `static`, `node`, `python-web`, `python`, `ios`, `android` and `manual`. This invokes local tool checks without installing anything, calling a model or launching the project. A ready plan still needs a successful build and launch.
+
 Use `kaos factory show RUN_ID --summary` to read local files changed, verification command, exit code, skipped checks, preview type and available project instructions as JSON. The full command includes worker evidence and patch text. Neither command starts a preview. [Read the result in the app](factory-results.md).
 
 Plan and run a [local software factory build](app.md#software-factory). Commands print JSON. Use `kaos factory --db PATH --config FILE` before the subcommand to select a database and model configuration. Use the same settings for run and apply.

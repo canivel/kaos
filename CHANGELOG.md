@@ -2,7 +2,11 @@
 
 All notable changes to KAOS are documented here.
 
-## [3.12.2] - 2026-12-15
+## [3.12.3] - 2026-12-15
+
+- [Plan a local preview](docs/factory-results.md) from the request, project and installed tools. Check both mobile platforms, retry after setup or build without an automatic launch.
+- Try supported local web servers, edit model inputs and launch small SwiftUI or Java apps on disposable devices. Read the proposed targets with `kaos factory environment` or request metadata over MCP.
+- This release includes the changes from the unpublished 3.12.2 build. It fixes certificate validation for the packaged Mac app when fetching the optional WebSocket library.
 
 - Follow planning activity, worker assignments and dependencies. Read the project summary, controls, changed files and skipped checks above the detailed logs.
 - [Play a supported browser build](docs/factory-results.md) before applying. Simple mode previews automatically while the build stays open. Advanced offers an opt-in preview. Node server previews require macOS and Node 26 or newer.

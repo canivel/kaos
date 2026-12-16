@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.12.2" src="https://img.shields.io/badge/version-3.12.2-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.12.3" src="https://img.shields.io/badge/version-3.12.3-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -65,6 +65,14 @@ A phone retries an upload. Two importers save duplicate photos. After you verify
 Open **Software Factory → Simple**. Describe what should work and choose **Plan and build**. Kaos uses your configured model, checks for a matching pattern, plans assignments and runs the build in temporary copies. Review the patch before applying it. **Advanced** lets you choose the models, assignments, checks and schedule yourself.
 
 [Try the tip calculator](https://kaosharness.com/docs#simple-build) · [Watch it run](https://youtu.be/X90bRnZjMTo)
+
+### Check where the project will run
+
+Ask for an iPhone and Android habit tracker. **Run plan** checks both platforms before the first model call. If a simulator is missing, you can set it up and check again, or build without a preview. Kaos keeps the platforms you asked for.
+
+[![Factory lists an iPhone Simulator and Android Emulator for the same habit tracker](website/assets/factory/phone-plan.webp)](docs/factory-results.md)
+
+[Watch the 58-second walkthrough](https://youtu.be/lDraiqO-AyM) · [Try a web app, model or simulator](docs/factory-results.md)
 
 ### Try the game before you apply
 

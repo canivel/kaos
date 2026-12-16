@@ -1,11 +1,10 @@
 """One trusted request, one isolated build. Only Kaos selects verification commands."""
 
 import asyncio
-import shutil
 import tempfile
 from pathlib import Path
 
-from kaos.harness import factory_patterns, verification_plan
+from kaos.harness import factory_environment, factory_patterns, verification_plan
 from kaos.harness.factory import _dependencies, _valid_text
 
 
@@ -18,7 +17,7 @@ def _smoke(root):
     ]
     for exe, filename, flags in choices:
         path = root / filename
-        if shutil.which(exe) and not path.exists() and not path.is_symlink():
+        if factory_environment.runner_available(exe) and not path.exists() and not path.is_symlink():
             return filename, f"{exe} {flags}{filename}"
     raise ValueError("No test target or available smoke test runner. Set a test in Advanced.")
 
@@ -58,11 +57,16 @@ def _with_smoke(jobs, filename, command):
     _dependencies(jobs)
 
 
-async def start(factory, cwd, goal, model, mode, ceiling=None, *, approved=False):
+async def start(
+    factory, cwd, goal, model, mode, ceiling=None, *, approved=False, preview_required=False
+):
     if approved is not True:
         raise ValueError("Approve planning and building in temporary copies first.")
     goal = _valid_text(goal, "a goal", 4000)
     model = _valid_text(model, "a connected model", 200)
+    delivery = await asyncio.to_thread(factory_environment.plan, cwd, goal)
+    if preview_required and not delivery["ready"]:
+        raise ValueError(" ".join(m for item in delivery["targets"] for m in item["missing"]))
     if cwd is None or cwd == "":
         parent = Path.home() / "Kaos Projects"
         parent.mkdir(exist_ok=True)
@@ -87,11 +91,21 @@ async def start(factory, cwd, goal, model, mode, ceiling=None, *, approved=False
         )
     prompt, pattern = _planning_goal(factory.afs, root, goal)
     try:
-        result = await factory.plan(str(root), prompt, model, mode, ceiling)
+        result = await factory.plan(str(root), prompt, model, mode, ceiling, delivery)
     except ValueError as exc:
         if not str(exc).startswith("The planner could not separate the work"):
             raise
-        result = {"assignments": [{"task": _valid_text(goal, "a single assignment", 3000)}]}
+        result = {
+            "assignments": [
+                {
+                    "task": _valid_text(
+                        factory_environment.planning_goal(goal, delivery),
+                        "a single assignment",
+                        3000,
+                    )
+                }
+            ]
+        }
     jobs = [
         dict(
             task=_valid_text(job["task"], "an assignment", 3000),
@@ -108,6 +122,10 @@ async def start(factory, cwd, goal, model, mode, ceiling=None, *, approved=False
     await asyncio.sleep(0)  # Honor cancellation before starting workers.
     if verification_plan.suggestion(factory.afs, root, factory.config) != checks:
         raise ValueError("Project checks changed during planning. Try again.")
+    if await asyncio.to_thread(factory_environment.plan, root, goal) != delivery:
+        raise ValueError(
+            "The preview environment changed during planning. Check the new plan before continuing."
+        )
     return factory.start(
         str(root),
         goal,
@@ -117,4 +135,5 @@ async def start(factory, cwd, goal, model, mode, ceiling=None, *, approved=False
         ceiling,
         acceptance=acceptance,
         _simple={"pattern": pattern, "generated_test": not bool(checks["verify"])},
+        _delivery=delivery,
     )

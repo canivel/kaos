@@ -629,13 +629,17 @@ class Factory:
                 sandbox=ws.check_sandbox,
             )
 
-    async def plan(self, cwd, goal, model, mode, ceiling=None):
+    async def plan(self, cwd, goal, model, mode, ceiling=None, delivery=None):
         """Use the existing Team planner, with no write or network tools."""
         self._idle()
         self.planning = True
         self.plan_progress = {"phase": "snapshot"}
         try:
-            return await self._plan(cwd, goal, model, mode, ceiling)
+            from kaos.harness import factory_environment
+            delivery = delivery or await asyncio.to_thread(factory_environment.plan, cwd, goal)
+            prompt = factory_environment.planning_goal(goal,delivery)
+            result = await self._plan(cwd,prompt,model,mode,ceiling)
+            return dict(result,delivery=delivery)
         finally:
             self.planning = False
             self.plan_progress = {}
@@ -750,6 +754,7 @@ class Factory:
         approved_tree=None,
         _prior=None,
         _simple=None,
+        _delivery=None,
     ):
         self._idle()
         goal = _valid_text(goal, "a goal", 4000)
@@ -890,6 +895,8 @@ class Factory:
                 error="",
                 patch="",
             )
+        if _delivery or (_prior and _prior.get("delivery")):
+            run["delivery"] = _delivery or _prior["delivery"]
         if _simple or (_prior and _prior.get("simple")):
             run["simple"] = _simple or _prior["simple"]
         if _prior:

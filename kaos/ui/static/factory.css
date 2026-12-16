@@ -262,7 +262,7 @@
 .fx-modes {margin-left:auto;display:flex;gap:4px;padding:4px;background:#101015;border:1px solid var(--line2);border-radius:14px}
 #factory .fx-modes .btn {padding:7px 15px;background:transparent;color:var(--dim);border:0}
 #factory .fx-modes .btn[aria-pressed=true] {background:#342846;color:#e5d5ff}
-.fx-simple {max-width:748px;margin:clamp(24px,7vh,92px) auto 0;display:grid;gap:18px;overflow-wrap:anywhere}
+.fx-simple {max-width:780px;margin:clamp(8px,2vh,24px) auto 0;display:grid;gap:13px;overflow-wrap:anywhere}
 .fx-simple>.fx-line {flex-wrap:wrap}
 .fx-simple>.fx-line small:first-child {margin-right:auto}
 #factory .fx-simple textarea {font-size:17px;padding:22px;border-radius:18px;background:linear-gradient(135deg,#1d1927,#111115);border-color:#4a3c5e}
@@ -291,3 +291,20 @@
 .fx-evidence {margin-top:18px}
 #factory .fx-delivery .fx-change small {color:var(--dim)}
 @media(max-width:760px){.fx-track{grid-template-columns:1fr}.fx-stage{padding:10px}.fx-stage iframe{height:580px}}
+.fx-inputs,.fx-metrics {display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.fx-inputs label,.fx-metrics>.fx-key {flex:1 1 146px}
+.fx-metrics>.fx-key strong {font-size:23px;line-height:1.25;margin:6px 0 0}
+.fx-results {overflow:auto;max-height:330px;min-width:0;border-radius:12px;background:#131219}
+.fx-results table {width:100%;font:13px var(--mono);text-align:right;border-collapse:collapse}
+.fx-results th,.fx-results td {padding:10px 15px;border-bottom:1px solid var(--line)}
+.fx-results th {position:sticky;top:0;background:#282335;color:#d5c5ff}
+.fx-results tr:hover {background:#8170bc22}
+.fx-phone {display:flex;gap:32px;align-items:center;flex-wrap:wrap;padding:12px}
+.fx-phone img {max-height:490px;max-width:100%;border-radius:26px;border:5px solid #09090d}
+.fx-phone>.fx-changes {flex:1 1 220px}
+
+.fx-simple .fx-route .fx-change {border:0;padding:0;background:none;gap:3px}
+.fx-simple .fx-route .fx-proof {padding-top:9px}
+.fx-simple .fx-route>.fx-changes {gap:10px}
+.fx-simple .fx-route>.fx-line {flex-wrap:wrap}
+.fx-simple .fx-tag {overflow-wrap:anywhere}
