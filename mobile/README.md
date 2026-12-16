@@ -48,3 +48,5 @@ PYTHONPATH=. python mobile/probe.py android "$EMULATOR" /tmp/kaos-review-shots
 ```
 
 Compare both screenshots per platform. The review should show one finished assignment and a note from the host. After revocation there should be no diff, review controls or discussion. See the [single-build protocol and access roles](../docs/factory-remote-review.md).
+
+On a fresh Android emulator with standard display settings, add `--interact` to the probe command to exercise the endorsement confirmation and a signed note. The probe targets only controls in the QA app and checks both actions on the disposable host. It never applies the patch.

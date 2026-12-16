@@ -10,6 +10,8 @@ import json
 import os
 from pathlib import Path
 import socket
+import re
+from xml.etree import ElementTree
 import subprocess
 import tempfile
 import uvicorn
@@ -49,7 +51,21 @@ def launch(platform, device, port, token):
         command(*adb, "shell", "am", "start", "-W", "-n", package + "/.MainActivity")
 
 
-async def probe(platform, device, shots):
+def press(device, label):
+    adb = ("adb", "-s", device, "shell")
+    command(*adb, "uiautomator", "dump", "/data/local/tmp/kaos-qa.xml")
+    tree = ElementTree.fromstring(command(*adb, "cat", "/data/local/tmp/kaos-qa.xml"))
+    command(*adb, "rm", "-f", "/data/local/tmp/kaos-qa.xml")
+    controls = [n for n in tree.iter("node") if n.get("package") == "com.canivel.kaos.localreview"]
+    for n in controls:
+        if label.casefold() in (n.get("text", "").casefold(), n.get("content-desc", "").casefold()):
+            x, y, r, b = map(int, re.findall(r"\d+", n.get("bounds")))
+            command(*adb, "input", "tap", str((x + r) // 2), str((y + b) // 2))
+            return
+    raise AssertionError("Missing control " + label)
+
+
+async def probe(platform, device, shots, interact=False):
     with tempfile.TemporaryDirectory() as temp:
         base = Path(temp).resolve()
         root = base / "acknowledgements"
@@ -97,6 +113,34 @@ async def probe(platform, device, shots):
                                 )
 
                         await asyncio.to_thread(capture, "review")
+                        if interact and platform == "android":
+                            await asyncio.to_thread(press, device, "Endorse changes")
+                            await asyncio.to_thread(press, device, "Confirm")
+                            while not peer.get("endorsement"):
+                                await asyncio.sleep(0.2)
+                            await asyncio.sleep(0.8)
+                            await asyncio.to_thread(press, device, "Add a note")
+                            await asyncio.to_thread(
+                                command, "adb", "-s", device, "shell", "input", "text", "Reviewed"
+                            )
+                            await asyncio.to_thread(
+                                command,
+                                "adb",
+                                "-s",
+                                device,
+                                "shell",
+                                "input",
+                                "keyevent",
+                                "KEYCODE_BACK",
+                            )
+                            await asyncio.to_thread(press, device, "Send note")
+                            while not any(
+                                n["author"] == key and n["text"] == "Reviewed" for n in host.notes
+                            ):
+                                await asyncio.sleep(0.2)
+                            await asyncio.sleep(1)
+                            await asyncio.to_thread(capture, "discussion")
+                            print("Verified endorsement and signed discussion.")
                         host.manage("revoke", key)
                         await asyncio.sleep(6)
                         await asyncio.to_thread(capture, "revoked")
@@ -119,5 +163,6 @@ if __name__ == "__main__":
     parser.add_argument("platform", choices=["ios", "android"])
     parser.add_argument("device")
     parser.add_argument("shots", type=Path)
+    parser.add_argument("--interact", action="store_true")
     args = parser.parse_args()
     asyncio.run(probe(**vars(args)))
