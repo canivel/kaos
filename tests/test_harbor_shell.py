@@ -6,6 +6,13 @@ from kaos.harness.harbor_agent import run_task
 from tests.test_harness_harbor import LocalEnv, ScriptedRouter, reply
 
 
+@pytest.fixture(autouse=True)
+def isolated_job_files(tmp_path_factory, monkeypatch):
+    # Local test containers can run concurrently in different pytest shards.
+    jobs = tmp_path_factory.mktemp("shell-jobs")
+    monkeypatch.setattr("kaos.harness.harbor_agent.OUTPUT_DIR", jobs.as_posix())
+
+
 async def trial(tmp_path, monkeypatch, responses):
     monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
     router = ScriptedRouter(responses)

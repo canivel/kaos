@@ -1,6 +1,6 @@
 # Kaos tutorials
 
-[Search all 54 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
+[Search all 55 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
 
 Select a lesson to open the written steps and screenshot. Each lesson links to a narrated video with English captions.
 
@@ -39,6 +39,7 @@ Plan a build, test each assignment and review the combined patch.
 | [Turn a GitHub issue into a draft](issue-drafts.md) | [▶ 0:40](https://www.kaosharness.com/learn/issue-drafts) |
 | [Turn two photo import fixes into a check](photo-import.md) | [▶ 0:46](https://www.kaosharness.com/learn/photo-import) |
 | [Check a Factory assignment before spending model calls](preflight.md) | [▶ 0:39](https://www.kaosharness.com/learn/preflight) |
+| [Create a workflow for your project](modules.md) | [▶ 0:59](https://www.kaosharness.com/learn/modules) |
 
 ## Deterministic learning
 

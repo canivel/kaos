@@ -12,7 +12,9 @@ test('each guide has written steps, a result, a poster and a captioned recording
   const docs = read('docs/tutorials/README.md');
   const ids = new Set();
   const clips = JSON.parse(read("docs/tutorials/videos.json"));
-  assert.equal(new Set(Object.values(clips).map(c=>c.youtube)).size,7);
+  const all=Object.values(clips);
+  assert.equal(all.length,lessons.length);
+  assert.equal(new Set(all.map(c=>c.youtube)).size,all.filter(c=>c.start===0).length);
   const ends = new Map();
   for (const {id, title, steps, check, duration, ref} of lessons) {
     assert.match(id,/^[a-z-]+$/);
@@ -29,7 +31,11 @@ test('each guide has written steps, a result, a poster and a captioned recording
     const {youtube,start,video,end} = clips[id];
     assert.match(youtube,/^[A-Za-z0-9_-]{11}$/);
     assert.equal(start,ends.get(youtube)||0);
-    assert(start<video && video<end && end-video>=duration-0.1);
+    // Standalone lessons start immediately. Chaptered uploads include an intro.
+    const standalone=all.filter(c=>c.youtube===youtube).length===1;
+    if(standalone) assert.equal(video,0);
+    else assert(start<video);
+    assert(video<end && end-video>=duration-0.1);
     ends.set(youtube,end);
     assert(read('website/docs.html').includes('href="guides/'+id+'.html"'));
     assert(sitemap.includes('/guides/'+id+'</loc>'));

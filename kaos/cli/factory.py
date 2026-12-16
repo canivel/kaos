@@ -733,12 +733,22 @@ def environment(goal,cwd,target):
 
 
 @factory.command("simple")
+@click.option(
+    "--general", is_flag=True, help="Skip patterns and automatic file specialists for this build."
+)
 @click.argument("goal")
-@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True))
+@click.option(
+    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
 @click.option("--model", help="Override the configured model for this build.")
-@click.option("--approve", is_flag=True, required=True, help="Allow automatic edits and tests in temporary copies.")
+@click.option(
+    "--approve",
+    is_flag=True,
+    required=True,
+    help="Allow automatic edits and tests in temporary copies.",
+)
 @click.pass_context
-def simple(ctx, goal, cwd, model, approve):
+def simple(ctx, goal, cwd, model, approve, general):
     """Plan, build and verify a trusted project. Leave the result for review."""
     from kaos.harness import factory_simple, models
 
@@ -746,7 +756,9 @@ def simple(ctx, goal, cwd, model, approve):
 
     async def build():
         selected = model or next(iter(models.order(service.config)), None)
-        record = await factory_simple.start(service, cwd, goal, selected, mode, approved=approve)
+        record = await factory_simple.start(
+            service, cwd, goal, selected, mode, approved=approve, general=general
+        )
         await service.wait(record["id"])
         return record
 
@@ -754,3 +766,40 @@ def simple(ctx, goal, cwd, model, approve):
     emit(record)
     if record["state"] not in ("review", "paused"):
         ctx.exit(1)
+
+
+@factory.command("modules")
+@click.argument("module", required=False)
+@click.option(
+    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
+@click.option("--pin", metavar="DIGEST", help="Pin the version you inspected for this folder.")
+@click.option("--unpin", is_flag=True, help="Use automatic workflow selection again.")
+@click.option("--approve", is_flag=True, help="Confirm a local preference change.")
+@click.pass_context
+def modules(ctx, module, cwd, pin, unpin, approve):
+    """Inspect bundled and local patterns. No model or project commands run."""
+    from kaos.harness import factory_modules as library
+
+    db = ctx.obj[0].afs
+    if unpin and (pin or module):
+        raise click.UsageError("Use --unpin alone with --approve.")
+    from kaos.harness import factory_patterns
+
+    if pin is not None or unpin:
+        return emit(
+            execute(
+                lambda: library.pin(db, cwd, "auto" if unpin else module, pin, approved=approve)
+            )
+        )
+    items = factory_patterns.discover(db, cwd=cwd)["patterns"]
+    if module is not None:
+        items = [item for item in items if item["id"] == module]
+        if not items:
+            raise click.UsageError("Choose a pattern from the list.")
+    emit(
+        dict(
+            pinned=library.preference(db, cwd),
+            modules=[dict(id=item["id"], name=item["name"], **item["module"]) for item in items],
+        )
+    )

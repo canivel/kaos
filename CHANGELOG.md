@@ -2,6 +2,13 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.13.0] - 2026-12-15
+
+- [Create a Factory workflow](docs/factory-modules.md) with editable stages, expected results, review criteria and dependencies. Start from a plan, combine parts of built-in and local patterns or write your own.
+- Pin a reviewed version to one folder. Choose **Use General for this build** or pass `--general` to skip automatic selection once.
+- Inspect local patterns with `kaos factory modules`. Read bundled stages and compact suggestions through `harness_factory_workflow`.
+- Keep application filenames and project-specific assertions in the [examples](benchmarks/factory/products). Use the current plan and separate project tests to select eligible file specialists.
+
 ## [3.12.3] - 2026-12-15
 
 - [Plan a local preview](docs/factory-results.md) from the request, project and installed tools. Check both mobile platforms, retry after setup or build without an automatic launch.

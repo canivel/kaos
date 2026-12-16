@@ -142,6 +142,8 @@ class Unit:
     landed: bool | None = None       # None = nothing to land
     note: str = ""
     after: list[int] = field(default_factory=list)
+    deliverable: str = ""
+    criteria: str = ""
 
 
 @dataclass
@@ -248,7 +250,9 @@ class Team(ConsensusBuilder):
         if dependencies:
             prompt += ("\nOrder prerequisites first. Each unit may include an after array of "
                        "earlier unit numbers (starting at 1) whose changes it requires. "
-                       "Use [] for independent work. Keep files disjoint.")
+                       "Use [] for independent work. Keep files disjoint. "
+                       "Optionally add deliverable (expected result) and criteria (observable behavior to check) "
+                       "as short strings per unit. Omit commands.")
         try:
             data = await self._ask_json(lead, prompt, "lead", run_id, inventory=True)
             raw = data.get("units")
@@ -269,6 +273,9 @@ class Team(ConsensusBuilder):
                     after=sorted(set(after)),
                     name=str(part.get("name") or f"unit-{len(units) + 1}")[:40],
                     brief=str(part["brief"])[:4000],
+                    **{k:part[k].strip() for k,limit in (("criteria",500),("deliverable",300))
+                       if dependencies and isinstance(part.get(k),str)
+                       and len(part[k]) <= limit and "\0" not in part[k]},
                     files=[self.workspace.rel(f) for f in files]))
             return [] if _files_overlap(units) else units
         except Exception as exc:  # unavailable planner or invalid path

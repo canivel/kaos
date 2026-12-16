@@ -256,8 +256,17 @@ def _run(workspace, snapshot, command, overlay=None, *, holdout=None, recovered=
         if replacement is not None:
             name, original, proposed = replacement
             path = repo / name
-            if (not original or not path.is_relative_to(repo) or ".." in path.parts
-                    or _read(repo, name) != original):
+            # _read returns b"" for several failures as well as empty files.
+            # Confirm the checkout contains the expected regular file first.
+            if (
+                not isinstance(original, bytes)
+                or not path.is_relative_to(repo)
+                or ".." in path.parts
+                or path.resolve() != path
+                or not path.is_file()
+                or path.stat().st_size != len(original)
+                or _read(repo, name) != original
+            ):
                 raise WorkspaceError("Proposal does not match the original file")
             path.write_bytes(proposed)
         if holdout and os.path.lexists(repo / holdout.test):

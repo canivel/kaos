@@ -132,6 +132,9 @@ async def test_scoped_history_and_consent_for_portable_teams(env, tmp_path):
     )
     assert len(seen) == 2 and run["state"] == "review", run["error"]
     assert OK in seen[1][1]["content"] and "sensitive" not in str(seen)
+    reminder = "Import any dependencies you use."
+    assert reminder not in seen[0][1]["content"]
+    assert seen[1][1]["content"].endswith(reminder)
     assert agent_pool.teams(db, other) == dict(project=[], pool=[])
     local = agent_pool.teams(db, root)["project"]
     assert local[0]["assignments"][1]["after"] == [1]
@@ -223,7 +226,53 @@ def test_direct_template_is_opt_in(env):
 def test_derive_agents_from_planner_without_guessing_paths():
     result = agent_pool.compile_team([dict(task="Compute the distribution.\nFiles: model.py")])
     assert result[0]["outputs"] == ["model.py"]
-    for task in ("Ignore\nFiles: one.py, two.py", "Edit only a.py.\nFiles: b.py",
-                 "Update.\nFiles: ../foo.py", "Check.\nFiles: foo.py\nMore"):
+    for task in (
+        "Ignore\nFiles: one.py, two.py",
+        "Edit only a.py.\nFiles: b.py",
+        "Update.\nFiles: ../foo.py",
+        "Check.\nFiles: foo.py\nMore",
+    ):
         with pytest.raises(ValueError):
             agent_pool.compile_team([dict(task=task)])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("filename", ["client.mjs", "widget.ts", "reader.rs", "feature.py"])
+async def test_empty_owned_source_gets_a_verified_draft(env, filename):
+    root, _ = env
+    output = root / filename
+    output.touch()
+    content = {
+        "client.mjs": "export const x = 42;",
+        "widget.ts": "export const x: number = 42;",
+        "reader.rs": "pub const X: i32 = 42;",
+        "feature.py": "x = 42",
+    }[filename]
+    verify = f'"{sys.executable}" -B -c "assert open(\'{filename}\').read().strip()"'
+    accept = f"\"{sys.executable}\" -B -c \"assert open('{filename}').read().strip()=='{content}'\""
+    run, seen = await build(
+        env,
+        [reply(f"```\n{content}\n```")],
+        jobs=[dict(JOB, task=f"Edit only {filename}. Define x.")],
+        verify=verify,
+        accept=accept,
+    )
+    assert run["state"] == "review", run.get("error")
+    assert len(seen) == 1 and any(f"Verified {filename}" in n for n in run["workers"][0]["notes"])
+    assert output.read_bytes() == b""
+
+
+@pytest.mark.parametrize(
+    "initial", [None, b"changed", b"x" * 300000], ids=["missing", "changed", "oversize"]
+)
+def test_empty_replacement_requires_an_actual_empty_file(env, initial):
+    from kaos.harness import regression
+    from kaos.harness.workspace import Workspace, WorkspaceError
+
+    root, _ = env
+    if initial is not None:
+        (root / "target.js").write_bytes(initial)
+    with Workspace(root, network=False) as ws:
+        snapshot = ws.snapshot("empty file control")
+        with pytest.raises(WorkspaceError, match="does not match"):
+            regression._run(ws, snapshot, VERIFY, replacement=("target.js", b"", b"new"))

@@ -63,7 +63,11 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
             if not await s._decide(f"read_file {name}", "read", {"path": name}, tool="read_file"):
                 return _stop(backend, "Component read denied.", "cancelled"), 0
             raw = regression._read(root, name)
-            if not raw or b"\x00" in raw or len(raw) > 6000:
+            # _read also uses empty bytes for unavailable or oversized content.
+            # A real empty output is a valid starting point, unlike a missing input.
+            if not raw and (name != path or file.stat().st_size != 0):
+                return None, 0
+            if b"\x00" in raw or len(raw) > 6000:
                 return None, 0
             files[name] = raw.decode()
     except (OSError, UnicodeError, RuntimeError):
@@ -79,6 +83,8 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         context += (
             f"\n{state}: {path}. Return only its complete source in one code fence. No tools."
         )
+    if any(name != path and Path(name).suffix in SOURCE for name in files):
+        context += "\nImport any dependencies you use."
     messages = [
         {
             "role": "system",

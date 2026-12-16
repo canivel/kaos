@@ -15,6 +15,10 @@
 | Share a rule | Review the rule and sync it through a private team. | [Project checks](project-checks.md) |
 | Extend the harness | Use the CLI, connect an MCP server or inspect Factory runs and evidence from an editor. | [MCP integration](mcp-integration.md) |
 
+## Kaos 3.13.0
+
+[Compose a workflow](factory-modules.md) from your own steps and parts of SaaS, Mobile, Game development, Data Science or AI research. Pin a reviewed version per folder or skip it for one build.
+
 ## Kaos 3.12.3
 
 [Check local tools before planning](factory-results.md). Try a subscription change against a local server, edit a forecast input, or open a small native app on a disposable simulator. Advanced lets you choose a different target.
@@ -37,4 +41,4 @@
 
 ## Planned before 4.0
 
-[Project modules and specialist agents](roadmap/factory-modules.md) start with Data Science in 3.12. SaaS, mobile development, Three.js games and AI research follow in 3.13. Opt-in evolution, automated comparisons and levels follow in 3.14. These capabilities are on the [roadmap](roadmap/releases-39-41.md).
+[Project modules and specialist agents](roadmap/factory-modules.md) include an evolution roadmap for automated comparisons, feedback and reversible levels in 3.14.

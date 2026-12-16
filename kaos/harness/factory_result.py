@@ -109,7 +109,10 @@ def describe(root, run, output):
         doc,
         re.I | re.M | re.S,
     )
+    from kaos.harness.factory_modules import receipt
+
     return dict(
+        handoffs=receipt(run.get("workers", [])),
         instructions=steps[1].strip()[:900] if steps else "",
         runtimes=runtimes,
         example=example(runtime, _text(root, "kaos_input.json", files)),
@@ -130,6 +133,7 @@ def status(run):
     """Safe metadata for the scoped read-only MCP surface."""
     info = run.get("result", {})
     return dict(
+        **({"review_steps": len(info["handoffs"])} if info.get("handoffs") else {}),
         files_changed=len(run.get("files", [])),
         preview=info.get("runtime", "none"),
         skipped_checks=len(info.get("skipped", [])),

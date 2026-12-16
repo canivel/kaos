@@ -1598,6 +1598,9 @@ async def api_factory(request: Request) -> JSONResponse:
             if action == "preview_capture":
                 return JSONResponse(await d.preview.capture(rid))
             return JSONResponse(await d.preview.launch(f.get(rid),data.get("runtime"),data.get("inputs")))
+        if action == "pin_module":
+            from kaos.harness import factory_modules
+            return JSONResponse(factory_modules.pin(d.afs,cwd,rid,data.get("digest"),approved=data.get("approved")))
         if action in ("patterns", "pattern", "save_pattern", "delete_pattern"):
             from kaos.harness import factory_patterns as patterns
             if action == "patterns":
@@ -1738,6 +1741,7 @@ async def api_factory(request: Request) -> JSONResponse:
                     model = next((m["name"] for m in d.models()), None)
                 task = asyncio.create_task(factory_simple.start(
                     f, cwd, data.get("goal"), model, mode, prefs["budget"], approved=True,
+                    **({"general": True} if data.get("general") is True else {}),
                     **({"preview_required":True} if data.get("autoPreview") is True else {})))
             else:
                 delivery = await asyncio.to_thread(factory_environment.plan,cwd,data.get("goal"),data.get("target","auto"))

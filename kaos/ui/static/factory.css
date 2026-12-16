@@ -308,3 +308,13 @@
 .fx-simple .fx-route>.fx-changes {gap:10px}
 .fx-simple .fx-route>.fx-line {flex-wrap:wrap}
 .fx-simple .fx-tag {overflow-wrap:anywhere}
+
+.fx-module{display:grid;gap:13px;border:1px solid #a68bea4f;border-radius:16px;padding:16px;background:linear-gradient(115deg,#201932,#13121d 76%)}
+.fx-module-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(156px,100%),1fr));gap:10px}
+.fx-module-stage{display:grid;align-content:start;gap:7px;background:#0e0e17c9;border:1px solid var(--line);border-radius:11px;padding:12px;overflow-wrap:anywhere;min-width:0}
+#factory .fx-module-stage .fx-line{align-items:center;justify-content:space-between;gap:4px}
+#factory .fx-module-stage .fx-line small{color:#8cdcc5;font-size:11px}
+.fx-module-stage strong{font-size:14px;font-weight:550}
+.fx-module-stage code{font-size:12px;color:var(--accent)}
+.fx-module details[open] .fx-rule{margin-top:10px}
+@media(max-width:560px){.fx-module{padding:11px}.fx-module-grid{grid-template-columns:1fr}.fx-module-stage{gap:4px}}

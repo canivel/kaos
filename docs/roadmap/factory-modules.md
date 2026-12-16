@@ -2,7 +2,7 @@
 
 [Release roadmap](releases-39-41.md) · [Factory design](software-factory.md) · [Current learning behavior](../learning-310.md)
 
-**Kaos 3.12.** [Try local forecasting](../factory-demand.md). It uses fixed statistical procedures. The [Data Science team](../factory-specialists.md) can also write and verify a forecasting service. Role definitions ship inside Kaos and use its existing release signature. Independently signed module upgrades and full product comparisons remain open. The existing product examples test what Factory can build. This proposal makes their delivery requirements reusable on a new project. The first workflow is Data Science. [Kaos 3.12.1](../factory-patterns.md) adds the picker, local suggestions and editable patterns from generated plans. Workflow pinning and calibrated confidence remain open.
+**Kaos 3.12.** [Try local forecasting](../factory-demand.md). It uses fixed statistical procedures. The [Data Science team](../factory-specialists.md) can also write and verify a forecasting service. Role definitions ship inside Kaos and use its existing release signature. Independently signed module upgrades and full product comparisons remain open. The existing product examples test what Factory can build. This proposal makes their delivery requirements reusable on a new project. The first workflow is Data Science. [Kaos 3.12.1](../factory-patterns.md) adds the picker, local suggestions and editable patterns from generated plans. The 3.13 candidate adds [editable steps and project pins](../factory-modules.md). Calibrated confidence remains open.
 
 [Agent evolution](../factory-specialists.md#evaluate-each-change) now supports automatic selection, evaluation, project evidence, freezing and repeatable check promotion. Feedback-based levels and cross-module ranking remain scheduled for 3.14. Kaos 3.12 includes opt-in verified drafts and a local pool for approved team structures. Teams come from builds that passed their checks. Reuse requires new project inputs and approval. The pool does not change model weights, rank agents or sync to other devices.
 
@@ -16,6 +16,10 @@
 | 4.0 | Share approved, versioned specialists with team runners. | 3.14 complete. Verify team isolation, budgets, independent approvals and audit history. A personal setting never enrolls the team. |
 
 Implementation can start alongside 3.11 remote review. Developing a mobile app inside Factory is separate from the Kaos phone clients planned for 4.1.
+
+## Design constraint for every module
+
+Treat workflows as starting points. Keep sample filenames, schemas, units and test fixtures in the examples. A project can use a different stack, change the stage order, supply its own acceptance criteria, import individual steps, pin a reviewed revision or bypass the workflow. Check each new feature on an unrelated project with unfamiliar file names. A suggested role grants no permissions. Keep executable gates separate from review notes.
 
 ## The first user experience
 

@@ -4,7 +4,7 @@ import asyncio
 import tempfile
 from pathlib import Path
 
-from kaos.harness import factory_environment, factory_patterns, verification_plan
+from kaos.harness import factory_environment, factory_modules, factory_patterns, verification_plan
 from kaos.harness.factory import _dependencies, _valid_text
 
 
@@ -17,7 +17,11 @@ def _smoke(root):
     ]
     for exe, filename, flags in choices:
         path = root / filename
-        if factory_environment.runner_available(exe) and not path.exists() and not path.is_symlink():
+        if (
+            factory_environment.runner_available(exe)
+            and not path.exists()
+            and not path.is_symlink()
+        ):
             return filename, f"{exe} {flags}{filename}"
     raise ValueError("No test target or available smoke test runner. Set a test in Advanced.")
 
@@ -28,12 +32,15 @@ def _planning_goal(db, root, goal):
         return goal, None
     item = factory_patterns.preview(db, match)
     # Do not give the planner the old project, tests, model choices or approvals.
-    steps = [
-        f"{i} (after {job['after']}): {job['task']}" for i, job in enumerate(item["assignments"], 1)
-    ]
+    steps = []
+    for i, job in enumerate(item["assignments"], 1):
+        label = job.get("label", "")
+        steps.append(
+            f"{i} {label} (after {job['after']}): {job['task']}" + factory_modules.brief(job)
+        )
     prompt = (
         goal
-        + "\n\nAdapt this pattern to the request and current files. {{goal}} means the request above.\n"
+        + "\n\nAdapt these suggestions to this request and project. Omit irrelevant work. Preserve the requested stack. {{goal}} means the request above.\n"
         + "\n".join(steps)
     )
     if len(prompt) > 4000:
@@ -58,7 +65,16 @@ def _with_smoke(jobs, filename, command):
 
 
 async def start(
-    factory, cwd, goal, model, mode, ceiling=None, *, approved=False, preview_required=False
+    factory,
+    cwd,
+    goal,
+    model,
+    mode,
+    ceiling=None,
+    *,
+    approved=False,
+    preview_required=False,
+    general=False,
 ):
     if approved is not True:
         raise ValueError("Approve planning and building in temporary copies first.")
@@ -89,7 +105,17 @@ async def start(
             ),
             "",
         )
-    prompt, pattern = _planning_goal(factory.afs, root, goal)
+
+    def selection():
+        if general:
+            return None
+        choice = factory_patterns.discover(factory.afs, goal, root)
+        return next(
+            (item for item in choice["patterns"] if item["id"] == choice["suggested"]), None
+        )
+
+    selected = selection()
+    prompt, pattern = _planning_goal(factory.afs, root, goal) if selected else (goal, None)
     try:
         result = await factory.plan(str(root), prompt, model, mode, ceiling, delivery)
     except ValueError as exc:
@@ -109,7 +135,7 @@ async def start(
     jobs = [
         dict(
             task=_valid_text(job["task"], "an assignment", 3000),
-            **({"label": job["label"]} if job.get("label") else {}),
+            **{key: job[key] for key in ("label", "criteria", "deliverable") if job.get(key)},
             model=model,
             after=list(job.get("after", [])),
         )
@@ -119,7 +145,13 @@ async def start(
         raise ValueError("Plan one to four assignments in Advanced.")
     if not checks["verify"]:
         _with_smoke(jobs, filename, verify)
+    elif not general and result.get("file_agents"):
+        jobs = factory_modules.auto_team(jobs, verify, acceptance)
     await asyncio.sleep(0)  # Honor cancellation before starting workers.
+    if selection() != selected:
+        raise ValueError(
+            "The selected pattern changed during planning. Review it before continuing."
+        )
     if verification_plan.suggestion(factory.afs, root, factory.config) != checks:
         raise ValueError("Project checks changed during planning. Try again.")
     if await asyncio.to_thread(factory_environment.plan, root, goal) != delivery:

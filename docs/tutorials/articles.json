@@ -214,5 +214,9 @@
   "preflight": {
     "intro": "While working on Kaos, we gave a worker an instruction Factory could never accept. A local check now catches that kind of conflict before the worker starts.",
     "tip": "A clean plan still needs verification. Existing tests stay protected even if the assignment uses wording Kaos does not recognize."
+  },
+  "modules": {
+    "intro": "Build a workflow for recording wildlife sightings. Define the survey form yourself, reuse the restart step from Mobile and keep that combination for this project.",
+    "tip": "A review criterion describes what to inspect. An acceptance test runs a command. Review both before approving a build."
   }
 }
