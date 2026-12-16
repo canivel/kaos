@@ -78,9 +78,8 @@ def macos() -> Path:
     stage.mkdir(parents=True)
     run(["ditto", str(app), str(stage / "KAOS.app")])
     os.symlink("/Applications", stage / "Applications")
-    dmg.unlink(missing_ok=True)
-    run(["hdiutil", "create", "-volname", "KAOS", "-srcfolder", str(stage), "-ov",
-         "-format", "UDZO", str(dmg)])
+    from macos_release import create_image
+    create_image(stage, dmg, volume="KAOS")
     return dmg
 
 

@@ -2520,5 +2520,49 @@
       }
     ],
     "duration": 51.71
+  },
+  {
+    "id": "linear-watch",
+    "title": "Watch a Linear issue and control the queue",
+    "ref": "factory-39.md",
+    "check": "The queue should show one cancelled schedule and no worker runs. The issue stays open in Linear. The recording uses a simulated issue and the real Kaos CLI and Desktop.",
+    "commands": [
+      "factory"
+    ],
+    "topic": "Software factory",
+    "prep": "Use Kaos 3.14.5 or later, a clean checkout with a GitHub origin and the built-in Linear connector. Sign in with an account that can read your test issue. Stop the CLI dispatcher for this profile before the exercise.",
+    "steps": [
+      {
+        "label": "Prepare the plan",
+        "text": "A customer says retrying an upload creates a second file. I have a local test for that. The worker gets my plan. It never needs the customer’s report.",
+        "detail": "Create upload.json with your project folder, goal, model, assignment, verification and a separate acceptance command. Omit the issue field. Use local test data that contains no customer information.",
+        "time": 0
+      },
+      {
+        "label": "Approve a single poll",
+        "text": "I stopped the runner so I can review the queue first. This command checks one unassigned issue and approves up to twelve model calls.",
+        "detail": "Run kaos factory watch upload.json --linear APP-17 --budget \"12 calls\" --once --approve with your own active, unassigned key. A successful match prints the issue key and job ID.",
+        "time": 11
+      },
+      {
+        "label": "Check for duplicates",
+        "text": "I checked the same revision twice. In the build queue, I can search by issue key. There’s just one job waiting.",
+        "detail": "Run the same command again without editing the issue. In Software factory, open Build queue in the same Kaos profile. Filter by the key and look for one waiting CLI job.",
+        "time": 21
+      },
+      {
+        "label": "Control the schedule",
+        "text": "I can pause the job here. Resuming makes it available to the command line runner again. Kaos checks that the issue and checkout still match.",
+        "detail": "Choose Pause. If the runner is stopped, try Resume and confirm the job returns to waiting. If the issue changes after approval, the runner blocks that revision.",
+        "time": 29
+      },
+      {
+        "label": "Leave the queue clean",
+        "text": "This was a test, so I’ll cancel it. The customer’s issue stays open in Linear. No worker ran and no files changed.",
+        "detail": "Choose Cancel schedule and confirm. Check the status and verify there are no runs. For continued polling, use --limit 2 in place of --once. This budgets each new job separately.",
+        "time": 39
+      }
+    ],
+    "duration": 48.17
   }
 ]

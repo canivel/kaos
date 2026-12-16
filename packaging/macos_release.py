@@ -10,10 +10,34 @@ from pathlib import Path
 import plistlib
 import subprocess
 import tempfile
+import time
 
 
 def run(*args):
     return subprocess.run(args, check=True, stdout=subprocess.PIPE, text=True).stdout
+
+
+def create_image(stage: Path, output: Path, *, volume="Kaos"):
+    """Retry a temporary disk-image lock without repeating signing or submission."""
+    delays = (0, 2, 6)
+    for attempt, delay in enumerate(delays, start=1):
+        if delay:
+            time.sleep(delay)
+        # Each attempt gets its own destination. A failed create can leave partial bytes.
+        with tempfile.TemporaryDirectory(dir=output.parent) as folder:
+            image = Path(folder) / output.name
+            cmd = ["hdiutil", "create", "-volname", volume, "-srcfolder", stage,
+                   "-format", "UDZO", image]
+            result = subprocess.run(cmd, stderr=subprocess.PIPE, text=True)
+            if result.returncode:
+                error = result.stderr.strip()
+                if attempt < len(delays) and error == "hdiutil: create failed - Resource busy":
+                    print("Disk image is busy. Retrying creation.", flush=True)
+                    continue
+                raise RuntimeError(f"Disk image creation failed. {error}")
+            run("hdiutil", "verify", image)
+            image.replace(output)
+            return
 
 
 @contextmanager
@@ -148,7 +172,7 @@ def sign_and_package(source, output, arch, version, identity, profile):
         notarize(archive, app, profile)
         verify_app(app, arch, version)
         image = work / output.name
-        run("hdiutil", "create", "-volname", "Kaos", "-srcfolder", stage, "-format", "UDZO", image)
+        create_image(stage, image)
         run(
             "codesign",
             "--timestamp",
