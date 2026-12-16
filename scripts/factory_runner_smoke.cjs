@@ -16,7 +16,10 @@ const assert=require('node:assert/strict');
     for(const name of ['Slack','Discord','Telegram','WhatsApp']){
       assert((await channels.innerText()).includes(name));
     }
-    assert(!(await channels.innerText()).includes('tester'));
+    const text=await channels.innerText();
+    assert(!text.includes('team:23')&&!text.includes('private sample'));
+    assert(text.includes('1 waiting')&&text.includes('1 uncertain'));
+    assert(text.includes('Delivery unknown. Ask for a fresh status.'));
     await card.getByText('32 calls available').waitFor();
     for(const label of ['8 used','16 held','64 reserved']){
       await card.getByText(label,{exact:true}).waitFor();

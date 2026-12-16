@@ -57,6 +57,10 @@ class Inbox:
                 identifier TEXT PRIMARY KEY, handle TEXT NOT NULL, deadline INTEGER,
                 state TEXT NOT NULL, body BLOB)""")
 
+            db.execute("""CREATE TABLE IF NOT EXISTS outbox(
+                identifier TEXT PRIMARY KEY, handle TEXT NOT NULL, deadline INTEGER NOT NULL,
+                ready INTEGER, attempts INTEGER, attempted INTEGER, state TEXT NOT NULL, body BLOB)""")
+
     @contextmanager
     def _db(self):
         db = sqlite3.connect(self.path, timeout=5)
@@ -80,6 +84,10 @@ class Inbox:
                 (now,),
             )
             db.execute("DELETE FROM inbox WHERE deadline<?", (now - 600,))
+            db.execute(
+                "DELETE FROM outbox WHERE deadline<=? OR handle NOT IN (SELECT handle FROM links)",
+                (now,),
+            )
 
     def pair(
         self,
@@ -148,6 +156,7 @@ class Inbox:
             self._check(db, link, self._now())
             db.execute("DELETE FROM links WHERE handle=?", (link.handle,))
             db.execute("DELETE FROM message_views WHERE handle=?", (link.handle,))
+            db.execute("DELETE FROM outbox WHERE handle=?", (link.handle,))
             db.execute(
                 "UPDATE inbox SET body=NULL,state='revoked' WHERE handle=? AND state='pending'",
                 (link.handle,),

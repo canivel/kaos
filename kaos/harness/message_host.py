@@ -21,10 +21,13 @@ class Review:
 
 
 class Conversation:
-    def __init__(self, inbox, link, *, org, project, host, current: Callable, handlers=None):
+    def __init__(
+        self, inbox, link, *, org, project, host, current: Callable, handlers=None, replies=False
+    ):
         self.inbox, self.link = inbox, link
         self.scope = dict(org=org, project=project, host=host)
         self.current = current
+        self.replies = replies is True
         self.handlers = dict(handlers or {})
         if not set(self.handlers) <= {"start", "update", "stop"} or not all(
             callable(h) for h in self.handlers.values()
@@ -43,6 +46,10 @@ class Conversation:
             return None
         current = self.current()
         if request.action in {"result", "status"}:
+            if self.replies:
+                from kaos.harness.message_replies import enqueue
+
+                return enqueue(self.inbox, self.link, request, current)
             return summary(current or {})
         if request.action not in self.handlers:
             return dict(state="disabled")

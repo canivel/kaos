@@ -46,3 +46,19 @@ Open **Software Factory → Build queue → Messaging**. Each connected test ada
 Run `kaos factory message-status --cwd .` or call `harness_factory_runs` with `{"cwd":".","messaging":true}`. Both show the same counts, with deadlines in Unix seconds. A folder without exposed links returns `{"messaging":[]}`. Neither view includes sender IDs, message text, project names or pairing keys.
 
 To reproduce the full local handoff, run `python -m pytest -q tests/test_message_factory.py` with the offline sandbox available. Each adapter delivers a signed or authenticated sample request. The test confirms the host decision, runs a scripted editor with real verification, restarts the mailbox and delivers the same request again. The host must keep one build in review and leave the project untouched.
+
+## Test a private reply offline
+
+Run `python -m pytest -q tests/test_message_replies.py`. Each fixture pairs one private conversation and asks for the current build status. The sender receives only the state and counts. The project name, request, notes, patch and logs stay on the host.
+
+Outgoing replies are off by default. The test host opts in with `Conversation(..., replies=True)`. A poll of `status` or `result` stores one encrypted snapshot until its original deadline. Pass the original route and a local callback to `message_replies.deliver`. You can configure the minimum interval between attempts and the maximum number of tries within the request deadline.
+
+| Local transport result | What happens next |
+| --- | --- |
+| `True` | The transport accepted the reply. This gives no evidence that a person read it. |
+| `Refused(delay=5)` | The transport confirms it declined the reply. Wait at least five seconds before trying again, within the attempt and expiry limits. |
+| `Refused()` | Stop trying. |
+| Timeout or missing acknowledgment | Delivery is uncertain. Request a new status. |
+| Host interrupted during a send | The attempt stays marked as sending until expiry. Kaos will not repeat it. |
+
+The Factory queue, `kaos factory message-status --cwd .` and `harness_factory_runs` with `{"cwd":".","messaging":true}` show the reply counts for explicitly enabled projects. Counts expire with the request. Unlinking drops pending replies. A reply already passed to a transport cannot be recalled.
