@@ -68,6 +68,12 @@ struct ReviewView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Kaos Factory")
                 .accessibilityIdentifier("review-header")
+                #if DEBUG && KAOS_PHONE_TRIAL
+                if session.usingCellular {
+                    Label("Cellular only · Encrypted relay", systemImage: "antenna.radiowaves.left.and.right")
+                        .font(.footnote.bold()).foregroundStyle(violet).padding(.bottom,8)
+                }
+                #endif
                 if let b = session.build, b.role == "chat" {
                     RemoteConversation(session: session, view: b)
                 } else {
@@ -125,7 +131,7 @@ struct ReviewView: View {
             }
             #endif
             while !Task.isCancelled {
-                if pending == nil && resend == nil && session.connected { await session.send() }
+                if pending == nil && resend == nil && session.connected { await session.refreshIfNeeded() }
                 try? await Task.sleep(for:.seconds(session.isChat ? (session.build?.state == "working" ? 1 : 2) : 4))
             }
         }
@@ -144,7 +150,11 @@ struct ReviewView: View {
         Group {
             Text("Connect to Kaos").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
             #if DEBUG && KAOS_PHONE_TRIAL
-            Text("Keep this iPhone and your Mac on the same Wi-Fi. Allow local network access, then compare the IDs on both screens.").foregroundStyle(detail)
+            if session.phoneTrial?.access != nil {
+                Text("This trial uses cellular data. Keep Kaos open and compare the IDs on the Mac and iPhone.").foregroundStyle(detail)
+            } else if session.phoneTrial != nil {
+                Text("Keep this iPhone and your Mac on the same Wi-Fi. Allow local network access, then compare the IDs on both screens.").foregroundStyle(detail)
+            }
             if session.phoneTrial != nil {
                 Button(session.busy ? "Connecting…" : "Try again") {
                     Task { await session.requestTrial() }

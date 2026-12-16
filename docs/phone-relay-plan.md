@@ -1,6 +1,6 @@
 # Use Kaos away from the Mac
 
-The physical iPhone trial uses a local network. It stops working when the phone leaves that network. The following is a proposed first internet trial for one Mac and one phone. There is no hosted endpoint in this build.
+The physical iPhone trial uses a local network. It stops working when the phone leaves that network. The [private cellular trial](../relay/README.md) adds a separate hibernating WebSocket relay for one Mac and one iPhone. It requires a dedicated deployment and a development build.
 
 ## What would run where
 
@@ -18,7 +18,7 @@ The table models the additional load of one event-driven relay. Other workloads 
 | --- | ---: | ---: |
 | Worker requests | 100,000/day | 2 WebSocket upgrades plus authentication and reconnects |
 | Durable Object request units | 100,000/day | About 362 for two connections and 7,200 incoming frames |
-| Durable Object duration | 13,000 GB-s/day | About 450 GB-s for one continuously active object |
+| Durable Object duration | 13,000 GB-s/day | About 461 GB-s for one continuously active object |
 
 The example assumes one incoming frame per second from each endpoint. Cloudflare counts 20 incoming WebSocket frames per Durable Object request unit. One object uses 128 MB for duration billing. Hibernation reduces idle time. These are estimates, not measured usage. Additional CPU, storage and account limits apply.
 

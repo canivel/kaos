@@ -327,7 +327,7 @@ class RemoteChat:
                 await self._end()
                 return
 
-    async def command(self, data):
+    async def command(self, data, *, bridge_factory=Bridge):
         async with self.lock:
             change = data.get("change", "status")
             if change != "status" and data.get("approved") is not True:
@@ -351,7 +351,7 @@ class RemoteChat:
                 host.current()
                 self.host = host
                 try:
-                    self.bridge = await Bridge(host).__aenter__()
+                    self.bridge = await bridge_factory(host).__aenter__()
                     result["invite"] = await self.bridge.invite("chat")
                     result["port"] = self.bridge.port
                     self.timer = asyncio.create_task(self.watch())

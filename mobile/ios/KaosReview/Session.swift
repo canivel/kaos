@@ -111,10 +111,20 @@ final class ReviewSession: ObservableObject {
     private var generation = UUID()
     #if DEBUG && KAOS_PHONE_TRIAL
     @Published private(set) var phoneTrial = PhoneTrial.take()
+    private var cellular: CellularLink?
+    var usingCellular: Bool { cellular != nil }
+    private var refreshPending = false
+    private var lastStatus = Date.distantPast
     func requestTrial() async {
         guard let trial = phoneTrial, trial.expires > Date().timeIntervalSince1970 else {
             message = "Start a fresh iPhone trial on your Mac."
             return
+        }
+        if let access = trial.access, let url = URL(string: "wss://\(trial.host)/v1/link") {
+            let link = CellularLink(url: url, access: access)
+            link.changed = { [weak self] in self?.refreshPending = true }
+            link.ended = { [weak self] in self?.reset("The Mac ended access. Start a new trial to reconnect.") }
+            cellular = link
         }
         await pair(trial.code, port: String(trial.port))
         if connected { phoneTrial = nil }
@@ -134,6 +144,18 @@ final class ReviewSession: ObservableObject {
         return URLSession(configuration: config, delegate: LocalOnly(), delegateQueue: nil)
         #endif
     }()
+
+    func refreshIfNeeded() async {
+        #if DEBUG && KAOS_PHONE_TRIAL
+        if cellular != nil, build != nil, !refreshPending, Date().timeIntervalSince(lastStatus) < 120 {
+            return
+        }
+        if busy { return }
+        refreshPending = false
+        lastStatus = Date()
+        #endif
+        await send()
+    }
 
     private func post(_ body: Data, authorization: String) async throws -> Data {
         guard let url = endpoint, body.count <= 4096 else { throw URLError(.badURL) }
@@ -155,6 +177,15 @@ final class ReviewSession: ObservableObject {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue(authorization, forHTTPHeaderField: "Authorization")
         }
+        #if DEBUG && KAOS_PHONE_TRIAL
+        if let cellular, let relay, let packet = request.httpBody {
+            let response = try await cellular.exchange(packet)
+            guard generation == active else { throw URLError(.cancelled) }
+            let opened = try AES.GCM.open(AES.GCM.SealedBox(combined: response), using: relay.key, authenticating: responseAAD)
+            guard opened.first == 1 else { throw URLError(.userAuthenticationRequired) }
+            return Data(opened.dropFirst())
+        }
+        #endif
         let (data, reply) = try await network.data(for: request)
         if (reply as? HTTPURLResponse)?.statusCode == 403 { throw URLError(.userAuthenticationRequired) }
         guard active == generation, let result = reply as? HTTPURLResponse,
@@ -198,8 +229,12 @@ final class ReviewSession: ObservableObject {
         defer { busy = false }
         do {
             let signer = P256.Signing.PrivateKey()
+            var name = "Kaos iOS"
+            #if DEBUG && KAOS_PHONE_TRIAL
+            if usingCellular { name = "Kaos iOS Cellular" }
+            #endif
             let body = try JSONSerialization.data(withJSONObject: [
-                "action":"pair", "name":"Kaos iOS", "public":signer.publicKey.x963Representation.hex
+                "action":"pair", "name":name, "public":signer.publicKey.x963Representation.hex
             ])
             let data = try await post(body, authorization: "Bearer " + parts[parts.count - 1])
             struct Pair: Decodable { let device: String; let role: String? }
@@ -209,12 +244,23 @@ final class ReviewSession: ObservableObject {
             key = signer
             connected = true
             message = "Compare device ID \(device) with Kaos before confirming on your computer."
-        } catch { reset("Check the local connection and request a new invitation.") }
+        } catch {
+            #if DEBUG && KAOS_PHONE_TRIAL
+            if usingCellular {
+                reset("Could not reach your Mac on cellular. Check cellular data for Kaos Remote and try again.")
+                return
+            }
+            #endif
+            reset("Check the local connection and request a new invitation.")
+        }
     }
 
     func visibility(_ active: Bool) {
         foreground = active
         if !active {
+            #if DEBUG && KAOS_PHONE_TRIAL
+            if connected { cellular?.drop() }
+            #endif
             viewID = UUID()
             build = nil
             if connected { message = "Checking access…" }
@@ -301,6 +347,11 @@ final class ReviewSession: ObservableObject {
     }
 
     private func reset(_ explanation: String) {
+        #if DEBUG && KAOS_PHONE_TRIAL
+        cellular?.drop()
+        cellular = nil
+        refreshPending = false
+        #endif
         generation = UUID()
         draft = NoteDraft()
         chatDraft = ""
