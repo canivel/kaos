@@ -54,3 +54,8 @@
 ## Planned before 4.0
 
 [Project modules and specialist agents](roadmap/factory-modules.md) include an evolution roadmap for automated comparisons, feedback and reversible levels in 3.14.
+
+## Development previews
+
+- [Team runners](team-runners.md) reserve a shared call budget, require a separate reviewer and protect a specific check revision. The local host can expose aggregate counts in the desktop queue, CLI and MCP.
+- [Private messages](messaging-pilot.md) use offline samples for four providers. The host chooses which actions are available. No live bot is enabled.
