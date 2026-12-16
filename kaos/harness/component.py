@@ -83,6 +83,8 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         context += (
             f"\n{state}: {path}. Return only its complete source in one code fence. No tools."
         )
+    if any(name != path and Path(name).suffix in SOURCE for name in files):
+        context += "\nImport any dependencies you use."
     messages = [
         {
             "role": "system",

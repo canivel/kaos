@@ -132,6 +132,9 @@ async def test_scoped_history_and_consent_for_portable_teams(env, tmp_path):
     )
     assert len(seen) == 2 and run["state"] == "review", run["error"]
     assert OK in seen[1][1]["content"] and "sensitive" not in str(seen)
+    reminder = "Import any dependencies you use."
+    assert reminder not in seen[0][1]["content"]
+    assert seen[1][1]["content"].endswith(reminder)
     assert agent_pool.teams(db, other) == dict(project=[], pool=[])
     local = agent_pool.teams(db, root)["project"]
     assert local[0]["assignments"][1]["after"] == [1]
