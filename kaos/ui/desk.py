@@ -806,6 +806,8 @@ def _guard(request: Request) -> JSONResponse | None:
     token = request.headers.get("x-kaos-token") or request.query_params.get("t") or ""
     if not secrets.compare_digest(token, _desk(request).token):
         return JSONResponse({"error": "bad token"}, status_code=403)
+    if request.method == "POST" and _desk(request).updates.restart:
+        return JSONResponse({"error": "Kaos is restarting."}, status_code=409)
     return None
 
 
@@ -842,10 +844,21 @@ async def api_updates(request: Request) -> JSONResponse:
         return bad
     updates = _desk(request).updates
     if request.method == "POST":
-        action = (await _body(request)).get("action")
+        data = await _body(request)
+        action = data.get("action")
         if action == "confirm":
             from kaos import _updates
             _updates.confirm()
+            resume, updates.resume = updates.resume, None
+            return JSONResponse({**updates.status(), "resume": resume}, headers={"Cache-Control":"no-store"})
+        elif action == "restart":
+            from starlette.background import BackgroundTask
+            from kaos.ui import restart
+            try:
+                await restart.prepare(updates.desk, data)
+            except (OSError, ValueError) as e:
+                return _fail(e, 409)
+            return JSONResponse({"restarting": True}, background=BackgroundTask(restart.close, updates.desk))
         elif action in ("check", "install"):
             updates.start(action)
         else:

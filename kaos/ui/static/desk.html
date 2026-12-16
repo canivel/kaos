@@ -366,8 +366,9 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
       <button class="ghost" id="factory-head">Factory</button>
       <button id="finish" class="ghost" title="End this session and run the configured learning review">Finish</button>
       <button class="ghost" id="h-panel" aria-controls="panel" aria-expanded="false" title="Toggle the project panel" aria-label="Toggle project panel">Panel</button>
+      <button id="restart-chat" class="restart-update" type="button" hidden>Restart to update</button>
     </div>
-    <div id="home" class="grid-bg"><div class="col">
+    <div id="home" class="grid-bg"><button id="restart-home" class="restart-update" type="button" hidden>Restart to update</button><div class="col">
       <img src="/static/kaos.svg" class="home-k" width="50" alt="">
       <h1>What would you like to <em>change?</em></h1>
       <p class="lead" id="home-lead"></p>
@@ -402,6 +403,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
   <p id="update-status" role="status"></p><div id="update-time"></div>
   <div class="update-actions"><button class="btn" id="update-check">Check now</button>
     <button class="btn primary" id="update-install" hidden>Download update</button>
+    <button id="restart-dialog" class="restart-update" type="button" hidden>Restart to update</button>
     <span id="update-report"></span>
     <a id="update-link" target="_blank" rel="noopener">Release notes ↗</a>
   </div>
@@ -1874,6 +1876,7 @@ document.addEventListener('keydown', e => {
     <strong>Software factory</strong>
     <div id="fx-trail"></div>
     <button type="button" class="btn" id="fx-new">＋ New build</button>
+    <button id="restart-factory" class="restart-update" type="button" hidden>Restart to update</button>
     <button type="button" id="fx-close" aria-label="Exit factory">×</button>
   </header>
   <div class="fx-shell">
@@ -1885,12 +1888,13 @@ document.addEventListener('keydown', e => {
 <script>
 (async () => {
   try { await refresh(); } catch (e) { document.body.replaceChildren(el('p', { style: 'padding:40px', text: 'Kaos could not start: ' + e.message })); return; }
-  routes.init(); voice.init(); chat.init(); updates.init();
+  routes.init(); voice.init(); chat.init(); const resume=await updates.init();
   drawSetup();
   show('home');
   const link = new URLSearchParams(location.hash.slice(1));     // #c=<conversation>&tab=learning
   if (!S.prefs.simple && ['agents', 'learning', 'connectors', 'team'].includes(link.get('tab'))) { tab = link.get('tab'); for (const x of document.querySelectorAll('.tabs button[data-tab]')) x.classList.toggle('on', x.dataset.tab === tab); }
   if (!S.prefs.onboarded) wizard(Number(link.get('step')) || 0);
+  else if (resume) await updates.restore(resume);
   else if (link.get('c')) openConv(link.get('c'),
     ['agents', 'learning', 'connectors', 'team'].includes(link.get('tab')) &&
     (!S.prefs.simple || link.get('tab') === 'agents')).catch(() => {});

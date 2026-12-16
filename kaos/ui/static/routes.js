@@ -173,5 +173,5 @@ const routes = (() => {
       ...slots.filter(a => !['check','run'].includes(a.slot) && (a.slot !== 'lead' || !workers.length)).map(card));
     pane.scrollTop = y;
   }
-  return {init, reset, prepare, message, receive, draw};
+  return {init, reset, prepare, message, receive, draw, selected:()=>selection.length>0};
 })();

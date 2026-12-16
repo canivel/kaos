@@ -291,7 +291,7 @@ async def schedule(desk):
     queue = Queue(desk.factory)
     while not desk.stopping:
         await asyncio.sleep(5)
-        if desk.stopping or not queue.path.exists():
+        if desk.stopping or desk.updates.restart or not queue.path.exists():
             continue
 
         def allowed(job):

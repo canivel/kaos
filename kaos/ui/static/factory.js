@@ -97,6 +97,7 @@
     clearTimeout(timer); clearTimeout(previewTimer);
     if(id!==previewOnReview)previewOnReview='';
     selected = id;
+    $('restart-factory').hidden=!id||!updates.ready();
     epoch++;
     error('');
     drawHistory();
@@ -1829,6 +1830,7 @@
     catch(err){error(err);}
   });
   $('fx-new').onclick = () => {draft = null; newBuild();};
+  updates.factoryView=()=>({id:selected, open:modal.open, draft:!!draft || (!selected && !!body.querySelector('textarea[aria-label="Project request"]')?.value.trim()), planning:!!planningId});
   $('fx-close').onclick = () => modal.close();
   modal.onclose = () => {
     if (modal.open) return;
