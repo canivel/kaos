@@ -131,3 +131,53 @@ def test_keep_requested_runtime_instead_of_forcing_standard_library(tmp_path):
         assert env.plan(tmp_path, goal)["targets"][0]["kind"] == "manual"
     (tmp_path / "pubspec.yaml").touch()
     assert env.plan(tmp_path, "Improve the mobile app")["targets"][0]["kind"] == "manual"
+
+
+@pytest.mark.parametrize("name", ["plan.json", "team-plan.json", "release_plan.JSON", "plan-v2.json"])
+def test_plan_metadata_preserves_platform_checks(tmp_path, monkeypatch, name):
+    (tmp_path / name).write_text('{"goal":"Build a game"}')
+    (tmp_path / "research.pdf").touch()
+    monkeypatch.setattr(env.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(env.Path, "open", Mock(side_effect=AssertionError("read file")))
+    result = env.plan(tmp_path, "Make an iOS app for a tablet")
+    assert not result["ready"]
+    assert result["targets"][0]["kind"] == "ios"
+    assert "Use a Mac" in result["targets"][0]["missing"][0]
+    assert env.plan(tmp_path, "Build a dashboard", probe=False)["targets"][0]["kind"] == "static"
+
+
+@pytest.mark.parametrize("name", ["package.json", "planet.json", "terraform.tf.json", "server.ts"])
+def test_saved_plan_does_not_override_an_existing_project(tmp_path, name):
+    (tmp_path / "plan.json").touch()
+    (tmp_path / name).touch()
+    assert env.plan(tmp_path, "Build an iOS app", probe=False)["targets"][0]["kind"] == "manual"
+    explicit = env.plan(tmp_path, "Build an iOS app", "ios", probe=False)
+    assert explicit["targets"][0]["kind"] == "ios"
+
+
+def test_mcp_can_preview_an_explicit_target_without_a_runner(tmp_path, monkeypatch):
+    from kaos import Kaos
+    from kaos.harness.mcp_tools import dispatch
+
+    (tmp_path / "package.json").touch()
+    monkeypatch.setattr(env.subprocess, "check_output", Mock(side_effect=AssertionError))
+    db = Kaos(str(tmp_path / "runs.db"))
+    try:
+        data = dict(goal="Build an app", cwd=str(tmp_path), environment=True, target="ios")
+        result = json.loads(dispatch(db, "harness_factory_workflow", data))
+        assert result["choice"] == "ios" and not result["probed"]
+        assert result["targets"][0]["kind"] == "ios"
+        assert str(tmp_path) not in str(result)
+    finally:
+        db.close()
+
+
+def test_mcp_preview_choices_match_the_application():
+    from kaos.harness.mcp_tools import TOOLS, dispatch
+
+    tool = next(t for t in TOOLS if t["name"] == "harness_factory_workflow")
+    assert set(tool["input_schema"]["properties"]["target"]["enum"]) == set(env.TARGETS)
+    with pytest.raises(ValueError, match="environment preview"):
+        dispatch(None, tool["name"], dict(goal="Launch", target="ios"))
+    with pytest.raises(ValueError, match="Unknown preview"):
+        dispatch(None, tool["name"], dict(goal="Launch", target="./run", environment=True))

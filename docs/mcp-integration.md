@@ -19,6 +19,10 @@ In the [3.11 remote review preview](factory-remote-review.md), pass `{"cwd":"/pr
 
 Call `harness_factory_workflow` with `{"cwd":"/projects/habits","goal":"Build for iOS and Android","environment":true}` to see a proposed run plan. This read-only request looks at project and tool metadata. It returns `probed: false` and never executes tools. Use the desktop **Check again** button or `kaos factory environment` for local probes before relying on availability.
 
+To check a specific platform, add `"target":"ios"` to that environment request. The available values match `kaos factory environment --help`. The override applies to this preview only.
+
+For a specialist, inspect `workers[].evaluation` on `harness_factory_show`. An inconclusive verdict can include `evaluation_reason`. A value of `runner_capacity` calls for checking runner resources. With `different_failures`, inspect the independent test before using it for credit. These fields omit the underlying test output.
+
 The `result` object on `harness_factory_show` reports `files_changed`, `applied`, `generated_test`, `skipped_checks` (up to four detected skip messages) and `preview` (static, node, node-ws, python-web, python, forecast, ios, android or none). Preview type describes support. This tool does not start a server or return project text. [Inspect a local result](factory-results.md).
 
 Use `harness_factory_show` with the local run ID to inspect worker checkpoints and acceptance results for a reported bug. Use `kaos factory show RUN_ID` locally to review the patch and command output. Keep GitHub issue text out of approved commands. The tool only reads a run. [Report a problem](https://github.com/canivel/kaos/issues/new/choose) or [follow the verification guide](../CONTRIBUTING.md#verify-a-bug-with-software-factory).

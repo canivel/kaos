@@ -1,0 +1,6 @@
+{"operation": "cli_help", "samples": 21, "elapsed_ms": {"median": 140.747, "p95": 199.936}, "process_cpu_ms": {"median": 1.255, "p95": 1.431}}
+{"operation": "first_event", "samples": 21, "elapsed_ms": {"median": 49.078, "p95": 84.523}, "process_cpu_ms": {"median": 1.135, "p95": 1.316}}
+{"operation": "retrieve_2000", "samples": 21, "elapsed_ms": {"median": 7.632, "p95": 8.892}, "process_cpu_ms": {"median": 7.628, "p95": 8.89}}
+{"operation": "initial_snapshot_100000", "samples": 1, "elapsed_ms": {"median": 5913.121, "p95": 5913.121}, "process_cpu_ms": {"median": 8.899, "p95": 8.899}}
+{"operation": "unchanged_snapshot_100000", "samples": 21, "elapsed_ms": {"median": 290.308, "p95": 327.552}, "process_cpu_ms": {"median": 9.636, "p95": 10.491}}
+{"operation": "diff_100000", "samples": 21, "elapsed_ms": {"median": 5554.768, "p95": 7458.401}, "process_cpu_ms": {"median": 61.946, "p95": 86.083}}

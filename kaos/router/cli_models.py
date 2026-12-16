@@ -240,19 +240,25 @@ class _CLIModel(LLMProvider):
 
     async def _run(self, cmd: list[str], stdin: str, workdir: str,
                    env: dict | None = None) -> tuple[int, str, str]:
+        data = stdin.encode('utf-8')
         proc = await asyncio.create_subprocess_exec(
             *hostos.resolve_argv(cmd), stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, cwd=workdir,
             env=env, **hostos.spawn_kwargs())
+        # Let communicate finish draining both output pipes after an abort.
+        # Cancelling it mid-write can strand stdin on a closing event loop.
+        io = asyncio.create_task(proc.communicate(data))
         try:
-            out, err = await asyncio.wait_for(
-                proc.communicate(stdin.encode("utf-8")), self.timeout)
-        except asyncio.TimeoutError:
+            out, err = await asyncio.wait_for(asyncio.shield(io), self.timeout)
+        except (asyncio.TimeoutError, asyncio.CancelledError) as exc:
             _kill(proc)
+            try:
+                await asyncio.wait_for(asyncio.gather(io, return_exceptions=True), 5)
+            except asyncio.TimeoutError:
+                pass
+            if isinstance(exc, asyncio.CancelledError):
+                raise
             raise TimeoutError(f"{self.binary} wall timeout after {self.timeout}s") from None
-        except asyncio.CancelledError:
-            _kill(proc)
-            raise
         return (proc.returncode or 0, out.decode("utf-8", "replace"),
                 err.decode("utf-8", "replace"))
 

@@ -242,14 +242,29 @@ def plan(root, goal, model, verify, acceptance, *, direct=False):
     )
 
 
+def evaluation_summary(worker):
+    """Return stable categories without the underlying test diagnostics."""
+    evidence = worker.get("evaluation") or {}
+    verdict = evidence.get("verdict")
+    if verdict not in ("verified", "failed", "inconclusive", "unattributed"):
+        return {}
+    summary = {"verdict": verdict}
+    reason = evidence.get("reason")
+    if verdict == "inconclusive" and reason in ("runner_capacity", "different_failures"):
+        summary["reason"] = reason
+    return summary
+
+
 def receipt(worker):
     """Describe handoffs without returning paths, model instructions or prompts."""
     if not worker.get("role"):
         return {}
+    summary = evaluation_summary(worker)
     return dict(
+        **({"evaluation_reason": summary["reason"]} if "reason" in summary else {}),
         role=worker["role"],
         procedure=worker["procedure"],
-        **({"evaluation": worker["evaluation"]["verdict"]} if worker.get("evaluation") else {}),
+        **({"evaluation": summary["verdict"]} if summary else {}),
         output_count=len(worker["outputs"]),
         verified_files=len(worker.get("files", [])),
         evidence=worker.get("artifacts", {}).get("digest"),
