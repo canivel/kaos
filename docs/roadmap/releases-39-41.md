@@ -11,6 +11,7 @@ These are the release targets and the evidence required for each. Kaos 3.9 cover
 | 3.13 · Specialist agents | [SaaS, mobile, Three.js games and AI research](factory-modules.md#four-more-modules) | Verify each workflow and compare it with General Factory on unseen tasks. |
 | 3.14 · Agent evolution | [Opt-in automatic evaluation, human feedback, levels and demotion](factory-modules.md#automated-benchmark-protocol) | Demonstrate that consent, budget limits, negative controls, rollback and retirement work across all five workflows. |
 | 4.0 · Team runners | Shared approval, budget, check versions and audit records | Complete 3.14 first. Verify isolation, deletion, export, recovery and managed sync across organizations and runner machines. |
+| 4.0.x · Messaging | [Use Kaos from Slack, WhatsApp, Discord and Telegram](#remote-access-from-messaging-apps) | After the 4.0 relay, before native mobile apps. Verify each channel independently, including delivery retries and revocation. |
 | 4.1 · Mobile | Review from native iOS and Android clients | Validate secure reconnect, notifications, voice, accessibility and signed upgrades on physical devices. |
 
 ## Paid cloud and mobile remote control
@@ -18,6 +19,18 @@ These are the release targets and the evidence required for each. Kaos 3.9 cover
 For 4.0, plan an opt-in outbound relay for paid customers. Work stays on the original computer. Keep command data, prompts, code and credentials out of relay logs. Test device binding, expiry, encryption, tenant isolation, lost devices, cost limits and revocation. Require an independent security review before launch.
 
 For 4.1, let the owner open a short-lived link or scan a QR code to continue an active conversation on another computer or a native iOS or Android client. Show messages, active tasks and one-time permission requests. Test reconnect after sleep, airplane mode, session changes and host restarts. A stale action must never repeat a command. The 3.11 Factory viewer only shares one build.
+
+## Remote access from messaging apps
+
+Plan this for 4.0.x, after the managed relay and before the iOS and Android companion apps. Start with one shared session protocol for Slack, WhatsApp, Discord and Telegram. Additional providers can reuse the same operations.
+
+1. In Kaos, pair a verified messaging identity with one workspace and project. Use private conversations by default. Enable group threads separately and show who can see replies.
+2. From the messaging app, start a task, ask for progress, send follow-up requirements, cancel a build or request a concise result. Work runs on the linked computer or an authorized team runner. If the host is asleep, show the pending state and expiry.
+3. Limit replies to permitted summaries. Open sensitive diffs and high-risk decisions in an authenticated Kaos session. Bind any permitted one-time approval to the exact person, project, action and deadline. Forwarded messages, edits, retries and reactions cannot grant access.
+4. Verify account unlinking, lost devices, organization isolation, out-of-order events, duplicate delivery and reconnect after sleep. Test that a retried message cannot execute a second command. Require an independent security review before enabling remote control.
+5. Publish provider-specific setup, data handling, limitations, costs and tested capabilities. Include CLI and MCP connection status and a recorded walkthrough for each supported service.
+
+For example, a developer starts a Factory run from Slack and asks for the failed acceptance check in the same thread. Kaos returns a summary and a short-lived review link. A second delivery of that Slack message leaves the original build running exactly once.
 
 ## Scope of the current evidence
 
