@@ -378,7 +378,7 @@ Run `kaos chat` inside a project for the terminal client. Use `kaos acp` for an 
 | --- | --- |
 | Review a repair | [Project checks](docs/project-checks.md) can request one repair under the same permissions and budget, then check the result. |
 | Keep project knowledge available across models | [Written memory](docs/harness.md#learning-you-can-see) selects up to six lessons for a task. Project facts, such as a required tool version, are stored separately. |
-| Find out why a change happened | [Session history](docs/app.md#a-conversation) records calls, edits and test outcomes. Inspect a diff, undo a turn or trace a check to the correction that created it. |
+| Find out why a change happened | [Session history](docs/app.md#a-conversation) records calls, edits and test outcomes. Inspect a diff after an interruption, undo a turn or trace a check to the correction that created it. |
 | Compare two solutions | [Consensus](docs/harness.md#consensus) runs agents in separate Git worktrees. Your tests help decide which change to keep. |
 
 Kaos works with Claude Code, Codex, Gemini CLI, Copilot, opencode and OpenHands. You can also run the Kaos agent with its own tools on a model you choose. [Agent setup](docs/harness.md#bring-your-own-agent)

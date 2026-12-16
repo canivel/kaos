@@ -76,7 +76,7 @@ TOOLS: list[dict[str, Any]] = [
          "limit": {"type": "integer", "default": 20}}}},
     {"name": "harness_session_show",
      "description": "The transcript of one session: what was asked, what the agent "
-                    "replied, which files each turn changed.",
+                    "replied, changed files and interrupted turns.",
      "input_schema": {"type": "object", "properties": {
          "session_id": {"type": "string",
                         "description": "The id, or the short id `kaos sessions` prints"},
@@ -297,6 +297,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             body = str(m.get("text") or "")[:room]
             room -= len(body)
             turns.append({"role": m.get("role"), "text": body,
+                          **({"interrupted": True} if m.get("interrupted") else {}),
                           **({"changed_files": m["changed_files"]}
                              if m.get("changed_files") else {})})
             if room <= 0:

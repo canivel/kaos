@@ -1042,7 +1042,8 @@ def sessions(ctx, db, cwd, all_scopes):
                 "outcome", "rolling pass", "used"):
         t.add_column(col)
     for s in data["sessions"][-40:]:
-        unscored = {"check_review": "[yellow]review[/yellow]", "empty_suite": "[yellow]no tests[/yellow]"}
+        unscored = {"check_review": "[yellow]review[/yellow]", "empty_suite": "[yellow]no tests[/yellow]",
+                    "interrupted": "[yellow]interrupted[/yellow]"}
         o = {"pass": "[green]pass[/green]", "fail": "[red]fail[/red]"}.get(
             s["outcome"], unscored.get(s["outcome_source"], "—"))
         t.add_row(s["session_id"][-8:], s["started_at"][:16], s["backend"], str(s["turns"]),

@@ -30,7 +30,7 @@ from typing import Any
 from kaos._ids import new_ulid
 
 # These stop verification, but say nothing about whether a lesson helped.
-UNSCORED_SOURCES = ("empty_suite", "check_review")
+UNSCORED_SOURCES = ("empty_suite", "check_review", "interrupted")
 
 LAYERS = ("state", "history", "record")
 KINDS = ("fact", "lesson", "event", "observation", "procedure", "check")

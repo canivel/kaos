@@ -156,6 +156,12 @@ If the native agent repeats an identical sequence of tool calls and results four
 
 Kaos verifies that the repair changed only previously edited implementation files and reruns the tests in a clean copy. If it cannot verify the repair, it reports the failure. A passing project test alone cannot establish that every input works.
 
+### When a connection drops after an edit
+
+Run `/diff` to inspect the files. Finish the change, run a verification command or use `/undo` before sending another request. See [how Undo affects manual edits](app.md#a-conversation).
+
+An earlier pass no longer describes the changed files. `kaos sessions` marks the edit as `interrupted`. Kaos skips automatic verification and reflection on this unfinished work. An explicit test result still counts.
+
 ### When the branch predates the test
 
 You fix a retry bug on main. A week later you refactor an older branch. Its tests check the first retry, so a 64-second delay passes even though the limit is 60 seconds.

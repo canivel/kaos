@@ -1145,3 +1145,34 @@ def test_compare_checks_rechecks_original_file_after_reversal(client, desk, repo
                            json={"entry_id": entry["entry_id"], "status": status}).is_success
     report = client.post(url, json={}).json()
     assert report["checked"] == 1 and not report["problems"] and not report.get("review_required")
+
+
+def test_interrupted_edit_shows_recovery_and_undo_keeps_the_first_edit(desk, client, repo):
+    from kaos.harness.acp import ACPError
+    from kaos.harness.session import Backend
+
+    class Interrupted(Backend):
+        async def start(self, session):
+            pass
+
+        async def prompt(self, text):
+            target = repo / "a.txt"
+            if target.read_text() == "one\n":
+                target.write_text("complete")
+                return "end_turn"
+            target.unlink()
+            raise ACPError("connection lost")
+
+    desk.backend_factory = lambda agent: Interrupted()
+    desk.save_prefs({"learning": "off"})
+    cid = client.post("/api/desk/conversations", json={
+        "cwd": str(repo), "agent": "fake", "text": "Edit a.txt"}).json()["id"]
+    wait(client, cid, idle)
+    base = f"/api/desk/conversations/{cid}"
+    client.post(f"{base}/prompt", json={"text": "Revise it"})
+    snap = wait(client, cid, lambda s: idle(s) and any(e["type"] == "error" for e in s["events"]))
+    assert sum(e["type"] == "error" for e in snap["events"]) == 1
+    assert any(e["type"] == "info_note" and "/undo" in e["data"]["text"] for e in snap["events"])
+    assert not (repo / "a.txt").exists()
+    assert client.post(f"{base}/undo", json={}).status_code == 200
+    assert (repo / "a.txt").read_text() == "complete"

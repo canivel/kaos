@@ -1291,6 +1291,11 @@ class Session:
             self.checked_correction = self.afs.get_state_or(self.agent_id, "checked_correction", False)
             self.transcript = self.afs.get_state_or(self.agent_id, "transcript", [])
             self.turn_snapshots = self.afs.get_state_or(self.agent_id, "turn_snapshots", [])
+            row = self.afs.conn.execute(
+                "SELECT outcome_source FROM harness_sessions WHERE session_id=?",
+                (self.agent_id,)).fetchone()
+            if row and row[0] == "interrupted":
+                self.outcome_source = "interrupted"
         self.afs.set_status(self.agent_id, "running")
         self.ledger = _budget.for_session(self)
         self.workspace.bind(self.afs, self.agent_id)
@@ -1346,16 +1351,37 @@ class Session:
             return await self.backend.prompt(diagnostic, temporary=True)
         return await self.backend.prompt(diagnostic)
 
+    def _invalidate_outcome(self, reason: str | None = None) -> None:
+        # A resumed session can still have a score on disk.
+        if self.outcome or self._resumed or self.outcome_source != reason:
+            self.outcome, self.outcome_source = None, reason
+            self.afs.conn.execute("UPDATE harness_sessions SET outcome=NULL, outcome_source=? "
+                                  "WHERE session_id=?", (reason, self.agent_id))
+            self.afs.conn.commit()
+
+    def _record_interruption(self, text, snapshot, context) -> None:
+        """A provider can fail between a successful edit and the next reply."""
+        try:
+            changed = self.workspace.changed_files(snapshot)
+        except Exception:  # noqa: BLE001 — keep the undo point even if the scan failed
+            changed = None
+        if changed == []:
+            return
+        self._invalidate_outcome("interrupted")
+        note = ("The request stopped after editing files." if changed else
+                "The request stopped. Kaos could not list changed files.")
+        note += " Inspect /diff before continuing. Use /undo to restore files to before this request."
+        self._save_turn(text, note, snapshot, changed or [], context=context,
+                        assistant_chars=0, interrupted=True)
+        self._sync_row()
+        self._emit(Event("info_note", {"text": note}))
+
     async def _check_edits(self, snapshot, text, stop, command=None):
         from kaos.harness import checks, regression
         changed = self.workspace.changed_files(snapshot)
         if not changed:
             return stop, changed
-        if self.outcome:
-            self.outcome = self.outcome_source = None  # the previous run predates these edits
-            self.afs.conn.execute("UPDATE harness_sessions SET outcome=NULL, outcome_source=NULL "
-                                  "WHERE session_id=?", (self.agent_id,))
-            self.afs.conn.commit()
+        self._invalidate_outcome()
         if regression.missing_test(self, snapshot, changed, text, command):
             self._check_event(note="The fix has no new test. KAOS asked the agent for one regression test.")
             self._turn_text.append("\n\n")
@@ -1503,6 +1529,12 @@ class Session:
             stop, interrupted = "cancelled", True
         except (ACPError, Exception) as e:  # noqa: BLE001
             self._muted = False
+            if not internal:
+                try:
+                    self._record_interruption(text, snapshot, context)
+                except Exception:  # noqa: BLE001 — never mask the original provider error
+                    self._emit(Event("info_note", {"text": "Could not save recovery information. "
+                                                   "Inspect the files before using /undo."}))
             self._journal("error", {"error": f"{type(e).__name__}: {e}"[:2000]})
             self._emit(Event("error", {"message": f"{type(e).__name__}: {e}"}))
             raise
@@ -1512,6 +1544,12 @@ class Session:
                 changed = self.workspace.changed_files(snapshot)
             except Exception:  # noqa: BLE001
                 changed = []
+        incomplete = stop in ("cancelled", "budget", "max_turn_requests", "max_tokens", "tool_loop")
+        if not internal and changed:
+            if incomplete:
+                self._invalidate_outcome("interrupted")
+            elif self.outcome_source == "interrupted":
+                self._invalidate_outcome()
         if self.desktop_chat and not internal and changed:
             final = "".join(self._turn_text[self._after_tool:]).strip()
             note = recap.fallback(self.workspace, snapshot, changed, final, stop, self._checks_passed)
@@ -1528,7 +1566,8 @@ class Session:
                             self._turn_errors, int((time.time() - t0) * 1000))
         if not internal:
             self._save_turn(text, reply, snapshot, changed, context=context,
-                            assistant_chars=self._assistant_chars, check_failed=stop == "check_failed")
+                            assistant_chars=self._assistant_chars, check_failed=stop == "check_failed",
+                            interrupted=incomplete)
         self._sync_row()
         self.afs.heartbeat(self.agent_id)
         if self.team_link:
@@ -1635,7 +1674,8 @@ class Session:
     # ── workspace helpers ────────────────────────────────────────────
 
     def _save_turn(self, text: str, reply: str, snapshot: str, changed: list[str], *, context=None,
-                   assistant_chars: int | None = None, check_failed: bool = False) -> None:
+                   assistant_chars: int | None = None, check_failed: bool = False,
+                   interrupted: bool = False) -> None:
         self.turns += 1
         self.turn_snapshots.append(snapshot)
         user = {"role": "user", "text": text}
@@ -1649,6 +1689,8 @@ class Session:
             answer["assistant_chars"] = assistant_chars
         if check_failed:
             answer["check_failed"] = True
+        if interrupted:
+            answer["interrupted"] = True
         self.transcript.append(answer)
         self.afs.set_state(self.agent_id, "transcript", self.transcript)
         self.afs.set_state(self.agent_id, "turn_snapshots", self.turn_snapshots)
@@ -1670,8 +1712,10 @@ class Session:
         """Roll the workspace back to before the last turn."""
         if not self.turn_snapshots:
             return False
-        snap = self.turn_snapshots.pop()
+        snap = self.turn_snapshots[-1]
         self.workspace.restore(snap)
+        self.turn_snapshots.pop()
+        self._invalidate_outcome()
         self.afs.set_state(self.agent_id, "turn_snapshots", self.turn_snapshots)
         self._journal("undo", {"snapshot": snap})
         return True
@@ -1722,7 +1766,7 @@ class Session:
         self.afs.conn.execute(
             "UPDATE harness_sessions SET turns = ?, tool_calls = ?, tool_errors = ?, "
             "duration_ms = ?, metadata = ? WHERE session_id = ?",
-            (self.turns, self.tool_calls, self.tool_errors,
+            (len(self.transcript) // 2, self.tool_calls, self.tool_errors,
              int((time.time() - self._started) * 1000),
              json.dumps({**self.metadata, "usage": self._usage,
                          "usage_total": self.usage_total}), self.agent_id))
@@ -1812,6 +1856,8 @@ def _transcript_digest(transcript: list[dict], max_chars: int = 6000) -> str:
                 text = text[:size]
             if message.get("check_failed"):
                 role = "assistant check_failed"
+            elif message.get("interrupted"):
+                role, text = "assistant interrupted", ""
             elif not text:
                 continue
         turns[-1] += f"\n[{role}] {text[:800]}"

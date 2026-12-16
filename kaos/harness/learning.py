@@ -407,7 +407,7 @@ async def reflect(session: "Session", auto_accept: bool = False,
     """Ask the session's own agent what it learned; store the proposals.
     Returns the proposal cards (empty when learning is off or nothing was
     proposed). Never raises — a failed reflection must not fail the session."""
-    if not session.learning or session.turns == 0:
+    if not session.learning or session.turns == 0 or getattr(session, "outcome_source", None) == "interrupted":
         return []
     # The correction already has executable evidence. Don't ask for another
     # version of it as instructions, facts or an automatically suggested skill.

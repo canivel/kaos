@@ -576,7 +576,7 @@ Two more forms: `@path` attaches a file, and `/connector:prompt` runs a connecto
 | `/go [note]` | `/approve` | Approve the plan and let the agent build it |
 | `/mode ask\|auto\|readonly\|plan` | | Who approves the agent's actions |
 | `/permissions [allow\|deny\|remove <rule>]` | `/rules` | Saved rules for this project |
-| `/undo` | `/rewind` | Roll the project back to before the last turn |
+| `/undo` | `/rewind` | Restore files to before the last turn, including interrupted edits. `kaos sessions` shows interrupted edits as unscored until you verify or continue the work. |
 | `/diff` | | Everything this conversation changed |
 | `/verify <command>` | | Run the tests; the result is the outcome |
 | `/good` | | Mark the outcome as passed |

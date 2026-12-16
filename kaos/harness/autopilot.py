@@ -252,6 +252,8 @@ def known_verify(afs, scope: str, config: dict | None = None) -> str | None:
 def auto_verify(session: "Session", config: dict | None = None) -> bool | None:
     """Score a session nobody scored: if it changed files and the repository
     has a known test command, run it. Returns the result, or None if skipped."""
+    if getattr(session, "outcome_source", None) == "interrupted":
+        return None
     if session.outcome or not session.turns or not session.start_snapshot:
         return None
     try:
