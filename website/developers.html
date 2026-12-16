@@ -116,6 +116,11 @@ kaos factory forecast --show RUN_ID</code></pre>
 <p>The old zoom check stops running. Other checks, such as the cache lifetime, still apply. A new zoom check waits until its reviewed definition reaches the checkout. Offline, Kaos uses the last review data available on the machine.</p>
 <p>If two people shared the same rule, Kaos runs it once. Removing one copy keeps the other in effect. Call <code>harness_team</code> in MCP to inspect the local team view. The <code>removal_pending</code> field shows which removals still need review. This tool cannot fetch or change checks.</p>
 </section>
+<section id="repair-context"><p class="label">Developer preview · Native chat</p>
+<h2>What carries over after a repair?</h2>
+<p>A change includes voided refunds in a total. A project test catches the mistake. Kaos sends the failure to the agent during the repair and runs the test again.</p>
+<p>Ask about the project structure next. The agent still has the conversation and tool results. Kaos leaves out the automatic repair instruction, even if you reopen the chat. You can inspect the check history in Learning.</p>
+</section>
 <section id="factory-evaluation"><p class="label">Factory 3.9 · 240 attempts</p><h2>Factory on 40 new Python requests</h2>
 <p>Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures.</p><p>We ran each request from three starting points, giving each version 120 attempts with the same local Qwen3.8 27B model and automatic learning. A pass requires the project tests, separate examples the worker never saw and changes to exactly the requested files.</p>
 <p>Team replay counts cases where a shared check flagged the original bug in a fresh clone and stayed quiet on the working code. The percentage includes all attempts, even those that failed or produced no check. Coverage went from 71.7% to 79.2%. There were 0 false alarms on the working controls for 3.9.</p>
