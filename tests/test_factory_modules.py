@@ -101,7 +101,8 @@ async def test_simple_uses_current_plan_even_when_example_files_exist(project):
     await factory_simple.start(
         service, str(root), "Build a multi-tenant SaaS", "local", "auto", approved=True
     )
-    prompt = service.plan.await_args.args[1]
+    assert service.plan.await_args.args[1] == "Build a multi-tenant SaaS"
+    prompt = service.plan.await_args.kwargs["_guidance"]
     assert "Data boundaries" in prompt and "ledger.py" not in prompt
     jobs = service.start.call_args.args[2]
     assert len(jobs) == 1 and jobs[0]["outputs"] == ["src/portal.ts"]
@@ -124,7 +125,12 @@ def test_unfamiliar_domain_composed_steps_and_revision(project):
     saved = factory_patterns.save(db, "Survey", [job, other], ["wetlands"], approved=True)
     key = saved["id"]
     library.pin(db, str(root), key, saved["module"]["digest"], approved=True)
-    prompt, name = factory_simple._planning_goal(db, root, "Survey the coast")
+
+    def survey_guidance():
+        match = factory_patterns.discover(db, "Survey the coast", root)["suggested"]
+        return factory_simple._guidance(db, match)
+
+    prompt, name = survey_guidance()
     assert name == "Survey" and "Fieldwork" in prompt and "missing coordinate" in prompt
     assert "secret" not in prompt and "shell" not in prompt
     assert "Application state" in prompt
@@ -138,11 +144,11 @@ def test_unfamiliar_domain_composed_steps_and_revision(project):
         db, "Survey", [dict(job, criteria="Recheck dates")], [], approved=True, replace=key
     )
     assert not library.preference(db, root)["valid"]
-    assert factory_simple._planning_goal(db, root, "Survey the coast") == ("Survey the coast", None)
+    assert survey_guidance() == ("", None)
     with pytest.raises(ValueError):
         library.pin(db, str(root), replacement["id"], saved["module"]["digest"], approved=True)
     library.pin(db, str(root), replacement["id"], replacement["module"]["digest"], approved=True)
-    assert "Recheck dates" in factory_simple._planning_goal(db, root, "Survey the coast")[0]
+    assert "Recheck dates" in survey_guidance()[0]
 
 
 def test_optional_specialization_and_review_changes():
@@ -185,7 +191,8 @@ async def test_pin_changes_during_planning_stop_execution(project):
     db, root = project
     library.pin(db, str(root), "mobile", library.describe("mobile")["digest"], approved=True)
 
-    async def change(*args):
+    async def change(*args, _guidance):
+        assert "Application state" in _guidance
         library.pin(db, str(root), "auto", None, approved=True)
         return dict(assignments=[dict(task="Build")])
 
@@ -276,3 +283,17 @@ def test_named_stages_are_independent_of_a_legacy_filename():
     assert evolution.identity({}, job, "test", "check") != evolution.identity(
         {}, other, "test", "check"
     )
+
+
+@pytest.mark.parametrize("key", library.MODULES)
+@pytest.mark.asyncio
+async def test_pinned_pattern_never_reduces_the_request_limit(project, key):
+    db, root = project
+    library.pin(db, str(root), key, library.describe(key)["digest"], approved=True)
+    (root / "smoke.py").touch()
+    plan = AsyncMock(return_value=dict(assignments=[dict(task="Build it")]))
+    service = Mock(afs=db, config={}, plan=plan)
+    request = "Start ".ljust(3996, "x") + " end"
+    await factory_simple.start(service, str(root), request, "local", "off", approved=True)
+    assert plan.await_args.args[1] == service.start.call_args.args[1] == request
+    assert library.MODULES[key]["assignments"][0]["label"] in plan.await_args.kwargs["_guidance"]

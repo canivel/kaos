@@ -26,10 +26,9 @@ def _smoke(root):
     raise ValueError("No test target or available smoke test runner. Set a test in Advanced.")
 
 
-def _planning_goal(db, root, goal):
-    match = factory_patterns.discover(db, goal, root)["suggested"]
+def _guidance(db, match):
     if not match:
-        return goal, None
+        return "", None
     item = factory_patterns.preview(db, match)
     # Do not give the planner the old project, tests, model choices or approvals.
     steps = []
@@ -39,29 +38,28 @@ def _planning_goal(db, root, goal):
             f"{i} {label} (after {job['after']}): {job['task']}" + factory_modules.brief(job)
         )
     prompt = (
-        goal
-        + "\n\nAdapt these suggestions to this request and project. Omit irrelevant work. Preserve the requested stack. {{goal}} means the request above.\n"
+        "Adapt these suggestions to this request and project. Omit irrelevant work. Preserve the requested stack. {{goal}} means the request above.\n"
         + "\n".join(steps)
     )
-    if len(prompt) > 4000:
-        raise ValueError(
-            "The goal and pattern exceed 4,000 characters. Shorten the goal or choose Advanced."
-        )
     return prompt, item["name"]
 
 
-def _with_smoke(jobs, filename, command):
+def _order_smoke(jobs):
     graph = _dependencies(jobs)
     sinks = set(graph).difference(n for deps in graph.values() for n in deps)
     owner = max(sinks)
     job = jobs[owner - 1]
     job["after"] = sorted(set(job["after"]) | (sinks - {owner}))
-    job["task"] += (
+    _dependencies(jobs)
+    return owner
+
+
+def smoke_brief(filename, command):
+    return (
         f"\nAlso create {filename}. Run it with {command}. Exercise the built behavior with "
         "meaningful assertions and exit nonzero on failure. Use only standard libraries. "
         "This file is part of your assignment."
     )
-    _dependencies(jobs)
 
 
 async def start(
@@ -116,23 +114,18 @@ async def start(
         )
 
     selected = selection()
-    prompt, pattern = _planning_goal(factory.afs, root, goal) if selected else (goal, None)
+    guidance, pattern = _guidance(factory.afs, selected["id"] if selected else None)
     try:
-        result = await factory.plan(str(root), prompt, model, mode, ceiling, delivery)
+        result = await factory.plan(
+            str(root), goal, model, mode, ceiling, delivery,
+            **({"_guidance": guidance} if guidance else {}),
+        )
     except ValueError as exc:
         if not str(exc).startswith("The planner could not separate the work"):
             raise
-        result = {
-            "assignments": [
-                {
-                    "task": _valid_text(
-                        factory_environment.planning_goal(goal, delivery),
-                        "a single assignment",
-                        3000,
-                    )
-                }
-            ]
-        }
+        # Workers always receive the complete project goal. Avoid duplicating it in the task.
+        task = factory_environment.planning_goal("Implement the full project goal above.", delivery)
+        result = {"assignments": [{"task": task}]}
     jobs = [
         dict(
             task=_valid_text(job["task"], "an assignment", 3000),
@@ -144,8 +137,10 @@ async def start(
     ]
     if not 1 <= len(jobs) <= 4:
         raise ValueError("Plan one to four assignments in Advanced.")
+    simple = {"pattern": pattern, "generated_test": not bool(checks["verify"])}
     if not checks["verify"]:
-        _with_smoke(jobs, filename, verify)
+        simple["smoke_owner"] = _order_smoke(jobs)
+        simple["smoke_file"] = filename
     elif not general and result.get("file_agents"):
         jobs = factory_modules.auto_team(jobs, verify, acceptance)
         if mode != "off" and all(job.get("role") for job in jobs):
@@ -175,7 +170,7 @@ async def start(
         mode,
         ceiling,
         acceptance=acceptance,
-        _simple={"pattern": pattern, "generated_test": not bool(checks["verify"])},
+        _simple=simple,
         _delivery=delivery,
         **({"retry_acceptance": True} if retry_acceptance else {}),
     )

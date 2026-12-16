@@ -682,14 +682,18 @@ class Factory:
                 sandbox=ws.check_sandbox,
             )
 
-    async def plan(self, cwd, goal, model, mode, ceiling=None, delivery=None):
+    async def plan(self, cwd, goal, model, mode, ceiling=None, delivery=None, *, _guidance=""):
         """Use the existing Team planner, with no write or network tools."""
         self._idle()
         self.planning = True
         self.plan_progress = {"phase": "snapshot"}
         try:
             from kaos.harness import factory_environment
+            goal = _valid_text(goal, "a goal", 4000)
             delivery = delivery or await asyncio.to_thread(factory_environment.plan, cwd, goal)
+            if _guidance:
+                # The four validated workflow steps have their own space, separate from user input.
+                goal += "\n\n" + _valid_text(_guidance, "workflow suggestions", 16384)
             prompt = factory_environment.planning_goal(goal,delivery)
             result = await self._plan(cwd,prompt,model,mode,ceiling)
             return dict(result,delivery=delivery)
@@ -700,7 +704,6 @@ class Factory:
     async def _plan(self, cwd, goal, model, mode, ceiling):
         from kaos.harness.team import Team
 
-        goal = _valid_text(goal, "a goal", 4000)
         limits = budget.from_config(self.config, ceiling or None)
         with Workspace(
             _valid_text(cwd, "a project folder", 4096),
@@ -1243,6 +1246,11 @@ class Factory:
                 requirements = brief(worker) + factory_recovery.instruction(run, worker)
                 if not run.get("issue") and not run.get("full_turns"):
                     requirements += case_plan.brief(run["goal"], worker, single=len(run["workers"]) == 1)
+                simple = run.get("simple") or {}
+                if simple.get("smoke_file") and worker["number"] == simple.get("smoke_owner"):
+                    from kaos.harness.factory_simple import smoke_brief
+
+                    requirements += smoke_brief(simple["smoke_file"], run["verify"])
                 session.factory_assignment = worker["task"]
                 session.check_mode = run["mode"]
                 self.sessions.append(session)

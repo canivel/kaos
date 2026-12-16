@@ -57,7 +57,8 @@ async def test_simple_adapts_pattern_and_uses_project_commands(service):
     assert await factory_simple.start(
         f, str(root), "Profile card", "local", "auto", "20 calls", approved=True
     ) == {"id": "build"}
-    prompt = f.plan.await_args.args[1]
+    assert f.plan.await_args.args[1] == "Profile card"
+    prompt = f.plan.await_args.kwargs["_guidance"]
     assert "Design a" in prompt and "private" not in prompt
     assert f.start.call_args.args == (
         str(root.resolve()),
@@ -87,7 +88,8 @@ async def test_simple_empty_folder_generates_test_after_all_workers(service, mon
     path, _, jobs, cmd, *_ = f.start.call_args.args
     assert Path(path).parent == root.resolve() / "Kaos Projects"
     assert jobs[-1]["after"] == [1] and cmd == "node kaos-smoke.cjs"
-    assert cmd in jobs[-1]["task"] and f.start.call_args.kwargs["_simple"]["generated_test"]
+    assert f.start.call_args.kwargs["_simple"]["smoke_file"] == "kaos-smoke.cjs"
+    assert f.start.call_args.kwargs["_simple"]["generated_test"]
     assert not f.start.call_args.kwargs["acceptance"]
 
 
@@ -198,3 +200,9 @@ async def test_missing_runtime_stops_before_spending_or_creating_folder(service,
     assert not (root / "Kaos Projects").exists()
     factory.plan.assert_not_called()
     factory.start.assert_not_called()
+
+
+def test_smoke_waits_for_all_outputs_even_if_owner_comes_first():
+    jobs = [dict(after=[3]), dict(after=[]), dict(after=[])]
+    assert factory_simple._order_smoke(jobs) == 2
+    assert jobs[1]["after"] == [1]

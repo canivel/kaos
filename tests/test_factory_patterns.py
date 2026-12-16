@@ -142,3 +142,13 @@ def test_cli_mcp_round_trip(tmp_path, monkeypatch):
     finally:
         db.close()
     assert cli("--delete", key, "--approve") == {"deleted": key}
+
+
+def test_long_goal_keeps_the_entire_template_editable(db):
+    step = "a" * 2984 + "{{goal}}{{goal}}"
+    saved = patterns.save(db, "Survey", [dict(task=step)], [], approved=True)
+    draft = patterns.preview(db, saved["id"], "z" * 4000)
+    assert draft["assignments"][0]["task"] == "a" * 2984 + "the goalthe goal"
+    assert patterns.preview(db, saved["id"])["assignments"][0]["task"] == step
+    with pytest.raises(ValueError, match="4000"):
+        patterns.preview(db, saved["id"], "z" * 4001)

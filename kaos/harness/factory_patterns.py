@@ -107,8 +107,13 @@ def preview(db, key, goal=None):
             if goal is not None:
                 for step in steps:
                     if "{{goal}}" in step["task"]:
-                        step["task"] = _text(
-                            step["task"].replace("{{goal}}", _text(goal, 4000)), 3000
+                        template = step["task"]
+                        request = _text(goal, 4000)
+                        # Each worker also receives the full goal. A reference fits even
+                        # when an otherwise valid template fills all 3,000 characters.
+                        size = len(template) + template.count("{{goal}}") * (len(request) - 8)
+                        step["task"] = template.replace(
+                            "{{goal}}", request if size <= 3000 else "the goal"
                         )
                 specialists.contracts(steps)
             return dict(
