@@ -402,8 +402,10 @@ def _policy(ws, config, workers):
             config.get("hooks"),
             (config.get("harness") or {}).get("hooks"),
             *specialists.seal(workers),
-            *[(w["number"],w.get("deliverable"),w.get("criteria")) for w in workers
-              if w.get("deliverable") or w.get("criteria")],
+            *[
+                (w["number"], w.get("deliverable"), w.get("criteria"))
+                for w in workers if w.get("deliverable") or w.get("criteria")
+            ],
         ]
     )
 
@@ -713,7 +715,10 @@ class Factory:
                     dict(
                         model=model,
                         label=u.name,
-                        **{key:getattr(u,key) for key in ("deliverable","criteria") if getattr(u,key,None)},
+                        **{
+                            key: getattr(u, key)
+                            for key in ("deliverable", "criteria") if getattr(u, key, None)
+                        },
                         after=u.after,
                         task=u.brief + ("\nFiles: " + ", ".join(u.files) if u.files else ""),
                     )
@@ -780,8 +785,10 @@ class Factory:
             dict(
                 number=n,
                 label=str(a.get("label") or "")[:60],
-                **{key: _valid_text(a[key], key, limit) for key,limit in
-                   (("deliverable",300),("criteria",500)) if a.get(key)},
+                **{
+                    key: _valid_text(a[key], key, limit)
+                    for key, limit in (("deliverable", 300), ("criteria", 500)) if a.get(key)
+                },
                 after=sorted(set(a.get("after", []))),
                 inputs=inputs[n],
                 fallback=_valid_text(a["fallback"], "a fallback model", 200)
@@ -1164,6 +1171,7 @@ class Factory:
                 )
                 session.connect(self, run, source)
                 from kaos.harness.factory_modules import brief
+
                 requirements = brief(worker)
                 session.factory_assignment = worker["task"]
                 session.check_mode = run["mode"]

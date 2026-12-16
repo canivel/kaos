@@ -252,3 +252,27 @@ async def test_stage_review_reaches_worker_and_result(project, monkeypatch):
     assert "Check orientation" in agent.prompts[0] and "Trail guide" in agent.prompts[0]
     assert run["result"]["handoffs"][0]["title"] == "Cartography"
     assert not (root / "guide.md").exists()
+
+
+def test_notes_and_local_database_do_not_choose_an_application_stack(tmp_path):
+    from kaos.harness.factory_environment import plan
+
+    for name in ("guide.pdf", "notes.md", "survey.csv", "local.db", "local.db-wal"):
+        (tmp_path / name).touch()
+    (tmp_path / "home").mkdir()
+    assert [
+        t["kind"] for t in plan(tmp_path, "Build for iOS and Android", probe=False)["targets"]
+    ] == ["ios", "android"]
+
+
+def test_named_stages_are_independent_of_a_legacy_filename():
+    from kaos.harness import evolution
+
+    job = dict(
+        label="Cartographer", model="local", outputs=["model.py"], task="Draw the survey area."
+    )
+    other = dict(job, label="Print designer")
+    assert evolution._role(job) == "component"
+    assert evolution.identity({}, job, "test", "check") != evolution.identity(
+        {}, other, "test", "check"
+    )

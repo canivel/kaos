@@ -310,12 +310,20 @@ def plan(cwd, goal, choice="auto", *, probe=True):
             "ios":{name for name in files if name.endswith(".swift")},
             "android":{"MainActivity.java"},
         }
-        content=files-{"README.md","LICENSE","__pycache__","tests","smoke.py","acceptance.py"}
-        if content and any(k in entries and not (files & entries[k]) for k in targets) and not (
-            targets==["python"] and {"model.py","serve.py"}<=files
+        # A document, dataset or Kaos database is not an application.
+        data_suffixes = {".db", ".db-shm", ".db-wal", ".sqlite", ".sqlite3", ".pdf",
+                         ".txt", ".md", ".rst", ".csv", ".parquet", ".xlsx", ".png", ".jpg"}
+        sources = {
+            name for name in files
+            if Path(name).suffix.lower() not in data_suffixes
+            and Path(name).suffix and not name.startswith(("test_", "test."))
+            and name not in ("smoke.py", "acceptance.py")
+        }
+        if sources and any(k in entries and not (files & entries[k]) for k in targets) and not (
+            targets == ["python"] and {"model.py", "serve.py"} <= files
         ):
-            targets=["manual"]
-            reason="Keep the project’s own setup and launch steps"
+            targets = ["manual"]
+            reason = "Keep the project’s own setup and launch steps"
     items = []
     for kind in targets:
         label, check, hint = TARGETS[kind]

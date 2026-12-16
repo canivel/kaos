@@ -20,7 +20,15 @@ HINTS = {
 HOLD = "factory.specialist.hold.v1"
 
 
+def _named(job):
+    return bool(job.get("label") or job.get("deliverable") or job.get("criteria"))
+
+
 def _role(job):
+    # User-defined stages keep their own identity. Historical science hints
+    # apply only to plain file assignments without a named responsibility.
+    if _named(job):
+        return "component"
     stem = Path(job["outputs"][0]).stem.lower().replace("_", " ")
     for text in (stem, job["task"].lower().replace("_", " ")):
         found = [r for r, pattern in HINTS.items() if re.search(r"\b(?:" + pattern + r")\b", text)]
@@ -60,7 +68,11 @@ def identity(config, job, verify, acceptance):
             (job.get("acceptance") or acceptance).strip(),
             acceptance.strip(),
             specialists.EVOLVED,
-            *([job.get("deliverable"),job.get("criteria")] if job.get("criteria") or job.get("deliverable") else []),
+            *(
+                [job.get("label") or "", job.get("deliverable"), job.get("criteria")]
+                if _named(job)
+                else []
+            ),
         ]
     )
 
@@ -146,7 +158,7 @@ def select(service, cwd, assignments, verify, acceptance, mode):
         and all(
             s["type"] == Path(j["outputs"][0]).suffix
             and s["after"] == j["after"]
-            and (s["role"] == j["role"] or j["role"] == "component")
+            and (s["role"] == j["role"] or (j["role"] == "component" and not _named(j)))
             for s, j in zip(t["steps"], jobs)
         )
     ]
@@ -160,7 +172,7 @@ def select(service, cwd, assignments, verify, acceptance, mode):
             source = "frozen"
         elif prior and prior["last"] == "failed":
             source = "rollback"
-        elif prior and (prior["role"] == w["role"] or w["role"] == "component"):
+        elif prior and (prior["role"] == w["role"] or (w["role"] == "component" and not _named(w))):
             w["role"] = prior["role"]
             source = "project"
         elif len(matches) == 1:
