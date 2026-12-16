@@ -1,5 +1,7 @@
 # Kaos recordings
 
+[Check a long project request before starting a build](https://youtu.be/ZOBpQMfUqx8) · [Captions](requests.vtt) · [Cover](covers/requests-cover.jpg)
+
 [Why a passing build can leave a specialist unscored](https://youtu.be/exuGPF8OeRM) · [Captions](scoring.vtt) · [Cover](covers/scoring-cover.jpg)
 
 [Paste files and try a different prompt](https://youtu.be/H14E-wJdXck) · [Captions](conversation.vtt) · [Cover](covers/conversation-cover.jpg)

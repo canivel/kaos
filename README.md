@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.4" src="https://img.shields.io/badge/version-3.14.4-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.5" src="https://img.shields.io/badge/version-3.14.5-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -158,7 +158,7 @@ In the July example, average forecast error falls, but evening error rises. Fact
 
 [Schedule a fix and review the result](docs/factory-39.md) · [Watch the build](https://youtu.be/-1KsyJFTXXA) · [Watch the rollback](https://youtu.be/oo78RoeOl2U) · [Compare the documented Devin and Kaos workflows](docs/devin-comparison.md)
 
-Link a GitHub issue or [look up a Linear ticket](docs/factory-39.md#link-a-linear-issue-through-mcp) with the same MCP sign-in you use in chat. Give Kaos a trusted plan, a budget and an independent acceptance test. Schedule it for later or watch a GitHub label for a known regression. When a worker gets stuck, you can reassign its task. If someone edits an unrelated file while you review the patch, Kaos can rerun verification on the new base. Applying the patch and opening a draft PR both require your approval.
+Link a GitHub issue or [look up a Linear ticket](docs/factory-39.md#link-a-linear-issue-through-mcp) with the same MCP sign-in you use in chat. Give Kaos a trusted plan, a budget and an independent acceptance test. Schedule it for later, watch a GitHub label or [watch specific Linear issues](docs/factory-39.md#watch-specific-linear-issues) for a known regression. When a worker gets stuck, you can reassign its task. If someone edits an unrelated file while you review the patch, Kaos can rerun verification on the new base. Applying the patch and opening a draft PR both require your approval.
 
 A photographer uploads one photo. The server stores it, the response gets lost and the retry creates a duplicate. The smoke test passes. **Kaos counts the saved photos in Chrome and blocks the patch.**
 

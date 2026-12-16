@@ -1,6 +1,6 @@
 # Kaos 3.9 through 4.1
 
-These are the release targets and the evidence required for each. Kaos 3.9 covers local Factory work and GitHub intake. [Link one Linear issue](../factory-39.md#link-a-linear-issue-through-mcp) through the existing MCP sign-in. Continuous Linear polling remains planned. Each release needs a tested installer, a verified update from the previous release, a matching Python package, working help and MCP responses, and published documentation and video links for its supported features.
+These are the release targets and the evidence required for each. Kaos 3.9 covers local Factory work and GitHub intake. [Link one Linear issue](../factory-39.md#link-a-linear-issue-through-mcp) through the existing MCP sign-in. The CLI can [watch selected Linear keys](../factory-39.md#watch-specific-linear-issues) with a separately approved plan and a per-job budget. Each release needs a tested installer, a verified update from the previous release, a matching Python package, working help and MCP responses, and published documentation and video links for its supported features.
 
 | Target | Scope | Required before release |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ See the [evaluation protocol](software-factory.md#evaluation-before-release) for
 
 ## Linear through MCP
 
-A live test through the existing [Linear connector](https://linear.app/docs/mcp) linked an active issue and rejected it after completion. The desktop lookup and CLI both rejected a completed issue. A second API key would give users another credential to configure and revoke. A chat connection alone does not authorize unattended work.
+A live test through the existing [Linear connector](https://linear.app/docs/mcp) linked an active issue and rejected it after completion. The desktop lookup and CLI both rejected a completed issue. A second API key would give users another credential to configure and revoke. A chat connection alone does not authorize unattended work. Two read-only polls of an active Linear issue queued one job in a disposable checkout. The queue inspection showed the tracker without the issue key. We cancelled the job before dispatch.
 
 Before enabling automatic intake, test the following with a consenting workspace.
 

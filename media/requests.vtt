@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:10.133
+I'm building an offline trail guide. I pasted a long list of example stops. Kaos kept every line and tells me how much to remove.
+
+00:00:10.633 --> 00:00:19.467
+I'll remove a few sample rows. I have four thousand characters for the request. Kaos adds its planning instructions separately.
+
+00:00:19.967 --> 00:00:29.800
+I switch to Advanced. The last line still says to add a regression test. I can leave the single assignment empty and use the project goal.
+
+00:00:30.300 --> 00:00:40.508
+Check assignments catches a problem. That test file already exists, and Kaos protects it. This check runs locally, before any worker starts.
+
+00:00:41.008 --> 00:00:51.508
+I change the request to name a new file. The path check passes. I still need to include the new test in verification and review what the worker builds.

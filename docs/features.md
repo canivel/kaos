@@ -17,6 +17,11 @@
 
 [Check an inconclusive evaluation](factory-levels.md#when-kaos-leaves-a-specialist-unscored) when a runner runs out of resources or repeated controls disagree.
 
+## Kaos 3.14.5
+
+- [Watch a Linear issue](factory-39.md#watch-specific-linear-issues) or a GitHub label from the CLI. Workers use your own reproduction plan. Kaos rechecks the revision before dispatch.
+- Search the Desktop build queue for an issue key, pause a job or cancel it. The read-only MCP queue names the tracker and omits the key.
+
 ## Kaos 3.14.4
 
 - [Paste a full project brief](factory-patterns.md#run-from-one-prompt) and switch between Simple and Advanced without losing the end of your draft. Kaos reserves 4,000 characters for your goal.

@@ -418,18 +418,32 @@ def work(obj, once):
 
 @factory.command("watch")
 @click.argument("spec", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.option("--label", required=True, help="One GitHub issue label chosen by a maintainer.")
+@click.option("--label", help="One GitHub issue label chosen by a maintainer.")
+@click.option(
+    "--linear",
+    "linear_keys",
+    multiple=True,
+    metavar="KEY",
+    help="Watch an active, unassigned Linear issue through MCP. Repeat for more keys.",
+)
 @click.option("--budget", required=True, help="Limit for one issue, for example 12 calls.")
 @click.option("--limit", type=click.IntRange(1, 30), default=1, show_default=True)
 @click.option("--once", is_flag=True, help="Poll once, queue at most one issue and exit.")
 @click.option("--approve", is_flag=True, required=True)
 @click.pass_obj
-def watch(obj, spec, label, budget, limit, once, approve):
-    """Queue a fixed reproduction plan for matching GitHub revisions. Run factory work separately."""
+def watch(obj, spec, label, linear_keys, budget, limit, once, approve):
+    """Queue a fixed reproduction plan for GitHub or Linear revisions. Run factory work separately."""
     from kaos.harness.issue_queue import Watch
 
     watcher = execute(
-        lambda: Watch(obj[0], json.loads(spec.read_text(encoding="utf-8")), label, obj[1], budget)
+        lambda: Watch(
+            obj[0],
+            json.loads(spec.read_text(encoding="utf-8")),
+            label,
+            obj[1],
+            budget,
+            linear_keys=linear_keys,
+        )
     )
 
     async def poll():

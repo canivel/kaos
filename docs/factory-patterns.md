@@ -24,6 +24,8 @@ Review filenames, models and verification. Add a test that delivers the same ren
 
 ## Run from one prompt
 
+[Check a long project request before starting a build](tutorials/requests.md) · [Watch the walkthrough](https://youtu.be/ZOBpQMfUqx8)
+
 In **Simple**, enter a request and choose **Plan and build**. Kaos gives the configured planner the matching pattern instructions to adapt to the current project. This means adding phrases allows Simple to send saved step text to your configured model. Use no phrases for a manual-only pattern. The planner can change files and dependencies. Choose **Advanced** to reuse the exact saved structure.
 
 You can use all 4,000 characters for the request. Paste a longer brief and the editor keeps the full text while you shorten it. Kaos adds workflow and preview instructions separately. Each worker sees the full request alongside its assignment. In Advanced, if replacing `{{goal}}` would take an assignment over 3,000 characters, the editable step says “the goal” and the full text stays in the goal field.

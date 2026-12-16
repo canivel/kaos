@@ -238,5 +238,9 @@
   "scoring": {
     "intro": "Two tests returned the same exit code. One caught a duplicate wildlife sighting. The other stopped because a module was missing. Only one reached the behavior under review.",
     "tip": "An exit code describes how a process ended. Review the reason for each failure before drawing a conclusion about the code."
+  },
+  "requests": {
+    "intro": "You want a trail guide that works offline. Your request includes example stops and one last instruction to add a regression test. Here is how to keep that instruction, check the file name and catch a conflict before a worker starts.",
+    "tip": "Keep one example for each distinct behavior. Move long lists of sample data into a project file and tell the worker which file to read."
   }
 }

@@ -82,15 +82,16 @@
   async function showQueue() {
     const ticket = reset();
     const list = node('stack');
-    const filter = el('input',{placeholder:'Filter by project or goal', 'aria-label':'Filter schedules'});
+    const filter = el('input',{placeholder:'Project, goal or issue', 'aria-label':'Filter schedules'});
     const owners = el('select',{'aria-label':'Runner'},...['All runners','Desktop','CLI'].map(text=>el('option',{text})));
     const summary = small('Loading schedules…');
     body.replaceChildren(node('intro',node('cap','Software factory'),el('h2',{text:'Build queue'})),
       line(filter,owners,button('New build',()=>newBuild())),summary,list);
+    const source = j => j.issue_key ? (j.tracker==='linear'?'Linear ':'GitHub #')+j.issue_key : '';
     let jobs=[];
     function render(){
       const visible=jobs.filter(j=>(!owners.selectedIndex||j.owner===owners.value.toLowerCase())
-        && (j.goal+' '+j.cwd).toLowerCase().includes(filter.value.toLowerCase()));
+        && (j.goal+' '+j.cwd+' '+source(j)).toLowerCase().includes(filter.value.toLowerCase()));
       summary.textContent=jobs.length ? visible.length+' of '+jobs.length+' schedules · Times are local. Every patch waits for review.' :
         'No schedules yet. Choose Schedule in a new build to run it later.';
       list.replaceChildren(...visible.map(j=>{
@@ -106,7 +107,7 @@
         }
         for(const [i,id] of j.runs.entries())controls.append(button('Build '+(i+1),()=>openRun(id)));
         const active=['waiting','paused','running'].includes(j.state);
-        return node('box',line(node('tag',j.state),small(j.owner==='cli'?'CLI runner':'Desktop'),small(j.mode)),
+        return node('box',line(node('tag',j.state),j.issue_key && node('tag',source(j)),small(j.owner==='cli'?'CLI runner':'Desktop'),small(j.mode)),
           title(j.goal),small(j.cwd),
           active && small(new Date(j.due*1000).toLocaleString()+' · '+j.remaining+' remaining'+(j.interval?' · every '+j.interval+' min':'')+(j.ceiling?' · '+j.ceiling:'')),
           j.error && node('hint',j.error),controls);
