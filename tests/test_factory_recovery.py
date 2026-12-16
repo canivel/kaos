@@ -152,3 +152,142 @@ async def test_diagnostics_stay_redacted_for_mcp(project):
     )
     assert "HIDDEN_EVIDENCE" not in json.dumps(data)
     assert "acceptance.py" not in json.dumps(data)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retry", [False, True])
+async def test_missing_export_recovers_only_approved_owner(project, retry):
+    from kaos.harness.mcp_tools import dispatch
+
+    root, db = project
+    (root / "acceptance.py").write_text(
+        "from core import requested_entry\nassert requested_entry() == 2\n"
+    )
+    agents = {
+        "a": Editor(
+            {"core.py": "def other():return 2\n"}, {"core.py": "def requested_entry():return 2\n"}
+        ),
+        "b": Editor({"unchanged.py": "pass\n"}),
+    }
+    run = await build(
+        project,
+        agents.__getitem__,
+        retry,
+        jobs=[
+            dict(task="Edit only core.py. Implement the public function.", model="a"),
+            dict(task="Edit only unchanged.py. Add an empty module.", model="b"),
+        ],
+    )
+    assert run["state"] == ("review" if retry else "failed"), run["error"]
+    assert len(agents["a"].prompts) == 1 + retry and len(agents["b"].prompts) == 1
+    data = json.loads(dispatch(db, "harness_factory_show", dict(cwd=str(root), run_id=run["id"])))
+    from click.testing import CliRunner
+    from kaos.cli.factory import factory
+
+    field = "recovery" if retry else "diagnosis"
+    info = data[field]
+    cli = CliRunner().invoke(
+        factory, ["--db", str(root.parent / "db"), "show", run["id"], "--summary"]
+    )
+    assert cli.exit_code == 0, cli.output
+    summary = json.loads(cli.output)
+    assert summary[field] == info
+    assert "gates" not in summary and "requested_entry" not in cli.output
+    assert info["worker"] == 1 and info["reason"] == "missing_export"
+    assert info["category"] == "dependency" and info["exit"] == 1
+    if retry:
+        assert info["rerun"] == [1] and info["status"] == "passed"
+        assert "public name" in agents["a"].prompts[-1]
+    for hidden in ("requested_entry", "acceptance.py", "ImportError"):
+        assert hidden not in str(agents["a"].prompts) and hidden not in json.dumps(data)
+
+
+def _source(command, output, files):
+    run = dict(
+        acceptance=command, workers=[dict(number=i, files=[p]) for i, p in enumerate(files, 1)]
+    )
+    return diagnose(run, 0, dict(exit=1, output=output))
+
+
+def test_direct_import_matches_the_whole_module_not_its_basename():
+    evidence = """Traceback (most recent call last):
+  File "C:/Sample project/owner.py", line 2, in <module>
+    from src.core import lookup
+ImportError: cannot import name 'lookup' from 'src.core' (C:/Sample project/src/core.py)
+"""
+    files = ["core.py", "src/core.py"]
+    result = _source("python -B owner.py", evidence.replace("/", "\\"), files)
+    assert result == dict(worker=2, category="dependency", reason="missing_export", exit=1)
+    for command, output, paths in [
+        ("python other.py", evidence, files),
+        ("python -c 'pass' owner.py", evidence, files),
+        ("python owner.py", evidence.replace("project/src", "other/src"), files),
+        ("python owner.py", evidence.replace("import lookup", "import another"), files),
+        ("python owner.py", evidence, files + ["src/core.py"]),
+        ("python owner.py", evidence + evidence, files),
+        ("python owner.py", evidence + "more output", files),
+    ]:
+        assert _source(command, output, paths)["worker"] is None
+
+
+def test_direct_module_import_restricts_the_failed_file(tmp_path):
+    import shutil
+    import subprocess
+
+    root = tmp_path / "space in path"
+    root.mkdir()
+    (root / "api.mjs").write_text("export const wrong = 5;")
+    (root / "owner.mjs").write_text("import {required} from './api.mjs';")
+    files = ["api.mjs", "src/api.mjs"]
+    sample = """file:///tmp/sample/owner.mjs:1
+import {required} from './api.mjs';
+        ^^^^^^^^
+SyntaxError: The requested module './api.mjs' does not provide an export named 'required'
+    at ModuleJob._instantiate (node:internal/modules/esm/module_job:226:21)
+"""
+    expected = dict(worker=1, category="dependency", reason="missing_export", exit=1)
+    assert _source("node owner.mjs", sample, files) == expected
+    for frame in [
+        "    at async node:internal/modules/esm/loader:647:26",
+        "    at TracingChannel.traceSync (node:diagnostics_channel:557:14)",
+    ]:
+        assert _source("node owner.mjs", sample + frame, files) == expected
+    assert _source("node owner.mjs", sample + "    at /user/code.js:12:2", files)["worker"] is None
+    if node := shutil.which("node"):
+        result = subprocess.run(
+            [node, "owner.mjs"], cwd=root, timeout=8, capture_output=True, text=True
+        )
+        assert result.returncode == 1
+        assert _source("node owner.mjs", result.stderr, files) == expected
+    nested = sample.replace("sample/owner", "sample/src/owner")
+    assert _source("node src/owner.mjs", nested, files)["worker"] == 2
+    for value in [
+        sample.replace("./api", "../api"),
+        sample.replace("./api", "./src/../api"),
+        sample.replace("required", "other", 1),
+        sample.replace("owner.mjs", "other.mjs"),
+        sample.replace("required", "redacted text"),
+        sample.replace("./api", "./other", 1),
+        sample + sample,
+    ]:
+        assert _source("node owner.mjs", value, files)["worker"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("additional,expected", [("", 1), (", helpers.py", 2)])
+async def test_model_file_list_can_finish_only_a_verified_single_file(project, additional, expected):
+    router = ScriptedRouter([
+        reply(calls=[("write_file", dict(path="core.py", content="n=2\n"))]),
+        reply("finished"),
+    ])
+    jobs = [
+        dict(task="Set the value to two.\nFiles: core.py" + additional, model="a"),
+        dict(task="Document the value.\nFiles: guide.md", after=[1], model="b"),
+    ]
+    result = await build(
+        project, lambda m: NativeBackend(router) if m == "a" else Editor({"guide.md": "Two"}),
+        jobs=jobs,
+    )
+    assert result["state"] == "review", result["error"]
+    assert len(router.seen) == expected
+    assert set(result["files"]) == {"core.py", "guide.md"}

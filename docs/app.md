@@ -153,7 +153,7 @@ Review the [run plan](factory-results.md) before starting. It shows the preview 
 
 Switch to **Advanced** for manual controls and Auto-detect. Choose **Patterns → Create pattern** or **Suggest plan → Save plan as pattern**. [Reuse the steps in another project](factory-patterns.md). The forecast examples live under **Patterns → Data Science**.
 
-Kaos 3.7 can run up to four assignments in separate copies of a trusted local project. Independent workers start together. A worker that depends on earlier work gets those patches before it starts.
+Kaos can run up to six assignments in separate copies of a trusted local project. Independent workers start together. A worker that depends on earlier work gets those patches before it starts.
 
 [Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](../examples/festival/README.md) · [Use the CLI](cli-reference.md#kaos-factory)
 
@@ -246,7 +246,9 @@ The bundled runtime changed in 3.10. If you have an earlier version, [install th
 Open **Settings → Software updates**. In Simple mode, select **Updates** on the home screen. The switch takes effect immediately. Close the panel when you’re done.
 
 - **Update automatically** is on by default in packaged desktop builds. Kaos checks GitHub for a stable desktop release shortly after startup and every six hours while open. A compatible update contains the Kaos application code and interface. It reuses the installed Python runtime, dependencies and native tools.
-- **Update ready** means Kaos verified and staged the download. Finish your work, quit Kaos and reopen it. In browser mode stop the local app process and start it again. Refreshing a tab does not restart the process.
+- **Restart to update** appears at the top right of Home, chat and a saved Factory result when the native desktop app has verified a compatible update. Starting in 3.14.6, click it to close the current window and launch the new version. Kaos reopens your project, chat history, panel and unsent text or your saved build. It waits for your next message before resuming the conversation. The restart never submits your draft or reruns a build.
+- Finish active work and permission requests first. Stop running previews, finish dictation and send or remove attachments. Save or discard unfinished Factory plans. If Kaos blocks a restart, resolve the message and click again. A temporary local file carries your view and draft to the next launch and is removed when read.
+- On older versions, quit and reopen the app when **Update ready** appears. In browser mode stop the local app process and start it again. Refreshing a tab does not restart the process.
 - Turn the switch off to keep the **Update available** badge without automatic downloads. This also discards an update waiting for the next launch. **Check now** refreshes availability. Use **Download update** to stage a compatible version yourself.
 - **Get the installer** appears when the release requires different bundled components or has no compatible application package. Choose the full installer for your platform. Source and pip installations can check manually and stay under your package manager’s control.
 

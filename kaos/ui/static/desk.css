@@ -303,3 +303,23 @@ select.pill { appearance: auto; min-width: 0; padding-inline: 5px; }
 .permission-card[aria-busy] button { opacity:.6; cursor:wait }
 .permission-disclosure { margin-bottom:10px; color:var(--warn); white-space:pre-wrap; font-size:13px }
 .cardx.ask .row[hidden] { display:none }
+
+/* A restart is offered only after the desktop updater has verified the package. */
+.restart-update { display:inline-flex; align-items:center; gap:7px; flex:none; white-space:nowrap;
+  background:#bba1ff; color:#161021; padding:8px 13px; border:0; border-radius:10px;
+  line-height:1.3; font-family:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.restart-update::before { content:'↻'; font:600 17px/1 sans-serif; }
+.restart-update:hover { background:#d1bcff; }
+.restart-update[hidden] { display:none!important; }
+.restart-update:disabled { cursor:wait; opacity:.7; }
+#home { position:relative; }
+#restart-home { position:absolute; right:20px; top:16px; }
+#home:has(#restart-home:not([hidden])) .col { padding-top:70px; }
+#head:has(#restart-chat:not([hidden])) { flex-wrap:wrap; }
+#restart-chat { margin-left:auto; }
+#factory:has(#restart-factory:not([hidden])) #fx-trail { display:none; }
+#factory #restart-factory { margin-left:auto; }
+@media(max-width:680px) {
+  #factory:has(#restart-factory:not([hidden])) header strong { display:none; }
+  #restart-factory { padding:7px 9px; }
+}

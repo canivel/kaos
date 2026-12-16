@@ -1,5 +1,7 @@
 # Build a demand forecasting service with four agents
 
+> **Archived through 3.14.5.** These controls have been retired. For current builds, [let your model plan the workers](factory-planning.md).
+
 **Kaos 3.12.** Use this guide when you want Factory to write Python code. If you want to evaluate a model on real electricity readings without using a coding agent, [run the local forecast](factory-demand.md).
 
 [Watch the 68-second run](https://youtu.be/hEJc-gmUbQI) · [Captions](../media/specialists.vtt)

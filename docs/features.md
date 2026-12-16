@@ -5,8 +5,8 @@
 | Goal | Desktop and automation | Try it |
 | --- | --- | --- |
 | Work with a coding agent | Use local or hosted models, parallel assignments, Simple or Advanced views, voice, file attachments and editable or forked messages. After an edit, a missing final summary gets a local recap. | [Desktop](app.md) |
-| Plan and verify a change | Assign up to four workers, set dependencies, use a fallback, run separate acceptance commands and inspect the combined patch. Check explicit requests to edit existing tests locally before running. | [Check assignments](tutorials/preflight.md) |
-| Select specialists | Create file assignments, verify contributions and reuse a successful specialist or freeze it. | [Agent evolution](factory-specialists.md#evaluate-each-change) |
+| Plan and verify a change | Assign up to six workers, set dependencies, use a fallback, run separate acceptance commands and inspect the combined patch. Check explicit requests to edit existing tests locally before running. | [Check assignments](tutorials/preflight.md) |
+| Plan a build from a request | Your model chooses one to six workers. Follow their dependencies or edit the plan before starting. | [Try two requests](factory-planning.md) |
 | Review a build together | Confirm the device, inspect one diff, discuss changes and revoke access. | [Factory review preview](factory-remote-review.md) |
 | Schedule a reviewed plan | Queue work, track a GitHub label, link a Linear issue, cancel or reassign a worker and recheck a patch. | [Scheduling](factory-39.md) |
 | Learn a deterministic check | Review repeated API changes, inspect both builds and see the next matching failure. Accepted checks run locally across model changes in the same scope. | [Photo imports](tutorials/photo-import.md) |
@@ -15,7 +15,13 @@
 | Share a rule | Review the rule and sync it through a private team. | [Project checks](project-checks.md) |
 | Extend the harness | Use the CLI, connect an MCP server or inspect Factory runs and evidence from an editor. | [MCP integration](mcp-integration.md) |
 
-[Check an inconclusive evaluation](factory-levels.md#when-kaos-leaves-a-specialist-unscored) when a runner runs out of resources or repeated controls disagree.
+[See how Factory chooses workers](factory-planning.md) and [keep reusable checks](factory-cases.md) across builds.
+
+## Kaos 3.14.6
+
+Factory now [plans assignments for each request](factory-planning.md). The model can adapt a project pattern. Older specialist builds remain readable. Specialist creation, selection, scoring and promotion controls have been retired.
+
+- [Find the worker responsible for a missing export](factory-recovery.md#when-the-final-test-cannot-import-a-name). Read the reason in Desktop, the CLI summary or MCP. Recovery stays optional.
 
 ## Kaos 3.14.5
 
@@ -30,7 +36,7 @@
 ## Kaos 3.14.3
 
 - [Conversation actions](app.md) stay visible when a narrow window opens a chat. The panel is available on demand.
-- [Independent evaluation](factory-levels.md#when-kaos-leaves-a-specialist-unscored) explains inconclusive results in Desktop, CLI and MCP.
+- [Archived evaluation reports from 3.14.3](factory-levels.md#when-kaos-leaves-a-specialist-unscored) explain inconclusive results.
 - [Preview planning](factory-results.md) recognizes common saved plan filenames and accepts explicit target selection over MCP.
 
 ## Kaos 3.14.2
@@ -39,11 +45,11 @@ Kaos looks up the checks that apply to each changed file in the current project.
 
 ## Kaos 3.14.1
 
-[Review edge cases](factory-cases.md) before building. Inspect suggestions locally, customize criteria, and retain failure context if a specialist needs tools.
+[Review edge cases](factory-cases.md) before building. Inspect suggestions locally and customize criteria.
 
 ## Kaos 3.14.0
 
-[Review specialist evolution](factory-levels.md). Set project limits, inspect individual contributions, give feedback, review or automatically promote eligible call corrections, and restore the baseline. Levels are optional. Evolution starts off.
+[Archived specialist controls](factory-levels.md) were available through 3.14.5.
 
 ## Kaos 3.13.1
 
@@ -69,10 +75,8 @@ Kaos looks up the checks that apply to each changed file in the current project.
 
 [Propose and edit verification in chat](factory-verification.md) and [forecast demand locally](factory-demand.md). Kaos can block serving when evening accuracy drops.
 
-[Create agents from file assignments](factory-specialists.md#reuse-the-agents-on-another-project), verify drafts in isolated copies and reuse a team locally without sharing project prompts or approvals.
-
-[Assign a Data Science team](factory-specialists.md) to a code project. Review file ownership, prerequisites, models and independent acceptance before approving work.
+[Historical Data Science teams](factory-specialists.md) have been replaced by editable patterns and model-planned assignments.
 
 ## Planned before 4.0
 
-[Project modules and specialist agents](roadmap/factory-modules.md) include an evolution roadmap for automated comparisons, feedback and reversible levels in 3.14.
+[Project workflows](roadmap/factory-modules.md) cover Data Science, SaaS, mobile, game development and AI research.

@@ -1,10 +1,19 @@
-# Project workflows and specialist agents before Kaos 4.0
+# Project workflows before Kaos 4.0
 
 [Release roadmap](releases-39-41.md) · [Factory design](software-factory.md) · [Current learning behavior](../learning-310.md)
 
-**Kaos 3.12.** [Try local forecasting](../factory-demand.md). It uses fixed statistical procedures. The [Data Science team](../factory-specialists.md) can also write and verify a forecasting service. Role definitions ship inside Kaos and use its existing release signature. Independently signed module upgrades and full product comparisons remain open. The existing product examples test what Factory can build. This proposal makes their delivery requirements reusable on a new project. The first workflow is Data Science. [Kaos 3.12.1](../factory-patterns.md) adds the picker, local suggestions and editable patterns from generated plans. Kaos 3.13 adds [editable steps and project pins](../factory-modules.md). Calibrated confidence remains open.
+[Try local forecasting](../factory-demand.md) or [create an editable project pattern](../factory-modules.md).
 
-[Agent evolution](../factory-specialists.md#evaluate-each-change) now supports automatic selection, evaluation, project evidence, freezing and repeatable check promotion. [Local levels and feedback](../factory-levels.md) are available in 3.14. The [evaluation runner](../../benchmarks/factory/evolution) separates offline controls from model trials. Cross-module ranking and full product trials remain open. Kaos 3.12 includes opt-in verified drafts and a local pool for approved team structures. Teams come from builds that passed their checks. Reuse requires new project inputs and approval. The pool does not change model weights, rank agents or sync to other devices.
+
+## Current priorities
+
+In 3.14.6, the planning model chooses each worker’s responsibility, how many workers to start and which changes need to wait. [Review the plan](../factory-planning.md) in Advanced. We retired the specialist picker, local agent pool, levels and promotion controls.
+
+Project patterns describe useful steps and checks. For a forecast, include a chronological split and a test for leakage. The model can adapt the steps for the next project.
+
+Prioritize independent verification, deterministic checks and targeted retries. Compare the model’s plan with a fixed control on the same requests and budget. Count planning calls, rejected patches and timeouts.
+
+The following sections preserve the original design and research. Specialist development is closed. Historical levels and training proposals are outside the current roadmap.
 
 ## Release order
 
@@ -13,7 +22,7 @@
 | 3.12 | Start a Data Science project from a brief, inspect the proposed workflow, replace it or use General. | Versioned plans, independent evaluation, correct routing and an end-to-end forecast from a clean checkout. |
 | 3.13 | Use SaaS, iOS and Android development, Three.js game development or AI research. Combine modules for one product. | Each module passes its own lifecycle tests, negative controls and comparison against General on unfamiliar projects. |
 | 3.14 | Choose whether each specialist evolves. Inspect levels, replay evidence, freeze a version or undo a change. | Automated comparisons, opt-out, human feedback, promotion, demotion, retirement and recovery work in all five modules. |
-| 4.0 | Share approved, versioned specialists with team runners. | 3.14 complete. Verify team isolation, budgets, independent approvals and audit history. A personal setting never enrolls the team. |
+| 4.0 | Share reviewed deterministic checks with team runners. | 3.14 complete. Verify team isolation, budgets, independent approvals and audit history. A personal setting never enrolls the team. |
 
 Implementation can start alongside 3.11 remote review. Developing a mobile app inside Factory is separate from the Kaos phone clients planned for 4.1.
 

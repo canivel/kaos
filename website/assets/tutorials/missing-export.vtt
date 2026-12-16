@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:10.883
+I want one entry per bird. One worker cleans up the name. The other saves it. Here I’m using scripted workers so we can reproduce a specific mistake.
+
+00:00:11.383 --> 00:00:20.467
+The first test loads both files. The final test actually saves a sighting. To do that, it needs a function called record.
+
+00:00:20.967 --> 00:00:30.467
+I’ll turn on Retry once. This lets Kaos try again within my original budget. If I leave it off, I can inspect the failure myself.
+
+00:00:30.967 --> 00:00:42.883
+The second worker called the function append item. The file loaded, but the final test couldn’t import record. Kaos identified worker two and kept worker one’s result.
+
+00:00:43.383 --> 00:00:55.425
+The retry corrected the public name. Now the final test can save a bird and confirm that a second sighting won’t add a duplicate. I can review the changes before applying them.

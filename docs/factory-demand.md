@@ -4,7 +4,7 @@
 
 [Watch the narrated run](https://youtu.be/Dhb1rsxO2ao) · [Captions](../media/forecast.vtt) · [Try chat-based verification](factory-verification.md)
 
-To have agents write the forecasting service, select **Build with specialists** and follow the [four-agent guide](factory-specialists.md).
+For your own project, open **Patterns → Data Science** or describe the goal in Simple. [See how Factory divides work](factory-planning.md).
 
 ## Forecast tomorrow’s electricity use
 

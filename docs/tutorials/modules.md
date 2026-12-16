@@ -40,7 +40,7 @@ Select Save pattern. Inspect both steps before pinning. If you edit the saved ve
 
 Back in Simple, I can see both steps and what to verify. Kaos adapts them to the request. To change the workflow, edit it in Patterns and pin the new version.
 
-Open Simple and expand What to verify. Choose Use General for this build to skip the pin once. For automatic verification, configure a real acceptance test in Advanced that saves an observation, restarts the app and verifies that the observation appears exactly once.
+Open Simple and expand What to verify. Choose Skip patterns for this build to skip the pin once. For automatic verification, configure a real acceptance test in Advanced that saves an observation, restarts the app and verifies that the observation appears exactly once.
 
 ## Check your result
 

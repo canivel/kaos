@@ -67,28 +67,13 @@ Preview [checks and timing](factory-verification.md) with `kaos factory checks -
 
 In the [3.11 remote review preview](factory-remote-review.md), start a review from the desktop. On an already trusted SSH client, use `kaos factory connect user@host --port PORT` with the review port shown by the host. On the host, `kaos factory audit RUN_ID` lists up to 100 recent actions and times.
 
-Use `kaos factory agents --cwd PATH` to list verified project agents and local teams. Use `--share BUILD_ID` or `--withdraw BUILD_ID` for a portable template. Use `--draft PLAN.json` to generate a file agent per assignment, optionally with `--team TEAM_ID` to use a pooled dependency graph. [See the complete example](factory-specialists.md#reuse-the-agents-on-another-project). For a verified forecast draft, pass `--direct` to `kaos factory specialists`.
+Ask your model for an editable plan with `kaos factory plan "Import observations and display them on a map" --model MODEL --cwd . --verify "python -m pytest" > ../plan.json`. Review each task, label, model and numbered `after` dependency. [See two examples](factory-planning.md).
 
 ### Check assignments
 
 Run `kaos factory preflight plan.json`. Supply `cwd`, `assignments` and an optional `goal`. When relevant, `suggestions` lists a worker number, kind and proposed review text. Put selected text in the assignment’s `criteria`. Only protected path issues affect the exit code. [Complete example](factory-cases.md).
 
-### Specialist evolution
-
-Inspect first. The other commands below change local settings in a trusted project. Replace identifiers with the current report values. For promotion, inspect the proposed correction before supplying its exact candidate token.
-
-```sh
-kaos factory evolution --cwd .
-kaos factory evolution --cwd . --mode review --limit 8 --approve
-kaos factory evolution --cwd . --action promote --key ID --candidate TOKEN --approve
-kaos factory evolution --cwd . --action accept --key ID --run RUN_ID --approve
-kaos factory evolution --cwd . --action restore --key ID --approve
-kaos factory evolution --cwd . --mode off --approve
-```
-
-Use `kaos factory show RUN_ID --summary` to inspect `evaluations` when a specialist was assessed. Each row names the worker number and verdict. An inconclusive row can include `reason` set to `runner_capacity` or `different_failures`. [Read the two examples](factory-levels.md#when-kaos-leaves-a-specialist-unscored).
-
-Modes are `off`, `evaluate`, `review` and `auto`. Use `reject` or `withdraw` with a verified run. Use `freeze`, `unfreeze`, `retire` and `restore` with the specialist key. [How levels and promotion work](factory-levels.md).
+For a plan saved before 3.14.6 with fixed worker profiles, generate a fresh plan and review your checks. To withdraw an older shared local template use `kaos factory agents --cwd PATH --withdraw BUILD_ID`.
 
 ### Retrying acceptance
 
@@ -96,13 +81,13 @@ Add `--retry-acceptance` to `kaos factory simple` to enable [one targeted retry]
 
 Run `kaos factory simple "Build a tip calculator" --cwd . --approve` in a trusted project to plan, build and verify in temporary copies. The command uses the configured model order unless you supply `--model NAME`. It leaves the patch for review. A worker can add a smoke test when no project test is available.
 
-Use `kaos factory modules --cwd .` to list [available patterns and version hashes](factory-modules.md#inspect-from-a-terminal-or-mcp-client). Review the selected steps, then run `kaos factory modules ID --cwd . --pin DIGEST --approve`. Use `kaos factory modules --cwd . --unpin --approve` to restore automatic selection. Pass `--general` to `kaos factory simple` to ignore the pattern and automatic file specialists once.
+Use `kaos factory modules --cwd .` to list [available patterns and version hashes](factory-modules.md#inspect-from-a-terminal-or-mcp-client). Review the selected steps, then run `kaos factory modules ID --cwd . --pin DIGEST --approve`. Use `kaos factory modules --cwd . --unpin --approve` to restore automatic selection. Pass `--general` to `kaos factory simple` to ignore the pattern once.
 
 Use `kaos factory templates --plan plan.json` to inspect a [build pattern](factory-patterns.md#cli-and-mcp). Add `--save NAME --match PHRASE --approve` to store it locally. List matches with `--goal TEXT` and preview with `--use ID --goal TEXT`. The `patterns` command still reports recurring tool activity.
 
-Create an editable [Data Science team](factory-specialists.md) with `kaos factory specialists GOAL --cwd PATH --model MODEL --verify COMMAND --acceptance FINAL`. Save its JSON outside the project. The draft runs no workers. Review the assignments before using `kaos factory run PLAN.json --approve`.
+Use `kaos factory show RUN_ID --summary` to inspect worker names, dependencies and states without the patch or test logs.
 
-Use `kaos factory preflight PLAN.json` to check explicit protected test edits before running a plan. Pass `cwd` and one to four `assignments` with a `task` each. The result contains `clear`, `workers` and `issues`. A clean report exits 0. A conflict exits 1 with JSON. Invalid input reports an error. It reads local file metadata and starts no workers or test commands. [Try it](tutorials/preflight.md).
+Use `kaos factory preflight PLAN.json` to check explicit protected test edits before running a plan. Pass `cwd` and one to six `assignments` with a `task` each. The result contains `clear`, `workers` and `issues`. A clean report exits 0. A conflict exits 1 with JSON. Invalid input reports an error. It reads local file metadata and starts no workers or test commands. [Try it](tutorials/preflight.md).
 
 To restrict a worker to a single relative file, begin its task with a complete directive such as `Edit only src/checkout.py.` The worker patch must contain exactly that path. This check applies after the worker runs. Preflight only looks for explicit edits to protected tests.
 
@@ -137,7 +122,6 @@ kaos factory evidence --cwd .
 kaos factory reuse ENTRY_ID --source /path/to/original --cwd .
 ~~~
 
-
 Use `kaos factory environment "Build a habit tracker for iOS and Android" --cwd .` to see the proposed targets, the checks Kaos plans to run and missing prerequisites. To inspect one target, add `--target android`. Options are `auto`, `static`, `node`, `python-web`, `python`, `ios`, `android` and `manual`. This invokes local tool checks without installing anything, calling a model or launching the project. A ready plan still needs a successful build and launch.
 
 Keep saved plans under names such as `plan.json` or `team-plan.json`. For an explicit check, run `kaos factory environment "Build a tablet app" --target ios --cwd .`. On Linux this identifies the need for a Mac with Xcode and the iOS Simulator.
@@ -157,7 +141,7 @@ kaos factory show RUN_ID
 kaos factory apply RUN_ID --approve
 ```
 
-Replace `local` with a configured model. A plan contains `cwd`, `goal`, `verify` and one to four `assignments`. A relative project path resolves from the shell's working directory. Each assignment has a `task`, a `model` and optional fields `after` (one-based worker numbers), `fallback` (one replacement) and `acceptance` (a test command). Top-level `acceptance` checks the combined result. [See the festival plan](../examples/festival/plan.json).
+Replace `local` with a configured model. A plan contains `cwd`, `goal`, `verify` and one to six `assignments`. A relative project path resolves from the shell's working directory. Each assignment has a `task`, a `model` and optional fields `after` (one-based worker numbers), `fallback` (one replacement) and `acceptance` (a test command). Top-level `acceptance` checks the combined result. [See the festival plan](../examples/festival/plan.json).
 
 In a second terminal, use the same database and configuration. Pause waits for active workers to finish. Inspect the state before approving recovery. The route preview reads history without running the command.
 
@@ -1434,16 +1418,3 @@ kaos factory stage RUN_ID --approve
 kaos factory rollout status
 kaos factory rollout serve --approve
 ```
-
-## Evaluate project specialists
-
-Use an unlinked plan with a distinct acceptance command and one output per assignment. The first command creates a draft for inspection. The second shows local evidence. Use `--mode review` or `--mode auto` to opt into repeated check suggestions or eligible activation. The default mode is `evaluate`.
-
-```sh
-kaos factory evolve --draft ../team.json > ../selected.json
-kaos factory evolve --cwd .
-kaos factory evolve --cwd . --freeze ID
-kaos factory evolve --cwd . --restore ID
-```
-
-Review the selection, commands, folder and cost limit before using `kaos factory run ../selected.json --approve`. See the [forecast walkthrough](factory-specialists.md#evaluate-each-change).

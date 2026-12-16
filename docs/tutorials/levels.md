@@ -1,16 +1,16 @@
 [Tutorials](README.md) / Software factory
 
-# Evaluate and restore a specialist
+# Archive · Evaluate and restore a specialist
 
-Photo import, field notes and species lookup all handle bird names. Follow one change from two independent fixes to a reviewed specialist version. Then see what Kaos does when a different specialist fails.
+Archived through 3.14.5. New Factory builds use model-planned assignments. Photo import, field notes and species lookup all handle bird names. Follow one change from two independent fixes to a reviewed specialist version. Then see what Kaos does when a different specialist fails.
 
-[![Evaluate and restore a specialist](../../website/assets/tutorials/levels.webp)](https://www.kaosharness.com/learn/levels)
+[![Archive · Evaluate and restore a specialist](../../website/assets/tutorials/levels.webp)](https://www.kaosharness.com/learn/levels)
 
 **[Watch the narrated tutorial (1:01)](https://youtu.be/_Ss6cjJxmqs?t=0)** · [Read online](https://www.kaosharness.com/guides/levels) · [Reference guide](https://github.com/canivel/kaos/blob/main/docs/factory-levels.md)
 
 ## Before you start
 
-Open Specialist evolution in a trusted project.
+Archived through 3.14.5. New Factory builds use model-planned assignments. Open Specialist evolution in a trusted project.
 
 ## 1. Choose who approves changes
 

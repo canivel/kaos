@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.5" src="https://img.shields.io/badge/version-3.14.5-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.6" src="https://img.shields.io/badge/version-3.14.6-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -54,7 +54,7 @@ A phone retries an upload. Two importers save duplicate photos. After you verify
 
 [Run the example](docs/tutorials/photo-import.md) · [Watch the walkthrough](https://youtu.be/mgcuNJKuRrk) · [Check assignments before a build](docs/tutorials/preflight.md) · [How Kaos helped build this release](docs/kaos-builds-kaos.md)
 
-[Feature list](docs/features.md) · [Planned specialist workflows and agent levels before 4.0](docs/roadmap/factory-modules.md)
+[Feature list](docs/features.md) · [How Factory plans a project](docs/factory-planning.md)
 
 ## Conversations in Kaos 3.8
 
@@ -68,7 +68,7 @@ Open **Software Factory → Simple**. Describe what should work and choose **Pla
 
 Paste up to 4,000 characters into the [project request](docs/factory-patterns.md#run-from-one-prompt). If your brief is longer, Kaos keeps the full text while you edit it.
 
-[Why a passing build can leave a specialist unscored](docs/tutorials/scoring.md) · [Paste files, edit a prompt and fork a reply](docs/tutorials/conversation.md)
+[How Kaos divides the work](docs/factory-planning.md) · [Paste files, edit a prompt and fork a reply](docs/tutorials/conversation.md)
 
 [Try the tip calculator](https://kaosharness.com/docs#simple-build) · [Watch it run](https://youtu.be/X90bRnZjMTo)
 
@@ -96,19 +96,23 @@ A shipping service charges three credits per parcel with a minimum of nine. For 
 
 Choose **Check assignments** in Advanced. Edit the suggested cases, then provide an independent acceptance command that enforces your rule. [Run this example](docs/factory-cases.md) · [Watch the walkthrough](https://youtu.be/caY03zxhx0Q)
 
-## Decide what a specialist can reuse
+## How many workers does this need?
 
-Three parts of a wildlife app need the same fix. Photo import and field notes already use a consistent species name. Before the next edit, Kaos predicts the change for species lookup. An independent test checks a new bird. You can inspect the result and approve the correction for future drafts.
+One worker can fix a refund calculation. For an offline survey app, the importer and map can start together. A third worker can connect them once both are ready.
 
-[![Review a correction in Kaos](website/assets/tutorials/levels.webp)](https://youtu.be/_Ss6cjJxmqs)
+[![Factory proposes two parallel assignments followed by Sync](website/assets/factory/worker-plan.webp)](docs/factory-planning.md)
 
-**Specialist evolution starts off.** Choose a project, set a daily limit and decide who can promote a revision. See which changes helped, give feedback or restore the baseline. A level alone never authorizes a change.
+In **Simple**, your model chooses who does what using your request and the project files. In **Advanced**, choose **Suggest plan**, click a name to edit its assignment and change **After** to adjust dependencies. Keep the test that catches duplicate sightings, even when the next plan looks different.
 
-[See why a specialist can go unscored](docs/factory-levels.md#when-kaos-leaves-a-specialist-unscored) · [Follow the example](docs/factory-levels.md) · [Watch the scripted walkthrough](https://youtu.be/_Ss6cjJxmqs) · [Inspect the evaluation](benchmarks/factory/evolution)
+[Try both requests](docs/factory-planning.md) · [Watch the 64-second demo](https://youtu.be/TIF-EUXx7I8) · [Save a reusable pattern](docs/factory-patterns.md)
 
 ## Retry the part that failed
 
+[Watch the missing export example](https://youtu.be/BjmRFUG8Hgo) · [Follow the steps](docs/tutorials/missing-export.md)
+
 A bird journal loads correctly but fails when you save a sighting. The journal worker forgot to import the name formatter. Kaos keeps the formatter, retries the journal worker and checks both files together. Enable **Retry once** to allow this within the existing budget.
+
+A different failure can happen before the test even starts. If the test imports `record` and the worker wrote `append_item`, the module loads but the import fails. Kaos can [identify the worker from a direct Python or JavaScript import](docs/factory-recovery.md#when-the-final-test-cannot-import-a-name). The retry message leaves out the test output and the name it expected.
 
 [![Two workers in Kaos, with one retained checkpoint and one successful retry](website/assets/tutorials/recovery.webp)](https://youtu.be/EszPOHLsgbg)
 
@@ -116,7 +120,7 @@ A bird journal loads correctly but fails when you save a sighting. The journal w
 
 ## Design your own Factory workflow
 
-A wildlife survey needs to work offline. Define what a valid sighting looks like, import the **Application state** step from Mobile and tell the second worker to wait for the form. Pin that plan to the survey project. For a different task, choose **Use General for this build**.
+A wildlife survey needs to work offline. Define what a valid sighting looks like, import the **Application state** step from Mobile and tell the second worker to wait for the form. Pin that plan to the survey project. For a different task, choose **Skip patterns for this build**.
 
 [![Two editable assignments for a wildlife survey, with a check for recording without a signal](website/assets/factory/workflow-adapted.webp)](docs/factory-modules.md)
 
@@ -128,27 +132,7 @@ Your payment service needs to handle duplicate webhooks. So does your subscripti
 
 [Follow the walkthrough](docs/factory-patterns.md) · [Watch on YouTube](https://youtu.be/sJ1xIsUcIjI) · [Create one from scratch](https://kaosharness.com/docs#patterns)
 
-## Which agents helped your build?
-
-An electricity forecast looks accurate because it includes readings that arrived too late. Give Kaos a test that rejects those readings. Choose **Agent evolution** in Factory. Kaos selects a specialist for each assignment, then runs your test on the combined project and again without each change. After you apply the patch, the next plan can reuse the specialists whose work made a difference.
-
-[![Contribution tests for the four forecast specialists](website/assets/factory/evaluation.webp)](docs/factory-specialists.md#evaluate-each-change)
-
-[Watch the one-minute walkthrough](https://youtu.be/Xa7I051KWPo) · [Set up automatic learning](docs/factory-specialists.md#evaluate-each-change) · [Recompute the benchmark](benchmarks/factory/science/pipelines.md)
-
-We tested six four-file Python projects on the same local Qwen3.8 27B model. Both specialist teams passed 100% and used 24 calls each. General passed 66.7% and used 101 calls. Automatic selection used 3.5% fewer tokens than fixed specialists and took 10.3% longer in total. This was a first run on each project.
-
-## Build with specialists in Kaos 3.12
-
-[Change tests and timing in chat](docs/factory-verification.md) · [Run a local electricity forecast](docs/factory-demand.md) · [Watch the forecast](https://youtu.be/Dhb1rsxO2ao)
-
-[Build a forecast service with four agents](docs/factory-specialists.md) · [Watch the agents run](https://youtu.be/hEJc-gmUbQI)
-
-The data engineer filters late readings. The model and evaluation agents work in parallel. The serving agent combines their code. Kaos verifies the files and runs the final test before you apply the patch.
-
-Choose **Try verified drafts** to have Kaos supply each agent’s inputs and run your check. **Project agents and local pool** lets you reuse a verified team’s roles and dependencies with new files in another project. [How to use it](docs/factory-specialists.md#reuse-the-agents-on-another-project) · [Watch the one-minute tutorial](https://youtu.be/7aPtQOR03rQ).
-
-In a [local comparison on 12 new Python tasks](benchmarks/factory/science/README.md), verified drafts passed 100% with 31 model calls. General passed 91.7% with 85 calls. We used Qwen3.8 27B for both. Verified drafts remain opt-in.
+## Try the Data Science example
 
 In the July example, average forecast error falls, but evening error rises. Factory blocks the candidate before serving. Open **Advanced → Patterns → Data Science → Try UCI example → Try July data** in Kaos 3.12 to inspect the decision.
 
@@ -356,6 +340,8 @@ Automatic regression validation requires an offline test suite that runs in a cl
 | [Mac · Apple silicon ↓](https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-arm64.dmg) | [Mac · Intel ↓](https://github.com/canivel/kaos/releases/latest/download/KAOS-macos-x86_64.dmg) | [Linux · x86_64 ↓](https://github.com/canivel/kaos/releases/latest/download/kaos-linux-x86_64) | [Windows · Experimental ↓](https://github.com/canivel/kaos/releases/latest/download/KAOS-Setup.exe) |
 | --- | --- | --- | --- |
 | Drag Kaos to Applications | Drag Kaos to Applications | Make the file executable and run it with `app` | Run the installer |
+
+Starting with Desktop 3.14.6, click [Restart to update](docs/app.md#software-updates) at the top right when a compatible update is ready. Kaos reopens your conversation with unsent text in place.
 
 Upgrading from 3.9 or earlier requires the latest full installer once. Bring Git and a signed-in coding agent, API key or local model. Python is included. Both Mac installers are signed with Developer ID and notarized by Apple. The [download page](https://www.kaosharness.com/download) recommends a build when it can identify your Mac. On M-series Macs, choose Apple silicon. If macOS blocked an earlier 3.7.0 copy, [download the updated installer](https://www.kaosharness.com/download) and replace Kaos in Applications. The Windows installer is unsigned, and ordinary Windows shell commands run without a sandbox. [Installation and limitations](docs/app.md#install) · [Release checksums](https://github.com/canivel/kaos/releases/latest)
 

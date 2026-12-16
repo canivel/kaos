@@ -38,6 +38,14 @@ async def main(folder, goal, jobs):
 
     factory = Factory(db, backend, cfg)
     try:
+        remaining = 24
+        if jobs is None:
+            planned = await factory.plan(str(Path.cwd()), goal, "local", "auto", ceiling="24 calls")
+            remaining -= planned["usage"]["calls"]
+            if remaining <= 0:
+                return 1
+            jobs = planned["assignments"]
+            (folder / "planned.json").write_text(json.dumps(planned, default=str))
         run = factory.start(
             str(Path.cwd()),
             goal,
@@ -45,7 +53,7 @@ async def main(folder, goal, jobs):
             "python3 -B smoke.py",
             "auto",
             acceptance="python3 -B acceptance.py",
-            ceiling="24 calls",
+            ceiling=f"{remaining} calls",
         )
         await factory.wait(run["id"])
         (folder / "factory.json").write_text(json.dumps(run, default=str))

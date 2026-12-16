@@ -68,7 +68,7 @@ def test_edit_atomic_stale_and_permissions(db):
     "jobs",
     [
         [],
-        JOBS * 3,
+        JOBS * 4,
         [dict(task="")],
         [dict(task="test", after=[1])],
         [dict(task="test", after=[2]), dict(task="more", after=[1])],
@@ -103,7 +103,7 @@ def test_built_in_and_evolution_reset(db):
     )
     assert saved == [
         dict(
-            role="component", task="Implement it", outputs=["a.py"], procedure="science/2", after=[]
+            label="component", task="Implement it", deliverable="a.py", after=[]
         )
     ]
 
@@ -152,3 +152,25 @@ def test_long_goal_keeps_the_entire_template_editable(db):
     assert patterns.preview(db, saved["id"])["assignments"][0]["task"] == step
     with pytest.raises(ValueError, match="4000"):
         patterns.preview(db, saved["id"], "z" * 4001)
+
+
+def test_legacy_profile_pattern_requires_new_review(db, tmp_path):
+    from kaos.harness import factory_modules
+
+    item = patterns.save(db, "Old", [dict(task="Build")], ["old"], approved=True)
+    old = dict(name="Old", terms=["old"], assignments=[
+        dict(role="component", task="Write code", after=[], outputs=["old.py"], procedure="science/2")
+    ])
+    with db.conn as conn:
+        conn.execute("UPDATE factory_patterns_v1 SET body=? WHERE id=?", (json.dumps(old), item["id"]))
+        conn.execute("CREATE TABLE factory_module_pins (folder TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        conn.execute("INSERT INTO factory_module_pins VALUES (?, ?)", (
+            factory_modules.folder_id(tmp_path), json.dumps(dict(id=item["id"], digest=factory_modules.digest(old)))
+        ))
+    assert patterns.discover(db, "old")["suggested"] is None
+    result = patterns.discover(db, "old", tmp_path)
+    assert not result["pinned"]["valid"] and result["suggested"] is None
+    reviewed = patterns.preview(db, item["id"])
+    assert reviewed["assignments"] == [dict(label="component", task="Write code", after=[], deliverable="old.py")]
+    factory_modules.pin(db, str(tmp_path), item["id"], reviewed["module"]["digest"], approved=True)
+    assert patterns.discover(db, "old", tmp_path)["suggested"] == item["id"]

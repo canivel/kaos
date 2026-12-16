@@ -11,6 +11,7 @@ from kaos.ui.desk import Desk
 
 
 def main():
+    missing_export = os.environ.get("KAOS_SMOKE_MISSING_EXPORT") == "1"
     with tempfile.TemporaryDirectory() as folder:
         base = Path(folder).resolve()
         root = base / "Field notes"
@@ -32,7 +33,10 @@ def main():
             "def record(seen, name):\n    value = clean(name)\n"
             "    return seen if value in seen else [*seen, value]\n"
         )
-        store = Editor({"journal.py": entry}, {"journal.py": "from species import clean\n" + entry})
+        first = entry
+        if missing_export:
+            first = "from species import clean\n" + entry.replace("def record(", "def append_item(")
+        store = Editor({"journal.py": first}, {"journal.py": "from species import clean\n" + entry})
         agents = iter([check, store, store])
         os.environ.update(KAOS_HOME=str(base / "home"), OPENAI_API_KEY="local")
         db = Kaos(str(base / "qa.db"))

@@ -8,7 +8,7 @@ from click.testing import CliRunner
 
 from kaos import Kaos
 from kaos.cli.factory import factory
-from kaos.harness import agent_pool, specialists
+from kaos.harness import agent_pool
 from kaos.harness.factory import Factory
 from kaos.harness.mcp_tools import dispatch
 from kaos.harness.session import NativeBackend
@@ -190,7 +190,7 @@ def test_ambiguous_and_unsafe_targets_are_rejected(task):
         agent_pool.compile_team([dict(task=task)])
 
 
-def test_direct_template_is_opt_in(env):
+def test_direct_template_retired(env):
     root, db = env
     result = CliRunner().invoke(
         factory,
@@ -210,17 +210,9 @@ def test_direct_template_is_opt_in(env):
             "--direct",
         ],
     )
-    assert result.exit_code == 0, result.output
-    preview = json.loads(
-        dispatch(
-            db, "harness_factory_workflow", dict(goal="project", specialists=True, direct=True)
-        )
-    )
-    assert json.loads(result.output)["assignments"] == preview["assignments"]
-    assert {w["procedure"] for w in preview["assignments"]} == {specialists.DIRECT}
-    assert specialists.seal(preview["assignments"]) != specialists.seal(
-        specialists.template("choose-model")
-    )
+    assert result.exit_code != 0 and "No such command" in result.output
+    with pytest.raises(ValueError, match="factory plan"):
+        dispatch(db, "harness_factory_workflow", dict(goal="project", specialists=True, direct=True))
 
 
 def test_derive_agents_from_planner_without_guessing_paths():

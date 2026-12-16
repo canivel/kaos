@@ -212,18 +212,6 @@ def brief(job):
     )
 
 
-def auto_team(jobs, verify, acceptance):
-    """Only specialize a concrete plan with distinct outputs and separate tests."""
-    from kaos.harness.agent_pool import compile_team
-
-    if verify and acceptance and verify.strip() != acceptance.strip():
-        try:
-            return compile_team(jobs)
-        except ValueError:
-            pass  # Multi-file and unsupported output types use ordinary workers.
-    return jobs
-
-
 def folder_id(cwd):
     return hashlib.sha256(str(Path(cwd).resolve()).encode()).hexdigest()
 
