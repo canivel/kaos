@@ -295,8 +295,10 @@ async def test_model_file_list_can_finish_only_a_verified_single_file(project, a
 
 @pytest.mark.asyncio
 async def test_empty_handoff_does_not_spend_a_retry(project, monkeypatch):
+    from tests._test_command import python_command
+
     monkeypatch.setattr(sys.modules[__name__], "VERIFY",
-                        f'"{sys.executable}" -c "print(\'1 skipped in 0.01s\')"')
+                        f'{python_command()} -c "print(\'1 skipped in 0.01s\')"')
     router = ScriptedRouter([reply(calls=[("write_file", dict(path="core.py", content="n=2\n"))])])
     jobs = [dict(task="Edit only core.py. Set the value to two.", model="a", fallback="b")]
     run = await build(project, lambda _: NativeBackend(router), jobs=jobs)

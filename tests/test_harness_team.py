@@ -176,9 +176,11 @@ async def test_unusable_plan_tries_another_selected_model_before_work(afs, repo)
 
 
 async def test_swarm_does_not_launch_repair_when_no_tests_ran(afs, repo):
+    from tests._test_command import python_command
+
     split = json.dumps({"units": [{"name": "fix", "brief": "fix add", "files": ["calc.py"]}]})
     t = team(afs, repo, [[reply(split)], [write("calc.py", GOOD), reply("done")]])
-    command = f'"{sys.executable}" -c "print(\'1 skipped in 0.01s\')"'
+    command = f'{python_command()} -c "print(\'1 skipped in 0.01s\')"'
     result = await t.swarm("fix add", ["a"], verify_cmd=command)
     assert result.passed is False and "no tests" in result.reason.lower()
     assert result.rounds == 1
