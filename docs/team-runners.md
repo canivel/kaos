@@ -85,6 +85,16 @@ For the host integration, [Checkpoints](../kaos/harness/runner_archive.py) keeps
 3. Take the old host offline. Reconcile any activity after the checkpoint before assigning work. Call `restore` on an empty host with a new administrator and the pinned digest. Check interrupted jobs, role assignments and available calls before authorizing a runner. A snapshot cannot detect work on another machine.
 4. For a project with a managed copy, finish outstanding work, refresh the checkpoint and use `Checkpoints.retire(project, key, expected=digest)`. Both local databases must use rollback journals. A failed write leaves both copies available. The host-only `Project.retire` removes the live record alone. The coordinated operation removes both active records and keeps identifiers hashed to reject reuse. It cannot remove outside copies or guarantee physical media erasure.
 
+### Change the recovery key
+
+Use the host API with a current administrator. Keep the new random 32-byte key in a separate, protected location before the change. Record the current digest outside both databases. Pause the live host while you check that the last checkpoint matches it.
+
+1. Call `next_digest = vault.rotate(project, key, replacement, expected=digest)`. The host adds a `checkpoint_rotated` event and encrypts the updated snapshot under the new key in the same transaction. The receipt includes the previous digest and the administrator identifier. Neither key appears in the audit history.
+2. Verify `vault.audit(org, name, replacement, expected=next_digest) == project.audit()` before resuming work. Store the new digest alongside your trusted record. If the call failed, verify the original key and digest before retrying. If the response was lost, obtain the current digest from the trusted live administrator using `project.backup()`. Keep the returned snapshot private.
+3. Retire the previous key according to your recovery policy. Separate backups and copies remain outside this transaction. Track and retire them separately.
+
+A changed project, missing administrator rights, stale digest or failed write leaves the previous checkpoint intact. Both databases must support the same rollback journal requirements as coordinated retirement. Test this with the disposable recovery exercise above before changing a real deployment.
+
 ## Release criteria
 
 The local tests do not establish hosted isolation. Before a public rollout, verify identity and revocation on separate machines, encrypted transport, durable audit export, disaster recovery without stale grants, deletion of backups, service costs and an independent security review. [Track the rollout](roadmap/releases-39-41.md).

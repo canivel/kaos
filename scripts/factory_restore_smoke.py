@@ -66,11 +66,18 @@ def run(stage, root):
         p.grant("runner", ["run"])
         denied(lambda: host.bind(*SCOPE, "runner").authorize_call(data["job"], data["lease"]))
         p.reconcile(data["job"], evidence="4" * 64, calls=1)
-        data["digest"] = vault.save(p, key, previous=previous)
+        saved = vault.save(p, key, previous=previous)
+        replacement = os.urandom(32)
+        data["digest"] = vault.rotate(p, key, replacement, expected=saved)
+        data["key"] = replacement.hex()
+        denied(lambda: vault.audit(*SCOPE, key, expected=data["digest"]))
+        assert vault.audit(*SCOPE, replacement, expected=data["digest"]) == p.audit()
+        print("Rotated the checkpoint and rejected the previous test key.")
         denied(lambda: vault.audit(*SCOPE, key, expected=previous))
         fixture.write_text(json.dumps(data))
         print("Restored, rejected the former lease and reconciled one attempted call.")
     else:
+        assert events[-1]["action"] == "checkpoint_rotated"
         denied(host.bind(*SCOPE, "restore").status)
         assert p.status()["available"] == 24
         assert p.status()["jobs"][0]["state"] == "reconciled"

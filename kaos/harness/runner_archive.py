@@ -40,7 +40,7 @@ class Checkpoints:
                         mode = db.execute(f"PRAGMA {schema}.journal_mode").fetchone()[0]
                         if mode not in {"delete", "truncate", "persist"}:
                             raise ValueError(
-                                "Coordinated deletion requires files with rollback journals."
+                                "Coordinated changes require files with rollback journals."
                             )
                         db.execute(f"PRAGMA {schema}.secure_delete=ON")
                         db.execute(f"PRAGMA {schema}.synchronous=FULL")
@@ -96,6 +96,26 @@ class Checkpoints:
             nonce = os.urandom(12)
             body = nonce + cipher.encrypt(nonce, raw, self._context(scope, digest))
             db.execute("INSERT OR REPLACE INTO checkpoints VALUES(?,?,?)", (scope, digest, body))
+            return digest
+
+    def rotate(self, project, key, replacement, *, expected):
+        """Re-encrypt a reviewed checkpoint and record the change atomically."""
+        self._separate(project.host)
+        cipher = self._cipher(replacement)
+        if replacement == key:
+            raise ValueError("Choose a new checkpoint key.")
+        scope = _scope_hash(*project.scope)
+        with self._db(project.host.path) as db:
+            self._load(db, scope, key, expected)
+            raw, digest = project._rotate_checkpoint(db, expected)
+            nonce = os.urandom(12)
+            body = nonce + cipher.encrypt(nonce, raw, self._context(scope, digest))
+            changed = db.execute(
+                "UPDATE checkpoints SET digest=?, body=? WHERE scope=? AND digest=?",
+                (digest, body, scope, expected),
+            )
+            if changed.rowcount != 1:
+                raise ValueError("Checkpoint could not be replaced.")
             return digest
 
     def audit(self, org, project, key, *, expected):
