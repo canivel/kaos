@@ -198,3 +198,36 @@ async def test_issue_gate_and_draft(project, monkeypatch):
 
 def _clean(root):
     return not subprocess.check_output(["git", "-C", str(root), "status", "--porcelain"])
+
+
+@sandbox
+@pytest.mark.skipif(not os.environ.get("KAOS_BROWSER_TEST"), reason="requires Chrome and Playwright Core")
+@pytest.mark.parametrize("live", [False, True], ids=["simulated", "sqlite"])
+def test_upload_scenario_distinguishes_retry_from_new_intent(project, monkeypatch, live):
+    """Require evidence from stored rows as well as the page's success message."""
+    from kaos.harness.workspace import Workspace
+
+    monkeypatch.setattr(browser, "_package", lambda: Path(os.environ["KAOS_BROWSER_TEST"]))
+    root, _ = project
+    original = (root / "upload.js").read_text()
+    key = "const key = crypto.randomUUID();"
+    without_key = original.replace(key, "")
+    per_click = without_key.replace("  for (", f"  {key}\n  for (")
+    lazy = original.replace("  for (", "  let key;\n  for (").replace(key, "key ??= crypto.randomUUID();")
+    per_page = key + "\n" + without_key
+    scenario = {**SPEC, "services": []} if live else SPEC
+    with Workspace(root) as ws:
+        for code, expected, counts in [
+            (original, False, [2]),
+            (per_page, False, [1, 1]),
+            (per_click, True, [1, 2]),
+            (lazy, True, [1, 2]),
+        ]:
+            ws.write_text("upload.js", code)
+            result = browser.run(ws, ws.snapshot("check upload behavior"), scenario)
+            assert result["passed"] is expected
+            assert [s["saved"] for s in result["steps"] if s["action"] == "uploads"] == counts
+            if code == per_page:
+                # The previous check would have accepted this implementation.
+                assert all(s["passed"] for s in result["steps"][:3])
+                assert result["steps"][-1]["action"] == "uploads"

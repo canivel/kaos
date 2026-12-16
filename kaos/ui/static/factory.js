@@ -547,8 +547,9 @@
     const scenario = el('textarea',{rows:6,spellcheck:false,'aria-label':'Browser scenario JSON',
       placeholder:'Paste your scenario JSON here'},plan.scenarioText || (plan.scenario ? JSON.stringify(plan.scenario,null,2) : ''));
     const sample = button('Use photo example',()=>{
-      scenario.value=JSON.stringify({name:'One photo after a lost response',page:'index.html',dropFirstUpload:true,
-        steps:[{click:'#publish'},{uploads:1},{expect:'#result',text:'1 photo saved'}]},null,2);
+      scenario.value=JSON.stringify({name:'Retry once and keep the next upload separate',page:'index.html',dropFirstUpload:true,
+        steps:[{click:'#publish'},{uploads:1},{expect:'#result',text:'1 photo saved'},
+          {click:'#publish'},{uploads:2},{expect:'#result',text:'2 photos saved'}]},null,2);
       remember();
     });
     const install=button('Install browser runner',async()=>{
