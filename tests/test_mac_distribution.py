@@ -192,3 +192,65 @@ def test_release_only_uses_signed_macs_and_keeps_existing_updater(tmp_path, monk
     (inputs / "signed-arm64" / "KAOS-3.8.0-macos-arm64.dmg").unlink()
     with pytest.raises(ValueError, match="Missing installer"):
         assets.prepare(inputs, tmp_path / "missing", "3.8.0")
+
+
+@pytest.mark.parametrize("busy", [0, 1, 2, 3])
+def test_create_image_retries_only_busy_and_discards_partial_files(tmp_path, monkeypatch, busy):
+    from subprocess import CompletedProcess
+
+    output = tmp_path / "Build.dmg"
+    output.write_bytes(b"previous")
+    attempts, delays, verified = [], [], []
+
+    def create(command, **kwargs):
+        assert command[:4] == ["hdiutil", "create", "-volname", "Kaos"]
+        assert output.read_bytes() == b"previous"
+        target = command[-1]
+        assert not target.exists() and target not in attempts
+        attempts.append(target)
+        if len(attempts) <= busy:
+            target.write_bytes(b"partial")
+            return CompletedProcess(command, 1, stderr="hdiutil: create failed - Resource busy\n")
+        target.write_bytes(b"complete")
+        return CompletedProcess(command, 0, stderr="")
+
+    monkeypatch.setattr(release.subprocess, "run", create)
+    monkeypatch.setattr(release.time, "sleep", delays.append)
+    monkeypatch.setattr(release, "run", lambda *cmd: verified.append(cmd))
+    if busy == 3:
+        with pytest.raises(RuntimeError, match="Resource busy"):
+            release.create_image(tmp_path / "stage", output)
+        assert output.read_bytes() == b"previous"
+        assert not verified
+    else:
+        release.create_image(tmp_path / "stage", output)
+        assert output.read_bytes() == b"complete"
+        assert verified == [("hdiutil", "verify", attempts[-1])]
+    assert list(tmp_path.iterdir()) == [output]
+    assert len(attempts) == min(3, busy + 1)
+    assert delays == [2, 6][:busy]
+
+
+@pytest.mark.parametrize("bad_image", [False, True])
+def test_create_image_never_retries_other_errors_or_failed_verification(
+    tmp_path, monkeypatch, bad_image
+):
+    from subprocess import CompletedProcess
+
+    output = tmp_path / "Build.dmg"
+
+    def create(command, **kwargs):
+        assert command[3] == "KAOS"
+        command[-1].write_bytes(b"partial")
+        return CompletedProcess(command, 0 if bad_image else 1, stderr="no space")
+
+    def verify(*cmd):
+        assert bad_image
+        raise RuntimeError("verification failed")
+
+    monkeypatch.setattr(release.subprocess, "run", create)
+    monkeypatch.setattr(release.time, "sleep", lambda _: pytest.fail("unexpected retry"))
+    monkeypatch.setattr(release, "run", verify)
+    with pytest.raises(RuntimeError, match="verification failed" if bad_image else "no space"):
+        release.create_image(tmp_path / "stage", output, volume="KAOS")
+    assert not list(tmp_path.iterdir())
