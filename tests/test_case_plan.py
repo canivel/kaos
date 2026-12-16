@@ -111,3 +111,31 @@ def test_context_for_levels_respects_expiry_and_window(monkeypatch):
     assert result["next_level"] == dict(level=2, verified=12, score=75)
     full = policy.window_summary([good] * 50 + [bad], 5)
     assert full["deliveries"] == 50 and full["verified"] == 50 and full["next_level"] is None
+
+
+def test_worker_closes_executor_connections_before_cleanup(tmp_path):
+    import sqlite3
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from kaos.harness.factory import _WorkerDB
+
+    path = tmp_path / "worker.db"
+    db = _WorkerDB(str(path))
+    barrier = threading.Barrier(3)
+
+    def handle():
+        conn = db.conn
+        barrier.wait(timeout=10)
+        return conn
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        connections = [db.conn, *pool.map(lambda _: handle(), range(3))]
+        assert len(set(connections)) == 4
+        db.shutdown()
+        for conn in connections:
+            with pytest.raises(sqlite3.ProgrammingError):
+                conn.execute("SELECT 1")
+        with pytest.raises(RuntimeError, match="closed"):
+            pool.submit(lambda: db.conn).result()
+        path.unlink()

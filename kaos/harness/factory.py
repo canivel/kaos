@@ -12,6 +12,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
 from contextlib import contextmanager
@@ -310,6 +311,35 @@ class BuildSession(Session):
         return super()._journal(event_type, payload)
 
 
+class _WorkerDB(Kaos):
+    """Own all thread-local handles for the lifetime of one disposable copy.
+
+    The executor threads outlive the session. Closing just the coordinator's
+    handle leaves SQLite files locked on Windows after native tool calls.
+    """
+
+    def __init__(self, path):
+        self._handles = set()
+        self._handle_lock = threading.Lock()
+        self._finished = False
+        super().__init__(path)
+
+    def _get_conn(self):
+        with self._handle_lock:
+            if self._finished:
+                raise RuntimeError("This worker copy has already closed.")
+            conn = super()._get_conn()
+            self._handles.add(conn)
+            return conn
+
+    def shutdown(self):
+        with self._handle_lock:
+            self._finished = True
+            for conn in self._handles:
+                conn.close()
+            self._handles.clear()
+
+
 @contextmanager
 def _copy(source, snapshot, rules):
     with tempfile.TemporaryDirectory(prefix="kaos-build-") as folder:
@@ -320,7 +350,7 @@ def _copy(source, snapshot, rules):
         source._checkout_snapshot(snapshot, root)
         with BuildCopy(root, strict=not hostos.is_windows(), network=False) as ws:
             ws.scope = source.scope
-            db = Kaos(str(base / "worker.db"))
+            db = _WorkerDB(str(base / "worker.db"))
             try:
                 bank = MemoryBank(db._get_conn)
                 ws.originals = {}
@@ -339,7 +369,7 @@ def _copy(source, snapshot, rules):
                     ws.originals[added.entry_id] = item
                 yield ws, db
             finally:
-                db.close()
+                db.shutdown()
 
 
 def _combine(source, run, patches):

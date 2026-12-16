@@ -6,6 +6,7 @@ All notable changes to KAOS are documented here.
 
 - [Review missing boundary cases](docs/factory-cases.md) before starting a build. Customize suggestions in Advanced, or inspect them with the CLI and MCP.
 - Preserve the first failure category when a specialist changes from a draft to tools. A verified single-file submission can finish the assignment within the original budget.
+- Close temporary worker databases on every tool thread so Windows can remove the build folder after verification.
 - See how much one changed result would affect a specialist’s recent verification rate.
 
 ## [3.14.0] - 2026-12-15
