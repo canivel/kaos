@@ -1,8 +1,12 @@
 # Use Kaos away from the Mac
 
-The physical iPhone trial uses a local network. It stops working when the phone leaves that network. The [private cellular trial](../relay/README.md) adds a separate hibernating WebSocket relay for one Mac and one iPhone. It requires a dedicated deployment and a development build.
+There are two iPhone trials. The [Wi-Fi trial](../mobile/README.md#test-on-a-physical-iphone-over-wi-fi) needs a local network throughout. The [private cellular trial](../relay/README.md) uses the developer connection for setup, then sends encrypted messages over cellular through a hibernating WebSocket relay. Both require a development build.
 
-## What would run where
+## What the live relay test covered
+
+A scripted client connected to the deployed Worker and a disposable Desk project. The test rejected invalid and expired grants, resumed a pending permission after reconnecting, applied one approved file edit, rejected a repeated approval and verified revocation. A separate pair of sockets exchanged data in both directions after 70 seconds without traffic. These checks cover transport and authorization. Verifying the iPhone radio path requires a physical device. Confirm the billed duration in Cloudflare analytics.
+
+## Design for ongoing access
 
 - **Mac.** Keep the agent, workspace, credentials, permissions and history on the Mac. It needs to stay awake, connected to the internet and running Kaos. Have it initiate an outbound WebSocket to the relay. Never expose Desk, the model API, the local broker or a filesystem endpoint.
 - **Phone.** Pair in person and verify the device ID on the Mac. Store the device signing key in the iOS Keychain with device-only protection. Use short-lived connection credentials separate from the pairing secret. Reconnect over Wi-Fi or cellular. If iOS suspended the app, fetch status before offering another action.
