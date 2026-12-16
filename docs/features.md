@@ -15,6 +15,10 @@
 | Share a rule | Review the rule and sync it through a private team. | [Project checks](project-checks.md) |
 | Extend the harness | Use the CLI, connect an MCP server or inspect Factory runs and evidence from an editor. | [MCP integration](mcp-integration.md) |
 
+## Kaos 3.14.2
+
+Kaos looks up the checks that apply to each changed file in the current project. The [scan profiles](../benchmarks/factory/scan-profile.md) include the previous implementation and verify that both return the same results in the same order. Terminal chat closes the model session even if you exit without choosing Finish.
+
 ## Kaos 3.14.1
 
 [Review edge cases](factory-cases.md) before building. Inspect suggestions locally, customize criteria, and retain failure context if a specialist needs tools.
