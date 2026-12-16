@@ -1,0 +1,149 @@
+import CryptoKit
+import Foundation
+
+extension Data {
+    var hex: String { map { String(format: "%02x", $0) }.joined() }
+}
+
+struct Build: Decodable {
+    struct Worker: Decodable { let number: Int; let state: String; let attempts: Int }
+    struct Test: Decodable { let passed: Bool }
+    struct Note: Decodable { let id: Int; let text: String }
+    struct Usage: Decodable { let calls: Int?; let tokens: Int? }
+    let version: Int?
+    let state: String
+    let verified: Bool?
+    let workers: [Worker]?
+    let tests: [Test]?
+    let notes: [Note]?
+    let files: [String]?
+    let patch: String?
+    let usage: Usage?
+    let ticket: String?
+    let actions: [String]?
+    let role: String?
+}
+
+private final class LocalOnly: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+@MainActor
+final class ReviewSession: ObservableObject {
+    @Published private(set) var build: Build?
+    @Published private(set) var message = ""
+    @Published private(set) var busy = false
+    @Published private(set) var connected = false
+    private var key: P256.Signing.PrivateKey?
+    private var endpoint: URL?
+    private var device = ""
+    private var sequence = 0
+    private var generation = UUID()
+    private let network: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForResource = 8
+        config.httpShouldSetCookies = false
+        config.urlCache = nil
+        config.urlCredentialStorage = nil
+        return URLSession(configuration: config, delegate: LocalOnly(), delegateQueue: nil)
+    }()
+
+    private func post(_ body: Data, authorization: String) async throws -> Data {
+        guard let url = endpoint, body.count <= 4096 else { throw URLError(.badURL) }
+        let active = generation
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(authorization, forHTTPHeaderField: "Authorization")
+        let (data, reply) = try await network.data(for: request)
+        if (reply as? HTTPURLResponse)?.statusCode == 403 { throw URLError(.userAuthenticationRequired) }
+        guard active == generation, let result = reply as? HTTPURLResponse,
+              result.statusCode == 200, result.url == url, data.count <= 4_000_000
+        else { throw URLError(.badServerResponse) }
+        return data
+    }
+
+    func pair(_ input: String, port: String) async {
+        let code = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !busy, !connected else { return }
+        guard let n = UInt16(port), n > 0, code.utf8.count == 43,
+              code.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil
+        else { message = "Enter the local port and the 43-character invitation."; return }
+        endpoint = URL(string: "http://127.0.0.1:\(n)/v1/build")
+        busy = true
+        defer { busy = false }
+        do {
+            let signer = P256.Signing.PrivateKey()
+            let body = try JSONSerialization.data(withJSONObject: [
+                "action":"pair", "name":"Kaos iOS", "public":signer.publicKey.x963Representation.hex
+            ])
+            let data = try await post(body, authorization: "Bearer " + code)
+            struct Pair: Decodable { let device: String }
+            device = try JSONDecoder().decode(Pair.self, from: data).device
+            key = signer
+            connected = true
+            message = "Confirm Kaos iOS on the computer running Factory."
+        } catch { reset("Check the local connection and request a new invitation.") }
+    }
+
+    func send(_ action: String = "status", text: String = "", ticket: String? = nil) async {
+        guard let key, !busy, connected else { return }
+        busy = true
+        defer { busy = false }
+        sequence += 1
+        var values: [String:Any] = ["device":device, "action":action, "sequence":sequence]
+        if !["status","leave"].contains(action) {
+            guard let ticket, ticket == build?.ticket else {
+                message = "The build changed. Check its current state."; return
+            }
+            values["ticket"] = ticket
+            if action == "note" { values["text"] = text }
+        }
+        do {
+            let body = try JSONSerialization.data(withJSONObject: values)
+            let signature = try key.signature(for: body).rawRepresentation.hex
+            let data = try await post(body, authorization: "Device " + signature)
+            if action == "leave" { reset(""); return }
+            if action == "status" {
+                let next = try JSONDecoder().decode(Build.self, from: data)
+                if next.state == "pending" { return }
+                guard next.version == 1 else { throw URLError(.cannotParseResponse) }
+                build = next
+                message = ""
+            } else {
+                build = nil
+                message = "Request accepted. Refreshing the build…"
+            }
+        } catch {
+            if action == "status", let issue = error as? URLError, issue.code == .userAuthenticationRequired {
+                reset("Access ended. Request a new invitation on the computer running Factory.")
+                return
+            }
+            if action == "leave" { reset("Disconnected locally. Revoke the device on the host.") }
+            else if action == "status" {
+                build = nil
+                message = "Connection lost. Retrying status only. If the link expired, disconnect and pair again."
+            } else {
+                build = nil
+                message = "Could not confirm delivery. Check the build before trying again."
+            }
+        }
+    }
+
+    private func reset(_ explanation: String) {
+        generation = UUID()
+        device = ""
+        sequence = 0
+        key = nil
+        endpoint = nil
+        connected = false
+        build = nil
+        message = explanation
+    }
+}

@@ -1,0 +1,50 @@
+# Kaos Review on iOS and Android
+
+These development clients connect to the existing single-build Factory review host through a local connection. They use disposable credentials and require host confirmation. The desktop keeps the workspace and the authority to apply changes.
+
+| iOS simulator | Android emulator |
+| --- | --- |
+| ![Factory review on iOS](screens/ios-review.webp) | ![Factory review on Android](screens/android-review.webp) |
+
+## Try a build
+
+1. Start a disposable Factory build. Choose **Pair a device** and **Review** on the computer running Kaos. Keep the invitation private. It expires in two minutes.
+2. Make the host's local port available on the simulator's loopback address. The iOS simulator shares the Mac's local connection. For an Android emulator, run `adb -s emulator-5554 reverse tcp:48731 tcp:HOST_PORT`. Replace the emulator serial and host port with your test values.
+3. Enter the local port and invitation in Kaos Review. The host displays a pending request. Check that the device is yours before confirming.
+4. Check the verification status. Expand **Changes** on iOS or **Review changes** on Android to inspect the verified diff. Send a short note. Endorsing a change records support for that revision. The owner still needs to apply it.
+5. Revoke access from the desktop. The next status request clears the review. On Android, remove the test mapping with `adb -s emulator-5554 reverse --remove tcp:48731`.
+
+**Limitations** · The host listens on loopback. Use a trusted local connection. Do not publish the listening port. There is no public relay, mobile account, push service or background task. The apps hold keys in memory. Reopening after an app restart requires another invitation. A failed state-changing request requires a fresh status check and manual review. Physical devices, signed upgrades, assistive technology, voice input and sleep recovery require separate testing.
+
+## Reproduce the simulator trial
+
+Use dedicated test devices. The probe runs a disposable Factory job with a scripted edit and real verification. The probe creates its own local host, invites the QA app, confirms the device, waits for signed status updates and revokes it. Its temporary invitation never belongs to a personal project.
+
+Run these commands from the checkout with Kaos development dependencies installed. Choose an empty screenshots folder and substitute your own disposable simulator IDs. The probe uses a debug-only fixture stored in the simulator's private app folder.
+
+### iOS
+
+Install Xcode and XcodeGen. Boot your simulator. The project is configured for an unsigned debug build in the simulator.
+
+```sh
+mkdir -p /tmp/kaos-review-shots
+(cd mobile/ios && xcodegen generate)
+xcodebuild -project mobile/ios/KaosReview.xcodeproj -scheme KaosReview \
+  -configuration Debug -sdk iphonesimulator -destination "id=$SIMULATOR_ID" \
+  -derivedDataPath /tmp/KaosReview-build build
+xcrun simctl install "$SIMULATOR_ID" /tmp/KaosReview-build/Build/Products/Debug-iphonesimulator/KaosReview.app
+PYTHONPATH=. python mobile/probe.py ios "$SIMULATOR_ID" /tmp/kaos-review-shots
+```
+
+### Android
+
+Use JDK 17, Gradle 9.4.1 and Android SDK 36. Boot a dedicated emulator. Set `ANDROID_HOME` to your SDK and add its platform tools to your path.
+
+```sh
+mkdir -p /tmp/kaos-review-shots
+(cd mobile/android && gradle :app:assembleDebug)
+adb -s "$EMULATOR" install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk
+PYTHONPATH=. python mobile/probe.py android "$EMULATOR" /tmp/kaos-review-shots
+```
+
+Compare both screenshots per platform. The review should show one finished assignment and a note from the host. After revocation there should be no diff, review controls or discussion. See the [single-build protocol and access roles](../docs/factory-remote-review.md).

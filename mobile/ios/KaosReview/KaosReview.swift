@@ -1,0 +1,147 @@
+import SwiftUI
+
+struct KaosMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        var mark = Path()
+        for face in [[2,2,12,2,12,18,2,30], [2,38,31,2,43,2,14,38], [23,31,29,23.5,42,38,29,38]] as [[CGFloat]] {
+            for i in stride(from: 0, to: face.count, by: 2) {
+                let pt = CGPoint(x:face[i]*rect.width/44, y:face[i+1]*rect.height/40)
+                if i == 0 { mark.move(to:pt) } else { mark.addLine(to:pt) }
+            }
+            mark.closeSubpath()
+        }
+        return mark
+    }
+}
+
+@main
+struct KaosReview: App {
+    var body: some Scene { WindowGroup { ReviewView() } }
+}
+
+struct ReviewView: View {
+    @Environment(\.scenePhase) private var phase
+    @StateObject private var session = ReviewSession()
+    @State private var port = "48731"
+    @State private var code = ""
+    @State private var note = ""
+    @State private var pending: String?
+    @State private var ticket: String?
+    private let violet = Color(red:0.74, green:0.65, blue:1)
+    private let labels = ["pause":"Pause build", "cancel":"Cancel build", "endorse":"Endorse changes"]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment:.leading, spacing:20) {
+                    HStack(spacing:0) {
+                        KaosMark().fill(violet).frame(width:21,height:19)
+                        Text("aos").font(.title2.bold())
+                        Text("    /    Factory").foregroundStyle(.secondary).font(.headline)
+                    }.accessibilityElement(children:.ignore).accessibilityLabel("Kaos Factory")
+                    if let b = session.build { dashboard(b) }
+                    else if !session.connected { pairing }
+                    else { ProgressView("Waiting for Factory") }
+                    if !session.message.isEmpty { Text(session.message).foregroundStyle(.secondary) }
+                    if session.connected {
+                        HStack {
+                            Button("Refresh") { Task { await session.send() } }
+                            Spacer()
+                            Button("Disconnect", role:.destructive) {
+                                note = ""
+                                Task { await session.send("leave") }
+                            }
+                        }.disabled(session.busy)
+                    }
+                }.padding(22).frame(maxWidth:660,alignment:.leading)
+            }
+            .background(Color(red:0.053,green:0.051,blue:0.077))
+            .privacySensitive()
+            .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
+        }
+        .preferredColorScheme(.dark).tint(violet)
+        .onChange(of: session.connected) { _, active in
+            if !active { note = ""; pending = nil; ticket = nil }
+        }
+        .task(id: phase) {
+            guard phase == .active else { return }
+            #if DEBUG && targetEnvironment(simulator)
+            let file = URL.documentsDirectory.appending(path:"local-pilot.json")
+            if let data = try? Data(contentsOf:file),
+               let trial = try? JSONDecoder().decode([String:String].self,from:data) {
+                try? FileManager.default.removeItem(at:file)
+                await session.pair(trial["code"] ?? "", port:trial["port"] ?? "")
+            }
+            #endif
+            while !Task.isCancelled {
+                if pending == nil && session.connected { await session.send() }
+                try? await Task.sleep(for:.seconds(4))
+            }
+        }
+        .confirmationDialog("Confirm this action on the current build",
+            isPresented:Binding(get:{pending != nil},set:{if !$0 {pending=nil}}),titleVisibility:.visible) {
+            if let action=pending {
+                Button(labels[action] ?? action, role:action == "cancel" ? .destructive : nil) {
+                    let pin=ticket
+                    Task { await session.send(action,ticket:pin) }
+                }
+            }
+        }
+    }
+
+    private var pairing: some View {
+        Group {
+            Text("Review a build").font(.largeTitle.bold())
+            Text("Open Pair a device in Factory. Use a trusted local tunnel and enter the one-time invitation.").foregroundStyle(.secondary)
+            TextField("Local port",text:$port).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+            SecureField("Invitation code",text:$code).textFieldStyle(.roundedBorder).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("Request access") {
+                let token=code
+                code=""
+                Task { await session.pair(token,port:port) }
+            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(code.isEmpty || session.busy)
+        }
+    }
+
+    @ViewBuilder private func dashboard(_ b: Build) -> some View {
+        let workers = b.workers ?? []
+        let finished = workers.filter { $0.state == "finished" }.count
+        let tests = b.tests ?? []
+        let passed = tests.filter(\.passed).count
+        VStack(alignment:.leading,spacing:10) {
+            Text(b.state == "review" ? "Ready for review" : b.state.capitalized).font(.largeTitle.bold())
+            Text("Access · " + (b.role ?? "observe").capitalized).foregroundStyle(violet)
+            Text(workers.count == 1 ? (finished == 1 ? "Assignment finished" : "One assignment in progress") : "\(finished) of \(workers.count) assignments finished")
+            ProgressView(value:Double(finished), total:Double(max(1,workers.count))).tint(.mint)
+            if let calls=b.usage?.calls { Text("\(calls) model calls").foregroundStyle(.secondary) }
+        }.padding(18).background(violet.opacity(0.1),in:RoundedRectangle(cornerRadius:20))
+        Label(b.verified == true ? "Verification passed" : "Verification incomplete",
+              systemImage:b.verified == true ? "checkmark.circle.fill" : "circle.dotted")
+            .font(.headline).foregroundStyle(b.verified == true ? Color.mint : .secondary)
+        if !tests.isEmpty { Text("\(passed) of \(tests.count) checks passed") }
+        ForEach(workers,id:\.number) { w in
+            HStack { Text("Assignment \(w.number)"); Spacer(); Text(w.state.capitalized).foregroundStyle(.secondary) }
+        }
+        if let patch=b.patch {
+            DisclosureGroup("Changes · \(b.files?.count ?? 0) files") {
+                Text(patch).font(.system(.caption,design:.monospaced)).textSelection(.enabled)
+            }
+        }
+        ForEach(b.actions ?? [],id:\.self) { action in
+            if let name=labels[action] {
+                Button(name) { ticket=b.ticket; pending=action }.buttonStyle(.bordered).disabled(session.busy)
+            }
+        }
+        if ["review","control","evidence"].contains(b.role ?? "") {
+            Divider()
+            Text("Discussion").font(.headline)
+            ForEach(b.notes ?? [],id:\.id) { n in Text(n.text).textSelection(.enabled) }
+            TextField("Add a note",text:$note).textFieldStyle(.roundedBorder)
+            Button("Send note") {
+                let text=note
+                note=""
+                Task { await session.send("note",text:text,ticket:b.ticket) }
+            }.disabled(note.isEmpty || note.count>480 || session.busy)
+        }
+    }
+}
