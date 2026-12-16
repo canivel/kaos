@@ -261,7 +261,7 @@ async def test_credit_replay_leaves_out_what_the_replayed_conversation_taught(
     # a task that is not the source's (no source_session): nothing is left out
     seen.clear()
     await measure_credit(
-        afs, Workspace(repo, sandbox="none"), cand["entry_id"], "another task",
+        afs, Workspace(repo, sandbox="none"), cand["entry_id"], "run tests for another task",
         "grep -qx one a.txt", lambda: ACPBackend(spec(FAKE_ACTIONS=[{"say": "ok"}])),
         snapshot=cand["snapshot"])
     assert all(e["text"] in seen[0] for e in taught if e["layer"] == "state")

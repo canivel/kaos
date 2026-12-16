@@ -462,6 +462,7 @@ kaos lessons [OPTIONS] [COMMAND]
 
 | Sub-command | What it does | Options |
 |---|---|---|
+| `kaos lessons preview TASK` | Preview selected written memory and character count for a new chat. Makes no model call. | |
 | `kaos lessons ls` | List the memory bank for this repository | `--all`: include rejected and superseded |
 | `kaos lessons show ENTRY` | Show one entry's provenance: operations, versions, source events | none |
 | `kaos lessons add TEXT` | Add a lesson (or a state fact) by hand | `--state TEXT`: store as a state fact with this subject |

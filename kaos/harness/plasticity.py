@@ -60,6 +60,13 @@ did done been being help need want let lets like
 """.split())
 
 
+def task_terms(query: str) -> set[str]:
+    """Keep useful words and their local aliases, including non-English tokens."""
+    from kaos.recall import aliases, tokens
+    words = tokens(query) - _STOP - {"after", "before", "during", "while", "until", "through"}
+    return words | aliases(words)
+
+
 def _fts_query(text: str, max_terms: int = 12) -> str:
     """Turn free text into a safe FTS5 OR-query (quoted terms, no operators)."""
     seen: list[str] = []

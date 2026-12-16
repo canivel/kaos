@@ -741,23 +741,23 @@ shown in another project. Whether they help is unmeasured (gate H5).
 
 ### What a conversation is handed
 
-Memory is chosen for the task, not dumped. When you send the first message,
-`learning.select_memory` picks what goes with it, once per conversation:
+The first message selects written context once. Preview the project notes for a task with
+`kaos lessons preview "Fix login retries"` or pass `preview_task` to the MCP
+tool `harness_lessons`. The preview reports the selected entries and character
+count. It does not record a use, run checks or call a model.
 
-- A project with six lessons or fewer gets all of them.
-- Beyond six, the six slots go to: lessons that **match the task**, ordered by
-  the plasticity ranker (text relevance × success record × recency, the same
-  ranker skills use); then lessons with the **best evidence** whatever their
-  wording (measured credit, then pass rate); and two slots are kept for the
-  **newest lessons without a verdict**, so each one is used enough to be kept
-  or retired.
-- Project facts work the same way with a limit of twelve, and up to four
-  earlier notes that match the task are added.
-
-The conversation shows what was chosen ("4 of 23 lessons chosen for this
-task") and roughly how many tokens it cost. Only lessons that were handed over
-are credited or blamed for the result. A credit replay always includes the
-lesson it is measuring.
+- The experimental selector requires a matching word or local alias for
+  session-derived notes, even in a small project. An unrelated chat can receive
+  no notes. A paraphrase can miss useful information. Search the full memory
+  bank with `kaos lessons ls` when investigating a missing note.
+- Project-wide lessons and facts stored without a source session remain eligible.
+  Negative average credit after three or more paired measurements keeps an
+  entry out of ordinary recall. Credit replays can still force the target.
+- Kaos ranks eligible notes and fits up to six lessons, twelve facts and four
+  related observations in 6,000 characters. It drops whole entries before
+  attributing an outcome. Only delivered lessons and facts receive usage credit.
+- Deterministic checks run separately against edits. They do not consume
+  written memory slots. See [how we evaluate learning](roadmap/durable-checks.md).
 
 ### What a conversation is told about the project
 
@@ -772,9 +772,9 @@ With your first message the agent also gets a few plain facts
 Only conversations you are in get this block. Benchmark arms, background
 replays, reviewers and workers are handed what they were handed before.
 
-The limits (6, 2, 12, 4) are judgement calls. Matching is by words, not
-meaning: KAOS uses no embeddings. Whether choosing beats sending everything
-has not been measured (gate H6). Benchmark arms (`skills=False`) still get the
+The limits are engineering choices. Matching uses words and local aliases.
+The [offline recall audit](../benchmarks/recall/README.md) measures which notes
+are included. Whether the change improves coding outcomes remains open (gate H6). Benchmark arms (`skills=False`) still get the
 whole bank at start, as their lock describes.
 
 ### How deep to learn, and who decides

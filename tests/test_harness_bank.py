@@ -185,3 +185,51 @@ def test_what_was_turned_down_is_not_learned_again_under_the_same_words(tmp_path
     assert old.accepted
     assert old.entry_id in {e["entry_id"] for e in bank.replay(scope)}
     afs.close()
+
+
+def test_recall_filters_session_prose_before_filling_slots(bank):
+    from kaos.harness.learning import preview_memory
+
+    from_session = dict(session_id="previous")
+    bank.add(S, "record", "Use a database transaction for every import", kind="lesson", **from_session)
+    bank.add(S, "state", "The old checkout page used blue", subject="theme", **from_session)
+    bank.add(S, "history", "Use the old checkout for testing", kind="event", **from_session)
+    bank.add(S, "record", "Never mention this database record", kind="lesson", status="pending")
+    bank.add("/other", "record", "Database from a different project", kind="lesson")
+    assert preview_memory(bank, S, "Please fix the avatar for me")["entries"] == []
+    rows = preview_memory(bank, S, "Fix db retries")["entries"]
+    assert [r["text"] for r in rows] == ["Use a database transaction for every import"]
+    bank.add(S, "record", "Handwritten project convention", kind="lesson")
+    assert "Handwritten" in build_preface(bank, S, "Fix avatars", select=True)[0]
+    assert "old checkout" in build_preface(bank, S, "Fix avatars")[0]  # locked benchmark arm
+    assert all(e["uses"] == 0 for e in bank.entries(S))
+
+
+def test_negative_credit_requires_multiple_pairs_and_replay_can_force(bank):
+    from kaos.harness.plasticity import MIN_CREDIT_RUNS
+    eid = bank.add(S, "record", "Avoid database transactions", kind="lesson",
+                   session_id="source").entry_id
+    for _ in range(MIN_CREDIT_RUNS - 1):
+        bank.record_credit(eid, -1)
+    assert build_preface(bank, S, "database", select=True)[1] == [eid]
+    bank.record_credit(eid, -1)
+    assert build_preface(bank, S, "database", select=True) == ("", [])
+    assert build_preface(bank, S, "avatar", select=True, force=(eid,))[1] == [eid]
+    assert not build_preface(bank, S, "database", select=True, force=(eid,),
+                             exclude=frozenset([eid]))[1]
+
+
+def test_preface_never_scores_partial_or_invisible_entries(bank):
+    from kaos.harness.learning import preview_memory
+    for n in range(5):
+        bank.add(S, "record", f"refund {n} " + ("a" * 1900) + f" END{n}", kind="lesson")
+    target = bank.lessons(S)[-1]["entry_id"]
+    text, ids = build_preface(bank, S, "refund", select=True)
+    assert len(ids) == 3 and len(text) <= 6000 and text.count(" END") == 3
+    assert all((item["text"] in text) == (item["entry_id"] in ids) for item in bank.lessons(S))
+    info = preview_memory(bank, S, "refund")
+    assert info["chars"] == len(text) and [e["id"] for e in info["entries"]] == ids
+    options = dict(select=True, force=(target,))
+    treatment = build_preface(bank, S, "refund", **options)[1]
+    control = build_preface(bank, S, "refund", without_entry=target, **options)[1]
+    assert target in treatment and control == [i for i in treatment if i != target]

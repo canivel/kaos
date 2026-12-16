@@ -1548,9 +1548,9 @@ class Session:
         """Hand the first prompt the lessons and facts that fit it."""
         self._memory_pending = False
         try:
-            from kaos.harness.learning import build_preface, select_memory
+            from kaos.harness.learning import render_selection, select_memory
             chosen = select_memory(self.bank, self.scope, task)
-            block, ids = build_preface(self.bank, self.scope, task, select=True)
+            block, ids = render_selection(self.bank, self.scope, chosen)
         except Exception:  # noqa: BLE001 — memory is an extra, never a blocker
             return
         if not block:

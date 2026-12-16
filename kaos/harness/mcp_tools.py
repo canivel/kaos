@@ -52,6 +52,8 @@ TOOLS: list[dict[str, Any]] = [
                     "how often each was used and how often the work then passed its tests.",
      "input_schema": {"type": "object", "properties": {
          "cwd": _CWD,
+         "preview_task": {"type": "string",
+                          "description": "Show the written memory a new chat would receive. Use alone with cwd."},
          "status": {"type": "string", "enum": ["active", "pending", "all"],
                     "default": "active"},
          "query": {"type": "string",
@@ -237,6 +239,11 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             proposed=len(record["candidates"]), saved=len(record.get("learned", []))))
     if name == "harness_lessons":
         bank, scope = MemoryBank(afs._get_conn), _scope(args.get("cwd"))
+        if "preview_task" in args:
+            from kaos.harness.learning import preview_memory
+            if args.get("query") or args.get("status", "active") != "active":
+                raise ValueError("Use preview_task alone with cwd.")
+            return json.dumps(preview_memory(bank, scope, args["preview_task"]))
         limit = max(1, min(int(args.get("limit") or 40), 200))
         if args.get("query"):
             rows = bank.search(scope, str(args["query"]), limit=limit)

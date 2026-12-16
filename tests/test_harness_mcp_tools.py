@@ -63,3 +63,20 @@ def test_models_connectors_and_commands_are_read_only_views(afs, repo, monkeypat
     assert {"/swarm", "/plan", "/goal"} <= names
     with pytest.raises(ValueError, match="unknown harness tool"):
         mcp_tools.dispatch(afs, "harness_set_order", {})
+
+
+def test_task_preview_is_read_only_and_matches_cli(afs, repo):
+    from click.testing import CliRunner
+    from kaos.cli.harness import lessons
+    scope = scope_key(str(repo))
+    bank = MemoryBank(afs._get_conn)
+    for name in ("authentication", "database"):
+        bank.add(scope, "record", name + " convention", kind="lesson", session_id="s")
+    db = afs.conn.execute("pragma database_list").fetchone()[2]
+    before = bank.entries(scope)
+    result = call(afs, "harness_lessons", cwd=str(repo), preview_task="Fix login")
+    assert [e["text"] for e in result["entries"]] == ["authentication convention"]
+    cli = CliRunner().invoke(lessons, ["--db", db, "--cwd", str(repo), "preview", "Fix login"])
+    assert cli.exit_code == 0, cli.exception
+    assert json.loads(cli.output) == result
+    assert bank.entries(scope) == before

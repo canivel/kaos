@@ -713,6 +713,19 @@ def lessons_ls(ctx, show_all=False):
         _print_entries(entries)
 
 
+@lessons.command("preview")
+@click.argument("task")
+@click.pass_context
+def lessons_preview(ctx, task):
+    """Show which written memories a new chat would receive for TASK."""
+    from kaos.harness.learning import preview_memory
+
+    if not task.strip():
+        raise click.UsageError("A task is required.")
+    result = preview_memory(ctx.obj["bank"], ctx.obj["scope"], task)
+    click.echo(json.dumps(result, indent=2, ensure_ascii=False))
+
+
 @lessons.command("accept")
 @click.argument("ids", nargs=-1)
 @click.pass_context
