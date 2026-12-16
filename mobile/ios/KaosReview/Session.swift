@@ -1,3 +1,4 @@
+import Combine
 import CryptoKit
 import Foundation
 
@@ -34,8 +35,21 @@ private final class LocalOnly: NSObject, URLSessionTaskDelegate {
     }
 }
 
+struct NoteDraft {
+    var text = ""
+    private var unconfirmed: String?
+    var message: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var needsConfirmation: Bool { !message.isEmpty && message == unconfirmed }
+    mutating func interrupted(_ sent: String) { unconfirmed = sent }
+    mutating func accepted(_ sent: String) {
+        if message == sent { text = "" }
+        if unconfirmed == sent { unconfirmed = nil }
+    }
+}
+
 @MainActor
 final class ReviewSession: ObservableObject {
+    @Published var draft = NoteDraft()
     @Published private(set) var build: Build?
     @Published private(set) var message = ""
     @Published private(set) var busy = false
@@ -135,6 +149,7 @@ final class ReviewSession: ObservableObject {
                 struct Receipt: Decodable { let accepted: String }
                 guard try JSONDecoder().decode(Receipt.self, from: data).accepted == action
                 else { throw URLError(.badServerResponse) }
+                if action == "note" { draft.accepted(text) }
                 uncertain = false
                 build = nil
                 message = "Request accepted. Refreshing the build…"
@@ -150,6 +165,7 @@ final class ReviewSession: ObservableObject {
                 message = "Connection lost. Retrying status only. If the link expired, disconnect and pair again."
             } else {
                 build = nil
+                if action == "note" { draft.interrupted(text) }
                 uncertain = true
                 message = "Could not confirm delivery. Check the build before trying again."
             }
@@ -158,6 +174,7 @@ final class ReviewSession: ObservableObject {
 
     private func reset(_ explanation: String) {
         generation = UUID()
+        draft = NoteDraft()
         uncertain = false
         device = ""
         sequence = 0

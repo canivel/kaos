@@ -60,3 +60,21 @@ On a disposable Android emulator, combine `--interact --interrupt`. The probe op
 For larger text, increase the simulator's text size and repeat the review. The iOS view stacks assignment labels and actions at accessibility sizes. Android labels the progress indicator and uses the system text scale. You can use a keyboard with dictation to draft a note, then review it and tap **Send note**. The app does not request microphone access. Keyboard providers control whether voice input is available and how audio is processed.
 
 These trials cover a dropped response on the local transport. Physical sleep, changing networks, VoiceOver, TalkBack, dictation with permissions denied and background notifications still need device tests.
+
+### What happens to a note if the connection drops?
+
+The draft stays in memory for this paired session. A successful receipt clears the matching text. If you edited the draft while waiting for a receipt, the new text stays in the editor. Closing the client, losing access or disconnecting can discard an unsent draft.
+
+If a receipt is lost, read the discussion after reconnecting. On iOS, tap **Review resend** to check whether to send the unchanged note again. On Android, tapping **Send note** again opens a confirmation. Tap **Back** if the note already appears. Status checks never send your note.
+
+![Android asking before sending an unconfirmed note twice](screens/android-resend.webp)
+
+The Android interruption test tries the same note again, chooses **Back**, and confirms that the host received one note. For the iOS session code on a development Mac, run these tests from the repository root.
+
+```sh
+PYTHONPATH=. python mobile/receipt_probe.py
+swiftc mobile/ios/KaosReview/Session.swift mobile/ios/DraftChecks.swift -o ./draft-checks
+./draft-checks
+```
+
+The first test drops a real receipt on a disposable loopback host and checks the surviving draft, a different note and revocation. The second covers editing the text before the first receipt arrives. Neither test exercises the iOS confirmation dialog on a physical phone.

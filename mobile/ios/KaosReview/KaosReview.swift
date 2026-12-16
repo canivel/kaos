@@ -26,7 +26,7 @@ struct ReviewView: View {
     @StateObject private var session = ReviewSession()
     @State private var port = "48731"
     @State private var code = ""
-    @State private var note = ""
+    @State private var resend: String?
     @State private var pending: String?
     @State private var ticket: String?
     private let violet = Color(red:0.74, green:0.65, blue:1)
@@ -53,7 +53,6 @@ struct ReviewView: View {
                             Button("Refresh") { Task { await session.send() } }
                             if !textSize.isAccessibilitySize { Spacer() }
                             Button("Disconnect", role:.destructive) {
-                                note = ""
                                 Task { await session.send("leave") }
                             }
                         }.disabled(session.busy)
@@ -66,11 +65,11 @@ struct ReviewView: View {
         }
         .preferredColorScheme(.dark).tint(violet)
         .onChange(of: session.connected) { _, active in
-            if !active { note = ""; pending = nil; ticket = nil }
+            if !active { resend = nil; pending = nil; ticket = nil }
         }
         .onChange(of: phase, initial: true) { _, next in
             session.visibility(next == .active)
-            if next != .active { pending = nil; ticket = nil }
+            if next != .active { resend = nil; pending = nil; ticket = nil }
         }
         .task(id: phase) {
             guard phase == .active else { return }
@@ -83,7 +82,7 @@ struct ReviewView: View {
             }
             #endif
             while !Task.isCancelled {
-                if pending == nil && session.connected { await session.send() }
+                if pending == nil && resend == nil && session.connected { await session.send() }
                 try? await Task.sleep(for:.seconds(4))
             }
         }
@@ -158,18 +157,31 @@ struct ReviewView: View {
             Divider()
             Text("Discussion").font(.headline).accessibilityAddTraits(.isHeader)
             ForEach(b.notes ?? [],id:\.id) { n in Text(n.text).textSelection(.enabled) }
-            TextField("Add a note",text:$note).textFieldStyle(.roundedBorder)
+            TextField("Add a note",text:$session.draft.text).textFieldStyle(.roundedBorder)
                 .accessibilityLabel("Add a note")
                 .accessibilityHint("Use the keyboard to type or dictate. Review before sending.")
-            let draft = note.trimmingCharacters(in: .whitespacesAndNewlines)
+            let draft = session.draft.message
             let invalid = draft.unicodeScalars.count > 480 || draft.rangeOfCharacter(from: .controlCharacters.union(.newlines)) != nil
             Text(invalid ? "Use one line of up to 480 characters." : "Type or dictate with your keyboard. Review before sending.")
                 .font(.footnote).foregroundStyle(.secondary)
-            Button("Send note") {
-                let text=draft
-                note=""
-                Task { await session.send("note",text:text,ticket:b.ticket) }
+            Button(session.draft.needsConfirmation ? "Review resend" : "Send note") {
+                if session.draft.needsConfirmation {
+                    resend = draft
+                    ticket = b.ticket
+                } else {
+                    Task { await session.send("note",text:draft,ticket:b.ticket) }
+                }
             }.buttonStyle(.borderedProminent).controlSize(.large).disabled(draft.isEmpty || invalid || session.busy)
+            .confirmationDialog("This note may already be in the discussion.",
+                isPresented:Binding(get:{resend != nil},set:{if !$0 {resend=nil}}), titleVisibility:.visible) {
+                if let text=resend {
+                    Button("Send again") {
+                        let pin=ticket
+                        Task { await session.send("note", text:text, ticket:pin) }
+                    }
+                    Button("Back",role:.cancel) {}
+                }
+            }
         }
     }
 }

@@ -27,7 +27,7 @@ public final class MainActivity extends Activity {
     private boolean busy,active,confirming,uncertain;
     private int viewID;
     private AlertDialog confirmation;
-    private String draft="";
+    private String draft="",unconfirmed="";
     private LinearLayout screen;
     private ScrollView scroll;
     private EditText note;
@@ -96,7 +96,7 @@ public final class MainActivity extends Activity {
     private void home(String explanation) {
         main.removeCallbacks(tick);
         session=null;
-        draft="";
+        draft=unconfirmed="";
         uncertain=false;
         note=null;
         lastFrame="";
@@ -161,8 +161,9 @@ public final class MainActivity extends Activity {
                     if (!action.equals("status")) {
                         uncertain=false;
                         if (action.equals("note")) {
-                            draft="";
-                            if (note!=null) note.setText("");
+                            if (unconfirmed.equals(message)) unconfirmed="";
+                            if (draft.trim().equals(message)) draft="";
+                            if (note!=null && note.getText().toString().trim().equals(message)) note.setText("");
                         }
                         waiting("Request accepted. Refreshing the build…");
                         refresh();
@@ -182,6 +183,7 @@ public final class MainActivity extends Activity {
                         home("Access ended. Request a new invitation on the computer running Factory.");
                     else {
                         if (!action.equals("status")) uncertain=true;
+                        if (action.equals("note")) unconfirmed=message;
                         waiting("Connection interrupted. Retrying status only.");
                         if (active) main.postDelayed(tick,4000);
                     }
@@ -189,14 +191,15 @@ public final class MainActivity extends Activity {
             }
         });
     }
-    private void approve(String label,String action) {
+    private void approve(String label,String action) { confirm(label,action,null); }
+    private void confirm(String label,String action,String message) {
         if (current==null) return;
         String ticket=current.optString("ticket");
         confirming=true;
         main.removeCallbacks(tick);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(label+"?")
-            .setMessage("This applies to the build you just reviewed.")
-            .setPositiveButton("Confirm",(d,which)->send(action,ticket,null))
+            .setMessage(message==null ? "This applies to the build you just reviewed." : "This note may already be in the discussion.")
+            .setPositiveButton(message==null?"Confirm":"Send again",(d,which)->send(action,ticket,message))
             .setNegativeButton("Back",null).create();
         confirmation=dialog;
         dialog.setOnDismissListener(d->{confirmation=null;confirming=false;if(!busy)refresh();});
@@ -271,9 +274,10 @@ public final class MainActivity extends Activity {
             button("Send note",()->{
                 String value=note.getText().toString().trim();
                 if (!value.isEmpty() && value.codePointCount(0,value.length())<=480
-                        && value.codePoints().noneMatch(Character::isISOControl))
-                    send("note",current.optString("ticket"),value);
-                else note.setError("Enter one line up to 480 characters.");
+                        && value.codePoints().noneMatch(Character::isISOControl)) {
+                    if (value.equals(unconfirmed)) confirm("Resend note","note",value);
+                    else send("note",current.optString("ticket"),value);
+                } else note.setError("Enter one line up to 480 characters.");
             });
         }
         button("Refresh",this::refresh);

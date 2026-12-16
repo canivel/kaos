@@ -235,7 +235,18 @@ async def probe(platform, device, shots, interact=False, interrupt=False):
                                     network.sent.count("endorse") == network.sent.count("note") == 1
                                 )
                                 assert len([n for n in host.notes if n["author"] == key]) == 1
-                                print("Lost note receipt. Exactly one note and one endorsement.")
+                                # Trying to resend the retained text must open a dialog.
+                                # Dismiss it and check the host did not receive a duplicate.
+                                await asyncio.to_thread(press, device, "Send note")
+                                await asyncio.sleep(0.5)
+                                await asyncio.to_thread(capture, "resend")
+                                await asyncio.to_thread(press, device, "Back")
+                                await asyncio.sleep(1)
+                                assert network.sent.count("note") == 1
+                                assert len([n for n in host.notes if n["author"] == key]) == 1
+                                print(
+                                    "Retained the draft. Declined a duplicate. One note and one endorsement."
+                                )
                             await asyncio.to_thread(capture, "discussion")
                             print("Verified endorsement and signed discussion.")
                         host.manage("revoke", key)
