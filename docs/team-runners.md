@@ -28,7 +28,7 @@ To reproduce the screen in a development checkout, install the project's develop
 ```sh
 PYTHONPATH=. python scripts/factory_runner_smoke.py
 PYTHONPATH=. python benchmarks/factory/runners/race.py --workers 6 --jobs 60
-python -m pytest -q tests/test_runner_store.py tests/test_runner_factory.py tests/test_runner_sync.py
+python -m pytest -q tests/test_runner_store.py tests/test_runner_factory.py tests/test_runner_sync.py tests/test_runner_archive.py
 ```
 
 The first command opens a temporary desktop server and checks the screen in headless Chrome. Set `KAOS_SHOTS` to an existing directory to keep screenshots. The second starts six processes competing for the same queue. The third exercises the real Factory with scripted model responses, including a change that passes its smoke test and fails independent acceptance. Each command uses temporary data.
@@ -55,6 +55,21 @@ The host must authenticate the principal before it calls `Coordinator.bind`. Onl
 The host keeps job metadata, principal identifiers and audit records until an administrator retires the project. A backup contains these records. Store it privately, and keep the expected digest separately. A digest confirms a match to a trusted checkpoint. It cannot establish who created an untrusted backup.
 
 Restore only after taking the previous host offline. The replacement starts with one administrator. Reauthorize people and bind folders again. Unstarted jobs are cancelled. Started jobs need reconciliation. Retirement removes live metadata for that project and leaves a scope digest to reject reuse on the same host. Separate backups, local Factory history, Git check files and local memory have their own retention settings.
+
+### Rehearse checkpoint recovery
+
+Run `python -m pytest -q tests/test_runner_archive.py` in the pilot checkout. It creates disposable files and keys, interrupts a runner, restores its budget, and terminates a child process before a deletion commits. No live team is involved.
+
+For a portable rehearsal, run `PYTHONPATH=. python scripts/factory_restore_smoke.py create FIRST` with an empty private directory named FIRST. Copy only `checkpoint.db` and `qa-fixture.json` into a new private directory on the second test system. Run the script with `restore SECOND` there. Return both updated files to a third empty test directory and run `return THIRD`. The test fixture contains disposable secrets. Delete the three directories after the trial. Never use the fixture format for real data.
+
+A macOS to Linux container round trip on one Mac held 12 of 25 calls after interruption. The restored host denied the old lease. Reconciling one call left 24 available on return. This did not exercise a network connection or a second physical machine.
+
+For the host integration, [Checkpoints](../kaos/harness/runner_archive.py) keeps one encrypted recovery copy per project. Supply a distinct random 32-byte key and store it outside both databases. Keep the returned checkpoint digest in a separate trusted record. Do not accept a digest supplied by the backup. An operator with the key and digest can read the event history. This host API is unavailable through chat, CLI or MCP.
+
+1. Call `save(project, key, previous=None)` as the administrator. Use the current digest as `previous` on each refresh. Concurrent refreshes cannot overwrite a newer revision. Diverging audit histories require manual review.
+2. Test `audit(org, project, key, expected=digest)` against the approved record. The database contains encrypted project data, a scope hash and the checkpoint digest. Store both files privately.
+3. Take the old host offline. Reconcile any activity after the checkpoint before assigning work. Call `restore` on an empty host with a new administrator and the pinned digest. Check interrupted jobs, role assignments and available calls before authorizing a runner. A snapshot cannot detect work on another machine.
+4. For a project with a managed copy, finish outstanding work, refresh the checkpoint and use `Checkpoints.retire(project, key, expected=digest)`. Both local databases must use rollback journals. A failed write leaves both copies available. The host-only `Project.retire` removes the live record alone. The coordinated operation removes both active records and keeps identifiers hashed to reject reuse. It cannot remove outside copies or guarantee physical media erasure.
 
 ## Release criteria
 
