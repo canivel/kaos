@@ -19,6 +19,8 @@ Suppose an engineer fixes duplicate offline submissions. A replayed submission m
 
 These are vendor experiments and preprints. None evaluates this Kaos build. Anthropic’s [agent memory article](https://www.anthropic.com/research/components-of-agent-memory), published November 6, is additional background outside the review window.
 
+The [prioritized experiments](harness-factory-priorities.md) apply these findings to chat and Software Factory.
+
 ## Proposed evaluation loop
 
 1. **Capture the decision.** Record the project scope, correction, test identity, affected files and version. Keep prose in the audit record. Exclude secrets and raw transcripts.

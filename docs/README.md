@@ -34,7 +34,7 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 
 [Read the 240-run development benchmark and team replay results](../benchmarks/factory/preview.md)
 
-[See what works locally and what still needs validation for 3.9 through 4.1](roadmap/releases-39-41.md)
+[Release requirements through 4.0](roadmap/releases-39-41.md) · [Harness and Software Factory priorities](roadmap/harness-factory-priorities.md)
 
 [Schedule a fix, intervene and inspect the result](factory-39.md) · [Narrated demo](https://youtu.be/-1KsyJFTXXA) · [Compare workflows with Devin](devin-comparison.md)
 

@@ -30,7 +30,7 @@
 
 A skipped suite can still return exit code zero. Kaos flags recognized empty and fully skipped runs during verification and excludes them from learning decisions. Use `kaos lessons show <id>` to see how many evaluations counted.
 
-[How Kaos matches checks to files](benchmarks/factory/scan-profile.md) · [How Kaos evaluates learning](docs/roadmap/durable-checks.md) · [How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](benchmarks/matched/paired-results/README.md)
+[How Kaos matches checks to files](benchmarks/factory/scan-profile.md) · [How Kaos evaluates learning](docs/roadmap/durable-checks.md) · [Next harness and Factory experiments](docs/roadmap/harness-factory-priorities.md) · [How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](benchmarks/matched/paired-results/README.md)
 
 ## Kaos 4.0 development preview
 

@@ -2,6 +2,8 @@
 
 These are the release targets and the evidence required for each. Kaos 3.9 covers local Factory work and GitHub intake. [Link one Linear issue](../factory-39.md#link-a-linear-issue-through-mcp) through the existing MCP sign-in. The CLI can [watch selected Linear keys](../factory-39.md#watch-specific-linear-issues) with a separately approved plan and a per-job budget. Each release needs a tested installer, a verified update from the previous release, a matching Python package, working help and MCP responses, and published documentation and video links for its supported features.
 
+The [harness and Software Factory priorities](harness-factory-priorities.md) explain which improvements to test first and how to measure them.
+
 **Current priorities** include [durable checks and cross-model evaluation](durable-checks.md), [model-directed planning](../factory-planning.md), verification, recovery and team operations. The specialist experiment ended with 3.14.5.
 
 | Target | Scope | Required before release |

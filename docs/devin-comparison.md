@@ -1,6 +1,6 @@
 # Devin and Kaos Software Factory
 
-Reviewed December 14, 2026. This compares Cognition’s documentation with the [Kaos 3.8 release](https://github.com/canivel/kaos/releases/tag/desktop-v3.8.0). We did not run a paid Devin session or measure its speed, cost or success rate. The links describe supported workflows. They do not establish which product is more accurate.
+Reviewed December 14, 2026. Updated the Devin Knowledge entry on December 16. This compares Cognition’s documentation with the [Kaos 3.8 release](https://github.com/canivel/kaos/releases/tag/desktop-v3.8.0). We did not run a paid Devin session or measure its speed, cost or success rate. The links describe supported workflows. They do not establish which product is more accurate.
 
 | Developer task | Devin documentation | Kaos 3.8 | Next test for Kaos |
 | --- | --- | --- | --- |
@@ -9,7 +9,7 @@ Reviewed December 14, 2026. This compares Cognition’s documentation with the [
 | Coordinate workers | [A coordinating Devin](https://cognition.com/blog/devin-can-now-manage-devins) can delegate and follow up with other sessions. | A plan names up to four workers, prerequisites, models and fallback assignments. | Lose a worker and recover only the unfinished assignment. |
 | Inspect a running app | [Browser previews](https://docs.devin.ai/work-with-devin/browser-previews) expose a running app through a private link. | Chrome replays a static site with simulated requests and local screenshots. | Drop a response from a running test service and verify one stored upload. |
 | Review a change | [Devin Review](https://docs.devin.ai/work-with-devin/devin-review) reviews pull requests and tracks revisions. | An operator checks the combined change and approves a draft PR. | Change the base branch after review. Require fresh checks and approval before publishing. |
-| Reuse a correction | [Knowledge](https://docs.devin.ai/product-guides/knowledge) suggests entries from feedback and retrieves them using descriptions. | Eligible corrections produce executable checks. Kaos can replay shared checks after a Git sync. | Record separately whether a retrieved note, an automatic check or a person caught the recurrence. |
+| Reuse a correction | Cognition now [recommends Skills in Plugins](https://docs.devin.ai/product-guides/knowledge) for shared instructions. It is migrating existing Knowledge entries. | Eligible corrections produce executable checks. Kaos can replay shared checks after a Git sync. | Record separately whether a retrieved note, an automatic check or a person caught the recurrence. |
 
 The first priority is reliable unattended execution. A schedule is useful only if interrupted runs stay visible, a changed checkout blocks execution and approvals cannot be reused for a different change. Next, expand browser checks to running applications and measure how often a second developer benefits from a verified correction.
 
