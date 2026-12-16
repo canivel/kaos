@@ -190,3 +190,91 @@ with Checkpoints(vault)._db(p.host.path) as db:
     fresh = Coordinator(host.path).bind(*SCOPE, "owner")
     assert fresh.status()["available"] == 10
     assert Checkpoints(v.path).audit(*SCOPE, k, expected=pin) == fresh.audit()
+
+
+def test_rotation_preserves_reviewed_state_and_records_no_keys(scenario, tmp_path):
+    host, admin, vault, old = scenario
+    replacement = os.urandom(32)
+    other = ("separate", SCOPE[1])
+    host.provision(*other, "admin", 4, PLAN["checks"])
+    other_key = os.urandom(32)
+    other_pin = vault.save(host.bind(*other, "admin"), other_key, previous=None)
+    pin = vault.save(admin, old, previous=None)
+    before = admin.status()
+    new_pin = vault.rotate(admin, old, replacement, expected=pin)
+    assert new_pin != pin and admin.status() == before
+    assert admin.backup()[1] == new_pin
+    assert vault.audit(*SCOPE, replacement, expected=new_pin) == admin.audit()
+    assert admin.audit()[-1]["action"] == "checkpoint_rotated"
+    assert admin.audit()[-1]["actor"] == "owner"
+    for key, digest in [(old, pin), (old, new_pin), (replacement, pin)]:
+        with pytest.raises(ValueError):
+            vault.audit(*SCOPE, key, expected=digest)
+    for path in (host.path, vault.path):
+        for secret in (old, replacement):
+            assert secret not in path.read_bytes()
+            assert secret.hex().encode() not in path.read_bytes()
+    assert vault.audit(*other, other_key, expected=other_pin) == host.bind(*other, "admin").audit()
+    dest = Coordinator(tmp_path / "restored.db")
+    vault.restore(dest, *SCOPE, "new-owner", replacement, expected=new_pin)
+    assert dest.bind(*SCOPE, "new-owner").status() == before
+    vault.retire(admin, replacement, expected=new_pin)
+
+
+def test_rotation_needs_live_approval_and_rolls_back_both_databases(scenario):
+    host, admin, vault, old = scenario
+    pin = vault.save(admin, old, previous=None)
+    replacement = os.urandom(32)
+    for current, new, digest in [
+        (old, old, pin),
+        (old, b"short", pin),
+        (replacement, old, pin),
+        (old, replacement, "0" * 64),
+    ]:
+        with pytest.raises(ValueError):
+            vault.rotate(admin, current, new, expected=digest)
+    with pytest.raises(PermissionError):
+        vault.rotate(host.bind(*SCOPE, "submitter"), old, replacement, expected=pin)
+    admin.set_budget(14)
+    with pytest.raises(ValueError, match="changed"):
+        vault.rotate(admin, old, replacement, expected=pin)
+    pin = vault.save(admin, old, previous=pin)
+    with vault._db() as db:
+        db.execute("""CREATE TRIGGER fail_rotate BEFORE UPDATE ON checkpoints
+                      BEGIN SELECT RAISE(ABORT,'simulated write failure'); END;""")
+    with pytest.raises(sqlite3.IntegrityError):
+        vault.rotate(admin, old, replacement, expected=pin)
+    assert admin.backup()[1] == pin
+    assert admin.audit() == vault.audit(*SCOPE, old, expected=pin)
+
+
+def test_only_one_concurrent_rotation_commits(scenario):
+    _, admin, vault, old = scenario
+    pin = vault.save(admin, old, previous=None)
+
+    def rotate(_):
+        new = os.urandom(32)
+        try:
+            return new, Checkpoints(vault.path).rotate(admin, old, new, expected=pin)
+        except ValueError:
+            return None
+
+    with ThreadPoolExecutor(6) as pool:
+        results = [r for r in pool.map(rotate, range(6)) if r]
+    [(new, current)] = results
+    assert vault.audit(*SCOPE, new, expected=current) == admin.audit()
+    assert sum(e["action"] == "checkpoint_rotated" for e in admin.audit()) == 1
+
+
+@pytest.mark.parametrize("side", ["live", "vault"])
+def test_rotation_checks_both_writes(scenario, side):
+    host, admin, vault, old = scenario
+    pin = vault.save(admin, old, previous=None)
+    target, table = (host, "runner_projects") if side == "live" else (vault, "checkpoints")
+    with target._db() as db:
+        db.execute(f"""CREATE TRIGGER skip_write BEFORE UPDATE ON {table}
+                       BEGIN SELECT RAISE(IGNORE); END;""")
+    with pytest.raises(ValueError, match="could not"):
+        vault.rotate(admin, old, os.urandom(32), expected=pin)
+    assert vault.audit(*SCOPE, old, expected=pin) == admin.audit()
+    assert admin.backup()[1] == pin
