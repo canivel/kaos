@@ -38,7 +38,25 @@ async function run(url) {
     assert.equal(await request.inputValue(),'Build a recipe book');
     assert.doesNotMatch(await body.innerText(),/Data Science|Assignment|Run limits/);
     await page.click('#fx-close');
+    // Reopening a draft restores its previous commands before the project scan replies.
+    let resumeScan;
+    const hold=new Promise(resolve=>{resumeScan=resolve;});
+    const inspecting=page.waitForRequest(r=>r.url().endsWith('/factory')&&r.postDataJSON()?.action==='inspect');
+    const pauseScan=async route=>{
+      if(route.request().postDataJSON()?.action==='inspect')await hold;
+      await route.continue();
+    };
+    await page.route('**/factory',pauseScan);
     await draft('');
+    await inspecting;
+    const edit=page.getByLabel('Change the verification plan');
+    await edit.waitFor();
+    try {
+      assert(await edit.isDisabled(), 'Wait for project checks before accepting edits');
+      assert(await body.getByLabel(/Allow automatic edits and shell commands/).isDisabled());
+    } finally {resumeScan();}
+    await page.locator('input[aria-label="Change the verification plan"]:enabled').waitFor();
+    await page.unroute('**/factory',pauseScan);
     await show('npm test');
     await show('npm run test:integration');
     assert(!await body.getByLabel(/Preview supported projects/).isChecked());

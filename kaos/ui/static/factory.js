@@ -929,7 +929,8 @@
         entry('Browser replay after tests',[...browsers,describeScenario()].filter(Boolean).join(', ')||'No active scenarios'));
       if(t.count>1&&!S.prefs.budget)ledger.append(small('Set a per-build budget in Settings before scheduling repeats.'));
       start.disabled=!!disabled||cycle||waiting||pendingEdit||missing()||!!planningId||(t.count>1&&!S.prefs.budget);
-      update.disabled=waiting||pendingEdit||!!planningId;
+      message.disabled=approval.disabled=update.disabled=waiting||pendingEdit||!!planningId;
+      message.placeholder=waiting?'Waiting for project checks…':pendingEdit?'Updating draft…':'Run in 30 minutes…';
       command.required=false;
       if(missing()&&!waiting)advanced.open=true;
       if(proposal){
