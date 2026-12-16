@@ -132,6 +132,9 @@
               line(el('strong',{text:providers[row.provider]||'Custom adapter'}),
                 small(row.links===1?'1 link':row.links+' links')),
               small(row.waiting?row.waiting+' waiting · First expires at '+clock(row.earliest):'No messages waiting'),
+              ...(row.review?[node('team-alert',
+                el('strong',{text:row.review.count+' awaiting a decision'}),
+                small('Review on the host by '+clock(row.review.earliest)+'.'))]:[]),
               ...(row.replies?[small('Replies · '+Object.entries(row.replies)
                 .map(([state,count])=>count+' '+state).join(' · '))]:[]),
               ...(row.replies?.uncertain?[small('Delivery unknown. Ask for a fresh status.')]:[]),

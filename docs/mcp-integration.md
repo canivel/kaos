@@ -651,4 +651,4 @@ The budget separates confirmed use (`spent`), interrupted work awaiting a receip
 
 ### Local messaging preview
 
-Use `harness_factory_runs` with `{"cwd":".","messaging":true}` for explicitly exposed [offline adapter counts](messaging-pilot.md#inspect-an-offline-link). Messaging takes precedence over the team and schedule views. Each row includes the provider, number of links and pending requests, earliest link expiry and earliest waiting request deadline. Dates are Unix seconds. No message body or key is returned.
+Use `harness_factory_runs` with `{"cwd":".","messaging":true}` for explicitly exposed [offline adapter counts](messaging-pilot.md#inspect-an-offline-link). Messaging takes precedence over the team and schedule views. Each row includes the provider, number of links and pending requests, earliest link expiry and earliest waiting request deadline. Dates are Unix seconds. No message body or key is returned. An optional `review` field shows the number of [outstanding decisions](messaging-pilot.md#find-a-request-awaiting-a-decision) and the first deadline. It contains no request text or approval ticket.

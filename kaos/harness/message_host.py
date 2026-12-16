@@ -40,6 +40,11 @@ class Conversation:
         if self.pending and self.pending.request.deadline <= self.inbox._now():
             self.pending = None
         if self.pending:
+            try:
+                self.inbox.review(self.link, self.pending.request)
+            except PermissionError:
+                self.pending = None
+                raise
             return dict(state="awaiting_local_review")
         request = self.inbox.take(self.link, **self.scope)
         if request is None:
@@ -53,6 +58,7 @@ class Conversation:
             return summary(current or {})
         if request.action not in self.handlers:
             return dict(state="disabled")
+        self.inbox.review(self.link, request, begin=True)
         self.pending = Review(request, secrets.token_urlsafe(24), self._generation(current))
         return dict(state="awaiting_local_review", deadline=request.deadline)
 
@@ -72,11 +78,13 @@ class Conversation:
             or not secrets.compare_digest(ticket, review.ticket)
         ):
             raise PermissionError("Review the current request on this host.")
-        if self._generation(self.current()) != review.generation:
-            self.pending = None
-            raise PermissionError("The current task changed.")
-        self.inbox.confirm(self.link, review.request, approved=approved)
+        if type(approved) is not bool:
+            raise ValueError("Confirm this request on the host.")
+        changed = self._generation(self.current()) != review.generation
         self.pending = None
+        self.inbox.confirm(self.link, review.request, approved=approved and not changed)
+        if changed:
+            raise PermissionError("The current task changed.")
         if not approved:
             return dict(state="denied")
         self.handlers[review.request.action](review.request)

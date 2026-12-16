@@ -39,10 +39,12 @@ def report(folder, *, now=None):
                     replies.setdefault(provider, {})[state] = count
         rows = db.execute(
             """
-            SELECT provider,count(DISTINCT l.handle),count(i.identifier),
-                   min(l.expires),min(i.deadline)
+            SELECT provider,count(DISTINCT l.handle),count(CASE WHEN i.state='pending' THEN 1 END),
+                   min(l.expires),min(CASE WHEN i.state='pending' THEN i.deadline END),
+                   count(CASE WHEN i.state='review' THEN 1 END),
+                   min(CASE WHEN i.state='review' THEN min(i.deadline,l.expires) END)
               FROM message_views v JOIN links l ON v.handle=l.handle
-              LEFT JOIN inbox i ON l.handle=i.handle AND i.deadline>? AND i.state='pending'
+              LEFT JOIN inbox i ON l.handle=i.handle AND i.deadline>? AND i.state IN ('pending','review')
              WHERE v.folder=? AND l.created<=? AND l.expires>?
              GROUP BY provider ORDER BY provider
         """,
@@ -57,7 +59,8 @@ def report(folder, *, now=None):
             waiting=waiting,
             expires=expires,
             earliest=deadline,
+            **({"review": {"count": reviews, "earliest": first}} if reviews else {}),
             **({"replies": replies[provider]} if provider in replies else {}),
         )
-        for provider, links, waiting, expires, deadline in rows
+        for provider, links, waiting, expires, deadline, reviews, first in rows
     ]

@@ -1429,4 +1429,4 @@ The budget separates confirmed use (`spent`), interrupted work awaiting a receip
 
 ### Local messaging preview
 
-Use `kaos factory message-status --cwd .` to read active link counts and request deadlines in the [offline messaging pilot](messaging-pilot.md#inspect-an-offline-link). This command cannot send a message, grant access or schedule work.
+Use `kaos factory message-status --cwd .` to read active link counts and request deadlines in the [offline messaging pilot](messaging-pilot.md#inspect-an-offline-link). This command cannot send a message, grant access or schedule work. An optional `review` field shows the number of [outstanding decisions](messaging-pilot.md#find-a-request-awaiting-a-decision) and the first deadline. It contains no request text or approval ticket.

@@ -365,3 +365,67 @@ def test_parallel_arrivals_share_a_limit_and_other_links_are_independent(tmp_pat
     limited.prune()
     with box._db() as db:
         assert db.execute("SELECT count(*) FROM traffic").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("name", PROVIDERS)
+def test_review_count_is_scoped_expiring_and_never_replays(tmp_path, monkeypatch, name):
+    from kaos.harness.message_host import Conversation
+    from kaos.harness import message_report
+    from kaos.harness.mcp_tools import dispatch
+    from kaos.cli.factory import factory
+    from click.testing import CliRunner
+
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path))
+    now = [2000]
+    monkeypatch.setattr(
+        message_report, "time", type("Clock", (), {"time": staticmethod(lambda: now[0])})
+    )
+    root = tmp_path / "project"
+    root.mkdir()
+    box = Inbox(message_report.mailbox(), clock=lambda: now[0])
+    sender = "team:23" if name == "slack" else "23"
+    link = box.pair(PROVIDERS[name], "app", sender, "23", **SCOPE, approved=True, display_folder=root)
+    effects = []
+    run = dict(id="first", state="building", generation=1)
+    host = Conversation(box, link, **SCOPE, current=lambda: run, handlers={"update": effects.append})
+
+    def receive(text, n):
+        now[0] += 1
+        box.ingest(link, *packet(name, text, now[0], n))
+        return host.poll()
+
+    receive("status", 1)
+    assert "review" not in message_report.report(root)[0]
+    assert receive("update Private notes", 2)["state"] == "awaiting_local_review"
+    ticket = host.pending.ticket
+    expected = message_report.report(root)
+    assert expected[0]["review"] == {"count": 1, "earliest": 2122}
+    assert expected[0]["waiting"] == 0
+    assert message_report.report(tmp_path) == []
+    assert not effects and "Private" not in str(expected) and ticket not in str(expected)
+    args = {"messaging": True, "cwd": str(root)}
+    assert json.loads(dispatch(None, "harness_factory_runs", args))["messaging"] == expected
+    output = CliRunner().invoke(
+        factory, ["--db", str(tmp_path / "cli.db"), "message-status", "--cwd", str(root)]
+    )
+    assert json.loads(output.output)["messaging"] == expected
+    # A restart can show the receipt, but cannot reclaim or execute the request.
+    reopened = Conversation(Inbox(box.path, clock=box.clock), link, **SCOPE, current=lambda: run)
+    assert reopened.poll() is None
+    run["generation"] += 1
+    with pytest.raises(PermissionError):
+        host.decide(ticket, approved=True)
+    assert not effects and "review" not in message_report.report(root)[0]
+    receive("update New task", 3)
+    host.decide(host.pending.ticket, approved=True)
+    assert len(effects) == 1 and "review" not in message_report.report(root)[0]
+    receive("update Expiring", 4)
+    now[0] += 120
+    assert "review" not in message_report.report(root)[0]
+    assert host.poll() is None
+    receive("update Revoke", 5)
+    box.unlink(link)
+    assert message_report.report(root) == []
+    with pytest.raises(PermissionError):
+        host.poll()
+    assert host.pending is None and len(effects) == 1

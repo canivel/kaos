@@ -88,7 +88,9 @@ Kaos looks up the checks that apply to each changed file in the current project.
 
 [Project workflows](roadmap/factory-modules.md) cover Data Science, SaaS, mobile, game development and AI research.
 
-## Development previews
+## Kaos 4.0 development previews
+
+[One release](roadmap/releases-39-41.md#one-40-release) covers the team queue, paid relay, messaging and both native clients. In the local messaging pilot, the queue distinguishes an unread message from a request awaiting a host decision.
 
 - [Team runners](team-runners.md) reserve a shared call budget, require a separate reviewer and protect a specific check revision. The local host can expose aggregate counts in the desktop queue, CLI and MCP.
 - [Private messages](messaging-pilot.md) use offline samples for four providers. The host chooses which actions are available. No live bot is enabled.

@@ -92,7 +92,7 @@ class Inbox:
                 (now - 60, now - 300),
             )
             db.execute(
-                "UPDATE inbox SET body=NULL,state='expired' WHERE state='pending' AND (deadline<=? OR handle NOT IN (SELECT handle FROM links))",
+                "UPDATE inbox SET body=NULL,state='expired' WHERE state IN ('pending','review') AND (deadline<=? OR handle NOT IN (SELECT handle FROM links))",
                 (now,),
             )
             db.execute("DELETE FROM inbox WHERE deadline<?", (now - 600,))
@@ -171,7 +171,7 @@ class Inbox:
             db.execute("DELETE FROM outbox WHERE handle=?", (link.handle,))
             db.execute("DELETE FROM traffic WHERE handle=?", (link.handle,))
             db.execute(
-                "UPDATE inbox SET body=NULL,state='revoked' WHERE handle=? AND state='pending'",
+                "UPDATE inbox SET body=NULL,state='revoked' WHERE handle=? AND state IN ('pending','review')",
                 (link.handle,),
             )
 
@@ -226,6 +226,22 @@ class Inbox:
                 )
         return replies
 
+    def review(self, link, delivery, *, begin=False):
+        """Track only an outstanding decision. Never retain the request body."""
+        with self._db() as db:
+            now = self._now()
+            self._check(db, link, now)
+            result = db.execute(
+                """UPDATE inbox SET state='review' WHERE identifier=?
+                AND handle=? AND state='delivered' AND deadline>?""" if begin else
+                """SELECT 1 FROM inbox WHERE identifier=?
+                AND handle=? AND state='review' AND deadline>?""",
+                (delivery.identifier, link.handle, now),
+            )
+            valid = result.rowcount == 1 if begin else result.fetchone() is not None
+            if not valid:
+                raise PermissionError("This request is no longer available for review.")
+
     def confirm(self, link, delivery, *, approved):
         """Called from the trusted host after showing the exact request."""
         if type(approved) is not bool:
@@ -235,7 +251,7 @@ class Inbox:
             self._check(db, link, now)
             result = db.execute(
                 """UPDATE inbox SET state=? WHERE identifier=?
-                AND handle=? AND state='delivered' AND deadline>?""",
+                AND handle=? AND state='review' AND deadline>?""",
                 ("confirmed" if approved else "denied", delivery.identifier, link.handle, now),
             )
             if result.rowcount != 1:

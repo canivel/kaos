@@ -1,6 +1,6 @@
 # Try private messages in the local test host
 
-This is an offline prototype for 4.0.x. It has no public webhook, active bot or account enrollment. The tests create temporary keys and sign sample requests in memory. Keep live credentials out of this test.
+This is an offline prototype for 4.0. It has no public webhook, active bot or account enrollment. The tests create temporary keys and sign sample requests in memory. Keep live credentials out of this test.
 
 ## What happens when a message arrives?
 
@@ -52,6 +52,12 @@ Open **Software Factory → Build queue → Messaging**. Each connected test ada
 Run `kaos factory message-status --cwd .` or call `harness_factory_runs` with `{"cwd":".","messaging":true}`. Both show the same counts, with deadlines in Unix seconds. A folder without exposed links returns `{"messaging":[]}`. Neither view includes sender IDs, message text, project names or pairing keys.
 
 To reproduce the full local handoff, run `python -m pytest -q tests/test_message_factory.py` with the offline sandbox available. Each adapter delivers a signed or authenticated sample request. The test confirms the host decision, runs a scripted editor with real verification, restarts the mailbox and delivers the same request again. The host must keep one build in review and leave the project untouched.
+
+## Find a request awaiting a decision
+
+Open **Factory → Build queue**. A waiting message has yet to reach the host. Once the host receives an actionable request, the provider row shows how many decisions are outstanding and when the first expires. A status query never needs approval.
+
+Run `kaos factory message-status --cwd .` to see the same counts. The optional `review` object contains `count` and `earliest` (Unix seconds). The host keeps the request text and decision ticket in memory. A restart can leave a receipt until expiry. The old request cannot be approved from that receipt. Send a fresh request if the original host session ended.
 
 ## Test a private reply offline
 

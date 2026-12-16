@@ -22,7 +22,7 @@ def seed(root):
     from tests.test_message_inbox import packet
     import time
 
-    when = int(time.time()) - len(PROVIDERS) - 1
+    when = int(time.time()) - len(PROVIDERS) - 2
     box = Inbox(mailbox(), clock=lambda: when)
     for adapter in PROVIDERS.values():
         sender = "team:23" if adapter.name == "slack" else "23"
@@ -46,10 +46,15 @@ def seed(root):
             project="research",
             host="lab",
             current=lambda: {"state": "building", "goal": "private sample"},
+            handlers={"update": lambda _: None},
             replies=True,
         )
         box.ingest(link, *packet(adapter.name, "status", when))
         host.poll()
+        if adapter.name == "discord":
+            when += 1
+            box.ingest(link, *packet(adapter.name, "update private sample", when, 2))
+            assert host.poll()["state"] == "awaiting_local_review"
         if adapter.name == "slack":
             assert deliver(box, link, adapter, "app", sender, "23", lambda *_: None) == "uncertain"
 

@@ -18,6 +18,7 @@ const assert=require('node:assert/strict');
     }
     const text=await channels.innerText();
     assert(!text.includes('team:23')&&!text.includes('private sample'));
+    assert(text.includes('1 awaiting a decision')&&text.includes('Review on the host by'));
     assert(text.includes('1 waiting')&&text.includes('1 uncertain'));
     assert(text.includes('Delivery unknown. Ask for a fresh status.'));
     await card.getByText('32 calls available').waitFor();
