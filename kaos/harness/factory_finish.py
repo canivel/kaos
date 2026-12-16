@@ -66,7 +66,7 @@ def configure(session, worker, run):
         run.get("full_turns")
         or worker.get("role")
         or session.hooks
-        or not run.get("acceptance")
+        or not (run.get("acceptance") or worker.get("examples"))
         or run["acceptance"] == run["verify"]
         or session.workspace.check_sandbox == "none"
         or not Path(target).suffix

@@ -31,7 +31,12 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  };
  await plan(1);
  assert.equal(await name(0).inputValue(),'Refund totals');
+ const examples=rows.first().getByLabel('Acceptance examples',{exact:true});
+ assert(await examples.isVisible());
+ assert.equal(JSON.parse(await examples.inputValue())[0].expect,2.02);
  await shot('one');
+ await examples.fill('[]');
+ assert.equal(await examples.inputValue(),'[]');
  await text.fill('Import offline survey observations, show them on a map and sync the two.');
  await plan(3);
  await body.getByText(/2 can start together/).waitFor();

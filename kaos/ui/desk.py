@@ -1714,7 +1714,7 @@ async def api_factory(request: Request) -> JSONResponse:
         from kaos.harness import browser, checks, intake
         if action == "issues":
             return JSONResponse({"items":await asyncio.to_thread(intake.issues,cwd,data.get("linear"))})
-        if action in ("start", "schedule", "apply","recheck","resume","draft","install_browser","scenario","reuse","stage","delivery_change"):
+        if action in ("start", "schedule", "apply","recheck","resume","draft","install_browser","scenario","examples","reuse","stage","delivery_change"):
 
             if prefs["mode"] not in ("auto", "ask") or data.get("approved") is not True:
                 raise ValueError("Allow changes and approve this action first.")
@@ -1734,6 +1734,9 @@ async def api_factory(request: Request) -> JSONResponse:
             return JSONResponse({"url":await asyncio.to_thread(intake.draft,f,rid)})
         if action == "install_browser":
             return JSONResponse(await asyncio.to_thread(browser.install))
+        if action == "examples":
+            from kaos.harness import acceptance_examples
+            return JSONResponse(acceptance_examples.status(d.afs, scope_key(cwd), rid, data["status"]))
         if action == "scenario":
             return JSONResponse(browser.status(d.afs,scope_key(cwd),rid,data["status"]))
         if action == "reuse":
@@ -1742,7 +1745,7 @@ async def api_factory(request: Request) -> JSONResponse:
             return JSONResponse(await f.apply(rid, mode))
         models = {m["name"] for m in d.models()}
         if action == "recheck":
-            return JSONResponse(f.recheck(rid,mode,prefs["budget"]))
+            return JSONResponse(f.recheck(rid,mode,prefs["budget"], revised_examples=data.get("revised_examples")))
         if action == "resume":
             if any(w["model"] not in models or (w["fallback"] and w["fallback"] not in models)
                    for w in f.get(rid)["workers"]):

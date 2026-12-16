@@ -175,7 +175,15 @@ async def test_sync_before_review_and_never_after_approval(env, tmp_path):
             worker, "another", enabled=True, fetch=resolve
         ))
     assert not seen
-    link = for_review(worker, scope_key(root), enabled=True, fetch=resolve)
+    with pytest.raises(ValueError, match="local evidence"):
+        prepare(service, plan, "auto", 4, sync_checks=for_review(
+            worker, scope_key(root), enabled=True, fetch=resolve
+        ))
+    assert not list(checks.entries(service.bank, scope_key(root)))
+    seen.clear()
+    link = for_review(worker, scope_key(root), enabled=True, fetch=resolve,
+                      local_cases=lambda rule: dict(path="api.py", broken="obsolete()",
+                                                   valid=["current()", "other()"]))
     inputs = prepare(service, plan, "auto", 4, sync_checks=link)
     assert inputs["checks"] == pin and seen == [("one", "app", 1, pin)]
     request = submitter.submit("work", limit=4, **inputs)

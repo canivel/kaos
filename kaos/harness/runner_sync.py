@@ -138,12 +138,60 @@ def refresh(project, bank, scope, *, enabled, fetch):
     return install(project, bank, scope, rows, revision=revision, enabled=True)
 
 
-def for_review(project, scope, *, enabled, fetch):
+def verify_local(rule, sample):
+    """Grade host-owned text fixtures. Never run code received from a peer."""
+    import ast
+    from pathlib import PurePosixPath
+
+    from kaos.harness import settings_checks
+
+    if not isinstance(sample, dict) or set(sample) != {"path", "broken", "valid"}:
+        raise ValueError("Supply local evidence before activating this shared check.")
+    path, valid = sample["path"], sample["valid"]
+    if (not isinstance(path, str) or not path or "\\" in path or PurePosixPath(path).is_absolute()
+            or ".." in PurePosixPath(path).parts or not isinstance(valid, list)
+            or not 2 <= len(valid) <= 8):
+        raise ValueError("Choose a project file and two different local alternatives.")
+    if not isinstance(rule, (checks.Rule, checks.Literal, settings_checks.Setting)):
+        raise ValueError("Executable regression tests require a local proof.")
+    if not rule.applies(path) or (isinstance(rule, checks.Rule) and not path.endswith(".py")):
+        raise ValueError("Local evidence must exercise the same scope.")
+    texts = [sample["broken"], *valid]
+    if (not all(isinstance(v, str) and 0 < len(v) <= 32768 and "\x00" not in v for v in texts)
+            or len({v.strip() for v in texts}) != len(texts)):
+        raise ValueError("Use distinct local examples.")
+    try:
+        results = []
+        for text in texts:
+            value = text
+            if isinstance(rule, checks.Rule):
+                value = ast.parse(text)
+            elif isinstance(rule, settings_checks.Setting):
+                value = settings_checks.parse(path, text)
+            results.append(any(rule.violations(value)))
+    except (ValueError, SyntaxError, RecursionError, OverflowError) as exc:
+        raise ValueError("Unable to evaluate local examples.") from exc
+    if not results[0] or any(results[1:]):
+        raise ValueError("The shared check missed the fault or rejected a valid alternative.")
+
+
+def for_review(project, scope, *, enabled, fetch, local_cases=None):
     """Bind a trusted host's opt-in to one local workspace before plan approval."""
 
     def sync(bank, current_scope):
         if current_scope != scope:
             raise PermissionError("The selected workspace differs from this runner's link.")
-        return refresh(project, bank, scope, enabled=enabled, fetch=fetch)
+        def verified_fetch(*args):
+            rows = _normalize(fetch(*args))
+            if _fingerprint(["team-checks-v1", rows]) != args[-1]:
+                raise ValueError("Refresh the approved revision.")
+            existing = {checks.canonical(rule) for rule, _ in checks.entries(bank, scope)}
+            for row in rows:
+                if row not in existing:
+                    rule = checks.decode(row)
+                    verify_local(rule, local_cases(rule) if local_cases else None)
+            return rows
+
+        return refresh(project, bank, scope, enabled=enabled, fetch=verified_fetch)
 
     return sync

@@ -117,6 +117,9 @@ def _restricted(text):
 
 
 def instruction(session, text, command):
+    if getattr(session, "planned_tests", None):
+        # The coordinator already owns an executable check for this assignment.
+        return ""
     if (not command or session.workspace.check_sandbox == "none"
             or getattr(session.permissions, "mode", "") not in ("ask", "auto")
             or not _CORRECTION.search(text) or _restricted(text)):

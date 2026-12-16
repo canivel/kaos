@@ -182,13 +182,15 @@ def route(obj, task, cwd, model, fallback, acceptance):
 @factory.command()
 @click.argument("run_id")
 @click.option("--approve", is_flag=True, required=True)
+@click.option("--examples", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+              help="Review failed examples with a JSON list per assignment, in order.")
 @click.pass_context
-def recheck(ctx, run_id, approve):
+def recheck(ctx, run_id, approve, examples):
     """Verify a saved patch against updated files, without new model calls."""
     service, mode = ctx.obj
 
     async def build():
-        run = service.recheck(run_id, mode)
+        run = service.recheck(run_id, mode, revised_examples=json.loads(examples.read_text()) if examples else None)
         return await service.wait(run["id"])
 
     record = execute(lambda: asyncio.run(build()))
@@ -212,7 +214,7 @@ def show(obj, run_id, summary):
     """Read a build, including the patch, test output and evidence."""
     run = execute(lambda: obj[0].get(run_id))
     if summary:
-        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed", "diagnosis", "recovery")
+        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed", "diagnosis", "recovery", "example_results")
         from kaos.harness.specialists import evaluation_summary
         result = {k: run[k] for k in keys if k in run}
         result["workers"] = [
@@ -305,6 +307,30 @@ def scenarios(obj, cwd, enable, retire):
             )
         )
     emit(browser.library(obj[0].afs, scope, False))
+
+
+@factory.command("examples")
+@click.option(
+    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
+@click.option("--enable", metavar="RUN_ID")
+@click.option("--retire", metavar="RUN_ID")
+@click.pass_obj
+def examples(obj, cwd, enable, retire):
+    """Review, enable or retire saved acceptance examples."""
+    from kaos.harness import acceptance_examples
+    from kaos.harness.workspace import scope_key
+
+    if enable and retire:
+        raise click.UsageError("Choose one action.")
+    scope = scope_key(cwd)
+    if enable or retire:
+        execute(
+            lambda: acceptance_examples.status(
+                obj[0].afs, scope, enable or retire, "active" if enable else "retired"
+            )
+        )
+    emit(acceptance_examples.library(obj[0].afs, scope, False))
 
 
 @factory.command("issues")

@@ -14,6 +14,8 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 
 [Catch a missing boundary case](factory-cases.md) · [Watch the walkthrough](https://youtu.be/caY03zxhx0Q)
 
+[Test a requirement with generated examples](factory-examples.md) · [Private evaluation](../benchmarks/factory/products/outcome-results.md)
+
 [Let the model divide a build](factory-planning.md) · [Edit an assignment](factory-planning.md#try-two-requests)
 
 [Retry a failed acceptance check](factory-recovery.md) · [Watch the walkthrough](https://youtu.be/EszPOHLsgbg)

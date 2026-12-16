@@ -27,7 +27,9 @@ def main():
     ]
     router = ScriptedRouter([
         reply(json.dumps({"units": [
-            dict(name=name, brief=task, files=[path], after=after)
+            dict(name=name, brief=task, files=[path], after=after,
+                 examples=[dict(file=path, call="total", args=[[1.005, 1.005]], expect=2.02)]
+                 if path == "totals.py" else [])
             for name, task, path, after in team
         ]})) for team in choices
     ])

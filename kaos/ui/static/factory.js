@@ -640,6 +640,7 @@
       acceptance:acceptance.value.trim(),scenarioText:scenario.value,issue,
       workers:fields.map(f => ({task:f.task.value.trim(),...(f.label.value.trim()?{label:f.label.value.trim()}:{}),
         ...(f.deliverable.value.trim()?{deliverable:f.deliverable.value.trim()}:{}),
+        ...(f.examples.value.trim()?{examples:f.examples.value.trim()}:{}),
         ...(f.criteria.value.trim()?{criteria:f.criteria.value.trim()}:{}),model:f.model.value,
         auto_route:f.auto.checked, fallback:f.retry.value, acceptance:f.gate.value.trim(),
         after:fields.flatMap((other,i) => f.needs.has(other) ? [i+1] : [])}))});
@@ -752,11 +753,17 @@
       const label=el('input',{value:w.label||'',maxlength:60,placeholder:'Role or step name','aria-label':'Role or step name'});
       const deliverable=el('input',{value:w.deliverable||'',maxlength:300});
       const criteria=el('textarea',{rows:2,maxlength:500,'aria-label':'What to verify'},w.criteria||'');
-      const f = {label,deliverable,criteria,number,model,task,remove,retry,gate,auto,links,needs:new Set()};
+      const examples=el('textarea',{rows:4,maxlength:4096,spellcheck:false,'aria-label':'Acceptance examples',
+        placeholder:'[{"file":"fees.py","call":"fee","args":[0],"expect":0}]'},
+        typeof w.examples==='string'?w.examples:w.examples?JSON.stringify(w.examples,null,2):'');
+      const f = {label,deliverable,criteria,examples,number,model,task,remove,retry,gate,auto,links,needs:new Set()};
       const row = node('assignment',
         line(number, label, remove), task, model,
         details('Stage details',node('stack',field('Expected result',deliverable),
           field('What to verify',criteria),small('These notes guide the worker. Configure executable tests separately.'))),
+        details('Acceptance examples'+(examples.value?' · review before running':''),node('stack',
+          small('Kaos tests the combined change in an offline copy. Check the expected answers or clear this field to skip.'),
+          field('Python or JavaScript function · up to 3 JSON examples',examples)),!!examples.value),
         links,
         details('Worker options',node('options', field('If this worker fails',retry),
           field('Acceptance test',gate),
@@ -787,6 +794,16 @@
           }))));
         browsers=(data.scenarios||[]).filter(x=>x.status==='active').map(x=>x.spec.name);
         memory.replaceChildren(rules({...data, mode:S.prefs.learning}));
+        for(const item of data.saved_examples||[]){
+          const active=item.status==='active';
+          memory.append(node('rule',
+            el('strong',{text:plural(item.examples.length,'acceptance example')+' · '+item.status}),
+            ...item.examples.map(c=>el('code',{text:c.file+' · '+c.call+'('+JSON.stringify(c.args).slice(1,-1)+') → '+JSON.stringify(c.expect)})),
+            button(active?'Retire examples':'Enable examples',async()=>{
+              try {await request('examples',{id:item.id,cwd:path,status:active?'retired':'active',approved:true});
+                remember();inspect();}catch(e){error(e);}
+            })));
+        }
         proposal=data.proposal;
         if(!manual){
           command.value=proposal.verify;acceptance.value=proposal.acceptance;
@@ -904,9 +921,10 @@
         }
         fields.length = 0; assignments.replaceChildren(); populate(data.assignments); active=''; remember();
         const ready=fields.filter(f=>!f.needs.size).length;
+        const samples=data.assignments.reduce((n,w)=>n+(w.examples?.length||0),0);
         result('ready','✓','Plan ready · ' + plural(fields.length,'worker') +
           (fields.length>1?(ready===1?' · 1 starts first':' · '+ready+' can start together'):''),
-          elapsed(seconds()) + ' · ' + (data.usage.tokens || 0).toLocaleString() + ' tokens. Review the assignments below.');
+          elapsed(seconds()) + ' · ' + (data.usage.tokens || 0).toLocaleString() + ' tokens. '+(samples?plural(samples,'acceptance example')+' ready to review.':'No executable examples proposed. Review the test plan.'));
         suggestedPlan=true;
       } catch(e) {
         result('problem','!', 'Couldn’t finish the plan', e.message || 'Try again or edit assignments below.');
@@ -1631,8 +1649,10 @@
     const test=(r.simple?.generated_test?'Worker smoke test':'Test command')+
       (r.exit==null?' did not finish':r.exit!==0?' failed':skipped.length?' skipped part of the run':' passed');
     const gates=r.gates||[];
-    const acceptance=gates.some(g=>!g.worker&&g.passed)?'Final acceptance passed':
-      r.acceptance?'Final acceptance did not pass':'No independent final acceptance test';
+    const tested=r.example_results||[];
+    const counts=tested.length?tested.filter(t=>t.status==='passed').length+' of '+tested.length+' acceptance examples passed':'';
+    const acceptance=[counts,gates.some(g=>!g.worker&&g.passed)?'Final acceptance passed':
+      r.acceptance?'Final acceptance did not pass':counts?'':'No independent final acceptance test'].filter(Boolean).join(' · ');
     const changes=r.workers.filter(w=>w.files.length).map(w=>{
       const paths=w.files.filter(p=>r.files.includes(p));
       if(!paths.length)return null;
@@ -1776,7 +1796,7 @@
           text.startsWith('diff ') || text.startsWith('@@') ? 'hunk':''}));
       }
     }
-    const passed = !(r.browser||[]).some(b=>!b.after.passed) && !(r.gates || []).some(g=>!g.passed) && r.exit === 0 && !r.report?.problems.length;
+    const passed = !(r.example_results||[]).some(e=>e.status!=='passed') && !(r.browser||[]).some(b=>!b.after.passed) && !(r.gates || []).some(g=>!g.passed) && r.exit === 0 && !r.report?.problems.length;
     const learned = node('box',line(title('Learning'),node('tag',modes[r.mode])),
       rules(r), ...r.candidates.map(c => {
         const saved = r.learned?.find(l=>l.file === c.proof.path && l.title === c.title);
@@ -1800,8 +1820,26 @@
       try{const next=await request('recheck',{id:r.id,approved:true});openRun(next.id,next);}
       catch(err){error(err);}
     });
+    const reviseExamples=r.state==='failed'&&r.example_review&&button('Review examples',()=>{
+      const dialog=el('dialog',{class:'fx-review','aria-label':'Review acceptance examples'});
+      const inputs=w.map(worker=>el('textarea',{rows:7,'aria-label':assignment(worker)},
+        JSON.stringify(worker.examples||[],null,2)));
+      const warning=node('red','');
+      const rerun=button('Recheck saved changes',async()=>{
+        try{
+          const revised_examples=inputs.map(input=>JSON.parse(input.value));
+          rerun.disabled=true;
+          const next=await request('recheck',{id:r.id,revised_examples,approved:true});
+          dialog.close();openRun(next.id,next);
+        }catch(err){warning.textContent=err.message;rerun.disabled=false;}
+      },'primary');
+      dialog.append(line(title('Review acceptance examples'),button('Cancel',()=>dialog.close())),
+        small('Check each expected result against your requirements. Use [] to remove examples for a worker. Kaos runs all checks in a new copy without calling a model. Saved project checks stay active.'),
+        ...inputs.map((input,i)=>field(assignment(w[i]),input)),warning,rerun);
+      dialog.onclose=()=>dialog.remove();modal.append(dialog);dialog.showModal();
+    });
     const finished=verified||r.state==='failed';
-    const intro=node('intro', line(chip(r.state),!finished&&small(r.cwd),pause,again,primary),r.reconciled&&small('Independent edits to the same file were combined. Review the merged diff.'),r.recheck_of&&small('Rechecked from '+r.recheck_of),!finished&&node('summary',r.goal),
+    const intro=node('intro', line(chip(r.state),!finished&&small(r.cwd),pause,again,reviseExamples,primary),r.reconciled&&small('Independent edits to the same file were combined. Review the merged diff.'),r.recheck_of&&small('Rechecked from '+r.recheck_of),!finished&&node('summary',r.goal),
       line(small(elapsed((r.finished || Date.now()/1000) - r.started)), r.usage.calls>0&&small(plural(r.usage.calls,'model call')),
         button('Pair a device',()=>remoteReview(r)),
         r.usage.calls>0&&small(total(r.usage)), r.usage.usd != null && small('$' + r.usage.usd.toFixed(4))));
@@ -1813,11 +1851,19 @@
       node('aside',node('box',line(title('Verification'),r.report && node(!passed?'red':r.state==='verifying'?'tag':'green', !passed?'Failed':r.state==='verifying'?'Running':verified?r.result?.skipped?.length?'Skips':'Passed':'Incomplete')),
         r.simple?.single_worker_fallback?small('The planner returned no usable split. One worker has the full request.'):
           r.simple?.pattern&&small('Planned with '+r.simple.pattern),
-        r.simple?.generated_test&&small('Worker-written smoke test.'+(r.acceptance?'':' This build has no independent acceptance test.')),
+        r.simple?.generated_test&&small('Worker-written smoke test.'+(r.acceptance||r.example_results?.length?'':' This build has no independent acceptance test.')),
         el('code',{text:r.verify}), !r.report ? small(live(r)?'Waiting for the combined patch.':'Verification did not complete.') :
           small((r.report.checked ? plural(r.report.checked,'saved check') + ' run · ' : '')+'exit ' + r.exit),
         ...(r.report?.problems || []).map(p=>node('red',p)),
         r.report?.recovered?.length > 0 && small('Recovered from local proof · ' + r.report.recovered.join(', ')),
+        r.savedExampleStatus&&small('Saved acceptance examples · '+r.savedExampleStatus),
+        !r.savedExampleStatus&&r.qualified_examples?.length>0&&small('Repeated failure before and success after. Apply to save these examples.'),
+        ...(r.example_results||[]).map(e=>{
+          const sample=w[e.worker-1]?.examples?.[e.example-1];
+          return node('proof',node(e.status==='passed'?'green':'red',(e.saved?'Saved · ':'')+e.file+' · '+e.call+' · '+e.status),
+            e.reason&&small(e.reason),
+            sample&&el('code',{text:JSON.stringify(sample.args)+' → '+JSON.stringify(sample.expect)}));
+        }),
         ...(r.gates || []).map(g => node('proof',
           node(g.passed?'green':'red',(g.worker?'Worker ' + g.worker:'Final') + ' acceptance ' + (g.passed?'passed':'failed')),
           el('code',{text:g.worker?w[g.worker-1].acceptance:r.acceptance}),

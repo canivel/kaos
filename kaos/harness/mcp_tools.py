@@ -225,7 +225,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             raise ValueError("Unknown build.")
         from kaos.harness.factory_result import status
         extra = {"result": status(record)}
-        for field in ("diagnosis", "recovery"):
+        for field in ("diagnosis", "recovery", "example_results"):
             if record.get(field):
                 extra[field] = record[field]
         if args.get("remote_audit") is True:

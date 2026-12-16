@@ -6,6 +6,8 @@ December 16, 2026 · [Release scope](releases-39-41.md) · [Learning policy](dur
 
 This is the engineering order for the harness and Software Factory. The [private 4.0 release requirements](releases-39-41.md#one-40-release) still apply. The priorities below are estimates based on the consequences of a failure, the evidence available and how much of Kaos would benefit. The experiments have no assigned release dates.
 
+**Private implementation update.** [Generated examples](../factory-examples.md), project replay, planning limits, a five-step regression test and receiving-host validation are available locally. The [matched experiments](../../benchmarks/factory/products/outcome-results.md) found six incorrect expectations on one project. Next, validate proposals on fresh multi-file tasks. Keep browser and simulator journeys, cross-model repair trials and managed rollout open.
+
 ## Evidence from this checkout
 
 - **Verification.** In all eight [Factory controls](../../benchmarks/factory/products/transfer_controls.py), the deliberately broken implementation passed the visible test. A separate grader rejected every broken implementation and accepted all eight references. These examples were designed to expose that gap. They cannot estimate how often a real project has a weak test.

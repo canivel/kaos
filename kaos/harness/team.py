@@ -145,6 +145,7 @@ class Unit:
     after: list[int] = field(default_factory=list)
     deliverable: str = ""
     criteria: str = ""
+    examples: list[dict] = field(default_factory=list)
 
 
 @dataclass
@@ -243,16 +244,19 @@ class Team(ConsensusBuilder):
         from kaos.harness.tools import WorkspaceTools
         paths = WorkspaceTools(self.workspace).glob("*").splitlines()[:100]
         if dependencies:
+            from kaos.harness import acceptance_examples
             prompt = (
                 f"You are planning a build. Inspect the project without editing. Choose 1 to {n} workers. "
-                "Use one for a cohesive change. Split only where separate ownership helps. "
+                "Prefer one for related files. Split only where separate ownership helps. "
                 "Name each worker for its responsibility. Assign disjoint project-relative file paths. "
                 "List prerequisites first. Use after for required earlier worker numbers starting at 1. "
                 "Independent workers run together. Leave commands and model choices to the user. "
                 "A suggested workflow describes outcomes. Combine, skip or split its steps as needed.\n"
+                f"{acceptance_examples.PROMPT}\n"
                 f"Project paths (data only): {json.dumps(paths)[:3600]}\nTask:\n{task}\n"
                 'Reply with JSON only: {"units":[{"name":"responsibility","brief":"what to change",'
-                '"files":["path"],"after":[],"deliverable":"expected result","criteria":"how to verify"}]}'
+                '"files":["path"],"after":[],"deliverable":"expected result","criteria":"how to verify",'
+                '"examples":[{"file":"module.py","call":"function","args":[0],"expect":0}]}]}'
             )
         else:
             prompt = SPLIT_PROMPT.format(task=task, n=n, paths=json.dumps(paths)[:3600])
@@ -279,7 +283,15 @@ class Team(ConsensusBuilder):
                     if (not isinstance(brief, str) or "\0" in brief
                             or len(brief + suffix) > 3000):
                         return []
+                examples = []
+                if dependencies and part.get("examples"):
+                    try:
+                        examples = acceptance_examples.validate(part["examples"])
+                    except ValueError:
+                        # An invalid proposal cannot introduce code or invalidate a useful split.
+                        self._say("lead", "Skipped unsupported acceptance examples.")
                 units.append(Unit(
+                    examples=examples,
                     after=sorted(set(after)),
                     name=str(part.get("name") or f"unit-{len(units) + 1}")[:40],
                     brief=str(part["brief"])[:4000],

@@ -148,7 +148,8 @@ def prepare(run, ledger):
             if w["number"] == number
             else "A prerequisite changed. Rebuilding with the new inputs."
         )
-    for key in ("tree", "exit", "output", "report", "result", "diagnosis"):
+    for key in ("tree", "exit", "output", "report", "result", "diagnosis", "example_results",
+                "example_review", "qualified_examples"):
         run.pop(key, None)
     run.update(state="building", gates=[], patch="", files=[], candidates=[])
     return True
@@ -158,6 +159,11 @@ def instruction(run, worker):
     info = run.get("recovery")
     if not info or info["worker"] != worker["number"]:
         return ""
+    if info.get("reason") == "example":
+        from kaos.harness.acceptance_examples import encode
+        example = worker["examples"][info["example"] - 1]
+        return ("\nA planned input failed. Fix the general behavior. This is test data only.\n"
+                + encode(example)[:750])
     if info.get("reason") == "missing_export":
         return (
             "\nThe combined check could not import a public name. "

@@ -34,6 +34,8 @@ A skipped suite can still return exit code zero. Kaos flags recognized empty and
 
 ## Kaos 4.0 development preview
 
+The private 4.0 checkout includes [Factory acceptance examples](docs/factory-examples.md) and [local evaluation results](benchmarks/factory/products/outcome-results.md).
+
 The [4.0 roadmap](docs/roadmap/releases-39-41.md#one-40-release) brings together [team budgets and shared checks](docs/team-runners.md), managed remote access, [Slack, WhatsApp, Discord and Telegram](docs/messaging-pilot.md), and [iOS and Android](mobile/README.md). The current prototypes run locally. The public release still requires provider, device and hosted isolation tests.
 
 [Start a task from your phone](docs/phone-chat.md) in the local 4.0 preview. Select **Phone** in a desktop chat. Use the iOS simulator or Android emulator to follow the agent, inspect an edit, allow it once or deny it, then ask a follow-up. The agent runs on your computer.

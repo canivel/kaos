@@ -21,6 +21,8 @@ Call `harness_factory_workflow` with `{"cwd":"/projects/habits","goal":"Build fo
 
 To check a specific platform, add `"target":"ios"` to that environment request. The available values match `kaos factory environment --help`. The override applies to this preview only.
 
+In the private 4.0 trial, `harness_factory_show` returns [acceptance example results](factory-examples.md) when evaluated. Read `example_results` for the worker, function, file, example number and status. A saved example uses worker zero and `saved: true`. The MCP response excludes argument values and expected answers.
+
 In 3.14.6, `harness_factory_show` can report `diagnosis.reason` or `recovery.reason` as `missing_export` when the final test cannot import a name from one worker’s file. Look at `worker` and, for a retry, `rerun` and `status`. A reason on a passed recovery describes the first attempt. The diagnosis omits test output and imported names. [Try the example](factory-recovery.md#when-the-final-test-cannot-import-a-name).
 
 Inspect the worker order with [Factory preflight](#inspect-a-build-plan).

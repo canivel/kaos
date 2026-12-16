@@ -154,3 +154,27 @@ def test_refresh_rechecks_grant_and_version_after_fetch(pilot, change):
         refresh(runner, bank, "local", enabled=True, fetch=resolve)
     assert manifest(bank, "local") == empty
     assert not list(checks.entries(bank, "local", None))
+
+
+@pytest.mark.parametrize("path,broken,valid", [
+    ("api.py", "new()", ["newer()", "other()"]),
+    ("api.py", "legacy()", ["new()", "legacy()"]),
+    ("api.py", "legacy()", ["new()", "new()"]),
+    ("api.js", "legacy()", ["new()", "other()"]),
+    ("../api.py", "legacy()", ["new()", "other()"]),
+    ("api.py", "legacy()", ["new()", "("]),
+])
+def test_local_controls_required_atomically(pilot, path, broken, valid):
+    from kaos.harness.runner_sync import for_review
+    _, runner, bank, publish, add, _ = pilot
+    rows = publish([add("legacy"), add("deprecated")])
+
+    def local(rule):
+        if rule.target == "legacy":
+            return dict(path=path, broken=broken, valid=valid)
+        return dict(path="api.py", broken="deprecated()", valid=["new()", "other()"])
+
+    with pytest.raises(ValueError):
+        for_review(runner, "local", enabled=True, fetch=lambda *args: rows,
+                   local_cases=local)(bank, "local")
+    assert not list(checks.entries(bank, "local", None))

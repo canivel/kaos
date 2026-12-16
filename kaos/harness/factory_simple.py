@@ -127,11 +127,11 @@ async def start(
         # Workers always receive the complete project goal. Avoid duplicating it in the task.
         fallback = True
         task = factory_environment.planning_goal("Implement the full project goal above.", delivery)
-        result = {"assignments": [{"task": task}]}
+        result = {"assignments": [{"task": task}], "usage": getattr(exc, "planning_usage", {})}
     jobs = [
         dict(
             task=_valid_text(job["task"], "an assignment", 3000),
-            **{key: job[key] for key in ("label", "criteria", "deliverable") if job.get(key)},
+            **{key: job[key] for key in ("label", "criteria", "deliverable", "examples") if job.get(key)},
             model=model,
             after=list(job.get("after", [])),
         )
@@ -140,6 +140,8 @@ async def start(
     if not 1 <= len(jobs) <= MAX_WORKERS:
         raise ValueError("Plan one to six assignments in Advanced.")
     simple = {"pattern": pattern, "generated_test": not bool(checks["verify"])}
+    if result.get("usage", {}).get("calls"):
+        simple["planning_usage"] = result["usage"]
     if fallback:
         simple["single_worker_fallback"] = True
     if not checks["verify"]:
