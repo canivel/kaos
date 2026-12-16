@@ -23,6 +23,7 @@ struct ReviewView: View {
     @Environment(\.scenePhase) private var phase
     @ScaledMetric(relativeTo:.title2) private var logoWidth: CGFloat = 21
     @Environment(\.dynamicTypeSize) private var textSize
+    @StateObject private var voice = Dictation()
     @StateObject private var session = ReviewSession()
     @State private var port = "48731"
     @State private var code = ""
@@ -65,11 +66,14 @@ struct ReviewView: View {
         }
         .preferredColorScheme(.dark).tint(violet)
         .onChange(of: session.connected) { _, active in
-            if !active { resend = nil; pending = nil; ticket = nil }
+            if !active { voice.cancel(); resend = nil; pending = nil; ticket = nil }
+        }
+        .onChange(of: session.build?.role) { _, role in
+            if role == nil || role == "observe" { voice.cancel() }
         }
         .onChange(of: phase, initial: true) { _, next in
             session.visibility(next == .active)
-            if next != .active { resend = nil; pending = nil; ticket = nil }
+            if next != .active { voice.cancel(); resend = nil; pending = nil; ticket = nil }
         }
         .task(id: phase) {
             guard phase == .active else { return }
@@ -162,7 +166,26 @@ struct ReviewView: View {
                 .accessibilityHint("Use the keyboard to type or dictate. Review before sending.")
             let draft = session.draft.message
             let invalid = draft.unicodeScalars.count > 480 || draft.rangeOfCharacter(from: .controlCharacters.union(.newlines)) != nil
-            Text(invalid ? "Use one line of up to 480 characters." : "Type or dictate with your keyboard. Review before sending.")
+            if voice.listening && !voice.finishing {
+                Button("Finish dictation") { voice.finish() }.buttonStyle(.borderedProminent)
+            }
+            if voice.listening || voice.supported {
+                Button {
+                    voice.begin { text in
+                        guard session.connected, session.build?.role == b.role,
+                              let next = NoteSpeech.append(session.draft.text, text) else { return false }
+                        session.draft.text = next
+                        return true
+                    }
+                } label: {
+                    Label(voice.listening ? "Cancel dictation" : "Dictate",
+                          systemImage: voice.listening ? "stop.circle.fill" : "mic")
+                }.buttonStyle(.bordered).controlSize(.large)
+            }
+            Text(invalid ? "Use one line of up to 480 characters." :
+                !voice.hint.isEmpty ? voice.hint :
+                voice.supported ? "On-device speech adds text here. Review before sending." :
+                "Local speech is unavailable. Type your note.")
                 .font(.footnote).foregroundStyle(.secondary)
             Button(session.draft.needsConfirmation ? "Review resend" : "Send note") {
                 if session.draft.needsConfirmation {
@@ -171,7 +194,7 @@ struct ReviewView: View {
                 } else {
                     Task { await session.send("note",text:draft,ticket:b.ticket) }
                 }
-            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(draft.isEmpty || invalid || session.busy)
+            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(voice.listening || draft.isEmpty || invalid || session.busy)
             .confirmationDialog("This note may already be in the discussion.",
                 isPresented:Binding(get:{resend != nil},set:{if !$0 {resend=nil}}), titleVisibility:.visible) {
                 if let text=resend {

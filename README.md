@@ -109,6 +109,7 @@ A bird journal loads correctly but fails when you save a sighting. The journal w
 ## Test a team queue locally
 
 The [team runner development preview](docs/team-runners.md) shows which builds need review, how many calls are reserved and which check revision is active. You can reproduce a lost worker and an offline rule update with temporary local projects. Hosted access is still under development.
+[Try the local mobile review clients](mobile/README.md#dictate-a-review-note). On supported devices you can dictate a note and edit the text before sending it.
 
 The [messaging pilot](docs/messaging-pilot.md#inspect-an-offline-link) runs sample requests from Slack, Discord, Telegram and WhatsApp through a disposable Factory build. The local queue shows link expiry and waiting messages. Live provider connections are still in development.
 

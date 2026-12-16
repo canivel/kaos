@@ -59,7 +59,7 @@ On a disposable Android emulator, combine `--interact --interrupt`. The probe op
 
 For larger text, increase the simulator's text size and repeat the review. The iOS view stacks assignment labels and actions at accessibility sizes. Android labels the progress indicator and uses the system text scale. You can use a keyboard with dictation to draft a note, then review it and tap **Send note**. The app does not request microphone access. Keyboard providers control whether voice input is available and how audio is processed.
 
-These trials cover a dropped response on the local transport. Physical sleep, changing networks, VoiceOver, TalkBack, dictation with permissions denied and background notifications still need device tests.
+These trials cover a dropped response on the local transport. Physical sleep, changing networks, VoiceOver, TalkBack, live microphone input and background notifications still need device tests.
 
 ### What happens to a note if the connection drops?
 
@@ -78,3 +78,29 @@ swiftc mobile/ios/KaosReview/Session.swift mobile/ios/DraftChecks.swift -o ./dra
 ```
 
 The first test drops a real receipt on a disposable loopback host and checks the surviving draft, a different note and revocation. The second covers editing the text before the first receipt arrives. Neither test exercises the iOS confirmation dialog on a physical phone.
+
+## Dictate a review note
+
+1. Pair with Review access and scroll to **Discussion**. Start a note by typing a few words.
+2. Choose **Dictate** if the phone offers local speech recognition. After granting microphone and speech permissions, tap **Dictate** again to begin. If access is denied or recognition is unavailable, keep typing.
+3. Choose **Finish dictation** to finish speaking or **Cancel dictation** to discard the recording. Some recognizers finish automatically after silence. Moving the app to the background cancels dictation.
+4. Check the appended text. You can edit it or delete it. Only **Send note** submits the text. If the response was lost, review the discussion before resending.
+
+Kaos requests [on-device recognition on iOS](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition) and uses the [Android on-device recognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer#createOnDeviceSpeechRecognizer(android.content.Context)) on supported devices running Android 12 or later. It provides no cloud speech fallback. The discussion protocol has no audio attachment. The transcript must fit in a single note of up to 480 characters. The tests use synthetic transcript text and denied permissions. They do not measure microphone quality.
+
+### Repeat the permission checks
+
+Use disposable simulators only. Run the ordinary build and pairing tests above first. Set IOS_ID and ANDROID_ID to the dedicated simulator identifiers. The commands revoke microphone access for the test client. They never grant it.
+
+```sh
+python mobile/transcript_checks.py
+xcrun simctl privacy "$IOS_ID" revoke microphone com.canivel.kaos.localreview
+xcodebuild -project mobile/ios/KaosReview.xcodeproj -scheme KaosReview \
+  -destination "id=$IOS_ID" -parallel-testing-enabled NO test
+adb -s "$ANDROID_ID" shell pm revoke com.canivel.kaos.localreview android.permission.RECORD_AUDIO
+adb -s "$ANDROID_ID" shell pm set-permission-flags com.canivel.kaos.localreview android.permission.RECORD_AUDIO user-fixed
+python mobile/probe.py android "$ANDROID_ID" /tmp/kaos-review-shots --interact --interrupt --denied
+adb -s "$ANDROID_ID" shell pm clear-permission-flags com.canivel.kaos.localreview android.permission.RECORD_AUDIO user-fixed
+```
+
+Check that the iOS denial test passed without skipping. The Android test requires an emulator with an on-device recognition service and the English controls. It enters a draft, requests dictation with permission denied, verifies no note was sent, then sends the typed text. It simulates a lost receipt and declines a duplicate.

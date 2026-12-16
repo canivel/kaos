@@ -115,7 +115,9 @@ class Interruption:
         self.dropped.set()
 
 
-async def probe(platform, device, shots, interact=False, interrupt=False):
+async def probe(platform, device, shots, interact=False, interrupt=False, denied=False):
+    if denied and (not interact or platform != "android" or not device.startswith("emulator-")):
+        raise ValueError("The denied speech test needs --interact on a disposable Android emulator.")
     with tempfile.TemporaryDirectory() as temp:
         base = Path(temp).resolve()
         root = base / "acknowledgements"
@@ -217,6 +219,19 @@ async def probe(platform, device, shots, interact=False, interrupt=False):
                                 "keyevent",
                                 "KEYCODE_BACK",
                             )
+                            if denied:
+                                adb = ("adb", "-s", device, "shell")
+                                def check_denied():
+                                    result = command(*adb, "dumpsys", "package", "com.canivel.kaos.localreview")
+                                    assert re.search(rb"android.permission.RECORD_AUDIO: granted=false,[^\n]*USER_FIXED", result)
+
+                                await asyncio.to_thread(check_denied)
+                                await asyncio.to_thread(press, device, "Dictate")
+                                await asyncio.sleep(2)
+                                await asyncio.to_thread(capture, "denied")
+                                await asyncio.to_thread(check_denied)
+                                assert not network.sent.count("note")
+                                print("Dictation denied. No note sent.")
                             if interrupt:
                                 network.drop("note")
                             await asyncio.to_thread(press, device, "Send note")
@@ -271,6 +286,7 @@ if __name__ == "__main__":
     parser.add_argument("platform", choices=["ios", "android"])
     parser.add_argument("device")
     parser.add_argument("shots", type=Path)
+    parser.add_argument("--denied", action="store_true")
     parser.add_argument("--interact", action="store_true")
     parser.add_argument("--interrupt", action="store_true")
     args = parser.parse_args()

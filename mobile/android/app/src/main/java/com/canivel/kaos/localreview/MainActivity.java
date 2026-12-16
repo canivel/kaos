@@ -24,6 +24,7 @@ public final class MainActivity extends Activity {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private Session session;
+    private final Dictation dictation=new Dictation(this);
     private boolean busy,active,confirming,uncertain;
     private int viewID;
     private AlertDialog confirmation;
@@ -87,6 +88,7 @@ public final class MainActivity extends Activity {
         return field;
     }
     private void header() {
+        dictation.clear();
         screen.removeAllViews();
         TextView brand=text(screen,"aos    /    Factory",19,WHITE);
         brand.setContentDescription("Kaos Factory");
@@ -270,8 +272,13 @@ public final class MainActivity extends Activity {
             for (int i=0;i<notes.length();i++) text(screen,notes.optJSONObject(i).optString("text"),16,WHITE);
             note=entry("Add a note",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
             note.setText(draft);
-            text(screen,"Type or dictate with your keyboard. Review before sending.",14,DIM);
+            TextView hint=text(screen,"On-device speech adds text here. Review before sending.",14,DIM);
+            dictation.bind(button("Dictate",()->{}),button("Finish dictation",()->{}),note,hint);
             button("Send note",()->{
+                if (dictation.recording()) {
+                    hint.setText("Finish or cancel dictation before sending.");
+                    return;
+                }
                 String value=note.getText().toString().trim();
                 if (!value.isEmpty() && value.codePointCount(0,value.length())<=480
                         && value.codePoints().noneMatch(Character::isISOControl)) {
@@ -309,7 +316,13 @@ public final class MainActivity extends Activity {
         active=true;
         refresh();
     }
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request,permissions,results);
+        if (request==Dictation.REQUEST) dictation.permission(results.length>0 &&
+            results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);
+    }
     @Override protected void onPause() {
+        dictation.clear();
         active=false;
         viewID++;
         if (confirmation!=null) confirmation.dismiss();
@@ -317,5 +330,5 @@ public final class MainActivity extends Activity {
         if (session!=null) waiting("Checking access…");
         super.onPause();
     }
-    @Override protected void onDestroy() { main.removeCallbacks(tick);executor.shutdownNow();super.onDestroy(); }
+    @Override protected void onDestroy() { dictation.clear();main.removeCallbacks(tick);executor.shutdownNow();super.onDestroy(); }
 }

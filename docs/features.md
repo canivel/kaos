@@ -60,3 +60,4 @@
 - [Team runners](team-runners.md) reserve a shared call budget, require a separate reviewer and protect a specific check revision. The local host can expose aggregate counts in the desktop queue, CLI and MCP.
 - [Private messages](messaging-pilot.md) use offline samples for four providers. The host chooses which actions are available. No live bot is enabled.
 - [Native iOS and Android review clients](../mobile/README.md) show one Factory build through a local connection. Test device approval, change review and revocation in simulators. Public mobile distribution remains pending.
+- [Dictate a review note](../mobile/README.md#dictate-a-review-note) using local recognition. Check the transcript before sending. Permission denial keeps the typed draft.
