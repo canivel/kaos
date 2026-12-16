@@ -127,7 +127,6 @@ def run_controls():
     if REFERENCES.keys() != TRANSFER.keys():
         raise ValueError("Every task needs both controls")
     for name, case in TRANSFER.items():
-        case.plan()
         first, good, broken = REFERENCES[name]
         for success, second in [(True, good), (False, broken)]:
             with tempfile.TemporaryDirectory() as tmp:

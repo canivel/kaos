@@ -364,6 +364,7 @@ class NativeBackend(Backend):
         self.router = router
         self._tools_override = tools          # e.g. tools that act inside a container
         self._system_prompt = system_prompt
+        self.reserve_final_answer = False
         self.proposal_context = None
         self.name = f"native:{model}" if model else "native"
         self.model = model
@@ -775,9 +776,14 @@ class NativeBackend(Backend):
                     # Apply to resumed chats too, without changing stored user or system messages.
                     system = dict(messages[0], content=messages[0]["content"] + "\n" + recap.GUIDANCE)
                     messages = [system, *messages[1:]]
+                tools = self.tools.list_tools()
+                if self.reserve_final_answer and self._remaining == 0:
+                    tools = []
+                    messages = [*messages, {"role": "user", "content":
+                                "Return the requested JSON plan now using the available information."}]
                 response = await self._guard(self.router.route(
                     agent_id=s.agent_id, messages=messages,
-                    tools=self.tools.list_tools(), config=config, **more))
+                    tools=tools, config=config, **more))
             except Exception as e:  # noqa: BLE001
                 # Too long for the model: summarise once and try again.
                 if skip and getattr(e, "kind", "") == "context":

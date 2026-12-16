@@ -11,11 +11,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from kaos.harness import browser, budget, checks, hostos, intake, specialists
+from kaos.harness import browser, budget, checks, hostos, intake
 from kaos.harness.factory import (
+    current_assignments,
     LIVE,
     Factory,
-    _command,
     _dependencies,
     _fingerprint,
     _policy,
@@ -146,18 +146,13 @@ class Queue:
             raise ValueError("Unknown scheduling policy.")
         plan = {k: data[k] for k in FIELDS if k in data}
         workers = plan.get("assignments")
-        if not isinstance(workers, list) or not 1 <= len(workers) <= 4:
-            raise ValueError("Choose one to four assignments.")
+        current_assignments(workers)
         for w in workers:
             if not isinstance(w, dict):
                 raise ValueError("Invalid worker.")
             _valid_text(w.get("model"), "a model", 200)
             _valid_text(w.get("task"), "a task", 3000)
         _dependencies(workers)
-        if specialists.contracts(workers):
-            final = _command(plan.get("acceptance"))
-            if not final or final == plan.get("verify"):
-                raise ValueError("Specialists need an independent final acceptance command.")
         check_assignments(plan["cwd"], workers, plan.get("goal"))
         _valid_text(plan.get("verify"), "a test command", 300)
         _valid_text(plan.get("goal"), "a goal", 4000)
@@ -253,6 +248,8 @@ class Queue:
             plan = job["plan"]
             if job["key"] != _fingerprint([plan, job["mode"], job["revision"]]):
                 raise ValueError("The approved plan changed. Review the plan again.")
+            # A schedule from an older build may still contain restricted profiles.
+            current_assignments(plan.get("assignments"))
             if mode != job["mode"] or (allowed is not None and not allowed(job)):
                 raise ValueError(
                     "Permissions, models or learning settings changed. Review the plan."

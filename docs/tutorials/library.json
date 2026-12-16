@@ -417,7 +417,7 @@
       {
         "label": "Edit the assignments",
         "text": "Compare the proposal with the three tasks in the sample plan. Separate ticket counting, capacity and the combined board.",
-        "detail": "The remaining frames use the reviewed sample plan. Replace its model names with available models. Use at most four assignments.",
+        "detail": "The remaining frames use the reviewed sample plan. Replace its model names with available models. Use at most six assignments.",
         "time": 16.6
       },
       {
@@ -2252,7 +2252,7 @@
       {
         "label": "Check what Simple will use",
         "text": "Back in Simple, I can see both steps and what to verify. Kaos adapts them to the request. To change the workflow, edit it in Patterns and pin the new version.",
-        "detail": "Open Simple and expand What to verify. Choose Use General for this build to skip the pin once. For automatic verification, configure a real acceptance test in Advanced that saves an observation, restarts the app and verifies that the observation appears exactly once.",
+        "detail": "Open Simple and expand What to verify. Choose Skip patterns for this build to skip the pin once. For automatic verification, configure a real acceptance test in Advanced that saves an observation, restarts the app and verifies that the observation appears exactly once.",
         "time": 47.71
       }
     ]
@@ -2303,14 +2303,14 @@
   },
   {
     "id": "levels",
-    "title": "Evaluate and restore a specialist",
+    "title": "Archive · Evaluate and restore a specialist",
     "ref": "factory-levels.md",
     "check": "Confirm the reviewed correction becomes active and the failed specialist shows Rolled back.",
     "commands": [
       "factory"
     ],
     "topic": "Software factory",
-    "prep": "Open Specialist evolution in a trusted project.",
+    "prep": "Archived through 3.14.5. New Factory builds use model-planned assignments. Open Specialist evolution in a trusted project.",
     "steps": [
       {
         "label": "Choose who approves changes",
@@ -2435,14 +2435,14 @@
   },
   {
     "id": "scoring",
-    "title": "Why a passing build can leave a specialist unscored",
+    "title": "Archive · Why a passing build can leave a specialist unscored",
     "ref": "factory-levels.md",
     "check": "Compare the delivery state with the individual evaluation. Record which test reached its assertion and which stopped before it could evaluate the work.",
     "commands": [
       "factory"
     ],
     "topic": "Software factory",
-    "prep": "Use an existing Factory build with an independent acceptance test and specialist evaluation enabled. This example uses simulated failures. You can inspect it without causing a real disk or dependency error.",
+    "prep": "Archived through 3.14.5. New Factory builds use model-planned assignments. Use an existing Factory build with an independent acceptance test and specialist evaluation enabled. This example uses simulated failures. You can inspect it without causing a real disk or dependency error.",
     "steps": [
       {
         "label": "Read the build result",
@@ -2564,5 +2564,93 @@
       }
     ],
     "duration": 48.17
+  },
+  {
+    "id": "adaptive",
+    "title": "How your model divides a Factory build",
+    "ref": "factory-planning.md",
+    "check": "Check that each assignment covers distinct files. A worker should wait only for changes it needs. If you run the survey project, save an observation offline, restart the app and reconnect twice. Look for exactly one pin.",
+    "commands": [
+      "factory"
+    ],
+    "topic": "Software factory",
+    "prep": "Open Software Factory in Kaos 3.14.6 or later with a connected model and a trusted project folder. The video uses scripted planner replies to make the examples repeatable. Your model may choose different workers.",
+    "steps": [
+      {
+        "label": "Write the outcome",
+        "text": "I need to round each refund before adding up the total. In Simple, I can just describe that change and choose Plan and build. Here I’ll open Advanced so we can see how the planner decides.",
+        "detail": "Ask to round each refund to the nearest cent before adding it to the total. Choose Advanced and check that the project and request are correct.",
+        "time": 0
+      },
+      {
+        "label": "Review a small change",
+        "text": "I’m using a scripted planner to show two different decisions. For this change it chose one worker. The rounding happens in a single calculation, so there’s no reason to split it up.",
+        "detail": "Choose Suggest plan. Check whether the change fits in one assignment. Test fractional amounts that give different answers if you round the total instead.",
+        "time": 13
+      },
+      {
+        "label": "Try two independent changes",
+        "text": "Here’s a different project. I need offline surveys on a map. Import and Map can start together, in separate copies. Sync waits for both, so it can connect the results.",
+        "detail": "Ask to import offline survey observations, show them on a map and sync the two. Choose Suggest plan. In this example, Import and Map start together. Sync needs their changes.",
+        "time": 25
+      },
+      {
+        "label": "Change the dependencies",
+        "text": "Click a name to jump to its assignment. Say the last worker only needs the importer. I’ll clear After two and name that job Publish observations. Check the order again before you start.",
+        "detail": "Click Sync to jump to its assignment. Suppose publishing only needs the imported observations. Clear After 2 and rename it Publish observations. Confirm the assignment text and final check match your new requirement.",
+        "time": 37
+      },
+      {
+        "label": "Save what you want to repeat",
+        "text": "With Save as pattern, I can keep these steps for another survey. I’ll remove project details before saving. In Simple, the model can combine steps, skip them, or split them up for the next request.",
+        "detail": "Choose Save as pattern. Remove project details. Save the steps and review criteria. In Simple the model can adapt the steps. Use Advanced to load and edit them directly.",
+        "time": 50
+      }
+    ],
+    "duration": 64.25
+  },
+  {
+    "id": "missing-export",
+    "title": "Retry one worker when an import fails",
+    "ref": "factory-recovery.md",
+    "check": "The final test should save a bird twice and find one entry. Check the two commands, retained worker and combined diff. Your project should stay unchanged until you apply.",
+    "commands": [
+      "factory"
+    ],
+    "topic": "Software factory",
+    "prep": "Use Kaos 3.14.6 or later. Prepare an isolated copy of your project with a project test and an independent final test. Open Software factory and choose Advanced.",
+    "steps": [
+      {
+        "label": "Assign the two files",
+        "text": "I want one entry per bird. One worker cleans up the name. The other saves it. Here I’m using scripted workers so we can reproduce a specific mistake.",
+        "detail": "Give the first worker species.py to normalize names. Have the second edit journal.py and use the first result. Include the required public name record in your assignment.",
+        "time": 0
+      },
+      {
+        "label": "Check an actual save",
+        "text": "The first test loads both files. The final test actually saves a sighting. To do that, it needs a function called record.",
+        "detail": "Let the project check load both files. In a separate script import record from journal and save the same species with two different spellings. Use this script as the final acceptance test.",
+        "time": 11
+      },
+      {
+        "label": "Choose whether to retry",
+        "text": "I’ll turn on Retry once. This lets Kaos try again within my original budget. If I leave it off, I can inspect the failure myself.",
+        "detail": "Select Retry once if you want Kaos to repeat affected work within your limit. Leave it off to review the initial failure yourself.",
+        "time": 20
+      },
+      {
+        "label": "Read the diagnosis",
+        "text": "The second worker called the function append item. The file loaded, but the final test couldn’t import record. Kaos identified worker two and kept worker one’s result.",
+        "detail": "A file can load even if the caller cannot import a name. Look for a missing export in the result. The retry reminder omits the test output and expected name.",
+        "time": 30
+      },
+      {
+        "label": "Inspect the combined patch",
+        "text": "The retry corrected the public name. Now the final test can save a bird and confirm that a second sighting won’t add a duplicate. I can review the changes before applying them.",
+        "detail": "Check that the first worker was retained and the second worker ran again. A successful retry still needs review. CLI users can run kaos factory show RUN_ID --summary. MCP users can inspect recovery.reason and recovery.status in harness_factory_show.",
+        "time": 43
+      }
+    ],
+    "duration": 55.62
   }
 ]

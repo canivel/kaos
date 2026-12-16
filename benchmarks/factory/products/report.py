@@ -8,7 +8,7 @@ from pathlib import Path
 
 from cases import CASES
 
-ARMS = ("general", "specialists", "opencode", "openhands")
+ARMS = ("adaptive", "general", "opencode", "openhands")
 
 
 def report(rows, cases=None):

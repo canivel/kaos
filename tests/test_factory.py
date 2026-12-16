@@ -276,7 +276,8 @@ async def test_native_plan_and_build_limits(setup):
     assert plan["usage"]["calls"] == 1
     assert not requested[0].tools.get("bash")
     assert not requested[0].tools.get("write_file")
-    assert plan["file_agents"]
+    assert "file_agents" not in plan
+    assert plan["assignments"][0]["label"] == "UI"
     assert "view.py" in plan["assignments"][0]["task"]
     run = factory.start(str(root), "Improve uploads", plan["assignments"], VERIFY, "auto")
     await factory.wait(run["id"])
@@ -810,3 +811,82 @@ async def test_request_size_checked_even_with_explicit_delivery(setup):
     root, factory, _ = setup
     with pytest.raises(ValueError, match="4000"):
         await factory.plan(str(root), "g" * 4001, "a", "off", delivery={"ready": True})
+
+
+@pytest.mark.parametrize("size", [1, 3, 6])
+async def test_planner_decides_workers_and_order(setup, size):
+    import json
+
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    root, factory, _ = setup
+    units = [
+        dict(name=f"Part {i}", brief="Implement", files=[f"p{i}.py"],
+             after=list(range(1, i)) if i == size else [],
+             model="untrusted", procedure="science/3", role="component", verify="ignored")
+        for i in range(1, size + 1)
+    ]
+    router = ScriptedRouter([reply(json.dumps(dict(units=units)))])
+    factory.backend = lambda _: NativeBackend(router, model="local")
+    result = await factory.plan(str(root), "Make the requested change", "local", "off")
+    assert "Choose 1 to 6 workers" in str(router.seen)
+    assert result["assignments"] == [
+        dict(label=u["name"], task="Implement\nFiles: " + u["files"][0],
+             after=u["after"], model="local") for u in units
+    ]
+
+
+@pytest.mark.parametrize("bad", ["cycle", "overlap", "length", "count"])
+async def test_unusable_model_plan_starts_no_workers(setup, bad):
+    import json
+
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    root, factory, _ = setup
+    jobs = [dict(brief="Change", files=[f"p{i}.py"]) for i in range(7 if bad == "count" else 2)]
+    if bad == "cycle":
+        jobs[0]["after"] = [2]
+    if bad == "overlap":
+        jobs[1]["files"] = ["p0.py"]
+    if bad == "length":
+        jobs[1]["brief"] = "x" * 3000
+    router = ScriptedRouter([reply(json.dumps(dict(units=jobs)))])
+    factory.backend = lambda _: NativeBackend(router, model="local")
+    with pytest.raises(ValueError, match="planner could not"):
+        await factory.plan(str(root), "Make the change", "local", "off")
+    assert not factory.history()
+
+
+async def test_native_planner_reserves_last_response(setup):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    class Planner(ScriptedRouter):
+        async def route(self, *args, **kwargs):
+            assert bool(kwargs["tools"]) == (len(self.replies) > 1)
+            return await super().route(*args, **kwargs)
+
+    root, factory, _ = setup
+    router = Planner([reply(calls=[("read_file", {"path": f"view{i}.py"})]) for i in range(5)]
+                     + [reply('{"units":[{"brief":"Keep it together"}]}')])
+    factory.backend = lambda _: NativeBackend(router, model="local")
+    result = await factory.plan(str(root), "One change", "local", "off")
+    assert result["usage"]["calls"] == 6
+    assert len(result["assignments"]) == 1
+    assert "JSON plan now" in router.seen[-1][-1]["content"]
+
+
+async def test_six_long_pattern_steps_fit_beside_the_project_request(setup):
+    from unittest.mock import AsyncMock
+    from kaos.harness import factory_patterns, factory_simple
+
+    root, factory, _ = setup
+    jobs = [dict(task="x" * 3000, label="y" * 60, criteria="z" * 500,
+                 deliverable="d" * 300) for _ in range(6)]
+    pattern = factory_patterns.save(factory.afs, "A long pattern", jobs, [], approved=True)
+    guidance, _ = factory_simple._guidance(factory.afs, pattern["id"])
+    factory._plan = AsyncMock(return_value={"assignments": []})
+    await factory.plan(str(root), "g" * 4000, "local", "off", _guidance=guidance)
+    assert guidance in factory._plan.await_args.args[1]

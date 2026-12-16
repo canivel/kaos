@@ -4,10 +4,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Why a passing build can leave a specialist unscored · Kaos</title>
-  <meta name="description" content="Two tests returned the same exit code. One caught a duplicate wildlife sighting. The other stopped because a module was missing. Only one reached the behavior under review.">
+  <title>Archive · Why a passing build can leave a specialist unscored · Kaos</title>
+  <meta name="description" content="Archived through 3.14.5. New Factory builds use model-planned assignments. Two tests returned the same exit code. One caught a duplicate wildlife sighting. The other stopped because a module was missing. Only one reached the behavior under review.">
   <link rel="canonical" href="https://www.kaosharness.com/guides/scoring">
-  <meta property="og:title" content="Why a passing build can leave a specialist unscored · Kaos">
+  <meta property="og:title" content="Archive · Why a passing build can leave a specialist unscored · Kaos">
   <meta property="og:url" content="https://www.kaosharness.com/guides/scoring">
   <meta property="og:image" content="https://www.kaosharness.com/assets/social.jpg">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -36,13 +36,13 @@
 <main id="main" class="academy wrap">
 <div class="reader">
   <div class="crumbs"><a href="../docs.html#tutorials">Written tutorials</a> / Software factory</div>
-  <h1>Why a passing build can leave a specialist unscored</h1>
-  <p class="article-intro">Two tests returned the same exit code. One caught a duplicate wildlife sighting. The other stopped because a module was missing. Only one reached the behavior under review.</p>
+  <h1>Archive · Why a passing build can leave a specialist unscored</h1>
+  <p class="article-intro">Archived through 3.14.5. New Factory builds use model-planned assignments. Two tests returned the same exit code. One caught a duplicate wildlife sighting. The other stopped because a module was missing. Only one reached the behavior under review.</p>
   <div class="media-links"><a href="https://youtu.be/exuGPF8OeRM?t=0">▶ Watch on YouTube at 0:00 ↗</a><a href="../learn/scoring.html">Follow the video step by step →</a></div>
   <div class="reading-layout">
     <article>
-      <a class="article-image" href="../assets/tutorials/scoring.webp"><img src="../assets/tutorials/scoring.webp" alt="Why a passing build can leave a specialist unscored. Open the full screenshot." width="1600" height="960"></a>
-      <h2 id="setup">Before you start</h2><p>Use an existing Factory build with an independent acceptance test and specialist evaluation enabled. This example uses simulated failures. You can inspect it without causing a real disk or dependency error.</p>
+      <a class="article-image" href="../assets/tutorials/scoring.webp"><img src="../assets/tutorials/scoring.webp" alt="Archive · Why a passing build can leave a specialist unscored. Open the full screenshot." width="1600" height="960"></a>
+      <h2 id="setup">Before you start</h2><p>Archived through 3.14.5. New Factory builds use model-planned assignments. Use an existing Factory build with an independent acceptance test and specialist evaluation enabled. This example uses simulated failures. You can inspect it without causing a real disk or dependency error.</p>
       <h2 id="step-1">1. Read the build result</h2><p>Here is a test build in Kaos. We asked a specialist to count a wildlife sighting once, even if two observers entered it. The fix passed, and we applied it. Should that increase the specialist’s level?</p><p>Check which change the specialist owned and whether the complete project passed its independent acceptance test.</p><h2 id="step-2">2. Compare the controls</h2><p>Open Build details. Kaos repeated the test without that change. In this demonstration, we simulated two different failures. First, a repeated sighting. Then, a missing module. Both returned the same exit code.</p><p>Open Build details and inspect both attempts without the change. Look for the assertion and the missing dependency.</p><h2 id="step-3">3. Separate the two decisions</h2><p>The second test never checked the count. Kaos leaves this assignment unscored. The accepted fix stays in the project. Check the test environment before using this result to rank the specialist.</p><p>The project can pass even when Kaos lacks evidence for attributing that success to a particular worker. The assignment receives no score.</p><h2 id="step-4">4. Recognize a blocked delivery</h2><p>Here is another build. We simulated a full disk during the acceptance test. Kaos blocked the delivery. The specialist’s level stayed the same.</p><p>The next example fails before the final test can finish. Do not simulate this by filling your disk.</p><h2 id="step-5">5. Rerun after repairing the environment</h2><p>The evaluation shows a resource error. Check the computer running the test, make space available, and rerun the build. The new result needs to pass the same acceptance test.</p><p>Confirm the required dependencies and storage are available. Repeat the same acceptance test and inspect the new result. Use kaos factory show RUN_ID --summary to read the reason from a terminal.</p>
       <div class="result-note" id="result"><h2>Check your result</h2><p>Compare the delivery state with the individual evaluation. Record which test reached its assertion and which stopped before it could evaluate the work.</p></div>
       <p class="advice">An exit code describes how a process ended. Review the reason for each failure before drawing a conclusion about the code.</p>

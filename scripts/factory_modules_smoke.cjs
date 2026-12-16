@@ -88,9 +88,9 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await body.getByText('What to verify',{exact:true}).click();
  await body.getByText('Record a sighting with no signal.',{exact:true}).waitFor();
  await shot('adapted');
- await body.getByLabel('Use General for this build').check();
+ await body.getByLabel('Skip patterns for this build').check();
  assert.equal(await body.locator('.fx-module').count(),0);
- await body.getByLabel('Use General for this build').uncheck();
+ await body.getByLabel('Skip patterns for this build').uncheck();
  await body.locator('.fx-module').getByText('Offline field surveys',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);
  console.log('Full paste, Unicode, mode switches, discovery, proof, narrow layout, pin, assignments and approval passed');

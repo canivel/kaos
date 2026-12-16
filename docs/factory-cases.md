@@ -60,4 +60,4 @@ The optional `suggestions` array explains the cases. A clear preflight checks pr
 
 For a single worker, Kaos considers both the request and the assignment. For several workers, each sees suggestions derived from its own assignment. When a worker has no custom criteria, Kaos may include up to two short review prompts. Full-turn and issue-linked builds omit these automatic hints. Suggestions currently recognize common English phrases about limits, order, repeated operations, time, empty inputs and isolation. They never become test commands, learned rules or evidence on their own.
 
-If a specialist’s isolated draft fails, Kaos keeps the first failure category when switching to tools. It leaves the rejected draft out of the project. With a separate acceptance test, a complete verified single-file write can end that assignment early. Existing permissions, final tests and the original budget still apply. A model can exhaust the budget without fixing the problem.
+A review prompt helps the worker check a case. A separate test lets you verify the result even if another worker handles the next request.

@@ -25,7 +25,7 @@ python benchmarks/factory/products/compare.py "$RUN/trials" costs seats offline 
 python benchmarks/factory/products/report.py "$RUN/trials"
 ```
 
-Each arm receives the same user request, interface descriptions in README.md, starting files, smoke test and visible acceptance test. General and specialist Factory use the same predetermined assignment per file and dependency order. This isolates the file drafting procedure and excludes planning time. OpenCode and the OpenHands SDK choose their own breakdown. This is an asymmetry when comparing across products.
+Each arm receives the same user request, interface descriptions in README.md, starting files, smoke test and visible acceptance test. Adaptive Factory asks its planning model to choose the number of workers, file assignments and prerequisites. Planning counts against the same time and call limits as the build. The General control receives a fixed sequence of assignments, one per file. OpenCode and the OpenHands SDK decide how to divide the request. Use the revision that produced a historical report to reproduce older comparisons.
 
 The gateway fixes sampling, caps each response at 4,096 tokens and allows 24 inference requests in 300 seconds. One harness runs at a time. The runner shuffles the order once with seed 313 and rotates it per task, clearing the model slot between runs.
 

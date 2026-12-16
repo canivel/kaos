@@ -2,14 +2,16 @@
 
 These are the release targets and the evidence required for each. Kaos 3.9 covers local Factory work and GitHub intake. [Link one Linear issue](../factory-39.md#link-a-linear-issue-through-mcp) through the existing MCP sign-in. The CLI can [watch selected Linear keys](../factory-39.md#watch-specific-linear-issues) with a separately approved plan and a per-job budget. Each release needs a tested installer, a verified update from the previous release, a matching Python package, working help and MCP responses, and published documentation and video links for its supported features.
 
+**Current priorities** include [model-directed planning](../factory-planning.md), verification, recovery and team operations. The specialist experiment ended with 3.14.5.
+
 | Target | Scope | Required before release |
 | --- | --- | --- |
 | 3.9 · Software Factory | [Compare workflows](../devin-comparison.md), [schedule a build](../factory-39.md), reproduce a labeled issue, combine independent edits and [test a local rollout](../factory-39.md#try-a-local-canary-and-rollback) | Run live tracker and staging trials in authorized test projects. Measure complete feature delivery, time, usage and repeated defects with fresh tasks. Confirm no changes or publications occur after cancellation. |
 | 3.10 · Learning | Suggest rules from repeated fixes, evaluate false alarms and show recurring work | Test migration, retirement and restoration on independent projects and multiple models. |
 | 3.11 · Remote review | Pair with one run, inspect evidence, hand over control and revoke access | Loopback pairing, forwarding and recovery tested. Physical-device trials remain open for this opt-in preview. |
-| 3.12 · Project modules | [Create and reuse local patterns in 3.12.1](../factory-patterns.md). [Select the workflow and run Data Science](factory-modules.md#data-science-from-research-to-operation) from research to serving. [Create and evaluate project specialists](../factory-specialists.md#evaluate-each-change) | Check plan selection, baseline comparison, data leakage, serving and rollback on new projects. |
-| 3.13 · Specialist agents | [SaaS, mobile, Three.js games and AI research](factory-modules.md#four-more-modules) | Verify each workflow and compare it with General Factory on unseen tasks. |
-| 3.14 · Agent evolution | [Project controls, optional levels and reversible call corrections](../factory-levels.md) · [Longer evaluation plan](factory-modules.md#automated-benchmark-protocol) | Demonstrate that consent, budget limits, negative controls, rollback and retirement work across all five workflows. |
+| 3.12 · Project modules | [Reusable patterns](../factory-patterns.md) and [Data Science](factory-modules.md#data-science-from-research-to-operation) | Check the baseline, data leakage, serving and rollback. |
+| 3.13 · Project patterns | [SaaS, mobile, Three.js games and AI research](factory-modules.md#four-more-modules) | Verify each workflow and compare it with General Factory on unseen tasks. |
+| 3.14 · Adaptive planning | [Model-selected workers](../factory-planning.md), case suggestions and scoped retries | Compare with fixed assignments on matched tasks. Test old builds, manual overrides and independent checks. |
 | 4.0 · Team runners | Shared approval, budget, check versions and audit records | Complete 3.14 first. Verify isolation, deletion, export, recovery and managed sync across organizations and runner machines. |
 | 4.0.x · Messaging | [Use Kaos from Slack, WhatsApp, Discord and Telegram](#remote-access-from-messaging-apps) | After the 4.0 relay, before native mobile apps. Verify each channel independently, including delivery retries and revocation. |
 | 4.1 · Mobile | Review from native iOS and Android clients | Validate secure reconnect, notifications, voice, accessibility and signed upgrades on physical devices. |

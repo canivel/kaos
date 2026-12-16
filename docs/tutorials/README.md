@@ -1,6 +1,6 @@
 # Kaos tutorials
 
-[Search all 62 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
+[Search all 64 tutorials](https://www.kaosharness.com/tutorials) · [Documentation](../README.md) · [CLI reference](../cli-reference.md)
 
 Select a lesson to open the written steps and screenshot. Each lesson links to a narrated video with English captions.
 
@@ -42,11 +42,13 @@ Plan a build, test each assignment and review the combined patch.
 | [Check a Factory assignment before spending model calls](preflight.md) | [▶ 0:39](https://www.kaosharness.com/learn/preflight) |
 | [Create a workflow for your project](modules.md) | [▶ 0:59](https://www.kaosharness.com/learn/modules) |
 | [Retry a failed acceptance check](recovery.md) | [▶ 1:00](https://www.kaosharness.com/learn/recovery) |
-| [Evaluate and restore a specialist](levels.md) | [▶ 1:01](https://www.kaosharness.com/learn/levels) |
+| [Archive · Evaluate and restore a specialist](levels.md) | [▶ 1:01](https://www.kaosharness.com/learn/levels) |
 | [Catch a missing boundary case](cases.md) | [▶ 0:59](https://www.kaosharness.com/learn/cases) |
-| [Why a passing build can leave a specialist unscored](scoring.md) | [▶ 1:07](https://www.kaosharness.com/learn/scoring) |
+| [Archive · Why a passing build can leave a specialist unscored](scoring.md) | [▶ 1:07](https://www.kaosharness.com/learn/scoring) |
 | [Check a long project request before starting a build](requests.md) | [▶ 0:52](https://www.kaosharness.com/learn/requests) |
 | [Watch a Linear issue and control the queue](linear-watch.md) | [▶ 0:48](https://www.kaosharness.com/learn/linear-watch) |
+| [How your model divides a Factory build](adaptive.md) | [▶ 1:04](https://www.kaosharness.com/learn/adaptive) |
+| [Retry one worker when an import fails](missing-export.md) | [▶ 0:56](https://www.kaosharness.com/learn/missing-export) |
 
 ## Deterministic learning
 

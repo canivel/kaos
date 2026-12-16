@@ -25,16 +25,17 @@ _CWD = {"type": "string",
 
 TOOLS: list[dict[str, Any]] = [
     {"name": "harness_factory_workflow",
-     "description": "Suggest a workflow and preview discovered check targets and timing. Set environment for a preview plan using file metadata only. Optionally specify a target to override detection. Set patterns for workflow suggestions, version hashes and module evidence requirements. Set module to inspect one built-in without project data. Set specialists for Data Science and direct for verified file drafts. Set evolution for project policy, levels, attributed evidence and specialist revision history. Set agent_pool to preview local portable teams without source tasks. Optional change edits this draft only. Never approves or runs a command.",
-     "input_schema": {"type":"object","properties":{"cwd":_CWD,"goal":{"type":"string"},"change":{"type":"string","maxLength":400},"specialists":{"type":"boolean"},"direct":{"type":"boolean"},"patterns":{"type":"boolean"},"module":{"type":"string"},"environment":{"type":"boolean"},"target":{"type":"string","enum":["auto","static","node","python-web","python","ios","android","manual"]},"agent_pool":{"type":"boolean"},"evolution":{"type":"boolean"}},"required":["goal"]}},
+     "description": "Suggest a workflow and preview discovered check targets and timing. Set environment for a preview plan using file metadata only. Optionally specify a target to override detection. Set patterns for workflow suggestions, version hashes and module evidence requirements. Set module to inspect one built-in without project data. Let the planning model choose how to divide work. Use preflight to check a draft. Optional change edits this draft only. Never approves or runs a command.",
+     "input_schema": {"type":"object","properties":{"cwd":_CWD,"goal":{"type":"string"},"change":{"type":"string","maxLength":400},"patterns":{"type":"boolean"},"module":{"type":"string"},"environment":{"type":"boolean"},"target":{"type":"string","enum":["auto","static","node","python-web","python","ios","android","manual"]}},"required":["goal"]}},
     {"name": "harness_factory_forecast",
      "description": "Read a completed Factory forecast verdict by ID. No readings, predictions or model parameters.",
      "input_schema": {"type":"object","properties":{"run_id":{"type":"string"}},"required":["run_id"]}},
     {"name": "harness_factory_preflight",
-     "description": "Check assignments for protected test edits and suggest review cases. For a single assignment, also check explicit edits in the project goal. Reads file metadata only. No workers or commands run. A clear result is not approval.",
+     "description": "Validate up to six assignments, numbered prerequisites (after), protected test edits and review cases. For a single assignment, also check explicit edits in the project goal. Reads file metadata only. No workers or commands run. A clear result is not approval.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD,"goal":{"type":"string","maxLength":4000},
-        "assignments":{"type":"array","minItems":1,"maxItems":4,"items":{
-            "type":"object","properties":{"task":{"type":"string","maxLength":3000}},
+        "assignments":{"type":"array","minItems":1,"maxItems":6,"items":{
+            "type":"object","properties":{"task":{"type":"string","maxLength":3000},
+                "after":{"type":"array","items":{"type":"integer","minimum":1,"maximum":6}}},
             "required":["task"]}}},"required":["assignments"]}},
     {"name": "harness_factory_evidence",
      "description": "Project check outcomes, conflicts and browser coverage. Set patterns to true for recurring tool categories and skill IDs. No code, prompts or screenshots.",
@@ -164,13 +165,8 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             if args.get("change") or args.get("specialists") or args.get("direct"):
                 raise ValueError("Preview the agent pool separately.")
             return json.dumps(dict(pool=teams(afs,cwd,project=False)["pool"],requires_approval=True))
-        if args.get("specialists") is True:
-            from kaos.harness import specialists
-            if args.get("change"):
-                raise ValueError("Preview verification changes separately.")
-            direct = args.get("direct") is True
-            return json.dumps(dict(roles=specialists.catalog(direct=direct),
-                assignments=specialists.template("choose-model",direct=direct), requires_approval=True))
+        if args.get("specialists") or args.get("direct"):
+            raise ValueError("Use patterns for project guidance and factory plan for task-specific workers.")
         report = recommend(args["goal"], cwd)
         if report["workflow"] == "general":
             defaults = discover(cwd)
@@ -186,8 +182,9 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         return json.dumps(dict(state=r["state"], version=r["version"], stages=len(r["steps"]),
             verdict=r["steps"][5].get("passed") if len(r["steps"]) > 5 else None))
     if name == "harness_factory_preflight":
-        from kaos.harness.factory import preflight
-        return json.dumps(preflight(args.get("cwd", "."), args.get("assignments"), args.get("goal", "")))
+        from kaos.harness.factory import current_assignments, preflight
+        jobs = current_assignments(args.get("assignments"))
+        return json.dumps(preflight(args.get("cwd", "."), jobs, args.get("goal", "")))
     if name == "harness_factory_evidence":
         from kaos.harness import browser, checks
         scope = _scope(args.get("cwd"))

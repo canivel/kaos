@@ -235,7 +235,7 @@ async def test_two_verified_fixes_repair_third_agent_before_execution(project):
     assert "three.price()==3" not in str(router.seen)
 
 
-def test_cli_selection_and_history(project, tmp_path):
+def test_retired_cli_cannot_create_or_run_old_profile(project, tmp_path):
     from kaos.cli.factory import factory
     from click.testing import CliRunner
 
@@ -246,7 +246,7 @@ def test_cli_selection_and_history(project, tmp_path):
             dict(
                 cwd=cwd,
                 goal="Build",
-                assignments=[job("model")],
+                assignments=[dict(job("model"), role="component", outputs=["model.py"])],
                 verify=VERIFY,
                 acceptance=check("model"),
             )
@@ -255,11 +255,9 @@ def test_cli_selection_and_history(project, tmp_path):
     runner = CliRunner()
     args = ["--db", str(tmp_path / "cli.db"), "evolve"]
     result = runner.invoke(factory, args + ["--draft", str(draft)])
-    assert result.exit_code == 0, result.output
-    selected = json.loads(result.output)
-    assert selected["selection"][0]["role"] == "model" and selected["requires_approval"]
-    assert selected["assignments"][0]["evolution"] == "evaluate"
-    assert json.loads(runner.invoke(factory, args + ["--cwd", cwd]).output) == []
+    assert result.exit_code != 0 and "No such command" in result.output
+    blocked = runner.invoke(factory, args[:-1] + ["run", str(draft), "--approve"])
+    assert blocked.exit_code != 0 and "retired" in blocked.output
 
 
 @pytest.mark.asyncio

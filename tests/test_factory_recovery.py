@@ -271,3 +271,23 @@ SyntaxError: The requested module './api.mjs' does not provide an export named '
         sample + sample,
     ]:
         assert _source("node owner.mjs", value, files)["worker"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("additional,expected", [("", 1), (", helpers.py", 2)])
+async def test_model_file_list_can_finish_only_a_verified_single_file(project, additional, expected):
+    router = ScriptedRouter([
+        reply(calls=[("write_file", dict(path="core.py", content="n=2\n"))]),
+        reply("finished"),
+    ])
+    jobs = [
+        dict(task="Set the value to two.\nFiles: core.py" + additional, model="a"),
+        dict(task="Document the value.\nFiles: guide.md", after=[1], model="b"),
+    ]
+    result = await build(
+        project, lambda m: NativeBackend(router) if m == "a" else Editor({"guide.md": "Two"}),
+        jobs=jobs,
+    )
+    assert result["state"] == "review", result["error"]
+    assert len(router.seen) == expected
+    assert set(result["files"]) == {"core.py", "guide.md"}

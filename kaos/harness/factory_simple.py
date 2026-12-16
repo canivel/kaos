@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from kaos.harness import factory_environment, factory_modules, factory_patterns, verification_plan
-from kaos.harness.factory import _dependencies, _valid_text
+from kaos.harness.factory import MAX_WORKERS, _dependencies, _valid_text
 
 
 def _smoke(root):
@@ -114,6 +114,7 @@ async def start(
         )
 
     selected = selection()
+    fallback = False
     guidance, pattern = _guidance(factory.afs, selected["id"] if selected else None)
     try:
         result = await factory.plan(
@@ -124,6 +125,7 @@ async def start(
         if not str(exc).startswith("The planner could not separate the work"):
             raise
         # Workers always receive the complete project goal. Avoid duplicating it in the task.
+        fallback = True
         task = factory_environment.planning_goal("Implement the full project goal above.", delivery)
         result = {"assignments": [{"task": task}]}
     jobs = [
@@ -135,22 +137,14 @@ async def start(
         )
         for job in result["assignments"]
     ]
-    if not 1 <= len(jobs) <= 4:
-        raise ValueError("Plan one to four assignments in Advanced.")
+    if not 1 <= len(jobs) <= MAX_WORKERS:
+        raise ValueError("Plan one to six assignments in Advanced.")
     simple = {"pattern": pattern, "generated_test": not bool(checks["verify"])}
+    if fallback:
+        simple["single_worker_fallback"] = True
     if not checks["verify"]:
         simple["smoke_owner"] = _order_smoke(jobs)
         simple["smoke_file"] = filename
-    elif not general and result.get("file_agents"):
-        jobs = factory_modules.auto_team(jobs, verify, acceptance)
-        if mode != "off" and all(job.get("role") for job in jobs):
-            from kaos.harness import evolution, evolution_policy
-
-            settings = evolution_policy.read(factory, root)
-            if settings["mode"] != "off" and settings["used"] + len(jobs) <= settings["limit"]:
-                jobs = evolution.select(factory, root, jobs, verify, acceptance, settings["mode"])[
-                    "assignments"
-                ]
     await asyncio.sleep(0)  # Honor cancellation before starting workers.
     if selection() != selected:
         raise ValueError(

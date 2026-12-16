@@ -370,5 +370,17 @@
     "start": 0,
     "video": 0,
     "end": 49
+  },
+  "adaptive": {
+    "youtube": "TIF-EUXx7I8",
+    "start": 0,
+    "video": 0,
+    "end": 65
+  },
+  "missing-export": {
+    "youtube": "BjmRFUG8Hgo",
+    "start": 0,
+    "video": 0,
+    "end": 56
   }
 }

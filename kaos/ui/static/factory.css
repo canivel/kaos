@@ -318,3 +318,12 @@
 .fx-module-stage code{font-size:12px;color:var(--accent)}
 .fx-module details[open] .fx-rule{margin-top:10px}
 @media(max-width:560px){.fx-module{padding:11px}.fx-module-grid{grid-template-columns:1fr}.fx-module-stage{gap:4px}}
+
+.fx-outline:empty { display:none; }
+.fx-outline { display:grid; gap:8px; }
+.fx-outline [role=alert] { color:#ffb3ac; }
+.fx-wave { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.fx-wave small { flex:0 0 42px; }
+#factory .fx-wave .btn { max-width:100%; white-space:normal; overflow-wrap:anywhere;
+  text-align:left; font-size:13px; padding:6px 10px; background:#231e34; color:#d6c8ff; border:1px solid #463862; }
+#factory .fx-wave .btn:hover { border-color:var(--accent); }

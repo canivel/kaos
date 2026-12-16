@@ -28,7 +28,7 @@ Stop preserves your draft. Close Factory to work elsewhere, then reopen it while
 
 Compare the proposal with the three tasks in the sample plan. Separate ticket counting, capacity and the combined board.
 
-The remaining frames use the reviewed sample plan. Replace its model names with available models. Use at most four assignments.
+The remaining frames use the reviewed sample plan. Replace its model names with available models. Use at most six assignments.
 
 ## 4. Set execution order
 

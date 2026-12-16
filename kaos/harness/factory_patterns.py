@@ -1,12 +1,12 @@
-"""Local Factory blueprints. Only reviewed text, dependencies and typed roles travel."""
+"""Local Factory blueprints. Only reviewed text and dependencies travel."""
 
 import json
 import re
 import sqlite3
 from uuid import uuid4
 
-from kaos.harness import factory_modules, specialists
-from kaos.harness.factory import _dependencies
+from kaos.harness import factory_modules
+from kaos.harness.factory import MAX_WORKERS, _dependencies
 from kaos.harness.workflows import recommend
 
 
@@ -21,8 +21,8 @@ def _text(value, limit):
 
 def extract(assignments):
     """Allowlist portable fields. Never deserialize a build or copy its execution options."""
-    if not isinstance(assignments, list) or not 1 <= len(assignments) <= 4:
-        raise ValueError("Choose one to four steps.")
+    if not isinstance(assignments, list) or not 1 <= len(assignments) <= MAX_WORKERS:
+        raise ValueError("Choose one to six steps.")
     steps = []
     for job in assignments:
         if not isinstance(job, dict):
@@ -31,13 +31,21 @@ def extract(assignments):
         for field, limit in (("label", 60), ("deliverable", 300), ("criteria", 500)):
             if job.get(field) not in ("", None):
                 step[field] = _text(job[field], limit)
+        # Older templates can carry a fixed role. Retain the brief, never the procedure.
         if job.get("role"):
-            step.update(role=job["role"], outputs=job.get("outputs"), procedure=specialists.DIRECT)
+            from kaos.harness import specialists
+
+            profile = specialists.profile(dict(
+                task=step["task"], role=job["role"], outputs=job.get("outputs"),
+                procedure=specialists.DIRECT,
+            ))
+            step.setdefault("label", _text(job["role"], 60))
+            if "deliverable" not in step:
+                step["deliverable"] = _text(", ".join(profile["outputs"]), 300)
         steps.append(step)
     _dependencies(steps)
     for step in steps:
         step["after"] = sorted(set(step["after"]))
-    specialists.contracts(steps)
     return steps
 
 
@@ -97,7 +105,12 @@ def _library(db):
     yield from BUILTINS.items()
     if _exists(db.conn):
         for key, body in db.conn.execute("SELECT id,body FROM factory_patterns_v1 ORDER BY name"):
-            yield key, json.loads(body)
+            item = json.loads(body)
+            if any(step.get("role") for step in item["assignments"]):
+                # An old pin approved restricted outputs. Change its digest and
+                # require a fresh review before the template can match again.
+                item = dict(item, terms=[], assignments=extract(item["assignments"]))
+            yield key, item
 
 
 def preview(db, key, goal=None):
@@ -115,7 +128,6 @@ def preview(db, key, goal=None):
                         step["task"] = template.replace(
                             "{{goal}}", request if size <= 3000 else "the goal"
                         )
-                specialists.contracts(steps)
             return dict(
                 id=key,
                 module=factory_modules.describe(key, item),
@@ -132,11 +144,11 @@ def discover(db, goal="", cwd=None, tasks=None):
         tasks is not None
         and (
             not isinstance(tasks, list)
-            or len(tasks) > 4
+            or len(tasks) > MAX_WORKERS
             or not all(isinstance(t, str) for t in tasks)
         )
     ):
-        raise ValueError("Supply a goal and up to four assignments.")
+        raise ValueError("Supply a goal and up to six assignments.")
     route = recommend(goal, cwd) if cwd else {}
     items, scores = [], {}
     inputs = [(2, goal.casefold()), (1, "\n".join(tasks or []).casefold())]

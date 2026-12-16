@@ -14,11 +14,11 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 
 [Catch a missing boundary case](factory-cases.md) · [Watch the walkthrough](https://youtu.be/caY03zxhx0Q)
 
-[Evaluate and restore a specialist](factory-levels.md) · [Watch the walkthrough](https://youtu.be/_Ss6cjJxmqs)
+[Let the model divide a build](factory-planning.md) · [Edit an assignment](factory-planning.md#try-two-requests)
 
 [Retry a failed acceptance check](factory-recovery.md) · [Watch the walkthrough](https://youtu.be/EszPOHLsgbg)
 
-[Create, combine and pin Factory patterns](factory-modules.md) · [Use General for one build](factory-modules.md#decide-when-to-reuse-it)
+[Create, combine and pin Factory patterns](factory-modules.md) · [Skip patterns once](factory-modules.md#decide-when-to-reuse-it)
 
 [Chat-based Factory checks](factory-verification.md) · [Local Data Science workflow](factory-demand.md)
 
@@ -26,7 +26,7 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 
 [Review a rule learned from two builds](tutorials/photo-import.md) · [Check a plan before running it](tutorials/preflight.md) · [Inspect the benchmark](learning-310.md) · [Read the development log](kaos-builds-kaos.md)
 
-[Feature list](features.md) · [Planned project workflows and specialist agents](roadmap/factory-modules.md)
+[Feature list](features.md) · [Project workflow roadmap](roadmap/factory-modules.md)
 
 ## Software Factory in 3.9
 

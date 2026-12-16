@@ -151,12 +151,11 @@ const routes = (() => {
   function draw() {
     $('panel').classList.remove('solo');
     const pane = $('pane');
-    const specialists = button('Specialist evolution', () => specialistEvolution.open(), 'evo-agents');
     const slots = [...(cur?.slots?.values() || [])];
     if (!slots.length) {
       pane.replaceChildren(el('div', {class:'empty-agents'}, mark(), el('h2', {text:'Agents'}),
         el('p', {text:'Choose models below the message box. Their assignments and the project check will appear here.'}),
-        button('Choose models', choose, 'selected'), specialists));
+        button('Choose models', choose, 'selected')));
       return;
     }
     const workers = slots.filter(a => a.slot.startsWith('worker-'));
@@ -171,7 +170,7 @@ const routes = (() => {
     pane.replaceChildren(el('div', {class:'run-heading', 'aria-live':'polite'}, el('h2',{text:heading}),
       el('p',{text:'Lead · ' + modelName(lead?.model || lead?.agent)})),
       ...slots.filter(a => a.slot === 'check').map(card),
-      ...slots.filter(a => !['check','run'].includes(a.slot) && (a.slot !== 'lead' || !workers.length)).map(card), specialists);
+      ...slots.filter(a => !['check','run'].includes(a.slot) && (a.slot !== 'lead' || !workers.length)).map(card));
     pane.scrollTop = y;
   }
   return {init, reset, prepare, message, receive, draw};

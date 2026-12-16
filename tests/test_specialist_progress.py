@@ -256,13 +256,8 @@ async def test_rule_discovery_holdout_promotion_and_rejection(project, automatic
 def test_cli_project_modes(tmp_path):
     runner = CliRunner()
     args = ["--db", str(tmp_path / "cli.db"), "evolution", "--cwd", str(tmp_path)]
-    assert not json.loads(runner.invoke(factory, args).output)["policy"]["configured"]
-    opts = ["--mode", "evaluate", "--limit", "3"]
-    assert runner.invoke(factory, args + opts).exit_code != 0
-    result = runner.invoke(factory, args + opts + ["--approve"])
-    assert result.exit_code == 0, result.output
-    assert json.loads(result.output)["policy"]["mode"] == "evaluate"
-    assert json.loads(runner.invoke(factory, args).output)["policy"]["limit"] == 3
+    result = runner.invoke(factory, args + ["--mode", "evaluate", "--approve"])
+    assert result.exit_code != 0 and "No such command" in result.output
 
 
 @pytest.mark.parametrize(

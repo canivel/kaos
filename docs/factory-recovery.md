@@ -28,13 +28,15 @@ The [desktop test](../scripts/factory_recovery_smoke.py) supplies scripted edits
 
 ## What can run again
 
-Retry is optional. There is one extra attempt per affected assignment within the existing build budget. A retry requires an acceptance command distinct from the project check. For a failing combined check with exit code 1, Kaos uses the worker number, a single worker, or a stack trace pointing to one worker’s files. A routing hint does not count as evidence against a specialist.
+Retry is optional. There is one extra attempt per affected assignment within the existing build budget. A retry requires an acceptance command distinct from the project check. For a failing combined check with exit code 1, Kaos uses the worker number, a single worker, or a stack trace pointing to one worker’s files.
 
 The worker receives a general diagnostic such as a missing dependency. The retry instruction excludes the test command, expected answers and raw logs. Like other project files, a test stored in the checkout may still be readable by the model. Use separate, withheld evaluation cases to measure generalization.
 
-Ambiguous ownership, overlapping edits that needed reconciliation, exhausted budgets and failed retries stop automatic recovery. Scheduled runs, issue jobs, checkpoint rechecks and affected workers already retried or undergoing evolution need separate review. Individual worker checks still use the fallback configured for that assignment.
+Ambiguous ownership, overlapping edits that needed reconciliation, exhausted budgets and failed retries stop automatic recovery. Scheduled runs, issue jobs, checkpoint rechecks and affected workers already retried need separate review. Individual worker checks still use the fallback configured for that assignment.
 
 ## When the final test cannot import a name
+
+[Retry one worker when an import fails](tutorials/missing-export.md) · [Watch the walkthrough](https://youtu.be/BjmRFUG8Hgo)
 
 Suppose a bird journal should expose `record`. The worker implements the right behavior under a different name. The project check imports the module successfully, but the first line of the final test fails.
 
@@ -53,9 +55,11 @@ The matching logic looks for a single direct import, a recognizable interpreter 
 
 For an isolated walkthrough from a source checkout with Playwright and Chrome available, run `KAOS_SMOKE_MISSING_EXPORT=1 PYTHONPATH=. python scripts/factory_recovery_smoke.py`. This uses scripted workers, real checks and a temporary project. The default walkthrough still shows the missing dependency example above.
 
-## Let General finish a file earlier
+## Finish a verified file earlier
 
-For a native General assignment that starts with `Edit only PATH.` and has a separate final check, a complete file submitted with `write_file` can finish the worker after the project check passes. Partial edits continue normally. Final checks still run on the combined patch. Choose **Keep General workers running** under the advanced verification settings for longer workflows. Omit the single-file directive for a multi-file assignment.
+For a native assignment that starts with `Edit only PATH.` and has a separate final check, a complete file submitted with `write_file` can finish the worker after the project check passes. Partial edits continue normally. Final checks still run on the combined patch. Choose **Keep workers running** under the advanced verification settings for longer workflows. Omit the single-file directive for a multi-file assignment.
+
+In a multi-worker plan with a separate final test, a single path on the planner’s closing `Files:` line can also qualify for this handoff. That line does not restrict edits. Kaos still requires a complete write to that file alone and a passing project check. It skips the shortcut for generated smoke tests and issue builds.
 
 ## CLI and MCP
 

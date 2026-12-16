@@ -4,6 +4,10 @@ All notable changes to KAOS are documented here.
 
 ## [3.14.6] - 2026-12-16
 
+- [Let your model divide each build](docs/factory-planning.md) into one to six assignments. Review parallel work, jump to a worker and edit dependencies before approving.
+- Retire specialist setup and evolution controls. Keep previous results and reusable patterns. Generate a fresh plan for older profile-based assignments.
+- Check prerequisites through CLI and MCP preflight. The native planner reserves its last call for the plan.
+
 - [Identify a missing export](docs/factory-recovery.md#when-the-final-test-cannot-import-a-name) reported by a direct Python or JavaScript module import in the final check. Show the worker in Desktop, CLI and MCP when the changed file has one owner.
 - With **Retry once** enabled, give that worker a general reminder about public names. Keep unrelated work and run the checks again. The retry message omits names and test output.
 

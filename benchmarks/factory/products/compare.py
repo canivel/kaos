@@ -21,7 +21,7 @@ sys.path.insert(0, str(HERE.parents[1] / "matched"))
 import run as matched  # noqa: E402
 from gateway import Gateway, ThreadingHTTPServer  # noqa: E402
 
-ARMS = ("general", "specialists", "opencode", "openhands")
+ARMS = ("adaptive", "general", "opencode", "openhands")
 LIMIT = 24
 SECONDS = 300
 
@@ -32,7 +32,9 @@ class BudgetGateway(Gateway):
             return self.send_error(404)
         with self.server.lock:
             if self.server.left <= 0:
-                return self.send_error(429)
+                # Budget exhaustion is permanent. A transient 429 rewards
+                # clients with shorter backoffs and wastes trial time.
+                return self.send_error(400, "Model call budget exhausted")
             self.server.left -= 1
         super().do_POST()
 
@@ -54,20 +56,19 @@ def prepare(case, folder, arm):
     root = folder / "project"
     case.seed(root)
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    plan = case.plan()
-    assert set(case.files) == {j["outputs"][0] for j in plan}
-    jobs = []
-    for w in plan:
-        name = w["outputs"][0]
-        job = dict(
-            w,
-            model="local",
-            task=f"Edit only {name}. Read README.md for the project interface. Implement its {name} contract. Run python3 -B smoke.py once. Do not edit tests.",
-        )
-        if arm == "general":
-            for k in ("role", "procedure", "outputs"):
-                del job[k]
-        jobs.append(job)
+    # The fixed control receives one task per file. The adaptive arm spends
+    # part of the same model-call and wall-clock budget on a read-only plan.
+    jobs = None
+    if arm == "general":
+        jobs = [
+            dict(
+                model="local",
+                after=list(range(1, i + 1)),
+                task=f"Edit only {name}. Read README.md for the project interface. Implement its {name} contract. Run python3 -B smoke.py once. Do not edit tests.",
+            )
+            for i, name in enumerate(case.files)
+        ]
+        assert len(jobs) == len(case.files)
     goal = (
         case.goal
         + " Implement all contracts in README.md. Edit only "

@@ -153,7 +153,7 @@ Review the [run plan](factory-results.md) before starting. It shows the preview 
 
 Switch to **Advanced** for manual controls and Auto-detect. Choose **Patterns → Create pattern** or **Suggest plan → Save plan as pattern**. [Reuse the steps in another project](factory-patterns.md). The forecast examples live under **Patterns → Data Science**.
 
-Kaos 3.7 can run up to four assignments in separate copies of a trusted local project. Independent workers start together. A worker that depends on earlier work gets those patches before it starts.
+Kaos can run up to six assignments in separate copies of a trusted local project. Independent workers start together. A worker that depends on earlier work gets those patches before it starts.
 
 [Watch the narrated walkthrough](https://www.kaosharness.com/#factory) · [Try the festival project](../examples/festival/README.md) · [Use the CLI](cli-reference.md#kaos-factory)
 
