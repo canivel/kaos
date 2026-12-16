@@ -1,5 +1,7 @@
 # Build a workflow around your project
 
+[Watch the 59-second walkthrough](https://youtu.be/wC7Viu3uAiQ) · [Captions](../media/modules.vtt)
+
 The field researcher needs to record a wildlife sighting without a signal. If she closes the app in the middle of the survey, she needs her last observation back. The Mobile pattern covers restarting an app. It cannot tell you what a valid observation looks like. You can define that part yourself.
 
 ## Define the work

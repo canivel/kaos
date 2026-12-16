@@ -6,7 +6,7 @@
 
 This folder is outside the Vercel project. The source cuts and alternate sizes stay here for editing. All playback uses YouTube. See the [website guide](../website/README.md#tutorials) for updating timestamps, images and captions.
 
-[Create a project workflow](modules.mp4) · [Captions](modules.vtt) · [Cover](covers/modules-cover.jpg)
+[Create a project workflow](https://youtu.be/wC7Viu3uAiQ) · [Captions](modules.vtt) · [Cover](covers/modules-cover.jpg)
 
 Factory tutorials
 

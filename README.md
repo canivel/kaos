@@ -86,7 +86,7 @@ A wildlife survey needs to work offline. Define what a valid sighting looks like
 
 [![Two editable assignments for a wildlife survey, with a check for recording without a signal](website/assets/factory/workflow-adapted.webp)](docs/factory-modules.md)
 
-[Build the workflow step by step](docs/factory-modules.md) · [Inspect patterns from the CLI and MCP](docs/factory-modules.md#inspect-from-a-terminal-or-mcp-client)
+[Watch the field survey walkthrough](https://youtu.be/wC7Viu3uAiQ) · [Build the workflow step by step](docs/factory-modules.md) · [Inspect patterns from the CLI and MCP](docs/factory-modules.md#inspect-from-a-terminal-or-mcp-client)
 
 ## Reuse a plan in another project
 
