@@ -211,3 +211,23 @@ For each project the audit independently verifies the tests from the GPT and Son
 The output distinguishes a detected regression, a missed one, an accepted valid edit, a false alarm, an inconclusive failure and an unproven check. Compare the same rows across revisions. Each source sees the same 108 submissions, including the first fixes and both refactors. Several submissions can contain identical code. Count the 12 projects when evaluating how broadly the result might apply.
 
 This audit measures detection. It cannot tell you whether an agent will repair a particular failure, how long it will take or what it will cost. Use fresh sessions for that comparison.
+
+### When two saved tests are missing
+
+Run both commands from the repository root under the same conditions as the audit above.
+
+```sh
+python -m benchmarks.branch_retention.transfer
+python -m benchmarks.branch_retention.transfer --paired
+```
+
+The second command pairs each project with the next project in alphabetical order that uses the same test command, wrapping at the end. It proves that second project's GPT check independently and holds its corrected implementation fixed. Both saved tests are absent from the submitted tree. The audit restores both in an isolated copy and stops if the second project gets blamed. The independent probe still grades only the original task.
+
+On December 16 we compared the previous verifier at `ff16b8f` with the local change using the same paired driver. Each row uses the same 53 faulty submissions and 55 valid ones from 12 synthetic projects.
+
+| Source of the first check | Faults attributed before | Faults attributed after | Valid edits accepted before and after |
+| --- | ---: | ---: | ---: |
+| GPT correction | 53 of 53 | 53 of 53 | 55 of 55 |
+| Sonnet correction | 42 of 53 | 53 of 53 | 55 of 55 |
+
+Previously, five alerts submissions and six shipping submissions failed without an attributable check. All 11 were blocked before the change. The improvement is that Kaos can now identify the failed assertion. A single recovered test produced identical results before and after. The driver made no model calls and measured no repair or speed advantage.

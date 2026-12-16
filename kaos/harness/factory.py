@@ -1687,14 +1687,21 @@ class Factory:
                 result = await asyncio.to_thread(
                     regression._run, ws, after, run["verify"], recovered=recovered
                 )
+                report["recovered"] = [path for path, _ in recovered]
                 empty = regression.no_tests(result.output, success=result.returncode == 0)
                 if empty:
                     report["problems"].append(
                         "Verification ran no tests. Check discovery and skip conditions."
                     )
                 elif valid:
+                    if recovered and result.returncode:
+                        self._checkpoint()
+                        valid = await regression._confirm_alternate(
+                            gate, after, run["verify"], valid, recovered, result,
+                            checkpoint=self._checkpoint,
+                        )
+                        self._checkpoint()
                     regression.record(report, valid, result)
-                report["recovered"] = [path for path, _ in recovered]
                 run["tree"] = ws._shadow("rev-parse", after + "^{tree}").stdout.strip()
                 from kaos.harness.factory_result import describe
 
