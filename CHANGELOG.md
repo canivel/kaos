@@ -2,6 +2,12 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.14.5] - 2026-12-16
+
+- [Watch specific Linear issues](docs/factory-39.md#watch-specific-linear-issues) from the CLI with the same sign-in you use in chat. Supply a fixed plan, an independent acceptance test and a budget for each job. Only active, unassigned revisions qualify.
+- Search for an issue key in the Desktop build queue. A CLI dispatcher can start an approved job immediately. Pause or cancel waiting jobs from Desktop.
+- Inspect the tracker name through MCP without sharing issue keys or titles.
+
 ## [3.14.4] - 2026-12-16
 
 - [Keep a long project request intact](docs/factory-patterns.md#run-from-one-prompt). The editor keeps excess text for revision and counts emoji consistently with the planner. Workflow, preview and smoke test instructions have separate space.
