@@ -446,12 +446,11 @@ def report(root, bank=None, scope: str = "") -> list[tuple[str, str]]:
                         "a team and `kaos team link` adds this project to it; a teammate "
                         "who invited you sends a `kaos team join` line.")]
     who = shared.me(code)
-    info = shared.summary(root)
+    entries = sorted(shared.current(root), key=lambda e: e["op_id"], reverse=True)
+    info = shared.summary(root, entries=entries)
     out = [("title", f"Team {team.get('team_name') or team['name']}"
                      + (f" · project {team['name']}" if team.get("team_name") else "")),
            ("", f"  memory: {counts(info)}")]
-    entries = sorted(shared.live(shared.ops(root)).values(), key=lambda e: e["op_id"],
-                     reverse=True)
     for e in entries[:12]:
         mark = " (not verified yet)" if e["needs_verification"] else ""
         subj = f"{e['subject']}: " if e.get("subject") else ""

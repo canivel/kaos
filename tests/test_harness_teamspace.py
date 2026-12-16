@@ -338,3 +338,39 @@ async def test_existing_team_member_receives_a_new_check_before_the_first_edit(w
         assert row["recent"][0]["fixed"]
         assert not shared.shareable(second.bank, second.scope, shared.home(bob.papers))
     assert not list(checks.entries(bob.bank, scope_key(bob.repo)))
+
+
+async def test_reviewed_retirement_stops_next_session_repair_without_prompting(world):
+    """The writer withdrew an old term restriction. The next editor may use it."""
+    from kaos.harness import checks
+    from tests.test_regression_checks import Editor
+
+    alice, bob, space = world
+    alice.here()
+    sp = teamspace.create("Notes", space)
+    teamspace.link(sp, projects.ensure(alice.papers)[0])
+    mem = shared.home(alice.papers)
+    scope = scope_key(alice.papers)
+    rule = checks.Literal("literal", ".", ".md", "appendix", "supplement")
+    eid = alice.bank.add(scope, "record", checks.canonical(rule), kind="check").entry_id
+    assert len(shared.share(alice.bank, scope, mem)["shared"]) == 1
+
+    bob.here()
+    teamspace.join(space)
+    projects.ensure(bob.papers)
+    bmem = shared.home(bob.papers)
+    bscope = scope_key(bob.papers)
+    assert shared.sync(bob.bank, bscope, bmem)["imported"] == 1
+    alice.here()
+    shared.forget(alice.bank, scope, mem, eid)
+
+    bob.here()
+    assert bob.bank.get(eid)["status"] == "active"
+    editor = Editor({"summary.md": "See the appendix."})
+    async with Session(bob.afs, Workspace(bob.papers, sandbox="none"), editor,
+                       remote=True, permissions=Permissions("auto")) as session:
+        assert bob.bank.get(eid)["status"] == "deleted"
+        await session.prompt("Summarize the paper.")
+        assert len(editor.prompts) == 1
+        assert "supplement" not in editor.prompts[0]
+        assert (bob.papers / "summary.md").read_text() == "See the appendix."

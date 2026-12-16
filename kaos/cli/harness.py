@@ -1599,7 +1599,7 @@ def team_group(ctx, db, cwd):
 @team_group.command("status")
 @click.pass_context
 def team_status(ctx):
-    """The team's memory and the work in flight."""
+    """Sync reviewed changes, including check removals, and show the team's work."""
     from kaos.harness import inflight, shared
     o = ctx.obj
     from kaos.harness import teamspace
@@ -1617,9 +1617,10 @@ def team_status(ctx):
              for s in teamspace.spaces()]
     if _as_json(ctx):
         team = shared.load(o["root"])
+        entries = shared.current(o["root"]) if team else []
         click.echo(json.dumps({
-            "team": team, "summary": shared.summary(o["root"]) if team else None,
-            "entries": list(shared.live(shared.ops(o["root"])).values()) if team else [],
+            "team": team, "summary": shared.summary(o["root"], entries=entries) if team else None,
+            "entries": entries,
             "in_flight": inflight.in_flight(o["code"], my_id=shared.me(o["code"])["id"])
             if team else [], "teams": teams,
             "project": (o["project"] or {}).get("name")}, indent=2))
@@ -1687,10 +1688,13 @@ def team_forget(ctx, entry_id, reason):
         res = shared.forget(o["bank"], o["scope"], o["root"], entry_id, reason)
     except shared.TeamError as e:
         raise click.ClickException(str(e)) from e
-    console.print(f"Removed: {escape(res['entry']['text'][:120])}\n"
-                  f"Commit {escape(res['path'])}; it is gone for everyone when merged.\n"
-                  f"[dim]The text stays in git history. If it was a secret, rotate the "
-                  f"secret.[/dim]")
+    console.print(f"Removed: {escape(shared.display_text(res['entry'])[:120])}")
+    if shared.in_space(o["root"]):
+        console.print("Check the private team's sync status to confirm publication.")
+    else:
+        console.print(f"Commit {escape(res['path'])} for review. Teammates receive the "
+                      "removal when they fetch and sync after merge.")
+    console.print("[dim]The text stays in Git history. Rotate any exposed secret.[/dim]")
 
 
 def _one_team(name: str | None):

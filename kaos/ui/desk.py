@@ -1416,8 +1416,8 @@ def _team_view(db_path: str, cwd: str, check_mode: str = "auto") -> dict:
                                   and local["text"] == e["text"] else "not imported")
             return item
 
-        live = sorted(shared.live(shared.ops(root)).values(), key=lambda e: e["op_id"],
-                      reverse=True)
+        live = sorted(shared.current(root), key=lambda e: e["op_id"], reverse=True)
+        summary = shared.summary(root, entries=live)
         mine = shared.shareable(bank, scope, root)
         fresh = shared.uncommitted(root)
 
@@ -1431,7 +1431,7 @@ def _team_view(db_path: str, cwd: str, check_mode: str = "auto") -> dict:
                 first = ""
             return " ".join(str(first).split())[:70]
         out.update(
-            summary={**shared.summary(root), "line": inflight.counts(shared.summary(root))},
+            summary={**summary, "line": inflight.counts(summary)},
             entries=[{**pick(e), "uncommitted": e["entry_id"] in fresh} for e in live[:200]],
             not_shared={"count": len(mine),
                         "entries": [{"entry_id": e["entry_id"], "text": shared.display_text(e)[:200],

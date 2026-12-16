@@ -289,6 +289,8 @@ Mia presses Undo and deletes Leo’s card. She tells her agent to remove only he
 
 In the replay, Leo’s prompt was “Use the history adapter to store board changes.” It said nothing about Undo. The check ran because it belonged to the project. The model saw the failure when it needed to fix the code.
 
+**When the requirement changes** · In the [team sync preview](docs/project-checks.md#when-a-team-changes-a-requirement), a reviewed removal reaches older branches after a fetch and sync. A replacement check waits for its reviewed definition to reach the checkout.
+
 **[Replay automatic sync in two Kaos sessions](examples/team-board/README.md#replay-automatic-sync)** · [Set up team checks](docs/project-checks.md#sharing-a-regression-test-with-a-teammate) · [Watch the original team walkthrough](https://www.kaosharness.com/#team)
 
 The automatic replay uses recorded edits and real Kaos sessions. Desktop 3.3.0 includes automatic sync. In the original Desktop 3.2.1 recording, Leo runs the shared test manually.

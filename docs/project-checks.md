@@ -75,6 +75,17 @@ In the [whiteboard example](../examples/team-board/README.md#replay-automatic-sy
 
 Kaos selects active checks after edits. Exact text, settings and Python syntax checks use the original file or directory scope. Regression checks run with the recipient’s configured test command, permissions and sandbox. The test file and command must match the saved hashes. A missing test, different line endings or a different command can prevent replay. Inspect the warning and check your local setup. A successful repair requires the same check to pass.
 
+### When a team changes a requirement
+
+**Developer preview.** Suppose a map viewer used to require a maximum zoom of 14. The team now supports zoom 18. A separate check still requires a cache lifetime of 120 seconds.
+
+1. Run `kaos team status` and find the old zoom check. Use **Forget** in Team or `kaos team forget <id> --reason "Zoom 18 is now supported"`. Leave the cache check active.
+2. For a repository team, commit the removal file and merge it through review. A private team space publishes its own changes. If the rule came from a test file, update the test with the code. Forgetting the definition leaves that file intact.
+3. On the other machine, run `kaos team status` or `/sync`. Once the reviewed removal is available locally, Kaos stops applying the old zoom check even on a branch that predates the removal. The cache check still runs. A teammate can keep working on that branch.
+4. To require exactly 18, share a new check. For a repository team, bring the reviewed definition into the checkout before expecting it to run. In **Ask me first**, approve the new check in Learning.
+
+A proposed removal on an unmerged branch cannot disable another developer’s check. Offline, Kaos can only use the last reviewed data available locally. Retry sync after reconnecting. The read-only MCP tool `harness_team` shows the team view from the local checkout and cached review data. It does not fetch or change your learning settings.
+
 ### What gets shared
 
 A check definition includes the author, project-relative paths and rule data. Exact text checks can include the text you removed and its replacement. A regression definition includes a label and fingerprints of the test and command. Git carries the actual test with the code. The definition excludes the executable command, chat transcript and local permission choices. The secret filter catches common credential formats and can miss sensitive values. Use manual sharing for sensitive projects.
