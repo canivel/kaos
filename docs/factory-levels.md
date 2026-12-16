@@ -62,6 +62,8 @@ Kaos considers up to 50 distinct recent results from the last 90 days, drawn fro
 
 Choose **Yes** or **No** on a verified delivery. You can replace or withdraw that vote. Feedback cannot turn a failed test into a pass. Select **Hide levels** to keep the evidence without the level display.
 
+The recent window shows its own sample count and verification rate. For six deliveries, changing a single outcome moves that rate by 16.7 percentage points. This describes sensitivity to one observation. It cannot predict future performance. The desktop, CLI and MCP also report the next level’s requirements.
+
 ## 5. Stop or restore
 
 - **Freeze** uses a standard draft for new selections. Unfreeze to reconsider the specialist.

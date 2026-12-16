@@ -628,12 +628,36 @@
       const current = ++revision;
       review.replaceChildren(small('Checking local test paths…'));
       try {
-        const report = await request('preflight',{cwd:path, assignments:workers.map(({task,role,outputs,procedure})=>({task,role,outputs,procedure}))});
+        const report = await request('preflight',{cwd:path, goal:objective, assignments:workers.map(({task,role,outputs,procedure})=>({task,role,outputs,procedure}))});
         if (current !== revision || epoch !== ticket) return;
         if (report.clear) {
           review.replaceChildren(el('div',{class:'fx-outcome ready'},el('i',{text:'✓'}),
             el('div',{},el('strong',{text:'No protected test edits detected'}),
               small('Checked explicit file names only. No workers started or tests run.'))));
+          const cases=report.suggestions||[];
+          if(cases.length){
+            const labels={lower:'Minimum',upper:'Maximum',order:'Order and ties',repeat:'Repeated actions',
+              interval:'Time boundary',empty:'Empty inputs',scope:'Isolation'};
+            const cards=cases.map(item=>{
+              const field=fields[item.worker-1].criteria;
+              const add=button('Add to criteria',()=>{
+                const value=[field.value.trim(),item.text].filter(Boolean).join('\n');
+                if(value.length>field.maxLength){
+                  field.closest('details').open=true;
+                  field.focus();
+                  return error('Shorten the existing review criteria first.');
+                }
+                field.value=value;
+                field.closest('details').open=true;
+                field.dispatchEvent(new Event('input',{bubbles:true}));
+                field.focus();
+              });
+              add.disabled=field.value.includes(item.text);
+              return node('rule',title('Worker '+item.worker+' · '+(labels[item.kind]||'Review')),small(item.text),add);
+            });
+            review.append(node('box',title('Suggested cases'),
+              small('These are review prompts. Set your own criteria to replace them. Add executable tests to enforce the result.'),...cards));
+          }
           return;
         }
         review.replaceChildren(...report.issues.map(issue => {

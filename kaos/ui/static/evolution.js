@@ -211,9 +211,14 @@ const specialistEvolution = (() => {
         el('h3',{text:name(item)}),note([item.model,item.path].filter(Boolean).join(' · ')),
         box('stats',...[[verified,'Verified'],[failed,'Failed'],[item.score??'Pending','Score / 100']].map(
           ([v,k])=>box('stat',el('b',{text:String(v)}),el('small',{text:k})))));
+      const recent=item.recent, target=recent?.next_level;
       const explanation=el('details',{},el('summary',{text:'How Kaos evaluates this specialist'}),
         note('Kaos repeats the final test with and without the change. Repeated inputs count once. A level describes the evidence for this project and model. It grants no permissions.'),
         note('Scoring weighs completion (40%), repeatability (20%), regression checks (20%), efficiency (10%) and feedback (10%). The score uses up to 50 distinct inputs from the last 90 days. Level 1 needs five verified changes and two qualifying evaluations.'),
+        recent?.deliveries
+          ? note(recent.verified+' of '+recent.deliveries+' recent deliveries verified ('+recent.pass_percent+'%). Changing one result would move that rate by '+recent.one_result_points+' percentage points.')
+          : note('No recent deliveries. Earlier results remain in the history.'),
+        ...(!hideLevels&&target?[note('Level '+target.level+' requires '+target.verified+' verified deliveries and a score of '+target.score+' or higher in two consecutive evaluations.')]:[]),
         ...(!hideLevels?item.levels.slice().reverse().map(change=>row(caption('Level '+change.level),
           note('Score '+change.score+' · '+date(change.at)))):[]));
       const actions=row();

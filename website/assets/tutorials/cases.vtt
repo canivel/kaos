@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:11.092
+We charge three credits per parcel, with a minimum of nine per shipment. Our test uses twelve parcels. It passes even when the code ignores the minimum.
+
+00:00:11.592 --> 00:00:23.383
+I click Check assignments. Kaos recognizes the minimum in the request and suggests testing below, at, and above it. This step runs locally without calling a model.
+
+00:00:23.883 --> 00:00:35.092
+I add the suggestion to my review criteria and make it precise. For zero, one, and three parcels, the price stays at nine. Four parcels should cost twelve.
+
+00:00:35.592 --> 00:00:46.133
+These notes guide the worker. To enforce the rule, I put the examples in a separate acceptance test and select that command. Kaos runs both checks.
+
+00:00:46.633 --> 00:00:58.592
+Here’s the fix. The total now uses the larger of nine credits or three times the parcel count. Both tests passed. This demo used a scripted worker and real checks.

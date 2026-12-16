@@ -150,6 +150,7 @@ def _report(service, cwd, state):
     for key, item in rows.items():
         settings = policy.control(state, key)
         item.update(policy.progress(item["evidence"]))
+        item["recent"] = policy.window_summary(item["evidence"], item["level"])
         item["feedback"] = item["evidence"][0]["feedback"]
         item["version"] = specialists.EVOLVED
         item["confirmations"] = 0
