@@ -12,7 +12,7 @@ These are the release targets and the evidence required for each. Kaos 3.9 cover
 | 3.14 · Agent evolution | [Project controls, optional levels and reversible call corrections](../factory-levels.md) · [Longer evaluation plan](factory-modules.md#automated-benchmark-protocol) | Demonstrate that consent, budget limits, negative controls, rollback and retirement work across all five workflows. |
 | 4.0 · Team runners | [Local pilot for approvals, budgets, check versions and recovery](../team-runners.md) | Complete 3.14 first. Verify isolation, deletion, export, recovery and managed sync across organizations and runner machines. |
 | 4.0.x · Messaging | [Use Kaos from Slack, WhatsApp, Discord and Telegram](#remote-access-from-messaging-apps) | After the 4.0 relay, before native mobile apps. Verify each channel independently, including delivery retries and revocation. |
-| 4.1 · Mobile | Review from native iOS and Android clients | Validate secure reconnect, notifications, voice, accessibility and signed upgrades on physical devices. |
+| 4.1 · Mobile | [Native iOS and Android review trials](../../mobile/README.md) | Validate secure reconnect, notifications, voice, accessibility and signed upgrades on physical devices. |
 
 ## Paid cloud and mobile remote control
 
