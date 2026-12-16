@@ -10,9 +10,9 @@ The physical iPhone trial uses a local network. It stops working when the phone 
 
 The current session expires after one hour or 15 minutes without contact. For recurring remote use, separate device enrollment from the live connection. Rotate short-lived credentials on reconnect and check revocation on every new connection. Require a fresh authorization for each action. Keep the device signature, sequence checks and association with the current project, turn and exact request. A reconnect must never resubmit a command or approve a stale request. When a device loses its pairing, require desktop confirmation again.
 
-## Estimate for one personal trial
+## Capacity required for one personal trial
 
-The estimate assumes free capacity in the Cloudflare account and an event-driven relay. It excludes model calls, the Mac and any other services on the account. Check account usage before enabling it.
+The table models the additional load of one event-driven relay. Other workloads share these allowances. Check the account plan, billing period and usage before quoting a cost. Model calls and the Mac are separate.
 
 | Usage | Free allowance | One hour of continuous activity |
 | --- | ---: | ---: |
@@ -22,7 +22,9 @@ The estimate assumes free capacity in the Cloudflare account and an event-driven
 
 The example assumes one incoming frame per second from each endpoint. Cloudflare counts 20 incoming WebSocket frames per Durable Object request unit. One object uses 128 MB for duration billing. Hibernation reduces idle time. These are estimates, not measured usage. Additional CPU, storage and account limits apply.
 
-**Expected incremental cost is $0 on Workers Free** if the account stays within its limits. On the free plan, reaching a limit can interrupt service. Do not automatically upgrade. Workers Paid starts at $5 per account per month plus usage beyond included amounts. Check [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) before deployment.
+On Workers Free, compare the trial with the busiest recent day across all existing projects. Reaching a daily limit can interrupt service. Do not automatically upgrade.
+
+On Workers Paid, check the billing cycle, forecast the existing workloads through the end of that cycle and calculate the difference between the bill with the trial and the bill without it. The $5 monthly plan minimum applies once per account. Include Worker CPU time and Durable Object duration as well as requests. If any relevant meter is unavailable, identify it and report a range. Check [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) before deployment.
 
 ## Acceptance checks before using a real project
 
