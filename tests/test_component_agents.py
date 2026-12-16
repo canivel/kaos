@@ -259,7 +259,9 @@ async def test_empty_owned_source_gets_a_verified_draft(env, filename):
     assert output.read_bytes() == b""
 
 
-@pytest.mark.parametrize("initial", [None, b"changed", b"x" * 300000])
+@pytest.mark.parametrize(
+    "initial", [None, b"changed", b"x" * 300000], ids=["missing", "changed", "oversize"]
+)
 def test_empty_replacement_requires_an_actual_empty_file(env, initial):
     from kaos.harness import regression
     from kaos.harness.workspace import Workspace, WorkspaceError
