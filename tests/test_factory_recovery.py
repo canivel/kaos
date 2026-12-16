@@ -247,6 +247,12 @@ SyntaxError: The requested module './api.mjs' does not provide an export named '
 """
     expected = dict(worker=1, category="dependency", reason="missing_export", exit=1)
     assert _source("node owner.mjs", sample, files) == expected
+    for frame in [
+        "    at async node:internal/modules/esm/loader:647:26",
+        "    at TracingChannel.traceSync (node:diagnostics_channel:557:14)",
+    ]:
+        assert _source("node owner.mjs", sample + frame, files) == expected
+    assert _source("node owner.mjs", sample + "    at /user/code.js:12:2", files)["worker"] is None
     if node := shutil.which("node"):
         result = subprocess.run(
             [node, "owner.mjs"], cwd=root, timeout=8, capture_output=True, text=True

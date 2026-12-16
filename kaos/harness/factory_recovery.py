@@ -65,7 +65,9 @@ def _missing_export(command, output):
             return None
         if any(
             line
-            and not re.fullmatch(r"(?:\s+at (?:.*\()?node:[\w/.:_-]+\)?|Node\.js v[\w.-]+)", line)
+            and not re.fullmatch(
+                r"(?:\s+at (?:async )?(?:.*\()?node:[\w/.:_-]+\)?|Node\.js v[\w.-]+)", line
+            )
             for line in lines[4:]
         ):
             return None
