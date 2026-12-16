@@ -109,6 +109,7 @@ A bird journal loads correctly but fails when you save a sighting. The journal w
 ## Test a team queue locally
 
 The [team runner development preview](docs/team-runners.md) shows which builds need review, how many calls are reserved and which check revision is active. You can reproduce a lost worker and an offline rule update with temporary local projects. Hosted access is still under development.
+
 [Try the local mobile review clients](mobile/README.md#dictate-a-review-note). On supported devices you can dictate a note and edit the text before sending it.
 
 [Replay seven revisions in four local projects](docs/team-runners.md#catch-up-before-the-next-approval) and inspect the exact lines each copy flags after reconnecting.

@@ -74,7 +74,6 @@ kaos factory modules mobile --cwd . --pin "$DIGEST" --approve</code></pre>
 <p>Inspect each target and its missing tools. Use <code>--target ios</code> to check one platform. For a read-only MCP suggestion, call <code>harness_factory_workflow</code> with <code>{"goal":"Build for iOS and Android","environment":true}</code>. MCP reports <code>probed: false</code> because it never executes the tools. Confirm availability in the desktop app or CLI.</p>
 <p><a href="docs.html#run-plan">Test a server, model or mobile app →</a></p></section>
 <section id="team-runners"><p class="label">Development preview · Local host</p>
-<p>The local mobile preview can append on-device speech to a review note. You choose whether to send it. <a href="https://github.com/canivel/kaos/blob/main/mobile/README.md#dictate-a-review-note">Test denied microphone access on both platforms</a>.</p>
 <h2>See why a build is waiting</h2>
 
 <p>The offline status trial uses two simulated builds. Run <code>PYTHONPATH=. python benchmarks/factory/runners/relay_trial.py</code> to check that a reply for one project cannot be used for the other. The trial runs on one computer and opens no public endpoint.</p>
@@ -85,6 +84,7 @@ kaos factory modules mobile --cwd . --pin "$DIGEST" --approve</code></pre>
 
 <p>After a runner disconnects, Kaos shows the calls on hold separately from confirmed usage. An administrator checks the receipt before releasing any unused calls.</p>
 <p>In the offline messaging pilot, <code>kaos factory message-status --cwd .</code> and <code>harness_factory_runs</code> with <code>{"cwd":".","messaging":true}</code> show link counts and deadlines for each simulated provider. Only folders the host explicitly enabled can display these counts.</p>
+<p>The local mobile preview can append on-device speech to a review note. You choose whether to send it. <a href="https://github.com/canivel/kaos/blob/main/mobile/README.md#dictate-a-review-note">Test denied microphone access on both platforms</a>.</p>
 <p><a href="https://github.com/canivel/kaos/blob/main/docs/team-runners.md">Reproduce the local test</a>. Hosted access is still under development.</p></section>
 <section id="cases"><p class="label">Factory · Preflight</p>
 <h2>Find a missing case before the build</h2>
