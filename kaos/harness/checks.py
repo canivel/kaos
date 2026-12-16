@@ -309,18 +309,30 @@ def _parse(workspace, path, snapshot=None):
 _PARSE_ERRORS = (OSError, ValueError, RuntimeError, SyntaxError, subprocess.SubprocessError)
 
 
-def learn(session, snapshot, changed, text, mode):
+def learn(session, snapshot, changed, text, mode, *, proposals=None):
     if mode == "off":
         return []
     patterns = list(dict.fromkeys(candidates(text)))
     literals = list(_literal_candidates(text))
     words = settings_checks.mentions(text)
+    values = settings_checks.explicit_values(text) if words else None
     if not patterns and not literals and not words:
         return []
     saved = []
-    known = {rule for rule, _ in entries(session.bank, session.scope, None)}
+
+    def identity(rule):
+        # Python considers True and 1 equal. Typed setting checks do not.
+        return (rule, type(rule.expected)) if isinstance(rule, Setting) else rule
+
+    known = {identity(rule): item for rule, item in entries(session.bank, session.scope, None)}
 
     def save(rule, path, line):
+        key = identity(rule)
+        if key in known:
+            item = known[key]
+            if proposals is not None and item["status"] in ("pending", "rejected"):
+                proposals.append((path, rule, item["entry_id"]))
+            return
         proof = session._journal("check_proof", dict(
             snapshot=snapshot, path=path, line=line, rule=asdict(rule)))
         res = session.bank.add(session.scope, "record", json.dumps(asdict(rule), sort_keys=True),
@@ -328,8 +340,10 @@ def learn(session, snapshot, changed, text, mode):
                                source_events=[proof] if proof else [],
                                status="pending" if mode == "review" else "active")
         if res.accepted:
-            known.add(rule)
-            saved.append(describe(rule, session.bank.get(res.entry_id)))
+            item = known[key] = session.bank.get(res.entry_id)
+            if proposals is not None and item["status"] == "pending":
+                proposals.append((path, rule, res.entry_id))
+            saved.append(describe(rule, item))
 
     for path in changed:
         if literals or (words and path.endswith(settings_checks.SUFFIXES)):
@@ -338,13 +352,12 @@ def learn(session, snapshot, changed, text, mode):
                 edited = _source(session.workspace, path)
                 if original is not None and edited is not None:
                     if words and path.endswith(settings_checks.SUFFIXES):
-                        for rule in settings_checks.learn(path, original, edited, words):
-                            if rule not in known:
-                                save(rule, path, 1)
+                        for rule in settings_checks.learn(path, original, edited, words, values):
+                            save(rule, path, 1)
                     for target, replacement in literals:
                         file = PurePosixPath(path)
                         rule = Literal("literal", str(file.parent), file.suffix, target, replacement)
-                        if (rule not in known and rule.violations(original) and not rule.violations(edited)
+                        if (rule.violations(original) and not rule.violations(edited)
                                 and (not replacement or edited.count(replacement) > original.count(replacement))):
                             save(rule, path, rule.violations(original)[0])
             except _PARSE_ERRORS:
@@ -363,7 +376,7 @@ def learn(session, snapshot, changed, text, mode):
                 rule = Rule(str(PurePosixPath(path).parent), *pattern)
             except ValueError:
                 continue
-            if rule in known or not list(rule.violations(old)) or list(rule.violations(new)):
+            if not list(rule.violations(old)) or list(rule.violations(new)):
                 continue
             if rule.replacement:
                 preferred = Rule(rule.directory, "call", rule.replacement)
@@ -374,6 +387,18 @@ def learn(session, snapshot, changed, text, mode):
                 continue
             save(rule, path, min(rule.violations(old)))
     return saved
+
+
+def review_required(session, proposals, hits):
+    """Only this turn's proven replacements can interrupt a conflicting repair."""
+    if not proposals or not hits:
+        return []
+    by_path = {}
+    for hit in hits:
+        by_path.setdefault(hit["path"], set()).add(hit["entry_id"])
+    active = ConflictIndex(entries(session.bank, session.scope))
+    return sorted({eid for path, rule, eid in proposals if path in by_path
+                   and by_path[path].intersection(active.find(rule))})
 
 
 class _ScanIndex:
@@ -471,11 +496,12 @@ def timeline(afs, scope, cwd=None):
     for rule, item in rows:
         verdict = verdicts.get(item["entry_id"], {})
         src = origin(item)
+        clashes = index.find(rule, item["entry_id"]) if item["status"] in ("pending", "rejected") else []
         result.append(dict(describe(rule, item), author=src.get("team",{}).get("author"),
                            observations=src.get("observations", []),
                            team=team.get(item["entry_id"]), copied=bool(src.get("copied_from")),
                            recent=found[item["entry_id"]][:8],
-                           conflicts=index.find(rule, item["entry_id"]) if item["status"] == "pending" else [],
+                           conflicts=clashes, review_required=item["status"] == "pending" and bool(clashes),
                            false_alarms=verdict.get("false_alarms", 0),
                            timed_pairs=verdict.get("timed_pairs", 0),
                            evaluation_ms=verdict.get("evaluation_ms", 0),

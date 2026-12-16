@@ -38,7 +38,7 @@ TOOLS: list[dict[str, Any]] = [
                 "after":{"type":"array","items":{"type":"integer","minimum":1,"maximum":6}}},
             "required":["task"]}}},"required":["assignments"]}},
     {"name": "harness_factory_evidence",
-     "description": "Project check outcomes, conflicts and browser coverage. Set patterns to true for recurring tool categories and skill IDs. No code, prompts or screenshots.",
+     "description": "Project check outcomes, conflicts, review_required for blocked proposals and browser coverage. Set patterns to true for recurring tool categories and skill IDs. No code, prompts or screenshots.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD,"patterns":{"type":"boolean"}}}},
     {"name": "harness_factory_runs",
      "description": "List recent builds. Set scheduled to true for the project queue and tracker name without ticket details, goals, prompts or commands.",
@@ -192,7 +192,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             return json.dumps(history(afs.conn, scope))
         rows = checks.timeline(afs, scope, args.get("cwd") or ".")
         return json.dumps(dict(checks=[dict(observations=len(r.get("observations",[])),**{k:r[k] for k in ("entry_id","kind","status","pairs","improved",
-            "worse","conflicts","team","retired","false_alarms","timed_pairs","evaluation_ms")}) for r in rows],scenarios=len(browser.library(afs,scope))))
+            "worse","conflicts","review_required","team","retired","false_alarms","timed_pairs","evaluation_ms")}) for r in rows],scenarios=len(browser.library(afs,scope))))
     if name == "harness_factory_runs":
         from kaos.harness.factory import Factory
         service = Factory(afs, None)

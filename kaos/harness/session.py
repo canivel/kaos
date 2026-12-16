@@ -1360,7 +1360,8 @@ class Session:
             changed = self.workspace.changed_files(snapshot)
             if stop not in ("end_turn", "stop", "completed"):
                 return stop, changed
-        learned = checks.learn(self, snapshot, changed, text, self.check_mode)
+        proposals = []
+        learned = checks.learn(self, snapshot, changed, text, self.check_mode, proposals=proposals)
         learned += await regression.learn(self, snapshot, changed, command)
         if learned:
             self._check_event(learned=learned)
@@ -1371,7 +1372,15 @@ class Session:
             self.afs.set_state(self.agent_id, "checked_correction", True)
         if not report["checked"] and not report["problems"]:
             return stop, changed
-        repair = bool(report["hits"] and getattr(self.permissions, "mode", "") in ("ask", "auto")
+        conflict = checks.review_required(self, proposals, report["hits"])
+        if conflict:
+            # Neither approve a new policy nor ask the agent to undo this edit.
+            # Keep the failing result until the person resolves the conflict.
+            report["review_required"] = conflict
+            report["note"] = ("Check review required. The edit conflicts with an active check. "
+                              "Kaos kept your edit and paused automatic repair. "
+                              "Open Learning to compare the checks before continuing.")
+        repair = bool(not conflict and report["hits"] and getattr(self.permissions, "mode", "") in ("ask", "auto")
                       and not self._budget_gate())
         self._check_event(**report, repair=repair)
         if repair:
@@ -1413,6 +1422,8 @@ class Session:
             self._check_event(**report, retried=True, recurrences=recurrences)
         if report["problems"]:
             self.set_outcome("fail", "project_check")
+            if conflict:
+                self._turn_text.append("\n" + report["note"])
             self._turn_text.append("\nProject checks failed:\n" + "\n".join(report["problems"]))
             stop = "check_failed"
         return stop, changed

@@ -262,6 +262,12 @@ A Python syntax rule covers Python files under the corrected file’s directory,
 
 If one check requires retaining original photos and another requires deleting them, applying both to the same setting would make every edit fail. Kaos holds the new check for review. Open **Learning** and compare the file, key and values. Reject the proposal or disable the earlier check first, then enable the replacement.
 
+In native chat, suppose you ask Kaos to replace `/v1/` with `/v2/`. Later you explicitly ask to switch back. If the edit demonstrates the reverse change and the active check fails on that file, Kaos keeps the edit, pauses automatic repair for the turn and reports `check_failed`. Other failures stay visible. An unrelated proposal or a request without a matching edit does not pause a repair.
+
+Select **Compare checks** in chat to open **Learning**. To keep the old requirement, reject the proposal or leave the alternative disabled and correct the edit. To change the requirement, disable the conflicting check and enable the replacement. A previously disabled check stays disabled until you restore it. Select **Check session changes** and rerun your project tests before accepting the result.
+
+Use `kaos factory evidence --cwd .` or `harness_factory_evidence` to inspect the decision. A pending check with an active conflict has `review_required: true`. The `conflicts` field lists active check IDs for pending and disabled alternatives. Neither command changes the active checks.
+
 Kaos compares typed settings, competing literal or call replacements in overlapping directory scopes, and regression tests with different content or commands at the same path. It normalizes equivalent JSON rule definitions. It cannot infer arbitrary logical contradictions in code. Equivalent rejected entries stay rejected. The timeline separates reported team evidence from local evaluations.
 
 Use **Copy to project** for an active source or settings rule. The destination gets a pending copy with its original relative scope. Confirm that the paths and conventions match before enabling it. Code, browser inputs, evidence and regression tests stay in the original project. To share a regression with teammates, commit its test and the team record together.

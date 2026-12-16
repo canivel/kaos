@@ -205,6 +205,8 @@ class StreamPrinter:
             self._nl()
             if d.get("note"):
                 console.print(escape(d["note"]))
+            if d.get("review_required"):
+                console.print("[yellow]Compare the conflicting checks with kaos factory evidence --cwd .[/yellow]")
             for rule in d.get("learned", []):
                 console.print("Project check (" + rule["status"] + "): " + escape(rule["title"]))
             for problem in d.get("problems", []):

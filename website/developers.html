@@ -121,6 +121,10 @@ kaos factory forecast --show RUN_ID</code></pre>
 <h2>What carries over after a repair?</h2>
 <p>A change includes voided refunds in a total. A project test catches the mistake. Kaos sends the failure to the agent during the repair and runs the test again.</p>
 <p>Ask about the project structure next. The agent still has the conversation and tool results. Kaos leaves out the automatic repair instruction, even if you reopen the chat. You can inspect the check history in Learning.</p>
+<h3>What if the requirement changes?</h3>
+<p>You switched an API from <code>/v1/</code> to <code>/v2/</code>. Now you ask to switch back. If the edit demonstrates that reversal and fails the active check on the same file, Kaos keeps your edit and pauses automatic repair. Verification still fails.</p>
+<p>Choose <strong>Compare checks</strong> in chat. In Learning, disable the earlier check before enabling its replacement, or keep the earlier check and correct the edit. Run <strong>Check session changes</strong> and your project tests again.</p>
+<p>Inspect pending conflicts with <code>kaos factory evidence --cwd .</code> or <code>harness_factory_evidence</code>. Look for <code>review_required</code> and the active check IDs in <code>conflicts</code>.</p>
 </section>
 <section id="factory-evaluation"><p class="label">Factory 3.9 · 240 attempts</p><h2>Factory on 40 new Python requests</h2>
 <p>Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures.</p><p>We ran each request from three starting points, giving each version 120 attempts with the same local Qwen3.8 27B model and automatic learning. A pass requires the project tests, separate examples the worker never saw and changes to exactly the requested files.</p>
