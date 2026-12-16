@@ -2,6 +2,12 @@
 
 All notable changes to KAOS are documented here.
 
+## [3.13.1] - 2026-12-15
+
+- [Retry a failed acceptance check](docs/factory-recovery.md) once within the build budget. Keep unaffected checkpoints and reverify the combined change.
+- Give native General workers earlier feedback on single-file ownership. A verified full-file submission can finish the worker when a separate final check is configured.
+- Inspect retry status from the desktop, CLI and MCP. Compare strict file ownership and functional outcomes with the [integration task runner](benchmarks/factory/products).
+
 ## [3.13.0] - 2026-12-15
 
 - [Create a Factory workflow](docs/factory-modules.md) with editable stages, expected results, review criteria and dependencies. Start from a plan, combine parts of built-in and local patterns or write your own.

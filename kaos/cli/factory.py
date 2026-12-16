@@ -100,6 +100,8 @@ def run(ctx, spec, approve):
             acceptance=data.get("acceptance", ""),
             scenario=data.get("scenario"),
             issue=data.get("issue"),
+            retry_acceptance=data.get("retry_acceptance") is True,
+            full_turns=data.get("full_turns") is True,
         )
         await service.wait(record["id"])
         return record
@@ -201,7 +203,7 @@ def show(obj, run_id, summary):
     """Read a build, including the patch, test output and evidence."""
     run = execute(lambda: obj[0].get(run_id))
     if summary:
-        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed")
+        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed", "diagnosis", "recovery")
         emit({k: run[k] for k in keys if k in run})
     else:
         emit(run)
@@ -747,8 +749,9 @@ def environment(goal,cwd,target):
     required=True,
     help="Allow automatic edits and tests in temporary copies.",
 )
+@click.option("--retry-acceptance", is_flag=True, help="Allow one targeted rebuild within the current budget after a separate acceptance check fails.")
 @click.pass_context
-def simple(ctx, goal, cwd, model, approve, general):
+def simple(ctx, goal, cwd, model, approve, general, retry_acceptance):
     """Plan, build and verify a trusted project. Leave the result for review."""
     from kaos.harness import factory_simple, models
 
@@ -757,7 +760,7 @@ def simple(ctx, goal, cwd, model, approve, general):
     async def build():
         selected = model or next(iter(models.order(service.config)), None)
         record = await factory_simple.start(
-            service, cwd, goal, selected, mode, approved=approve, general=general
+            service, cwd, goal, selected, mode, approved=approve, general=general, retry_acceptance=retry_acceptance
         )
         await service.wait(record["id"])
         return record

@@ -15,6 +15,10 @@
 | Share a rule | Review the rule and sync it through a private team. | [Project checks](project-checks.md) |
 | Extend the harness | Use the CLI, connect an MCP server or inspect Factory runs and evidence from an editor. | [MCP integration](mcp-integration.md) |
 
+## Kaos 3.13.1
+
+[Retry once](factory-recovery.md) after a failed acceptance test. Keep unrelated work, rebuild dependencies and review the combined result.
+
 ## Kaos 3.13.0
 
 [Compose a workflow](factory-modules.md) from your own steps and parts of SaaS, Mobile, Game development, Data Science or AI research. Pin a reviewed version per folder or skip it for one build.

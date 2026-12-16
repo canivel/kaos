@@ -11,15 +11,16 @@ from cases import CASES
 ARMS = ("general", "specialists", "opencode", "openhands")
 
 
-def report(rows):
-    expected = {(name, arm) for name in CASES for arm in ARMS}
+def report(rows, cases=None):
+    cases = CASES if cases is None else cases
+    expected = {(name, arm) for name in cases for arm in ARMS}
     if (
         not isinstance(rows, list)
         or len(rows) != len(expected)
         or {(r["task"], r["arm"]) for r in rows} != expected
     ):
         raise ValueError("Expected one attempt per task and harness.")
-    for name in CASES:
+    for name in cases:
         group = [r for r in rows if r["task"] == name]
         if len({r["contract"] for r in group}) != 1 or {r["position"] for r in group} != {
             1,
@@ -30,7 +31,7 @@ def report(rows):
             raise ValueError(f"Inconsistent assignment or order for {name}")
         for r in group:
             if (
-                r["module"] != CASES[name].module
+                r["module"] != cases[name].module
                 or not 1 <= r["calls"] <= 24
                 or not math.isfinite(r["seconds"])
                 or r["seconds"] <= 0

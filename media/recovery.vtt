@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:12.800
+Two workers are building an offline bird journal. The first cleans up names. The second saves each species once. These workers are scripted so we can reproduce a missing import.
+
+00:00:13.300 --> 00:00:24.258
+The first check only loads the files. The acceptance test saves the same bird twice, then adds a different bird. We should end up with exactly two species.
+
+00:00:24.758 --> 00:00:36.467
+I turn on Retry once. If a separate acceptance test fails and Kaos can identify a worker, it can try again within the original budget. I still review the result.
+
+00:00:36.967 --> 00:00:47.883
+The first build failed. The journal called a function it forgot to import. Kaos kept worker one’s change and sent worker two a short description of the problem.
+
+00:00:48.383 --> 00:00:59.758
+Both checks passed on the new build. I can inspect the patch and decide whether to apply it. When Kaos can’t identify a worker, it stops and shows me the failure.

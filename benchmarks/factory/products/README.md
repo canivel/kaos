@@ -36,3 +36,39 @@ A pass requires a clean exit, exactly the allowed changes, a passing syntax chec
 Time includes process startup and harness verification. It excludes external grading. Seconds and tokens per success include the cost of failed attempts. Prompt tokens include cached context. If any meter is incomplete the report omits token comparisons. Local inference has no measured API bill. Do not translate token counts into dollar savings.
 
 Keep new trials in a new folder. The runner skips completed attempts when resuming an interrupted batch. Do not mix versions or replace a product failure with a retry.
+
+## Transfer tasks for 3.13.1
+
+This separate batch has eight tasks. One pass changes a harness’s result by 12.5 percentage points. Five exercises correspond to the bundled workflows. The remaining three use unfamiliar domains. They all start with two named source files. The benchmark measures implementation after file assignment. It does not evaluate whether a planner would choose these assignments.
+
+| Task | Project | Behavior checked |
+| --- | --- | --- |
+| licenses | SaaS | Count simultaneous reservations per workspace, including touching time windows and duplicate reservations |
+| shortcuts | Mobile | Restore a toolbar when apps were removed or installed twice and the selected shortcut disappears |
+| maze | Game | Find the shortest walk around obstacles and detect unreachable goals |
+| frontier | AI research | Eliminate dominated model configurations without dropping equally good configurations |
+| buckets | Data Science | Weight calibration errors by bin size and handle probabilities on bin boundaries |
+| gallery | Museum records | Reconstruct room inventories after delayed and simultaneous updates |
+| captions | Video editing | Render overlapping captions without duplicate lines or boundary glitches |
+| freight | Logistics | Preserve parcel order when splitting loads and reject oversized parcels |
+
+In the isolated environment above, first exercise the graders without running a model. Every reference must pass. Each deliberately incorrect implementation must pass the visible check and fail its independent check.
+
+```sh
+python benchmarks/factory/products/transfer_controls.py
+python benchmarks/factory/products/test_transfer.py
+```
+
+With the same server configuration as above, run the four harnesses on all eight tasks. Use a new trial folder and keep the project directories and submissions alongside the score files until the report is generated.
+
+```sh
+python benchmarks/factory/products/transfer_tasks.py "$RUN/transfer"
+python benchmarks/factory/products/transfer_report.py "$RUN/transfer" > "$RUN/transfer-results.json"
+```
+
+Read the `summary` array for the comparison and `attempts` for the evidence.
+
+- **Strict completion** requires a clean exit, exact file scope and passing syntax, visible and independent checks. Seconds and tokens per success use strict completion.
+- **Functional completion** also counts a cleanly exited submission if extra files were the only scope violation and the requested outputs pass all checks in a fresh project with the extras removed. The diagnostic copies only the requested files. It verifies that their contents match the recorded submission and that the original instructions and tests stayed intact. It never rescues an incomplete run, modified tests or a missing required edit.
+
+The report checks the task and grader fingerprints against the matching source revision. It leaves the original scores unchanged. The diagnostic runs generated code, so use the same isolated machine as the original benchmark. After these cases become public or inform a change, use them for regression testing and reserve new tasks for independent evaluation.

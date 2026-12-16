@@ -347,6 +347,12 @@
       'Preview supported projects after verification. Run local apps and models, or compile and launch a disposable simulator. Node previews may download verified ws from npm.');
   }
 
+  function retryOption(){
+    const control=el('input',{type:'checkbox'});
+    const label=el('label',{class:'fx-consent'},control,
+      'Retry once if a separate acceptance test fails and Kaos can identify a worker. Rebuild dependent work within the same budget.');
+    return {control,label};
+  }
   function simpleBuild(path='',text=''){
     const ticket=reset();
     steps();
@@ -405,13 +411,14 @@
       simpleMode=false;
       edit({...(draft?.cwd===path?draft:{workers:[{task:''}]}),cwd:path,goal:prompt.value});
     });
+    const retry=retryOption();
     const autoPreview=previewOption(true);
     const launch=button('Plan and build →',async()=>{
       if(planningId||disabled||!prompt.reportValidity())return;
       if(!prompt.value.trim()){prompt.focus();return;}
       error('');
       const id=planningId=crypto.randomUUID(),began=performance.now();
-      const controls=[launch,project,fresh,prompt,skipPattern,autoPreview.querySelector('input'),$('fx-new'),...options.querySelectorAll('button')];
+      const controls=[launch,project,fresh,prompt,skipPattern,retry.control,autoPreview.querySelector('input'),$('fx-new'),...options.querySelectorAll('button')];
       controls.forEach(n=>n.disabled=true);
       history.inert=true;
       const label=title('Reading the project'),clock=small('0m 00s');
@@ -442,7 +449,7 @@
         }catch{/* The build request reports failures. */}
       },1000);
       try{
-        const run=await request('simple',{id,cwd:path,general:skipPattern.checked,goal:prompt.value.trim(),approved:true,autoPreview:autoPreview.querySelector('input').checked});
+        const run=await request('simple',{id,cwd:path,retry_acceptance:retry.control.checked,general:skipPattern.checked,goal:prompt.value.trim(),approved:true,autoPreview:autoPreview.querySelector('input').checked});
         if(ticket!==epoch)return;
         if(run.cancelled){progress.replaceChildren(small('Planning stopped. No build started.'));return;}
         draft=null;
@@ -465,7 +472,7 @@
       node('simple',el('h2',{text:'What should we build?'}),
         line(location,project,fresh),prompt,explain,moduleCard,
         el('label',{class:'fx-consent'},skipPattern,'Use General for this build'),policy.label,environment.card,
-        autoPreview,
+        autoPreview,retry.label,
         line(small(model?.label||'No model connected'),launch),
         small(disabled||'Use a trusted folder. This sends context and matching pattern instructions to your model and allows edits and shell commands in temporary copies. Review the patch before applying it.'),
         progress));
@@ -829,6 +836,9 @@
     });
     suggest.title = 'Ask the first model for a read-only plan. Planning uses a separate conversation budget.';
     const start = el('button', {type:'submit', class:'btn primary',text:'Start build →'});
+    const retry=retryOption();
+    const fullTurns=el('input',{type:'checkbox'});
+    retry.control.onchange=fullTurns.onchange=()=>{approval.checked=false;};
     const autoPreview=previewOption(false);
     const timing=el('select',{'aria-label':'When to run'},el('option',{text:'Start now'}),el('option',{text:'Schedule'}));
     const number=(value,min,max)=>el('input',{type:'number',value,min,max,step:1,required:true});
@@ -837,6 +847,8 @@
       small('Desktop must be open. Repeats need a per-build budget. A changed checkout or failed build stops the schedule.'));
     const adjust=()=>{
       autoPreview.style.display=timing.selectedIndex?'none':'';
+      retry.label.style.display=autoPreview.style.display;
+      fullTurns.disabled=!!timing.selectedIndex;
       clock.hidden=!timing.selectedIndex;
       delay.disabled=count.disabled=clock.hidden;
       interval.disabled=clock.hidden||Number(count.value)<=1;
@@ -863,7 +875,9 @@
     const message=el('input',{'aria-label':'Change the verification plan',placeholder:'Run in 30 minutes…',maxlength:400});
     const update=button('Send',()=>changeChecks(message.value));
     const advanced=details('Advanced',node('stack',field('Test command',command),
-        field('Final acceptance test',acceptance),browserOptions,field('When to run',timing),clock,
+        field('Final acceptance test',acceptance),
+        el('label',{class:'fx-consent'},fullTurns,'Keep General workers running after a verified single-file submission'),
+        browserOptions,field('When to run',timing),clock,
         small('Acceptance commands run offline, outside worker prompts. Review project scripts before approving.')));
     const examples=node('ideas');
     let proposal, browsers=[],pendingEdit=false,manual=!!(plan.verify||plan.acceptance),
@@ -1082,7 +1096,7 @@
         line(title('Learning'), node('tag', modes[S.prefs.learning])), memory,
         small('A new regression test must fail twice on the original code and pass twice on the combined change.')),
       node('box', line(title('Run limits'), small('30 steps per worker')), S.prefs.budget && small('Shared budget · ' + S.prefs.budget),
-        autoPreview,el('label',{class:'fx-consent'},approval,'Allow automatic edits and shell commands in temporary copies of this trusted project.'),
+        autoPreview,retry.label,el('label',{class:'fx-consent'},approval,'Allow automatic edits and shell commands in temporary copies of this trusted project.'),
         start, small(disabled || 'You review the patch before Kaos changes your files.'))));
     form.onsubmit = async e => {
       e.preventDefault();
@@ -1103,7 +1117,10 @@
           if(epoch===ticket)await showQueue();
           return;
         }
-        const r = await request('start', {...spec, assignments:workers, approved:approval.checked,autoPreview:autoPreview.querySelector('input').checked});
+        if(retry.control.checked&&(!spec.acceptance||spec.acceptance===spec.verify||spec.issue||workers.some(w=>w.evolution))){
+          throw Error('Choose a separate final acceptance test for this retry. Issue and evolution builds require a fresh review instead.');
+        }
+        const r = await request('start', {...spec,retry_acceptance:retry.control.checked,full_turns:fullTurns.checked, assignments:workers, approved:approval.checked,autoPreview:autoPreview.querySelector('input').checked});
         draft = null;
         if (epoch === ticket) {if(autoPreview.querySelector('input').checked)previewOnReview=r.id;openRun(r.id, r);}
       } catch(e) { error(e); start.disabled = false; }
@@ -1853,6 +1870,22 @@
         learned, node('box', small(reviewing?'Review the combined diff. Apply writes the patch to your project.':
           live(r)?'You can leave this view while the build runs.': r.state==='applied'?'Files updated locally. No commits created.' :r.write_attempted?'Inspect the project before retrying.':'Project files unchanged.'),
           reviewing && button('Edit plan',()=>edit(r))))));
+    const retry=r.recovery, reason=r.diagnosis||retry;
+    if(reason){
+      const names={dependency:'Check imports and missing names',interface:'Check types and public interfaces',syntax:'Check source syntax',behavior:'Check the requested behavior'};
+      const label=retry?.status==='passed'?'Retry passed verification':retry?.status==='running'?'Retrying the failed build':
+        retry?'Retry stopped':'Acceptance needs attention';
+      const category={dependency:'a missing name or dependency',interface:'an interface or input error',syntax:'a syntax error',behavior:'unexpected behavior'};
+      const info=node('box',line(title(label),node(retry?.status==='passed'?'green':'tag',retry?'1 of 1 retries':'No automatic retry')));
+      if(retry){
+        const kept=w.filter(one=>!retry.rerun.includes(one.number)).map(one=>one.number);
+        const reported=category[retry.category]||'an error';
+        info.append(small('The first acceptance test reported '+reported+'. '+(retry.status==='passed'?'The new build passed the project and acceptance checks.':'The original budget still applies.')),
+          line(node('tag','Retry · '+retry.rerun.map(i=>'Worker '+i).join(', ')),kept.length>0&&node('green','Kept · '+kept.map(i=>'Worker '+i).join(', '))));
+      }
+      if(r.diagnosis)info.append(small((reason.worker?'Worker '+reason.worker+' · ':'No single worker identified. ')+(names[reason.category]||'Review the evidence')+'.'));
+      intro.append(info);
+    }
     body.replaceChildren(intro,...(finished?[outcome(r,verified),details('Build details · workers, patch and tests',evidence,!verified || !!r.issue)]:
       live(r)?[activity(r),evidence]:[evidence]));
     if (live(r)) body.querySelectorAll('details').forEach((d,i)=>{d.open=!!expanded[i];});
