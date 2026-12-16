@@ -71,6 +71,8 @@ Use `kaos factory agents --cwd PATH` to list verified project agents and local t
 
 Run `kaos factory simple "Build a tip calculator" --cwd . --approve` in a trusted project to plan, build and verify in temporary copies. The command uses the configured model order unless you supply `--model NAME`. It leaves the patch for review. A worker can add a smoke test when no project test is available.
 
+Use `kaos factory modules --cwd .` to list [available patterns and version hashes](factory-modules.md#inspect-from-a-terminal-or-mcp-client). Review the selected steps, then run `kaos factory modules ID --cwd . --pin DIGEST --approve`. Use `kaos factory modules --cwd . --unpin --approve` to restore automatic selection. Pass `--general` to `kaos factory simple` to ignore the pattern and automatic file specialists once.
+
 Use `kaos factory templates --plan plan.json` to inspect a [build pattern](factory-patterns.md#cli-and-mcp). Add `--save NAME --match PHRASE --approve` to store it locally. List matches with `--goal TEXT` and preview with `--use ID --goal TEXT`. The `patterns` command still reports recurring tool activity.
 
 Create an editable [Data Science team](factory-specialists.md) with `kaos factory specialists GOAL --cwd PATH --model MODEL --verify COMMAND --acceptance FINAL`. Save its JSON outside the project. The draft runs no workers. Review the assignments before using `kaos factory run PLAN.json --approve`.

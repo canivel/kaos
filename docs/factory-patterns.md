@@ -40,15 +40,17 @@ from tips import split
 assert split(105, 15, 2) == [61, 60]
 ```
 
+[Combine steps, pin a local version or bypass the suggestion for one build](factory-modules.md)
+
 ## What Kaos saves
 
-A pattern lives in your local Kaos database. It holds a name, optional phrases, one to four assignment texts, prerequisites and any supported specialist roles and outputs. Remove secrets, project-specific paths and instructions from the text before saving. Kaos substitutes the exact goal with `{{goal}}` when capturing a plan in the app. Paraphrases and filenames remain literal.
+A pattern lives in your local Kaos database. It holds a name, optional phrases, one to four assignment texts, role labels, expected results, review criteria, prerequisites and any supported specialist roles and outputs. Remove secrets, project-specific paths and instructions from the text before saving. Kaos substitutes the exact goal with `{{goal}}` when capturing a plan in the app. Paraphrases and filenames remain literal.
 
 Kaos leaves out the project folder, issue link, model choices, commands configured as tests, retry settings, schedules, evolution preferences and approvals. Specialist patterns use standard verified drafts. Enable evolution separately for the new project. Use the [local agent pool](factory-specialists.md#reuse-the-agents-on-another-project) to share a verified team structure without its assignment text.
 
 Kaos looks for complete phrases in the goal first, then the assignment text. It compares the number of matched phrases and then the longest match. A tie leaves the choice to you. A qualifying electricity forecast can also match from the project folder. Local matching costs no model calls. Choose **Patterns** to override a suggestion, edit a saved pattern or delete it. Built-in patterns can be copied.
 
-**Data Science** is the first built-in pattern. **Use pattern** prepares data, model, evaluation and serving assignments for your own goal. **Forecast assignments** opens the [electricity service example](factory-specialists.md). **Try UCI example** opens the [offline forecast](factory-demand.md). The earlier 3.12 videos show the original shortcuts.
+Choose **Data Science** for a model project. **Use pattern** prepares data, model, evaluation and serving assignments for your own goal. **Forecast assignments** opens the [electricity service example](factory-specialists.md). **Try UCI example** opens the [offline forecast](factory-demand.md). The earlier 3.12 videos show the original shortcuts.
 
 ## CLI and MCP
 

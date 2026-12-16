@@ -4,6 +4,8 @@
 
 Select a lesson to open the written steps and screenshot. Each lesson links to a narrated video with English captions.
 
+[Compose and pin a Software Factory workflow](../factory-modules.md)
+
 ## Desktop
 
 Start a conversation, control access and keep Kaos updated.

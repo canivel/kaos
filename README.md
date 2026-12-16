@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.12.3" src="https://img.shields.io/badge/version-3.12.3-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.13.0" src="https://img.shields.io/badge/version-3.13.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -79,6 +79,14 @@ Ask for an iPhone and Android habit tracker. **Run plan** checks both platforms 
 The smoke test skipped the multiplayer server. Factory shows that warning above the game. Start a second player in another tab and check that both names appear. Review the files and choose **Apply** to save them.
 
 [Watch the 54-second replay](https://youtu.be/fOZNjpPtehA) · [Follow the steps and check preview support](docs/factory-results.md)
+
+## Design your own Factory workflow
+
+A wildlife survey needs to work offline. Define what a valid sighting looks like, import the **Application state** step from Mobile and tell the second worker to wait for the form. Pin that plan to the survey project. For a different task, choose **Use General for this build**.
+
+[![Two editable assignments for a wildlife survey, with a check for recording without a signal](website/assets/factory/workflow-adapted.webp)](docs/factory-modules.md)
+
+[Build the workflow step by step](docs/factory-modules.md) · [Inspect patterns from the CLI and MCP](docs/factory-modules.md#inspect-from-a-terminal-or-mcp-client)
 
 ## Reuse a plan in another project
 
