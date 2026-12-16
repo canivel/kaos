@@ -203,6 +203,7 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         )
         if backend._cancelled:
             return "cancelled", calls
+        regression.require_tests(check)
         if check.returncode == 0:
             s.workspace.write_text(path, content)
             s._check_event(note=f"Verified {path} in an isolated copy.")

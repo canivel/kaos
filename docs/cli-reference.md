@@ -178,7 +178,7 @@ kaos chat [OPTIONS]
 | `--review` | Hold proposed lessons for your review instead of using them automatically |
 | `--resume TEXT` | Conversation to resume: its id or the short id `kaos sessions` prints |
 | `-c`, `--continue` | Resume the most recent conversation in this folder |
-| `--verify TEXT` | Test command; its exit code becomes the outcome |
+| `--verify TEXT` | Verify the edit. Empty or fully skipped suites need a matching isolated replay. |
 | `--sandbox-agent` | Run the whole agent process inside the workspace sandbox |
 | `--plain` | Line-by-line prompt instead of the full-screen client |
 | `--budget TEXT` | Ceiling for this conversation and the agents it starts: `2m` or `500k` (tokens), `$5`, `'40 calls'`, or `off`. `/budget` changes it later |
@@ -462,6 +462,7 @@ kaos lessons [OPTIONS] [COMMAND]
 
 | Sub-command | What it does | Options |
 |---|---|---|
+| `kaos lessons preview TASK` | Preview selected written memory and character count for a new chat. Makes no model call. | |
 | `kaos lessons ls` | List the memory bank for this repository | `--all`: include rejected and superseded |
 | `kaos lessons show ENTRY` | Show one entry's provenance: operations, versions, source events | none |
 | `kaos lessons add TEXT` | Add a lesson (or a state fact) by hand | `--state TEXT`: store as a state fact with this subject |

@@ -10,6 +10,7 @@ _GROUPS = (
     "upload uploads uploading uploader",
     "config configuration settings preferences prefs",
     "db database databases",
+    "test tests testing",
     "repo repos repository repositories",
     "dependency dependencies package packages",
     "timeout timeouts timedout",

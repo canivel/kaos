@@ -277,6 +277,9 @@ async def wrap_up(session: "Session", config: dict | None = None,
     if getattr(session, "_wrapped_at", None) == session.turns:
         return out                     # nothing new since the last wrap-up
     out["verified"] = auto_verify(session, config)
+    if getattr(session, "outcome_source", None) == "empty_suite":
+        session._wrapped_at = session.turns
+        return out
     from kaos.harness.learning import reflect
     budget = load_budget(config)
     try:
@@ -672,9 +675,17 @@ def credit_candidate(afs, scope: str, workspace: "Workspace | None" = None) -> d
     # never measured first (newest first), then the ones still short of the
     # number of runs a verdict needs
     waiting = sorted(bank.lessons(scope), key=lambda e: 1 if e["credit_n"] else 0)
+    # Leave inconclusive trials out of credit counts. Also avoid spending the
+    # remaining daily allowance on the same unavailable test suite.
+    deferred = {row[0] for row in afs.conn.execute(
+        "SELECT json_extract(e.payload, '$.entry_id') FROM events e "
+        "JOIN harness_sessions s ON e.agent_id=s.session_id "
+        "WHERE s.scope=? AND e.event_type='lesson_credit_skipped' "
+        "AND e.timestamp >= strftime('%Y-%m-%dT%H:%M:%f','now','-1 day')", (scope,))}
+
     for e in waiting:
         src = e["source_session"]
-        if (e["credit_n"] or 0) >= MIN_CREDIT_RUNS or not src or src == AUTOPILOT:
+        if e["entry_id"] in deferred or (e["credit_n"] or 0) >= MIN_CREDIT_RUNS or not src or src == AUTOPILOT:
             continue
         task = verify = None
         for etype, payload in afs.conn.execute(

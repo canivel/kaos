@@ -315,7 +315,7 @@ These read what the coding harness (`docs/harness.md`) knows. `cwd` is the proje
 
 | Tool | What it does |
 |---|---|
-| `harness_lessons` | What KAOS learned for a project: lessons and facts, with uses and wins. `status`: `active` (default), `pending` or `all`. `query` ranks by relevance to a task. |
+| `harness_lessons` | Pass `preview_task` with `cwd` to preview a new chat’s written memory without recording a use. Otherwise list what Kaos learned for a project: lessons and facts, with uses and wins. `status`: `active` (default), `pending` or `all`. `query` ranks by relevance to a task. |
 | `harness_lesson_propose` | Store `text` as a **pending** lesson or fact for a project. A person accepts it with `kaos lessons accept`, in the app, or with `/accept`. |
 | `harness_factory_workflow` | Set `patterns` to true with a goal to discover local patterns. Use `{"goal":"Inspect","module":"mobile"}` to inspect bundled stages. Choose `saas`, `mobile`, `game`, `research` or `science`. The planner may adapt these stages. Otherwise preview the workflow and checks from the goal and project. This does not schedule or approve a build. |
 | `harness_factory_forecast` | Supply `run_id` for state, version, stage count and holdout verdict. Excludes raw readings, model parameters and project paths. |

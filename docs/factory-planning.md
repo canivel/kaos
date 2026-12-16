@@ -23,6 +23,10 @@ One possible plan lets the importer and map run in parallel. Sync waits for both
 3. Review the model, project test and final acceptance test. For example, record a sighting offline, restart and reconnect twice. Check that the map contains exactly one pin.
 4. Start the build. Each worker edits an isolated copy. Review the combined diff, tests and any supported preview before applying changes.
 
+## When verification runs no tests
+
+If the runner reports that it found no tests or skipped the whole suite, Factory stops the build. Check the test command, working directory and required fixtures. Run the command yourself to confirm it executes at least one test before restarting. An inconclusive acceptance command gives neither model routing credit nor a reason to send the task to a fallback model. A custom verification script can still use its exit code without printing a test summary.
+
 ## Reuse the work
 
 Choose **Save as pattern**. Remove private details and filenames that only make sense here. The pattern stores descriptions, expected results, review criteria and dependencies. In Simple the planner can combine, skip or split steps. In Advanced, **Use pattern** loads the steps as editable assignments. Choose **Skip patterns for this build** to plan directly from the request and files.

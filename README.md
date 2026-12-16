@@ -25,7 +25,9 @@
 - **Deterministic checks** run automatically on matching edits. When a check triggers a repair, Kaos can run independent project tests before and after the change. It ranks checks by the results and can retire a check that repeatedly causes regressions. In native chat, Kaos keeps the [repair instruction](docs/project-checks.md#what-the-next-task-sees) out of later tasks. If a new correction proves a conflicting rule, Kaos keeps the edit and [asks you to review the checks](docs/project-checks.md#resolve-conflicting-checks).
 - Kaos ranks **written lessons** by relevance, recency and past results, then selects up to six for the next task. It can replay the same task with and without a lesson, then retire advice that consistently hurts results.
 
-[How Kaos matches checks to files](benchmarks/factory/scan-profile.md) · [How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](benchmarks/matched/paired-results/README.md)
+A skipped suite can still return exit code zero. Kaos flags recognized empty and fully skipped runs during verification and excludes them from learning decisions. Use `kaos lessons show <id>` to see how many evaluations counted.
+
+[How Kaos matches checks to files](benchmarks/factory/scan-profile.md) · [How Kaos evaluates learning](docs/roadmap/durable-checks.md) · [How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](benchmarks/matched/paired-results/README.md)
 
 ## Bug fixes and regression tests
 

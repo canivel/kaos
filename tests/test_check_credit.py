@@ -219,3 +219,45 @@ async def test_retire_obsolete_recovered_check_after_three_independent_losses(pr
         await regression.replay(s, ["report.json"], report)
         assert report["recovered"] == ["test_report.py"] and report["hits"]
         assert not (ws.root / "test_report.py").exists()
+
+
+@pytest.mark.parametrize("output", [
+    "1 skipped in 0.04s",
+    "=== 2 skipped, 1 xfailed, 1 warning in 0.06s ===",
+    "\033[33m2 skipped\033[0m in 0.01s\r\n",
+    "Ran 1 test in 0.001s\n\nOK (skipped=1)",
+    "Ran 12 tests in 0.001s\r\n\r\nOK (skipped=12)\r\n",
+    "# tests 2\n# pass 0\n# fail 0\n# skipped 2",
+    "ℹ tests 2\nℹ pass 0\nℹ skipped 2",
+    "Tests:  1 skipped, 1 todo, 2 total",
+])
+def test_no_credit_for_all_skipped_success(monkeypatch, output):
+    skip = SimpleNamespace(output=output, returncode=0)
+    failure = SimpleNamespace(output="AssertionError", returncode=1)
+    assert check_credit._score(skip) is None
+    for first, second in ((skip, failure), (failure, skip)):
+        results = iter([first, second, second, first])
+        monkeypatch.setattr(regression, "_run", lambda *a, **k: next(results))
+        assert check_credit.compare(None, "before", "after", "test") is None
+
+
+@pytest.mark.parametrize("output", [
+    "2 passed, 1 skipped in 0.02s",
+    "=== 1 skipped, 2 passed in 0.001s ===",
+    "Ran 12 tests in 0.004s\n\nOK (skipped=1)",
+    "# pass 10\n# skipped 1",
+    "Tests: 1 skipped, 1 passed, 2 total",
+    "Custom assertion completed.",
+])
+def test_partial_skips_do_not_erase_success(output):
+    assert check_credit._score(SimpleNamespace(output=output, returncode=0)) is True
+
+
+def test_zero_passes_with_real_assertion_failure():
+    result = SimpleNamespace(output="ERR_ASSERTION\n# pass 0\n# fail 1", returncode=1)
+    assert check_credit._score(result) is False
+
+
+def test_a_quoted_error_in_a_pass_is_not_an_empty_suite():
+    result = SimpleNamespace(returncode=0, output="Checking error message 'No tests found'\n# pass 1")
+    assert check_credit._score(result) is True

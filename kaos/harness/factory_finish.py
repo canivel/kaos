@@ -33,6 +33,7 @@ class FileHandoff:
             return False
         after = ws.snapshot("submitted file")
         check = await backend._guard(asyncio.to_thread(regression._run, ws, after, self.command))
+        regression.require_tests(check)
         if check.returncode:
             results[0]["content"] += "\nThe assigned check failed. Inspect and correct the edit."
             return False

@@ -44,6 +44,12 @@ When a single check triggers a repair, Kaos can compare the actual edit immediat
 | Pass | Assertion fails | Flag the turn for review and count one regression. Inspect or undo the edit. Kaos leaves it in the workspace. |
 | Fail | Fail | Skip the comparison. |
 
+A test runner can exit successfully when every test was skipped. Kaos treats recognized all-skipped summaries from pytest, unittest, Node and Jest as inconclusive. Kaos leaves these runs out of new regression proofs and credit comparisons. If a saved test suite runs no tests, check test discovery and skip conditions. Kaos reports that it could not verify the change and sends no repair request for that result. A successful isolated replay can still verify an older branch with no local tests if the files and command are unchanged and the live runner exits successfully.
+
+An empty run also stops a proposed correction before Kaos writes the files. A team run marks the combined change incomplete and leaves the applied files available for review. Check discovery before rerunning verification. With learning off, the same verification rule applies. In JSON output, an unverified result has `outcome: "fail"` and `outcome_source: "empty_suite"`. Kaos excludes these results from lesson use counts, skill scores and pass rates.
+
+When one test runs and another is skipped, the passing test can still count. A partial result cannot establish which specific assertions ran. A custom command without a recognizable summary still relies on its exit status.
+
 Kaos records at most one result per check per conversation. It skips ambiguous triggers, recognized test or runner changes, missing permissions, unavailable isolation, timeouts, inconsistent runs and unrecognized failures. A skipped comparison has no effect on the decision. The comparison measures the repair, so a poor repair can count against a useful rule.
 
 The comparison needs a known project test command and uses one slot in the rolling 24-hour replay budget shared with lesson evaluations. It makes no additional model calls. Set `harness.auto.credit_per_day` to `0` to turn off automatic comparisons while keeping checks active.
@@ -156,7 +162,7 @@ Kaos can recover the missing test from the corrected snapshot in this workspace.
 
 If the assertion fails, the repair model can receive the failure label, a numeric comparison and a short excerpt from the verified test. Kaos skips excerpts when its credential filter detects a possible secret. Keep test data synthetic. A repair can include up to three excerpts of 900 characters each. The initial task gets none of them.
 
-One saved file can contain multiple assertions. For example, the original fiscal year bug failed on March 31. A later branch passed March 31 but failed on April 1. When Kaos recovers a single test file and sees a different, unambiguous assertion from that file, it runs the suite without the recovered test and repeats the failure with it. The branch must pass without it. The second failure must identify the same assertion before Kaos can request a repair. The saved rule stays unchanged. [Inspect the fiscal year example](../benchmarks/branch_retention/README.md).
+One saved file can contain multiple assertions. For example, the original fiscal year bug failed on March 31. A later branch passed March 31 but failed on April 1. If several other assertions fail together, Kaos checks that each failure label occurs exactly once in the same recovered file. The suite must pass without that file and fail twice with the same set of labels when Kaos restores it in isolation. Kaos sends one diagnostic for the first failing assertion in source order. Unknown, repeated or inconsistent labels require review. The saved rule stays unchanged. [Inspect the fiscal year example](../benchmarks/branch_retention/README.md).
 
 Kaos cannot recover a test from a team definition alone. If the local snapshot is gone, the agent deletes the test during this edit, or a different file occupies its path, review the check. A missing file alone cannot tell Kaos whether someone intentionally removed a test in an earlier commit. Disable or retire obsolete checks in **Learning**.
 

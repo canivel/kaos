@@ -291,3 +291,15 @@ async def test_model_file_list_can_finish_only_a_verified_single_file(project, a
     assert result["state"] == "review", result["error"]
     assert len(router.seen) == expected
     assert set(result["files"]) == {"core.py", "guide.md"}
+
+
+@pytest.mark.asyncio
+async def test_empty_handoff_does_not_spend_a_retry(project, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "VERIFY",
+                        f'"{sys.executable}" -c "print(\'1 skipped in 0.01s\')"')
+    router = ScriptedRouter([reply(calls=[("write_file", dict(path="core.py", content="n=2\n"))])])
+    jobs = [dict(task="Edit only core.py. Set the value to two.", model="a", fallback="b")]
+    run = await build(project, lambda _: NativeBackend(router), jobs=jobs)
+    assert run["state"] == "failed" and "no tests" in run["error"].lower()
+    assert len(run["workers"][0]["attempts"]) == len(router.seen) == 1
+    assert not run.get("recovery")

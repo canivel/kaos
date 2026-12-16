@@ -201,3 +201,13 @@ python3 trial.py prepare "$project" delivery intact
 # Run another fresh task with the printed prompt.
 python3 trial.py grade "$project" delivery intact
 ```
+
+## Can another model use the same check?
+
+From the repository root, run `python -m benchmarks.branch_retention.transfer` on a Mac or Linux machine with Python 3, Node and the supported offline sandbox. It uses the 12 synthetic projects in `extended.json`. It makes no model calls.
+
+For each project the audit independently verifies the tests from the GPT and Sonnet correction sessions. It then takes the implementation file from each archived local Qwen submission made through Kaos, OpenCode and the OpenHands SDK. Each gets the same original smoke tests. The audit runs the recovered check and the independent behavior examples in separate temporary copies.
+
+The output distinguishes a detected regression, a missed one, an accepted valid edit, a false alarm, an inconclusive failure and an unproven check. Compare the same rows across revisions. Each source sees the same 108 submissions, including the first fixes and both refactors. Several submissions can contain identical code. Count the 12 projects when evaluating how broadly the result might apply.
+
+This audit measures detection. It cannot tell you whether an agent will repair a particular failure, how long it will take or what it will cost. Use fresh sessions for that comparison.

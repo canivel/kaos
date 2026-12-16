@@ -48,10 +48,12 @@ TOOLS: list[dict[str, Any]] = [
      "input_schema": {"type":"object", "properties":{"cwd":_CWD, "run_id":{"type":"string"}, "remote_audit":{"type":"boolean"}},
                       "required":["run_id"]}},
     {"name": "harness_lessons",
-     "description": "What KAOS has learned for a project: lessons and project facts, with "
-                    "how often each was used and how often the work then passed its tests.",
+     "description": "List Kaos project memory with usage and measured credit. "
+                    "Empty or fully skipped suites earn no credit. Null means no conclusive comparison.",
      "input_schema": {"type": "object", "properties": {
          "cwd": _CWD,
+         "preview_task": {"type": "string",
+                          "description": "Show the written memory a new chat would receive. Use alone with cwd."},
          "status": {"type": "string", "enum": ["active", "pending", "all"],
                     "default": "active"},
          "query": {"type": "string",
@@ -119,7 +121,8 @@ def _scope(cwd: str | None) -> str:
 def _entry(e: dict) -> dict:
     return {"id": e["entry_id"][-6:], "kind": e["kind"], "layer": e["layer"],
             "status": e["status"], "subject": e.get("subject") or "", "text": e["text"],
-            "uses": e.get("uses", 0), "wins": e.get("wins", 0)}
+            "uses": e.get("uses", 0), "wins": e.get("wins", 0),
+            "credit": e.get("credit"), "credit_n": e.get("credit_n", 0)}
 
 
 def dispatch(afs, name: str, args: dict[str, Any]) -> str:
@@ -236,6 +239,11 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             proposed=len(record["candidates"]), saved=len(record.get("learned", []))))
     if name == "harness_lessons":
         bank, scope = MemoryBank(afs._get_conn), _scope(args.get("cwd"))
+        if "preview_task" in args:
+            from kaos.harness.learning import preview_memory
+            if args.get("query") or args.get("status", "active") != "active":
+                raise ValueError("Use preview_task alone with cwd.")
+            return json.dumps(preview_memory(bank, scope, args["preview_task"]))
         limit = max(1, min(int(args.get("limit") or 40), 200))
         if args.get("query"):
             rows = bank.search(scope, str(args["query"]), limit=limit)
