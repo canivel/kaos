@@ -50,3 +50,13 @@ PYTHONPATH=. python mobile/probe.py android "$EMULATOR" /tmp/kaos-review-shots
 Compare both screenshots per platform. The review should show one finished assignment and a note from the host. After revocation there should be no diff, review controls or discussion. See the [single-build protocol and access roles](../docs/factory-remote-review.md).
 
 On a fresh Android emulator with standard display settings, add `--interact` to the probe command to exercise the endorsement confirmation and a signed note. The probe targets only controls in the QA app and checks both actions on the disposable host. It never applies the patch.
+
+## Check a lost reply
+
+Repeat the simulator commands above with `--interrupt`. The local probe deliberately discards a reply after Factory has processed the request. The client hides the old review, requests status again and displays the current build. The probe records the interrupted and recovered screens. A status refresh cannot send a note or act on a build.
+
+On a disposable Android emulator, combine `--interact --interrupt`. The probe opens the endorsement dialog, backgrounds the client and returns to the build. The dialog must close. The probe then confirms a fresh endorsement, sends a note and drops the note receipt. It counts one endorsement and one note at the host. If delivery is uncertain, read the discussion before sending anything again.
+
+For larger text, increase the simulator's text size and repeat the review. The iOS view stacks assignment labels and actions at accessibility sizes. Android labels the progress indicator and uses the system text scale. You can use a keyboard with dictation to draft a note, then review it and tap **Send note**. The app does not request microphone access. Keyboard providers control whether voice input is available and how audio is processed.
+
+These trials cover a dropped response on the local transport. Physical sleep, changing networks, VoiceOver, TalkBack, dictation with permissions denied and background notifications still need device tests.

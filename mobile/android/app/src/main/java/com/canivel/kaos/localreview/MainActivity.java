@@ -24,7 +24,10 @@ public final class MainActivity extends Activity {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private Session session;
-    private boolean busy,active,confirming;
+    private boolean busy,active,confirming,uncertain;
+    private int viewID;
+    private AlertDialog confirmation;
+    private String draft="";
     private LinearLayout screen;
     private ScrollView scroll;
     private EditText note;
@@ -45,6 +48,7 @@ public final class MainActivity extends Activity {
         view.setTextSize(size);
         view.setTextColor(color);
         if (size>=18) view.setTypeface(Typeface.DEFAULT_BOLD);
+        if (size>=20) view.setAccessibilityHeading(true);
         view.setPadding(0,dp(9),0,dp(9));
         box.addView(view);
         return view;
@@ -74,7 +78,9 @@ public final class MainActivity extends Activity {
         EditText field=new EditText(this);
         field.setInputType(input);
         field.setHint(hint);
-        field.setContentDescription(hint);
+        field.setMinHeight(dp(48));
+        field.setSingleLine(true);
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         field.setSaveEnabled(false);
         field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         screen.addView(field);
@@ -90,6 +96,8 @@ public final class MainActivity extends Activity {
     private void home(String explanation) {
         main.removeCallbacks(tick);
         session=null;
+        draft="";
+        uncertain=false;
         note=null;
         lastFrame="";
         current=null;
@@ -105,7 +113,7 @@ public final class MainActivity extends Activity {
             code.setText("");
             pair(token,port.getText().toString());
         });
-        text(screen,explanation,15,DIM);
+        text(screen,explanation,15,DIM).setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     }
     private void pair(String token,String port) {
         busy=true;
@@ -126,11 +134,12 @@ public final class MainActivity extends Activity {
         });
     }
     private void waiting(String status) {
+        if (note!=null) draft=note.getText().toString();
         header();
         current=null;
         lastFrame="";
         note=null;
-        text(screen,status,18,DIM);
+        text(screen,status,18,DIM).setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         button("Disconnect",()->send("leave",null,null));
     }
     private void refresh() {
@@ -138,7 +147,8 @@ public final class MainActivity extends Activity {
     }
     private void send(String action,String ticket,String message) {
         Session client=session;
-        if (client==null || busy) return;
+        if (client==null || busy || !active) return;
+        int started=viewID;
         main.removeCallbacks(tick);
         busy=true;
         executor.execute(()->{
@@ -149,10 +159,17 @@ public final class MainActivity extends Activity {
                     busy=false;
                     if (action.equals("leave")) { home(""); return; }
                     if (!action.equals("status")) {
-                        if (note!=null && action.equals("note")) note.setText("");
+                        uncertain=false;
+                        if (action.equals("note")) {
+                            draft="";
+                            if (note!=null) note.setText("");
+                        }
+                        waiting("Request accepted. Refreshing the build…");
                         refresh();
                         return;
                     }
+                    if (!active) return;
+                    if (started!=viewID) { refresh();return; }
                     if (!result.optString("state").equals("pending")) show(result);
                     if (active) main.postDelayed(tick,4000);
                 });
@@ -164,7 +181,8 @@ public final class MainActivity extends Activity {
                     else if (failure instanceof SecurityException && action.equals("status"))
                         home("Access ended. Request a new invitation on the computer running Factory.");
                     else {
-                        waiting("Connection interrupted. Check the current build before sending another request.");
+                        if (!action.equals("status")) uncertain=true;
+                        waiting("Connection interrupted. Retrying status only.");
                         if (active) main.postDelayed(tick,4000);
                     }
                 });
@@ -180,16 +198,20 @@ public final class MainActivity extends Activity {
             .setMessage("This applies to the build you just reviewed.")
             .setPositiveButton("Confirm",(d,which)->send(action,ticket,null))
             .setNegativeButton("Back",null).create();
-        dialog.setOnDismissListener(d->{confirming=false;if(!busy)refresh();});
+        confirmation=dialog;
+        dialog.setOnDismissListener(d->{confirmation=null;confirming=false;if(!busy)refresh();});
         dialog.show();
     }
     private void show(JSONObject build) {
         current=build;
         String frame=build.optString("state")+build.optString("workers")+build.optString("notes")+
-            build.optString("updated")+build.optString("actions")+build.optString("usage")+expanded;
+            build.optString("updated")+build.optString("actions")+build.optString("usage")+
+            build.optString("role")+build.optString("verified")+build.optString("tests")+
+            build.optString("patch")+build.optString("endorsed")+expanded;
         if (lastFrame.equals(frame)) return;
         lastFrame=frame;
-        String draft=note==null?"":note.getText().toString();
+        if (note!=null) draft=note.getText().toString();
+        note=null;
         header();
         LinearLayout card=stack();
         GradientDrawable surface=new GradientDrawable();
@@ -199,7 +221,8 @@ public final class MainActivity extends Activity {
         card.setBackground(surface);
         screen.addView(card);
         String state=build.optString("state");
-        text(card,state.equals("review")?"Ready for review":state,28,WHITE);
+        text(card,state.equals("review")?"Ready for review":state,28,WHITE)
+            .setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         text(card,"Access · "+build.optString("role"),16,LILAC);
         JSONArray workers=build.optJSONArray("workers");
         int count=workers==null?0:workers.length(),done=0;
@@ -209,6 +232,7 @@ public final class MainActivity extends Activity {
         ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         bar.setMax(Math.max(1,count));
         bar.setProgress(done);
+        bar.setContentDescription("Assignment progress");
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
         card.addView(bar);
         JSONObject usage=build.optJSONObject("usage");
@@ -223,6 +247,8 @@ public final class MainActivity extends Activity {
             button(expanded?"Hide changes":"Review changes",()->{expanded=!expanded;show(current);});
             if (expanded) text(screen,build.optString("patch"),13,WHITE).setTypeface(Typeface.MONOSPACE);
         }
+        if (build.optBoolean("endorsed")) text(screen,"Endorsed. The owner can apply these changes.",16,MINT);
+        if (uncertain) text(screen,"Delivery uncertain. Check the discussion and build before trying again.",16,WHITE);
         JSONArray actions=build.optJSONArray("actions");
         for (int i=0; actions!=null && i<actions.length(); i++) {
             String action=actions.optString(i);
@@ -241,9 +267,12 @@ public final class MainActivity extends Activity {
             for (int i=0;i<notes.length();i++) text(screen,notes.optJSONObject(i).optString("text"),16,WHITE);
             note=entry("Add a note",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
             note.setText(draft);
+            text(screen,"Type or dictate with your keyboard. Review before sending.",14,DIM);
             button("Send note",()->{
                 String value=note.getText().toString().trim();
-                if (!value.isEmpty() && value.length()<=480) send("note",current.optString("ticket"),value);
+                if (!value.isEmpty() && value.codePointCount(0,value.length())<=480
+                        && value.codePoints().noneMatch(Character::isISOControl))
+                    send("note",current.optString("ticket"),value);
                 else note.setError("Enter one line up to 480 characters.");
             });
         }
@@ -278,6 +307,8 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onPause() {
         active=false;
+        viewID++;
+        if (confirmation!=null) confirmation.dismiss();
         main.removeCallbacks(tick);
         if (session!=null) waiting("Checking access…");
         super.onPause();

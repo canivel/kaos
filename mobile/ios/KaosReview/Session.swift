@@ -12,6 +12,7 @@ struct Build: Decodable {
     struct Usage: Decodable { let calls: Int?; let tokens: Int? }
     let version: Int?
     let state: String
+    let endorsed: Bool?
     let verified: Bool?
     let workers: [Worker]?
     let tests: [Test]?
@@ -39,6 +40,9 @@ final class ReviewSession: ObservableObject {
     @Published private(set) var message = ""
     @Published private(set) var busy = false
     @Published private(set) var connected = false
+    private var foreground = true
+    private var viewID = UUID()
+    private var uncertain = false
     private var key: P256.Signing.PrivateKey?
     private var endpoint: URL?
     private var device = ""
@@ -92,8 +96,18 @@ final class ReviewSession: ObservableObject {
         } catch { reset("Check the local connection and request a new invitation.") }
     }
 
+    func visibility(_ active: Bool) {
+        foreground = active
+        if !active {
+            viewID = UUID()
+            build = nil
+            if connected { message = "Checking access…" }
+        }
+    }
+
     func send(_ action: String = "status", text: String = "", ticket: String? = nil) async {
-        guard let key, !busy, connected else { return }
+        guard let key, foreground, !busy, connected else { return }
+        let started = viewID
         busy = true
         defer { busy = false }
         sequence += 1
@@ -111,12 +125,17 @@ final class ReviewSession: ObservableObject {
             let data = try await post(body, authorization: "Device " + signature)
             if action == "leave" { reset(""); return }
             if action == "status" {
+                guard foreground, started == viewID else { return }
                 let next = try JSONDecoder().decode(Build.self, from: data)
                 if next.state == "pending" { return }
                 guard next.version == 1 else { throw URLError(.cannotParseResponse) }
                 build = next
-                message = ""
+                message = uncertain ? "Delivery uncertain. Check the discussion and build before trying again." : ""
             } else {
+                struct Receipt: Decodable { let accepted: String }
+                guard try JSONDecoder().decode(Receipt.self, from: data).accepted == action
+                else { throw URLError(.badServerResponse) }
+                uncertain = false
                 build = nil
                 message = "Request accepted. Refreshing the build…"
             }
@@ -131,6 +150,7 @@ final class ReviewSession: ObservableObject {
                 message = "Connection lost. Retrying status only. If the link expired, disconnect and pair again."
             } else {
                 build = nil
+                uncertain = true
                 message = "Could not confirm delivery. Check the build before trying again."
             }
         }
@@ -138,6 +158,7 @@ final class ReviewSession: ObservableObject {
 
     private func reset(_ explanation: String) {
         generation = UUID()
+        uncertain = false
         device = ""
         sequence = 0
         key = nil

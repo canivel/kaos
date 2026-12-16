@@ -21,6 +21,8 @@ struct KaosReview: App {
 
 struct ReviewView: View {
     @Environment(\.scenePhase) private var phase
+    @ScaledMetric(relativeTo:.title2) private var logoWidth: CGFloat = 21
+    @Environment(\.dynamicTypeSize) private var textSize
     @StateObject private var session = ReviewSession()
     @State private var port = "48731"
     @State private var code = ""
@@ -35,18 +37,21 @@ struct ReviewView: View {
             ScrollView {
                 VStack(alignment:.leading, spacing:20) {
                     HStack(spacing:0) {
-                        KaosMark().fill(violet).frame(width:21,height:19)
+                        KaosMark().fill(violet).frame(width:logoWidth,height:logoWidth*0.91)
                         Text("aos").font(.title2.bold())
-                        Text("    /    Factory").foregroundStyle(.secondary).font(.headline)
+                        Text("  /  Factory").foregroundStyle(.secondary).font(.headline)
                     }.accessibilityElement(children:.ignore).accessibilityLabel("Kaos Factory")
                     if let b = session.build { dashboard(b) }
                     else if !session.connected { pairing }
                     else { ProgressView("Waiting for Factory") }
                     if !session.message.isEmpty { Text(session.message).foregroundStyle(.secondary) }
                     if session.connected {
-                        HStack {
+                        let layout = textSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment:.leading))
+                            : AnyLayout(HStackLayout())
+                        layout {
                             Button("Refresh") { Task { await session.send() } }
-                            Spacer()
+                            if !textSize.isAccessibilitySize { Spacer() }
                             Button("Disconnect", role:.destructive) {
                                 note = ""
                                 Task { await session.send("leave") }
@@ -62,6 +67,10 @@ struct ReviewView: View {
         .preferredColorScheme(.dark).tint(violet)
         .onChange(of: session.connected) { _, active in
             if !active { note = ""; pending = nil; ticket = nil }
+        }
+        .onChange(of: phase, initial: true) { _, next in
+            session.visibility(next == .active)
+            if next != .active { pending = nil; ticket = nil }
         }
         .task(id: phase) {
             guard phase == .active else { return }
@@ -91,10 +100,10 @@ struct ReviewView: View {
 
     private var pairing: some View {
         Group {
-            Text("Review a build").font(.largeTitle.bold())
+            Text("Review a build").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
             Text("Open Pair a device in Factory. Use a trusted local tunnel and enter the one-time invitation.").foregroundStyle(.secondary)
-            TextField("Local port",text:$port).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
-            SecureField("Invitation code",text:$code).textFieldStyle(.roundedBorder).textInputAutocapitalization(.never).autocorrectionDisabled()
+            TextField("Local port",text:$port).accessibilityLabel("Local port").keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+            SecureField("Invitation code",text:$code).accessibilityLabel("Invitation code").textFieldStyle(.roundedBorder).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Request access") {
                 let token=code
                 code=""
@@ -110,9 +119,11 @@ struct ReviewView: View {
         let passed = tests.filter(\.passed).count
         VStack(alignment:.leading,spacing:10) {
             Text(b.state == "review" ? "Ready for review" : b.state.capitalized).font(.largeTitle.bold())
+                .accessibilityAddTraits(.isHeader)
             Text("Access · " + (b.role ?? "observe").capitalized).foregroundStyle(violet)
             Text(workers.count == 1 ? (finished == 1 ? "Assignment finished" : "One assignment in progress") : "\(finished) of \(workers.count) assignments finished")
             ProgressView(value:Double(finished), total:Double(max(1,workers.count))).tint(.mint)
+                .accessibilityLabel("Assignment progress")
             if let calls=b.usage?.calls { Text("\(calls) model calls").foregroundStyle(.secondary) }
         }.padding(18).background(violet.opacity(0.1),in:RoundedRectangle(cornerRadius:20))
         Label(b.verified == true ? "Verification passed" : "Verification incomplete",
@@ -120,28 +131,45 @@ struct ReviewView: View {
             .font(.headline).foregroundStyle(b.verified == true ? Color.mint : .secondary)
         if !tests.isEmpty { Text("\(passed) of \(tests.count) checks passed") }
         ForEach(workers,id:\.number) { w in
-            HStack { Text("Assignment \(w.number)"); Spacer(); Text(w.state.capitalized).foregroundStyle(.secondary) }
+            let layout = textSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment:.leading))
+                : AnyLayout(HStackLayout())
+            layout {
+                Text("Assignment \(w.number)")
+                if !textSize.isAccessibilitySize { Spacer() }
+                Text(w.state.capitalized).foregroundStyle(.secondary)
+            }.accessibilityElement(children:.combine)
         }
         if let patch=b.patch {
             DisclosureGroup("Changes · \(b.files?.count ?? 0) files") {
                 Text(patch).font(.system(.caption,design:.monospaced)).textSelection(.enabled)
             }
         }
+        if b.endorsed == true {
+            Label("Endorsed. The owner can apply these changes.", systemImage:"checkmark.seal")
+                .foregroundStyle(.mint)
+        }
         ForEach(b.actions ?? [],id:\.self) { action in
             if let name=labels[action] {
-                Button(name) { ticket=b.ticket; pending=action }.buttonStyle(.bordered).disabled(session.busy)
+                Button(name) { ticket=b.ticket; pending=action }.buttonStyle(.bordered).controlSize(.large).disabled(session.busy)
             }
         }
         if ["review","control","evidence"].contains(b.role ?? "") {
             Divider()
-            Text("Discussion").font(.headline)
+            Text("Discussion").font(.headline).accessibilityAddTraits(.isHeader)
             ForEach(b.notes ?? [],id:\.id) { n in Text(n.text).textSelection(.enabled) }
             TextField("Add a note",text:$note).textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Add a note")
+                .accessibilityHint("Use the keyboard to type or dictate. Review before sending.")
+            let draft = note.trimmingCharacters(in: .whitespacesAndNewlines)
+            let invalid = draft.unicodeScalars.count > 480 || draft.rangeOfCharacter(from: .controlCharacters.union(.newlines)) != nil
+            Text(invalid ? "Use one line of up to 480 characters." : "Type or dictate with your keyboard. Review before sending.")
+                .font(.footnote).foregroundStyle(.secondary)
             Button("Send note") {
-                let text=note
+                let text=draft
                 note=""
                 Task { await session.send("note",text:text,ticket:b.ticket) }
-            }.disabled(note.isEmpty || note.count>480 || session.busy)
+            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(draft.isEmpty || invalid || session.busy)
         }
     }
 }

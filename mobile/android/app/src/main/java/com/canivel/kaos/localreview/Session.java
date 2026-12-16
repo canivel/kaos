@@ -105,6 +105,8 @@ final class Session {
         JSONObject reply=post(body,"Device "+hex(signature(signer.sign())));
         if (action.equals("status") && !reply.optString("state").equals("pending")
                 && reply.optInt("version")!=1) throw new IOException();
+        if (!action.equals("status") && !action.equals(reply.optString("accepted")))
+            throw new IOException();
         return reply;
     }
 }

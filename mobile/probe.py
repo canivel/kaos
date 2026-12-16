@@ -51,21 +51,71 @@ def launch(platform, device, port, token):
         command(*adb, "shell", "am", "start", "-W", "-n", package + "/.MainActivity")
 
 
-def press(device, label):
+def press(device, label, attempts=2):
     adb = ("adb", "-s", device, "shell")
     command(*adb, "uiautomator", "dump", "/data/local/tmp/kaos-qa.xml")
     tree = ElementTree.fromstring(command(*adb, "cat", "/data/local/tmp/kaos-qa.xml"))
     command(*adb, "rm", "-f", "/data/local/tmp/kaos-qa.xml")
     controls = [n for n in tree.iter("node") if n.get("package") == "com.canivel.kaos.localreview"]
     for n in controls:
-        if label.casefold() in (n.get("text", "").casefold(), n.get("content-desc", "").casefold()):
+        if label.casefold() in {
+            n.get(key, "").casefold() for key in ("text", "content-desc", "hint")
+        }:
             x, y, r, b = map(int, re.findall(r"\d+", n.get("bounds")))
             command(*adb, "input", "tap", str((x + r) // 2), str((y + b) // 2))
             return
+    if attempts and controls:
+        _, _, width, height = map(int, re.findall(r"\d+", controls[0].get("bounds")))
+        command(
+            *adb,
+            "input",
+            "swipe",
+            str(width // 2),
+            str(height * 3 // 4),
+            str(width // 2),
+            str(height // 4),
+        )
+        return press(device, label, attempts - 1)
     raise AssertionError("Missing control " + label)
 
 
-async def probe(platform, device, shots, interact=False):
+class Interruption:
+    """Fail one outbound response after the disposable host processes the action."""
+
+    def __init__(self, app):
+        self.app = app
+        self.next = None
+        self.dropped = asyncio.Event()
+        self.sent = []
+
+    def drop(self, action):
+        self.next = action
+        self.dropped.clear()
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        request = await receive()
+        action = json.loads(request["body"])["action"]
+        self.sent.append(action)
+
+        async def replay():
+            return request
+
+        if action != self.next:
+            return await self.app(scope, replay, send)
+        self.next = None
+
+        async def discard(response):
+            pass
+
+        await self.app(scope, replay, discard)
+        await send({"type": "http.response.start", "status": 503, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+        self.dropped.set()
+
+
+async def probe(platform, device, shots, interact=False, interrupt=False):
     with tempfile.TemporaryDirectory() as temp:
         base = Path(temp).resolve()
         root = base / "acknowledgements"
@@ -78,15 +128,16 @@ async def probe(platform, device, shots, interact=False):
             await service.wait(run["id"])
             assert run["state"] == "review", run.get("error")
             host = Host(service, run["id"])
+            network = Interruption(host.app())
             server = uvicorn.Server(
-                uvicorn.Config(host.app(), lifespan="off", proxy_headers=False, log_level="warning")
+                uvicorn.Config(network, lifespan="off", proxy_headers=False, log_level="warning")
             )
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
                 serving = asyncio.create_task(server.serve(sockets=[sock]))
                 try:
-                    async with asyncio.timeout(75):
+                    async with asyncio.timeout(130):
                         while not server.started:
                             await asyncio.sleep(0.05)
                         token = host.invite("review")
@@ -113,7 +164,40 @@ async def probe(platform, device, shots, interact=False):
                                 )
 
                         await asyncio.to_thread(capture, "review")
+                        if interrupt:
+                            network.drop("status")
+                            await network.dropped.wait()
+                            previous = peer["sequence"]
+                            await asyncio.sleep(0.7)
+                            await asyncio.to_thread(capture, "interrupted")
+                            while peer["sequence"] <= previous:
+                                await asyncio.sleep(0.2)
+                            await asyncio.sleep(0.8)
+                            await asyncio.to_thread(capture, "recovered")
+                            assert set(network.sent) == {"pair", "status"}
+                            print("Recovered after a lost status response with no other action.")
                         if interact and platform == "android":
+                            if interrupt:
+                                await asyncio.to_thread(press, device, "Endorse changes")
+                                adb = ("adb", "-s", device, "shell")
+                                await asyncio.to_thread(
+                                    command, *adb, "input", "keyevent", "KEYCODE_HOME"
+                                )
+                                await asyncio.sleep(1)
+                                previous = peer["sequence"]
+                                await asyncio.to_thread(
+                                    command,
+                                    *adb,
+                                    "am",
+                                    "start",
+                                    "-W",
+                                    "-n",
+                                    "com.canivel.kaos.localreview/.MainActivity",
+                                )
+                                while peer["sequence"] <= previous:
+                                    await asyncio.sleep(0.2)
+                                assert "endorse" not in network.sent
+                                print("Resumed with a fresh status and no pending decision.")
                             await asyncio.to_thread(press, device, "Endorse changes")
                             await asyncio.to_thread(press, device, "Confirm")
                             while not peer.get("endorsement"):
@@ -133,12 +217,25 @@ async def probe(platform, device, shots, interact=False):
                                 "keyevent",
                                 "KEYCODE_BACK",
                             )
+                            if interrupt:
+                                network.drop("note")
                             await asyncio.to_thread(press, device, "Send note")
                             while not any(
                                 n["author"] == key and n["text"] == "Reviewed" for n in host.notes
                             ):
                                 await asyncio.sleep(0.2)
                             await asyncio.sleep(1)
+                            if interrupt:
+                                await network.dropped.wait()
+                                previous = peer["sequence"]
+                                while peer["sequence"] <= previous:
+                                    await asyncio.sleep(0.2)
+                                await asyncio.sleep(1)
+                                assert (
+                                    network.sent.count("endorse") == network.sent.count("note") == 1
+                                )
+                                assert len([n for n in host.notes if n["author"] == key]) == 1
+                                print("Lost note receipt. Exactly one note and one endorsement.")
                             await asyncio.to_thread(capture, "discussion")
                             print("Verified endorsement and signed discussion.")
                         host.manage("revoke", key)
@@ -164,5 +261,6 @@ if __name__ == "__main__":
     parser.add_argument("device")
     parser.add_argument("shots", type=Path)
     parser.add_argument("--interact", action="store_true")
+    parser.add_argument("--interrupt", action="store_true")
     args = parser.parse_args()
     asyncio.run(probe(**vars(args)))
