@@ -7,9 +7,8 @@ class AcceptanceFailure(ValueError):
     """Only a completed, failing combined acceptance check can trigger recovery."""
 
 
-def diagnose(run, number, evidence):
-    """Return a coarse category and a routing hint, never the command or test output."""
-    output = evidence["output"]
+def failure_kind(output):
+    """Classify diagnostics locally. Never return project-controlled log text."""
     category = "behavior"
     for name, pattern in (
         (
@@ -22,6 +21,13 @@ def diagnose(run, number, evidence):
         if re.search(pattern, output):
             category = name
             break
+    return category
+
+
+def diagnose(run, number, evidence):
+    """Return a coarse category and a routing hint, never the command or test output."""
+    output = evidence["output"]
+    category = failure_kind(output)
     workers = run["workers"]
     if not number and len(workers) == 1:
         number = 1

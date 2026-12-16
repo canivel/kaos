@@ -619,6 +619,10 @@ All take `--cwd PATH` on the group (`kaos connectors --cwd PATH ls`) to name the
 
 `add` tries the connector after adding it; `--no-test` skips that.
 
+## Suggest review cases
+
+Call `harness_factory_preflight` with `{"cwd":"/path/to/project","goal":"Apply a minimum charge","assignments":[{"task":"Edit only pricing.py."}]}`. The optional `suggestions` array contains a worker number, a kind and review text. A clear result only covers protected test paths. This read-only check starts no models or test processes. [Walkthrough](factory-cases.md).
+
 ## Inspect specialist evaluation
 
 Read the project policy, daily usage, recent decisions and per-specialist evidence with the existing read-only call. The public report omits model names and rule text. Changes to [specialist evolution](factory-levels.md) require local approval.

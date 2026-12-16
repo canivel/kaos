@@ -2344,5 +2344,49 @@
       }
     ],
     "duration": 60.62
+  },
+  {
+    "id": "cases",
+    "title": "Catch a missing boundary case",
+    "ref": "factory-cases.md",
+    "check": "Confirm both tests pass and inspect the proposed pricing change before applying it.",
+    "commands": [
+      "factory"
+    ],
+    "topic": "Software factory",
+    "prep": "Open a trusted test project in Software Factory and choose Advanced.",
+    "steps": [
+      {
+        "label": "The test that missed a bug",
+        "text": "We charge three credits per parcel, with a minimum of nine per shipment. Our test uses twelve parcels. It passes even when the code ignores the minimum.",
+        "detail": "Use a trusted project. In Advanced, give the worker one job. In this example it owns pricing.py. The starting function multiplies the parcel count by three.",
+        "time": 0
+      },
+      {
+        "label": "Find the missing cases",
+        "text": "I click Check assignments. Kaos recognizes the minimum in the request and suggests testing below, at, and above it. This step runs locally without calling a model.",
+        "detail": "Choose Check assignments. Kaos looks for constraints in each task and, for one worker, in the overall request. It suggests checking below, at and above the minimum. The preview uses no model calls and executes no project code.",
+        "time": 11
+      },
+      {
+        "label": "Choose the examples",
+        "text": "I add the suggestion to my review criteria and make it precise. For zero, one, and three parcels, the price stays at nine. Four parcels should cost twelve.",
+        "detail": "Select Add to criteria. Three parcels cost exactly nine credits. The rule applies to zero, one and two parcels too. Four parcels should cost twelve. Edit What to verify to reflect your actual policy.",
+        "time": 24
+      },
+      {
+        "label": "Make the cases executable",
+        "text": "These notes guide the worker. To enforce the rule, I put the examples in a separate acceptance test and select that command. Kaos runs both checks.",
+        "detail": "Create smoke.py and acceptance.py as shown in the reference guide. The first tests a normal shipment. The second tests smaller shipments and the transition at three. Set the two commands under Verification plan. Review the model and budget before starting.",
+        "time": 35
+      },
+      {
+        "label": "Check the actual change",
+        "text": "Here’s the fix. The total now uses the larger of nine credits or three times the parcel count. Both tests passed. This demo used a scripted worker and real checks.",
+        "detail": "Inspect Build details. Confirm the final check passed and read the patch. The new function should honor the minimum for all valid counts. Apply only when you are satisfied. Try changing your minimum and rerunning with revised examples.",
+        "time": 46
+      }
+    ],
+    "duration": 58.79
   }
 ]

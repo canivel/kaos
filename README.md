@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.0" src="https://img.shields.io/badge/version-3.14.0-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.1" src="https://img.shields.io/badge/version-3.14.1-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -79,6 +79,14 @@ Ask for an iPhone and Android habit tracker. **Run plan** checks both platforms 
 The smoke test skipped the multiplayer server. Factory shows that warning above the game. Start a second player in another tab and check that both names appear. Review the files and choose **Apply** to save them.
 
 [Watch the 54-second replay](https://youtu.be/fOZNjpPtehA) · [Follow the steps and check preview support](docs/factory-results.md)
+
+## Which test would catch this bug?
+
+A shipping service charges three credits per parcel with a minimum of nine. For twelve parcels, the old code and the new code both return 36. **Try one parcel.** The old code returns three.
+
+[![Factory suggests cases below, at and above the minimum](website/assets/tutorials/cases.webp)](https://youtu.be/caY03zxhx0Q)
+
+Choose **Check assignments** in Advanced. Edit the suggested cases, then provide an independent acceptance command that enforces your rule. [Run this example](docs/factory-cases.md) · [Watch the walkthrough](https://youtu.be/caY03zxhx0Q)
 
 ## Decide what a specialist can reuse
 

@@ -15,6 +15,10 @@
 | Share a rule | Review the rule and sync it through a private team. | [Project checks](project-checks.md) |
 | Extend the harness | Use the CLI, connect an MCP server or inspect Factory runs and evidence from an editor. | [MCP integration](mcp-integration.md) |
 
+## Kaos 3.14.1
+
+[Review edge cases](factory-cases.md) before building. Inspect suggestions locally, customize criteria, and retain failure context if a specialist needs tools.
+
 ## Kaos 3.14.0
 
 [Review specialist evolution](factory-levels.md). Set project limits, inspect individual contributions, give feedback, review or automatically promote eligible call corrections, and restore the baseline. Levels are optional. Evolution starts off.

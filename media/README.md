@@ -1,5 +1,7 @@
 # Kaos recordings
 
+[Catch a missing boundary case](https://youtu.be/caY03zxhx0Q) · [Captions](cases.vtt) · [Cover](covers/cases-cover.jpg)
+
 [Evaluate and restore a specialist](https://youtu.be/_Ss6cjJxmqs) · [Captions](levels.vtt) · [Cover](covers/levels-cover.jpg)
 
 [Retry a failed check](https://youtu.be/EszPOHLsgbg) · [Captions](recovery.vtt) · [Cover](covers/recovery-cover.jpg)

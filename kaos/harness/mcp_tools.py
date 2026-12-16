@@ -31,8 +31,8 @@ TOOLS: list[dict[str, Any]] = [
      "description": "Read a completed Factory forecast verdict by ID. No readings, predictions or model parameters.",
      "input_schema": {"type":"object","properties":{"run_id":{"type":"string"}},"required":["run_id"]}},
     {"name": "harness_factory_preflight",
-     "description": "Check proposed assignments for explicit edits to existing protected tests. Reads file metadata only. No workers or commands run. A clear result is not approval.",
-     "input_schema": {"type":"object","properties":{"cwd":_CWD,
+     "description": "Check assignments for protected test edits and suggest review cases from the goal and task text. Reads file metadata only. No workers or commands run. A clear result is not approval.",
+     "input_schema": {"type":"object","properties":{"cwd":_CWD,"goal":{"type":"string","maxLength":4000},
         "assignments":{"type":"array","minItems":1,"maxItems":4,"items":{
             "type":"object","properties":{"task":{"type":"string","maxLength":3000}},
             "required":["task"]}}},"required":["assignments"]}},
@@ -185,7 +185,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             verdict=r["steps"][5].get("passed") if len(r["steps"]) > 5 else None))
     if name == "harness_factory_preflight":
         from kaos.harness.factory import preflight
-        return json.dumps(preflight(args.get("cwd", "."), args.get("assignments")))
+        return json.dumps(preflight(args.get("cwd", "."), args.get("assignments"), args.get("goal", "")))
     if name == "harness_factory_evidence":
         from kaos.harness import browser, checks
         scope = _scope(args.get("cwd"))
