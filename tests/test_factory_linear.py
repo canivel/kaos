@@ -171,6 +171,7 @@ async def test_watch_one_revision_at_a_time(project, ticket):
     watcher = create()
     first = watcher.poll()
     assert first["number"] == "APP-17"
+    assert watcher.queue.list()[0]["issue_key"] == "APP-17"
     assert create().poll() is None
     assert calls == ["get_issue", "close"] * 3
     with watcher.queue.transaction() as rows:

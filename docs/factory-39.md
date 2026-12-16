@@ -94,6 +94,8 @@ kaos factory watch /tmp/upload.json --linear APP-123 --linear WEB-7 --budget "12
 kaos factory queue
 ```
 
+Open **Software factory → Build queue** in the same Kaos profile. Filter by issue key. The row shows the source, status and runner. Use **Pause** to hold a waiting job, **Resume** to make it eligible again or **Cancel schedule** to cancel it.
+
 One poll queues at most one active, unassigned revision. A second poll skips a revision already recorded in this queue. Closed, archived and assigned issues are skipped. A lookup failure stops the watcher. Check your access and the keys before retrying.
 
 To keep watching, replace `--once` with `--limit 2`. Kaos waits a minute between polls and rotates the first key. The limit counts new jobs, including later revisions of the same issue. Each job gets its own 12-call budget. Stop polling with Ctrl+C. Cancel any unwanted waiting jobs separately with `kaos factory queue cancel JOB_ID`.

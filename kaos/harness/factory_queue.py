@@ -115,6 +115,8 @@ class Queue:
         }
         issue = r["plan"].get("issue")
         result["tracker"] = issue.get("provider", "github") if issue else None
+        if issue:
+            result["issue_key"] = issue["number"]
         return result
 
     def add(
