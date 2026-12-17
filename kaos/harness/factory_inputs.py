@@ -182,3 +182,29 @@ def focus(reference, worker):
         return reference
     lines[targets[0]] = "Exact assigned contract (keep every condition): " + lines[targets[0]]
     return "".join(lines)
+
+
+def unbound_module(source, siblings):
+    """Find references to a known project module without importing or running it."""
+    import builtins
+    import symtable
+
+    if not siblings or not source:
+        return None
+    try:
+        root = symtable.symtable(source, "<submitted>", "exec")
+        if any(isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names)
+               for n in ast.walk(ast.parse(source))):
+            return None
+        names = {s.get_name() for s in root.get_symbols() if s.is_imported() or s.is_assigned()}
+        candidates = set(siblings) - names - set(vars(builtins))
+        stack = [root]
+        while stack:
+            table = stack.pop()
+            stack.extend(table.get_children())
+            for symbol in table.get_symbols():
+                if symbol.is_global() and symbol.is_referenced() and symbol.get_name() in candidates:
+                    return symbol.get_name()
+    except (SyntaxError, ValueError, RecursionError, OverflowError):
+        return None
+    return None

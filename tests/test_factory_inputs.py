@@ -116,3 +116,17 @@ def test_preserve_authoritative_file_contract():
     assert inputs.focus(source * 2, worker) == source * 2
     assert inputs.focus(source, {"task": "Files: rank.mjs"}) == source
     assert inputs.focus(source, {"task": "Edit\nFiles: rank.mjs, other.mjs"}) == source
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("def value(x): return history.read(x)", "history"),
+    ("import history\ndef value(x): return history.read(x)", None),
+    ("from history import read\ndef value(x): return read(x)", None),
+    ("def value(history): return history.read(7)", None),
+    ("from library import *\nhistory.read(7)", None),
+    ("history = make_client()\nhistory.read(1)", None),
+    ("def value(): return unrelated.read()", None),
+    ("def invalid(", None),
+])
+def test_unbound_predecessor(source, expected):
+    assert inputs.unbound_module(source, {"history"}) == expected

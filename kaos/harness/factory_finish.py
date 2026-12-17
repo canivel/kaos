@@ -10,12 +10,26 @@ from kaos.harness.focused import _stop
 class FileHandoff:
     """A native worker can submit a complete file without another inference."""
 
-    def __init__(self, target, command):
+    def __init__(self, target, command, siblings=()):
+        self.siblings = siblings
         self.target = target
         self.command = command
 
     async def ready(self, backend, calls, results):
         s = backend._session
+        if (self.siblings and len(calls) == 1 and calls[0].name in ("write_file", "edit_file")
+                and calls[0].input.get("path") == self.target and not backend._cancelled
+                and not s.permissions.last_refusal and not s.hooks
+                and results[0]["content"].startswith(("wrote ", "edited "))):
+            from kaos.harness import factory_inputs
+
+            source = await factory_inputs._read(s.workspace, self.target, s.permissions, s.hooks, 32768)
+            if missing := factory_inputs.unbound_module(source, self.siblings):
+                results[0]["content"] += (
+                    f"\n{self.target} references {missing} without a binding. "
+                    f"Check whether it needs 'import {missing}' from the completed prerequisite."
+                )
+                return False
         if (
             len(calls) != 1
             or calls[0].name != "write_file"
@@ -72,7 +86,13 @@ def configure(session, worker, run):
         or not Path(target).suffix
     ):
         return ""
-    session.file_handoff = FileHandoff(target, run["verify"])
+    siblings = {
+        Path(file).stem for index in worker.get("inputs", [])
+        for file in run["workers"][index - 1].get("files", [])
+        if file.endswith(".py") and Path(file).parent == Path(target).parent
+        and Path(file).stem.isidentifier()
+    } if target.endswith(".py") else set()
+    session.file_handoff = FileHandoff(target, run["verify"], siblings)
     return (
         f"\nSubmit the complete {target} with write_file when ready. Kaos runs the assigned "
         "check immediately and ends this assignment if it passes. Use edit_file for partial "
