@@ -306,6 +306,16 @@ def component_brief(reference, target, run, worker, requirements, public):
         instruction += "\nUse [a,b] for list results, including nested records. (a,b) is a tuple."
     if re.search(r"\b(?:ties?|tied)\b", contract, re.I):
         instruction += "\nHandle equality explicitly. Include each qualifying item once. Updating an existing dictionary or Map value preserves key order."
+        tie = re.search(
+            r"\b(first|last|earlier|later)\s+(?:(?:row|entry|record|item|value|element)\s+)?(?:wins?\s+)?(?:on\s+)?ties?\b",
+            contract,
+            re.I,
+        )
+        if tie:
+            if tie[1].lower() in ("last", "later"):
+                instruction += " For later-wins ties, replace the entire stored item on equality (>= for maximum, <= for minimum)."
+            else:
+                instruction += " For earlier-wins ties, keep the stored item on equality (> for maximum, < for minimum)."
     if re.search(r"\b(?:ASCII|ordinal)\b", contract) and target.endswith((".mjs", ".js", ".cjs")):
         instruction += "\nUse direct string comparison for ordinal order, never localeCompare."
     if worker["inputs"]:

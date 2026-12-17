@@ -282,3 +282,26 @@ async def test_mismatched_prediction_does_not_replace_owner_or_seed_capture():
     )
     assert stats["uncertain"] == 1
     assert unit.examples == [] and inputs == [[]] and visible == [["read", [[[1, 3]]], 3]]
+
+
+@pytest.mark.parametrize(
+    ("contract", "should_hint"),
+    [
+        ("lookup(x) earlier entry wins ties.", True),
+        ("lookup(x) last record on ties.", True),
+        ("lookup(x) stores the last entry. Sort ties alphabetically.", False),
+        ("lookup(x) duplicate entries are allowed.", False),
+    ],
+)
+def test_tie_guidance_stays_on_the_specified_assignment(contract, should_hint):
+    from kaos.harness.factory_inputs import component_brief
+
+    worker = dict(task="New module\nFiles: core.py", inputs=[])
+    dep = dict(task="Use it\nFiles: view.py", inputs=[1])
+    run = dict(goal="Follow rules.md", workers=[worker, dep])
+    instructions = "core.py: " + contract + "\nview.py: show(x) displays the value."
+    text = component_brief(instructions, "core.py", run, worker, "", "")
+    assert ("stored item on equality" in text) is should_hint
+    assert "view.py: show" not in text
+    consumer = component_brief(instructions, "view.py", run, dep, "", "")
+    assert contract in consumer and "stored item on equality" not in consumer
