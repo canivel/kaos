@@ -416,6 +416,19 @@ async def adjudicate(session, before, after, run, checkpoint):
     if any(name == case["call"] and equal(args, case["args"])
            for name, args, _ in owner for case in candidates):
         return
+    # Rebuild direct implications independently. The plan and its IDs are editable.
+    spec = await brief(session.workspace, run.get("goal", ""), session.permissions, session.hooks)
+    if spec:
+        from types import SimpleNamespace
+        from kaos.harness import decision_cases
+
+        evidence = SimpleNamespace(files=list(run["files"]), examples=[])
+        await decision_cases.expand(session.workspace, command, session.permissions, session.hooks,
+                                    spec, owner, [evidence], run.get("saved_examples", []))
+        for row, case in zip(failures, candidates, strict=True):
+            if any(equal(case, c) for c in evidence.examples):
+                row["reason"] = "The project assertion and its documented rule independently require this result."
+                return
     groups = [dict(number=i, examples=[case]) for i, case in enumerate(candidates, 1)]
     # A repeatable disagreement on the patch alone is not independent evidence.
     # Compare the unchanged project too. A baseline corroborating the prediction
@@ -449,7 +462,6 @@ async def adjudicate(session, before, after, run, checkpoint):
     if any(isinstance(r.get("captured"), list) for r in first):
         from kaos.harness.decision_cases import wrong_order
 
-        spec = await brief(session.workspace, run.get("goal", ""), session.permissions, session.hooks)
         for row in first:
             idx = row["worker"] - 1
             if spec and wrong_order(spec, candidates[idx], row.get("captured")):

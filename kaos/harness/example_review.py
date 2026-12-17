@@ -159,7 +159,13 @@ def _shape(case, request, visible=()):
         return
     arity = len(params)
     args = case["args"]
-    if arity > 1 and len(args) == 1 and isinstance(args[0], list) and len(args[0]) == arity:
+    if arity == 1 and not args:
+        # Distinguish an empty collection from a function with no parameters.
+        # Never guess from the model's own examples or a parameter name.
+        observed = [a for name, a, _ in visible if name == case["call"]]
+        if observed and all(len(a) == 1 and isinstance(a[0], list) for a in observed):
+            case["args"] = [[]]
+    elif arity > 1 and len(args) == 1 and isinstance(args[0], list) and len(args[0]) == arity:
         case["args"] = args[0]
     elif (
         arity == 1

@@ -72,11 +72,32 @@ Choose **Advanced**. Set the acceptance command to `python3 -B owner.py`. Ask a 
 
 Kaos takes the expected result from the existing assertion. It needs no additional model call. Returning the input unchanged fails both new cases.
 
-This works for a directly imported, uniquely assigned function with one list argument. Put the function and the exact sentences above on the same interface line. You can also write “Input order does not affect the result.” The planner adds at most two new calls when space remains in the three examples per assignment. It skips duplicate calls and leaves project assertions and saved checks intact. The number added appears in `example_audit.derived`.
+This works for a directly imported, uniquely assigned function with one list argument. Put the function and the exact sentences above on the same interface line. You can also write “Input order does not affect the result.” Each assignment has room for three examples. A supported rule can fill free slots or correct an unconfirmed prediction for the same input. The count appears in `example_audit.derived`. Project assertions and saved checks stay unchanged.
 
 When the planner suggests more than three examples for one assignment, Kaos shares the available slots across functions. It gives new inputs priority over calls already covered by a project assertion. If records share a key and differ in one field, Kaos can prioritize that case to exercise tie handling. You can edit the proposed calls before running them.
 
 For other requirements the planner can suggest cases for individual functions, such as equal scores, a numeric threshold or a repeated key. Those answers still need checking. When a proposed list of records is wrapped in an extra list, Kaos can remove one layer if multiple parameters or project assertions confirm the layout. Check `example_audit.record_repairs` for the count.
+
+### Catch an off-by-one error before review
+
+A check for 25 passes whether a cutoff is inclusive or exclusive. To test the cutoff itself, use the same setup with a file named `limit.py` and this requirement in `requirements.md`.
+
+```text
+limit.py: ok(x) accepts integers. Return x >= 10.
+```
+
+Add the following to `owner.py`.
+
+```python
+from limit import ok
+assert ok(25) == True
+```
+
+Ask Factory to follow the requirements and implement `ok`. With space for three examples, the plan checks that 10 passes, 9 fails and 11 passes. A worker that implements `x > 10` passes the original test but fails at 10. Factory checks the rule and project assertion again before blocking that patch. An incorrect planner prediction for 10 can be corrected without asking you to decide.
+
+Use an unconditional comparison on a single integer argument and a literal integer cutoff. Kaos supports `<`, `<=`, `>`, `>=`, `==` and `!=`. A second condition, a restricted domain or a contradictory project test prevents this inference.
+
+For a function that normalizes data, an explicit sentence such as “This function is idempotent.” means that normalizing the result again must leave it unchanged. For a reversible transformation that undoes itself, “Applying it twice restores the input.” lets Factory check the reverse direction from a single assertion. Put the sentence on the same line as the function signature. These rules apply to native plans for Python and JavaScript. Keep the original acceptance test in place.
 
 ## Preserve current behavior
 

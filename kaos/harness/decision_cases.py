@@ -1,7 +1,8 @@
-"""Choose compact test obligations from a request. No inferred answers or extra model calls."""
+"""Choose test inputs and apply explicit project rules without extra model calls."""
 
 import re
 
+_TIE = "tie unequal candidates in reverse priority order"
 _SIGNALS = (
     (
         r"inverse|round[ -]?trip|undo(?:es)?|reversible",
@@ -13,7 +14,7 @@ _SIGNALS = (
     ),
     (
         r"ties?|tied|tie[ -]?break\w*",
-        "tie unequal candidates in reverse priority order",
+        _TIE,
     ),
     (
         r"duplicate\w*|per (?:id|key)|each \w+ count|same (?:key|id)",
@@ -29,9 +30,7 @@ _SIGNALS = (
     ),
     (r"wrap\w*|midnight|cyclic", "cross the wrap point"),
 )
-_RULES = [
-    (re.compile(r"\b(?:" + signal + r")\b", re.I), text) for signal, text in _SIGNALS
-]
+_RULES = [(re.compile(r"\b(?:" + signal + r")\b", re.I), text) for signal, text in _SIGNALS]
 
 
 def obligations(text):
@@ -40,43 +39,169 @@ def obligations(text):
     for signal, cue in _RULES:
         if signal.search(text):
             cues.append(cue)
-    for token in re.findall(
-        r"(?:>=|<=|(?<![<>=])[<>])\s*(-?\d{1,10})(?![\w.]|,\d)", text
-    ):
+    for token in re.findall(r"(?:>=|<=|(?<![<>=])[<>])\s*(-?\d{1,10})(?![\w.]|,\d)", text):
         cues.append("test exactly " + token)
     return list(dict.fromkeys(cues))[:2]
 
 
-def planner_prompt(task, fallback):
+def _contrast_cues(text, cues):
+    # Leading cues are especially useful for an example grounded in project data.
+    leading = []
+    if re.search(r"\bcase[ -]sensitive\b", text, re.I):
+        leading.append("differ only by letter case")
+    if re.search(r"\b(?:earliest|latest|ties?|tied)\b", text, re.I):
+        leading.append("tie distinct winners")
+    if re.search(r"\b(?:half-open|strictly (?:greater|less))\b", text, re.I):
+        leading.append("hit the limit exactly")
+    if "tie distinct winners" in leading:
+        cues = [cue for cue in cues if cue != _TIE]
+    return list(dict.fromkeys(leading + cues))[:2]
+
+
+def planner_prompt(task, fallback, *, contrast=False):
     request = task.split("\nProject assertions [", 1)[0]
     cases = []
     for line in request.splitlines():
         found = re.fullmatch(
             r"[\w./-]+\.(?:py|[cm]?js):\s+([a-zA-Z_]\w{0,39})\([^()]*\)\s+(.+)", line
         )
-        if found and (cues := obligations(found[2])):
-            cases.append(found[1] + "(" + cues[0] + ")")
+        if not found:
+            continue
+        cues = obligations(found[2])
+        if contrast:
+            cues = _contrast_cues(found[2], cues)
+        if cues:
+            cases.append(found[1] + "(" + (", ".join(cues) if contrast else cues[0]) + ")")
     if not cases:
         return fallback
     return (
-        "For each pure Python or JS export test a plausible bug. Use tiny valid inputs. "
-        "Try "
+        "For each pure Python or JS export test a plausible bug. Use tiny valid inputs. Try "
         + ", ".join(cases[:3])
         + ". Trace each expected result. Use strict JSON with quoted keys."
     )
 
 
+def _contrasts(args, rule):
+    """Move one value to a decision boundary seen in a project assertion."""
+    for i, seq in enumerate(args):
+        if not isinstance(seq, list) or not 2 <= len(seq) <= 12:
+            continue
+        a, b = seq[:2]
+        if (
+            isinstance(a, list)
+            and isinstance(b, list)
+            and len(a) == len(b) == 2
+            and all(type(n) is int for n in a + b)
+        ):
+            if (
+                re.search(r"\b(?:half-open|overlap\w*|intervals?|adjacent|touch\w*)\b", rule)
+                and a[0] < a[1] < b[1]
+            ):
+                yield i, [a, [a[1], b[1]], *seq[2:]]
+        if (
+            isinstance(a, list)
+            and isinstance(b, list)
+            and len(a) == len(b) == 2
+            and type(a[0]) is type(b[0])
+            and type(a[0]) in (int, str)
+            and a[0] != b[0]
+            and type(a[1]) is type(b[1]) is int
+            and re.search(r"\b(?:ties?|tie-break\w*|tied)\b", rule)
+        ):
+            yield i, [a, [b[0], a[1]], *seq[2:]]
+        if (
+            ("case sensitive" in rule or "case-sensitive" in rule)
+            and all(type(v) is str and v and v.isascii() for v in seq)
+            and a != a.swapcase()
+        ):
+            yield i, [a, a.swapcase(), *seq[2:]]
+
+
+def challenge(task, covered):
+    from kaos.harness.acceptance_examples import encode, equal
+    from kaos.harness.shared import find_secret
+
+    request = task.split("\nProject assertions [", 1)[0]
+    for name, args, _ in covered:
+        matches = re.findall(
+            r"^[\w./-]+\.(?:py|[cm]?js):\s+" + re.escape(name) + r"\(([^()\n]*)\) +(.+)$",
+            request,
+            re.M,
+        )
+        if len(matches) != 1:
+            continue
+        fields, rule = matches[0]
+        params = [p.strip() for p in fields.split(",")]
+        if (
+            len(set(params)) != len(params)
+            or not all(p.isidentifier() for p in params)
+            or len(params) != len(args)
+        ):
+            continue
+        for pos, value in _contrasts(args, rule.lower()):
+            alternate = [*args[:pos], value, *args[pos + 1 :]]
+            if any(n == name and equal(a, alternate) for n, a, _ in covered):
+                continue
+            hint = encode([name, alternate])
+            if len(hint) <= 104 and not find_secret(hint):
+                return " Candidate [function,args] if valid: " + hint + "."
+    return ""
+
+
+def _variants(body, name, args, expected):
+    """Yield (input, answer) only for unconditional, explicitly stated laws."""
+    import operator
+
+    if len(args) != 1:
+        return
+    match = re.fullmatch(re.escape(name) + r"\(([A-Za-z_]\w*)\)\s+(.+)", body)
+    if not match:
+        return
+    value = args[0]
+    spec = " ".join(match[2].split())
+    # Full match so that domain restrictions, exceptions and ranges cannot be lost.
+    predicate = re.fullmatch(
+        r"(?i:(?:takes|accepts) (?:any |an? )?(?:signed )?integer(?:s)?[.,;] "
+        r"returns? (?:true (?:iff|if and only if) )?)"
+        + re.escape(match[1])
+        + r"\s*(>=|<=|==|!=|>|<)\s*(-?[0-9]{1,12})\.?",
+        spec,
+    )
+    if predicate and type(value) is int and type(expected) is bool:
+        compare = {
+            ">=": operator.ge,
+            "<=": operator.le,
+            "==": operator.eq,
+            "!=": operator.ne,
+            ">": operator.gt,
+            "<": operator.lt,
+        }[predicate[1]]
+        limit = int(predicate[2])
+        if compare(value, limit) is expected:
+            for n in (limit, limit - 1, limit + 1):
+                yield n, compare(n, limit)
+        else:
+            yield value, compare(value, limit)  # veto inconsistent facts
+        return
+    sentences = {part.strip().lower() for part in spec.split(".")}
+    if sentences & {"this function is idempotent", "applying it twice gives the same result"}:
+        yield expected, expected
+    if sentences & {"this function is an involution", "applying it twice restores the input"}:
+        yield expected, value
+    if isinstance(value, list) and value:
+        if sentences & {"input order does not matter", "input order does not affect the result"}:
+            yield value[::-1], expected
+        if "duplicate entries do not affect the result" in sentences:
+            yield value[:1] + value, expected
+
+
 def derived_examples(reference, visible, units, saved, imports):
-    """Expand a literal assertion only where a named contract states the relation."""
+    """Cross-check against every literal assertion before touching a planner proposal."""
     from kaos.harness import acceptance_examples as checks, factory_inputs
     from kaos.harness.shared import find_secret
 
-    taken = [c for u in units for c in u.examples]
-    taken.extend(c for group in saved for c in group["examples"])
     added = 0
-    for name, args, expected in visible:
-        if len(args) != 1 or not isinstance(args[0], list) or not args[0]:
-            continue
+    for name in dict.fromkeys(n for n, _, _ in visible):
         owners = [
             (u, path)
             for u in units
@@ -89,53 +214,60 @@ def derived_examples(reference, visible, units, saved, imports):
         if imports.get(name) != {path}:
             continue
         body = next(
-            s
-            for line in reference.splitlines()
-            if (s := factory_inputs._contract(line, path))
+            s for line in reference.splitlines() if (s := factory_inputs._contract(line, path))
         )
-        if not re.match(re.escape(name) + r"\([a-zA-Z_]\w*\)", body):
+        facts = [(a, e) for n, a, e in visible if n == name]
+        protected = [
+            (c["args"], c["expect"])
+            for group in saved
+            for c in group["examples"]
+            if (c["file"], c["call"]) == (path, name)
+        ]
+        variants = [([v], out) for a, e in facts for v, out in _variants(body, name, a, e)]
+        known = facts + protected
+        if any(
+            checks.equal(a, b) and not checks.equal(e, y)
+            for a, e in variants
+            for b, y in known + variants
+        ):
             continue
-        sentences = {part.strip().lower() for part in body.split(".")}
-        variants = []
-        if sentences & {
-            "input order does not matter",
-            "input order does not affect the result",
-        }:
-            variants.append(args[0][::-1])
-        if "duplicate entries do not affect the result" in sentences:
-            variants.append(args[0][:1] + args[0])
-        for rows in variants:
-            candidate = dict(file=path, call=name, args=[rows], expect=expected)
-            if checks.equal(args, [rows]) or any(
-                c["file"] == path
-                and c["call"] == name
-                and checks.equal(c["args"], [rows])
-                for c in taken
-            ):
+        for args, answer in variants:
+            if any(checks.equal(a, args) for a, _ in known):
                 continue
-            if any(n == name and checks.equal(a, [rows]) for n, a, _ in visible):
+            candidate = dict(file=path, call=name, args=args, expect=answer)
+            same = [
+                c
+                for c in unit.examples
+                if c["file"] == path and c["call"] == name and checks.equal(c["args"], args)
+            ]
+            if same and checks.equal(same[0]["expect"], answer):
                 continue
+            proposed = [c for c in unit.examples if all(c is not matched for matched in same)] + [
+                candidate
+            ]
             try:
-                new = checks.validate([*unit.examples, candidate])
+                new = checks.validate(proposed)
             except ValueError:
                 continue
             if find_secret(checks.encode(candidate)):
                 continue
             unit.examples[:] = new
-            taken.append(candidate)
+            known.append((args, answer))
             added += 1
-            if added == 2:
+            if added == 3:
                 return added
     return added
 
 
 async def expand(ws, command, permissions, hooks, reference, visible, units, saved):
     from kaos.harness import factory_inputs
+    from kaos.harness.shared import find_secret
 
-    if (
-        not visible
-        or "do not affect the result" not in reference.lower()
-        and "input order does not" not in reference.lower()
+    if not visible or not re.search(
+        r"do not affect the result|input order does not|idempotent|involution|applying it twice|"
+        r"integers?[.,;]\s+returns?",
+        reference,
+        re.I,
     ):
         return 0
     script = factory_inputs.test_path(command)
@@ -143,30 +275,28 @@ async def expand(ws, command, permissions, hooks, reference, visible, units, sav
     if not text:
         return 0
     try:
-        imports = {
-            name: factory_inputs._imports(script, text, name) for name, _, _ in visible
-        }
-    except (ValueError, SyntaxError, RecursionError):
+        facts = [c for c in factory_inputs._calls(script, text) if c]
+        if len(facts) > 32:
+            return 0
+        names = {n for n, _, _ in visible}
+        if any("@" in str(c) or find_secret(str(c)) for c in facts):
+            return 0
+        imports = {name: factory_inputs._imports(script, text, name) for name in names}
+    except (ValueError, TypeError, SyntaxError, RecursionError, OverflowError):
         return 0
-    return derived_examples(reference, visible, units, saved, imports)
+    return derived_examples(reference, [c for c in facts if c[0] in names], units, saved, imports)
 
 
 def wrong_order(reference, case, result):
     """Require a literal return-order clause and identical values on both sides."""
     from kaos.harness import acceptance_examples as checks, factory_inputs
 
-    if (
-        not isinstance(result, list)
-        or not isinstance(case["expect"], list)
-        or len(result) < 2
-    ):
+    if not isinstance(result, list) or not isinstance(case["expect"], list) or len(result) < 2:
         return False
     if factory_inputs.interface_name(reference, case["file"]) != case["call"]:
         return False
     spec = next(
-        line
-        for line in reference.splitlines()
-        if factory_inputs._contract(line, case["file"])
+        line for line in reference.splitlines() if factory_inputs._contract(line, case["file"])
     )
     body = factory_inputs._contract(spec, case["file"])
     orders = re.findall(
@@ -183,8 +313,7 @@ def wrong_order(reference, case, result):
     description, order = (s.lower() for s in orders[0])
     if order == "row-major":
         if not re.search(r"\[row,\s*col(?:umn)?\]", description) or not all(
-            isinstance(v, list) and len(v) == 2 and all(type(n) is int for n in v)
-            for v in result
+            isinstance(v, list) and len(v) == 2 and all(type(n) is int for n in v) for v in result
         ):
             return False
     elif order == "lexicographic":
