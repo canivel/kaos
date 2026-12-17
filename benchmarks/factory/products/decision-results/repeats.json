@@ -1,0 +1,126 @@
+[
+  {
+    "stage": "check",
+    "disputes": 0,
+    "task": "auction",
+    "module": "marketplace",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "9b651694d0c75051209848b858d1cf6c71e415c080400b132603a34b9ef4206e",
+    "calls": 8,
+    "seconds": 27.562,
+    "input": 14650,
+    "output": 1826,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true
+  },
+  {
+    "stage": "check",
+    "disputes": 0,
+    "task": "counters",
+    "module": "observability",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "8474f3afe5a3ec3d80846d20bae01a32a1f1fa931c4b4a59eb0a7e4b3d319649",
+    "calls": 8,
+    "seconds": 25.101,
+    "input": 14059,
+    "output": 1613,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true
+  },
+  {
+    "stage": "check",
+    "disputes": 0,
+    "task": "pixel_grid",
+    "module": "graphics",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "27bfa6b6331ef5eaebad87b517fcb46cbf42ecf159ba621599733f9987689943",
+    "calls": 7,
+    "seconds": 19.16,
+    "input": 11245,
+    "output": 1120,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true
+  },
+  {
+    "stage": "check",
+    "disputes": 0,
+    "task": "quiet_hours",
+    "module": "messaging",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "6fe60cdd7c4de9c54eee6539c037ccc6abeeecc8e05d5e82c4da6fb425799b87",
+    "calls": 11,
+    "seconds": 25.065,
+    "input": 17774,
+    "output": 1371,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false
+  },
+  {
+    "stage": "check",
+    "disputes": 0,
+    "task": "stockroom",
+    "module": "logistics",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "e57e5ea9f518c9c965bad64698f4d53e7c6a7bc3417cbea8e11c725882391001",
+    "calls": 8,
+    "seconds": 23.493,
+    "input": 11396,
+    "output": 1348,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false
+  },
+  {
+    "stage": "tie-repeat",
+    "disputes": 1,
+    "task": "classifier",
+    "module": "data science",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "c092ea9377a7c4a6eb5a3a87e4efd8fc7a58c9ba49631e0a9be2632f93ededa8",
+    "calls": 3,
+    "seconds": 16.232,
+    "input": 1532,
+    "output": 917,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true
+  }
+]
