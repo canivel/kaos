@@ -1,6 +1,8 @@
 """Compose independent project facts without running project code or reading a patch."""
 
 import re
+from itertools import chain
+from kaos.harness import language_checks
 
 from kaos.harness.acceptance_examples import encode, equal
 from kaos.harness.decision_inputs import interfaces
@@ -71,6 +73,18 @@ def _chain(params, rule, lookup):
             for inputs, output in lookup(match[1], 1):
                 if encode(inputs[0]) == encode(intermediate):
                     yield args, output
+    if len(params) == 1:
+        # Preserve helper spelling. Only the connecting language is case insensitive.
+        natural = re.fullmatch(
+            r"(?i:(?:first )?(?:calls?|runs?|appl(?:y|ies)|uses?)) (\w+)"
+            rf"(?: (?i:to|on|with) {re.escape(params[0])})?,? (?i:(?:and )?then (?:pass(?:es)?|feed(?:s)?|send(?:s)?|pipe(?:s)?) (?:its |the |that )?(?:result|output) (?:to|into|through)) (\w+)\.?",
+            rule,
+        )
+        if natural:
+            for args, intermediate in lookup(natural[1], 1):
+                for inputs, output in lookup(natural[2], 1):
+                    if encode(inputs[0]) == encode(intermediate):
+                        yield args, output
     if len(params) != 2:
         return
     state, events = map(re.escape, params)
@@ -131,6 +145,8 @@ def derive(reference, visible, units, saved, imports):
             variants = _choose(rule, verified.get(name, ()))
         else:
             variants = _chain(params, rule, lookup)
+        if name in verified:
+            variants = chain(variants, language_checks.infer(params, rule, verified[name], _choose))
         # Evaluate all witnesses before accepting any. Ambiguous joins fail closed.
         distinct = []
         for args, e in variants:

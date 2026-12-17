@@ -418,6 +418,7 @@ async def adjudicate(session, before, after, run, checkpoint):
         return
     # Rebuild direct implications independently. The plan and its IDs are editable.
     spec = await brief(session.workspace, run.get("goal", ""), session.permissions, session.hooks)
+    spec = spec or run.get('goal', '')
     if spec:
         from types import SimpleNamespace
         from kaos.harness import decision_cases
@@ -427,8 +428,12 @@ async def adjudicate(session, before, after, run, checkpoint):
                                     spec, owner, [evidence], run.get("saved_examples", []))
         for row, case in zip(failures, candidates, strict=True):
             if any(equal(case, c) for c in evidence.examples):
+                from kaos.harness.language_checks import contrast
+
+                row["project_derived"] = contrast(case, owner)
                 row["reason"] = "The project assertion and its documented rule independently require this result."
-                return
+        if any(row.get("project_derived") for row in failures):
+            return
     groups = [dict(number=i, examples=[case]) for i, case in enumerate(candidates, 1)]
     # A repeatable disagreement on the patch alone is not independent evidence.
     # Compare the unchanged project too. A baseline corroborating the prediction

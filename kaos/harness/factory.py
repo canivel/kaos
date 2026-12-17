@@ -852,13 +852,16 @@ class Factory:
                             audit = await example_review.screen(
                                 units, request, visible, agent, ledger, rid, saved=saved,
                                 has_reference=bool(reference), review=review_examples, inputs=reference_calls)
+                            inference = {}
                             derived = await decision_cases.expand(
                                 ws, acceptance, _permissions(source), hooks.load(self.config),
-                                reference, visible, units, saved)
-                            if derived:
+                                reference or request, visible, units, saved, audit=inference)
+                            if derived or inference:
                                 audit = audit or dict(proposed=0, repeated=0, protected=0, agreed=0,
                                                       disputed=0, uncertain=0, unchecked=0, status="local")
-                                audit["derived"] = derived
+                                audit.update(inference)
+                                if derived:
+                                    audit["derived"] = derived
                     if units:
                         status = "completed"
                 except asyncio.CancelledError:
@@ -1909,6 +1912,19 @@ class Factory:
                                 raise factory_recovery.AcceptanceFailure(
                                     "A function changed an input that must be preserved.")
                             raise ValueError("Input preservation failed. Review the combined changes.")
+                        # Only independently reconstructed cases qualify for the user's
+                        # existing single retry. A prediction ID alone proves nothing.
+                        proven = next((r for r in failures if r.get("project_derived")), None)
+                        if (proven and run["example_review"] and factory_recovery.eligible(run, 1, ledger)
+                                and len({(r["worker"], r["file"], r["call"]) for r in failures}) == 1):
+                            failure = proven
+                            owner = failure["worker"]
+                            if all(r["file"] in run["workers"][owner - 1]["files"] for r in failures):
+                                run["diagnosis"] = dict(category="behavior", worker=owner, exit=1,
+                                                        reason="derived_input", contrast=failure["project_derived"],
+                                                        example=failure["example"])
+                                raise factory_recovery.AcceptanceFailure(
+                                    "A check derived from the project failed.")
                         if run.get("example_audit", {}).get("unchecked") and run["example_review"]:
                             raise ValueError("A model-proposed answer disagrees with the build. "
                                              "Review the expected answer before retrying.")

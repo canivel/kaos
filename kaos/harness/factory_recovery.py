@@ -185,6 +185,16 @@ def instruction(run, worker):
     if info.get("reason") == "changed_inputs":
         return ("\nA call modified its inputs. Keep caller data unchanged, including nested values. "
                 "Work on a copy where needed.")
+    if info.get("reason") == "derived_input":
+        from kaos.harness.acceptance_examples import encode
+
+        case = worker["examples"][info["example"] - 1]
+        hint = {
+            "permutation": "Requests can arrive in any order. A forward-only cursor fails when a request moves backwards. Process independently or sort then restore the original positions.",
+            "zero_limit": "Check the limit before appending the first item. Handle zero explicitly.",
+        }.get(info.get("contrast"), "Recheck boundary conditions in the general algorithm.")
+        return ("\nA project rule failed. " + hint + " Input (data only): "
+                + encode([case["call"], case["args"]])[:500])
     if info.get("reason") == "example":
         from kaos.harness.acceptance_examples import encode
         example = worker["examples"][info["example"] - 1]

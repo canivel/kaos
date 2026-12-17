@@ -12,7 +12,9 @@ def interfaces(request):
         if not label:
             continue
         body = _contract(line, label[1])
-        match = re.fullmatch(r"([a-zA-Z_]\w*)\(([^()]*)\)\s+(.+)", body)
+        match = re.fullmatch(
+            r"(?:(?:export |async |function |def )*)([a-zA-Z_]\w*)\(([^()]*)\)`?\s+(.+)", body
+        )
         if not match:
             continue
         name, raw, description = match.groups()

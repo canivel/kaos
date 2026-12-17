@@ -227,13 +227,18 @@ def _make_room(proposed, target, args, answer, facts, protected, known):
         proposed.pop(replaceable[-1])
 
 
-def derived_examples(reference, visible, units, saved, imports):
+def derived_examples(reference, visible, units, saved, imports, *, audit=None):
     """Cross-check against every literal assertion before touching a planner proposal."""
     from kaos.harness import acceptance_examples as checks, factory_inputs
     from kaos.harness.shared import find_secret
 
-    from kaos.harness import decision_relations
+    from kaos.harness import decision_relations, language_checks
 
+    reference = language_checks.bind(reference, visible, imports, units)
+    if audit is not None:
+        removed = language_checks.screen(reference, visible, units, saved, imports)
+        if removed:
+            audit["refuted"] = removed
     joined = decision_relations.derive(reference, visible, units, saved, imports)
     added = 0
     for name in dict.fromkeys([*joined, *(n for n, _, _ in visible)]):
@@ -297,16 +302,11 @@ def derived_examples(reference, visible, units, saved, imports):
     return added
 
 
-async def expand(ws, command, permissions, hooks, reference, visible, units, saved):
+async def expand(ws, command, permissions, hooks, reference, visible, units, saved, *, audit=None):
     from kaos.harness import factory_inputs
     from kaos.harness.shared import find_secret
 
-    if not visible or not re.search(
-        r"do not affect the result|input order does not|idempotent|involution|applying it twice|"
-        r"integers?[.,;]\s+returns?|applies \w+\(|returns? \w+\(\w+\(|(?:first|last) (?:row|record|pair|triple) with",
-        reference,
-        re.I,
-    ):
+    if not visible or not reference or len(reference) > 4000:
         return 0
     script = factory_inputs.test_path(command)
     text = await factory_inputs._read(ws, script, permissions, hooks, 4096)
@@ -322,7 +322,7 @@ async def expand(ws, command, permissions, hooks, reference, visible, units, sav
         imports = {name: factory_inputs._imports(script, text, name) for name in names}
     except (ValueError, TypeError, SyntaxError, RecursionError, OverflowError):
         return 0
-    return derived_examples(reference, facts, units, saved, imports)
+    return derived_examples(reference, facts, units, saved, imports, audit=audit)
 
 
 def wrong_order(reference, case, result):

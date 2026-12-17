@@ -1,0 +1,174 @@
+"""Exercise ordinary project language without a model service."""
+
+import json
+from random import Random
+from types import SimpleNamespace
+
+import pytest
+
+from kaos.harness import decision_cases
+from kaos.harness.workspace import detect_sandbox
+from kaos.harness.session import NativeBackend
+from kaos.harness.factory import Factory
+from kaos import Kaos
+from tests.test_factory import Editor
+from tests.test_harness_session import ScriptedRouter, reply
+
+
+def generate(rule, facts, *, saved=(), guesses=(), files=("m.py",)):
+    unit = SimpleNamespace(files=files, examples=list(guesses))
+    facts = [("read", a, e) for a, e in facts]
+    decision_cases.derived_examples(rule, facts, [unit], saved, {"read": {"m.py"}}, audit={})
+    return [(c["args"], c["expect"]) for c in unit.examples]
+
+
+def test_independent_permutation_preserves_alignment_and_rejects_conditions():
+    facts = [([["apples", "peaches"]], [1, 4])]
+    rule = "Read each query independently. Report one value per request in the same order."
+    assert generate(rule, facts)[0] == ([["peaches", "apples"]], [4, 1])
+    assert not generate(rule + " Unless there is a duplicate.", facts)
+    assert not generate(rule + " Use sorted queries.", facts)
+    assert not generate(rule, facts + [([["peaches"]], [3])])
+    assert not generate(rule, facts, files=("m.py", "n.py"))
+    assert not generate(rule, [([["a", "b"]], [1])])
+    assert not generate(
+        rule,
+        [([["a", "b"]], [1, True])],
+        saved=[dict(examples=[dict(file="m.py", call="read", args=[["b", "a"]], expect=[1, 1])])],
+    )
+
+
+def test_decision_polarity_and_domain():
+    facts = [([12], True)]
+    assert generate("Return true when the value is at least 10.", facts) == [
+        ([10], True),
+        ([9], False),
+        ([11], True),
+    ]
+    assert not generate("Return true only if the value is at least 10.", facts)
+    assert not generate("Return true when the value is at least 10, except on holidays.", facts)
+    assert not generate("Return true when the value is at least 10.", facts + [([14], False)])
+    assert not generate("Return true when the value is at least 10.", [([True], False)])
+
+
+def test_choice_requires_clear_ties():
+    facts = [([[["q", 2], ["d", 4]]], "d")]
+    rule = "From [id,points] records, return the id with the most points."
+    assert not generate(rule, facts)
+    rule = rule.replace("most", "highest") + " Ties favor the earlier entry."
+    out = generate(rule, facts)
+    assert out[:2] == [([[["d", 2], ["q", 2]]], "d"), ([[["q", 2], ["d", 2]]], "q")]
+    for bad in [
+        " Use a secondary key.",
+        " Discard incomplete rows.",
+        " Break ties by earliest time.",
+    ]:
+        assert not generate(rule + bad, facts)
+    assert not generate(rule.replace("earlier", "newest"), facts)
+
+
+def test_limit_checks_are_nested():
+    rule = "read(products,k) return the first k descriptions, in ranked order. k may be zero."
+    facts = [([["cup", "mug"], 2], ["Cup", "Mug"])]
+    assert generate(rule, facts) == [([["cup", "mug"], 0], []), ([["cup", "mug"], 1], ["Cup"])]
+    assert not generate(rule.replace("may be zero", "is positive"), facts)
+    assert not generate(rule + " Zero means unlimited.", facts)
+
+
+def test_numeric_operators_match_independent_prefixes():
+    r = Random(950)
+    for op, desc in [(sum, "running totals"), (min, "cumulative minima"), (max, "running maximum")]:
+        for _ in range(50):
+            numbers = r.sample(range(-30, 31), 4)
+
+            def trace(xs):
+                return [op(xs[: i + 1]) for i in range(len(xs))]
+
+            rule = f"For signed integers, return the {desc}."
+            cases = generate(rule, [([numbers], trace(numbers))])
+            assert cases and all(trace(args[0]) == out for args, out in cases)
+            assert any(args[0] == numbers[::-1] for args, _ in cases)
+    assert not generate("Return the running sum of signed integers.", [([[2, 3]], [8, 9])])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retry", [True, False])
+async def test_project_retry_is_bounded_and_hides_answer(tmp_path, monkeypatch, retry):
+    if detect_sandbox() == "none":
+        pytest.skip("Offline sandbox required")
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
+    root = tmp_path / "p"
+    root.mkdir()
+    (root / "m.py").write_text("def read(xs): return []\n")
+    (root / "test.py").write_text("from m import read\nassert read([2,7]) == [6,21]\n")
+    (root / "smoke.py").write_text("import m\nassert callable(m.read)\n")
+    doc = "m.py: read(xs) multiply each query independently by 3. Return one value per query in the same order."
+    (root / "README.md").write_text(doc)
+    db = Kaos(str(tmp_path / "test.db"))
+    try:
+        router = ScriptedRouter(
+            [reply(json.dumps(dict(units=[dict(brief="calculate values", files=["m.py"])])))]
+        )
+        service = Factory(db, lambda _: NativeBackend(router, model="local"))
+        goal = "Implement all contracts in README.md."
+        command = "python3 -B test.py"
+        plan = await service.plan(str(root), goal, "local", "auto", acceptance=command)
+        assert plan["example_audit"]["derived"] >= 2
+        agent = Editor(
+            {"m.py": "def read(xs): return sorted(x*3 for x in xs)\n"},
+            {"m.py": "def read(xs): return [x*3 for x in xs]\n"},
+        )
+        service.backend = lambda _: agent
+        run = service.start(
+            str(root),
+            goal,
+            plan["assignments"],
+            "python3 -B smoke.py",
+            "auto",
+            acceptance=command,
+            retry_acceptance=retry,
+        )
+        await service.wait(run["id"])
+        assert run["state"] == ("review" if retry else "failed"), run.get("error")
+        assert len(agent.prompts) == (2 if retry else 1)
+        if retry:
+            assert run["recovery"]["reason"] == "derived_input"
+            assert "[21,6]" not in agent.prompts[-1].replace(" ", "")
+        assert not run.get("disputed_examples")
+    finally:
+        db.close()
+
+
+def test_composition_uses_only_supported_observations():
+    spec = """a.py: parse(raw) reads a number.
+b.py: render(n) formats the value.
+m.py: read(s) First run parse on s, then pass its output into render."""
+    facts = [("parse", [" 8"], 8), ("render", [8], "08")]
+    unit = SimpleNamespace(files=["m.py"], examples=[])
+    paths = {"parse": {"a.py"}, "render": {"b.py"}}
+    assert decision_cases.derived_examples(spec, facts, [unit], [], paths) == 1
+    assert unit.examples[0]["expect"] == "08"
+    unit.examples.clear()
+    assert not decision_cases.derived_examples(
+        spec + " Skip invalid data.", facts, [unit], [], paths
+    )
+
+
+def test_impossible_predictions_require_a_confirming_project_example():
+    spec = """inbox.py: add(xs,v) inserts a number. Combine two equal entries into their sum.
+out.py: replay(xs) calls add for each value, initially empty. Return [remaining values,merge count]."""
+    wrong = dict(file="inbox.py", call="add", args=[[1], 1], expect=[3])
+    wrong2 = dict(file="out.py", call="replay", args=[[1, 1]], expect=[[2], 2])
+
+    def check(doc, answer, protected=()):
+        u = SimpleNamespace(files=["inbox.py", "out.py"], examples=[wrong, wrong2])
+        audit = {}
+        decision_cases.derived_examples(
+            doc, [("replay", [[2, 2]], answer)], [u], protected, {"replay": {"out.py"}}, audit=audit
+        )
+        return audit
+
+    assert check(spec, [[4], 1]) == {"refuted": 2}
+    assert not check(spec, [[4], 0])
+    assert not check(spec + " Discard zeros.", [[4], 1])
+    assert not check(spec, [[4], 1], [dict(examples=[wrong])])
