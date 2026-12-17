@@ -37,10 +37,20 @@ def regrade(folder, case):
         return all(grade(root, case, initial).values()), sorted(ignored)
 
 
-def collect(root):
-    OUTCOMES.update(TASKS)
+def task_set(name):
+    if name == "decisions":
+        from decisions import TASKS as tasks
+
+        return tasks
+    if name == "transfer":
+        return TASKS
+    raise ValueError("Unknown suite")
+
+
+def collect(root, tasks=TASKS):
+    OUTCOMES.update(tasks)
     rows = []
-    for key, case in TASKS.items():
+    for key, case in tasks.items():
         for arm in ["adaptive", "opencode", "openhands", "claude-opus55"]:
             native = arm == "claude-opus55"
             folder = root / arm / key if native else root / "matched" / key / arm
@@ -83,5 +93,7 @@ def collect(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("run", type=Path)
-    records = collect(parser.parse_args().run)
+    parser.add_argument("--suite", choices=["transfer", "decisions"], default="transfer")
+    args = parser.parse_args()
+    records = collect(args.run, task_set(args.suite))
     print(json.dumps(records, indent=2))

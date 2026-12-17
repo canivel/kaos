@@ -179,3 +179,19 @@ The separate development check `python "$P/transfer_mutations.py"` uses trusted 
 For a separate native Claude Code baseline, use the signed-in Max subscription after completing the Qwen4 matrix. Run `python "$P/subscription_baseline.py" "$RUN"` to verify the account first. Add `--run-subscription` to submit the same synthetic projects to Claude Code with Opus 5.5. The runner excludes provider keys from the environment, checks native subscription status before each task, uses restricted tools and regrades the files offline. Each task gets up to 180 seconds and 24 Claude Code turns. Claude Code turns and gateway calls are different units. This comparison changes both the model and harness. It cannot isolate a harness effect.
 
 Use `python "$P/transfer_regrade.py" "$RUN"` to reproduce the [uniform offline regrade](transfer-dec17-results.md#separate-claude-code-baseline) without using a subscription or calling a model. This requires the original trial directories. The sanitized results retain both the strict directory checks and the replay that ignores empty directories.
+
+### Private decision-boundary comparison
+
+Use the same local Qwen4 server and isolated runner described above with a fresh `RUN` path. The nine [decision projects](decisions.py) include four repairs and five new implementations. A reference and a one-fault variant must both pass the visible check. Only the reference may pass the hidden tests. The original 12 transfer projects are development examples for this iteration.
+
+```sh
+P=benchmarks/factory/products
+python "$P/decisions.py" --controls
+python "$P/decisions.py" "$RUN/matched"
+python "$P/decisions.py" "$RUN/matched" --report > "$RUN/results.json"
+python "$P/decision_audit.py" "$RUN/matched" > "$RUN/analysis.json"
+```
+
+The last step checks whether a proposed example passes the reference and fails the faulty implementation. It also grades withheld patches offline. These diagnostics never turn a failed attempt into a completion.
+
+For the separate Claude Code baseline, check the native Max subscription with `python "$P/subscription_baseline.py" "$RUN" --suite decisions`. Add `--run-subscription` to run the nine tasks. No API key is needed. Regrade the complete matrix without inference with `python "$P/transfer_regrade.py" "$RUN" --suite decisions`. A Claude Code turn and a local gateway call represent different amounts of work.

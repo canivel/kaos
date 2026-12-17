@@ -12,7 +12,7 @@ import tempfile
 from compare import fingerprint, grade, matched
 from module_report import signature
 from outcome_controls import OUTCOMES, score
-from transfer_dec17 import TASKS, report
+from transfer_dec17 import TASKS, report  # noqa: F401 (original suite for offline checks)
 
 MODEL = "claude-opus-5-5"
 LIMIT = 24
@@ -193,7 +193,11 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("run", type=Path)
     p.add_argument("--run-subscription", action="store_true")
+    p.add_argument("--suite", choices=["transfer", "decisions"], default="transfer")
     args = p.parse_args()
+    from transfer_regrade import task_set, collect
+
+    tasks = task_set(args.suite)
     root = args.run.resolve()
     if not shutil.which("claude"):
         raise RuntimeError("Claude Code required")
@@ -203,12 +207,12 @@ def main():
         print("Confirmed native subscription. No tasks submitted.")
         return
     reference = json.loads((root / "scores.json").read_text())
-    report(reference, TASKS, limit=LIMIT)
+    report(reference, tasks, limit=LIMIT)
     dest = root / "claude-opus55"
     dest.mkdir(mode=0o700, exist_ok=True)
-    OUTCOMES.update(TASKS)
+    OUTCOMES.update(tasks)
     records = []
-    for key, case in TASKS.items():
+    for key, case in tasks.items():
         folder = dest / key
         existing = folder / "score.json"
         row = json.loads(existing.read_text()) if existing.is_file() else one(folder, key, case)
@@ -216,9 +220,7 @@ def main():
             raise RuntimeError("Contract changed")
         records.append(row)
     (dest / "summary.json").write_text(json.dumps(records, indent=2))
-    from transfer_regrade import collect
-
-    regraded = collect(root)
+    regraded = collect(root, tasks)
     (root / "regrade.json").write_text(json.dumps(regraded, indent=2))
     native = [row for row in regraded if row["arm"] == "claude-opus55"]
     print("Original directory checks", sum(r["passed"] for r in records), "of", len(records))

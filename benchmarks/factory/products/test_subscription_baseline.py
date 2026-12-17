@@ -63,3 +63,16 @@ def test_empty_only_replay(tmp_path):
     extra.unlink()
     (root / "acceptance.py").write_text("assert True")
     assert not regrade(root.parent, case)[0]
+
+
+def test_new_contracts_have_no_overlap_and_are_separate():
+    from transfer_regrade import task_set
+
+    assert task_set("transfer") is base.TASKS
+    cases = task_set("decisions")
+    assert len(cases) == 9 and set(cases).isdisjoint(base.TASKS)
+    for case in cases.values():
+        prompt = base.command(case)[-1]
+        assert case.hidden not in prompt and prompt.startswith(case.goal)
+    with pytest.raises(ValueError):
+        task_set("unknown")
