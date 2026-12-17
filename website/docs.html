@@ -152,7 +152,12 @@
 <a href="#checks"><span>05</span>Extend a deterministic check</a>
 <a href="#routing"><span>06</span>Route by acceptance results</a>
 <a href="#recovery"><span>07</span>Pause and resume</a>
-<a href="#team-preview"><span>07a</span>Team queue · Preview</a><a href="#phone-chat"><span>07b</span>Phone chat · Preview</a><a href="#review-preview"><span>07c</span>Review a build · Preview</a>
+<a href="#derived-checks"><span>07a</span>Checks from assertions</a>
+<a href="#capture-preview"><span>07b</span>Preserve behavior</a>
+<a href="#factory-retry-preview"><span>07c</span>Target a repair</a>
+<a href="#factory-inputs-preview"><span>07d</span>Protect inputs</a>
+<a href="#factory-dispute-preview"><span>07e</span>Review a prediction</a>
+<a href="#team-preview"><span>07f</span>Team queue · Preview</a><a href="#phone-chat"><span>07g</span>Phone chat · Preview</a><a href="#review-preview"><span>07h</span>Review a build · Preview</a>
 <a href="#team"><span>08</span>Share a check with your team</a>
 <a href="#troubleshooting"><span>09</span>Troubleshoot a blocked build</a>
 <a href="#schedule"><span>10</span>Schedule a fix</a>
@@ -292,6 +297,13 @@ kaos factory --help</code></pre></div><p><a href="https://github.com/canivel/kao
 <section id="recovery"><p class="label">07 &nbsp; / &nbsp; Guide</p><h2>Pause and resume</h2><h3>Recover a chat edit</h3><p>If the connection drops after an edit, open the conversation and send <code>/diff</code>. Review the files. To discard the last request, send <code>/undo</code> before asking for another edit. This also removes manual edits since that request began. Git commits and the staging area stay separate.</p><p>If you keep the changes, run the tests again. Kaos clears the earlier score and skips automatic learning from unfinished work.</p><h3>Resume a Factory build</h3><p>For failed acceptance checks, <a href="guides/recovery.html">follow the one-retry walkthrough →</a></p><p>Choose <strong>Pause</strong> to finish active workers and hold the rest. Open the saved build and choose <strong>Resume build</strong>. From the CLI, list builds in another terminal using the same database.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>kaos factory list
 kaos factory pause RUN_ID
 kaos factory show RUN_ID</code></pre></div><p>Wait for <code>paused</code>. After an unexpected exit, inspect the project and look for a resumable <code>interrupted</code> build. Review saved work and commands before approving.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>kaos factory resume RUN_ID --approve</code></pre></div><p>Kaos restores finished patches, restarts unfinished workers in fresh copies and repeats verification. Previous recorded usage counts. Restore the original settings or start a new build if the project, models, permissions, test command or checks changed. Stop cancels a build. An interrupted apply requires manual inspection.</p></section>
+<section id="derived-checks"><p class="label">4.0 local preview</p><h2>Turn one project assertion into three checks</h2>
+<p>A function that returns its input can pass a test for sorted, unique region codes. Give Factory one example and tell it which changes should leave the answer unchanged.</p>
+<ol><li>In <code>requirements.md</code>, put this on one line.<pre><code>regions.py: regions(items) returns sorted unique region codes. Input order does not matter. Duplicate entries do not affect the result.</code></pre></li>
+<li>In <code>owner.py</code>, add the project assertion.<pre><code>from regions import regions
+assert regions(["CA", "NY"]) == ["CA", "NY"]</code></pre></li>
+<li>In Advanced, choose a native model. Enter <code>python3 -B owner.py</code> as the acceptance test. Ask Factory to “Follow requirements.md. Implement regions.” Choose <strong>Suggest plan</strong>.</li></ol>
+<p>Look for the reversed list and a repeated region. Both should return <code>["CA", "NY"]</code>. Kaos can add both checks without another model call when the assignment has space. Inspect the examples before starting the build.</p></section>
 <section id="capture-preview"><p class="label">4.0 local preview</p><h2>Keep a refactor from dropping the last page</h2>
 <p>Six results at three per page need two pages. Seven need three. A refactor that rounds down can lose the seventh result even when the original test passes.</p>
 <ol><li>Open the working project in Factory. Choose <strong>Advanced → Suggest plan</strong>. Expand <strong>Acceptance examples → Preserve current behavior</strong>.</li>

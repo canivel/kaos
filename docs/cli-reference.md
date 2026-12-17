@@ -87,6 +87,8 @@ In private 4.0, use `kaos factory show RUN_ID` to inspect `recovery.reason` and 
 
 For a goal that says “Do not mutate inputs.”, inspect `example_results[].inputs_changed` in `kaos factory show RUN_ID --summary` or `harness_factory_show`. A missing value means the input check did not report a result. A true value blocks the patch. [Try it with an in-place sort](factory-examples.md#check-what-changes-outside-the-return-value).
 
+When you use `kaos factory plan` with `--acceptance`, inspect `example_audit.derived` for [checks based on a project assertion](factory-examples.md#derive-a-new-check-from-a-project-test). The optional `record_repairs` count reports corrected list nesting. Inspect the actual examples in `assignments` before running the plan.
+
 For trusted functions, `kaos factory capture calls.json --cwd . --approve --strengthen` [checks nearby inputs in disposable copies](factory-examples.md#test-whether-your-examples-catch-a-regression). Review pending examples before enabling them. Check `disputed_examples` with `kaos factory show RUN_ID` or the MCP Factory status tool. Only use `kaos factory apply RUN_ID --approve --accept-disputes` after reviewing each disputed answer.
 
 Add `--retry-acceptance` to `kaos factory simple` to enable [one targeted retry](factory-recovery.md). A trusted run plan can specify `retry_acceptance` and `full_turns`. Read `diagnosis` and `recovery` with `kaos factory show RUN_ID --summary`.

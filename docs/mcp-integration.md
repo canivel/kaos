@@ -21,7 +21,7 @@ Call `harness_factory_workflow` with `{"cwd":"/projects/habits","goal":"Build fo
 
 To check a specific platform, add `"target":"ios"` to that environment request. The available values match `kaos factory environment --help`. The override applies to this preview only.
 
-In Simple builds, `harness_factory_show` can also return `example_audit`. The counts describe planning. Only `example_results` reports executions. A second prediction can agree with an incorrect answer. Capturing and enabling a reference set require local approval in the desktop or CLI.
+In Simple builds, `harness_factory_show` can also return `example_audit`. The optional counts `example_audit.derived` and `example_audit.record_repairs` describe [checks derived from project assertions](factory-examples.md#derive-a-new-check-from-a-project-test) and corrections to the nesting of proposed record lists. The counts describe planning. Only `example_results` reports executions. A second prediction can agree with an incorrect answer. Capturing and enabling a reference set require local approval in the desktop or CLI.
 
 In the private 4.0 trial, `harness_factory_show` returns [acceptance example results](factory-examples.md) when evaluated. Read `example_results` for the worker, function, file, example number and status. A saved example uses worker zero and `saved: true`. The MCP response excludes argument values and expected answers.
 

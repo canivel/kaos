@@ -46,6 +46,36 @@ assert rows == [["a", 4], ["b", 6]]
 assert scale([]) == []
 ```
 
+## Derive a new check from a project test
+
+Suppose the billing screen displays the distinct regions covered by a contract. A worker could return the input unchanged and still pass a test that uses two sorted regions. Start with a trusted project that contains `regions.py`. Add this line to `requirements.md`.
+
+```text
+regions.py: regions(items) returns sorted unique region codes. Input order does not matter. Duplicate entries do not affect the result.
+```
+
+In `owner.py`, write a direct assertion.
+
+```python
+from regions import regions
+
+assert regions(["CA", "NY"]) == ["CA", "NY"]
+```
+
+Choose **Advanced**. Set the acceptance command to `python3 -B owner.py`. Ask a native model to “Follow requirements.md. Implement regions.” Choose **Suggest plan** and check the proposed calls.
+
+| Input | Expected result | What it checks |
+| --- | --- | --- |
+| `["CA", "NY"]` | `["CA", "NY"]` | Existing project assertion |
+| `["NY", "CA"]` | `["CA", "NY"]` | Input order |
+| `["CA", "CA", "NY"]` | `["CA", "NY"]` | Duplicate entries |
+
+Kaos takes the expected result from the existing assertion. It needs no additional model call. Returning the input unchanged fails both new cases.
+
+This works for a directly imported, uniquely assigned function with one list argument. Put the function and the exact sentences above on the same interface line. You can also write “Input order does not affect the result.” The planner adds at most two new calls when space remains in the three examples per assignment. It skips duplicate calls and leaves project assertions and saved checks intact. The number added appears in `example_audit.derived`.
+
+For other requirements the planner can suggest cases for individual functions, such as equal scores, a numeric threshold or a repeated key. Those answers still need checking. When a proposed list of records is wrapped in an extra list, Kaos can remove one layer if multiple parameters or project assertions confirm the layout. Check `example_audit.record_repairs` for the count.
+
 ## Preserve current behavior
 
 Suppose a refactor changes how your app divides search results into pages. Six results at three per page still produce two pages. Seven results now produce two pages as well. The last result disappears.
@@ -105,7 +135,9 @@ A complete swap between single-file assignments can be corrected when each docum
 
 The native planner removes duplicate calls, respects enabled checks and checks simple function signatures locally. With no extra model call, **Simple** shows how many predictions still need confirmation. When an unchecked answer disagrees, review it before a retry. A qualifying set from that plan stays pending even in Automatic mode.
 
-A generated answer can be **disputed** when an unchanged, separate project test passes and repeated checks give no independent support for the prediction. Kaos compares the original snapshot and the patch twice. An existing answer that would regress, a changed baseline result, a runtime error, an edited example or a saved rule still blocks the build. An unconfirmed prediction never earns learning credit. Review the example under **Verification**. To apply after review, confirm the prompt or use `kaos factory apply RUN_ID --approve --accept-disputes`. Otherwise leave the patch unapplied and edit the plan. Issue jobs and approved schedules cannot use this exception.
+A generated answer can be **disputed** when an unchanged, separate project test passes and repeated checks give no independent support for the prediction. Kaos compares the original snapshot and the patch twice. A possible regression, a runtime error, an edited example or a saved rule still blocks the build. An unconfirmed prediction never earns learning credit. Review the example under **Verification**. To apply after review, confirm the prompt or use `kaos factory apply RUN_ID --approve --accept-disputes`. Otherwise leave the patch unapplied and edit the plan. Issue jobs and approved schedules cannot use this exception.
+
+A placeholder can give a misleading result. Suppose it always returns an empty list and the planner also predicts an empty list for one input. Kaos can send that disagreement to review only if the original module contains a single constant-return function and a separate project assertion on that same function fails twice before the patch and passes twice after it. You still decide whether to apply the change. Kaos never saves the disputed answer as a check.
 
 Advanced offers a second prediction with the same model. The reviewer gets the request, the requested short spec if available, and a batch of inputs. It receives no planner answers or worker patch. It can omit good cases or repeat a mistake. Enable it with the checkbox under **Assignments** or `kaos factory plan --review-examples`. It uses at most one extra call within the planning budget. If unavailable, proposals remain unchecked. [Compare the results](../benchmarks/factory/products/acceptance-results.md).
 
