@@ -65,6 +65,7 @@ async def main():
     p = argparse.ArgumentParser()
     p.add_argument("folder", type=Path)
     group = p.add_mutually_exclusive_group()
+    group.add_argument("--sequences", action="store_true")
     group.add_argument("--prose", action="store_true")
     group.add_argument("--interactions", action="store_true")
     group.add_argument("--frontiers", action="store_true")
@@ -74,6 +75,8 @@ async def main():
         import frontiers as suite
     if args.interactions:
         import interactions as suite
+    if args.sequences:
+        import sequences as suite
     if args.prose:
         import prose as suite
     report = {
