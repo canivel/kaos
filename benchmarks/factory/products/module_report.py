@@ -21,8 +21,8 @@ def signature(case):
         return hashlib.sha256(json.dumps([files, case.hidden], sort_keys=True).encode()).hexdigest()
 
 
-def summarize(rows, cases=TASKS):
-    totals = list(report(rows, cases, arms=ARMS, limit=16))
+def summarize(rows, cases=TASKS, *, arms=ARMS, limit=16):
+    totals = list(report(rows, cases, arms=arms, limit=limit))
     contracts = {name: signature(case) for name, case in cases.items()}
     required = ("scope", "smoke", "owner", "hidden")
     for row in rows:
@@ -43,9 +43,9 @@ def summarize(rows, cases=TASKS):
             seconds=round(sum(r["seconds"] for r in scores), 2),
             generated=sum(r["output"] for r in scores),
         )
-    wins = {a: {r["task"] for r in rows if r["arm"] == a and r["passed"]} for a in ARMS}
+    wins = {a: {r["task"] for r in rows if r["arm"] == a and r["passed"]} for a in arms}
     pairs = {}
-    for arm in ARMS[1:]:
+    for arm in arms[1:]:
         pairs[arm] = dict(
             kaos_only=sorted(wins["adaptive"] - wins[arm]),
             other_only=sorted(wins[arm] - wins["adaptive"]),

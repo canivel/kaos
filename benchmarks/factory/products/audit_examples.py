@@ -12,12 +12,16 @@ from acceptance_holdout import CASES as EXTRA, REFERENCES as EXTRA_REFERENCES, F
 from acceptance_transfer import TRANSFER, FAULTS as NEW_FAULTS, REFERENCES as NEW_REFERENCE
 from outcome_controls import OUTCOMES, REFERENCE
 from paired_modules import FAULTS, REFERENCES, TASKS
+from extended_products import FAULTS as E_FAULTS, REFERENCES as E_REF, TASKS as E_TASKS
+from independent_products import FAULTS as I_FAULTS, REFERENCES as I_REF, TASKS as I_TASKS
 
 
 # Each mutation changes one stated requirement. A planner could miss this
 # behavior even if every expected answer is correct.
 MUTATIONS = {
     **FAULTS,
+    **I_FAULTS,
+    **E_FAULTS,
     **NEW_FAULTS,
     **EXTRA_FAULTS,
     "credits": ("type(d) is int", "isinstance(d,int)"),
@@ -83,12 +87,12 @@ async def audit(path):
             invalid += len(cases) - len(worker["examples"])
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve() / "project"
-        case = (TASKS | OUTCOMES | TRANSFER | EXTRA)[name]
+        case = (TASKS | OUTCOMES | TRANSFER | EXTRA | I_TASKS | E_TASKS)[name]
         case.seed(root)
         with Workspace(root, strict=True, network=False) as ws:
             session = SimpleNamespace(workspace=ws, hooks=None, _decide=allow)
             old, new = MUTATIONS[name]
-            good = (REFERENCES | REFERENCE | NEW_REFERENCE | EXTRA_REFERENCES)[name]
+            good = (REFERENCES | REFERENCE | NEW_REFERENCE | EXTRA_REFERENCES | I_REF | E_REF)[name]
             changed = tuple(text.replace(old, new) for text in good)
             if changed == good:
                 raise ValueError("No mutation")
