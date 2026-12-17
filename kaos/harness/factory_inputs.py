@@ -39,6 +39,22 @@ def _literal(call, expected):
 
 
 class _Literals(ast.NodeTransformer):
+    def visit_Dict(self, node):
+        """Bare property names are strings in a JS object. Values still must be literals."""
+        seen = set()
+        for i, key in enumerate(node.keys):
+            if isinstance(key, ast.Name) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key.id):
+                name = key.id
+            elif isinstance(key, ast.Constant) and type(key.value) is str:
+                name = key.value
+            else:
+                raise ValueError("Dynamic property")
+            if name == "__proto__" or name in seen:
+                raise ValueError("Ambiguous property")
+            seen.add(name)
+            node.keys[i] = ast.Constant(name)
+        return self.generic_visit(node)
+
     def visit_Name(self, node):
         constants = {"true": True, "false": False, "null": None}
         return ast.Constant(constants[node.id]) if node.id in constants else node

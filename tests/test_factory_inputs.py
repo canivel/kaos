@@ -239,3 +239,17 @@ async def test_two_empty_files_require_both_checks_and_review(setup):
     assert "Preserve order" in str(router.seen[0]) and "def twice" in str(router.seen[1])
     assert "DO_NOT_COPY" not in str(router.seen)
     assert (root / "units.py").read_text() == "# TODO\n"
+
+
+def test_javascript_object_properties_are_data_only():
+    code = """assert.deepStrictEqual(format({raw: [1,2], config: {enabled: true}}), {active: true});
+assert.deepEqual(format({raw: x}), []);
+assert.deepEqual(format({[key]: 1}), []);
+assert.deepEqual(format({__proto__: null}), []);
+assert.deepEqual(format({x: 1, "x": 2}), []);
+assert.deepEqual(format({...other}), []);
+assert.deepEqual(format({x}), []);"""
+    assert list(filter(None, inputs._calls("entry.mjs", code))) == [
+        ["format", [{"raw": [1, 2], "config": {"enabled": True}}], {"active": True}]
+    ]
+    assert not list(filter(None, inputs._calls("main.py", "assert read({key: 1}) == 2")))
