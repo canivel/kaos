@@ -13,7 +13,7 @@ from kaos.harness.session import make_backend
 from kaos.harness.workspace import Workspace
 
 
-async def main(folder, goal, jobs, limit=24, recovery=False):
+async def main(folder, goal, jobs, limit=24, recovery=False, plan_only=False):
     cfg = dict(
         models=dict(
             local=dict(
@@ -49,6 +49,8 @@ async def main(folder, goal, jobs, limit=24, recovery=False):
                 return 1
             jobs = planned["assignments"]
             (folder / "planned.json").write_text(json.dumps(planned, default=str))
+        if plan_only:
+            return 0
         run = factory.start(
             str(Path.cwd()),
             goal,
