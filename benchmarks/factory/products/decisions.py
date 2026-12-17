@@ -345,7 +345,7 @@ for(let w=1;w<=8;w++)for(let h=1;h<=7;h++){
     ("w-1-x", "w-x"),
     {
         "panel.mjs": "export function point(i,w,h){return [i%w, Math.floor(i/w)]}\n",
-        "wiring.mjs": "export function wire(x,y,w,h){return y*w+x}\n",
+        "wiring.mjs": "export function wire(x,y,w,h){return x*h+y}\n",
     },
 )
 
@@ -403,8 +403,18 @@ for seq in product([1,2,3,None],repeat=4):
 
 
 def controls():
+    import tempfile
+    from kaos.harness.workspace import Workspace
+
     OUTCOMES.update(TASKS)
     for key, (good, bad) in CONTROLS.items():
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve() / "project"
+            TASKS[key].seed(root)
+            with Workspace(root, strict=True, network=False) as ws:
+                assert ws.run("python3 -B smoke.py").returncode == 0, key
+                assert ws.run("python3 -B acceptance.py").returncode != 0, key
+                assert ws.run_argv(["python3", "-B", "-c", TASKS[key].hidden]).returncode != 0, key
         assert all(score(key, good).values()), key
         assert score(key, bad) == dict(scope=True, smoke=True, owner=True, hidden=False), key
 
