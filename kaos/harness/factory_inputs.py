@@ -89,21 +89,57 @@ def _calls(name, source):
         ):
             yield _literal(node.test.left, node.test.comparators[0])
         # Some Python test runners wrap a literal Node expression.
-        if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
-            continue
-        call = node.value
-        if (
-            ast.unparse(call.func) != "subprocess.run"
-            or not call.args
-            or not isinstance(call.args[0], ast.List)
+        if code := _node_literal(node):
+            yield from _javascript(code)
+
+
+def _node_literal(node):
+    """Only interpret a literal Node invocation that the test runner checks."""
+    if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
+        return None
+    call = node.value
+    if (
+        ast.unparse(call.func) != "subprocess.run"
+        or not call.args
+        or not isinstance(call.args[0], ast.List)
+        or not any(k.arg == "check" and isinstance(k.value, ast.Constant) and k.value.value is True for k in call.keywords)
+    ):
+        return None
+    items = call.args[0].elts
+    if not all(isinstance(t, ast.Constant) and isinstance(t.value, str) for t in items):
+        return None
+    parts = [t.value for t in items]
+    if parts[:-1] in (["node", "-e"], ["node", "--input-type=module", "-e"]):
+        return parts[-1]
+    return None
+
+
+def _imports(script, source, symbol):
+    """Resolve a direct, local import without executing the test or its dependencies."""
+    paths = set()
+
+    def javascript(code, base):
+        for match in re.finditer(
+            r"""(?:^|;)\s*import\s*\{([^{};]+)\}\s*from\s*['"]\./([\w./-]+\.[cm]?js)['"]""",
+            code,
+            re.MULTILINE,
         ):
-            continue
-        items = call.args[0].elts
-        if not all(isinstance(t, ast.Constant) and isinstance(t.value, str) for t in items):
-            continue
-        parts = [t.value for t in items]
-        if parts[:-1] in (["node", "-e"], ["node", "--input-type=module", "-e"]):
-            yield from _javascript(parts[-1])
+            if symbol in [s.strip() for s in match[1].split(",")]:
+                path = Path(base) / match[2]
+                if ".." not in path.parts and not path.is_absolute():
+                    paths.add(path.as_posix())
+
+    if script.endswith(".py"):
+        for node in ast.parse(source).body:
+            if isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                if any(item.name == symbol and not item.asname for item in node.names):
+                    paths.add(node.module.replace(".", "/") + ".py")
+            code = _node_literal(node)
+            if code and any(c and c[0] == symbol for c in _javascript(code)):
+                javascript(code, ".")
+    else:
+        javascript(source, Path(script).parent)
+    return paths
 
 
 async def _read(ws, name, permissions, hooks, limit):
@@ -127,7 +163,7 @@ async def _read(ws, name, permissions, hooks, limit):
     return source
 
 
-async def owner_cases(ws, command, permissions, hooks):
+async def owner_cases(ws, command, permissions, hooks, *, limit=2):
     if not command or not isinstance(command, str) or len(command) > 300:
         return []
     name = test_path(command)
@@ -146,7 +182,7 @@ async def owner_cases(ws, command, permissions, hooks):
                 and "@" not in json.dumps(case)
             ):
                 cases.append(case)
-            if len(cases) == 2:
+            if len(cases) == limit:
                 break
     except (TypeError, ValueError, SyntaxError, RecursionError, OverflowError):
         return []
@@ -385,6 +421,25 @@ async def assertion_owner(session, run, evidence, *, probe=None):
         for path in w.get("files", [])
         if interface_example(reference, path, cases)
     ]
+    script = test_path(run["acceptance"])
+    if not script or script in run.get("files", []):
+        return None
+    source = await _read(session.workspace, script, session.permissions, session.hooks, 4096)
+    if not source:
+        return None
+    try:
+        imported = _imports(script, source, cases[0][0])
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+    if imported:
+        if len(imported) != 1:
+            return None
+        matches = [
+            (w["number"], path)
+            for w in run["workers"]
+            for path in w.get("files", [])
+            if path in imported
+        ]
     if len(matches) != 1:
         return None
     number, path = matches[0]

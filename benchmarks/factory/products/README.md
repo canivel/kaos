@@ -160,3 +160,18 @@ python "$P/acceptance_reference_trial.py" "$RUN/unseen" --unseen --planned --nea
 ```
 
 These last two commands require the same synthetic, trusted reference implementations as the other capture trials. A known-good version gives the checker expected answers. A new project has no such source of answers.
+
+### Private Qwen4 transfer comparison
+
+Use the environments above and a new private output folder. Set `MODEL` to the first Q4_K_M shard and `BENCH_MODEL=qwen4-35b-a3b` in both terminals. Start `sh benchmarks/matched/server.sh` in one terminal. Keep these files outside any submitted project. In the other terminal run
+
+```sh
+P=benchmarks/factory/products
+python "$P/transfer_dec17.py" --controls
+python "$P/transfer_dec17.py" "$RUN/matched"
+python "$P/transfer_dec17.py" --report "$RUN/matched" "$RUN/scores.json"
+```
+
+The 12 contracts cover six Python and six JavaScript projects. Four start with faulty code. Each harness gets one attempt per task with 180 seconds and 24 calls, including planning and any recovery. The grader checks changed files, syntax, the visible test and independent withheld tests. A timed-out submission cannot count as a completion. Audit any disputed predictions separately before interpreting a reviewable patch as an unattended success.
+
+The separate development check `python "$P/transfer_mutations.py"` uses trusted references and the visible input. It prints how many temporary comparisons the example detects before and after optional strengthening. It never preloads the competing agents or their databases.

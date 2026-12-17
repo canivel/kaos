@@ -97,6 +97,9 @@ for i,(file,name,args) in enumerate(json.loads(pathlib.Path(".kaos_inputs.json")
         module = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = module
         spec.loader.exec_module(module)
+        if name not in vars(module):
+            out.append({"error":"missing"})
+            continue
         fn = vars(module)[name]
     except Exception:
         out.append({"error":"load"})
@@ -123,6 +126,7 @@ for(const [file,name,args] of JSON.parse(readFileSync(".kaos_inputs.json","utf8"
         const exports=await import(pathToFileURL(resolve(file)));
         fn=Object.hasOwn(exports,name)?exports[name]:
             (exports.default!=null && Object.hasOwn(exports.default,name)?exports.default[name]:undefined);
+        if(typeof fn==="undefined"){out.push({error:"missing"});continue;}
         if(typeof fn!=="function") throw Error();
     } catch {out.push({error:"load"});continue;}
     try{
@@ -171,7 +175,7 @@ def preflight(ws, workers, denied_rules):
             raise ValueError("Reserved acceptance fixture path in use. Review the examples.")
 
 
-async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False, capture=False):
+async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False, capture=False, replacement=None):
     cases = [(w["number"], i, case) for w in workers
              for i, case in enumerate(validate(w.get("examples", [])), 1)]
     evidence = []
@@ -192,7 +196,8 @@ async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False,
         try:
             result = await asyncio.to_thread(
                 regression._run, session.workspace, snapshot, command,
-                recovered=[(script, code), (".kaos_inputs.json", data)])
+                recovered=[(script, code), (".kaos_inputs.json", data)],
+                **({"replacement": replacement} if replacement else {}))
             if result.returncode:
                 continue
             values = json.loads(result.output)
@@ -205,8 +210,12 @@ async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False,
                                       "Use a Python assertion if the container type matters.")
                     row = {"value": row["value"]}
                 if not isinstance(row, dict) or set(row) != {"value"}:
-                    item["reason"] = ("Function raised an error or returned unsupported data."
-                                      if row == {"error": "call"} else "Check the module path and export.")
+                    if row == {"error": "missing"}:
+                        item["reason"] = "Missing function export."
+                    elif row == {"error": "call"}:
+                        item["reason"] = "Function raised an error or returned unsupported data."
+                    else:
+                        item["reason"] = "Check the module path and export."
                     continue
                 value = row["value"]
                 item["status"] = "passed" if equal(value, case["expect"]) else "failed"
@@ -299,16 +308,90 @@ def status(afs, scope, rid, state):
     return item
 
 
+def prediction_id(case):
+    """Bind provenance to the exact call and answer. Editing either makes it manual."""
+    return hashlib.sha256(encode(case).encode()).hexdigest()
+
+
+def predictions(assignment):
+    claims = assignment.get("prediction_ids")
+    if not isinstance(claims, list) or len(claims) > 3:
+        return []
+    return [key for case in validate(assignment.get("examples", []))
+            if (key := prediction_id(case)) in claims]
+
+
+async def adjudicate(session, before, after, run, checkpoint):
+    """Keep independent checks authoritative. Never turn observed outputs into answers."""
+    from kaos.harness import factory_inputs
+
+    run.pop("disputed_examples", None)
+    failures = [r for r in run["example_results"] if r["status"] != "passed"]
+    if not failures or any(r.get("saved") or r["status"] != "failed" for r in failures):
+        return
+    command = run.get("acceptance")
+    script = factory_inputs.test_path(command) if command else None
+    if (not script or script in run["files"] or command == run.get("verify")
+            or run.get("issue") or run.get("approved_tree") or run.get("recheck_of")
+            or not any(g["worker"] == 0 and g["passed"] for g in run.get("gates", []))):
+        return
+    candidates = []
+    for row in failures:
+        worker = run["workers"][row["worker"] - 1]
+        case = worker["examples"][row["example"] - 1]
+        if prediction_id(case) not in worker.get("prediction_ids", []):
+            return
+        candidates.append(case)
+    owner = await factory_inputs.owner_cases(session.workspace, command, session.permissions, session.hooks, limit=None)
+    if not owner:
+        return
+    # Never override an assertion from the project, even if imports are ambiguous.
+    if any(name == case["call"] and equal(args, case["args"])
+           for name, args, _ in owner for case in candidates):
+        return
+    groups = [dict(number=i, examples=[case]) for i, case in enumerate(candidates, 1)]
+    # A repeatable disagreement on the patch alone is not independent evidence.
+    # Compare the unchanged project too. A baseline corroborating the prediction
+    # is a possible regression and must still block this build.
+    original = await evaluate(session, before, groups, checkpoint, fingerprint=True)
+    if len(original) != len(groups) or any(r["status"] == "passed" for r in original):
+        return
+    first = await evaluate(session, after, groups, checkpoint, fingerprint=True)
+    if len(first) != len(groups) or not all(r["status"] == "failed" for r in first):
+        return
+    if any(row["observed"] != failures[row["worker"] - 1].get("observed") for row in first):
+        return
+    if first != await evaluate(session, after, groups, checkpoint, fingerprint=True):
+        return
+    if original != await evaluate(session, before, groups, checkpoint, fingerprint=True):
+        return
+    baseline = {r["worker"]: r for r in original}
+    for row in first:
+        old = baseline[row["worker"]]
+        if old["status"] == "failed" and old["observed"] != row["observed"]:
+            return
+        if old["status"] == "unverified" and old.get("reason") != "Missing function export.":
+            return
+    for row in failures:
+        row.update(status="disputed", reason="The project checks passed. This model prediction has no independent confirmation. Review before applying.")
+    run["disputed_examples"] = len(failures)
+
+
 async def verify(session, before, after, run, checkpoint):
     workers = run["workers"]
     saved = combine(run.get("saved_examples", []), workers)
-    combined = await evaluate(session, after, workers + saved, checkpoint)
+    combined = await evaluate(session, after, workers + saved, checkpoint, fingerprint=True)
     run["example_results"] = combined
     run["qualified_examples"] = []
     for row in combined:
         if row["worker"] < 0:
             row["saved"] = True
             row["worker"] = 0
+    try:
+        await adjudicate(session, before, after, run, checkpoint)
+    finally:
+        for row in combined:
+            row.pop("observed", None)
     if run["mode"] == "off" or any(r["status"] != "passed" for r in combined):
         return
     # Limit proof work to at most three novel examples on changed files. Each

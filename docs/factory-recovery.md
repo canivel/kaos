@@ -28,7 +28,7 @@ The [desktop test](../scripts/factory_recovery_smoke.py) supplies scripted edits
 
 ## What can run again
 
-Retry is optional. There is one extra attempt per affected assignment within the existing build budget. A retry requires an acceptance command distinct from the project check. For a failing combined check with exit code 1, Kaos uses the worker number, a single worker, or a stack trace pointing to one worker’s files.
+Retry is optional. There is one extra attempt per affected assignment within the existing build budget. In 3.x a retry requires an acceptance command distinct from the project check. Private 4.0 also supports an unchanged project test. For a failing combined check with exit code 1, Kaos uses the worker number, a single worker, or a stack trace pointing to one worker’s files.
 
 The worker receives a general diagnostic such as a missing dependency. The retry instruction excludes the test command, expected answers and raw logs. Like other project files, a test stored in the checkout may still be readable by the model. Use separate, withheld evaluation cases to measure generalization.
 
@@ -73,5 +73,7 @@ In a multi-worker plan with a separate final test, a single path on the planner�
 kaos factory simple "Prevent duplicate sightings" --cwd . --retry-acceptance --approve
 kaos factory show RUN_ID --summary
 ```
+
+A separate acceptance command is optional for this retry. An unchanged project test can identify the worker through a direct import and a single literal assertion, including a Python test that runs Node with `check=True`. Kaos uses a short description of the difference and keeps the raw output local. Ambiguous ownership, denied reads and failing saved checks do not justify a project assertion retry.
 
 The first command spends model calls and runs project commands in temporary copies. For a trusted JSON plan passed to `kaos factory run`, set `"retry_acceptance": true` to enable recovery or `"full_turns": true` to keep General workers running after a full-file submission. Both options default to false. Read `diagnosis` and `recovery` with `harness_factory_show`. A matched export failure includes `"reason": "missing_export"` and a worker number. The reason identifies the first failure on a retry, even when the final result passes. The MCP response omits raw logs and cannot approve a retry.

@@ -395,7 +395,7 @@
   function retryOption(){
     const control=el('input',{type:'checkbox'});
     const label=el('label',{class:'fx-consent'},control,
-      'Retry once if a separate acceptance test fails and Kaos can identify a worker. Rebuild dependent work within the same budget.');
+      'Retry once if a project or acceptance test fails and Kaos can identify a worker. Rebuild dependent work within the same budget.');
     return {control,label};
   }
   function simpleBuild(path='',text=''){
@@ -642,6 +642,7 @@
       acceptance:acceptance.value.trim(),scenarioText:scenario.value,issue,
       workers:fields.map(f => ({task:f.task.value.trim(),...(f.label.value.trim()?{label:f.label.value.trim()}:{}),
         ...(f.deliverable.value.trim()?{deliverable:f.deliverable.value.trim()}:{}),
+        ...(f.prediction_ids?{prediction_ids:f.prediction_ids}:{}),
         ...(f.examples.value.trim()?{examples:f.examples.value.trim()}:{}),
         ...(f.criteria.value.trim()?{criteria:f.criteria.value.trim()}:{}),model:f.model.value,
         auto_route:f.auto.checked, fallback:f.retry.value, acceptance:f.gate.value.trim(),
@@ -762,7 +763,8 @@
         placeholder:'[{"file":"resume.py","call":"advance","args":[5,2]}]'});
       if(w.referenceCalls?.length)capture.value=JSON.stringify(w.referenceCalls);
       const captureStatus=el('small',{role:'status'});
-      const f = {label,deliverable,criteria,examples,number,model,task,remove,retry,gate,auto,links,needs:new Set()};
+      const strengthen=el('input',{type:'checkbox'});
+      const f = {prediction_ids:w.prediction_ids,label,deliverable,criteria,examples,number,model,task,remove,retry,gate,auto,links,needs:new Set()};
       const row = node('assignment',
         line(number, label, remove), task, model,
         details('Stage details',node('stack',field('Expected result',deliverable),
@@ -779,18 +781,20 @@
               captureStatus.textContent='Review the arguments and remove any that fall outside the allowed range.';
             }))),
           field('Reference calls in a known-good project',capture),
+          el('label',{class:'fx-consent'},strengthen,'Try nearby inputs against temporary code changes in offline copies'),
           button('Capture current behavior',async event=>{
             const path=cwd.value.trim(), trigger=event.currentTarget;
             try {
               const inputs=JSON.parse(capture.value||'[]');
               if(S.prefs.learning==='off')throw Error('Enable learning to review saved examples in this project.');
               if(!path||!Array.isArray(inputs)||!inputs.length)throw Error('Choose a known-good project and enter JSON calls first.');
-              if(!confirm('Run these functions twice in offline copies of '+path+'? Use only trusted, deterministic functions with synthetic inputs. Results are saved locally for review.'))return;
+              const expand=strengthen.checked;
+              if(!confirm((expand?'Also run nearby inputs and temporary code changes in offline copies of ':'Run these functions twice in offline copies of ')+path+'? Use only trusted, deterministic functions with synthetic inputs. Results are saved locally for review.'))return;
               trigger.disabled=true;
               captureStatus.textContent='Running twice in offline copies…';
-              await request('capture_examples',{cwd:path,inputs,approved:true});
+              const saved=await request('capture_examples',{cwd:path,inputs,approved:true,strengthen:expand});
               if(epoch!==ticket||cwd.value.trim()!==path){captureStatus.textContent='';return;}
-              captureStatus.textContent='Saved for review. Check the answers in project checks before enabling them.';
+              captureStatus.textContent=(saved.mutation_audit?plural(saved.mutation_audit.added,'extra example')+'. ':'')+'Saved for review. Check the answers in project checks before enabling them.';
               remember();inspect();
             }catch(e){captureStatus.textContent=e.message;}
             finally{trigger.disabled=false;}
@@ -829,6 +833,7 @@
           const active=item.status==='active';
           memory.append(node('rule',
             el('strong',{text:plural(item.examples.length,'acceptance example')+' · '+item.status}),
+            item.mutation_audit&&small('Temporary changes detected by these examples · '+item.mutation_audit.detected+' of '+item.mutation_audit.attempted),
             ...item.examples.map(c=>el('code',{text:c.file+' · '+c.call+'('+JSON.stringify(c.args).slice(1,-1)+') → '+JSON.stringify(c.expect)})),
             button(active?'Retire examples':'Enable examples',async()=>{
               try {await request('examples',{id:item.id,cwd:path,status:active?'retired':'active',approved:true});
@@ -1768,8 +1773,9 @@
     const pause = ['building','preparing'].includes(r.state) &&
       (r.pausing ? small('Pausing after active workers finish') : button('Pause',e=>transition('pause',e)));
     const primary = resumable ? button('Resume build',e=>transition('resume',e),'primary') : reviewing ? button('Apply ' + plural(count,'file'), async e => {
+      if(r.disputed_examples&&!confirm('Review the disputed examples in Verification first. Apply despite '+plural(r.disputed_examples,'unconfirmed prediction')+'?'))return;
       e.target.disabled = true;
-      try { openRun(r.id, await request('apply', {id:r.id,approved:true})); }
+      try { openRun(r.id, await request('apply', {id:r.id,approved:true,accept_disputes:!!r.disputed_examples})); }
       catch (err) { error(err); e.target.disabled = false; }
     },'primary') : live(r) ? button('Stop build', async e => {
       e.target.disabled = true;
@@ -1889,6 +1895,7 @@
           small((r.report.checked ? plural(r.report.checked,'saved check') + ' run · ' : '')+'exit ' + r.exit),
         ...(r.report?.problems || []).map(p=>node('red',p)),
         r.report?.recovered?.length > 0 && small('Recovered from local proof · ' + r.report.recovered.join(', ')),
+        r.disputed_examples>0&&node('red',plural(r.disputed_examples,'model prediction')+' in dispute. Review before applying.'),
         r.example_audit&&small(auditText(r.example_audit)),
         r.savedExampleStatus&&small('Saved acceptance examples · '+r.savedExampleStatus),
         !r.savedExampleStatus&&r.qualified_examples?.length>0&&small('Repeated failure before and success after. Apply to save these examples.'),

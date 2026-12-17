@@ -1735,7 +1735,8 @@ async def api_factory(request: Request) -> JSONResponse:
         if action == "install_browser":
             return JSONResponse(await asyncio.to_thread(browser.install))
         if action == "capture_examples":
-            return JSONResponse(await f.capture_examples(cwd, data.get("inputs"), approved=data.get("approved")))
+            return JSONResponse(await f.capture_examples(cwd, data.get("inputs"), approved=data.get("approved"),
+                                                         strengthen=data.get("strengthen") is True))
         if action == "examples":
             from kaos.harness import acceptance_examples
             return JSONResponse(acceptance_examples.status(d.afs, scope_key(cwd), rid, data["status"]))
@@ -1744,7 +1745,7 @@ async def api_factory(request: Request) -> JSONResponse:
         if action == "reuse":
             return JSONResponse(checks.reuse(f.bank,scope_key(data["source"]),scope_key(cwd),data["entry"]))
         if action == "apply":
-            return JSONResponse(await f.apply(rid, mode))
+            return JSONResponse(await f.apply(rid, mode, accept_disputes=data.get("accept_disputes") is True))
         models = {m["name"] for m in d.models()}
         if action == "recheck":
             return JSONResponse(f.recheck(rid,mode,prefs["budget"], revised_examples=data.get("revised_examples")))

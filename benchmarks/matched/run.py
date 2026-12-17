@@ -19,12 +19,12 @@ install(trial)
 HERE = Path(__file__).resolve().parent
 RUN = Path(os.getenv("RUN", ".")).resolve()
 LOCAL = "http://127.0.0.1:19519"
-MODEL = "qwen3-coder"
+MODEL = os.environ.get("BENCH_MODEL", "qwen3-coder")
 ARMS = ["kaos", "codex", "claude", "openhands", "opencode"]
 
 
 def adapter(arm, root, home, prompt, verifier):
-    env = dict(PATH=os.environ["PATH"], HOME=str(home), PWD=str(root), LANG="en_US.UTF-8",
+    env = dict(BENCH_MODEL=MODEL, PATH=os.environ["PATH"], HOME=str(home), PWD=str(root), LANG="en_US.UTF-8",
                TMPDIR=str(home / "tmp"), PYTHONDONTWRITEBYTECODE="1", LOCAL_URL=LOCAL,
                XDG_DATA_HOME=str(home / "data"), XDG_CONFIG_HOME=str(home / "config"),
                XDG_CACHE_HOME=str(home / "cache"), XDG_STATE_HOME=str(home / "state"))

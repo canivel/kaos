@@ -11,7 +11,7 @@ def openhands(prompt):
     from openhands.tools.terminal import TerminalTool
     from openhands.tools.file_editor import FileEditorTool
 
-    model = LLM(model="openai/qwen3-coder", base_url=os.environ["LOCAL_URL"] + "/v1",
+    model = LLM(model="openai/" + os.environ.get("BENCH_MODEL", "qwen3-coder"), base_url=os.environ["LOCAL_URL"] + "/v1",
                 api_key="local", native_tool_calling=True, max_input_tokens=32768,
                 max_output_tokens=4096, num_retries=1, temperature=0)
     agent = Agent(llm=model, tools=[Tool(name=TerminalTool.name), Tool(name=FileEditorTool.name)])
@@ -33,7 +33,7 @@ async def native(prompt, verifier):
 
     home = Path(os.environ["KAOS_HOME"])
     config = dict(models=dict(qwen=dict(provider="openai", endpoint=os.environ["LOCAL_URL"] + "/v1",
-                                        model_id="qwen3-coder", max_context=32768, timeout=160)),
+                                        model_id=os.environ.get("BENCH_MODEL", "qwen3-coder"), max_context=32768, timeout=160)),
                   router=dict(fallback_model="qwen", max_retries=0))
     path = home / "model.yaml"
     path.write_text(json.dumps(config))

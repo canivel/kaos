@@ -85,6 +85,8 @@ In the private 4.0 trial, assignments support [executable input and output examp
 
 In private 4.0, use `kaos factory show RUN_ID` to inspect `recovery.reason` and `recovery.rerun`. A `public_assertion` identifies the worker for a visible assertion. A `prerequisite_probe` means a planned example pointed to a dependency. [See how Kaos selects a retry](factory-recovery.md#when-a-different-worker-produced-the-bad-input).
 
+For trusted functions, `kaos factory capture calls.json --cwd . --approve --strengthen` [checks nearby inputs in disposable copies](factory-examples.md#test-whether-your-examples-catch-a-regression). Review pending examples before enabling them. Check `disputed_examples` with `kaos factory show RUN_ID` or the MCP Factory status tool. Only use `kaos factory apply RUN_ID --approve --accept-disputes` after reviewing each disputed answer.
+
 Add `--retry-acceptance` to `kaos factory simple` to enable [one targeted retry](factory-recovery.md). A trusted run plan can specify `retry_acceptance` and `full_turns`. Read `diagnosis` and `recovery` with `kaos factory show RUN_ID --summary`.
 
 Run `kaos factory simple "Build a tip calculator" --cwd . --approve` in a trusted project to plan, build and verify in temporary copies. The command uses the configured model order unless you supply `--model NAME`. It leaves the patch for review. A worker can add a smoke test when no project test is available.

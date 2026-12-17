@@ -44,7 +44,7 @@ TOOLS: list[dict[str, Any]] = [
      "description": "List recent builds. Set relay to true for local phone chat actions and permissions without opening a connection. Set messaging to true for local pilot link counts, deadlines and reply states. Set team to true for aggregate local runner usage without names or job IDs. Set scheduled to true for the project queue and tracker name without ticket details, goals, prompts or commands.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD,"scheduled":{"type":"boolean"},"team":{"type":"boolean"},"messaging":{"type":"boolean"},"relay":{"type":"boolean"}}}},
     {"name": "harness_factory_show",
-     "description": "Read worker checkpoints, routing, acceptance, retry diagnostics including missing exports, issue reproduction, preview type, skipped checks and browser verdicts. Set remote_audit for recent review action names and times. No secrets or patches.",
+     "description": "Read worker checkpoints, routing, acceptance, disputed prediction counts, retry diagnostics including missing exports, issue reproduction, preview type, skipped checks and browser verdicts. Set remote_audit for recent review action names and times. No secrets or patches.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD, "run_id":{"type":"string"}, "remote_audit":{"type":"boolean"}},
                       "required":["run_id"]}},
     {"name": "harness_lessons",
@@ -225,7 +225,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             raise ValueError("Unknown build.")
         from kaos.harness.factory_result import status
         extra = {"result": status(record)}
-        for field in ("diagnosis", "recovery", "example_results", "example_audit"):
+        for field in ("diagnosis", "recovery", "example_results", "example_audit", "disputed_examples"):
             if record.get(field):
                 extra[field] = record[field]
         if args.get("remote_audit") is True:

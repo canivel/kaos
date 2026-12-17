@@ -476,6 +476,8 @@ def _policy(ws, config, workers):
         examples = acceptance_examples.validate(worker.get("examples", []))
         if examples:
             planned.append((i, examples))
+            if ids := acceptance_examples.predictions(worker):
+                planned.append((i, "predictions", ids))
     return _fingerprint(
         [
             models,
@@ -716,7 +718,7 @@ class Factory:
                 sandbox=ws.check_sandbox,
             )
 
-    async def capture_examples(self, cwd, inputs, *, approved=False):
+    async def capture_examples(self, cwd, inputs, *, approved=False, strengthen=False):
         """Record stable outputs from an explicitly selected known-good project."""
         if approved is not True:
             raise ValueError("Approve running the reference in offline copies first.")
@@ -730,6 +732,9 @@ class Factory:
                                         permissions=_permissions(source),
                                         hooks=hooks.load(self.config)) as session:
                     cases = await acceptance_examples.baseline(session, session.start_snapshot, inputs)
+                    if strengthen is True:
+                        from kaos.harness import factory_mutations
+                        cases, audit = await factory_mutations.strengthen(session, session.start_snapshot, cases)
             self._idle()
             active = acceptance_examples.library(self.afs, source.scope)
             acceptance_examples.combine(active, [{"examples": cases}])
@@ -737,6 +742,8 @@ class Factory:
             rid = self.afs.spawn("factory-reference", config={"scope": source.scope})
             item = dict(id=rid, scope=source.scope, status="pending", examples=cases,
                         source="capture", tree=tree)
+            if strengthen is True:
+                item["mutation_audit"] = audit
             self.afs.set_state(rid, acceptance_examples.KEY, item)
             self.afs.set_status(rid, "completed")
             return item
@@ -870,6 +877,9 @@ class Factory:
                     )
                     for u in units
                 ]
+                for job in jobs:
+                    if job.get("examples"):
+                        job["prediction_ids"] = [acceptance_examples.prediction_id(c) for c in job["examples"]]
                 result = dict(assignments=jobs, usage=ledger.spent)
                 if audit:
                     result["example_audit"] = audit
@@ -937,6 +947,7 @@ class Factory:
                 **({"examples": examples} if (examples := acceptance_examples.validate(
                     a.get("examples", [])
                 )) else {}),
+                **({"prediction_ids": ids} if (ids := acceptance_examples.predictions(a)) else {}),
                 label=str(a.get("label") or "")[:60],
                 **{
                     key: _valid_text(a[key], key, limit)
@@ -1074,8 +1085,7 @@ class Factory:
             )
         if full_turns is True:
             run["full_turns"] = True
-        if retry_acceptance is True and ((acceptance and acceptance != verify)
-                                         or any(w.get("examples") for w in workers)):
+        if retry_acceptance is True:
             run["retry_acceptance"] = True
         if _delivery or (_prior and _prior.get("delivery")):
             run["delivery"] = _delivery or _prior["delivery"]
@@ -1112,6 +1122,7 @@ class Factory:
                 if not isinstance(examples, list):
                     raise ValueError("Use a JSON list of examples for each assignment.")
                 worker["examples"] = acceptance_examples.validate(examples)
+                worker.pop("prediction_ids", None)
         if (revised_examples is None and prior["state"] != "review" and not prior.get("unconfirmed")
                 or prior["mode"] != mode or prior.get("issue")):
             raise ValueError("Select an unlinked build in review with its original learning mode.")
@@ -1835,6 +1846,17 @@ class Factory:
                 if empty:
                     raise ValueError(report["problems"][-1])
                 if result.returncode or report["problems"]:
+                    from kaos.harness.evolution_cases import test_path
+                    script = test_path(run["verify"])
+                    if (script and script not in paths and not report["problems"] and not recovered
+                            and not regression.no_tests(result.output, success=False)
+                            and factory_recovery.eligible(run, result.returncode, ledger)):
+                        evidence = dict(exit=result.returncode, output=result.output[-4000:])
+                        info = await factory_recovery.locate(
+                            gate, after, run, 0, evidence, ledger, self._checkpoint, project=True)
+                        if info["worker"] and (info.get("reason") or info["category"] in ("syntax", "interface")):
+                            run["diagnosis"] = dict(info, gate="project")
+                            raise factory_recovery.AcceptanceFailure("Project verification failed.")
                     raise ValueError("Combined changes failed verification.")
                 for n, command in [(w["number"], w["acceptance"]) for w in run["workers"]] + [
                     (0, run["acceptance"])
@@ -1847,24 +1869,8 @@ class Factory:
                             from kaos.harness import evolution
 
                             evolution.failed(self, run, n, evidence, ws, before)
-                            diagnosis = run["diagnosis"] = factory_recovery.diagnose(run, n, evidence)
-                            if (not diagnosis["worker"] and not n and diagnosis["category"] == "behavior"
-                                    and factory_recovery.eligible(run, evidence["exit"], ledger)):
-                                from kaos.harness import factory_inputs
-
-                                probe = {}
-                                owner = await factory_inputs.assertion_owner(gate, run, evidence, probe=probe)
-                                if owner:
-                                    owner_hint = await factory_recovery.responsible_stage(
-                                        gate, after, run, owner, self._checkpoint)
-                                    if owner_hint == owner:
-                                        difference = await factory_inputs.assertion_difference(
-                                            gate, after, owner, probe, self._checkpoint)
-                                        if difference:
-                                            diagnosis["difference"] = difference
-                                    self._checkpoint()
-                                    diagnosis.update(worker=owner_hint, reason=(
-                                        "public_assertion" if owner_hint == owner else "prerequisite_probe"))
+                            run["diagnosis"] = await factory_recovery.locate(
+                                gate, after, run, n, evidence, ledger, self._checkpoint)
                             raise factory_recovery.AcceptanceFailure(
                                 "Independent acceptance failed on the combined change."
                             )
@@ -1872,7 +1878,7 @@ class Factory:
                     await acceptance_examples.verify(gate, before, after, run, self._checkpoint)
                     self._checkpoint()
                     self._save(run)
-                    failures = [r for r in run["example_results"] if r["status"] != "passed"]
+                    failures = [r for r in run["example_results"] if r["status"] not in ("passed", "disputed")]
                     run["example_review"] = bool(failures) and not run.get("issue") and not any(
                         r.get("saved") for r in failures
                     ) and (not run.get("approved_tree") or bool(run.get("recheck_of")))
@@ -1965,7 +1971,7 @@ class Factory:
                     self._save(run, report=final)
                     raise ValueError("A new check failed in another assignment.")
 
-    async def apply(self, rid, mode):
+    async def apply(self, rid, mode, *, accept_disputes=False):
         self._idle()
         run = self.get(rid)
         if run["state"] != "review" or mode != run["mode"]:
@@ -1973,6 +1979,8 @@ class Factory:
         from kaos.harness import evolution_policy
 
         evolution_policy.guard(self, run)
+        if run.get("disputed_examples") and accept_disputes is not True:
+            raise ValueError("Review disputed model examples and explicitly accept the differences before applying.")
         self._claim(run, "applying")
         if self.current and self.current["id"] == rid:
             self.current.update(run)
@@ -2046,6 +2054,9 @@ class Factory:
                 if mode != "off" and run["mode"] != "off" and run.get("qualified_examples"):
                     # A repeated before/after difference cannot validate an unchecked prediction.
                     unchecked = run.get("simple", {}).get("example_audit", {}).get("unchecked")
+                    predicted = {key for w in run["workers"] for key in w.get("prediction_ids", [])}
+                    unchecked = unchecked or any(acceptance_examples.prediction_id(c) in predicted
+                                                  for c in run["qualified_examples"])
                     status = "active" if mode == run["mode"] == "auto" and not unchecked else "pending"
                     self.afs.set_state(rid, acceptance_examples.KEY, dict(
                         id=rid, scope=ws.scope, status=status, examples=run["qualified_examples"],

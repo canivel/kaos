@@ -217,7 +217,7 @@ def show(obj, run_id, summary):
     """Read a build, including the patch, test output and evidence."""
     run = execute(lambda: obj[0].get(run_id))
     if summary:
-        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed", "diagnosis", "recovery", "example_results", "example_audit")
+        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed", "diagnosis", "recovery", "example_results", "example_audit", "disputed_examples")
         from kaos.harness.specialists import evaluation_summary
         result = {k: run[k] for k in keys if k in run}
         result["workers"] = [
@@ -244,11 +244,12 @@ def show(obj, run_id, summary):
     required=True,
     help="Write this reviewed patch to the original project.",
 )
+@click.option("--accept-disputes", is_flag=True, help="Accept the reviewed patch despite disputed model predictions.")
 @click.pass_obj
-def apply(obj, run_id, approve):
+def apply(obj, run_id, approve, accept_disputes):
     """Apply one verified build after review."""
     service, mode = obj
-    emit(execute(lambda: asyncio.run(service.apply(run_id, mode))))
+    emit(execute(lambda: asyncio.run(service.apply(run_id, mode, accept_disputes=accept_disputes))))
 
 
 @factory.command("browser-install")
@@ -316,13 +317,14 @@ def scenarios(obj, cwd, enable, retire):
 @click.argument("inputs", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True))
 @click.option("--approve", is_flag=True, required=True, help="Run the current functions twice offline.")
+@click.option("--strengthen", is_flag=True, help="Try nearby inputs and temporary source mutations offline.")
 @click.pass_obj
-def capture(obj, inputs, cwd, approve):
+def capture(obj, inputs, cwd, approve, strengthen):
     """Record JSON calls against known-good code. Review before enabling."""
     if inputs.stat().st_size > 16384:
         raise click.UsageError("Use up to three short JSON calls.")
     emit(execute(lambda: asyncio.run(obj[0].capture_examples(
-        cwd, json.loads(inputs.read_text(encoding="utf-8")), approved=approve))))
+        cwd, json.loads(inputs.read_text(encoding="utf-8")), approved=approve, strengthen=strengthen))))
 
 
 @factory.command("examples")
@@ -757,7 +759,7 @@ def environment(goal,cwd,target):
     required=True,
     help="Allow automatic edits and tests in temporary copies.",
 )
-@click.option("--retry-acceptance", is_flag=True, help="Allow one targeted rebuild within the current budget after a separate acceptance check fails.")
+@click.option("--retry-acceptance", is_flag=True, help="Allow one targeted rebuild within the current budget after a project or acceptance check fails.")
 @click.pass_context
 def simple(ctx, goal, cwd, model, approve, general, retry_acceptance):
     """Plan, build and verify a trusted project. Leave the result for review."""

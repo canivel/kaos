@@ -132,7 +132,7 @@ async def start(
     jobs = [
         dict(
             task=_valid_text(job["task"], "an assignment", 3000),
-            **{key: job[key] for key in ("label", "criteria", "deliverable", "examples") if job.get(key)},
+            **{key: job[key] for key in ("label", "criteria", "deliverable", "examples", "prediction_ids") if job.get(key)},
             model=model,
             after=list(job.get("after", [])),
         )

@@ -119,6 +119,30 @@ def diagnose(run, number, evidence):
     return dict(category=category, worker=number or None, exit=evidence["exit"])
 
 
+async def locate(session, snapshot, run, number, evidence, ledger, checkpoint, *, project=False):
+    """Use the same evidence rules for a failing owner test and final acceptance."""
+    from kaos.harness import factory_inputs
+
+    context = dict(run, acceptance=run["verify"]) if project else run
+    info = diagnose(context, number, evidence)
+    if number or not eligible(run, evidence["exit"], ledger):
+        return info
+    if info["category"] != "behavior" or info.get("reason"):
+        return info
+    probe = {}
+    owner = await factory_inputs.assertion_owner(session, context, evidence, probe=probe)
+    if not owner or (info["worker"] and owner != info["worker"]):
+        return info
+    stage = await responsible_stage(session, snapshot, run, owner, checkpoint)
+    if stage == owner:
+        difference = await factory_inputs.assertion_difference(session, snapshot, owner, probe, checkpoint)
+        if difference:
+            info["difference"] = difference
+    checkpoint()
+    info.update(worker=stage, reason="public_assertion" if stage == owner else "prerequisite_probe")
+    return info
+
+
 def eligible(run, exit_code, ledger):
     return (
         run.get("retry_acceptance")

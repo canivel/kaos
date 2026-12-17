@@ -73,9 +73,21 @@ kaos factory examples --cwd . --enable RUN_ID
 
 Use the ID printed by capture. It ignores any supplied expected answers. Capture is for an existing implementation you trust. A new feature needs requirements and tests that describe the intended change.
 
+## Test whether your examples catch a regression
+
+Suppose a shipping rate applies to orders of **at least two items**. One item costs the regular rate. A test for one item alone cannot distinguish `quantity >= 2` from `quantity > 2`.
+
+In **Preserve current behavior**, enter a call with one item. Enable **Try nearby inputs** and choose **Capture current behavior**. The CLI equivalent is `kaos factory capture ../calls.json --cwd . --approve --strengthen`.
+
+Kaos tries up to ten inputs and four temporary comparisons in offline copies. It checks for repeatable differences in returned values. A crash earns no credit. It keeps your original calls and fills any remaining slots with inputs that detect additional changes, then pairs with the same observed result. For this example, check the price at exactly two items. You can inspect the counts and transformations in `mutation_audit`.
+
+Only run this on trusted functions. Try each proposed input against your requirements. An unchanged result for two inputs says nothing about every other input. The set stays pending until you enable it. No model call is needed.
+
 ## Check a proposed answer
 
 The native planner removes duplicate calls, respects enabled checks and checks simple function signatures locally. With no extra model call, **Simple** shows how many predictions still need confirmation. When an unchecked answer disagrees, review it before a retry. A qualifying set from that plan stays pending even in Automatic mode.
+
+A generated answer can be **disputed** when an unchanged, separate project test passes and repeated checks give no independent support for the prediction. Kaos compares the original snapshot and the patch twice. An existing answer that would regress, a changed baseline result, a runtime error, an edited example or a saved rule still blocks the build. An unconfirmed prediction never earns learning credit. Review the example under **Verification**. To apply after review, confirm the prompt or use `kaos factory apply RUN_ID --approve --accept-disputes`. Otherwise leave the patch unapplied and edit the plan. Issue jobs and approved schedules cannot use this exception.
 
 Advanced offers a second prediction with the same model. The reviewer gets the request, the requested short spec if available, and a batch of inputs. It receives no planner answers or worker patch. It can omit good cases or repeat a mistake. Enable it with the checkbox under **Assignments** or `kaos factory plan --review-examples`. It uses at most one extra call within the planning budget. If unavailable, proposals remain unchecked. [Compare the results](../benchmarks/factory/products/acceptance-results.md).
 
