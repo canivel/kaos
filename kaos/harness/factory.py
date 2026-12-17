@@ -773,6 +773,7 @@ class Factory:
             rules = list(checks.entries(self.bank, source.scope)) if mode != "off" else []
             snapshot = await asyncio.to_thread(source.snapshot, "plan")
             with _copy(source, snapshot, rules) as (ws, db):
+                paths = source._shadow("ls-tree", "-r", "-z", "--name-only", snapshot).stdout.split("\0")[:-1]
                 agent = self.backend(model)
                 if isinstance(agent, NativeBackend):
                     from kaos.harness import factory_inputs
@@ -790,9 +791,11 @@ class Factory:
                     reference = await acceptance_examples.brief(
                         ws, goal, _permissions(source), hooks.load(self.config))
                     if reference:
-                        goal += reference
-                        if calls and int(calls) <= 16:
+                        if ((calls and int(calls) <= 16)
+                                or await factory_inputs.documented_stubs(
+                                    ws, paths, goal, reference, _permissions(source), hooks.load(self.config))):
                             agent.max_iterations = 1
+                        goal += reference
                     request = goal
                     visible = await factory_inputs.owner_cases(
                         ws, acceptance, _permissions(source), hooks.load(self.config))
@@ -808,7 +811,6 @@ class Factory:
                     self.afs, rid, conversation=limits["conversation"], day=limits["day"]
                 )
                 ledger.planning_activity = []
-                paths = source._shadow("ls-tree", "-r", "-z", "--name-only", snapshot).stdout.split("\0")[:-1]
                 self.plan_progress = dict(
                     phase="model",
                     checks=len(rules),

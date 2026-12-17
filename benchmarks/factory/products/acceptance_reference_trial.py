@@ -9,7 +9,7 @@ import tempfile
 
 from acceptance_holdout import CASES, REFERENCES as OTHER
 from acceptance_transfer import TRANSFER, REFERENCES as FIRST
-from audit_examples import audit
+from audit_examples import audit, I_TASKS, I_REF, E_TASKS, E_REF
 from paired_modules import TASKS, REFERENCES
 from kaos import Kaos
 from kaos.harness import example_review
@@ -18,8 +18,8 @@ from kaos.harness.factory import Factory
 
 async def replay(source, nearby=False):
     name = source.parent.parent.name
-    product = (TASKS | TRANSFER | CASES)[name]
-    implementations = (REFERENCES | FIRST | OTHER)[name]
+    product = (TASKS | TRANSFER | CASES | I_TASKS | E_TASKS)[name]
+    implementations = (REFERENCES | FIRST | OTHER | I_REF | E_REF)[name]
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp).resolve()
         os.environ["KAOS_HOME"] = str(base / "home")
@@ -33,11 +33,18 @@ async def replay(source, nearby=False):
         saved = []
         unavailable = 0
         try:
-            for unit in json.loads(source.read_text())["assignments"]:
-                calls = unit.get("examples", [])
-                for call in calls:
-                    example_review._shape(call, request)
-                    del call["expect"]
+            data = json.loads(source.read_text())
+            if source.name == "planned.json":
+                groups = data.get("reference_calls", [])
+            else:
+                groups = []
+                for unit in data["assignments"]:
+                    calls = unit.get("examples", [])
+                    for call in calls:
+                        example_review._shape(call, request)
+                        del call["expect"]
+                    groups.append(calls)
+            for calls in groups:
                 if nearby:
                     calls = example_review.boundaries(calls)
                 if not calls:
@@ -63,10 +70,12 @@ async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("folders", nargs="+", type=Path)
     parser.add_argument("--nearby", action="store_true")
+    parser.add_argument("--planned", action="store_true", help="Use saved call inputs from Factory plans.")
     args = parser.parse_args()
+    filename = "planned.json" if args.planned else "proposed.json"
     for directory in args.folders:
         scores = {}
-        for path in sorted(directory.glob("*/adaptive/proposed.json")):
+        for path in sorted(directory.glob("*/adaptive/" + filename)):
             result = await replay(path, args.nearby)
             scores[result["task"]] = result
             print(json.dumps(result), flush=True)

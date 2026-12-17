@@ -333,7 +333,7 @@ async def screen(
     return stats
 
 
-def _neighbors(value):
+def _neighbors(value, expand):
     """Small edits to JSON inputs. No claims about the domain or the expected answer."""
     if type(value) is int and abs(value) < 2**53 - 1:
         yield value + 1
@@ -348,30 +348,82 @@ def _neighbors(value):
             # Preserve ordering, arity and the observed domain when probing ties.
             yield [value[0]] * len(value)
             yield [value[-1]] * len(value)
+        if expand:
+            yield from _records(value)
         yield [*value, value[-1]]
         yield value[:-1]
 
 
+def _records(rows):
+    """Try equality, contact, reordered input and repetition without inventing record fields."""
+    if len(rows) < 2 or not all(type(row) is list and len(row) == len(rows[0]) for row in rows):
+        return
+    first, second = rows[:2]
+    for i in reversed(range(len(first))):
+        if type(first[i]) is type(second[i]) is int and first[i] != second[i]:
+            yield [first, [*second[:i], first[i], *second[i + 1 :]], *rows[2:]]
+            break
+    if (
+        len(first) == 2
+        and all(type(v) is int for v in (*first, *second))
+        and first[0] < first[1] < second[1]
+    ):
+        yield [first, [first[1], second[1]], *rows[2:]]
+    yield list(reversed(rows))
+
+
+def _variations(args, index, expand):
+    """Vary a single argument at a time, rotating through positions."""
+    # A numeric series plus a threshold can change behavior exactly at
+    # a sample or the distance between samples. Offer these for review
+    # ahead of arbitrary +/-1 edits. Never assume they are valid inputs.
+    if (
+        expand
+        and len(args) == 2
+        and type(args[1]) is int
+        and args[1] >= 0
+        and isinstance(args[0], list)
+    ):
+        values = args[0]
+        if values and all(x is None or type(x) is int and 0 <= x < 2**53 for x in values):
+            numbers = [n for n in values if n is not None]
+            if numbers:
+                yield [values, numbers[0]]
+            if len(numbers) > 1:
+                yield [values, abs(numbers[1] - numbers[0])]
+    streams = []
+    for offset in range(len(args)):
+        pos = (index + offset) % len(args)
+        streams.append((pos, _neighbors(args[pos], expand)))
+    while streams:
+        for pos, stream in tuple(streams):
+            try:
+                replacement = next(stream)
+            except StopIteration:
+                streams.remove((pos, stream))
+            else:
+                yield [*args[:pos], replacement, *args[pos + 1 :]]
+
+
 def boundaries(calls):
-    """Suggest, never execute, up to three nearby calls for an approved reference."""
+    """Suggest at most three calls for user review, never supply expected answers."""
     known = {encode(c) for c in calls}
     chosen = []
-    # Rotate the starting parameter so earlier arguments cannot consume every probe.
-    for i, call in enumerate(calls):
-        args = call["args"]
-        for offset in range(len(args)):
-            index = (i + offset) % len(args)
-            for replacement in _neighbors(args[index]):
-                row = dict(call, args=[*args[:index], replacement, *args[index + 1 :]])
+    streams = [
+        (call, _variations(call["args"], i, len(calls) < 3)) for i, call in enumerate(calls)
+    ]
+    while streams and len(chosen) < 3:
+        for call, stream in tuple(streams):
+            for args in stream:
+                row = dict(call, args=args)
                 key = encode(row)
                 if key in known or find_secret(key) or len(encode([*chosen, row])) > 3800:
                     continue
                 known.add(key)
                 chosen.append(row)
+                if len(chosen) == 3:
+                    return chosen
                 break
             else:
-                continue
-            break
-        if len(chosen) == 3:
-            break
+                streams.remove((call, stream))
     return chosen
