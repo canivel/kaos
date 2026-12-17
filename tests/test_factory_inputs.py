@@ -118,24 +118,124 @@ def test_preserve_authoritative_file_contract():
     assert inputs.focus(source, {"task": "Edit\nFiles: rank.mjs, other.mjs"}) == source
 
 
-@pytest.mark.parametrize(("source", "expected"), [
-    ("def value(x): return history.read(x)", "history"),
-    ("import history\ndef value(x): return history.read(x)", None),
-    ("from history import read\ndef value(x): return read(x)", None),
-    ("def value(history): return history.read(7)", None),
-    ("from library import *\nhistory.read(7)", None),
-    ("history = make_client()\nhistory.read(1)", None),
-    ("def value(): return unrelated.read()", None),
-    ("def invalid(", None),
-])
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("def value(x): return history.read(x)", "history"),
+        ("import history\ndef value(x): return history.read(x)", None),
+        ("from history import read\ndef value(x): return read(x)", None),
+        ("def value(history): return history.read(7)", None),
+        ("from library import *\nhistory.read(7)", None),
+        ("history = make_client()\nhistory.read(1)", None),
+        ("def value(): return unrelated.read()", None),
+        ("def invalid(", None),
+    ],
+)
 def test_unbound_predecessor(source, expected):
     assert inputs.unbound_module(source, {"history"}) == expected
 
 
-@pytest.mark.parametrize("change", [
-    "import core as c\n", "import other\n", "import core, other\n",
-    "import core\nx=1\n", "from core import n\n", "import core(\n",
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        "import core as c\n",
+        "import other\n",
+        "import core, other\n",
+        "import core\nx=1\n",
+        "from core import n\n",
+        "import core(\n",
+    ],
+)
 def test_partial_edits_never_signal_completion(change):
     source = "def value(): return core.n\n"
     assert not inputs.import_repair(source, change + source, "core")
+
+
+def test_public_evidence_requires_single_exact_interface():
+    calls = [["total", [[1, 4]], 5], ["extra", [], 99]]
+    ref = "add.py: total(values) returns their sum.\nsub.py: extra() returns zero."
+    hint = inputs.interface_example(ref, "add.py", calls)
+    assert "total" in hint and "99" not in hint
+    assert not inputs.interface_example(ref, "ad.py", calls)
+    assert not inputs.interface_example(ref + "\nadd.py: total(x)", "add.py", calls)
+    assert not inputs.interface_example("add.py: subtotal(values)", "add.py", calls)
+
+
+@pytest.mark.asyncio
+async def test_route_only_single_assertion(setup):
+    root, _, _ = setup
+    owner = root / "owner.py"
+    owner.write_text("from add import total\nassert total([1,2]) == 3")
+    (root / "spec.txt").write_text("add.py: total(values)\nother.py: inc(n)")
+    perms = AsyncMock()
+    perms.decide.return_value = True
+    run = dict(
+        goal="Follow spec.txt.",
+        acceptance="python owner.py",
+        workers=[dict(number=1, files=["add.py"]), dict(number=2, files=["other.py"])],
+    )
+    evidence = dict(exit=1, output="AssertionError: private")
+    with Workspace(root) as ws:
+        session = SimpleNamespace(workspace=ws, permissions=perms, hooks=None)
+        assert await inputs.assertion_owner(session, run, evidence) == 1
+        assert not await inputs.assertion_owner(session, run, dict(exit=1, output="unrelated"))
+        assert not await inputs.assertion_owner(
+            session, run, dict(exit=124, output="AssertionError")
+        )
+        owner.write_text("assert total([1])==1\nassert inc(1)==2")
+        assert not await inputs.assertion_owner(session, run, evidence)
+        owner.write_text("assert total([1])==1")
+        perms.decide.return_value = False
+        assert not await inputs.assertion_owner(session, run, evidence)
+
+
+@pytest.mark.asyncio
+async def test_two_empty_files_require_both_checks_and_review(setup):
+    from kaos.harness.workspace import detect_sandbox
+
+    if detect_sandbox() == "none":
+        pytest.skip("Requires sandbox")
+    root, factory, _ = setup
+    for path in ["units.py", "display.py"]:
+        (root / path).write_text("# TODO\n")
+    (root / "requirements.md").write_text(
+        "Preserve order.\nunits.py: twice(x) returns x times two.\n"
+        "display.py: render(x) returns twice(x) as a string."
+    )
+    (root / "owner.py").write_text(
+        "from display import render\nassert render(4)=='8', 'DO_NOT_COPY'"
+    )
+    (root / "verify.py").write_text("import units\n")
+
+    def code(source):
+        return reply("```python\n" + source + "\n```")
+
+    router = ScriptedRouter(
+        [
+            code("def twice(x):return x*2"),
+            code("from units import twice\ndef render(x):return twice(x)"),
+            code("from units import twice\ndef render(x):return str(twice(x))"),
+        ]
+    )
+    factory.backend = lambda _: NativeBackend(router, model="local")
+    run = factory.start(
+        str(root),
+        "Follow requirements.md.",
+        [
+            dict(task="Create converter\nFiles: units.py", model="local"),
+            dict(task="Create display\nFiles: display.py", model="local", after=[1]),
+        ],
+        "python3 -B verify.py",
+        "auto",
+        ceiling="6 calls",
+        acceptance="python3 -B owner.py",
+        retry_acceptance=True,
+    )
+    await factory.wait(run["id"])
+    assert run["state"] == "review", run["error"]
+    assert run["recovery"]["rerun"] == [2] and run["recovery"]["reason"] == "public_assertion"
+    assert run["usage"]["calls"] == len(router.seen) == 3
+    assert "display.py: render" not in str(router.seen[0])
+    assert "Preserve order" in str(router.seen[0]) and "def twice" in str(router.seen[1])
+    assert "DO_NOT_COPY" not in str(router.seen)
+    assert (root / "units.py").read_text() == "# TODO\n"

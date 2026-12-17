@@ -1393,8 +1393,25 @@ class Factory:
 
                             reference = await acceptance_examples.brief(
                                 ws, run["goal"], session.permissions, session.hooks)
-                            prompt += factory_inputs.focus(reference, worker)
-                            prompt += await factory_inputs.submission_hint(session, worker, run)
+                            hint = await factory_inputs.submission_hint(session, worker, run)
+                            focused = factory_inputs.focus(reference, worker)
+                            prompt += focused + hint
+                            if (hint and focused != reference and run["acceptance"] and not run.get("issue")
+                                    and not worker.get("procedure") and not simple.get("smoke_file")
+                                    and not worker.get("role") and not run.get("full_turns")
+                                    and (len(worker["attempts"]) == 1 or run.get("recovery")) and "@" not in prompt):
+                                target = session.file_handoff.target
+                                cases = await factory_inputs.owner_cases(
+                                    ws, run["acceptance"], session.permissions, session.hooks)
+                                public = factory_inputs.interface_example(reference, target, cases)
+                                prompt += public
+                                session.component = dict(
+                                    path=target, bounded=True,
+                                    inputs=[f for i in worker["inputs"] for f in run["workers"][i-1]["files"]],
+                                    command=run["verify"], original=prompt,
+                                    brief=factory_inputs.component_brief(
+                                        reference, target, run, worker, requirements, public),
+                                )
                         if session.learning and not session.planned_tests and not regression._restricted(prompt):
                             prompt += (
                                 "\nNew behavior must have a focused test when applicable. "
@@ -1825,7 +1842,14 @@ class Factory:
                             from kaos.harness import evolution
 
                             evolution.failed(self, run, n, evidence, ws, before)
-                            run["diagnosis"] = factory_recovery.diagnose(run, n, evidence)
+                            diagnosis = run["diagnosis"] = factory_recovery.diagnose(run, n, evidence)
+                            if (not diagnosis["worker"] and not n and run.get("retry_acceptance")
+                                    and not run.get("recovery") and diagnosis["category"] == "behavior"):
+                                from kaos.harness import factory_inputs
+
+                                owner = await factory_inputs.assertion_owner(gate, run, evidence)
+                                if owner:
+                                    diagnosis.update(worker=owner, reason="public_assertion")
                             raise factory_recovery.AcceptanceFailure(
                                 "Independent acceptance failed on the combined change."
                             )

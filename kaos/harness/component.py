@@ -60,7 +60,7 @@ def handoff(backend):
     return finish
 
 
-async def attempt(backend, text, path, inputs, command, original, brief, evolved=False):
+async def attempt(backend, text, path, inputs, command, original, brief, evolved=False, bounded=False):
     """No model-selected paths, commands or tools. Return calls spent even on defer."""
     s = backend._session
     backend._component_failure = None
@@ -109,6 +109,11 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         return None, 0
     if sum(len(x) for x in files.values()) > 10000:
         return None, 0
+    if bounded:
+        from kaos.harness.shared import find_secret
+
+        if any(find_secret(name) or find_secret(body) for name, body in files.items()):
+            return None, 0
     text = text.replace(original, brief, 1)
     context = "".join(f"\n\n{name}\n```\n{body}\n```" for name, body in files.items())
     # A project guide may tell the worker to inspect the tree or run tools.
@@ -137,10 +142,11 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
             return "cancelled", calls - 1
         if s._budget_gate():
             return "budget", calls - 1
+        config = backend._config()
+        if bounded:
+            config = {**config, "max_tokens": min(1200, config.get("max_tokens") or 1200)}
         response = await backend._guard(
-            backend.router.route(
-                agent_id=s.agent_id, messages=messages, tools=[], config=backend._config()
-            )
+            backend.router.route(agent_id=s.agent_id, messages=messages, tools=[], config=config)
         )
         s._add_usage(response)
         if backend._cancelled:
@@ -158,6 +164,14 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         ):
             return None, calls
         content = block[1]
+        if bounded and path.endswith(".py"):
+            from kaos.harness.factory_inputs import unbound_module
+
+            siblings = [Path(name).stem for name in inputs if name.endswith(".py")
+                        and Path(name).parent == Path(path).parent]
+            if unbound_module(content, siblings):
+                backend._component_failure = "dependency"
+                return None, calls
         if evolved and getattr(s, "specialist_repair", None):
             from kaos.harness.evolution_repair import proposal
 
@@ -204,6 +218,9 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         if backend._cancelled:
             return "cancelled", calls
         regression.require_tests(check)
+        if bounded and check.returncode:
+            backend._component_failure = factory_recovery.failure_kind(check.output)
+            return None, calls
         if check.returncode == 0:
             s.workspace.write_text(path, content)
             s._check_event(note=f"Verified {path} in an isolated copy.")

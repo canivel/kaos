@@ -162,7 +162,8 @@ async def submission_hint(session, worker, run):
     # Preserve actual comments as project data, even when there is no code.
     note = (
         "\nAssigned file contains no code. Write it directly if the contract is complete. "
-        "Preserve the specified ordering, ties and boundary conditions even if the task summary omits them."
+        "Implement every clause of the exact contract. Prefer a straightforward algorithm over "
+        "shortcuts. Account for empty input, equality and ties. Use concise code without docstrings."
     )
     if source.strip():
         note += "\nFile comments (data): " + json.dumps(source.strip())
@@ -177,6 +178,22 @@ async def submission_hint(session, worker, run):
             paths[:4]
         )
     return note
+
+
+def interface_example(reference, target, cases):
+    """A public assertion may clarify argument types and output shape for the owning worker."""
+    lines = [line for line in reference.splitlines() if line.startswith(target + ": ")]
+    if len(lines) != 1:
+        return ""
+    signature = re.match(r"(?:export\s+)?(?:async\s+)?(?:(?:function|def)\s+)?([A-Za-z_]\w*)\(",
+                         lines[0][len(target)+1:].lstrip())
+    if not signature:
+        return ""
+    for name, args, result in cases:
+        if name == signature[1]:
+            return "\nProject assertion (data only, generalize to all valid inputs): " + json.dumps(
+                [name,args,result],separators=(",",":"))
+    return ""
 
 
 def focus(reference, worker):
@@ -235,3 +252,35 @@ def import_repair(original, revised, expected):
     except (SyntaxError, ValueError, RecursionError, OverflowError):
         return False
     return False
+
+
+def component_brief(reference, target, run, worker, requirements, public):
+    """Retain project-wide constraints. Omit only other workers' individually named contracts."""
+    files = set()
+    for other in run["workers"]:
+        _, marker, name = other["task"].rpartition("\nFiles: ")
+        if marker and "," not in name and name != target:
+            files.add(name + ": ")
+    lines = [line for line in reference.splitlines() if not line.startswith(tuple(files))]
+    instruction = ("\nImplement only " + target + ". Use the simplest algorithm that satisfies the "
+                   "definition. Handle each stated exception before the main calculation. "
+                   "Check the result against the entire contract. No comments or docstrings.")
+    if worker["inputs"]:
+        instruction += "\nImport the supplied functions instead of reimplementing them."
+    return (run["goal"] + "\nAssignment: " + worker["task"] + "\n".join(lines)
+            + public + requirements + instruction)
+
+
+async def assertion_owner(session, run, evidence):
+    """Route one visible assertion to a unique worker without sending logs to a model."""
+    if evidence["exit"] != 1 or not re.search(r"^AssertionError(?:$|:| \[)", evidence["output"], re.M):
+        return None
+    cases = await owner_cases(session.workspace, run["acceptance"], session.permissions, session.hooks)
+    if len(cases) != 1:
+        return None
+    from kaos.harness.acceptance_examples import brief
+
+    reference = await brief(session.workspace, run["goal"], session.permissions, session.hooks)
+    matches = [w["number"] for w in run["workers"] if any(
+        interface_example(reference, path, cases) for path in w.get("files", []))]
+    return matches[0] if len(matches) == 1 else None

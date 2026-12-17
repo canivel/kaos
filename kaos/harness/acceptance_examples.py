@@ -11,9 +11,9 @@ from kaos.harness import regression
 from kaos.harness.workspace import WorkspaceError
 
 PROMPT = (
-    "For pure Python or JS exports include 2-3 NEW examples per unit. First test the empty or "
-    "exceptional case if valid. Then test equality at a cutoff or a tie. Minimize inputs "
-    "(0-2 rows). Respect argument ranges. JSON null, true, false only. Omit guesses. "
+    "Propose one tiny example for each pure Python or JS export. Use an empty input or a "
+    "single item where valid. Only include results unambiguous from the requirements, else []. "
+    "Use JSON values and argument lists."
 )
 _FILE = re.compile(r"(?:[a-zA-Z0-9_@-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:py|js|mjs|cjs)")
 _CALL = re.compile(r"[a-zA-Z][a-zA-Z0-9_]{0,79}")
