@@ -47,9 +47,7 @@ def _without_non_json_keys(raw):
     if marker in raw:
         return None
     token = re.compile(r'"(?:[^"\\]|\\.)*"|(?<=[{,])\s*-?(?:0|[1-9]\d*)(?=\s*:)')
-    clean = token.sub(
-        lambda m: m[0] if m[0].startswith('"') else json.dumps(marker), raw
-    )
+    clean = token.sub(lambda m: m[0] if m[0].startswith('"') else json.dumps(marker), raw)
     if clean == raw:
         return None
     try:
@@ -58,9 +56,7 @@ def _without_non_json_keys(raw):
             return {}
         for unit in plan["units"]:
             if isinstance(unit, dict) and isinstance(unit.get("examples"), list):
-                unit["examples"] = [
-                    c for c in unit["examples"] if marker not in encode(c)
-                ]
+                unit["examples"] = [c for c in unit["examples"] if marker not in encode(c)]
         return {} if marker in encode(plan) else plan
     except (ValueError, RecursionError):
         return {}
@@ -112,12 +108,7 @@ def _shape(case, request):
         return
     arity = len(next(iter(signatures)))
     args = case["args"]
-    if (
-        arity > 1
-        and len(args) == 1
-        and isinstance(args[0], list)
-        and len(args[0]) == arity
-    ):
+    if arity > 1 and len(args) == 1 and isinstance(args[0], list) and len(args[0]) == arity:
         case["args"] = args[0]
     elif (
         arity == 1
@@ -126,6 +117,46 @@ def _shape(case, request):
         and all(type(item) is type(args[0]) for item in args)
     ):
         case["args"] = [args]
+
+
+def _input_conflict(args, observed):
+    """Different container or record schemas warrant review, not a predicted answer.
+
+    Ignore optional values, empty collections, mixed types, numeric precision and
+    variable-length records. A visible example is evidence, not a type declaration.
+    """
+    if not observed or any(len(args) != len(row) for row in observed):
+        return False
+
+    def kind(value):
+        return float if type(value) in (float, int) else type(value)
+
+    def records(values):
+        return all(
+            type(value) is list and value and all(type(item) is list for item in value)
+            for value in values
+        )
+
+    for pos, candidate in enumerate(args):
+        values = [row[pos] for row in observed]
+        types = {kind(v) for v in values}
+        if kind(candidate) in (dict, list) and types == ({list, dict} - {kind(candidate)}):
+            return True
+        if not records([candidate, *values]):
+            continue
+        known = [item for value in values for item in value]
+        if len({len(item) for item in [*known, *candidate]}) != 1:
+            continue
+        for i in range(len(known[0])):
+            seen = {kind(item[i]) for item in known}
+            proposed = {kind(item[i]) for item in candidate}
+            if (
+                len(seen) == len(proposed) == 1
+                and seen != proposed
+                and (seen | proposed) <= {str, float, bool}
+            ):
+                return True
+    return False
 
 
 async def screen(
@@ -166,9 +197,7 @@ async def screen(
         # Resolve a misplaced planner example only when a documented export and
         # the assignment agree. Never move a call out of another worker's file.
         if case["file"] not in files and not interface_name(request, case["file"]):
-            owners = [
-                path for path, name in exports_by_path.items() if name == case["call"]
-            ]
+            owners = [path for path, name in exports_by_path.items() if name == case["call"]]
             if (
                 len(owners) == 1
                 and owners[0] in getattr(unit, "files", ())
@@ -183,11 +212,7 @@ async def screen(
         exports.setdefault(case["call"], set()).add(case["file"])
 
     def same_call(a, b):
-        return (
-            a["file"] == b["file"]
-            and a["call"] == b["call"]
-            and equal(a["args"], b["args"])
-        )
+        return a["file"] == b["file"] and a["call"] == b["call"] and equal(a["args"], b["args"])
 
     def omit(unit, case, reason):
         stats[reason] += 1
@@ -196,6 +221,16 @@ async def screen(
     for unit, case in candidates:
         if any(same_call(c, case) for group in saved for c in group["examples"]):
             omit(unit, case, "protected")
+            continue
+        # Keep the owner's tests. An inferred call with a different input schema
+        # needs confirmation before it can be a blocking example or a capture seed.
+        observed = [args for name, args, _ in visible if name == case["call"]]
+        if (
+            len(exports[case["call"]]) == 1
+            and exports_by_path.get(case["file"]) == case["call"]
+            and _input_conflict(case["args"], observed)
+        ):
+            omit(unit, case, "uncertain")
             continue
         group = seeds[id(unit)]
         if (
@@ -208,8 +243,7 @@ async def screen(
             (
                 pair
                 for pair in visible
-                if len(exports[case["call"]]) == 1
-                and equal([case["call"], case["args"]], pair[:2])
+                if len(exports[case["call"]]) == 1 and equal([case["call"], case["args"]], pair[:2])
             ),
             None,
         )
@@ -222,8 +256,7 @@ async def screen(
             continue
         # Shape repair or separate assignments can expose conflicts hidden by per-unit validation.
         if any(
-            same_call(c, case) and not equal(c["expect"], case["expect"])
-            for _, c in candidates
+            same_call(c, case) and not equal(c["expect"], case["expect"]) for _, c in candidates
         ):
             omit(unit, case, "disputed")
             continue
@@ -331,11 +364,7 @@ def boundaries(calls):
             for replacement in _neighbors(args[index]):
                 row = dict(call, args=[*args[:index], replacement, *args[index + 1 :]])
                 key = encode(row)
-                if (
-                    key in known
-                    or find_secret(key)
-                    or len(encode([*chosen, row])) > 3800
-                ):
+                if key in known or find_secret(key) or len(encode([*chosen, row])) > 3800:
                     continue
                 known.add(key)
                 chosen.append(row)

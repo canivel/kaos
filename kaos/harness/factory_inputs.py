@@ -305,7 +305,9 @@ def component_brief(reference, target, run, worker, requirements, public):
     if target.endswith(".py") and _requires_lists(contract):
         instruction += "\nUse [a,b] for list results, including nested records. (a,b) is a tuple."
     if re.search(r"\b(?:ties?|tied)\b", contract, re.I):
-        instruction += "\nTrace two equal values. A strict comparison keeps the prior entry unless equality is handled separately."
+        instruction += "\nHandle equality explicitly. Include each qualifying item once. Updating an existing dictionary or Map value preserves key order."
+    if re.search(r"\b(?:ASCII|ordinal)\b", contract) and target.endswith((".mjs", ".js", ".cjs")):
+        instruction += "\nUse direct string comparison for ordinal order, never localeCompare."
     if worker["inputs"]:
         instruction += "\nImport the supplied functions and use them on the specified inputs."
     return (

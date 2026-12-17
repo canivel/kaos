@@ -249,3 +249,36 @@ async def test_only_reassign_a_unique_documented_export(second, expected):
     other = SimpleNamespace(examples=[], files=["b.py"])
     await example_review.screen([unit, other], "a.py: compute(x)\n" + second, [], None, None, "rid")
     assert case["file"] == expected
+
+
+@pytest.mark.parametrize(
+    ("candidate", "visible", "conflict"),
+    [
+        ([{}], [[[]]], True),
+        ([[]], [[{}]], True),
+        ([[["a", 10]]], [[[[5, 8]]]], True),
+        ([[[1.1, True]]], [[[[5, False]]]], False),
+        ([[[1, None]]], [[[[5, 8]]]], False),
+        ([[[1, "s"]]], [[[[5, 8], [6, "z"]]]], False),
+        ([[["a"]]], [[[[5, 8]]]], False),
+        ([[["a", 0]]], [[]], False),
+        ([{}], [[[]], [{}]], False),
+        ([{}], [], False),
+    ],
+)
+def test_only_confident_container_and_record_mismatches(candidate, visible, conflict):
+    assert example_review._input_conflict(candidate, visible) is conflict
+
+
+@pytest.mark.asyncio
+async def test_mismatched_prediction_does_not_replace_owner_or_seed_capture():
+    unit = SimpleNamespace(
+        files=["tool.py"], examples=[dict(file="tool.py", call="read", args=[[["a", 3]]], expect=3)]
+    )
+    visible = [["read", [[[1, 3]]], 3]]
+    inputs = []
+    stats = await example_review.screen(
+        [unit], "tool.py: read(rows)", visible, None, None, "run", inputs=inputs
+    )
+    assert stats["uncertain"] == 1
+    assert unit.examples == [] and inputs == [[]] and visible == [["read", [[[1, 3]]], 3]]
