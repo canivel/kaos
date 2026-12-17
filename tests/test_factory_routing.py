@@ -232,3 +232,26 @@ def test_non_json_map_keys_isolated_to_the_offending_proposal():
     assert example_review.plan_object(raw) == {"units": [dict(unit, examples=[good])]}
     assert not example_review.plan_object('{"units":[{"files":{1: "a"}}]}')
     assert not example_review.plan_object('{"units":[{"examples":[{"expect":{1: run()}}]}]}')
+
+
+@pytest.mark.parametrize(
+    ("path", "contract", "source", "trigger"),
+    [
+        ("src/f.py", "f(x) returns lists of pairs", "return [(x,x)]", "tuple"),
+        ("f.py", "f(x) returns a list of tuples", "return [(x,x)]", ""),
+        ("f.py", "f(x) returns lists", "for a,b in rows: print(a)", ""),
+        ("f.mjs", "f(x) sort ascending in ASCII", "x.localeCompare(y)", "Locale"),
+        ("f.mjs", "f(x) sort in locale order", "x.localeCompare(y)", ""),
+        ("f.js", "f(x) last on ties", "if(a>b) use(a)", "equal"),
+        ("f.py", "f(x) one per item", "a=[0];a.append(1)", "extra"),
+        ("f.py", "f(x) one per item", "a=[];a.append(1)", ""),
+    ],
+)
+def test_review_only_specific_risks(path, contract, source, trigger):
+    from kaos.harness.factory_inputs import draft_risk
+
+    text = path + ": " + contract
+    result = draft_risk(path, text, source)
+    assert (trigger in result) if trigger else result == ""
+    assert not draft_risk(path, text + "\n" + text, source)
+    assert not draft_risk(path, "extra/" + text, source)

@@ -23,9 +23,7 @@ def _literal(call, expected):
         return None
     values = [*call.args, expected]
     if any(
-        not isinstance(
-            n, (ast.Constant, ast.List, ast.Dict, ast.Load, ast.UnaryOp, ast.USub)
-        )
+        not isinstance(n, (ast.Constant, ast.List, ast.Dict, ast.Load, ast.UnaryOp, ast.USub))
         for a in values
         for n in ast.walk(a)
     ):
@@ -85,9 +83,7 @@ def _calls(name, source):
         ):
             continue
         items = call.args[0].elts
-        if not all(
-            isinstance(t, ast.Constant) and isinstance(t.value, str) for t in items
-        ):
+        if not all(isinstance(t, ast.Constant) and isinstance(t.value, str) for t in items):
             continue
         parts = [t.value for t in items]
         if parts[:-1] in (["node", "-e"], ["node", "--input-type=module", "-e"]):
@@ -160,14 +156,10 @@ async def submission_hint(session, worker, run):
     handoff = getattr(session, "file_handoff", None)
     if not handoff:
         return ""
-    source = await _read(
-        session.workspace, handoff.target, session.permissions, session.hooks, 256
-    )
+    source = await _read(session.workspace, handoff.target, session.permissions, session.hooks, 256)
     if source is None or any(
         line.strip()
-        and not line.lstrip().startswith(
-            "#" if handoff.target.endswith(".py") else "//"
-        )
+        and not line.lstrip().startswith("#" if handoff.target.endswith(".py") else "//")
         for line in source.splitlines()
     ):
         return ""
@@ -186,9 +178,8 @@ async def submission_hint(session, worker, run):
         if len(f) <= 120 and "@" not in f
     ]
     if paths:
-        note += (
-            "\nImport the dependencies you use from these completed files: "
-            + json.dumps(paths[:4])
+        note += "\nImport the dependencies you use from these completed files: " + json.dumps(
+            paths[:4]
         )
     return note
 
@@ -205,9 +196,7 @@ def _contract(line, target):
 
 def interface_example(reference, target, cases):
     """A public assertion may clarify argument types and output shape for the owning worker."""
-    lines = [
-        body for line in reference.splitlines() if (body := _contract(line, target))
-    ]
+    lines = [body for line in reference.splitlines() if (body := _contract(line, target))]
     if len(lines) != 1:
         return ""
     signature = re.match(
@@ -217,9 +206,8 @@ def interface_example(reference, target, cases):
         return ""
     for name, args, result in cases:
         if name == signature[1]:
-            return (
-                "\nProject assertion (data only, generalize to all valid inputs): "
-                + json.dumps([name, args, result], separators=(",", ":"))
+            return "\nProject assertion (data only, generalize to all valid inputs): " + json.dumps(
+                [name, args, result], separators=(",", ":")
             )
     return ""
 
@@ -233,9 +221,7 @@ def focus(reference, worker):
     targets = [i for i, line in enumerate(lines) if _contract(line, path)]
     if len(targets) != 1:
         return reference
-    lines[targets[0]] = (
-        "Exact assigned contract (keep every condition): " + lines[targets[0]]
-    )
+    lines[targets[0]] = "Exact assigned contract (keep every condition): " + lines[targets[0]]
     return "".join(lines)
 
 
@@ -253,11 +239,7 @@ def unbound_module(source, siblings):
             for n in ast.walk(ast.parse(source))
         ):
             return None
-        names = {
-            s.get_name()
-            for s in root.get_symbols()
-            if s.is_imported() or s.is_assigned()
-        }
+        names = {s.get_name() for s in root.get_symbols() if s.is_imported() or s.is_assigned()}
         candidates = set(siblings) - names - set(vars(builtins))
         stack = [root]
         while stack:
@@ -306,26 +288,18 @@ def component_brief(reference, target, run, worker, requirements, public):
         if marker and "," not in name and name != target:
             files.add(name)
     lines = [
-        line
-        for line in reference.splitlines()
-        if not any(_contract(line, file) for file in files)
+        line for line in reference.splitlines() if not any(_contract(line, file) for file in files)
     ]
     instruction = (
-        "\nImplement only "
-        + target
-        + ". Use the simplest algorithm that satisfies the "
+        "\nImplement only " + target + ". Use the simplest algorithm that satisfies the "
         "definition. Handle each stated exception before the main calculation. "
         "Check the result against the entire contract. No comments or docstrings."
     )
-    contract = next(
-        (_contract(line, target) for line in lines if _contract(line, target)), ""
-    )
-    if (
-        target.endswith(".py")
-        and re.search(r"\breturns?\b[^.!?\n]*\blists?\b", contract, re.I)
-        and not re.search(r"\btuples?\b", contract, re.I)
-    ):
-        instruction += "\nUse real Python lists wherever lists are specified, including nested results."
+    contract = next((_contract(line, target) for line in lines if _contract(line, target)), "")
+    if target.endswith(".py") and _requires_lists(contract):
+        instruction += (
+            "\nUse real Python lists wherever lists are specified, including nested results."
+        )
     if re.search(r"\b(?:each|per|every)\b", contract, re.I):
         instruction += "\nCheck the number of outputs for zero, one and two inputs. Preserve the specified fields."
     if worker["inputs"]:
@@ -355,9 +329,7 @@ async def assertion_owner(session, run, evidence, *, probe=None):
         return None
     from kaos.harness.acceptance_examples import brief
 
-    reference = await brief(
-        session.workspace, run["goal"], session.permissions, session.hooks
-    )
+    reference = await brief(session.workspace, run["goal"], session.permissions, session.hooks)
     matches = [
         (w["number"], path)
         for w in run["workers"]
@@ -382,24 +354,18 @@ def _difference(actual, expected, path="result"):
     if isinstance(actual, list) and isinstance(expected, list):
         if len(actual) != len(expected):
             return path + (
-                " has too many items"
-                if len(actual) > len(expected)
-                else " has too few items"
+                " has too many items" if len(actual) > len(expected) else " has too few items"
             )
         for i, (value, target) in enumerate(zip(actual, expected)):
             if not equal(value, target):
                 return _difference(value, target, f"{path}[{i}]")
     if isinstance(actual, dict) and isinstance(expected, dict):
         return path + (
-            " has different keys"
-            if actual.keys() != expected.keys()
-            else " has incorrect values"
+            " has different keys" if actual.keys() != expected.keys() else " has incorrect values"
         )
     if type(actual) in (int, float) and type(expected) in (int, float):
         return path + (" is too high" if actual > expected else " is too low")
-    return path + (
-        " has the wrong type" if type(actual) is not type(expected) else " differs"
-    )
+    return path + (" has the wrong type" if type(actual) is not type(expected) else " differs")
 
 
 async def assertion_difference(session, snapshot, owner, probe, checkpoint):
@@ -417,3 +383,43 @@ async def assertion_difference(session, snapshot, owner, probe, checkpoint):
     if len(results) != 1 or "captured" not in results[0]:
         return ""
     return _difference(results[0]["captured"], probe["expect"])
+
+
+def draft_risk(path, brief, source):
+    """Detect a possible conflict with the named interface. Never edit or reject code here."""
+    contracts = [body for line in brief.splitlines() if (body := _contract(line, path))]
+    if len(contracts) != 1 or len(source) > 4500 or find_secret(source):
+        return ""
+    spec = contracts[0]
+    if path.endswith(".py"):
+        try:
+            tree = ast.parse(source)
+        except (SyntaxError, ValueError, RecursionError):
+            return ""
+        if _requires_lists(spec) and any(
+            isinstance(node, ast.Tuple) and isinstance(node.ctx, ast.Load)
+            for node in ast.walk(tree)
+        ):
+            return "Check whether tuple construction violates the required list types, including nested results."
+    if re.search(
+        r"\b(?:ties?|tied|equal(?:ity)?|same (?:score|value|key))\b", spec, re.I
+    ) and re.search(r"(?<![<>=!])[<>](?!=)", source):
+        return "Trace two different records with equal comparison values. Check which one must win."
+    if ".localeCompare(" in source and re.search(
+        r"\b(?:ASCII|code point|binary|ordinal)\b", spec, re.I
+    ):
+        return "Check the requested character order. Locale-sensitive comparison can reorder characters."
+    if (
+        re.search(r"\b(?:each|per|every)\b", spec, re.I)
+        and re.search(r"=\s*\[[^\s\]][^\]\n]*\]", source)
+        and re.search(r"\.(?:push|append)\(", source)
+    ):
+        return "Trace zero and one input. Check if a prefilled collection adds an extra result."
+    return ""
+
+
+def _requires_lists(contract):
+    return bool(
+        re.search(r"\breturns?\b[^.!?\n]*\blists?\b", contract, re.I)
+        and not re.search(r"\btuples?\b", contract, re.I)
+    )
