@@ -1,0 +1,110 @@
+{
+  "roster": {
+    "original": "failed",
+    "replay": "failed",
+    "disputed": 0,
+    "cases": 5
+  },
+  "palette": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 0,
+    "cases": 5
+  },
+  "segments": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 1,
+    "cases": 5
+  },
+  "paths": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 0,
+    "cases": 5
+  },
+  "ledger_split": {
+    "original": "failed",
+    "replay": "review",
+    "disputed": 1,
+    "cases": 4
+  },
+  "sensor": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 0,
+    "cases": 3
+  },
+  "catalog": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 1,
+    "cases": 5
+  },
+  "packing": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 0,
+    "cases": 3
+  },
+  "walk": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 0,
+    "cases": 3
+  },
+  "deduction": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 2,
+    "cases": 3
+  },
+  "islands": {
+    "original": "review",
+    "replay": "failed",
+    "disputed": 0,
+    "cases": 5
+  },
+  "quotes": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 0,
+    "cases": 5
+  },
+  "bundler": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 0,
+    "cases": 5
+  },
+  "timeline": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 0,
+    "cases": 3
+  },
+  "resample": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 0,
+    "cases": 3
+  },
+  "revision": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 0,
+    "cases": 3
+  },
+  "lexicon": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 0,
+    "cases": 5
+  },
+  "streams": {
+    "original": "review",
+    "replay": "review",
+    "disputed": 0,
+    "cases": 4
+  }
+}

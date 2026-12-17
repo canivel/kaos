@@ -1,0 +1,408 @@
+{
+  "initial": {
+    "decisions": {
+      "classifier": [
+        0,
+        0,
+        false
+      ],
+      "captions": [
+        2,
+        0,
+        false
+      ],
+      "manifest": [
+        1,
+        0,
+        false
+      ],
+      "hotkeys": [
+        2,
+        1,
+        false
+      ],
+      "bundles": [
+        1,
+        1,
+        false
+      ],
+      "cooldown": [
+        1,
+        1,
+        false
+      ],
+      "ballots": [
+        2,
+        2,
+        false
+      ],
+      "mosaic": [
+        4,
+        3,
+        false
+      ],
+      "hysteresis": [
+        1,
+        1,
+        true
+      ]
+    },
+    "transfer": {
+      "cohort": [
+        3,
+        3,
+        true
+      ],
+      "quiet_hours": [
+        0,
+        0,
+        false
+      ],
+      "headings": [
+        1,
+        1,
+        true
+      ],
+      "soundtrack": [
+        1,
+        1,
+        true
+      ],
+      "stockroom": [
+        0,
+        0,
+        true
+      ],
+      "pixel_grid": [
+        2,
+        2,
+        false
+      ],
+      "route_cost": [
+        0,
+        0,
+        false
+      ],
+      "settings_stack": [
+        0,
+        0,
+        false
+      ],
+      "auction": [
+        2,
+        1,
+        true
+      ],
+      "counters": [
+        0,
+        0,
+        true
+      ],
+      "geofence": [
+        1,
+        1,
+        false
+      ],
+      "breakpoints": [
+        1,
+        1,
+        true
+      ]
+    },
+    "branches": {
+      "roster": [
+        1,
+        1,
+        true
+      ],
+      "palette": [
+        0,
+        0,
+        false
+      ],
+      "segments": [
+        0,
+        0,
+        false
+      ],
+      "paths": [
+        2,
+        1,
+        false
+      ],
+      "ledger_split": [
+        0,
+        0,
+        false
+      ],
+      "sensor": [
+        3,
+        2,
+        true
+      ],
+      "catalog": [
+        0,
+        0,
+        false
+      ],
+      "packing": [
+        1,
+        1,
+        false
+      ],
+      "walk": [
+        0,
+        0,
+        false
+      ],
+      "deduction": [
+        1,
+        0,
+        false
+      ],
+      "islands": [
+        1,
+        1,
+        false
+      ],
+      "quotes": [
+        0,
+        0,
+        false
+      ],
+      "bundler": [
+        0,
+        0,
+        false
+      ],
+      "timeline": [
+        1,
+        1,
+        true
+      ],
+      "resample": [
+        2,
+        0,
+        false
+      ],
+      "revision": [
+        0,
+        0,
+        false
+      ],
+      "lexicon": [
+        0,
+        0,
+        false
+      ],
+      "streams": [
+        2,
+        1,
+        false
+      ]
+    }
+  },
+  "experiment": {
+    "decisions": {
+      "classifier": [
+        0,
+        0,
+        true
+      ],
+      "captions": [
+        2,
+        0,
+        false
+      ],
+      "manifest": [
+        1,
+        0,
+        false
+      ],
+      "hotkeys": [
+        2,
+        1,
+        false
+      ],
+      "bundles": [
+        1,
+        1,
+        true
+      ],
+      "cooldown": [
+        1,
+        1,
+        false
+      ],
+      "ballots": [
+        2,
+        2,
+        false
+      ],
+      "mosaic": [
+        4,
+        3,
+        false
+      ],
+      "hysteresis": [
+        1,
+        1,
+        true
+      ]
+    },
+    "transfer": {
+      "cohort": [
+        3,
+        3,
+        true
+      ],
+      "quiet_hours": [
+        0,
+        0,
+        false
+      ],
+      "headings": [
+        1,
+        1,
+        true
+      ],
+      "soundtrack": [
+        1,
+        1,
+        true
+      ],
+      "stockroom": [
+        0,
+        0,
+        true
+      ],
+      "pixel_grid": [
+        2,
+        2,
+        false
+      ],
+      "route_cost": [
+        0,
+        0,
+        false
+      ],
+      "settings_stack": [
+        0,
+        0,
+        false
+      ],
+      "auction": [
+        2,
+        1,
+        true
+      ],
+      "counters": [
+        0,
+        0,
+        true
+      ],
+      "geofence": [
+        1,
+        1,
+        false
+      ],
+      "breakpoints": [
+        1,
+        1,
+        true
+      ]
+    },
+    "branches": {
+      "roster": [
+        1,
+        1,
+        true
+      ],
+      "palette": [
+        0,
+        0,
+        false
+      ],
+      "segments": [
+        0,
+        0,
+        false
+      ],
+      "paths": [
+        2,
+        1,
+        false
+      ],
+      "ledger_split": [
+        0,
+        0,
+        false
+      ],
+      "sensor": [
+        3,
+        2,
+        true
+      ],
+      "catalog": [
+        0,
+        0,
+        false
+      ],
+      "packing": [
+        1,
+        1,
+        false
+      ],
+      "walk": [
+        0,
+        0,
+        false
+      ],
+      "deduction": [
+        1,
+        0,
+        false
+      ],
+      "islands": [
+        1,
+        1,
+        false
+      ],
+      "quotes": [
+        0,
+        0,
+        false
+      ],
+      "bundler": [
+        0,
+        0,
+        false
+      ],
+      "timeline": [
+        1,
+        1,
+        true
+      ],
+      "resample": [
+        2,
+        0,
+        false
+      ],
+      "revision": [
+        0,
+        0,
+        false
+      ],
+      "lexicon": [
+        0,
+        0,
+        false
+      ],
+      "streams": [
+        2,
+        1,
+        false
+      ]
+    }
+  }
+}

@@ -34,6 +34,8 @@ A skipped suite can still return exit code zero. Kaos flags recognized empty and
 
 ## Kaos 4.0 development preview
 
+[Compare Kaos, OpenHands and OpenCode on 18 fresh projects](benchmarks/factory/products/branch-results.md). With the same local Qwen4 model, Kaos passed 16 of 18 original runs. Twelve needed no prediction review. A supplemental check exposed a bug in one disputed patch. [Try a project assertion that generates two more checks](docs/factory-examples.md#derive-a-new-check-from-a-project-test).
+
 [Read the nine-project follow-up](benchmarks/factory/products/decision-results.md). Factory completed seven projects with local Qwen4. Six needed no prediction review. The report also shows which submitted files passed independently and where the generated checks missed bugs.
 
 [Read the private 12-task comparison](benchmarks/factory/products/transfer-dec17-results.md). It separates completed runs, disputed predictions and code that passed only when regraded after the run ended.

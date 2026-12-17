@@ -1,0 +1,182 @@
+[
+  {
+    "task": "ballots",
+    "module": "collaboration",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "0234d2df3866c06e4284986e1504f7a9a701be3f73721c04142d0f4dccb88c45",
+    "calls": 9,
+    "seconds": 24.887,
+    "input": 15833,
+    "output": 1461,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "bundles",
+    "module": "manufacturing",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "e0b04a54d9cdee71dce8bcf8ff53e59433e1f0c3bfbdde23f97fd5c5fe6f522c",
+    "calls": 8,
+    "seconds": 25.765,
+    "input": 12044,
+    "output": 1472,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "captions",
+    "module": "media",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "87be8a99036dd9e470e14cc46acb41a409a155ff36429e2d2e50bb3479a52ae5",
+    "calls": 10,
+    "seconds": 58.214,
+    "input": 26657,
+    "output": 4061,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "classifier",
+    "module": "data science",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "c092ea9377a7c4a6eb5a3a87e4efd8fc7a58c9ba49631e0a9be2632f93ededa8",
+    "calls": 7,
+    "seconds": 23.221,
+    "input": 11023,
+    "output": 1445,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "cooldown",
+    "module": "operations",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "9d16f5dcc45671aefd9d250582860a1a480efefe1e25e76b18a41620e6f61592",
+    "calls": 3,
+    "seconds": 14.327,
+    "input": 1595,
+    "output": 701,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "hotkeys",
+    "module": "editor",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "ba0d1f4b263c2db7ea06dc5c153cdec201edf866633448e1e07c07fe7db1dd96",
+    "calls": 3,
+    "seconds": 18.028,
+    "input": 1452,
+    "output": 1076,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "hysteresis",
+    "module": "instrumentation",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "c62503ee948e3f3e7f12218f92b909d14ce9f83eb0a8cbd0026f0af0dd7433a9",
+    "calls": 3,
+    "seconds": 19.596,
+    "input": 1501,
+    "output": 1117,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "manifest",
+    "module": "deployment",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "58394c58d461c8adff0c094cbd292b3e6966f59c24640a0a0cc67a3c56ca5ccf",
+    "calls": 3,
+    "seconds": 15.819,
+    "input": 1436,
+    "output": 937,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "mosaic",
+    "module": "graphics",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "073d0ac36c32ec0122168857e70e2603bf85b8e4cb37c2b001b724624c6eee2a",
+    "calls": 13,
+    "seconds": 57.583,
+    "input": 39934,
+    "output": 3725,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  }
+]

@@ -57,10 +57,12 @@ async def main(suite=transfer_dec17, *, check_faults=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--suite", choices=["transfer", "decisions"], default="transfer")
+    parser.add_argument("--suite", choices=["transfer", "decisions", "branches"], default="transfer")
     parser.add_argument("--check-faults", action="store_true")
     args = parser.parse_args()
-    if args.suite == "decisions":
+    if args.suite == "branches":
+        import branches as suite
+    elif args.suite == "decisions":
         import decisions as suite
     else:
         suite = transfer_dec17

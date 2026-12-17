@@ -206,3 +206,24 @@ python "$P/transfer_mutations.py" --suite transfer --check-faults
 ```
 
 Each run starts with the first visible assertion on a trusted reference implementation. It reports separately how many temporary comparison changes were detected and whether the selected calls distinguish the seeded bug. Inspect the actual inputs before counting a detected difference as a valid test.
+
+### Private 18-project comparison
+
+The [results](branch-results.md) separate successful runs, patches needing human review, requested files graded in isolation and the subsequent regression experiments. Use an empty `RUN` folder with the [local Qwen4 setup](#private-qwen4-transfer-comparison) and the offline Mac runner. For the original comparison use revision `a309da5`. The supplemental replay tool and follow-up fixes were added later. Keep the original trial directories.
+
+```sh
+P=benchmarks/factory/products
+python "$P/branches.py" --controls
+python "$P/branches.py" "$RUN/matched"
+python "$P/branches.py" "$RUN/matched" --report
+python "$P/decision_audit.py" "$RUN/matched" --branches
+```
+
+With the current private checkout, run the following diagnostics without calling a model.
+
+```sh
+python "$P/review_assertions.py" "$RUN/matched"
+python "$P/transfer_mutations.py" --suite branches --check-faults
+```
+
+The first command replays only reference-confirmed examples against the submitted source files. It uses one-based indices in the flattened original proposal list. The second command measures optional capture against trusted implementations. In `branch-results/trusted-capture.json`, each record gives the number of temporary changes tried, changes detected and whether the separate seeded fault was detected. Model prompts, raw logs and private project data are excluded from the evidence.

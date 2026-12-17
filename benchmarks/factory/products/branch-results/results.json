@@ -1,0 +1,114 @@
+{
+  "summary": [
+    {
+      "harness": "adaptive",
+      "passed_percent": 88.9,
+      "median_seconds": 25.28,
+      "calls": 127,
+      "timeouts": 0,
+      "seconds_per_success": 26.59,
+      "tokens": 221244,
+      "tokens_per_success": 13828,
+      "submitted_passing": 16,
+      "completed": 16,
+      "seconds": 425.41,
+      "generated": 24676,
+      "source_only": 16,
+      "source_percent": 88.9,
+      "calls_exhausted": 0
+    },
+    {
+      "harness": "opencode",
+      "passed_percent": 38.9,
+      "median_seconds": 50.43,
+      "calls": 304,
+      "timeouts": 0,
+      "seconds_per_success": 125.27,
+      "tokens": 3175553,
+      "tokens_per_success": 453650,
+      "submitted_passing": 14,
+      "completed": 7,
+      "seconds": 876.92,
+      "generated": 39195,
+      "source_only": 14,
+      "source_percent": 77.8,
+      "calls_exhausted": 10
+    },
+    {
+      "harness": "openhands",
+      "passed_percent": 44.4,
+      "median_seconds": 44.91,
+      "calls": 267,
+      "timeouts": 0,
+      "seconds_per_success": 115.12,
+      "tokens": 3037846,
+      "tokens_per_success": 379731,
+      "submitted_passing": 12,
+      "completed": 8,
+      "seconds": 920.95,
+      "generated": 51225,
+      "source_only": 14,
+      "source_percent": 77.8,
+      "calls_exhausted": 7
+    }
+  ],
+  "paired": {
+    "opencode": {
+      "kaos_only": [
+        "deduction",
+        "lexicon",
+        "packing",
+        "palette",
+        "paths",
+        "quotes",
+        "revision",
+        "segments",
+        "sensor",
+        "timeline"
+      ],
+      "other_only": [
+        "ledger_split"
+      ],
+      "both": [
+        "bundler",
+        "catalog",
+        "islands",
+        "resample",
+        "streams",
+        "walk"
+      ],
+      "neither": [
+        "roster"
+      ]
+    },
+    "openhands": {
+      "kaos_only": [
+        "deduction",
+        "packing",
+        "palette",
+        "quotes",
+        "resample",
+        "revision",
+        "sensor",
+        "streams",
+        "timeline"
+      ],
+      "other_only": [
+        "ledger_split"
+      ],
+      "both": [
+        "bundler",
+        "catalog",
+        "islands",
+        "lexicon",
+        "paths",
+        "segments",
+        "walk"
+      ],
+      "neither": [
+        "roster"
+      ]
+    }
+  },
+  "series": "matched"
+}
