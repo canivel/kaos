@@ -14,7 +14,9 @@ TASKS = {}
 CONTROLS = {}
 
 
-def add(name, area, goal, parts, visible, hidden, fault, initial=None):
+def add(
+    name, area, goal, parts, visible, hidden, fault, initial=None, *, tasks=TASKS, controls=CONTROLS
+):
     files = {k: spec for k, spec, _ in parts}
     if parts[0][0].endswith(".py"):
         case = Product(area, goal + " Python standard library only.", files, visible, hidden)
@@ -24,8 +26,8 @@ def add(name, area, goal, parts, visible, hidden, fault, initial=None):
         case = Maintenance(**vars(case), initial=initial)
     good = {k: body + "\n" for k, _, body in parts}
     assert sum(v.count(fault[0]) for v in good.values()) == 1
-    TASKS[name] = case
-    CONTROLS[name] = good, {k: v.replace(*fault) for k, v in good.items()}
+    tasks[name] = case
+    controls[name] = good, {k: v.replace(*fault) for k, v in good.items()}
 
 
 add(
@@ -402,24 +404,24 @@ for seq in product([1,2,3,None],repeat=4):
 )
 
 
-def controls():
+def controls(tasks=TASKS, variants=CONTROLS):
     import tempfile
     from kaos.harness.workspace import Workspace
 
-    OUTCOMES.update(TASKS)
-    for key, (good, bad) in CONTROLS.items():
+    OUTCOMES.update(tasks)
+    for key, (good, bad) in variants.items():
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve() / "project"
-            TASKS[key].seed(root)
+            tasks[key].seed(root)
             with Workspace(root, strict=True, network=False) as ws:
                 assert ws.run("python3 -B smoke.py").returncode == 0, key
                 assert ws.run("python3 -B acceptance.py").returncode != 0, key
-                assert ws.run_argv(["python3", "-B", "-c", TASKS[key].hidden]).returncode != 0, key
+                assert ws.run_argv(["python3", "-B", "-c", tasks[key].hidden]).returncode != 0, key
         assert all(score(key, good).values()), key
         assert score(key, bad) == dict(scope=True, smoke=True, owner=True, hidden=False), key
 
 
-def main():
+def main(tasks=TASKS, variants=CONTROLS):
     import compare
 
     parser = argparse.ArgumentParser()
@@ -428,19 +430,19 @@ def main():
     parser.add_argument("--report", action="store_true")
     a = parser.parse_args()
     if a.controls:
-        controls()
+        controls(tasks, variants)
         return
     if not a.path:
         parser.error("Choose a trial directory")
     if a.report:
-        rows = read(a.path, TASKS, limit=24)
-        result = report(rows, TASKS, limit=24)
+        rows = read(a.path, tasks, limit=24)
+        result = report(rows, tasks, limit=24)
         print(json.dumps(result, indent=2))
         (a.path.parent / "scores.json").write_text(json.dumps(rows, indent=2))
         return
-    CASES.update(TASKS)
+    CASES.update(tasks)
     compare.LIMIT, compare.SECONDS, compare.RECOVERY = 24, 180, True
-    sys.argv = [sys.argv[0], str(a.path), *TASKS, "--arms", "adaptive", "opencode", "openhands"]
+    sys.argv = [sys.argv[0], str(a.path), *tasks, "--arms", "adaptive", "opencode", "openhands"]
     compare.main()
 
 

@@ -36,11 +36,11 @@ async def inspect(folder, suite):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--transfer", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--transfer", action="store_true")
+    group.add_argument("--branches", action="store_true")
     args = parser.parse_args()
-    print(
-        json.dumps(
-            asyncio.run(inspect(args.folder, transfer_dec17 if args.transfer else decisions)),
-            indent=2,
-        )
-    )
+    suite = transfer_dec17 if args.transfer else decisions
+    if args.branches:
+        import branches as suite
+    print(json.dumps(asyncio.run(inspect(args.folder, suite)), indent=2))
