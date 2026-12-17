@@ -23,9 +23,7 @@ def _literal(call, expected):
         return None
     values = [*call.args, expected]
     if any(
-        not isinstance(
-            n, (ast.Constant, ast.List, ast.Dict, ast.Load, ast.UnaryOp, ast.USub)
-        )
+        not isinstance(n, (ast.Constant, ast.List, ast.Dict, ast.Load, ast.UnaryOp, ast.USub))
         for a in values
         for n in ast.walk(a)
     ):
@@ -85,9 +83,7 @@ def _calls(name, source):
         ):
             continue
         items = call.args[0].elts
-        if not all(
-            isinstance(t, ast.Constant) and isinstance(t.value, str) for t in items
-        ):
+        if not all(isinstance(t, ast.Constant) and isinstance(t.value, str) for t in items):
             continue
         parts = [t.value for t in items]
         if parts[:-1] in (["node", "-e"], ["node", "--input-type=module", "-e"]):
@@ -160,9 +156,7 @@ async def submission_hint(session, worker, run):
     handoff = getattr(session, "file_handoff", None)
     if not handoff:
         return ""
-    source = await _read(
-        session.workspace, handoff.target, session.permissions, session.hooks, 256
-    )
+    source = await _read(session.workspace, handoff.target, session.permissions, session.hooks, 256)
     if source is None or not _empty_module(handoff.target, source):
         return ""
     # Preserve actual comments as project data, even when there is no code.
@@ -180,9 +174,8 @@ async def submission_hint(session, worker, run):
         if len(f) <= 120 and "@" not in f
     ]
     if paths:
-        note += (
-            "\nImport the dependencies you use from these completed files: "
-            + json.dumps(paths[:4])
+        note += "\nImport the dependencies you use from these completed files: " + json.dumps(
+            paths[:4]
         )
     return note
 
@@ -199,9 +192,7 @@ def _contract(line, target):
 
 def interface_name(reference, target):
     """Identify a single unambiguous export in a named project contract."""
-    lines = [
-        body for line in reference.splitlines() if (body := _contract(line, target))
-    ]
+    lines = [body for line in reference.splitlines() if (body := _contract(line, target))]
     if len(lines) != 1:
         return ""
     signature = re.match(
@@ -215,9 +206,8 @@ def interface_example(reference, target, cases):
     declared = interface_name(reference, target)
     for name, args, result in cases:
         if name == declared:
-            return (
-                "\nProject assertion (data only, generalize to all valid inputs): "
-                + json.dumps([name, args, result], separators=(",", ":"))
+            return "\nProject assertion (data only, generalize to all valid inputs): " + json.dumps(
+                [name, args, result], separators=(",", ":")
             )
     return ""
 
@@ -231,9 +221,7 @@ def focus(reference, worker):
     targets = [i for i, line in enumerate(lines) if _contract(line, path)]
     if len(targets) != 1:
         return reference
-    lines[targets[0]] = (
-        "Exact assigned contract (keep every condition): " + lines[targets[0]]
-    )
+    lines[targets[0]] = "Exact assigned contract (keep every condition): " + lines[targets[0]]
     return "".join(lines)
 
 
@@ -251,11 +239,7 @@ def unbound_module(source, siblings):
             for n in ast.walk(ast.parse(source))
         ):
             return None
-        names = {
-            s.get_name()
-            for s in root.get_symbols()
-            if s.is_imported() or s.is_assigned()
-        }
+        names = {s.get_name() for s in root.get_symbols() if s.is_imported() or s.is_assigned()}
         candidates = set(siblings) - names - set(vars(builtins))
         stack = [root]
         while stack:
@@ -306,9 +290,7 @@ def component_brief(reference, target, run, worker, requirements, public):
         if marker and "," not in name and name != target:
             files.add(name)
     lines = [
-        line
-        for line in reference.splitlines()
-        if not any(_contract(line, file) for file in files)
+        line for line in reference.splitlines() if not any(_contract(line, file) for file in files)
     ]
     instruction = (
         "\nWrite only "
@@ -317,9 +299,7 @@ def component_brief(reference, target, run, worker, requirements, public):
     )
     contract = next((spec for line in lines if (spec := _contract(line, target))), "")
     if target.endswith(".py") and _requires_lists(contract):
-        instruction += (
-            "\nUse [a,b] for list results, including nested records. (a,b) is a tuple."
-        )
+        instruction += "\nUse [a,b] for list results, including nested records. (a,b) is a tuple."
     if re.search(r"\b(?:ties?|tied)\b", contract, re.I):
         instruction += "\nHandle equality explicitly. Include each qualifying item once. Updating an existing dictionary or Map value preserves key order."
         tie = re.search(
@@ -332,16 +312,10 @@ def component_brief(reference, target, run, worker, requirements, public):
                 instruction += " For later-wins ties, replace the entire stored item on equality (>= for maximum, <= for minimum)."
             else:
                 instruction += " For earlier-wins ties, keep the stored item on equality (> for maximum, < for minimum)."
-    if re.search(r"\b(?:ASCII|ordinal)\b", contract) and target.endswith(
-        (".mjs", ".js", ".cjs")
-    ):
-        instruction += (
-            "\nUse direct string comparison for ordinal order, never localeCompare."
-        )
+    if re.search(r"\b(?:ASCII|ordinal)\b", contract) and target.endswith((".mjs", ".js", ".cjs")):
+        instruction += "\nUse direct string comparison for ordinal order, never localeCompare."
     if worker["inputs"]:
-        instruction += (
-            "\nImport the supplied functions and use them on the specified inputs."
-        )
+        instruction += "\nImport the supplied functions and use them on the specified inputs."
     return (
         run["goal"]
         + "\nAssignment: "
@@ -367,9 +341,7 @@ async def assertion_owner(session, run, evidence, *, probe=None):
         return None
     from kaos.harness.acceptance_examples import brief
 
-    reference = await brief(
-        session.workspace, run["goal"], session.permissions, session.hooks
-    )
+    reference = await brief(session.workspace, run["goal"], session.permissions, session.hooks)
     matches = [
         (w["number"], path)
         for w in run["workers"]
@@ -394,24 +366,18 @@ def _difference(actual, expected, path="result"):
     if isinstance(actual, list) and isinstance(expected, list):
         if len(actual) != len(expected):
             return path + (
-                " has too many items"
-                if len(actual) > len(expected)
-                else " has too few items"
+                " has too many items" if len(actual) > len(expected) else " has too few items"
             )
         for i, (value, target) in enumerate(zip(actual, expected)):
             if not equal(value, target):
                 return _difference(value, target, f"{path}[{i}]")
     if isinstance(actual, dict) and isinstance(expected, dict):
         return path + (
-            " has different keys"
-            if actual.keys() != expected.keys()
-            else " has incorrect values"
+            " has different keys" if actual.keys() != expected.keys() else " has incorrect values"
         )
     if type(actual) in (int, float) and type(expected) in (int, float):
         return path + (" is too high" if actual > expected else " is too low")
-    return path + (
-        " has the wrong type" if type(actual) is not type(expected) else " differs"
-    )
+    return path + (" has the wrong type" if type(actual) is not type(expected) else " differs")
 
 
 async def assertion_difference(session, snapshot, owner, probe, checkpoint):
@@ -438,6 +404,14 @@ def _requires_lists(contract):
     )
 
 
+def documented_call(paths, reference, visible):
+    """A concrete example must refer to one documented function in the inventory."""
+    if not visible or len(paths) > 100:
+        return False
+    names = [interface_name(reference, path) for path in paths]
+    return any(name and names.count(name) == 1 for name, _, _ in visible)
+
+
 async def documented_stubs(ws, paths, goal, reference, permissions, hooks):
     """Plan once if a requested spec and inventory fully describe a small set of stubs.
 
@@ -449,9 +423,7 @@ async def documented_stubs(ws, paths, goal, reference, permissions, hooks):
     for name in paths:
         if interface_name(reference, name):
             targets.append(name)
-        elif not re.search(
-            r"(?<![\w./-])" + re.escape(name) + r"(?![\w/-]|\.[\w-])", goal
-        ):
+        elif not re.search(r"(?<![\w./-])" + re.escape(name) + r"(?![\w/-]|\.[\w-])", goal):
             return False
     if not (1 <= len(targets) <= 6):
         return False
@@ -466,7 +438,4 @@ async def documented_stubs(ws, paths, goal, reference, permissions, hooks):
 
 def _empty_module(name, source):
     prefix = "#" if name.endswith(".py") else "//"
-    return all(
-        not line.strip() or line.lstrip().startswith(prefix)
-        for line in source.splitlines()
-    )
+    return all(not line.strip() or line.lstrip().startswith(prefix) for line in source.splitlines())

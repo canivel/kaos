@@ -74,9 +74,7 @@ async def test_plan_from_explicit_stub_inventory(tmp_path):
         ws.write_text("pkg/size.py", "# pending\n")
 
         async def eligible(paths=names, text=spec, hooks=None):
-            return await factory_inputs.documented_stubs(
-                ws, paths, goal, text, perms, hooks
-            )
+            return await factory_inputs.documented_stubs(ws, paths, goal, text, perms, hooks)
 
         assert await eligible()
         assert not await eligible(names + ["unmentioned.txt"])
@@ -88,3 +86,54 @@ async def test_plan_from_explicit_stub_inventory(tmp_path):
         perms.decide.return_value = True
         ws.write_text("pkg/size.py", "def scale(x):return x")
         assert not await eligible()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("source", "single_pass"), [("", True), ("def scale(x):return x", False)])
+async def test_planner_context_matches_the_files(tmp_path, monkeypatch, source, single_pass):
+    from kaos import Kaos
+    from kaos.harness.factory import Factory
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
+    root = tmp_path / "src"
+    root.mkdir()
+    (root / "brief.md").write_text("scale.py: scale(x) doubles x.")
+    (root / "scale.py").write_text(source)
+    (root / "verify.py").write_text("assert scale(3)==6")
+    router = ScriptedRouter(
+        [reply(json.dumps({"units": [{"files": ["scale.py"], "brief": "Implement scale"}]}))]
+    )
+    agent = NativeBackend(router, model="local")
+    db = Kaos(str(tmp_path / "db"))
+    try:
+        factory = Factory(db, lambda _: agent, {})
+        result = await factory.plan(
+            str(root),
+            "Use brief.md. Check with verify.py.",
+            "local",
+            "auto",
+            ceiling="30 calls",
+            acceptance="python verify.py",
+        )
+        assert result["usage"]["calls"] == 1
+        assert (agent.max_iterations == 1) is single_pass
+
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize(
+    ("files", "text", "cases", "available"),
+    [
+        (["x.py"], "x.py: make(values)", [["make", [[1]], 1]], True),
+        (["x.py"], "x.py: make(values)", [], False),
+        (["x.py"], "x.py: make(values)", [["other", [[1]], 1]], False),
+        (["x.py", "y.py"], "x.py: make(values)\ny.py: make(values)", [["make", [[1]], 1]], False),
+    ],
+)
+def test_fast_plans_need_a_matching_interface(files, text, cases, available):
+    from kaos.harness.factory_inputs import documented_call
+
+    assert documented_call(files, text, cases) is available

@@ -790,15 +790,18 @@ class Factory:
                     agent.max_iterations = min(6, max(2, int(calls) // 6)) if calls else 6
                     reference = await acceptance_examples.brief(
                         ws, goal, _permissions(source), hooks.load(self.config))
+                    visible = await factory_inputs.owner_cases(
+                        ws, acceptance, _permissions(source), hooks.load(self.config))
                     if reference:
-                        if ((calls and int(calls) <= 16)
-                                or await factory_inputs.documented_stubs(
+                        # Leave room to inspect the test when its assertion cannot be
+                        # represented as a literal call on a documented interface.
+                        grounded = factory_inputs.documented_call(paths, reference, visible)
+                        if (calls and int(calls) <= 16 and (not acceptance or grounded)) or (
+                                grounded and await factory_inputs.documented_stubs(
                                     ws, paths, goal, reference, _permissions(source), hooks.load(self.config))):
                             agent.max_iterations = 1
                         goal += reference
                     request = goal
-                    visible = await factory_inputs.owner_cases(
-                        ws, acceptance, _permissions(source), hooks.load(self.config))
                     goal += factory_inputs.guidance(visible)
                     agent._system_prompt = (
                         "Plan only. Use the inventory first. Read only what is needed to divide work. "
