@@ -4,7 +4,9 @@
   const request = (action, data = {}) => api('factory', {action, ...data});
   const node = (cls, ...kids) => el('div', {class: 'fx-' + cls}, ...kids);
   const auditText = a => !a ? '' : 'Planner examples · ' + a.agreed + ' matched a second prediction, ' +
-    (a.repeated+a.protected) + ' already covered, ' + (a.uncertain+a.disputed) + ' set aside, ' + a.unchecked + ' without a second prediction.';
+    (a.out_of_range ? plural(a.out_of_range,'input')+' outside stated bounds, ' : '') +
+    (a.realigned ? plural(a.realigned,'file assignment')+' corrected, ' : '') +
+    (a.repeated+a.protected) + ' already covered, ' + (a.uncertain+a.disputed-(a.out_of_range||0)) + ' set aside, ' + a.unchecked + ' without a second prediction.';
   const small = text => el('small', {text});
   const button = (text, onclick, cls = '') => el('button', {type:'button', text, onclick, class:'btn ' + cls});
   const title = text => el('h3', {text});
@@ -833,6 +835,7 @@
           const active=item.status==='active';
           memory.append(node('rule',
             el('strong',{text:plural(item.examples.length,'acceptance example')+' · '+item.status}),
+            item.preserve_inputs&&small('Checks the return value and keeps inputs unchanged.'),
             item.mutation_audit&&small('Temporary changes detected by these examples · '+item.mutation_audit.detected+' of '+item.mutation_audit.attempted),
             ...item.examples.map(c=>el('code',{text:c.file+' · '+c.call+'('+JSON.stringify(c.args).slice(1,-1)+') → '+JSON.stringify(c.expect)})),
             button(active?'Retire examples':'Enable examples',async()=>{
@@ -1902,6 +1905,7 @@
         ...(r.example_results||[]).map(e=>{
           const sample=w[e.worker-1]?.examples?.[e.example-1];
           return node('proof',node(e.status==='passed'?'green':'red',(e.saved?'Saved · ':'')+e.file+' · '+e.call+' · '+e.status),
+            e.inputs_changed===false&&small('Inputs unchanged'),
             e.reason&&small(e.reason),
             sample&&el('code',{text:JSON.stringify(sample.args)+' → '+JSON.stringify(sample.expect)}));
         }),

@@ -11,9 +11,9 @@ from kaos.harness import regression
 from kaos.harness.workspace import WorkspaceError
 
 PROMPT = (
-    "Propose a minimal edge test for each pure Python or JS export using its source file. "
-    "Use one empty or single-item collection where valid, for example args=[[]]. "
-    "Include only certain results. Use strict JSON and quoted keys."
+    "For each pure Python or JS export, test a plausible bug. Pick tiny inputs where a wrong "
+    "implementation gives a different answer. Prefer exact equality at a limit, competing choices, "
+    "or a wraparound. Trace the result before writing it. Use strict JSON and quoted keys."
 )
 _FILE = re.compile(r"(?:[a-zA-Z0-9_@-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:py|js|mjs|cjs)")
 _CALL = re.compile(r"[a-zA-Z][a-zA-Z0-9_]{0,79}")
@@ -88,7 +88,7 @@ def has_tuple(x):
     return False
 
 out = []
-for i,(file,name,args) in enumerate(json.loads(pathlib.Path(".kaos_inputs.json").read_text())):
+for i,(file,name,args,protect) in enumerate(json.loads(pathlib.Path(".kaos_inputs.json").read_text())):
     try:
         path = root / file
         if path.resolve() != path or not path.is_file(): raise ValueError()
@@ -105,8 +105,13 @@ for i,(file,name,args) in enumerate(json.loads(pathlib.Path(".kaos_inputs.json")
         out.append({"error":"load"})
         continue
     try:
+        if protect:
+            original = json.dumps(args, sort_keys=True)
         value = fn(*args)
         value = asyncio.run(value) if inspect.iscoroutine(value) else value
+        if protect and (has_tuple(args) or original != json.dumps(args, sort_keys=True)):
+            out.append({"error":"changed_inputs"})
+            continue
         row = {"value":json.loads(json.dumps(value, allow_nan=False))}
         if has_tuple(value):
             row["tuple"] = True
@@ -117,9 +122,10 @@ print(json.dumps(out, allow_nan=False))
 '''
 _JS = b'''import {readFileSync,realpathSync} from "node:fs";
 import {resolve} from "node:path";
+import {isDeepStrictEqual} from "node:util";
 import {pathToFileURL} from "node:url";
 const out=[];
-for(const [file,name,args] of JSON.parse(readFileSync(".kaos_inputs.json","utf8"))){
+for(const [file,name,args,protect] of JSON.parse(readFileSync(".kaos_inputs.json","utf8"))){
     let fn;
     try{
         if(realpathSync(file)!==resolve(file)) throw Error();
@@ -130,7 +136,10 @@ for(const [file,name,args] of JSON.parse(readFileSync(".kaos_inputs.json","utf8"
         if(typeof fn!=="function") throw Error();
     } catch {out.push({error:"load"});continue;}
     try{
-        const result=JSON.stringify(await fn(...args),(_,v)=>{
+        const original=protect ? JSON.parse(JSON.stringify(args)) : null;
+        const value=await fn(...args);
+        if(protect && !isDeepStrictEqual(original,args)){out.push({error:"changed_inputs"});continue;}
+        const result=JSON.stringify(value,(_,v)=>{
             if(v===undefined||typeof v==="function"||typeof v==="symbol"||
                (typeof v==="number"&&!Number.isFinite(v))) throw Error();
             return v;
@@ -175,7 +184,19 @@ def preflight(ws, workers, denied_rules):
             raise ValueError("Reserved acceptance fixture path in use. Review the examples.")
 
 
-async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False, capture=False, replacement=None):
+def preserves_inputs(goal):
+    """Only enable a hard constraint for an explicit standalone instruction."""
+    if not isinstance(goal, str):
+        return False
+    return any(re.fullmatch(
+        r"(?:do not|don't|never) (?:mutate|modify|change) (?:the |any )?(?:inputs|input (?:arrays|lists|objects|arguments))",
+        sentence.strip(), re.I,
+    ) for sentence in re.split(r"[.!?\n]+", goal))
+
+
+async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False, capture=False,
+                   replacement=None, protect=False):
+    protected = {w["number"] for w in workers if w.get("preserve_inputs") is True}
     cases = [(w["number"], i, case) for w in workers
              for i, case in enumerate(validate(w.get("examples", [])), 1)]
     evidence = []
@@ -191,7 +212,8 @@ async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False,
             for item in batch:
                 item["reason"] = "Command denied or offline sandbox unavailable."
             continue
-        data = encode([[c["file"], c["call"], c["args"]] for _, _, c in group]).encode()
+        data = encode([[c["file"], c["call"], c["args"], protect or n in protected]
+                       for n, _, c in group]).encode()
         checkpoint()
         try:
             result = await asyncio.to_thread(
@@ -205,6 +227,11 @@ async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False,
                 continue
             encode(values)
             for row, (_, _, case), item in zip(values, group, batch):
+                check_inputs = protect or item["worker"] in protected
+                if check_inputs and row == {"error": "changed_inputs"}:
+                    item.update(status="failed", inputs_changed=True,
+                                reason="The function changed an input. The request requires preserving inputs.")
+                    continue
                 if python and isinstance(row, dict) and set(row) == {"value", "tuple"} and row["tuple"] is True:
                     item["reason"] = ("Python returned a tuple. JSON checks compare its values as a list. "
                                       "Use a Python assertion if the container type matters.")
@@ -219,6 +246,8 @@ async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False,
                     continue
                 value = row["value"]
                 item["status"] = "passed" if equal(value, case["expect"]) else "failed"
+                if check_inputs:
+                    item["inputs_changed"] = False
                 if capture:
                     item["captured"] = value
                 if fingerprint:
@@ -280,13 +309,19 @@ def combine(saved, workers):
     """A new suggestion cannot quietly replace or weaken a previously accepted check."""
     seen = {}
     groups = []
+    protected = set()
     for item in saved:
         for case in validate(item["examples"]):
             seen[_key(case)] = case
+            if item.get("preserve_inputs") is True:
+                protected.add(_key(case))
     if len(seen) > 60:
         raise ValueError("Review saved acceptance examples before running more than 60.")
     for n, case in enumerate(seen.values(), 1):
-        groups.append(dict(number=-n, examples=[case]))
+        group = dict(number=-n, examples=[case])
+        if _key(case) in protected:
+            group["preserve_inputs"] = True
+        groups.append(group)
     for worker in workers:
         for case in validate(worker.get("examples", [])):
             prior = seen.setdefault(_key(case), case)
@@ -327,7 +362,8 @@ async def adjudicate(session, before, after, run, checkpoint):
 
     run.pop("disputed_examples", None)
     failures = [r for r in run["example_results"] if r["status"] != "passed"]
-    if not failures or any(r.get("saved") or r["status"] != "failed" for r in failures):
+    if not failures or any(r.get("saved") or r.get("inputs_changed") or r["status"] != "failed"
+                           for r in failures):
         return
     command = run.get("acceptance")
     script = factory_inputs.test_path(command) if command else None
@@ -380,7 +416,8 @@ async def adjudicate(session, before, after, run, checkpoint):
 async def verify(session, before, after, run, checkpoint):
     workers = run["workers"]
     saved = combine(run.get("saved_examples", []), workers)
-    combined = await evaluate(session, after, workers + saved, checkpoint, fingerprint=True)
+    combined = await evaluate(session, after, workers + saved, checkpoint, fingerprint=True,
+                              protect=preserves_inputs(run.get("goal")))
     run["example_results"] = combined
     run["qualified_examples"] = []
     for row in combined:
@@ -406,7 +443,7 @@ async def verify(session, before, after, run, checkpoint):
     proposed = list(fresh.values())[:3]
     if not proposed:
         return
-    group = [dict(number=1, examples=proposed)]
+    group = [dict(number=1, examples=proposed, preserve_inputs=preserves_inputs(run.get("goal")))]
     old = await evaluate(session, before, group, checkpoint, fingerprint=True)
     if not any(r["status"] == "failed" for r in old):
         return

@@ -782,6 +782,7 @@ class Factory:
             with _copy(source, snapshot, rules) as (ws, db):
                 paths = source._shadow("ls-tree", "-r", "-z", "--name-only", snapshot).stdout.split("\0")[:-1]
                 agent = self.backend(model)
+                documented_stubs = False
                 if isinstance(agent, NativeBackend):
                     from kaos.harness import factory_inputs
 
@@ -803,9 +804,11 @@ class Factory:
                         # Leave room to inspect the test when its assertion cannot be
                         # represented as a literal call on a documented interface.
                         grounded = factory_inputs.documented_call(paths, reference, visible)
-                        if (calls and int(calls) <= 16 and (not acceptance or grounded)) or (
-                                grounded and await factory_inputs.documented_stubs(
-                                    ws, paths, goal, reference, _permissions(source), hooks.load(self.config))):
+                        short_plan = calls and int(calls) <= 16 and (not acceptance or grounded)
+                        if grounded and not short_plan:
+                            documented_stubs = await factory_inputs.documented_stubs(
+                                ws, paths, goal, reference, _permissions(source), hooks.load(self.config))
+                        if short_plan or documented_stubs:
                             agent.max_iterations = 1
                         goal += reference
                     request = goal
@@ -838,6 +841,8 @@ class Factory:
                         units = await asyncio.wait_for(
                             planner.split(goal, model, MAX_WORKERS, rid, dependencies=True), 180
                         )
+                        if documented_stubs and units and len(units) == 1:
+                            units[0].brief = factory_inputs.compact_assignment(reference, paths, units[0])
                         if units and isinstance(agent, NativeBackend) and any(u.examples for u in units):
                             from kaos.harness import example_review
 
@@ -1880,12 +1885,22 @@ class Factory:
                     self._save(run)
                     failures = [r for r in run["example_results"] if r["status"] not in ("passed", "disputed")]
                     run["example_review"] = bool(failures) and not run.get("issue") and not any(
-                        r.get("saved") for r in failures
+                        r.get("saved") or r.get("inputs_changed") for r in failures
                     ) and (not run.get("approved_tree") or bool(run.get("recheck_of")))
                     if failures:
                         if any(r["status"] == "unverified" for r in failures):
                             raise ValueError("Could not verify planned examples. Check the runtime, "
                                              "permissions, module and function in Edit plan.")
+                        if any(r.get("inputs_changed") for r in failures):
+                            owners = {r["worker"] for r in failures}
+                            owner = next(iter(owners)) if len(owners) == 1 else None
+                            if (owner and all(r.get("inputs_changed") and r["file"] in
+                                              run["workers"][owner - 1]["files"] for r in failures)):
+                                run["diagnosis"] = dict(category="behavior", worker=owner, exit=1,
+                                                        reason="changed_inputs")
+                                raise factory_recovery.AcceptanceFailure(
+                                    "A function changed an input that must be preserved.")
+                            raise ValueError("Input preservation failed. Review the combined changes.")
                         if run.get("example_audit", {}).get("unchecked") and run["example_review"]:
                             raise ValueError("A model-proposed answer disagrees with the build. "
                                              "Review the expected answer before retrying.")
@@ -2060,6 +2075,7 @@ class Factory:
                     status = "active" if mode == run["mode"] == "auto" and not unchecked else "pending"
                     self.afs.set_state(rid, acceptance_examples.KEY, dict(
                         id=rid, scope=ws.scope, status=status, examples=run["qualified_examples"],
+                        preserve_inputs=acceptance_examples.preserves_inputs(run["goal"]),
                         base=run["base"], tree=run["tree"]))
                     run["savedExampleStatus"] = status
                 if mode != "off" and any(e["qualified"] for e in run.get("browser", [])):

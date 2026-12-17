@@ -8,6 +8,17 @@ import re
 # discard or replace each one, or provide a contract in any language.
 _SIGNALS = (
     (
+        "optimum",
+        r"(?:minimum|maximum|lowest|highest|least|best|greatest)(?: total| possible)? "
+        r"(?:cost|price|reward|score|profit|distance|value|duration|sum)|cheapest|shortest path",
+        "Check a later option that beats the first valid one. Stop early only if no better result is possible.",
+    ),
+    (
+        "cycle",
+        r"cross(?:es|ing)? midnight|wrap(?:s|ped|ping)?(?: around|around| over)|cyclic (?:range|interval)",
+        "Trace both sides of the wrap in the stated units. Include the exact boundary.",
+    ),
+    (
         "lower",
         r"at least|no less than|minimum|lower bound|floor of",
         "Check below, at and above the minimum. Include zero and a small positive value when valid.",

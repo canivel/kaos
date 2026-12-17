@@ -73,6 +73,16 @@ kaos factory examples --cwd . --enable RUN_ID
 
 Use the ID printed by capture. It ignores any supplied expected answers. Capture is for an existing implementation you trust. A new feature needs requirements and tests that describe the intended change.
 
+## Check what changes outside the return value
+
+Ask Factory to “Sort the records by score. Do not mutate inputs.” Give it a Python or JavaScript function that accepts a collection. Include an example with records in reverse order. A function can return the right result and still reorder a list that the caller uses elsewhere.
+
+Kaos compares the arguments just before and just after the call in the same offline test. It checks nested data too. Look for **Inputs unchanged** in Verification. If one worker owns the failing file and you enabled **Retry once**, that worker can correct the change within the existing budget. A changed input cannot be approved as a disputed prediction.
+
+This check requires an explicit sentence in the build goal and an executable example. “Do not modify inputs.” and “Never change the input arrays.” also work. It detects differences visible after the call. It cannot detect a temporary write that the function reverses before returning. Keep the instruction out of tasks that intentionally change inputs.
+
+When a saved example qualifies by failing repeatedly on the original code and passing on the patch, the input check stays with it. Review pending checks before enabling them. A later model runs the same enabled check without needing the original conversation. Retiring the example also retires its input check.
+
 ## Test whether your examples catch a regression
 
 Suppose a shipping rate applies to orders of **at least two items**. One item costs the regular rate. A test for one item alone cannot distinguish `quantity >= 2` from `quantity > 2`.
@@ -86,6 +96,10 @@ Only run this on trusted functions. Try each proposed input against your require
 ## Check a proposed answer
 
 If a planner puts an extra list around a fixed set of values, Kaos can remove that layer before running the test. For example, a written interface might declare `limits [low,high]` and a project test might pass `[2,9]`. A generated `[[4,8]]` can then become `[4,8]`. This requires a matching parameter name, an unambiguous declaration and compatible literal values in the project test. Your own examples and saved answers stay unchanged.
+
+The planner looks for a small example that would expose a plausible mistake. For an optimization task, the first valid answer might cost more than a later one. For a cyclic interval, test both sides of the wrap. These suggestions leave your verification commands unchanged.
+
+A complete swap between single-file assignments can be corrected when each documented function has a unique target and the proposed file names and calls agree on the swap. Ambiguous ownership stays unchanged. The planner can set aside generated inputs outside an explicit integer range such as `levels(n) takes integers 1..5.` It preserves tests that request invalid-input handling and leaves hand-written and saved answers alone.
 
 The native planner removes duplicate calls, respects enabled checks and checks simple function signatures locally. With no extra model call, **Simple** shows how many predictions still need confirmation. When an unchecked answer disagrees, review it before a retry. A qualifying set from that plan stays pending even in Automatic mode.
 

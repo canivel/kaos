@@ -285,6 +285,27 @@ def interface_example(reference, target, cases):
     return ""
 
 
+def compact_assignment(reference, paths, unit):
+    """For a single worker building documented stubs, avoid restating the spec in model prose."""
+    targets = {p: name for p in paths if (name := interface_name(reference, p))}
+    if (len(targets) < 2 or set(unit.files) != set(targets)
+            or len(set(targets.values())) != len(targets)):
+        return unit.brief
+    names = ", ".join(targets[p] for p in unit.files)
+    text = f"Implement {names} from the requested specification. Verify each return type before integration."
+    return text if len(text) < len(unit.brief) else unit.brief
+
+
+def _decision_test(contract):
+    """Use one relevant test idea in place of a generic reminder."""
+    from kaos.harness.case_plan import suggestions
+
+    for case in suggestions(contract, limit=1):
+        if case["kind"] in ("optimum", "cycle"):
+            return case["text"]
+    return ""
+
+
 def focus(reference, worker):
     """Identify the exact interface line in a named spec without copying or rewriting it."""
     _, marker, path = worker.get("task", "").rpartition("\nFiles: ")
@@ -294,8 +315,9 @@ def focus(reference, worker):
     targets = [i for i, line in enumerate(lines) if _contract(line, path)]
     if len(targets) != 1:
         return reference
+    test = _decision_test(_contract(lines[targets[0]], path))
     lines[targets[0]] = "Exact assigned contract (keep every condition): " + lines[targets[0]]
-    return "".join(lines)
+    return "".join(lines) + ("\n" + test if test else "")
 
 
 def unbound_module(source, siblings):
@@ -365,12 +387,9 @@ def component_brief(reference, target, run, worker, requirements, public):
     lines = [
         line for line in reference.splitlines() if not any(_contract(line, file) for file in files)
     ]
-    instruction = (
-        "\nWrite only "
-        + target
-        + ". Use the exact public contract. Check field order, output size and boundaries."
-    )
     contract = next((spec for line in lines if (spec := _contract(line, target))), "")
+    test = _decision_test(contract) or "Check field order, output size and boundaries."
+    instruction = "\nWrite only " + target + ". Use the exact public contract. " + test
     if target.endswith(".py") and _requires_lists(contract):
         instruction += "\nUse [a,b] for list results, including nested records. (a,b) is a tuple."
     if re.search(r"\b(?:ties?|tied)\b", contract, re.I):

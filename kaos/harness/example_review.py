@@ -265,6 +265,108 @@ def _run_partition(case, request):
     return None
 
 
+_INTEGER_DOMAIN = re.compile(
+    r"(?:takes|accepts|uses) (?:only )?integers?(?: [a-zA-Z]+)? "
+    r"(?:in )?(-?\d{1,15})\.\.(-?\d{1,15})\s*(?:[.;]|$)", re.I
+)
+
+
+def _outside_domain(case, reference, visible):
+    """Set aside a model input outside a declared range. Never clamp it or infer an answer."""
+    call = case["call"]
+    params = _signature(call, reference)
+    if not params or len(params) != len(case["args"]):
+        return False
+    # Error-handling contracts often need deliberately invalid inputs.
+    if re.search(r"\b(?:invalid|reject\w*|clamp\w*|raise\w*|throw\w*|error\w*|"
+                 r"out of (?:bounds|range)|out-of-range|outside (?:the )?(?:(?:valid|allowed) )?(?:range|domain|bounds)|overflow)\b",reference,re.I):
+        return False
+
+    def declaration(name):
+        matches = re.findall(r"\b" + re.escape(name) + r"\([^()\n]*\)\s*([^\n]*)", reference)
+        return matches[0] if len(matches) == 1 else ""
+
+    body = declaration(call)
+    source = call
+    # Propagate only to identically named parameters of an explicit, direct dependency.
+    dependency = re.match(r"uses ([a-zA-Z_]\w*)\s*\.",body)
+    if dependency and ".." not in body:
+        source = dependency[1]
+        body = declaration(source)
+    names = _signature(source,reference)
+    match = _INTEGER_DOMAIN.match(body)
+    if not names or not match or body.count("..") != 1:
+        return False
+    low,high = map(int,match.groups())
+    if low > high:
+        return False
+
+    def conflicts(fields,args):
+        return any(k in names and type(v) in (int,float) and not low <= v <= high
+                   for k,v in zip(fields,args))
+
+    for name, args, _ in visible:
+        if name in {source,call} and conflicts(params if name==call else names,args):
+            return False
+    return conflicts(params,case["args"])
+
+
+def _align_assignments(units, reference):
+    """Repair only a complete permutation of single-file, single-export assignments."""
+    from kaos.harness.factory_inputs import interface_name
+    from kaos.harness.acceptance_examples import validate
+
+    if len(units) < 2 or any(len(getattr(u, "files", ())) != 1 for u in units):
+        return 0
+    paths = [u.files[0] for u in units]
+    if len(set(paths)) != len(paths) or not all(
+        re.fullmatch(r"[a-zA-Z0-9_-]+\.(?:py|js|mjs|cjs)", path) for path in paths
+    ):
+        return 0
+    targets = {interface_name(reference, path): path for path in paths}
+    if "" in targets or len(targets) != len(paths):
+        return 0
+    mapping = {}
+    for unit, path in zip(units, paths):
+        calls = {c["call"] for c in unit.examples}
+        if len(calls) != 1 or any(c["file"] != path for c in unit.examples):
+            return 0
+        call = next(iter(calls))
+        target = targets.get(call)
+        if not target or target.rsplit(".", 1)[1] != path.rsplit(".", 1)[1]:
+            return 0
+        # Do not reinterpret a worker that names a different interface or a shared module.
+        if target != path and not re.search(
+            r"\b" + re.escape(call) + r"\s*\([^()\n]*\)\s+(?:in|inside)\s+"
+            + re.escape(path) + r"(?![\w/-]|\.\w)", unit.brief
+        ):
+            return 0
+        mapping[path] = target
+    if set(mapping.values()) != set(paths) or all(k == v for k, v in mapping.items()):
+        return 0
+    pattern = re.compile(r"(?<![\w./-])(?:" + "|".join(map(re.escape, paths)) + r")(?![\w/-]|\.\w)")
+
+    def rename(text):
+        return pattern.sub(lambda m: mapping[m[0]], text)
+
+    updates = []
+    for unit, path in zip(units, paths):
+        brief, deliverable, criteria = map(rename, (unit.brief, unit.deliverable, unit.criteria))
+        if (len(brief + "\nFiles: " + mapping[path]) > 3000 or len(deliverable) > 300
+                or len(criteria) > 500):
+            return 0
+        try:
+            examples = validate([dict(c, file=mapping[path]) for c in unit.examples])
+        except ValueError:
+            return 0
+        updates.append((unit, mapping[path], brief, deliverable, criteria, examples))
+    for unit, path, brief, deliverable, criteria, examples in updates:
+        unit.files = [path]
+        unit.brief, unit.deliverable, unit.criteria = brief, deliverable, criteria
+        unit.examples = examples
+    return sum(k != v for k, v in mapping.items())
+
+
 async def screen(
     units,
     request,
@@ -279,6 +381,7 @@ async def screen(
     inputs=None,
 ):
     """Only compare model suggestions. Never rewrite a saved or user-authored case."""
+    aligned = _align_assignments(units, request) if has_reference else 0
     candidates = [(u, c) for u in units for c in u.examples]
     if not candidates:
         return None
@@ -292,6 +395,8 @@ async def screen(
         unchecked=0,
         status="local",
     )
+    if aligned:
+        stats["realigned"] = aligned
     novel = []
     seeds = {id(u): [] for u in units}
     exports = {}
@@ -330,6 +435,11 @@ async def screen(
             continue
         # Keep the owner's tests. An inferred call with a different input schema
         # needs confirmation before it can be a blocking example or a capture seed.
+        if (has_reference and exports_by_path.get(case["file"]) == case["call"]
+                and len(exports[case["call"]]) == 1 and _outside_domain(case, request, visible)):
+            stats["out_of_range"] = stats.get("out_of_range", 0) + 1
+            omit(unit, case, "uncertain")
+            continue
         observed = [args for name, args, _ in visible if name == case["call"]]
         if (
             len(exports[case["call"]]) == 1

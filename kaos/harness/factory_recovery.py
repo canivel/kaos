@@ -182,6 +182,9 @@ def instruction(run, worker):
     info = run.get("recovery")
     if not info or info["worker"] != worker["number"]:
         return ""
+    if info.get("reason") == "changed_inputs":
+        return ("\nA call modified its inputs. Keep caller data unchanged, including nested values. "
+                "Work on a copy where needed.")
     if info.get("reason") == "example":
         from kaos.harness.acceptance_examples import encode
         example = worker["examples"][info["example"] - 1]

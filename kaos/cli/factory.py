@@ -211,7 +211,7 @@ def history(obj):
 
 @factory.command()
 @click.argument("run_id")
-@click.option("--summary", is_flag=True, help="Show outputs, verification and retry diagnostics without the patch or logs.")
+@click.option("--summary", is_flag=True, help="Show outputs, example results, input changes and retry diagnostics without the patch or logs.")
 @click.pass_obj
 def show(obj, run_id, summary):
     """Read a build, including the patch, test output and evidence."""
