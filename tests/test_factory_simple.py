@@ -58,6 +58,7 @@ async def test_simple_adapts_pattern_and_uses_project_commands(service):
         f, str(root), "Profile card", "local", "auto", "20 calls", approved=True
     ) == {"id": "build"}
     assert f.plan.await_args.args[1] == "Profile card"
+    assert f.plan.await_args.kwargs["acceptance"] == "python acceptance.py"
     prompt = f.plan.await_args.kwargs["_guidance"]
     assert "Design a" in prompt and "private" not in prompt
     assert f.start.call_args.args == (

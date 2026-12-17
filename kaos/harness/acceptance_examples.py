@@ -12,7 +12,7 @@ from kaos.harness.workspace import WorkspaceError
 
 PROMPT = (
     "For pure Python or JS exports, fill examples with 1-3 actual input/output cases including "
-    'a boundary from the contract. Use real paths and values. '
+    'a boundary from the contract. Use real paths and values. Check argument nesting, equality at cutoffs, and ties. '
     "Use [] for unsupported or uncertain cases. "
 )
 _FILE = re.compile(r"(?:[a-zA-Z0-9_@-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:py|js|mjs|cjs)")

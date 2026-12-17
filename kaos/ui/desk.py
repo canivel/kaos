@@ -1772,7 +1772,9 @@ async def api_factory(request: Request) -> JSONResponse:
                 delivery = await asyncio.to_thread(factory_environment.plan,cwd,data.get("goal"),data.get("target","auto"))
                 if d.plan_request:
                     raise ValueError("A planner is already running.")
-                task = asyncio.create_task(f.plan(cwd, data.get("goal"), data["model"], mode, prefs["budget"], delivery))
+                task = asyncio.create_task(f.plan(
+                    cwd, data.get("goal"), data["model"], mode, prefs["budget"], delivery,
+                    **({"acceptance": data["acceptance"]} if data.get("acceptance") else {})))
             d.plan_request = (str(rid or ""), task)
             try:
                 return JSONResponse(await task)

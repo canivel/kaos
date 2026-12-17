@@ -119,6 +119,7 @@ async def start(
     try:
         result = await factory.plan(
             str(root), goal, model, mode, ceiling, delivery,
+            **({"acceptance": acceptance} if acceptance else {}),
             **({"_guidance": guidance} if guidance else {}),
         )
     except ValueError as exc:

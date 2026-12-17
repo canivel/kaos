@@ -913,7 +913,7 @@
         el('div',{class:'fx-outcome ' + kind,role:'status'},el('i',{text:icon,'aria-hidden':'true'}),
           el('div',{},el('strong',{text:message}),small(detail))));
       try {
-        const data = await request('plan', {id,cwd:cwd.value.trim(),goal:goal.value,model,target:environment.choice.value});
+        const data = await request('plan', {id,cwd:cwd.value.trim(),goal:goal.value,model,target:environment.choice.value,acceptance:acceptance.value.trim()});
         if (epoch !== ticket) return;
         if (stopped || data.cancelled) {
           result('stopped','■','Planning stopped','Your original assignments are unchanged.');

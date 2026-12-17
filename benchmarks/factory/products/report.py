@@ -11,9 +11,9 @@ from cases import CASES
 ARMS = ("adaptive", "general", "opencode", "openhands")
 
 
-def report(rows, cases=None):
+def report(rows, cases=None, *, arms=ARMS, limit=24):
     cases = CASES if cases is None else cases
-    expected = {(name, arm) for name in cases for arm in ARMS}
+    expected = {(name, arm) for name in cases for arm in arms}
     if (
         not isinstance(rows, list)
         or len(rows) != len(expected)
@@ -22,17 +22,14 @@ def report(rows, cases=None):
         raise ValueError("Expected one attempt per task and harness.")
     for name in cases:
         group = [r for r in rows if r["task"] == name]
-        if len({r["contract"] for r in group}) != 1 or {r["position"] for r in group} != {
-            1,
-            2,
-            3,
-            4,
-        }:
+        if len({r["contract"] for r in group}) != 1 or {
+            r["position"] for r in group
+        } != set(range(1, len(arms) + 1)):
             raise ValueError(f"Inconsistent assignment or order for {name}")
         for r in group:
             if (
                 r["module"] != cases[name].module
-                or not 1 <= r["calls"] <= 24
+                or not 1 <= r["calls"] <= limit
                 or not math.isfinite(r["seconds"])
                 or r["seconds"] <= 0
             ):
@@ -44,7 +41,7 @@ def report(rows, cases=None):
             if r["passed"] is not passed:
                 raise ValueError(f"Inconsistent verdict on {name}")
     metered = all(type(r[k]) is int and r[k] >= 0 for r in rows for k in ("input", "output"))
-    for arm in ARMS:
+    for arm in arms:
         records = [r for r in rows if r["arm"] == arm]
         wins = sum(r["passed"] for r in records)
         totals = dict(

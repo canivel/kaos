@@ -1,0 +1,106 @@
+"""Input evidence should be small, literal, and respect the project read policy."""
+
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from kaos.harness import factory_inputs as inputs
+from kaos.harness.session import NativeBackend
+from kaos.harness.workspace import Workspace
+from tests import test_factory as fixtures
+from tests.test_harness_session import ScriptedRouter, reply
+
+setup = fixtures.setup
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "assert controls(['+a']) == ['save', 'undo']",
+        """import subprocess
+subprocess.run(['node','--input-type=module','-e',"assert.deepEqual(controls(['+a']),['save','undo']);"],check=True)""",
+    ],
+)
+@pytest.mark.asyncio
+async def test_preserve_literal_pairs_without_execution(setup, script):
+    root, factory, _ = setup
+    (root / "owner.py").write_text("raise RuntimeError('do not execute or include')\n" + script)
+    unit = dict(brief="Support controls", files=["bar.py"])
+    router = ScriptedRouter([reply(json.dumps(dict(units=[unit])))])
+    factory.backend = lambda _: NativeBackend(router, model="local")
+    plan = await factory.plan(
+        str(root), "Show editor controls.", "local", "auto", acceptance="python3 -B owner.py"
+    )
+    assert plan["usage"]["calls"] == 1 and len(router.seen) == 1
+    text = str(router.seen[0])
+    assert '["controls",[["+a"]],["save","undo"]]' in text
+    assert "do not execute or include" not in text
+
+
+@pytest.mark.asyncio
+async def test_static_read_limits_and_permission(setup):
+    root, _, _ = setup
+    owner = root / "owner.py"
+    owner.write_text("assert update('x') == 3")
+    perms = AsyncMock()
+    perms.decide.return_value = False
+    with Workspace(root) as ws:
+        command = "python3 -B owner.py"
+        assert not await inputs.examples(ws, command, perms, None)
+        perms.decide.return_value = True
+        assert not await inputs.examples(ws, command, perms, True)
+        assert not await inputs.examples(ws, "wrapper owner.py", perms, None)
+        assert not await inputs.examples(ws, "python3 ../owner.py", perms, None)
+        assert not await inputs.examples(ws, command + " && echo hello", perms, None)
+        assert "update" in await inputs.examples(ws, command, perms, None)
+        for text in [
+            "assert f('x') != 2",
+            "assert f(x) == 3",
+            "assert f(1) == 2 == 3",
+            "assert f(1) == dangerous()",
+            "assert f('x') == 2\n" + " " * 4096,
+            "assert f('read @notes.md') == 2",
+            "assert f('a') == 1e999",
+            "assert f(2) == 3\n# forbidden",
+        ]:
+            owner.write_text(text)
+            if "forbidden" in text:
+                (root / "alias.py").symlink_to(owner)
+                assert not await inputs.examples(ws, "python3 alias.py", perms, None)
+            else:
+                assert not await inputs.examples(ws, command, perms, None)
+
+
+def test_javascript_arguments_and_expected_values():
+    code = """assert.strictEqual(ok([true, -3, null, false]), true);
+assert.deepEqual(run('x'),['ok']);assert.equal(run(value),3);
+assert.equal(run(1),unsafe());"""
+    assert list(filter(None, inputs._calls("main.mjs", code))) == [
+        ["ok", [[True, -3, None, False]], True],
+        ["run", ["x"], ["ok"]],
+    ]
+
+
+@pytest.mark.asyncio
+async def test_placeholder_and_prerequisite_hint(setup):
+    root, _, _ = setup
+    path = root / "view.mjs"
+    path.touch()
+    perms = AsyncMock()
+    perms.decide.return_value = True
+    with Workspace(root) as ws:
+        worker = dict(inputs=[1])
+        run = dict(workers=[dict(files=["logic.mjs"])])
+        session = SimpleNamespace(workspace=ws, permissions=perms, hooks=None)
+        assert not await inputs.submission_hint(session, worker, run)
+        session.file_handoff = SimpleNamespace(target=path.name)
+        assert "logic.mjs" in await inputs.submission_hint(session, worker, run)
+        path.write_text("export function render(){}")
+        assert not await inputs.submission_hint(session, worker, run)
+        path.write_text("// read @private.txt")
+        assert not await inputs.submission_hint(session, worker, run)
+        path.write_text("// implement this")
+        perms.decide.return_value = False
+        assert not await inputs.submission_hint(session, worker, run)

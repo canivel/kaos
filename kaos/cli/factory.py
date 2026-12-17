@@ -73,12 +73,13 @@ def preflight(ctx, spec):
 @click.option(
     "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
 )
+@click.option("--acceptance", default="", help="Project acceptance command for planning and verification.")
 @click.pass_obj
-def plan(obj, goal, model, verify, cwd):
+def plan(obj, goal, model, verify, cwd, acceptance):
     """Let the model choose workers, tasks and dependencies. Review before running."""
     service, mode = obj
-    result = execute(lambda: asyncio.run(service.plan(cwd, goal, model, mode)))
-    emit(dict(cwd=cwd, goal=goal, verify=verify, acceptance="", **result))
+    result = execute(lambda: asyncio.run(service.plan(cwd, goal, model, mode, acceptance=acceptance)))
+    emit(dict(cwd=cwd, goal=goal, verify=verify, acceptance=acceptance, **result))
 
 
 @factory.command()

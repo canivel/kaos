@@ -190,6 +190,7 @@ if __name__ == "__main__":
         controls()
     else:
         CASES.update(TASKS)
+        compare.RECOVERY = True
         compare.LIMIT = 16
         compare.SECONDS = 180
         if len(sys.argv) == 2:

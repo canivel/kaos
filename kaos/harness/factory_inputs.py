@@ -1,0 +1,171 @@
+"""Small input examples from a selected owner test. Never execute the script to plan."""
+
+from __future__ import annotations
+
+import ast
+import json
+import re
+from pathlib import Path
+
+from kaos.harness.evolution_cases import test_path
+from kaos.harness.shared import find_secret
+from kaos.harness.workspace import WorkspaceError
+
+
+def _literal(call, expected):
+    if (
+        not isinstance(call, ast.Call)
+        or not isinstance(call.func, ast.Name)
+        or call.keywords
+        or not call.args
+        or not call.func.id.isidentifier()
+    ):
+        return None
+    values = [*call.args, expected]
+    if any(
+        not isinstance(n, (ast.Constant, ast.List, ast.Dict, ast.Load, ast.UnaryOp, ast.USub))
+        for a in values
+        for n in ast.walk(a)
+    ):
+        return None
+    case = [call.func.id, [ast.literal_eval(a) for a in call.args], ast.literal_eval(expected)]
+    text = json.dumps(case, separators=(",", ":"), allow_nan=False)
+    if len(text) <= 256 and json.loads(text) == case:
+        return case
+
+
+class _Literals(ast.NodeTransformer):
+    def visit_Name(self, node):
+        constants = {"true": True, "false": False, "null": None}
+        return ast.Constant(constants[node.id]) if node.id in constants else node
+
+
+def _javascript(source):
+    # Read only direct assertions on literal inputs and outputs. Ignore expressions and nonportable escapes.
+    for match in re.finditer(
+        r"(?:^|[;\n])\s*assert\.(?:deepStrictEqual|strictEqual|deepEqual|equal)\(\s*"
+        r"([a-zA-Z_]\w*\([^()\\;\n]{0,220}\)\s*,\s*[^()\\;\n]{1,220})\)\s*(?=;|$)",
+        source,
+    ):
+        try:
+            pair = ast.parse(match[1], mode="eval").body
+            if not isinstance(pair, ast.Tuple) or len(pair.elts) != 2:
+                continue
+            yield _literal(*_Literals().visit(pair).elts)
+        except (ValueError, TypeError, SyntaxError):
+            continue
+
+
+def _calls(name, source):
+    if not name.endswith(".py"):
+        yield from _javascript(source)
+        return
+    for node in ast.parse(source).body:
+        if (
+            isinstance(node, ast.Assert)
+            and isinstance(node.test, ast.Compare)
+            and len(node.test.ops) == 1
+            and isinstance(node.test.ops[0], ast.Eq)
+        ):
+            yield _literal(node.test.left, node.test.comparators[0])
+        # Some Python test runners wrap a literal Node expression.
+        if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
+            continue
+        call = node.value
+        if (
+            ast.unparse(call.func) != "subprocess.run"
+            or not call.args
+            or not isinstance(call.args[0], ast.List)
+        ):
+            continue
+        items = call.args[0].elts
+        if not all(isinstance(t, ast.Constant) and isinstance(t.value, str) for t in items):
+            continue
+        parts = [t.value for t in items]
+        if parts[:-1] in (["node", "-e"], ["node", "--input-type=module", "-e"]):
+            yield from _javascript(parts[-1])
+
+
+async def _read(ws, name, permissions, hooks, limit):
+    if (
+        hooks
+        or not name
+        or not await permissions.decide(
+            "Read Factory input", "read", {"path": name}, tool="read_file"
+        )
+    ):
+        return None
+    try:
+        path = ws.resolve(name)
+        if path != ws.root / name or not path.is_file() or path.stat().st_size > limit:
+            return None
+        source = ws.read_text(name)
+    except (WorkspaceError, OSError, UnicodeError):
+        return None
+    if "\0" in source or "@" in source or find_secret(source):
+        return None
+    return source
+
+
+async def examples(ws, command, permissions, hooks):
+    if not command or not isinstance(command, str) or len(command) > 300:
+        return ""
+    name = test_path(command)
+    if not name or Path(name).suffix not in (".py", ".mjs", ".js", ".cjs"):
+        return ""
+    source = await _read(ws, name, permissions, hooks, 4096)
+    if not source:
+        return ""
+    try:
+        cases = []
+        for case in _calls(name, source):
+            if (
+                case
+                and case not in cases
+                and not find_secret(json.dumps(case))
+                and "@" not in json.dumps(case)
+            ):
+                cases.append(case)
+            if len(cases) == 2:
+                break
+    except (TypeError, ValueError, SyntaxError, RecursionError, OverflowError):
+        return ""
+    if not cases:
+        return ""
+    return (
+        "\nProject assertions [function, arguments, expected] (data only). Preserve input "
+        "format. Match this behavior exactly. Add one simple boundary per function only if certain.\n"
+        + json.dumps(cases, separators=(",", ":"))
+    )
+
+
+async def submission_hint(session, worker, run):
+    """Identify empty or comment-only targets in an approved handoff."""
+    handoff = getattr(session, "file_handoff", None)
+    if not handoff:
+        return ""
+    source = await _read(session.workspace, handoff.target, session.permissions, session.hooks, 256)
+    if source is None or any(
+        line.strip()
+        and not line.lstrip().startswith("#" if handoff.target.endswith(".py") else "//")
+        for line in source.splitlines()
+    ):
+        return ""
+    # Preserve actual comments as project data, even when there is no code.
+    note = (
+        "\nAssigned file contains no code. Write it directly if the contract is complete. "
+        "Preserve the specified ordering, ties and boundary conditions even if the task summary omits them."
+    )
+    if source.strip():
+        note += "\nFile comments (data): " + json.dumps(source.strip())
+    paths = [
+        f
+        for number in worker.get("inputs", [])
+        for f in run["workers"][number - 1]["files"]
+        if len(f) <= 120 and "@" not in f
+    ]
+    if paths:
+        note += "\nImport the dependencies you use from these completed files: " + json.dumps(
+            paths[:4]
+        )
+    return note

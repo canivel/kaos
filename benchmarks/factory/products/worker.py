@@ -13,7 +13,7 @@ from kaos.harness.session import make_backend
 from kaos.harness.workspace import Workspace
 
 
-async def main(folder, goal, jobs, limit=24):
+async def main(folder, goal, jobs, limit=24, recovery=False):
     cfg = dict(
         models=dict(
             local=dict(
@@ -40,7 +40,10 @@ async def main(folder, goal, jobs, limit=24):
     try:
         remaining = limit
         if jobs is None:
-            planned = await factory.plan(str(Path.cwd()), goal, "local", "auto", ceiling=f"{remaining} calls")
+            planned = await factory.plan(
+                str(Path.cwd()), goal, "local", "auto", ceiling=f"{remaining} calls",
+                acceptance="python3 -B acceptance.py" if recovery else "",
+            )
             remaining -= planned["usage"]["calls"]
             if remaining <= 0:
                 return 1
@@ -53,6 +56,7 @@ async def main(folder, goal, jobs, limit=24):
             "python3 -B smoke.py",
             "auto",
             acceptance="python3 -B acceptance.py",
+            retry_acceptance=recovery,
             ceiling=f"{remaining} calls",
         )
         await factory.wait(run["id"])
