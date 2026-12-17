@@ -145,7 +145,9 @@ def challenge(task, covered):
             hint = encode([name, alternate])
             if len(hint) <= 104 and not find_secret(hint):
                 return " Candidate [function,args] if valid: " + hint + "."
-    return ""
+    from kaos.harness.decision_inputs import probe
+
+    return probe(request, covered)
 
 
 def _variants(body, name, args, expected):
@@ -200,8 +202,11 @@ def derived_examples(reference, visible, units, saved, imports):
     from kaos.harness import acceptance_examples as checks, factory_inputs
     from kaos.harness.shared import find_secret
 
+    from kaos.harness import decision_relations
+
+    joined = decision_relations.derive(reference, visible, units, saved, imports)
     added = 0
-    for name in dict.fromkeys(n for n, _, _ in visible):
+    for name in dict.fromkeys([*joined, *(n for n, _, _ in visible)]):
         owners = [
             (u, path)
             for u in units
@@ -211,7 +216,7 @@ def derived_examples(reference, visible, units, saved, imports):
         if len(owners) != 1:
             continue
         unit, path = owners[0]
-        if imports.get(name) != {path}:
+        if name not in joined and imports.get(name) != {path}:
             continue
         body = next(
             s for line in reference.splitlines() if (s := factory_inputs._contract(line, path))
@@ -224,6 +229,7 @@ def derived_examples(reference, visible, units, saved, imports):
             if (c["file"], c["call"]) == (path, name)
         ]
         variants = [([v], out) for a, e in facts for v, out in _variants(body, name, a, e)]
+        variants.extend(joined.get(name, ()))
         known = facts + protected
         if any(
             checks.equal(a, b) and not checks.equal(e, y)
@@ -241,10 +247,21 @@ def derived_examples(reference, visible, units, saved, imports):
                 if c["file"] == path and c["call"] == name and checks.equal(c["args"], args)
             ]
             if same and checks.equal(same[0]["expect"], answer):
+                known.append((args, answer))
                 continue
-            proposed = [c for c in unit.examples if all(c is not matched for matched in same)] + [
-                candidate
-            ]
+            proposed = [c for c in unit.examples if all(c is not matched for matched in same)]
+            if len(proposed) == 3 and name in joined:
+                # A direct implication can replace a redundant planner slot for the same
+                # function. Never evict another export or a previously established fact.
+                redundant = [
+                    i
+                    for i, c in enumerate(proposed)
+                    if (c["file"], c["call"]) == (path, name)
+                    and not any(checks.equal(a, c["args"]) for a, _ in known)
+                ]
+                if len(redundant) >= 2:
+                    proposed.pop(redundant[-1])
+            proposed.append(candidate)
             try:
                 new = checks.validate(proposed)
             except ValueError:
@@ -265,7 +282,7 @@ async def expand(ws, command, permissions, hooks, reference, visible, units, sav
 
     if not visible or not re.search(
         r"do not affect the result|input order does not|idempotent|involution|applying it twice|"
-        r"integers?[.,;]\s+returns?",
+        r"integers?[.,;]\s+returns?|applies \w+\(|returns? \w+\(\w+\(|(?:first|last) (?:row|record|pair|triple) with",
         reference,
         re.I,
     ):
@@ -278,13 +295,13 @@ async def expand(ws, command, permissions, hooks, reference, visible, units, sav
         facts = [c for c in factory_inputs._calls(script, text) if c]
         if len(facts) > 32:
             return 0
-        names = {n for n, _, _ in visible}
+        names = {n for n, _, _ in facts}
         if any("@" in str(c) or find_secret(str(c)) for c in facts):
             return 0
         imports = {name: factory_inputs._imports(script, text, name) for name in names}
     except (ValueError, TypeError, SyntaxError, RecursionError, OverflowError):
         return 0
-    return derived_examples(reference, [c for c in facts if c[0] in names], units, saved, imports)
+    return derived_examples(reference, facts, units, saved, imports)
 
 
 def wrong_order(reference, case, result):
