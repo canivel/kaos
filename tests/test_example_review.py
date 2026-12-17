@@ -299,3 +299,77 @@ def test_nearby_inputs_vary_later_arguments_too():
         [5, 4, 0],
         [5, 6, 1],
     ]
+
+
+def segment_case(source, expected):
+    return dict(file="parser.mjs", call="extract", args=[source], expect=expected)
+
+
+async def check_plan(case, rule, **kwargs):
+    unit = Unit("unit", "work", files=["parser.mjs"], examples=[case])
+    request = "parser.mjs: export extract(source) " + rule
+    stats = await example_review.screen(
+        [unit], request, kwargs.pop("visible", []), None, None, "id", **kwargs
+    )
+    return stats, unit.examples
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "rule,source,parts,result",
+    [
+        ("yields maximal sequences of digits", "324,86", ["3", "24", "86"], ["324", "86"]),
+        (
+            "returns an uppercase array of maximal runs of letters or underscores.",
+            "x_a",
+            ["X", "_", "A"],
+            ["X_A"],
+        ),
+        (
+            "returns a lowercase list of maximal blocks of alphanumerics, underscores, or hyphens",
+            "Q-9_B",
+            ["q", "-9", "_b"],
+            ["q-9_b"],
+        ),
+        ("returns maximal groups of ASCII letters or digits", "i2V", ["i", "2", "V"], ["i2V"]),
+    ],
+)
+async def test_repartition_only_proposed_groups(rule, source, parts, result):
+    stats, examples = await check_plan(segment_case(source, parts), rule)
+    assert stats["partition_repairs"] == 1 and stats["unchecked"] == 1
+    assert examples == [segment_case(source, result)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "rule,source,parts",
+    [
+        ("returns maximal sequences of digits unless the delimiter is escaped", "234", ["2", "34"]),
+        ("returns maximal runs of ascending numbers", "23", ["2", "3"]),
+        ("returns maximal runs of digits", "42", ["3", "2"]),
+        ("returns maximal runs of letters", "Ab", ["a", "b"]),
+        ("returns maximal runs of digits", "1,2", ["1", "2"]),
+        ("returns maximal runs of letters", "éB", ["é", "B"]),
+        ("returns maximal runs of digits", "012", ["01", "2"]),
+    ],
+)
+async def test_repartition_does_not_guess(rule, source, parts):
+    case = segment_case(source, parts)
+    if source == "012":
+        case["call"] = "other"
+    stats, examples = await check_plan(case, rule)
+    assert "partition_repairs" not in stats and examples[0]["expect"] == parts
+
+
+@pytest.mark.asyncio
+async def test_repartition_respects_prior_evidence():
+    rule = "returns maximal runs of digits"
+    saved = segment_case("26", ["2", "6"])
+    stats, examples = await check_plan(
+        segment_case("26", ["2", "6"]), rule, saved=[dict(examples=[saved])]
+    )
+    assert not examples and stats["protected"] == 1 and saved["expect"] == ["2", "6"]
+    stats, examples = await check_plan(
+        segment_case("26", ["2", "6"]), rule, visible=[["extract", ["26"], ["2", "6"]]]
+    )
+    assert not examples and stats["repeated"] == 1

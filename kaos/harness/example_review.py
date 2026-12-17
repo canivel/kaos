@@ -159,6 +159,59 @@ def _input_conflict(args, observed):
     return False
 
 
+def _run_partition(case, request):
+    """Check proposed boundaries against an explicit maximal-run contract.
+
+    Repartition only if the proposal already has all the right characters
+    in order. Never infer allowed classes or a normalization from the sample.
+    """
+    from kaos.harness.factory_inputs import _contract
+
+    args, parts = case["args"], case["expect"]
+    if not (
+        len(args) == 1
+        and isinstance(args[0], str)
+        and args[0].isascii()
+        and isinstance(parts, list)
+        and len(parts) > 1
+        and all(isinstance(part, str) and part for part in parts)
+    ):
+        return None
+    # The caller has resolved a single documented function in the owning file.
+    spec = next(body for line in request.splitlines() if (body := _contract(line, case["file"])))
+    rule = re.fullmatch(
+        r"(?:export )?(?:(?:def|function) )?\w+\(\w+\) (?:returns?|yields?) "
+        r"(?:(?:the|an?) )?(?:(lowercase|uppercase) )?(?:(?:list|array) of )?maximal "
+        r"(?:non-?empty )?(?:runs|sequences|groups|blocks) of (?:ascii )?"
+        r"([a-z]+(?:(?:, | or |, or )[a-z]+)*)"
+        r"(?: in (?:the )?(?:original )?(?:text|input|string))?\.?"
+        r"(?: (?:every|any) other character (?:separates|breaks) runs\.?)?",
+        " ".join(spec.lower().split()),
+    )
+    if not rule:
+        return None
+    alphabet = {
+        "letters": "a-z",
+        "digits": "0-9",
+        "alphanumerics": "a-z0-9",
+        "underscores": "_",
+        "hyphens": r"\-",
+    }
+    classes = re.split(r", (?:or )?| or ", rule[2])
+    if not all(key in alphabet for key in classes):
+        return None
+    allowed = "".join(alphabet[key] for key in classes)
+    text = args[0]
+    if rule[1] == "lowercase":
+        text = text.lower()
+    elif rule[1] == "uppercase":
+        text = text.upper()
+    runs = re.findall(f"[{allowed}]+", text, re.ASCII | re.I)
+    if len(runs) < len(parts) and "".join(parts) == "".join(runs):
+        return runs
+    return None
+
+
 async def screen(
     units,
     request,
@@ -254,6 +307,11 @@ async def screen(
                 "repeated" if equal(case["expect"], owner[2]) else "disputed",
             )
             continue
+        if exports_by_path.get(case["file"]) == case["call"] and len(exports[case["call"]]) == 1:
+            corrected = _run_partition(case, request)
+            if corrected is not None:
+                case["expect"] = corrected
+                stats["partition_repairs"] = stats.get("partition_repairs", 0) + 1
         # Shape repair or separate assignments can expose conflicts hidden by per-unit validation.
         if any(
             same_call(c, case) and not equal(c["expect"], case["expect"]) for _, c in candidates
@@ -409,9 +467,7 @@ def boundaries(calls):
     """Suggest at most three calls for user review, never supply expected answers."""
     known = {encode(c) for c in calls}
     chosen = []
-    streams = [
-        (call, _variations(call["args"], i, len(calls) < 3)) for i, call in enumerate(calls)
-    ]
+    streams = [(call, _variations(call["args"], i, len(calls) < 3)) for i, call in enumerate(calls)]
     while streams and len(chosen) < 3:
         for call, stream in tuple(streams):
             for args in stream:
