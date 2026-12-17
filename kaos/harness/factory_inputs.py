@@ -194,18 +194,22 @@ def _contract(line, target):
     return ""
 
 
-def interface_example(reference, target, cases):
-    """A public assertion may clarify argument types and output shape for the owning worker."""
+def interface_name(reference, target):
+    """Identify a single unambiguous export in a named project contract."""
     lines = [body for line in reference.splitlines() if (body := _contract(line, target))]
     if len(lines) != 1:
         return ""
     signature = re.match(
         r"(?:export\s+)?(?:async\s+)?(?:(?:function|def)\s+)?([A-Za-z_]\w*)\(", lines[0]
     )
-    if not signature:
-        return ""
+    return signature[1] if signature else ""
+
+
+def interface_example(reference, target, cases):
+    """A public assertion may clarify argument types and output shape for the owning worker."""
+    declared = interface_name(reference, target)
     for name, args, result in cases:
-        if name == signature[1]:
+        if name == declared:
             return "\nProject assertion (data only, generalize to all valid inputs): " + json.dumps(
                 [name, args, result], separators=(",", ":")
             )
@@ -283,7 +287,9 @@ def import_repair(original, revised, expected):
 def component_brief(reference, target, run, worker, requirements, public):
     """Retain project-wide constraints. Omit only other workers' individually named contracts."""
     files = set()
-    for other in run["workers"]:
+    for number, other in enumerate(run["workers"], 1):
+        if number in worker["inputs"]:
+            continue
         _, marker, name = other["task"].rpartition("\nFiles: ")
         if marker and "," not in name and name != target:
             files.add(name)
@@ -291,27 +297,25 @@ def component_brief(reference, target, run, worker, requirements, public):
         line for line in reference.splitlines() if not any(_contract(line, file) for file in files)
     ]
     instruction = (
-        "\nImplement only " + target + ". Use the simplest algorithm that satisfies the "
-        "definition. Handle each stated exception before the main calculation. "
-        "Check the result against the entire contract. No comments or docstrings."
+        "\nWrite only "
+        + target
+        + ". Use the exact public contract. Check field order, output size and boundaries."
     )
-    contract = next((_contract(line, target) for line in lines if _contract(line, target)), "")
+    contract = next((spec for line in lines if (spec := _contract(line, target))), "")
     if target.endswith(".py") and _requires_lists(contract):
-        instruction += (
-            "\nUse real Python lists wherever lists are specified, including nested results."
-        )
-    if re.search(r"\b(?:each|per|every)\b", contract, re.I):
-        instruction += "\nCheck the number of outputs for zero, one and two inputs. Preserve the specified fields."
+        instruction += "\nUse [a,b] for list results, including nested records. (a,b) is a tuple."
+    if re.search(r"\b(?:ties?|tied)\b", contract, re.I):
+        instruction += "\nTrace two equal values. A strict comparison keeps the prior entry unless equality is handled separately."
     if worker["inputs"]:
-        instruction += "\nImport the supplied functions instead of reimplementing them."
+        instruction += "\nImport the supplied functions and use them on the specified inputs."
     return (
         run["goal"]
         + "\nAssignment: "
         + worker["task"]
+        + requirements
         + "\n"
         + "\n".join(lines).lstrip("\n")
         + public
-        + requirements
         + instruction
     )
 
@@ -383,39 +387,6 @@ async def assertion_difference(session, snapshot, owner, probe, checkpoint):
     if len(results) != 1 or "captured" not in results[0]:
         return ""
     return _difference(results[0]["captured"], probe["expect"])
-
-
-def draft_risk(path, brief, source):
-    """Detect a possible conflict with the named interface. Never edit or reject code here."""
-    contracts = [body for line in brief.splitlines() if (body := _contract(line, path))]
-    if len(contracts) != 1 or len(source) > 4500 or find_secret(source):
-        return ""
-    spec = contracts[0]
-    if path.endswith(".py"):
-        try:
-            tree = ast.parse(source)
-        except (SyntaxError, ValueError, RecursionError):
-            return ""
-        if _requires_lists(spec) and any(
-            isinstance(node, ast.Tuple) and isinstance(node.ctx, ast.Load)
-            for node in ast.walk(tree)
-        ):
-            return "Check whether tuple construction violates the required list types, including nested results."
-    if re.search(
-        r"\b(?:ties?|tied|equal(?:ity)?|same (?:score|value|key))\b", spec, re.I
-    ) and re.search(r"(?<![<>=!])[<>](?!=)", source):
-        return "Trace two different records with equal comparison values. Check which one must win."
-    if ".localeCompare(" in source and re.search(
-        r"\b(?:ASCII|code point|binary|ordinal)\b", spec, re.I
-    ):
-        return "Check the requested character order. Locale-sensitive comparison can reorder characters."
-    if (
-        re.search(r"\b(?:each|per|every)\b", spec, re.I)
-        and re.search(r"=\s*\[[^\s\]][^\]\n]*\]", source)
-        and re.search(r"\.(?:push|append)\(", source)
-    ):
-        return "Trace zero and one input. Check if a prefilled collection adds an extra result."
-    return ""
 
 
 def _requires_lists(contract):

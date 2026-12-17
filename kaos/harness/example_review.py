@@ -47,7 +47,9 @@ def _without_non_json_keys(raw):
     if marker in raw:
         return None
     token = re.compile(r'"(?:[^"\\]|\\.)*"|(?<=[{,])\s*-?(?:0|[1-9]\d*)(?=\s*:)')
-    clean = token.sub(lambda m: m[0] if m[0].startswith('"') else json.dumps(marker), raw)
+    clean = token.sub(
+        lambda m: m[0] if m[0].startswith('"') else json.dumps(marker), raw
+    )
     if clean == raw:
         return None
     try:
@@ -56,7 +58,9 @@ def _without_non_json_keys(raw):
             return {}
         for unit in plan["units"]:
             if isinstance(unit, dict) and isinstance(unit.get("examples"), list):
-                unit["examples"] = [c for c in unit["examples"] if marker not in encode(c)]
+                unit["examples"] = [
+                    c for c in unit["examples"] if marker not in encode(c)
+                ]
         return {} if marker in encode(plan) else plan
     except (ValueError, RecursionError):
         return {}
@@ -154,7 +158,27 @@ async def screen(
     novel = []
     seeds = {id(u): [] for u in units}
     exports = {}
-    for _, case in candidates:
+    from kaos.harness.factory_inputs import interface_name
+
+    files = {path for unit in units for path in getattr(unit, "files", ())}
+    exports_by_path = {path: interface_name(request, path) for path in files}
+    for unit, case in candidates:
+        # Resolve a misplaced planner example only when a documented export and
+        # the assignment agree. Never move a call out of another worker's file.
+        if case["file"] not in files and not interface_name(request, case["file"]):
+            owners = [
+                path for path, name in exports_by_path.items() if name == case["call"]
+            ]
+            if (
+                len(owners) == 1
+                and owners[0] in getattr(unit, "files", ())
+                and owners[0].endswith((".py", ".mjs", ".js", ".cjs"))
+            ):
+                corrected = dict(case, file=owners[0])
+                from kaos.harness.acceptance_examples import proposals
+
+                if proposals([corrected]):
+                    case["file"] = owners[0]
         _shape(case, request)
         exports.setdefault(case["call"], set()).add(case["file"])
 

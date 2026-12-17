@@ -11,9 +11,9 @@ from kaos.harness import regression
 from kaos.harness.workspace import WorkspaceError
 
 PROMPT = (
-    "For each pure Python or JS export propose one tiny boundary example. Use at most two "
-    "items per collection. Match exact types, fields and item counts. If unsure omit it. "
-    "Use strict JSON, quoted keys and argument lists. Keep answers out of assignments."
+    "Propose a minimal edge test for each pure Python or JS export using its source file. "
+    "Use one empty or single-item collection where valid, for example args=[[]]. "
+    "Include only certain results. Use strict JSON and quoted keys."
 )
 _FILE = re.compile(r"(?:[a-zA-Z0-9_@-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:py|js|mjs|cjs)")
 _CALL = re.compile(r"[a-zA-Z][a-zA-Z0-9_]{0,79}")

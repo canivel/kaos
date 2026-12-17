@@ -60,22 +60,6 @@ def handoff(backend):
     return finish
 
 
-def _review_room(session):
-    """Reserve two calls per remaining assignment and skip unknown monetary headroom."""
-    from kaos.harness import budget
-
-    ledger = budget.current()
-    if not ledger:
-        return False
-    pending = sum(w.get("state") in ("waiting", "running") for w in session.run.get("workers", []))
-    for _, kind, used, limit in ledger.lines():
-        if kind == "usd" or (kind == "calls" and limit - used < 1 + 2 * pending):
-            return False
-        if kind == "tokens" and limit - used < 5000 + 2000 * pending:
-            return False
-    return True
-
-
 async def attempt(backend, text, path, inputs, command, original, brief, evolved=False, bounded=False):
     """No model-selected paths, commands or tools. Return calls spent even on defer."""
     s = backend._session
@@ -153,7 +137,6 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         {"role": "user", "content": text + context},
     ]
     s._check_event(note=f"Drafting {path} from {len(files)} supplied files.")
-    review = None
     for calls in range(1, min(3, backend.max_iterations)):
         if backend._cancelled:
             return "cancelled", calls - 1
@@ -168,10 +151,7 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         s._add_usage(response)
         if backend._cancelled:
             return "cancelled", calls
-        answer = (response.content or "").strip()
-        if review and answer == "OK":
-            answer = review
-        block = BLOCK.fullmatch(answer)
+        block = BLOCK.fullmatch((response.content or "").strip())
         if (
             response.tool_calls
             or response.stop_reason not in ("stop", "completed", "end_turn")
@@ -192,17 +172,6 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
             if unbound_module(content, siblings):
                 backend._component_failure = "dependency"
                 return None, calls
-        if bounded and calls == 1 and backend.max_iterations > 2:
-            from kaos.harness.factory_inputs import draft_risk
-
-            risk = draft_risk(path, brief, content)
-            if risk and _review_room(s):
-                review = answer
-                s._check_event(note=f"Checking a boundary in {path}. " + risk)
-                messages = [*messages,
-                            {"role":"assistant", "content":answer},
-                            {"role":"user", "content":risk + " If correct, reply OK. Otherwise return the corrected complete source in a code fence."}]
-                continue
         if evolved and getattr(s, "specialist_repair", None):
             from kaos.harness.evolution_repair import proposal
 

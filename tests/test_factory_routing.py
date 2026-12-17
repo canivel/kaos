@@ -164,11 +164,11 @@ def test_markdown_interface_with_direct_paths_and_nested_lists():
     data = "\n- `pkg/a.py`: `f(x)` returns lists of lists.\n* a.py: f(x) uses strings."
     text = inputs.component_brief(data, "pkg/a.py", run, task, "", "")
     assert "lists of lists" in text and "uses strings" not in text
-    assert "real Python lists" in text
+    assert "Use [a,b]" in text
     assert inputs.interface_example(data, "pkg/a.py", [["f", [0], []]])
     assert inputs.focus(data, task) != data
     assert inputs.focus(data + "\npkg/a.py: duplicate", task) == data + "\npkg/a.py: duplicate"
-    assert "real Python lists" not in inputs.component_brief(
+    assert "Use [a,b]" not in inputs.component_brief(
         data.replace("of lists", "of tuples"), "pkg/a.py", run, task, "", ""
     )
 
@@ -234,24 +234,18 @@ def test_non_json_map_keys_isolated_to_the_offending_proposal():
     assert not example_review.plan_object('{"units":[{"examples":[{"expect":{1: run()}}]}]}')
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("path", "contract", "source", "trigger"),
+    ("second", "expected"),
     [
-        ("src/f.py", "f(x) returns lists of pairs", "return [(x,x)]", "tuple"),
-        ("f.py", "f(x) returns a list of tuples", "return [(x,x)]", ""),
-        ("f.py", "f(x) returns lists", "for a,b in rows: print(a)", ""),
-        ("f.mjs", "f(x) sort ascending in ASCII", "x.localeCompare(y)", "Locale"),
-        ("f.mjs", "f(x) sort in locale order", "x.localeCompare(y)", ""),
-        ("f.js", "f(x) last on ties", "if(a>b) use(a)", "equal"),
-        ("f.py", "f(x) one per item", "a=[0];a.append(1)", "extra"),
-        ("f.py", "f(x) one per item", "a=[];a.append(1)", ""),
+        ("b.py: other(x)", "a.py"),
+        ("b.py: compute(x)", "wrong.py"),
+        ("wrong.py: compute(x)", "wrong.py"),
     ],
 )
-def test_review_only_specific_risks(path, contract, source, trigger):
-    from kaos.harness.factory_inputs import draft_risk
-
-    text = path + ": " + contract
-    result = draft_risk(path, text, source)
-    assert (trigger in result) if trigger else result == ""
-    assert not draft_risk(path, text + "\n" + text, source)
-    assert not draft_risk(path, "extra/" + text, source)
+async def test_only_reassign_a_unique_documented_export(second, expected):
+    case = dict(file="wrong.py", call="compute", args=[1], expect=2)
+    unit = SimpleNamespace(examples=[case], files=["a.py"])
+    other = SimpleNamespace(examples=[], files=["b.py"])
+    await example_review.screen([unit, other], "a.py: compute(x)\n" + second, [], None, None, "rid")
+    assert case["file"] == expected
