@@ -28,3 +28,11 @@ def test_replay_cannot_replace_the_matched_trial():
         compare([row], cases)
     with pytest.raises(ValueError):
         compare([dict(row, contract="new task")], cases, replay=True)
+
+
+def test_audits_preserve_earlier_contracts():
+    import audit_examples as audit
+
+    current = set(audit.I_TASKS) | set(audit.E_TASKS)
+    assert len(current) == len(audit.I_TASKS) + len(audit.E_TASKS)
+    assert current.isdisjoint(audit.TASKS | audit.EXTRA | audit.TRANSFER | audit.OUTCOMES)
