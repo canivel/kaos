@@ -242,8 +242,37 @@ def derived_examples(reference, visible, units, saved, imports, *, audit=None):
         removed = language_checks.screen(reference, visible, units, saved, imports)
         if removed:
             audit["refuted"] = removed
-    joined = decision_relations.derive(reference, visible, units, saved, imports)
+    joined = decision_relations.derive(reference, visible, units, saved, imports, audit=audit)
     added = 0
+    # Correct a grounded disagreement before spending slots on new probes.
+    # The planner supplies only the inputs. Preserve explicit user checks.
+    if audit is not None:
+        for unit in units:
+            for i, c in enumerate(unit.examples):
+                name, path = c["call"], c["file"]
+                if path not in unit.files or factory_inputs.interface_name(reference, path) != name:
+                    continue
+                if any(other["file"] == path and other["call"] == name and checks.equal(other["args"], c["args"])
+                       for group in saved for other in group["examples"]):
+                    continue
+                for a, answer in joined.get(name, ()):
+                    if not checks.equal(a, c["args"]) or checks.equal(answer, c["expect"]):
+                        continue
+                    if any(n == name and checks.equal(a,b) and not checks.equal(answer,e)
+                           for n,b,e in visible):
+                        continue
+                    candidate = dict(c, expect=answer)
+                    if find_secret(checks.encode(candidate)):
+                        continue
+                    try:
+                        unit.examples[i] = checks.validate([*unit.examples[:i],candidate,*unit.examples[i+1:]])[i]
+                    except ValueError:
+                        continue
+                    audit["corrected"] = audit.get("corrected",0)+1
+                    added += 1
+                    if added == 3:
+                        return added
+                    break
     for name in dict.fromkeys([*joined, *(n for n, _, _ in visible)]):
         owners = [
             (u, path)

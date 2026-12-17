@@ -105,7 +105,7 @@ def _chain(params, rule, lookup):
         yield [start, [event]], end
 
 
-def derive(reference, visible, units, saved, imports):
+def derive(reference, visible, units, saved, imports, *, audit=None):
     """Collect up to 32 distinct witnesses for each documented interface."""
     catalog = interfaces(reference)
     verified = {}
@@ -126,6 +126,15 @@ def derive(reference, visible, units, saved, imports):
             continue
         verified[name] = facts
 
+    from kaos.harness import state_checks
+
+    eligible = {
+        n: entry for n, entry in catalog.items()
+        if interface_name(reference, entry[0]) == n
+        and (n not in imports or n in verified)
+        and (n in verified or sum(entry[0] in u.files for u in units) == 1)
+    }
+    traces = state_checks.derive(eligible, verified, units, saved, audit)
     result = {}
     for name, (path, params, description) in catalog.items():
         if interface_name(reference, path) != name or sum(path in u.files for u in units) != 1:
@@ -157,6 +166,7 @@ def derive(reference, visible, units, saved, imports):
                 variants,
                 language_checks.infer(params, rule, verified[name], _choose, single_slot=single),
             )
+        variants = chain(traces.get(name, ()), variants)
         # Evaluate all witnesses before accepting any. Ambiguous joins fail closed.
         distinct = []
         for args, e in variants:
