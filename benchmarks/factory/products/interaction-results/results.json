@@ -1,0 +1,138 @@
+{
+  "summary": [
+    {
+      "harness": "adaptive",
+      "passed_percent": 83.3,
+      "median_seconds": 20.93,
+      "calls": 201,
+      "timeouts": 0,
+      "seconds_per_success": 25.55,
+      "tokens": 348740,
+      "tokens_per_success": 13950,
+      "submitted_passing": 25,
+      "completed": 25,
+      "seconds": 638.67,
+      "generated": 36143,
+      "source_only": 25,
+      "source_percent": 83.3,
+      "calls_exhausted": 0
+    },
+    {
+      "harness": "opencode",
+      "passed_percent": 36.7,
+      "median_seconds": 52.55,
+      "calls": 498,
+      "timeouts": 0,
+      "seconds_per_success": 112.14,
+      "tokens": 5187065,
+      "tokens_per_success": 471551,
+      "submitted_passing": 27,
+      "completed": 11,
+      "seconds": 1233.52,
+      "generated": 49574,
+      "source_only": 27,
+      "source_percent": 90.0,
+      "calls_exhausted": 17
+    },
+    {
+      "harness": "openhands",
+      "passed_percent": 53.3,
+      "median_seconds": 38.86,
+      "calls": 440,
+      "timeouts": 0,
+      "seconds_per_success": 91.61,
+      "tokens": 4939483,
+      "tokens_per_success": 308718,
+      "submitted_passing": 24,
+      "completed": 16,
+      "seconds": 1465.74,
+      "generated": 79778,
+      "source_only": 26,
+      "source_percent": 86.7,
+      "calls_exhausted": 8
+    }
+  ],
+  "paired": {
+    "opencode": {
+      "kaos_only": [
+        "backtrack",
+        "blanks",
+        "chip",
+        "cinema",
+        "claims",
+        "devicecounts",
+        "dock",
+        "latches",
+        "modes",
+        "powerbank",
+        "recode",
+        "ribbon",
+        "throttle",
+        "translations",
+        "unitprice"
+      ],
+      "other_only": [
+        "visitors"
+      ],
+      "both": [
+        "airlock",
+        "coverage",
+        "forecast",
+        "labelsafe",
+        "panels",
+        "runners",
+        "sessionslot",
+        "signals",
+        "silo",
+        "stops"
+      ],
+      "neither": [
+        "cascade",
+        "marquee",
+        "undoqueue",
+        "watermark"
+      ]
+    },
+    "openhands": {
+      "kaos_only": [
+        "backtrack",
+        "blanks",
+        "chip",
+        "cinema",
+        "devicecounts",
+        "dock",
+        "latches",
+        "modes",
+        "ribbon",
+        "translations",
+        "unitprice"
+      ],
+      "other_only": [
+        "undoqueue",
+        "visitors"
+      ],
+      "both": [
+        "airlock",
+        "claims",
+        "coverage",
+        "forecast",
+        "labelsafe",
+        "panels",
+        "powerbank",
+        "recode",
+        "runners",
+        "sessionslot",
+        "signals",
+        "silo",
+        "stops",
+        "throttle"
+      ],
+      "neither": [
+        "cascade",
+        "marquee",
+        "watermark"
+      ]
+    }
+  },
+  "series": "matched"
+}

@@ -311,6 +311,15 @@ assert regions(["CA", "NY"]) == ["CA", "NY"]</code></pre></li>
 <pre><code>from limit import ok
 assert ok(25) == True</code></pre>
 <p>Ask Factory to follow the requirements and implement <code>ok</code>. With three free slots, Kaos checks 9, 10 and 11. A patch using <code>x &gt; 10</code> passes your test but fails at 10. Kaos verifies the stated comparison against the project assertion before blocking the patch. Extra conditions or conflicting assertions prevent this inference.</p>
+<h3>Catch a cart that loses an item</h3>
+<p>A cart contains two items. Remove five, then add one. If the code waits until the end to clamp the count to zero, the new item disappears. Put these rules in the requirements.</p>
+<pre><code>cart.py: change(count,delta) adds delta to count with a minimum of zero.
+batch.py: apply(count,deltas) applies change(count,delta) to each delta in deltas in order. Return the final state.</code></pre>
+<p>Use two project assertions in <code>owner.py</code>.</p>
+<pre><code>from cart import change
+assert change(2, -5) == 0
+assert change(0, 1) == 1</code></pre>
+<p>Choose <strong>Suggest plan</strong>. Look for <code>apply(2, [-5, 1]) == 1</code>. The first result supplies the starting count for the second step. Kaos can also check explicit tie rules and combine two documented helper calls when their values match. Check the examples in the plan. Ambiguous rules or a full assignment can leave a case uncovered.</p>
 <h3>Read the planning summary</h3>
 <p>If a proposed call has the wrong number of arguments, the plan flags it. A documented minimum group size can rule out a prediction, and a named sort order can correct one. Kaos checks these against the project example. A discarded prediction leaves a gap in coverage. Add a project test for important cases.</p></section>
 <section id="capture-preview"><p class="label">4.0 local preview</p><h2>Keep a refactor from dropping the last page</h2>

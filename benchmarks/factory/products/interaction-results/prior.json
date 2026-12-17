@@ -1,0 +1,503 @@
+{
+  "silo": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 11.518,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "silo",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 1,
+      "distinguishes_fault": false,
+      "tokens": 3096
+    }
+  },
+  "backtrack": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 6.59,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "backtrack",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 989
+    }
+  },
+  "airlock": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 7.934,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "airlock",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1075
+    }
+  },
+  "ribbon": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 6.571,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "ribbon",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1371
+    }
+  },
+  "throttle": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 5.77,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "throttle",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1305
+    }
+  },
+  "powerbank": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 5.751,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "powerbank",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 955
+    }
+  },
+  "undoqueue": {
+    "attempt": {
+      "exit": 1,
+      "seconds": 11.359,
+      "calls": 1
+    },
+    "proposed": null
+  },
+  "devicecounts": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 6.84,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "devicecounts",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1416
+    }
+  },
+  "cascade": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.656,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "cascade",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1680
+    }
+  },
+  "latches": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 8.609,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "latches",
+      "examples": 4,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1143
+    }
+  },
+  "dock": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 9.846,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "dock",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1230
+    }
+  },
+  "forecast": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 12.426,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "forecast",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 3358
+    }
+  },
+  "claims": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.755,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "claims",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 3170
+    }
+  },
+  "runners": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 6.67,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "runners",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 957
+    }
+  },
+  "cinema": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 8.862,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "cinema",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1520
+    }
+  },
+  "sessionslot": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 6.433,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "sessionslot",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 936
+    }
+  },
+  "translations": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 8.636,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "translations",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1143
+    }
+  },
+  "panels": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 9.185,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "panels",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 2891
+    }
+  },
+  "modes": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 8.217,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "modes",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1056
+    }
+  },
+  "visitors": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 14.518,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "visitors",
+      "examples": 4,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 3184
+    }
+  },
+  "labelsafe": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.103,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "labelsafe",
+      "examples": 4,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1602
+    }
+  },
+  "unitprice": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 9.551,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "unitprice",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 1,
+      "distinguishes_fault": false,
+      "tokens": 1166
+    }
+  },
+  "stops": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 8.748,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "stops",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1079
+    }
+  },
+  "recode": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 11.868,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "recode",
+      "examples": 7,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 7,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1735
+    }
+  },
+  "watermark": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 11.181,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "watermark",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 3103
+    }
+  },
+  "chip": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.834,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "chip",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1231
+    }
+  },
+  "coverage": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 8.479,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "coverage",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1064
+    }
+  },
+  "marquee": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.583,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "marquee",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1633
+    }
+  },
+  "signals": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 6.762,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "signals",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1349
+    }
+  },
+  "blanks": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 9.554,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "blanks",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1131
+    }
+  }
+}

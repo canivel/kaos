@@ -1,6 +1,8 @@
 # Matched product tasks
 
-[Latest private trial with 24 projects](frontier-results.md) compares first attempts and audits the checks separately.
+[Private comparison on 30 interaction projects](interaction-results.md) separates completed attempts, source quality and detection of seeded faults.
+
+[Earlier trial with 24 projects](frontier-results.md) compares first attempts and audits the checks separately.
 
 [Six unseen projects, December 17](blind-dec17-results.md) compares the private Kaos Factory with OpenCode and OpenHands on first attempts. It also checks whether the generated tests detected six seeded faults.
 
@@ -229,6 +231,32 @@ python "$P/transfer_mutations.py" --suite branches --check-faults
 ```
 
 The first command replays only reference-confirmed examples against the submitted source files. It uses one-based indices in the flattened original proposal list. The second command measures optional capture against trusted implementations. In `branch-results/trusted-capture.json`, each record gives the number of temporary changes tried, changes detected and whether the separate seeded fault was detected. Model prompts, raw logs and private project data are excluded from the evidence.
+
+### Private 30-project interaction comparison
+
+The [report](interaction-results.md) describes the scoring and limitations. For the frozen trial use `d06e0d3`, the [local Qwen4 setup](#private-qwen4-transfer-comparison) and a fresh directory in `RUN`. Use the isolated Mac runner with no credentials. Keep the local model and gateway exclusive to the trial. The three harnesses get identical projects, up to 24 calls and 180 seconds each. Only the planner comparison uses the archived package.
+
+```sh
+set -e
+P=benchmarks/factory/products
+python "$P/interactions.py" --controls
+python "$P/interactions.py" "$RUN/matched"
+python "$P/interactions.py" "$RUN/matched" --report > "$RUN/results.json"
+python "$P/decision_audit.py" "$RUN/matched" --interactions > "$RUN/analysis.json"
+python "$P/review_assertions.py" "$RUN/matched" --interactions > "$RUN/proposal_grade.json"
+mkdir "$RUN/base"
+git archive 346331c kaos | tar -xf - -C "$RUN/base"
+python "$P/plan_comparison.py" "$RUN/prior" --interactions --source "$RUN/base"
+python "$P/plan_comparison.py" "$RUN/prior" --interactions > "$RUN/prior.json"
+```
+
+Use the follow-up revision for the commands below. The first two evaluate the relationships alone and replay the saved plans in temporary copies without a model. Use only your own trusted trial artifacts. The last command runs one additional Kaos attempt for each changed plan and writes separate scores. Keep the original scores.
+
+```sh
+python "$P/replay_interactions.py" isolate > "$RUN/isolated.json"
+python "$P/replay_interactions.py" replay > "$RUN/replay.json"
+python "$P/replay_interactions.py" rerun
+```
 
 ### Private 24-project decision comparison
 

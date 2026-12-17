@@ -99,6 +99,34 @@ Use an unconditional comparison on a single integer argument and a literal integ
 
 For a function that normalizes data, an explicit sentence such as “This function is idempotent.” means that normalizing the result again must leave it unchanged. For a reversible transformation that undoes itself, “Applying it twice restores the input.” lets Factory check the reverse direction from a single assertion. Put the sentence on the same line as the function signature. These rules apply to native plans for Python and JavaScript. Keep the original acceptance test in place.
 
+### Check what happens after a second event
+
+A shopping cart starts with two items. Remove five, then add one. The cart should contain one item. An implementation that adds the changes together and clamps only at the end returns zero.
+
+Put these two lines in your project requirements.
+
+```text
+cart.py: change(count,delta) adds delta to count with a minimum of zero.
+batch.py: apply(count,deltas) applies change(count,delta) to each delta in deltas in order. Return the final state.
+```
+
+Include these assertions in the acceptance test.
+
+```python
+from cart import change
+assert change(2, -5) == 0
+assert change(0, 1) == 1
+```
+
+Choose **Suggest plan**. Look for `apply(2, [-5, 1]) == 1` in the examples. Kaos connects the first result to the second input. It can compute the answer before a worker writes the batch code.
+
+Two more relationships work in the native Python and JavaScript planner.
+
+- **Competing rows.** Write `shipping.py: pick(rows) takes [name,price] pairs. Return the name of the first row with the lowest price.` Include a direct assertion such as `assert pick([["A", 8], ["B", 6]]) == "B"`. Kaos can tie the prices and reverse the rows. The winner must change with the order.
+- **Multiple functions.** Write `reader.py: read(raw) returns parse(trim(raw)).` Document the helpers on their own interface lines and import them directly in the test. Given `trim(" 7 ") == "7"` and `parse("7") == 7`, Kaos can check `read(" 7 ") == 7`.
+
+Use these forms when the rule always applies. Kaos skips ambiguous links, conflicting results and unsupported wording. A plan has three example slots per assignment. If the plan repeats a project test, Kaos can reuse that slot for another input to the same function. When reversing a tie changes the winner, it tries to keep both orders together. Check the actual examples to see which inputs it covered. The CLI and MCP plan expose the number added or corrected in `example_audit.derived`. For ordinary prose, the planner may suggest inputs. It still has to predict the answers.
+
 ### When a proposed answer conflicts with the project
 
 The planner can propose a call with a missing argument. Kaos checks the named signature against the project test. For a function that takes a single list, an empty argument list can mean the planner missed the outer wrapper. If the signature and project example agree, Kaos passes an empty list. It sets aside other calls with an unsupported argument count. It leaves optional and ambiguous signatures alone.

@@ -1,0 +1,274 @@
+{
+  "silo": {
+    "proposals": 5,
+    "confirmed": 5,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "backtrack": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "airlock": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "ribbon": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "throttle": {
+    "proposals": 2,
+    "confirmed": 2,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "powerbank": {
+    "proposals": 3,
+    "confirmed": 2,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "undoqueue": {},
+  "devicecounts": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "cascade": {
+    "proposals": 6,
+    "confirmed": 3,
+    "adaptive": [
+      {
+        "index": 1,
+        "status": "failed",
+        "call": "push"
+      }
+    ],
+    "opencode": [],
+    "openhands": [
+      {
+        "index": 1,
+        "status": "failed",
+        "call": "push"
+      }
+    ]
+  },
+  "latches": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "dock": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "forecast": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "claims": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "runners": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "cinema": {
+    "proposals": 5,
+    "confirmed": 5,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "sessionslot": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "translations": {
+    "proposals": 5,
+    "confirmed": 4,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "panels": {
+    "proposals": 1,
+    "confirmed": 1,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "modes": {
+    "proposals": 5,
+    "confirmed": 5,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "visitors": {
+    "proposals": 4,
+    "confirmed": 4,
+    "adaptive": [
+      {
+        "index": 1,
+        "status": "failed",
+        "call": "rank"
+      }
+    ],
+    "opencode": [
+      {
+        "index": 4,
+        "status": "failed",
+        "call": "issue"
+      }
+    ],
+    "openhands": [
+      {
+        "index": 4,
+        "status": "failed",
+        "call": "issue"
+      }
+    ]
+  },
+  "labelsafe": {
+    "proposals": 4,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "unitprice": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": [
+      {
+        "index": 3,
+        "status": "unverified",
+        "call": "fee"
+      }
+    ]
+  },
+  "stops": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "recode": {
+    "proposals": 7,
+    "confirmed": 7,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "watermark": {
+    "proposals": 1,
+    "confirmed": 1,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "chip": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "coverage": {
+    "proposals": 5,
+    "confirmed": 5,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "marquee": {
+    "proposals": 6,
+    "confirmed": 5,
+    "adaptive": [
+      {
+        "index": 1,
+        "status": "failed",
+        "call": "ring"
+      },
+      {
+        "index": 4,
+        "status": "failed",
+        "call": "windowText"
+      },
+      {
+        "index": 5,
+        "status": "failed",
+        "call": "windowText"
+      }
+    ],
+    "opencode": [],
+    "openhands": [
+      {
+        "index": 1,
+        "status": "failed",
+        "call": "ring"
+      },
+      {
+        "index": 4,
+        "status": "failed",
+        "call": "windowText"
+      },
+      {
+        "index": 5,
+        "status": "failed",
+        "call": "windowText"
+      }
+    ]
+  },
+  "signals": {
+    "proposals": 2,
+    "confirmed": 2,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "blanks": {
+    "proposals": 5,
+    "confirmed": 4,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  }
+}
