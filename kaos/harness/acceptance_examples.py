@@ -390,8 +390,22 @@ async def adjudicate(session, before, after, run, checkpoint):
     # Compare the unchanged project too. A baseline corroborating the prediction
     # is a possible regression and must still block this build.
     original = await evaluate(session, before, groups, checkpoint, fingerprint=True)
-    if len(original) != len(groups) or any(r["status"] == "passed" for r in original):
+    if len(original) != len(groups):
         return
+    disproved = set()
+    for previous in original:
+        if previous["status"] != "passed":
+            continue
+        from kaos.harness.placeholder_review import refuted
+
+        i = previous["worker"] - 1
+        case = candidates[i]
+        # Bound the extra work to one contradicted placeholder per build.
+        if disproved or case["file"] not in run["files"] or not await refuted(
+            session, before, after, script, owner, case, checkpoint
+        ):
+            return
+        disproved.add(i)
     first = await evaluate(session, after, groups, checkpoint, fingerprint=True)
     if len(first) != len(groups) or not all(r["status"] == "failed" for r in first):
         return
@@ -408,7 +422,10 @@ async def adjudicate(session, before, after, run, checkpoint):
             return
         if old["status"] == "unverified" and old.get("reason") != "Missing function export.":
             return
-    for row in failures:
+    for i, row in enumerate(failures):
+        if i in disproved:
+            row.update(status="disputed", reason="The previous function always returned this prediction, even where a project test proved it wrong. Review the new behavior before applying.")
+            continue
         row.update(status="disputed", reason="The project checks passed. This model prediction has no independent confirmation. Review before applying.")
     run["disputed_examples"] = len(failures)
 

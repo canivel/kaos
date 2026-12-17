@@ -5,6 +5,8 @@
   const node = (cls, ...kids) => el('div', {class: 'fx-' + cls}, ...kids);
   const auditText = a => !a ? '' : 'Planner examples · ' + a.agreed + ' matched a second prediction, ' +
     (a.out_of_range ? plural(a.out_of_range,'input')+' outside stated bounds, ' : '') +
+    (a.derived ? plural(a.derived,'check')+' from project assertions, ' : '') +
+    (a.record_repairs ? plural(a.record_repairs,'record layout')+' corrected, ' : '') +
     (a.realigned ? plural(a.realigned,'file assignment')+' corrected, ' : '') +
     (a.repeated+a.protected) + ' already covered, ' + (a.uncertain+a.disputed-(a.out_of_range||0)) + ' set aside, ' + a.unchecked + ' without a second prediction.';
   const small = text => el('small', {text});

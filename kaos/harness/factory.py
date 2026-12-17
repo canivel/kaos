@@ -843,14 +843,21 @@ class Factory:
                         )
                         if documented_stubs and units and len(units) == 1:
                             units[0].brief = factory_inputs.compact_assignment(reference, paths, units[0])
-                        if units and isinstance(agent, NativeBackend) and any(u.examples for u in units):
-                            from kaos.harness import example_review
+                        if units and isinstance(agent, NativeBackend) and (visible or any(u.examples for u in units)):
+                            from kaos.harness import decision_cases, example_review
 
                             saved = (acceptance_examples.library(self.afs, source.scope)
                                      if mode != "off" else [])
                             audit = await example_review.screen(
                                 units, request, visible, agent, ledger, rid, saved=saved,
                                 has_reference=bool(reference), review=review_examples, inputs=reference_calls)
+                            derived = await decision_cases.expand(
+                                ws, acceptance, _permissions(source), hooks.load(self.config),
+                                reference, visible, units, saved)
+                            if derived:
+                                audit = audit or dict(proposed=0, repeated=0, protected=0, agreed=0,
+                                                      disputed=0, uncertain=0, unchecked=0, status="local")
+                                audit["derived"] = derived
                     if units:
                         status = "completed"
                 except asyncio.CancelledError:

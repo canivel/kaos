@@ -172,6 +172,47 @@ def _shape(case, request, visible=()):
         _vector_shape(case["args"], params, request, visible)
 
 
+def _record_lists(args, observed):
+    """Repair an extra wrapper only for consistently witnessed flat record collections."""
+    if not observed or any(len(row) != len(args) for row in observed):
+        return False
+
+    def shape(rows):
+        if type(rows) is not list or not rows:
+            return None
+        layout = None
+        for row in rows:
+            if type(row) is not list or len(row) < 2:
+                return None
+            types = tuple(float if type(v) in (float, int) else type(v) for v in row)
+            if not set(types) <= {float, str, bool} or (layout and layout != types):
+                return None
+            layout = types
+        return layout
+
+    fixes = {}
+    for i, candidate in enumerate(args):
+        layouts = {shape(row[i]) for row in observed}
+        if None in layouts or len(layouts) != 1:
+            continue
+        layout = next(iter(layouts))
+        if type(candidate) is list and len(candidate) == 1 and shape(candidate[0]) == layout:
+            fixes[i] = candidate[0]
+    if not fixes:
+        return False
+    # A single example of nested data could represent a matrix or a tree.
+    # Require corroboration across parameters or independent project assertions.
+    for i in fixes:
+        if len(observed) < 2 and not any(
+            j != i and shape(v) == shape(observed[0][i]) and shape(fixes.get(j, args[j])) == shape(v)
+            for j, v in enumerate(observed[0])
+        ):
+            return False
+    for i, value in fixes.items():
+        args[i] = value
+    return True
+
+
 def _input_conflict(args, observed):
     """Different container or record schemas warrant review, not a predicted answer.
 
@@ -441,6 +482,10 @@ async def screen(
             omit(unit, case, "uncertain")
             continue
         observed = [args for name, args, _ in visible if name == case["call"]]
+        if (has_reference and len(exports[case["call"]]) == 1
+                and exports_by_path.get(case["file"]) == case["call"]
+                and _record_lists(case["args"], observed)):
+            stats["record_repairs"] = stats.get("record_repairs", 0) + 1
         if (
             len(exports[case["call"]]) == 1
             and exports_by_path.get(case["file"]) == case["call"]
