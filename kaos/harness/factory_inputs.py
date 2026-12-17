@@ -227,7 +227,7 @@ def guidance(cases):
 async def submission_hint(session, worker, run):
     """Identify empty or comment-only targets in an approved handoff."""
     handoff = getattr(session, "file_handoff", None)
-    if not handoff:
+    if not handoff or not handoff.target:
         return ""
     source = await _read(session.workspace, handoff.target, session.permissions, session.hooks, 256)
     if source is None or not _empty_module(handoff.target, source):
@@ -579,7 +579,9 @@ def complete_scope(goal, reference, paths, units):
     if len(selected) != 1 or re.search(
         r"\b(?:except|exclude|skip|leave|read.only|unless|untouched|unchanged)\b"
         r"|\b(?:do not|don't|never|avoid|must not|cannot|no)\b"
-        r"(?! (?:modify|edit|change) tests\.(?:\s|$))", goal, re.I,
+        r"(?! (?:modify|edit|change) tests\.(?:\s|$))"
+        r"(?! (?:modify|mutate|change) (?:the )?inputs\.(?:\s|$))"
+        r"(?! (?:external |new )?dependencies\.(?:\s|$))", goal, re.I,
     ):
         return
     spec, names = selected[0]

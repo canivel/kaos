@@ -411,6 +411,41 @@ def _cycles(params, text, helper):
     return calculate
 
 
+def _partition_conflicts(description, params, observed, stored, plans):
+    """Only a lossless ordered partition can be checked by flattening it.
+
+    The contract supplies the invariant, a literal project example confirms it.
+    No prediction about where a group ends is needed.
+    """
+    if not observed or len(params) not in (1, 2):
+        return []
+    rule = " ".join(description.lower().split())
+    match = re.fullmatch(
+        r"(?:in order, )?(?:split|pack|divide|partition|group) (?:the )?(?:positive integer )?(\w+) "
+        r"into (?:contiguous|consecutive) (?:groups|chunks|blocks|batches|segments)"
+        r"(?: without exceeding (\w+))?\. "
+        r"(?:start a new (?:batch|group|block|chunk|segment) only when necessary\. )?"
+        r"(?:all \1 fit individually\. )?return (?:arrays|lists|groups|batches) of \1\.?",
+        rule,
+    )
+    if not match or tuple(v for v in match.groups() if v) != tuple(p.lower() for p in params):
+        return []
+
+    def intact(args, out):
+        if (len(args) != len(params) or not _numbers(args[0]) or not args[0]
+                or not isinstance(out, list) or not all(_numbers(group) for group in out)):
+            return None
+        if len(args) == 2 and (type(args[1]) is not int or args[1] < max(args[0])):
+            return None
+        return [x for group in out for x in group] == args[0]
+
+    if (not all(intact(a, e) for a, e in observed + stored)
+            or not any(len(out) > 1 and any(len(g) > 1 for g in out) for _, out in observed)):
+        return []
+    return [c for c in plans if intact(c["args"], c["expect"]) is False
+            and not any(equal(a, c["args"]) for a, _ in observed + stored)]
+
+
 def screen(reference, facts, units, saved, imports):
     """Remove impossible planner guesses only. Never edit user or saved tests."""
     from kaos.harness.decision_inputs import interfaces
@@ -420,6 +455,16 @@ def screen(reference, facts, units, saved, imports):
     protected = [c for group in saved for c in group["examples"]]
     removed = 0
     for name, (path, params, body) in catalog.items():
+        if imports.get(name) == {path} and interface_name(reference, path) == name:
+            facts_here = [(a, e) for n, a, e in facts if n == name]
+            saved_here = [(c["args"], c["expect"]) for c in protected
+                          if (c["file"], c["call"]) == (path, name)]
+            for unit in units:
+                plans = [c for c in unit.examples if path in unit.files
+                         and (c["file"], c["call"]) == (path, name)]
+                for case in _partition_conflicts(body, params, facts_here, saved_here, plans):
+                    unit.examples.remove(case)
+                    removed += 1
         dep = re.match(r"(?i:uses?|calls?|with|applies) (\w+)\b", body)
         if not dep or dep[1] == name or dep[1] not in catalog or imports.get(name) != {path}:
             continue
@@ -525,6 +570,22 @@ def contrast(case, facts):
     return "input"
 
 
+def _prefix_lengths(facts):
+    """Join the exact post-event states asserted by the project for every prefix."""
+    lengths = {}
+    for args, value in facts:
+        events = args[0]
+        if not all(isinstance(v, list) or isinstance(v, str) and v.isascii()
+                   for v in (events, value)) or len(events) > 64:
+            return
+        lengths[encode(events)] = len(value)
+    for args, _ in facts:
+        events = args[0]
+        trace = [lengths.get(encode(events[:i])) for i in range(1, len(events) + 1)]
+        if trace and None not in trace:
+            yield args, trace
+
+
 def reduction(params, text, catalog, lookup):
     """Project a known numeric trace through a named, unconditional reduction.
 
@@ -536,6 +597,12 @@ def reduction(params, text, catalog, lookup):
         return
     description = match[2].lower().rstrip(".")
     rule = re.sub(r"^(?:return|give|report|compute|calculate|find) (?:the )?", "", description)
+    if len(params) == 1 and re.fullmatch(
+        r"(?:(?:text|state|list|queue|output|result) )?length after each (?:action|event|operation|step|input)",
+        rule,
+    ):
+        yield from _prefix_lengths(lookup(match[1], 1))
+        return
     magnitude = re.fullmatch(
         r"(?:largest|greatest|maximum) (?:amount|distance|shortfall|deficit) (?:below|under) "
         r"(zero|-?\d{1,10})(?: as (?:a )?positive (?:integer|number|value))?,? (?:or|otherwise) (?:0|zero) (?:if (?:none|never (?:negative|below|lower))|otherwise)",

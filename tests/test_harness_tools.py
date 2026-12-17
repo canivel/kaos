@@ -445,3 +445,17 @@ def test_web_tools_on_the_tools_object(repo, monkeypatch):
     assert "network is switched off" in off.web_fetch("https://example.com/")
     assert "network is switched off" in off.web_search("x")
     assert off._opener.requests == []
+
+
+def test_shell_distinguishes_silent_success_from_failure_and_interruption(repo, monkeypatch):
+    from kaos.harness.workspace import CommandResult
+
+    tools = WorkspaceTools(Workspace(repo, sandbox="none"))
+    results = iter([CommandResult(0, ""), CommandResult(1, ""), CommandResult(0, "done"),
+                    CommandResult(0, "", interrupted=True), CommandResult(0, "", timed_out=True)])
+    monkeypatch.setattr(tools.ws, "run", lambda *a, **kw: next(results))
+    assert tools.bash("silent") == "[exit code 0, no output]"
+    assert "exit code 1" in tools.bash("failed")
+    assert tools.bash("ordinary") == "done"
+    assert "exit code 0" not in tools.bash("interrupted")
+    assert "timed out" in tools.bash("timeout")

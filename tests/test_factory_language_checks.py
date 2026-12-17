@@ -236,6 +236,9 @@ def test_compounded_text_and_signed_zero():
     "instruction,expand",
     [
         ("Implement all contracts in spec.md. Edit only alpha.py, beta.py.", True),
+        ("Do not modify inputs. Implement all contracts in spec.md. Edit only alpha.py, beta.py.", True),
+        ("No dependencies. Implement all contracts in spec.md. Edit only alpha.py, beta.py.", True),
+        ("Do not modify inputs or beta.py. Implement all contracts in spec.md. Edit only alpha.py, beta.py.", False),
         ("Implement all contracts in spec.md. Edit only alpha.py.", False),
         ("Implement all contracts in other.md. Edit only alpha.py, beta.py.", False),
         ("Review spec.md. Edit only alpha.py, beta.py.", False),

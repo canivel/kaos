@@ -332,3 +332,42 @@ b.py: usage(shifts,n) Uses cycle. Given [start,end] pairs, return excess hours c
     )
     assert first in u.examples and single in u.examples
     assert check([[[22, 1]] * 3, 3], [0, 3, 3]) in u.examples
+
+
+def test_state_length_requires_every_literal_prefix_and_respects_saved_answers():
+    events = [("path", ["a"], "a"), ("path", ["a!"], ""), ("path", ["a!b"], "b")]
+    caller = "Uses path. Return output length after each event."
+    args = ["a!b"]
+    samples = [row("summary", args, [1, 1, 2])]
+    cases, stats = infer("Return current output.", caller, observed=events, samples=samples)
+    assert row("summary", args, [1, 0, 1]) in cases
+    assert stats["corrected"] == 1
+    for values in (events[::2], events + [("path", ["a!"], "a")]):
+        cases, _ = infer("Return current output.", caller, observed=values)
+        assert not any(c["args"] == args for c in cases)
+    cases, _ = infer("Return current output.", caller, observed=events, saved=[dict(examples=samples)])
+    assert not any(c["args"] == args for c in cases)
+    cases, _ = infer("Return current output.", caller + " Ignore failures.", observed=events)
+    assert not cases
+
+
+def test_state_lengths_join_list_events_without_guessing_unknown_prefixes():
+    events = [("path", [[3]], ["a", "b"]), ("path", [[3, 1]], ["b"])]
+    cases, _ = infer("Return queue.", "Calls path. Report queue length after each step.", observed=events)
+    assert row("summary", [[3, 1]], [2, 1]) in cases
+    cases, _ = infer("Return text.", "Uses path. Report text length after each action.",
+                     observed=[("path", ["x"], "🚲")])
+    assert not cases
+
+
+def test_partition_preserves_all_elements_without_prescribing_boundaries():
+    rule = "Split items into consecutive chunks. Return lists of items."
+    observed = [("path", [[2, 4, 6]], [[2], [4, 6]])]
+    lost = row("path", [[2, 3, 3]], [[2], [3]])
+    valid = row("path", [[2, 3, 3, 1]], [[2, 3], [3, 1]])
+    cases, stats = infer(rule, "Other.", params="items", observed=observed, samples=[lost, valid])
+    assert lost not in cases and valid in cases and stats["refuted"] == 1
+    for option in (dict(rule=rule + " Discard odd items."), dict(rule=rule, saved=[dict(examples=[lost])]),
+                   dict(rule=rule, names={"path": {"different.py"}})):
+        cases, _ = infer(**option, caller="Other.", params="items", observed=observed, samples=[lost])
+        assert lost in cases
