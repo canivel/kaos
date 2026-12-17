@@ -1,4 +1,4 @@
-"""Replay the tie-pair change on saved plans without asking a model for new answers."""
+"""Measure deterministic checks, replay stored plans or run separate confirmations."""
 
 import argparse
 import asyncio
@@ -19,7 +19,7 @@ from kaos.harness import decision_cases, factory_inputs
 from review_assertions import observe
 
 
-async def replay(folder, key, case):
+async def replay(folder, key, case, suite=interactions):
     base = folder / key / "adaptive"
     path = base / "planned.json"
     check_contract(path, case)
@@ -49,7 +49,7 @@ async def replay(folder, key, case):
         copy_path = Path(d) / key / "adaptive" / "planned.json"
         copy_path.parent.mkdir(parents=True)
         copy_path.write_text(json.dumps(dict(assignments=groups)))
-        grade = await audit(copy_path, suite=interactions)
+        grade = await audit(copy_path, suite=suite)
         sources = json.loads((base / "submission.json").read_text())
         replayed = await observe(case, sources, groups)
         return dict(
@@ -60,7 +60,7 @@ async def replay(folder, key, case):
         )
 
 
-async def measure(name, case):
+async def measure(name, case, suite=interactions):
     with TemporaryDirectory() as d:
         path = Path(d) / name / "adaptive"
         project = path / "project"
@@ -75,17 +75,17 @@ async def measure(name, case):
         )
         plan = path / "planned.json"
         plan.write_text(json.dumps({"assignments": [vars(unit) for unit in assignments]}))
-        result = await audit(plan, suite=interactions)
+        result = await audit(plan, suite=suite)
         return {**result, "checks": [c for a in assignments for c in a.examples]}
 
 
-def rerun():
+def rerun(suite, extra):
     run = Path(os.environ["RUN"])
     folder = run / "confirmation"
     if folder.exists():
         raise FileExistsError(folder)
     changed = json.loads((run / "replay.json").read_text())
-    tasks = {name: interactions.TASKS[name] for name in changed}
+    tasks = {name: suite.TASKS[name] for name in [*changed, *extra]}
     if not tasks:
         raise ValueError("No changed plans to confirm")
     compare.CASES.update(tasks)
@@ -96,7 +96,7 @@ def rerun():
 
     class Subset:
         TASKS = tasks
-        CONTROLS = interactions.CONTROLS
+        CONTROLS = suite.CONTROLS
 
     audit = asyncio.run(decision_audit.inspect(folder, Subset))
     summary = {"scores": rows, "audit": audit}
@@ -106,19 +106,28 @@ def rerun():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("isolate", "replay", "rerun"))
+    parser.add_argument("--prose", action="store_true")
+    parser.add_argument(
+        "--also", action="append", default=[], help="Confirm a separate repair change as well."
+    )
     args = parser.parse_args()
+    suite = interactions
+    if args.prose:
+        import prose as suite
+    if args.also and (args.action != "rerun" or not set(args.also) <= set(suite.TASKS)):
+        parser.error("Additional projects must be known rerun tasks.")
     if args.action == "rerun":
-        return rerun()
-    asyncio.run(evaluate(args.action))
+        return rerun(suite, args.also)
+    asyncio.run(evaluate(args.action, suite))
 
 
-async def evaluate(action):
+async def evaluate(action, suite):
     results = {}
-    for key, case in interactions.TASKS.items():
+    for key, case in suite.TASKS.items():
         if action == "isolate":
-            results[key] = await measure(key, case)
+            results[key] = await measure(key, case, suite)
         else:
-            result = await replay(Path(os.environ["RUN"]) / "matched", key, case)
+            result = await replay(Path(os.environ["RUN"]) / "matched", key, case, suite)
             if result:
                 results[key] = result
     print(json.dumps(results, indent=2))

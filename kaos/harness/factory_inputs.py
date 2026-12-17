@@ -510,7 +510,16 @@ async def assertion_difference(session, snapshot, owner, probe, checkpoint):
     )
     if len(results) != 1 or "captured" not in results[0]:
         return ""
-    return _difference(results[0]["captured"], probe["expect"])
+    difference = _difference(results[0]["captured"], probe["expect"])
+    args = probe["args"]
+    if difference and len(args) == 1 and isinstance(args[0], (str, list)):
+        seq = args[0]
+        if (3 <= len(seq) <= 128 and all(type(v) in (int, str) for v in seq)
+                and seq[0] == seq[-1] and any(x != seq[0] for x in seq)):
+            # Report structure alone. Neither a returned value nor an input
+            # string is trusted as an instruction to the repair worker.
+            return difference + ". The endpoints match but the interior differs. Check the entire sequence before returning early"
+    return difference
 
 
 def _requires_lists(contract):

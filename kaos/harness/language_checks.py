@@ -68,7 +68,7 @@ def _column(params, args, rule):
         return explicit[0]
 
 
-def _sequence(params, rule, facts):
+def _sequence(params, rule, facts, single_slot):
     # A point lookup is independent of prior lookups. A running result only
     # depends on the prefix. The two properties imply different transformations.
     ordered = re.search(
@@ -116,9 +116,11 @@ def _sequence(params, rule, facts):
         if len(seq) < 2 or all(equal(y, out[0]) for y in out):
             continue
         if not stream:
-            probes.append((change(seq[::-1]), out[::-1]))
+            batch = [(change(seq[::-1]), out[::-1])]
             if not re.search(r"\b(?:unique|distinct|once|duplicates?)\b", rule):
-                probes.append((change([seq[-1], *seq, seq[-1]]), [out[-1], *out, out[-1]]))
+                batch.append((change([seq[-1], *seq, seq[-1]]), [out[-1], *out, out[-1]]))
+            # Combine reordering and repetition if only one slot is available.
+            probes.extend(reversed(batch) if single_slot else batch)
         probes.append((change(seq[:-1]), out[:-1]))
     yield from probes
 
@@ -185,6 +187,15 @@ def _numeric(rule, facts):
         return
     for (seq,), _ in facts:
         if len(set(seq)) >= 2:
+            # A signed domain admits negative values and zero. Exercise both
+            # sides of the neutral element before rearranging familiar values.
+            if re.search(r"\bsigned integers?\b", rule) and not re.search(
+                r"\b(?:nonzero|non-zero|between|range|from [1-9]|only|at least|greater|less|below|above|within|ascending|increasing)\b",
+                rule,
+            ):
+                n = min(abs(v) for v in seq if v)
+                for alt in ([-n, -n - 1, -n], [0, n, -n]):
+                    yield [alt], trace(alt)
             for alt in [seq[::-1], [seq[0], seq[-1], seq[0]]]:
                 yield [alt], trace(alt)
 
@@ -267,7 +278,7 @@ def _text(rule, facts):
             part,
         ):
             steps.append(str.strip)
-        elif re.fullmatch(r"(?:lowercase|uppercas[e])s?(?: it| ascii| the text)?", part):
+        elif re.fullmatch(r"(?:lowercase|uppercase)s?(?: it| ascii| the text)?", part):
             steps.append(str.lower if part.startswith("lower") else str.upper)
         elif re.fullmatch(
             r"(?:convert|replace|turn)s? underscores (?:to|into|with) (?:dashes|hyphens)", part
@@ -292,11 +303,18 @@ def _text(rule, facts):
         for args, _ in facts:
             x = args[0].strip()
             if x:
-                for t in (" " + x.swapcase() + " ", x + "__" + x, x + "\t " + x):
+                # Combine case, trimming and the documented separator in the
+                # first check so a small assignment exercises the whole pipeline.
+                sep = "__" if "underscores" in rule else "\t "
+                for t in (
+                    " " + x.swapcase() + sep + x + " ",
+                    " " + x.swapcase() + " ",
+                    x + sep + x,
+                ):
                     yield [t], run(t)
 
 
-def infer(params, description, facts, choose):
+def infer(params, description, facts, choose, *, single_slot=False):
     if not facts or len(description) > 600 or any(len(a) != len(params) for a, _ in facts):
         return
     rule = " ".join(description.lower().split())
@@ -317,7 +335,7 @@ def infer(params, description, facts, choose):
     if re.search(r"\b(?:running|cumulative|prefix|so far)\b", rule):
         yield from _numeric(rule, facts)
         return
-    yield from _sequence(params, rule, facts)
+    yield from _sequence(params, rule, facts, single_slot)
     yield from _text(rule, facts)
 
 
@@ -497,3 +515,57 @@ def contrast(case, facts):
         if type(a) is int and type(b) is int and b == 0 and case["expect"] == []:
             return "zero_limit"
     return "input"
+
+
+def reduction(params, text, catalog, lookup):
+    """Project a known numeric trace through a named, unconditional reduction.
+
+    Only project assertions supply the trace. No worker or planner outputs are
+    eligible. Require matching argument names and an explicit helper link.
+    """
+    match = re.fullmatch(r"(?i:uses?|calls?|runs?) (\w+)(?:\. | (?i:to |and ))(.+)", text)
+    if not match or match[1] not in catalog or catalog[match[1]][1] != params:
+        return
+    description = match[2].lower().rstrip(".")
+    rule = re.sub(r"^(?:return|give|report|compute|calculate|find) (?:the )?", "", description)
+    magnitude = re.fullmatch(
+        r"(?:largest|greatest|maximum) (?:amount|distance|shortfall|deficit) (?:below|under) "
+        r"(zero|-?\d{1,10})(?: as (?:a )?positive (?:integer|number|value))?,? (?:or|otherwise) (?:0|zero) (?:if (?:none|never (?:negative|below|lower))|otherwise)",
+        rule,
+    )
+    aggregate = re.fullmatch(
+        r"(sum|total|minimum|maximum|range|length|count) of (?:the )?(?:resulting |returned )?(?:values|results|outputs|numbers|readings)",
+        rule,
+    )
+    if magnitude and "never negative" in rule and magnitude[1] not in {"zero", "0"}:
+        return
+    distinct = re.fullmatch(
+        r"(?:count|number) of (?:distinct|unique) (?:values|results|outputs|numbers|readings)", rule
+    )
+    if not (aggregate or magnitude or distinct):
+        return
+    grounded = lookup(match[1], len(params))
+    if not all(
+        isinstance(v, list)
+        and 1 <= len(v) <= 64
+        and all(type(x) is int and abs(x) < 2**40 for x in v)
+        for _, v in grounded
+    ):
+        return
+    for args, values in grounded:
+        if magnitude:
+            bound = 0 if magnitude[1] == "zero" else int(magnitude[1])
+            yield args, max(0, bound - min(values))
+        elif distinct:
+            yield args, len(set(values))
+        else:
+            op = {
+                "sum": sum,
+                "total": sum,
+                "minimum": min,
+                "maximum": max,
+                "range": lambda v: max(v) - min(v),
+                "length": len,
+                "count": len,
+            }
+            yield args, op[aggregate[1]](values)

@@ -144,9 +144,19 @@ def derive(reference, visible, units, saved, imports):
         if len(params) == 1 and re.match("(?i:takes|accepts) ", rule):
             variants = _choose(rule, verified.get(name, ()))
         else:
-            variants = _chain(params, rule, lookup)
+            variants = chain(
+                _chain(params, rule, lookup),
+                language_checks.reduction(params, rule, catalog, lookup),
+            )
         if name in verified:
-            variants = chain(variants, language_checks.infer(params, rule, verified[name], _choose))
+            plan = next(u.examples for u in units if path in u.files)
+            single = (
+                len(plan) == 3 and sum((c["file"], c["call"]) == (path, name) for c in plan) == 1
+            )
+            variants = chain(
+                variants,
+                language_checks.infer(params, rule, verified[name], _choose, single_slot=single),
+            )
         # Evaluate all witnesses before accepting any. Ambiguous joins fail closed.
         distinct = []
         for args, e in variants:

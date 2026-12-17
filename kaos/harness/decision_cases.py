@@ -223,7 +223,10 @@ def _make_room(proposed, target, args, answer, facts, protected, known):
         and len(args[0]) == 2
         and any(equal(a, [args[0][::-1]]) and not equal(e, answer) for a, e in known)
     )
-    if len(replaceable) >= 2 or (replaceable and completes_pair):
+    # Give a directly supported case priority over the only unconfirmed
+    # guess for this function, preserving the other functions in the plan.
+    single = sum((c["file"], c["call"]) == target for c in proposed) == 1
+    if len(replaceable) >= 2 or (replaceable and ((single and facts) or completes_pair)):
         proposed.pop(replaceable[-1])
 
 

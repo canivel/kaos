@@ -172,3 +172,58 @@ out.py: replay(xs) calls add for each value, initially empty. Return [remaining 
     assert not check(spec, [[4], 0])
     assert not check(spec + " Discard zeros.", [[4], 1])
     assert not check(spec, [[4], 1], [dict(examples=[wrong])])
+
+
+@pytest.mark.parametrize(
+    "rule,answer",
+    [
+        ("maximum of the results", 8),
+        ("range of the readings", 11),
+        ("number of distinct outputs", 2),
+        ("total of the returned values", 10),
+        ("largest distance below 5 as a positive integer, or zero if none", 8),
+    ],
+)
+def test_reductions_come_from_confirmed_traces(rule, answer):
+    spec = f"a.py: trace(data) records signed readings.\nb.py: report(data) calls trace. Return the {rule}."
+    cases = [("trace", [["x"]], [8, -3, 8, -3])]
+    imports = {"trace": {"a.py"}}
+    unit = SimpleNamespace(files=["b.py"], examples=[])
+    assert decision_cases.derived_examples(spec, cases, [unit], [], imports) == 1
+    assert unit.examples[0]["expect"] == answer
+    unit.examples.clear()
+    assert not decision_cases.derived_examples(
+        spec + " Exclude negatives.", cases, [unit], [], imports
+    )
+    assert not decision_cases.derived_examples(
+        spec.replace("report(data)", "report(view)"), cases, [unit], [], imports
+    )
+    assert not decision_cases.derived_examples(
+        spec, cases + [("trace", [["x"]], [7])], [unit], [], imports
+    )
+
+
+def test_tight_batch_plan_keeps_other_exports_and_varies_order_and_multiplicity():
+    rule = "m.py: read(queries) Compute each query independently and return one result per query in input order."
+    facts = [([[2, 8]], [4, 16])]
+    separate = dict(file="lib.py", call="other", args=[3], expect="name")
+    only = dict(file="m.py", call="read", args=[[0]], expect=[0])
+    proposals = [separate, dict(separate, args=[4]), only]
+    assert generate(rule, facts, guesses=proposals) == [
+        ([3], "name"),
+        ([4], "name"),
+        ([[8, 2, 8, 8]], [16, 4, 16, 16]),
+    ]
+    assert generate(rule, facts, guesses=proposals, saved=[dict(examples=[only])])[-1] == (
+        [[0]],
+        [0],
+    )
+
+
+def test_compounded_text_and_signed_zero():
+    doc = "Trim ASCII whitespace, lowercase it and replace every run of whitespace with one dash."
+    [(args, answer), *_] = generate(doc, [([" Foo "], "foo")])
+    assert answer == "foo-foo" and "\t " in args[0]
+    cases = generate("Return the running minimum of signed integers.", [([[1, 3]], [1, 1])])
+    assert any(a[0][0] < 0 for a, _ in cases)
+    assert any(a[0][0] == 0 for a, _ in cases)
