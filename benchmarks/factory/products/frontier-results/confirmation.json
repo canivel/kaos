@@ -1,0 +1,114 @@
+{
+  "rows": [
+    {
+      "task": "anagrams",
+      "module": "language",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "d87751e41494bf8ee484894edf15bf560ee1bee18893b5445a57f5c79e3fb927",
+      "calls": 3,
+      "seconds": 16.187,
+      "input": 1303,
+      "output": 957,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "balances",
+      "module": "inventory",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "62699eb59a01878a35ed31149a7a400f0937a697db98237b8c6672ea67aea4f7",
+      "calls": 7,
+      "seconds": 21.4,
+      "input": 11771,
+      "output": 1210,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "taxbands",
+      "module": "billing",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "556f1ed1cc2d4b93719857d645ad8373afd048c8b2ee1c139242729ab51c3e1f",
+      "calls": 3,
+      "seconds": 18.477,
+      "input": 1534,
+      "output": 1070,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    }
+  ],
+  "analysis": {
+    "balances": {
+      "proposed": {
+        "task": "balances",
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 2,
+      "changed": 0
+    },
+    "anagrams": {
+      "proposed": {
+        "task": "anagrams",
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 5,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 5,
+      "changed": 0
+    },
+    "taxbands": {
+      "proposed": {
+        "task": "taxbands",
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 3,
+      "changed": 0
+    }
+  }
+}

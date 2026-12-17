@@ -1,0 +1,37 @@
+[
+  {
+    "variant": "contrast",
+    "correct": 63,
+    "examples": 75,
+    "detected": 6,
+    "tokens": 32439
+  },
+  {
+    "variant": "minimal",
+    "correct": 69,
+    "examples": 77,
+    "detected": 5,
+    "tokens": 33266
+  },
+  {
+    "variant": "witness",
+    "correct": 60,
+    "examples": 74,
+    "detected": 7,
+    "tokens": 29532
+  },
+  {
+    "variant": "focus",
+    "correct": 48,
+    "examples": 64,
+    "detected": 5,
+    "tokens": 23733
+  },
+  {
+    "variant": "target",
+    "correct": 70,
+    "examples": 77,
+    "detected": 9,
+    "tokens": 33660
+  }
+]

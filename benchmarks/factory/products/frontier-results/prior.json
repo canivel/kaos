@@ -1,0 +1,410 @@
+{
+  "stencil": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 8.482,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "stencil",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1517
+    }
+  },
+  "transit": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.392,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "transit",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1289
+    }
+  },
+  "rangeset": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 14.829,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "rangeset",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1620
+    }
+  },
+  "repeater": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 11.798,
+      "calls": 3
+    },
+    "proposed": {
+      "task": "repeater",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 4708
+    }
+  },
+  "routecost": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 12.905,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "routecost",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 3319
+    }
+  },
+  "quartile": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 9.661,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "quartile",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1211
+    }
+  },
+  "ordinal": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 7.614,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "ordinal",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1057
+    }
+  },
+  "balances": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 9.91,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "balances",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 3139
+    }
+  },
+  "expression": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.583,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "expression",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1708
+    }
+  },
+  "shelves": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 7.783,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "shelves",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1093
+    }
+  },
+  "anagrams": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.004,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "anagrams",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1195
+    }
+  },
+  "dial": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 9.009,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "dial",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 3006
+    }
+  },
+  "strip": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 6.135,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "strip",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1304
+    }
+  },
+  "roller": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.596,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "roller",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1250
+    }
+  },
+  "edits": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 13.059,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "edits",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1427
+    }
+  },
+  "postfix": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.927,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "postfix",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1685
+    }
+  },
+  "buffering": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 11.745,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "buffering",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 3189
+    }
+  },
+  "mirrors": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.93,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "mirrors",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1274
+    }
+  },
+  "taxbands": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.213,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "taxbands",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 3,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1212
+    }
+  },
+  "linelog": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 7.42,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "linelog",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 2712
+    }
+  },
+  "tally": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 13.597,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "tally",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 3324
+    }
+  },
+  "vending": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 10.625,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "vending",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1238
+    }
+  },
+  "ownership": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 9.754,
+      "calls": 1
+    },
+    "proposed": {
+      "task": "ownership",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1161
+    }
+  },
+  "canvas": {
+    "attempt": {
+      "exit": 0,
+      "seconds": 15.772,
+      "calls": 2
+    },
+    "proposed": {
+      "task": "canvas",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 3601
+    }
+  }
+}

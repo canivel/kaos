@@ -1,5 +1,7 @@
 # Matched product tasks
 
+[Latest private trial with 24 projects](frontier-results.md) compares first attempts and audits the checks separately.
+
 [Six unseen projects, December 17](blind-dec17-results.md) compares the private Kaos Factory with OpenCode and OpenHands on first attempts. It also checks whether the generated tests detected six seeded faults.
 
 [Private 4.0 acceptance check evaluation](acceptance-results.md) covers 24 tasks and includes local reproduction steps.
@@ -227,3 +229,34 @@ python "$P/transfer_mutations.py" --suite branches --check-faults
 ```
 
 The first command replays only reference-confirmed examples against the submitted source files. It uses one-based indices in the flattened original proposal list. The second command measures optional capture against trusted implementations. In `branch-results/trusted-capture.json`, each record gives the number of temporary changes tried, changes detected and whether the separate seeded fault was detected. Model prompts, raw logs and private project data are excluded from the evidence.
+
+### Private 24-project decision comparison
+
+[Read the outcome and the review audit](frontier-results.md). Use the [local Qwen4 setup](#private-qwen4-transfer-comparison), the private Mac runner and an empty `RUN` directory. The fresh trial used `c9adcd1`. Keep the original output directories. Each harness gets 24 calls and 180 seconds. The controls must pass before inference.
+
+```sh
+P=benchmarks/factory/products
+python "$P/frontiers.py" --controls
+python "$P/frontiers.py" "$RUN/matched"
+python "$P/frontiers.py" "$RUN/matched" --report
+python "$P/decision_audit.py" "$RUN/matched" --frontiers
+python "$P/review_assertions.py" "$RUN/matched" --frontiers
+```
+
+To compare just the planner, run the following after the matched trial finishes. Both runners need exclusive use of the local gateway. Only the earlier Kaos package is loaded into the baseline worker. The evaluator uses the existing task definitions.
+
+```sh
+mkdir "$RUN/baseline"
+git archive 2cc0599 kaos | tar -xf - -C "$RUN/baseline"
+python "$P/plan_comparison.py" "$RUN/prior" --source "$RUN/baseline"
+python "$P/plan_comparison.py" "$RUN/prior"
+```
+
+The follow-up at `4a23985` can replay the saved plans and check the integer comparisons without a model. Run the replay only on your own trusted trial artifacts. The last two commands spend one new planning run per earlier project to check transfer back to the 18-project development set.
+
+```sh
+python "$P/replay_constraints.py" "$RUN/matched"
+python "$P/decision_properties.py"
+python "$P/plan_comparison.py" "$RUN/final-plans" --branches --source "$PWD"
+python "$P/plan_comparison.py" "$RUN/final-plans" --branches
+```
