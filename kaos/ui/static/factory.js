@@ -6,9 +6,12 @@
   const auditText = a => !a ? '' : 'Planner examples · ' + a.agreed + ' matched a second prediction, ' +
     (a.out_of_range ? plural(a.out_of_range,'input')+' outside stated bounds, ' : '') +
     (a.derived ? plural(a.derived,'check')+' from project assertions, ' : '') +
+    (a.arity ? plural(a.arity,'call')+' with the wrong argument count, ' : '') +
+    (a.cardinality ? plural(a.cardinality,'result')+' below the required group size, ' : '') +
+    (a.ordering ? plural(a.ordering,'result')+' reordered by the project rule, ' : '') +
     (a.record_repairs ? plural(a.record_repairs,'record layout')+' corrected, ' : '') +
     (a.realigned ? plural(a.realigned,'file assignment')+' corrected, ' : '') +
-    (a.repeated+a.protected) + ' already covered, ' + (a.uncertain+a.disputed-(a.out_of_range||0)) + ' set aside, ' + a.unchecked + ' without a second prediction.';
+    (a.repeated+a.protected) + ' already covered, ' + (a.uncertain+a.disputed-(a.out_of_range||0)-(a.arity||0)-(a.cardinality||0)) + ' set aside, ' + a.unchecked + ' without a second prediction.';
   const small = text => el('small', {text});
   const button = (text, onclick, cls = '') => el('button', {type:'button', text, onclick, class:'btn ' + cls});
   const title = text => el('h3', {text});

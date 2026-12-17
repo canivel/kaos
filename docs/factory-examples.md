@@ -99,6 +99,14 @@ Use an unconditional comparison on a single integer argument and a literal integ
 
 For a function that normalizes data, an explicit sentence such as “This function is idempotent.” means that normalizing the result again must leave it unchanged. For a reversible transformation that undoes itself, “Applying it twice restores the input.” lets Factory check the reverse direction from a single assertion. Put the sentence on the same line as the function signature. These rules apply to native plans for Python and JavaScript. Keep the original acceptance test in place.
 
+### When a proposed answer conflicts with the project
+
+The planner can propose a call with a missing argument. Kaos checks the named signature against the project test. For a function that takes a single list, an empty argument list can mean the planner missed the outer wrapper. If the signature and project example agree, Kaos passes an empty list. It sets aside other calls with an unsupported argument count. It leaves optional and ambiguous signatures alone.
+
+For a result made of rows, declare the columns and their order. For example, write “Return [name,score] pairs. Order by score descending then ASCII name ascending.” Include a project assertion with two different scores in that order. Kaos can reorder a model prediction without changing the values. For a rule like “Return only groups containing at least three items.” it can set aside an impossible prediction containing a group of two. The group size still needs a real test. Kaos cannot infer what belongs in the missing position.
+
+These checks run during planning. The desktop plan shows the changes. CLI and MCP clients can read the counts in `example_audit.arity`, `example_audit.cardinality` and `example_audit.ordering` when present. A discarded example provides no coverage. User examples, saved checks and the project's own tests remain in force.
+
 ## Preserve current behavior
 
 Suppose a refactor changes how your app divides search results into pages. Six results at three per page still produce two pages. Seven results now produce two pages as well. The last result disappears.

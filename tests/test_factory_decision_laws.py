@@ -193,3 +193,129 @@ def test_no_unrelated_numeric_perturbation():
         "cost.mjs: rate(amount,weights) returns prorated shares.", [("rate", [4, [1, 2]], None)]
     )
     assert not challenge("mix.py: mix(rows) accepts pairs.", [("mix", [[[0, 4], [2, 6]]], [])])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("spec", "args", "expected", "observed", "reason"),
+    [
+        ("labels(a,b) returns tags.", [[1]], [1], [[1]], "arity"),
+        ("labels(a,b) accepts optional b.", [[1]], [1], [[1]], None),
+        (
+            "labels(a,b) returns only batches with at least 3 items.",
+            [[1], 1],
+            [[1, 2]],
+            [[2, 3, 4]],
+            "cardinality",
+        ),
+        (
+            "labels(a,b) returns only groups containing at least two distinct items.",
+            [[1], 1],
+            [[1]],
+            [[1, 2]],
+            "cardinality",
+        ),
+        (
+            "labels(a,b) returns only groups containing at least two items unless requested.",
+            [[1], 1],
+            [[1]],
+            [[1, 2]],
+            None,
+        ),
+        (
+            "labels(a,b) returns only groups containing at least two items.",
+            [[1], 1],
+            [[1]],
+            [[1]],
+            None,
+        ),
+        (
+            "labels(a,b) returns only groups containing at least two items.",
+            [[1], 1],
+            [[1]],
+            [],
+            None,
+        ),
+        (
+            "labels(a,b) returns [city,size]. Order by size ascending then ASCII city descending.",
+            [[1], 1],
+            [["X", 4], ["A", 1], ["B", 1]],
+            [["C", 1], ["D", 2]],
+            "ordering",
+        ),
+        (
+            "labels(a,b) returns [city,size]. Order by size ascending.",
+            [[1], 1],
+            [["X", 4], ["A", 1]],
+            [["C", 2], ["D", 1]],
+            None,
+        ),
+        (
+            "labels(a,b) returns [city,size]. Order by size ascending.",
+            [[1], 1],
+            [["X", 4], ["A", True]],
+            [["C", 1], ["D", 2]],
+            None,
+        ),
+        (
+            "labels(a,b) returns [city,size]. Order by size ascending.",
+            [[1], 1],
+            [["X", 4], ["A", 1]],
+            [["C", 1], ["D", 1]],
+            None,
+        ),
+        (
+            "labels(a,b) returns [size,size estimate]. Order by size ascending.",
+            [[1], 1],
+            [[2, 4], [1, 1]],
+            [[1, 1], [2, 2]],
+            None,
+        ),
+    ],
+)
+async def test_only_contradicted_model_outputs_are_reconciled(
+    spec, args, expected, observed, reason
+):
+    from kaos.harness.example_review import screen
+    from kaos.harness.team import Unit
+
+    c = dict(file="text.py", call="labels", args=args, expect=expected)
+    job = Unit(name="index", brief="group", files=["text.py"], examples=[c])
+    stats = await screen(
+        [job],
+        "text.py: " + spec,
+        [("labels", [[3], 2], observed)],
+        None,
+        None,
+        None,
+        has_reference=True,
+    )
+    if reason:
+        assert stats[reason] == 1
+    if reason in {"arity", "cardinality"}:
+        assert not job.examples and stats["uncertain"] == 1
+    elif reason == "ordering":
+        assert job.examples[0]["expect"] == [["B", 1], ["A", 1], ["X", 4]]
+    else:
+        assert job.examples[0]["expect"] == expected
+
+
+@pytest.mark.asyncio
+async def test_saved_call_beats_automatic_output_screen():
+    from kaos.harness.example_review import screen
+    from kaos.harness.team import Unit
+
+    c = dict(file="feed.py", call="feed", args=[1], expect=[[3], [1]])
+    job = Unit(name="items", brief="list", files=["feed.py"], examples=[dict(c)])
+    stats = await screen(
+        [job],
+        "feed.py: feed(n) returns [v,count]. Order by count ascending.",
+        [("feed", [5], [[4, 1], [3, 2]])],
+        None,
+        None,
+        None,
+        has_reference=True,
+        saved=[dict(examples=[c])],
+    )
+    assert not job.examples and stats["protected"] == 1
+    assert c["expect"] == [[3], [1]]

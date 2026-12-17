@@ -499,6 +499,16 @@ async def screen(
         ):
             omit(unit, case, "uncertain")
             continue
+        if (has_reference and len(exports[case["call"]]) == 1
+                and exports_by_path.get(case["file"]) == case["call"]):
+            from kaos.harness.proposal_constraints import reconcile
+
+            reason = reconcile(case, request, _signature(case["call"], request), visible)
+            if reason:
+                stats[reason] = stats.get(reason, 0) + 1
+                if reason != "ordering":
+                    omit(unit, case, "uncertain")
+                    continue
         group = seeds[id(unit)]
         if (
             inputs is not None
