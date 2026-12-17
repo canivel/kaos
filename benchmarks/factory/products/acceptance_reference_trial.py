@@ -16,13 +16,14 @@ from kaos.harness import example_review
 from kaos.harness.factory import Factory
 
 
-async def replay(source, nearby=False, *, unseen=False):
+async def replay(source, nearby=False, *, unseen=False, suite=None):
     name = source.parent.parent.name
     products = U_TASKS if unseen else TASKS | TRANSFER | CASES | I_TASKS | E_TASKS
     references = U_REF if unseen else REFERENCES | FIRST | OTHER | I_REF | E_REF
-    product = products[name]
+    product = (suite.TASKS if suite else products)[name]
     check_contract(source, product)
-    implementations = references[name]
+    implementations = (tuple(suite.CONTROLS[name][0][f] for f in product.files)
+                       if suite else references[name])
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp).resolve()
         os.environ["KAOS_HOME"] = str(base / "home")
@@ -66,7 +67,7 @@ async def replay(source, nearby=False, *, unseen=False):
         target = base / name / "reference" / "recorded.json"
         target.parent.mkdir(parents=True)
         target.write_text(json.dumps(dict(assignments=saved)))
-        return dict(await audit(target, unseen=unseen), unavailable=unavailable)
+        return dict(await audit(target, unseen=unseen, suite=suite), unavailable=unavailable)
 
 
 async def main():

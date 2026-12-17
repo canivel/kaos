@@ -73,7 +73,7 @@ def check_contract(path, product):
         raise ValueError("Different contract. Check the benchmark set and --unseen option.")
 
 
-async def audit(path, *, unseen=False):
+async def audit(path, *, unseen=False, suite=None):
     name = path.parent.parent.name
     planned = json.loads(path.read_text())["assignments"]
     workers = [dict(number=i, examples=w.get("examples", [])) for i, w in enumerate(planned, 1)]
@@ -100,14 +100,15 @@ async def audit(path, *, unseen=False):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve() / "project"
         cases = U_TASKS if unseen else TASKS | OUTCOMES | TRANSFER | EXTRA | I_TASKS | E_TASKS
-        case = cases[name]
+        case = (suite.TASKS if suite else cases)[name]
         check_contract(path, case)
         case.seed(root)
         with Workspace(root, strict=True, network=False) as ws:
             session = SimpleNamespace(workspace=ws, hooks=None, _decide=allow)
-            if unseen:
-                good = U_REF[name]
-                changed = tuple(CONTROLS[name][1].values())
+            if suite or unseen:
+                original, fault = (suite.CONTROLS if suite else CONTROLS)[name]
+                good = tuple(original[f] for f in case.files)
+                changed = tuple(fault[f] for f in case.files)
             else:
                 old, new = MUTATIONS[name]
                 good = (REFERENCES | REFERENCE | NEW_REFERENCE | EXTRA_REFERENCES | I_REF | E_REF)[name]

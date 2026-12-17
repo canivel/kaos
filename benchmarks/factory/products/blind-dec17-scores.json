@@ -1,0 +1,358 @@
+[
+  {
+    "task": "edit_history",
+    "module": "editor",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "ed30de990facaf48c2c0a46687fa171d42e50562f2cebd64e395100b93d653e5",
+    "calls": 9,
+    "seconds": 20.509,
+    "input": 14709,
+    "output": 1396,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "edit_history",
+    "module": "editor",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "ed30de990facaf48c2c0a46687fa171d42e50562f2cebd64e395100b93d653e5",
+    "calls": 15,
+    "seconds": 40.482,
+    "input": 120448,
+    "output": 1784,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "edit_history",
+    "module": "editor",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "ed30de990facaf48c2c0a46687fa171d42e50562f2cebd64e395100b93d653e5",
+    "calls": 18,
+    "seconds": 59.84,
+    "input": 163264,
+    "output": 3358,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "folder_rollup",
+    "module": "storage",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "e28ddc77b85c008a4ff9cee9879a25d99b0307bc9f1a04cb72b3c3b3a7fd1216",
+    "calls": 3,
+    "seconds": 11.02,
+    "input": 1464,
+    "output": 822,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "folder_rollup",
+    "module": "storage",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "e28ddc77b85c008a4ff9cee9879a25d99b0307bc9f1a04cb72b3c3b3a7fd1216",
+    "calls": 20,
+    "seconds": 54.288,
+    "input": 175283,
+    "output": 2414,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "folder_rollup",
+    "module": "storage",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "e28ddc77b85c008a4ff9cee9879a25d99b0307bc9f1a04cb72b3c3b3a7fd1216",
+    "calls": 22,
+    "seconds": 115.403,
+    "input": 347837,
+    "output": 3934,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "quota_split",
+    "module": "billing",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "2c2e330912b15f1e2608b5155e84b9bb70b81bf6534548d608bc3446ffcd1e04",
+    "calls": 3,
+    "seconds": 10.88,
+    "input": 1475,
+    "output": 838,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "quota_split",
+    "module": "billing",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "2c2e330912b15f1e2608b5155e84b9bb70b81bf6534548d608bc3446ffcd1e04",
+    "calls": 18,
+    "seconds": 53.103,
+    "input": 148478,
+    "output": 2765,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "quota_split",
+    "module": "billing",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "2c2e330912b15f1e2608b5155e84b9bb70b81bf6534548d608bc3446ffcd1e04",
+    "calls": 19,
+    "seconds": 45.326,
+    "input": 161602,
+    "output": 2577,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "release_waves",
+    "module": "devtools",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "a39b93ee4a74fbf91b8c383a36e33a6a4b9a21c1256cf689562fabde71ff071b",
+    "calls": 3,
+    "seconds": 9.894,
+    "input": 1393,
+    "output": 790,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "release_waves",
+    "module": "devtools",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "a39b93ee4a74fbf91b8c383a36e33a6a4b9a21c1256cf689562fabde71ff071b",
+    "calls": 19,
+    "seconds": 51.742,
+    "input": 158354,
+    "output": 3066,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "release_waves",
+    "module": "devtools",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "a39b93ee4a74fbf91b8c383a36e33a6a4b9a21c1256cf689562fabde71ff071b",
+    "calls": 22,
+    "seconds": 76.023,
+    "input": 219401,
+    "output": 4558,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "sensor_windows",
+    "module": "analytics",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "3f246dabedd92ef9619a46e2c3e150a7f62b1870242e51d690726b8e6f3fd089",
+    "calls": 24,
+    "seconds": 39.061,
+    "input": 63824,
+    "output": 3032,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "sensor_windows",
+    "module": "analytics",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "3f246dabedd92ef9619a46e2c3e150a7f62b1870242e51d690726b8e6f3fd089",
+    "calls": 19,
+    "seconds": 45.65,
+    "input": 150669,
+    "output": 2028,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "sensor_windows",
+    "module": "analytics",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "3f246dabedd92ef9619a46e2c3e150a7f62b1870242e51d690726b8e6f3fd089",
+    "calls": 18,
+    "seconds": 49.041,
+    "input": 152492,
+    "output": 2662,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "sprite_spans",
+    "module": "graphics",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "986ee17615b1749ebf17565fe724d5c4d0a6272af695fc3c1a26acd783b8f5fe",
+    "calls": 3,
+    "seconds": 9.909,
+    "input": 1366,
+    "output": 794,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "sprite_spans",
+    "module": "graphics",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "986ee17615b1749ebf17565fe724d5c4d0a6272af695fc3c1a26acd783b8f5fe",
+    "calls": 18,
+    "seconds": 48.6,
+    "input": 151173,
+    "output": 1912,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "sprite_spans",
+    "module": "graphics",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "986ee17615b1749ebf17565fe724d5c4d0a6272af695fc3c1a26acd783b8f5fe",
+    "calls": 20,
+    "seconds": 100.261,
+    "input": 206142,
+    "output": 4972,
+    "exit": 0,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": true
+  }
+]
