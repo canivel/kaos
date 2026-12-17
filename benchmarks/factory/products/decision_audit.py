@@ -39,8 +39,11 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--transfer", action="store_true")
     group.add_argument("--branches", action="store_true")
+    group.add_argument("--frontiers", action="store_true")
     args = parser.parse_args()
     suite = transfer_dec17 if args.transfer else decisions
     if args.branches:
         import branches as suite
+    if args.frontiers:
+        import frontiers as suite
     print(json.dumps(asyncio.run(inspect(args.folder, suite)), indent=2))

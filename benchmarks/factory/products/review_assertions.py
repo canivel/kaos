@@ -31,7 +31,7 @@ async def observe(case, sources, assertions):
             )
 
 
-async def inspect(folder, key, case):
+async def inspect(folder, key, case, suite=branches):
     base = folder / key
     path = base / "adaptive" / "planned.json"
     check_contract(path, case)
@@ -41,7 +41,7 @@ async def inspect(folder, key, case):
     groups = [
         dict(number=i, examples=task.get("examples", [])) for i, task in enumerate(original, 1)
     ]
-    ref = await observe(case, branches.CONTROLS[key][0], groups)
+    ref = await observe(case, suite.CONTROLS[key][0], groups)
     confirmed = [
         dict(number=i, examples=[groups[r["worker"] - 1]["examples"][r["example"] - 1]])
         for i, r in enumerate(ref, 1)
@@ -64,8 +64,12 @@ async def inspect(folder, key, case):
 async def main():
     p = argparse.ArgumentParser()
     p.add_argument("folder", type=Path)
+    p.add_argument("--frontiers", action="store_true")
     args = p.parse_args()
-    report = {key: await inspect(args.folder, key, case) for key, case in branches.TASKS.items()}
+    suite = branches
+    if args.frontiers:
+        import frontiers as suite
+    report = {key: await inspect(args.folder, key, case, suite) for key, case in suite.TASKS.items()}
     print(json.dumps(report, indent=2))
 
 
