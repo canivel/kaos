@@ -5,6 +5,7 @@ from kaos.harness import (
     acceptance_examples as checks,
     factory_mutations as mutations,
     factory_inputs,
+    example_review,
 )
 from kaos.harness.workspace import detect_sandbox
 from tests import test_factory as fixtures
@@ -166,3 +167,45 @@ async def test_dispute_does_not_override_checks(monkeypatch, reason):
     await checks.adjudicate(session, None, None, run, lambda: None)
     assert not run.get("disputed_examples")
     assert row["status"] != "disputed"
+
+
+@pytest.mark.parametrize(
+    "mismatch",
+    [
+        "none",
+        "no witness",
+        "nested",
+        "conflict",
+        "wrong type",
+        "optional",
+        "duplicate",
+        "undeclared",
+        "different width",
+        "ambiguous",
+    ],
+)
+def test_generated_tuple_requires_documented_flat_shape_and_witness(mismatch):
+    request = "bounds.py: span(limits) returns a number. Limits [low,high].\ncheck.py: valid(items,limits) returns a bool."
+    example = dict(file="bounds.py", call="span", args=[[[4, 8]]], expect=4)
+    visible = [["valid", [[7], [2, 9]], True]]
+    if mismatch == "no witness":
+        visible = []
+    if mismatch == "nested":
+        visible[0][1][1] = [[2, 9]]
+    if mismatch == "conflict":
+        visible.append(["span", [[[4, 6]]], 2])
+    if mismatch == "wrong type":
+        visible[0][1][1] = [True, 9]
+    if mismatch == "optional":
+        request = request.replace("span(limits)", "span(limits=None)")
+    if mismatch == "duplicate":
+        request = request.replace("low,high", "low,low")
+    if mismatch == "undeclared":
+        request = request.replace("Limits [low,high].", "")
+    if mismatch == "different width":
+        request = request.replace("low,high", "low,mid,high")
+    if mismatch == "ambiguous":
+        request += " Limits [a,b,c]."
+    example_review._shape(example, request, visible)
+    assert example["args"] == ([[4, 8]] if mismatch == "none" else [[[4, 8]]])
+    assert example["expect"] == 4

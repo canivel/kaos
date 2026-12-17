@@ -95,9 +95,8 @@ def _parse(response, count):
     return [data[str(i)] for i in range(1, count + 1)]
 
 
-def _shape(case, request):
-    """Repair a missing or extra JSON argument layer for an explicit fixed signature."""
-    pattern = r"\b" + re.escape(case["call"]) + r"\(([^()\n]*)\)"
+def _signature(call, request):
+    pattern = r"\b" + re.escape(call) + r"\(([^()\n]*)\)"
     matches = re.findall(pattern, request)
     if not matches or any(
         not re.fullmatch(r"[a-zA-Z_]\w*(?:,\s*[a-zA-Z_]\w*)*", row) for row in matches
@@ -106,7 +105,59 @@ def _shape(case, request):
     signatures = {tuple(name.strip() for name in row.split(",")) for row in matches}
     if len(signatures) != 1:
         return
-    arity = len(next(iter(signatures)))
+    params = next(iter(signatures))
+    if len(set(params)) == len(params):
+        return params
+
+
+def _vector_shape(args, params, request, visible):
+    """Unwrap one singleton only with both a fixed tuple declaration and a literal witness."""
+    for pos, value in enumerate(args):
+        if not (isinstance(value, list) and len(value) == 1 and isinstance(value[0], list)):
+            continue
+        field = params[pos]
+        # A parameter shared across interfaces may have a witness on only one of them.
+        # Never infer a schema from a generated example or the implementation.
+        declarations = re.findall(
+            r"(?i)\b" + re.escape(field) + r"\b[ \t]*(?:is[ \t]+|:[ \t]*)?\[([^\]\n]*)\]",
+            request,
+        )
+        if len(declarations) != 1 or not re.fullmatch(
+            r"[a-zA-Z_]\w*(?:\s*,\s*[a-zA-Z_]\w*)+", declarations[0].strip()
+        ):
+            continue
+        names = [s.strip() for s in declarations[0].split(",")]
+        if len(value[0]) != len(names) or len(set(names)) != len(names):
+            continue
+
+        def schema(items):
+            if not isinstance(items, list) or len(items) != len(names):
+                return None
+            if any(type(item) not in (str, int, float, bool) for item in items):
+                return None
+            return tuple(float if type(item) in (float, int) else type(item) for item in items)
+
+        expected = schema(value[0])
+        if expected is None:
+            continue
+        observed = []
+        for name, inputs, _ in visible:
+            signature = _signature(name, request)
+            if signature and field in signature:
+                if len(inputs) != len(signature):
+                    observed.append(None)
+                else:
+                    observed.append(schema(inputs[signature.index(field)]))
+        if observed and all(s == expected for s in observed):
+            args[pos] = value[0]
+
+
+def _shape(case, request, visible=()):
+    """Repair a missing or extra JSON argument layer for an explicit fixed signature."""
+    params = _signature(case["call"], request)
+    if not params:
+        return
+    arity = len(params)
     args = case["args"]
     if arity > 1 and len(args) == 1 and isinstance(args[0], list) and len(args[0]) == arity:
         case["args"] = args[0]
@@ -117,6 +168,8 @@ def _shape(case, request):
         and all(type(item) is type(args[0]) for item in args)
     ):
         case["args"] = [args]
+    if visible and len(case["args"]) == arity:
+        _vector_shape(case["args"], params, request, visible)
 
 
 def _input_conflict(args, observed):
@@ -261,7 +314,7 @@ async def screen(
 
                 if proposals([corrected]):
                     case["file"] = owners[0]
-        _shape(case, request)
+        _shape(case, request, visible)
         exports.setdefault(case["call"], set()).add(case["file"])
 
     def same_call(a, b):

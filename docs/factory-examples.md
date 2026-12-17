@@ -85,6 +85,8 @@ Only run this on trusted functions. Try each proposed input against your require
 
 ## Check a proposed answer
 
+If a planner puts an extra list around a fixed set of values, Kaos can remove that layer before running the test. For example, a written interface might declare `limits [low,high]` and a project test might pass `[2,9]`. A generated `[[4,8]]` can then become `[4,8]`. This requires a matching parameter name, an unambiguous declaration and compatible literal values in the project test. Your own examples and saved answers stay unchanged.
+
 The native planner removes duplicate calls, respects enabled checks and checks simple function signatures locally. With no extra model call, **Simple** shows how many predictions still need confirmation. When an unchecked answer disagrees, review it before a retry. A qualifying set from that plan stays pending even in Automatic mode.
 
 A generated answer can be **disputed** when an unchanged, separate project test passes and repeated checks give no independent support for the prediction. Kaos compares the original snapshot and the patch twice. An existing answer that would regress, a changed baseline result, a runtime error, an edited example or a saved rule still blocks the build. An unconfirmed prediction never earns learning credit. Review the example under **Verification**. To apply after review, confirm the prompt or use `kaos factory apply RUN_ID --approve --accept-disputes`. Otherwise leave the patch unapplied and edit the plan. Issue jobs and approved schedules cannot use this exception.
