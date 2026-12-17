@@ -65,6 +65,7 @@ async def main():
     p = argparse.ArgumentParser()
     p.add_argument("folder", type=Path)
     group = p.add_mutually_exclusive_group()
+    group.add_argument("--prose", action="store_true")
     group.add_argument("--interactions", action="store_true")
     group.add_argument("--frontiers", action="store_true")
     args = p.parse_args()
@@ -73,6 +74,8 @@ async def main():
         import frontiers as suite
     if args.interactions:
         import interactions as suite
+    if args.prose:
+        import prose as suite
     report = {
         key: await inspect(args.folder, key, case, suite) for key, case in suite.TASKS.items()
     }

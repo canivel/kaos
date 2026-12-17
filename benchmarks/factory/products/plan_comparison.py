@@ -64,6 +64,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--prose", action="store_true")
     group.add_argument("--interactions", action="store_true")
     group.add_argument("--branches", action="store_true")
     parser.add_argument("--source", type=Path)
@@ -71,6 +72,8 @@ if __name__ == "__main__":
     suite = branches if args.branches else frontiers
     if args.interactions:
         import interactions as suite
+    if args.prose:
+        import prose as suite
     if args.source:
         run(args.folder.resolve(), suite, args.source.resolve())
     else:
