@@ -14,6 +14,9 @@ from outcome_controls import OUTCOMES, REFERENCE
 from paired_modules import FAULTS, REFERENCES, TASKS
 from extended_products import FAULTS as E_FAULTS, REFERENCES as E_REF, TASKS as E_TASKS
 from independent_products import FAULTS as I_FAULTS, REFERENCES as I_REF, TASKS as I_TASKS
+from unseen_products import TASKS as U_TASKS, CONTROLS
+
+U_REF = {name: tuple(good.values()) for name, (good, _) in CONTROLS.items()}
 
 
 # Each mutation changes one stated requirement. A planner could miss this
@@ -61,7 +64,16 @@ def valid_coordinate(example):
         return False
 
 
-async def audit(path):
+def check_contract(path, product):
+    """Reject a mismatched benchmark set even if it shares a task name."""
+    from module_report import signature
+
+    score = path.with_name("score.json")
+    if score.is_file() and json.loads(score.read_text())["contract"] != signature(product):
+        raise ValueError("Different contract. Check the benchmark set and --unseen option.")
+
+
+async def audit(path, *, unseen=False):
     name = path.parent.parent.name
     planned = json.loads(path.read_text())["assignments"]
     workers = [dict(number=i, examples=w.get("examples", [])) for i, w in enumerate(planned, 1)]
@@ -87,13 +99,19 @@ async def audit(path):
             invalid += len(cases) - len(worker["examples"])
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve() / "project"
-        case = (TASKS | OUTCOMES | TRANSFER | EXTRA | I_TASKS | E_TASKS)[name]
+        cases = U_TASKS if unseen else TASKS | OUTCOMES | TRANSFER | EXTRA | I_TASKS | E_TASKS
+        case = cases[name]
+        check_contract(path, case)
         case.seed(root)
         with Workspace(root, strict=True, network=False) as ws:
             session = SimpleNamespace(workspace=ws, hooks=None, _decide=allow)
-            old, new = MUTATIONS[name]
-            good = (REFERENCES | REFERENCE | NEW_REFERENCE | EXTRA_REFERENCES | I_REF | E_REF)[name]
-            changed = tuple(text.replace(old, new) for text in good)
+            if unseen:
+                good = U_REF[name]
+                changed = tuple(CONTROLS[name][1].values())
+            else:
+                old, new = MUTATIONS[name]
+                good = (REFERENCES | REFERENCE | NEW_REFERENCE | EXTRA_REFERENCES | I_REF | E_REF)[name]
+                changed = tuple(text.replace(old, new) for text in good)
             if changed == good:
                 raise ValueError("No mutation")
             counts = []
@@ -120,9 +138,11 @@ async def audit(path):
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("trials", nargs="+", type=Path)
-    for folder in parser.parse_args().trials:
+    parser.add_argument("--unseen", action="store_true", help="Use the final four-project controls.")
+    args = parser.parse_args()
+    for folder in args.trials:
         for path in sorted(folder.glob("*/adaptive/planned.json")):
-            print(json.dumps(await audit(path)))
+            print(json.dumps(await audit(path, unseen=args.unseen)))
 
 
 if __name__ == "__main__":

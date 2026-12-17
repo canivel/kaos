@@ -93,3 +93,60 @@ Each harness gets 16 model calls and 180 seconds per task. The runner rotates or
 The planner audit replays generated examples against the reference solution and one fixed fault per task. An example only detects the fault if it passes on the reference and fails on the changed behavior. An unavailable function or failed evaluation is inconclusive. Reference agreement and detection measure different properties.
 
 For a secondary diagnostic, use `python benchmarks/factory/products/module_diagnostics.py "$RUN/fresh"`. This runs the two requested files alone in a fresh offline copy of each starting project. It excludes any extra files, retains the complete independent tests and never changes the completion score. A nonzero exit or an extra file can cost a completion even if the requested modules work.
+
+## Ten matched tasks and higher call limit
+
+The [private results](independent-results.md) separate three questions. Did the harness finish successfully? Did the two requested files pass without the rest of the submission? Did the planner's examples detect the seeded faults?
+
+Use the same isolated Mac, local server and environment as above. Select a fresh output directory for each run. The benchmark executes generated code. The 16-call run uses [ten independent products](independent_products.py). A separate [four-task replication](extended_products.py) allows 24 calls per harness. Both have a 180-second timeout per attempt.
+
+```sh
+P=benchmarks/factory/products
+python "$P/independent_products.py" --controls
+python "$P/extended_products.py" --controls
+python "$P/unseen_products.py" --controls
+python "$P/unseen_inputs.py" --controls
+python "$P/independent_products.py" "$RUN/matched"
+python "$P/independent_report.py" "$RUN/matched" --save "$RUN/matched-scores.json"
+python "$P/audit_examples.py" "$RUN/matched"
+python "$P/extended_products.py" "$RUN/extended"
+python "$P/independent_report.py" "$RUN/extended" --extended --save "$RUN/extended-scores.json"
+python "$P/unseen_products.py" "$RUN/unseen"
+python "$P/unseen_products.py" --report "$RUN/unseen" "$RUN/unseen-scores.json"
+python "$P/unseen_inputs.py" "$RUN/unseen"
+```
+
+To repeat only the development arm on all ten tasks with the same limits, keep those scores separate. The reporter will reject an incomplete matched set.
+
+```sh
+python "$P/independent_products.py" "$RUN/local" ledger drafts samples cooldown rollouts cart shifts chapters retention medals --arms adaptive
+python "$P/independent_report.py" --replay "$RUN/local" --save "$RUN/local-scores.json"
+```
+
+Use a saved scores file in place of a trial folder to recalculate totals without running submitted code. The original run folders are required to independently recheck the submissions.
+
+For the supplemental input checks, run the following in the same isolated environment. These commands run submitted code against reproducible inputs without any calls to a model.
+
+```sh
+python "$P/independent_inputs.py" "$RUN/matched"
+python "$P/independent_inputs.py" "$RUN/local" --replay
+python "$P/independent_inputs.py" "$RUN/extended" --extended
+python "$P/acceptance_reference_trial.py" "$RUN/local" --planned
+python "$P/acceptance_reference_trial.py" "$RUN/local" --planned --nearby
+```
+
+The last two commands use synthetic reference implementations in disposable projects. They explicitly approve a capture for this controlled trial. They never apply or enable the captured examples in a user's project.
+
+### Audit saved comparisons
+
+Run `python "$P/check_trials.py"` to recalculate the three first-attempt comparisons and two development replays. It checks the contract hashes, harnesses, budgets and input fingerprints without executing a submission. To regrade the actual files, use the original run directories with the commands above.
+
+The last four projects use their own controls. An earlier test set also has a task named `inventory`. Pass `--unseen` when auditing this group. The audit checks the contract hash when a score file is present.
+
+```sh
+python "$P/audit_examples.py" "$RUN/unseen" --unseen
+python "$P/acceptance_reference_trial.py" "$RUN/unseen" --unseen --planned
+python "$P/acceptance_reference_trial.py" "$RUN/unseen" --unseen --planned --nearby
+```
+
+These last two commands require the same synthetic, trusted reference implementations as the other capture trials. A known-good version gives the checker expected answers. A new project has no such source of answers.
