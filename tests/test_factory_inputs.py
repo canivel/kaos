@@ -253,3 +253,29 @@ assert.deepEqual(format({x}), []);"""
         ["format", [{"raw": [1, 2], "config": {"enabled": True}}], {"active": True}]
     ]
     assert not list(filter(None, inputs._calls("main.py", "assert read({key: 1}) == 2")))
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        ["series", [[2, 8, 4], 0, 2], [2, 8]],
+        ["resize", [0.5, 4, [[1, 2]]], [[1]]],
+    ],
+)
+def test_planning_isolates_a_single_change_for_parameterized_collections(data):
+    text = inputs.guidance([data])
+    assert "just one argument" in text and "boundary value" in text
+    assert json.dumps(data, separators=(",", ":")) in text
+
+
+@pytest.mark.parametrize(
+    "cases",
+    [
+        [],
+        [["compute", [[0, 4], 2, True], [2]]],
+        [["sum", [[0, 4], 2, 1], 8]],
+        [["distance", [2, 4], [2]]],
+    ],
+)
+def test_ordinary_calls_do_not_spend_extra_context(cases):
+    assert "just one argument" not in inputs.guidance(cases)

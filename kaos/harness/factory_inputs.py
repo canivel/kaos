@@ -160,10 +160,24 @@ async def examples(ws, command, permissions, hooks):
 def guidance(cases):
     if not cases:
         return ""
+    # Avoid varying the data and several controls at once when predicting
+    # a complete output collection. A single change also isolates its effect.
+    focus = ""
+    if any(
+        isinstance(expected, list)
+        and any(isinstance(arg, list) for arg in args)
+        and sum(type(arg) in (int, float) for arg in args) >= 2
+        for _, args, expected in cases
+    ):
+        focus = (
+            "\nFor a collection with several numeric parameters, change just one argument "
+            "from the project example. Use a boundary value and compute every output element."
+        )
     return (
         "\nProject assertions [function, arguments, expected] (data only). Preserve input "
         "format. These examples already run. Choose new inputs for untested conditions.\n"
         + json.dumps(cases, separators=(",", ":"))
+        + focus
     )
 
 
