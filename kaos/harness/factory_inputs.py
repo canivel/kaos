@@ -208,3 +208,22 @@ def unbound_module(source, siblings):
     except (SyntaxError, ValueError, RecursionError, OverflowError):
         return None
     return None
+
+
+def import_repair(original, revised, expected):
+    """Recognize only the missing top-level import added to a complete submission."""
+    if not original or not revised or not expected:
+        return False
+    try:
+        before = ast.parse(original)
+        after = ast.parse(revised)
+        if len(after.body) != len(before.body) + 1:
+            return False
+        for index, node in enumerate(after.body):
+            if (isinstance(node, ast.Import) and len(node.names) == 1
+                    and node.names[0].name == expected and node.names[0].asname is None):
+                del after.body[index]
+                return ast.dump(before) == ast.dump(after)
+    except (SyntaxError, ValueError, RecursionError, OverflowError):
+        return False
+    return False

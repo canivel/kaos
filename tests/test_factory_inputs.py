@@ -130,3 +130,12 @@ def test_preserve_authoritative_file_contract():
 ])
 def test_unbound_predecessor(source, expected):
     assert inputs.unbound_module(source, {"history"}) == expected
+
+
+@pytest.mark.parametrize("change", [
+    "import core as c\n", "import other\n", "import core, other\n",
+    "import core\nx=1\n", "from core import n\n", "import core(\n",
+])
+def test_partial_edits_never_signal_completion(change):
+    source = "def value(): return core.n\n"
+    assert not inputs.import_repair(source, change + source, "core")

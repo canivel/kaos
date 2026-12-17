@@ -305,3 +305,30 @@ async def test_empty_handoff_does_not_spend_a_retry(project, monkeypatch):
     assert run["state"] == "failed" and "no tests" in run["error"].lower()
     assert len(run["workers"][0]["attempts"]) == len(router.seen) == 1
     assert not run.get("recovery")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("inline", [False, True])
+async def test_unbound_module_returns_to_same_worker_before_acceptance(project, inline):
+    root, _ = project
+    (root / "feature.py").touch()
+    (root / "acceptance.py").write_text("from feature import value\nassert value()==2\n")
+    jobs = [
+        dict(task="Edit only core.py. Update n.", model="a"),
+        dict(task="Edit only feature.py. Read n from core.", model="b", after=[1]),
+    ]
+    routers = {
+        "a": ScriptedRouter([reply(calls=[("write_file", dict(path="core.py", content="n=2\n"))])]),
+        "b": ScriptedRouter([
+            reply(calls=[("write_file", dict(path="feature.py", content="def value(): return core.n\n"))]),
+            reply(calls=[("edit_file", dict(path="feature.py", old_string="def value",
+                                           new_string="import core\ndef value"))]) if inline else
+            reply(calls=[("write_file", dict(path="feature.py", content="import core\ndef value(): return core.n\n"))]),
+        ]),
+    }
+    run = await build(project, lambda name: NativeBackend(routers[name]), retry=False,
+                      jobs=jobs, ceiling="3 calls")
+    assert run["state"] == "review", run["error"]
+    assert len(routers["a"].seen) == 1 and len(routers["b"].seen) == 2
+    assert "references core without a binding" in str(routers["b"].seen[1])
+    assert "recovery" not in run and run["usage"]["calls"] == 3

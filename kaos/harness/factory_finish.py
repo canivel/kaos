@@ -12,34 +12,34 @@ class FileHandoff:
 
     def __init__(self, target, command, siblings=()):
         self.siblings = siblings
+        self.pending_import = None
         self.target = target
         self.command = command
 
     async def ready(self, backend, calls, results):
         s = backend._session
-        if (self.siblings and len(calls) == 1 and calls[0].name in ("write_file", "edit_file")
-                and calls[0].input.get("path") == self.target and not backend._cancelled
-                and not s.permissions.last_refusal and not s.hooks
-                and results[0]["content"].startswith(("wrote ", "edited "))):
+        if (len(calls) != 1 or calls[0].input.get("path") != self.target
+                or backend._cancelled or s.permissions.last_refusal or s.hooks):
+            self.pending_import = None
+            return False
+        write = calls[0].name == "write_file" and results[0]["content"].startswith("wrote ")
+        edit = calls[0].name == "edit_file" and results[0]["content"].startswith("edited ")
+        pending, self.pending_import = self.pending_import, None
+        if not write and not (edit and pending):
+            return False
+        if self.siblings:
             from kaos.harness import factory_inputs
 
             source = await factory_inputs._read(s.workspace, self.target, s.permissions, s.hooks, 32768)
+            if not write and not factory_inputs.import_repair(pending[0], source, pending[1]):
+                return False
             if missing := factory_inputs.unbound_module(source, self.siblings):
+                self.pending_import = (source, missing)
                 results[0]["content"] += (
                     f"\n{self.target} references {missing} without a binding. "
                     f"Check whether it needs 'import {missing}' from the completed prerequisite."
                 )
                 return False
-        if (
-            len(calls) != 1
-            or calls[0].name != "write_file"
-            or calls[0].input.get("path") != self.target
-            or not results[0]["content"].startswith("wrote ")
-            or backend._cancelled
-            or s.permissions.last_refusal
-            or s.hooks
-        ):
-            return False
         ws = s.workspace
         if ws.changed_files(s.start_snapshot) != [self.target]:
             return False
