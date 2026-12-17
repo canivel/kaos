@@ -34,6 +34,8 @@ A skipped suite can still return exit code zero. Kaos flags recognized empty and
 
 ## Kaos 4.0 development preview
 
+[Read the private 12-task comparison](benchmarks/factory/products/transfer-dec17-results.md). It separates completed runs, disputed predictions and code that passed only when regraded after the run ended.
+
 [See which bugs your examples would catch](docs/factory-examples.md#test-whether-your-examples-catch-a-regression). Factory can try nearby inputs against temporary changes to trusted code. A disputed model prediction needs your review before you apply the patch.
 
 The private 4.0 checkout includes [Factory acceptance examples](docs/factory-examples.md), [the original trials](benchmarks/factory/products/outcome-results.md) and [the eight-task comparison](benchmarks/factory/products/module-results.md).

@@ -216,7 +216,13 @@ def main():
             raise RuntimeError("Contract changed")
         records.append(row)
     (dest / "summary.json").write_text(json.dumps(records, indent=2))
-    print(sum(r["passed"] for r in records), "of", len(records))
+    from transfer_regrade import collect
+
+    regraded = collect(root)
+    (root / "regrade.json").write_text(json.dumps(regraded, indent=2))
+    native = [row for row in regraded if row["arm"] == "claude-opus55"]
+    print("Original directory checks", sum(r["passed"] for r in records), "of", len(records))
+    print("Ignoring empty directories", sum(r["completed"] for r in native), "of", len(native))
 
 
 if __name__ == "__main__":

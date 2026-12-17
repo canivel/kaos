@@ -1,0 +1,290 @@
+[
+  {
+    "task": "cohort",
+    "contract": "4d17adfbc8403156e044eeb83e26ddeb1392b1331f9b23c21edfd4513aaedbcd",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 20.478,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 8,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 2109,
+      "cache_read_input_tokens": 63604,
+      "cache_creation_input_tokens": 7514
+    },
+    "denials": 1
+  },
+  {
+    "task": "quiet_hours",
+    "contract": "6fe60cdd7c4de9c54eee6539c037ccc6abeeecc8e05d5e82c4da6fb425799b87",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 17.081,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 8,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 1778,
+      "cache_read_input_tokens": 51837,
+      "cache_creation_input_tokens": 6581
+    },
+    "denials": 1
+  },
+  {
+    "task": "headings",
+    "contract": "7a5918cc4ceb1034bb5ecd62d0f7b04a301b0cefcf02897cde145c5a17a8c448",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 26.963,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 9,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 3013,
+      "cache_read_input_tokens": 66329,
+      "cache_creation_input_tokens": 7555
+    },
+    "denials": 1
+  },
+  {
+    "task": "soundtrack",
+    "contract": "f752cdbdd7d84ba5f4c810517b2f1b2a37e296da1dd79e3b578535973dbcedef",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 18.553,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 6,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 1880,
+      "cache_read_input_tokens": 52325,
+      "cache_creation_input_tokens": 6387
+    },
+    "denials": 1
+  },
+  {
+    "task": "stockroom",
+    "contract": "e57e5ea9f518c9c965bad64698f4d53e7c6a7bc3417cbea8e11c725882391001",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 19.669,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 8,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 2004,
+      "cache_read_input_tokens": 64391,
+      "cache_creation_input_tokens": 6628
+    },
+    "denials": 1
+  },
+  {
+    "task": "pixel_grid",
+    "contract": "27bfa6b6331ef5eaebad87b517fcb46cbf42ecf159ba621599733f9987689943",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 21.788,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 6,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 2369,
+      "cache_read_input_tokens": 40122,
+      "cache_creation_input_tokens": 6945
+    },
+    "denials": 1
+  },
+  {
+    "task": "route_cost",
+    "contract": "89ad4db8230c0e7802cd702ff24edb1605e1db0b4bce706023e5b988b1367eb7",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 31.558,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 9,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 3607,
+      "cache_read_input_tokens": 67312,
+      "cache_creation_input_tokens": 8082
+    },
+    "denials": 1
+  },
+  {
+    "task": "settings_stack",
+    "contract": "c85df66ee70279736d0234d4f49258e2e0456af911f283347655173873573351",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 22.53,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 6,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 2394,
+      "cache_read_input_tokens": 53506,
+      "cache_creation_input_tokens": 7024
+    },
+    "denials": 1
+  },
+  {
+    "task": "auction",
+    "contract": "9b651694d0c75051209848b858d1cf6c71e415c080400b132603a34b9ef4206e",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 24.615,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 8,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 2536,
+      "cache_read_input_tokens": 65144,
+      "cache_creation_input_tokens": 6954
+    },
+    "denials": 1
+  },
+  {
+    "task": "counters",
+    "contract": "8474f3afe5a3ec3d80846d20bae01a32a1f1fa931c4b4a59eb0a7e4b3d319649",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 16.847,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 6,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 1753,
+      "cache_read_input_tokens": 39514,
+      "cache_creation_input_tokens": 6313
+    },
+    "denials": 1
+  },
+  {
+    "task": "geofence",
+    "contract": "424be9b9dc87a130191fb2f3b59f8c4ef95f1f46aa2f7dc86c49e0a04fc4b0b2",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 22.941,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 9,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 2389,
+      "cache_read_input_tokens": 65295,
+      "cache_creation_input_tokens": 7041
+    },
+    "denials": 1
+  },
+  {
+    "task": "breakpoints",
+    "contract": "f898ee1c75d64de52a7b710d032df7d253fb7484eeb633abe2343932e72da0c4",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 15.913,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 7,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 8,
+      "output_tokens": 1639,
+      "cache_read_input_tokens": 40179,
+      "cache_creation_input_tokens": 6401
+    },
+    "denials": 1
+  }
+]

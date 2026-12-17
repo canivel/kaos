@@ -43,3 +43,23 @@ def test_native_gate(monkeypatch, tmp_path, method, usage, ok):
     else:
         with pytest.raises(RuntimeError):
             base.subscription(tmp_path)
+
+
+def test_empty_only_replay(tmp_path):
+    from transfer_regrade import regrade
+    from transfer_dec17 import CONTROLS
+
+    key, case = next(iter(base.TASKS.items()))
+    root = tmp_path.resolve() / "project"
+    case.seed(root)
+    for path, text in CONTROLS[key][0].items():
+        (root / path).write_text(text)
+    directory = root / "scratch" / "empty"
+    directory.mkdir(parents=True)
+    assert regrade(root.parent, case) == (True, ["scratch"])
+    extra = directory / "empty"
+    extra.touch()
+    assert not regrade(root.parent, case)[0]
+    extra.unlink()
+    (root / "acceptance.py").write_text("assert True")
+    assert not regrade(root.parent, case)[0]
