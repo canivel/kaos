@@ -163,10 +163,17 @@ def guidance(cases):
     # Avoid varying the data and several controls at once when predicting
     # a complete output collection. A single change also isolates its effect.
     focus = ""
+
+    def series(value):
+        return (
+            isinstance(value, list) and bool(value) and all(type(x) in (int, float) for x in value)
+        )
+
     if any(
-        isinstance(expected, list)
-        and any(isinstance(arg, list) for arg in args)
-        and sum(type(arg) in (int, float) for arg in args) >= 2
+        series(expected)
+        and len(args) >= 3
+        and sum(series(arg) for arg in args) == 1
+        and sum(type(arg) in (int, float) for arg in args) == len(args) - 1
         for _, args, expected in cases
     ):
         focus = (

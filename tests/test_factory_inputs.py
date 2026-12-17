@@ -259,7 +259,7 @@ assert.deepEqual(format({x}), []);"""
     "data",
     [
         ["series", [[2, 8, 4], 0, 2], [2, 8]],
-        ["resize", [0.5, 4, [[1, 2]]], [[1]]],
+        ["scale", [0.5, 4, [1, 2]], [0.5, 1]],
     ],
 )
 def test_planning_isolates_a_single_change_for_parameterized_collections(data):
@@ -275,6 +275,11 @@ def test_planning_isolates_a_single_change_for_parameterized_collections(data):
         [["compute", [[0, 4], 2, True], [2]]],
         [["sum", [[0, 4], 2, 1], 8]],
         [["distance", [2, 4], [2]]],
+        [["resize", [0.5, 4, [[1, 2]]], [[1]]]],
+        [["starts", [[[0, 3]], 0, 4, 1], [3]]],
+        [["layout", [[1, 2], "R", 3, 4, []], [2, 3]]],
+        [["combine", [[1], [2], 3, 4], [2, 3]]],
+        [["count", [[], 1, 2], [0]]],
     ],
 )
 def test_ordinary_calls_do_not_spend_extra_context(cases):
