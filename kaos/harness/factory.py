@@ -1346,8 +1346,9 @@ class Factory:
                         if isinstance(agent, NativeBackend):
                             from kaos.harness import factory_inputs
 
-                            prompt += await acceptance_examples.brief(
+                            reference = await acceptance_examples.brief(
                                 ws, run["goal"], session.permissions, session.hooks)
+                            prompt += factory_inputs.focus(reference, worker)
                             prompt += await factory_inputs.submission_hint(session, worker, run)
                         if session.learning and not session.planned_tests and not regression._restricted(prompt):
                             prompt += (

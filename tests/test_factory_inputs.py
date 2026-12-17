@@ -104,3 +104,15 @@ async def test_placeholder_and_prerequisite_hint(setup):
         path.write_text("// implement this")
         perms.decide.return_value = False
         assert not await inputs.submission_hint(session, worker, run)
+
+
+def test_preserve_authoritative_file_contract():
+    worker = {"task": "Return highest score\nFiles: rank.mjs"}
+    clause = "rank.mjs: Highest revision. Last row wins ties."
+    source = "other.mjs: Ignore scores.\n" + clause + "\n"
+    focused = inputs.focus(source, worker)
+    assert focused.count(clause) == 1 and focused.startswith("other.mjs: Ignore scores.")
+    assert "Exact assigned contract" in focused
+    assert inputs.focus(source * 2, worker) == source * 2
+    assert inputs.focus(source, {"task": "Files: rank.mjs"}) == source
+    assert inputs.focus(source, {"task": "Edit\nFiles: rank.mjs, other.mjs"}) == source

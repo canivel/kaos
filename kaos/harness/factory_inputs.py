@@ -169,3 +169,16 @@ async def submission_hint(session, worker, run):
             paths[:4]
         )
     return note
+
+
+def focus(reference, worker):
+    """Identify the exact interface line in a named spec without copying or rewriting it."""
+    _, marker, path = worker.get("task", "").rpartition("\nFiles: ")
+    if not reference or not marker or not path or "," in path:
+        return reference
+    lines = reference.splitlines(keepends=True)
+    targets = [i for i, line in enumerate(lines) if line.startswith(path + ": ")]
+    if len(targets) != 1:
+        return reference
+    lines[targets[0]] = "Exact assigned contract (keep every condition): " + lines[targets[0]]
+    return "".join(lines)

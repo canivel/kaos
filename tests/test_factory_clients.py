@@ -136,3 +136,28 @@ def test_routing_ignores_mixed_incomplete_and_unrelated_evidence(tmp_path, monke
         assert route([run, dict(run, **data)])["selected"] == "a"
     with pytest.raises(ValueError):
         choose([], "Fix", "a", "a", "test")
+
+
+def test_plan_keeps_selected_acceptance_without_running_it(tmp_path, monkeypatch):
+    from kaos.harness.session import NativeBackend
+    from tests.test_harness_session import ScriptedRouter, reply
+
+    monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "owner.py").write_text("raise RuntimeError()\nassert render(['!x']) == ['x']\n")
+    unit = dict(brief="Update rendering", files=["renderer.py"])
+    router = ScriptedRouter([reply(json.dumps(dict(units=[unit])))])
+    monkeypatch.setattr("kaos.cli.harness.get_router", lambda *_: router)
+    monkeypatch.setattr(
+        "kaos.harness.session.make_backend", lambda *a, **k: NativeBackend(router, model="local")
+    )
+    command = "python3 -B owner.py"
+    args = [
+        "--db", str(tmp_path / "app.db"), "plan", "Update rendering", "--model", "local",
+        "--cwd", str(root), "--verify", "python -m pytest", "--acceptance", command,
+    ]
+    result = CliRunner().invoke(factory, args)
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["acceptance"] == command
+    assert len(router.seen) == 1 and '["render",[["!x"]],["x"]]' in str(router.seen[0])
