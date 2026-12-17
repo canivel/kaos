@@ -425,7 +425,7 @@ async def adjudicate(session, before, after, run, checkpoint):
 
         evidence = SimpleNamespace(files=list(run["files"]), examples=[])
         await decision_cases.expand(session.workspace, command, session.permissions, session.hooks,
-                                    spec, owner, [evidence], run.get("saved_examples", []))
+                                    spec, owner, [evidence], run.get("saved_examples", []), recheck=candidates)
         for row, case in zip(failures, candidates, strict=True):
             if any(equal(case, c) for c in evidence.examples):
                 from kaos.harness.language_checks import contrast

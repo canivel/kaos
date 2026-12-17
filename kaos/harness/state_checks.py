@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 
 from kaos.harness.acceptance_examples import equal
+from kaos.harness import prefix_checks, trace_operations
 
 
 def _integer(n):
@@ -101,7 +102,7 @@ def _projection(rule, description, model):
                     return lambda a, v: sum(v)
                 fn = {"minimum": min, "maximum": max, "range": lambda v: max(v) - min(v)}[op]
                 return lambda a, v: fn(v) if v else None
-    if model and re.fullmatch(
+    if isinstance(model, Counter) and re.fullmatch(
         r"count (?:visits|returns|moves|steps)(?: after (?:an? |each )?\w+)? to (?:any |an? )?"
         r"(?:already seen|previously visited) (\w+),? including (?:the )?(?:starting|initial) \1",
         rule,
@@ -126,6 +127,8 @@ def _projection(rule, description, model):
         rule,
     ):
         return lambda a, v: sum(x < y if "increases" in rule else x > y for x, y in zip(v, v[1:]))
+    if run := trace_operations.longest(rule):
+        return run
     # Bind the input column and the name of the output quantity independently.
     residual = re.fullmatch(r"total (\w+) minus (?:the )?(?:total |sum of )?(\w+)", rule)
     if not residual:
@@ -231,11 +234,38 @@ def derive(catalog, verified, units, saved, audit):
             if path in u.files and (c["file"], c["call"]) == (path, name)
         ]
 
+    def inputs(name):
+        return [c["args"] for _, c in plans(name)] + [
+            a for a, _ in verified.get(name, []) + protected[name]
+        ]
+
     for helper, facts in verified.items():
         path, params, description = catalog[helper]
-        if not facts or len(description) > 600 or not all(_sequence(v) for _, v in facts):
+        if facts and type(facts[0][1]) is int:
+            batch = trace_operations.map_reduce(
+                params,
+                description,
+                facts,
+                protected[helper],
+                trace_operations.reductions(catalog, helper),
+                inputs,
+            )
+            batch.update(prefix_checks.derive(helper, catalog, facts, protected[helper], inputs))
+            for n, rows in batch.items():
+                if _agrees(rows, protected[n] + verified.get(n, [])):
+                    result[n] = rows
+            continue
+        if (
+            not facts
+            or len(description) > 600
+            or not all(
+                isinstance(v, list) and len(v) <= 64 and all(x is None or _integer(x) for x in v)
+                for _, v in facts
+            )
+        ):
             continue
         model = counter(description) if len(params) == 1 else None
+        model = model or trace_operations.parse(params, description)
         if model and (
             not any(len(v) >= 2 and len(set(v)) > 1 for _, v in facts)
             or any(not equal(model.run(a), v) for a, v in facts + protected[helper])
@@ -248,11 +278,15 @@ def derive(catalog, verified, units, saved, audit):
             result[helper] = probes
         if model:
             probes = [(a, model.run(a)) for a in model.probes()]
+            for _, proposal in plans(helper):
+                args = proposal["args"]
+                trace = model.run(args)
+                if trace is not None:
+                    probes.append((args, trace))
             result[helper] = probes
         for name, (target, fields, rule) in catalog.items():
             if (
                 name == helper
-                or fields != params
                 or path.endswith(".py") != target.endswith(".py")
                 or len(rule) > 600
                 or (name in verified and not verified[name])
@@ -262,14 +296,27 @@ def derive(catalog, verified, units, saved, audit):
             dep = re.fullmatch(r"(?i:uses?|calls?|runs?) (\w+)(?:\. | (?i:to |and ))(.+)", rule)
             if not dep or dep[1] != helper:
                 continue
+            known = verified.get(name, []) + protected[name]
+            if fields != params:
+                filtered = trace_operations.filtered(
+                    params,
+                    helper,
+                    fields,
+                    dep[2],
+                    facts,
+                    inputs(name),
+                )
+                if filtered and _agrees(filtered, known):
+                    result[name] = filtered
+                continue
+            if not all(_sequence(v) for _, v in facts):
+                continue
             project = _projection(dep[2], description, model)
             if not project:
                 continue
-            known = verified.get(name, []) + protected[name]
             pairs = facts + probes
             if model:
-                pairs = pairs + [(c["args"], model.run(c["args"])) for _, c in plans(name)]
-                pairs = pairs + [(a, model.run(a)) for a, _ in known]
+                pairs = pairs + [(a, model.run(a)) for a in inputs(name)]
             projected = [(a, project(a, v)) for a, v in pairs if v is not None]
             if (
                 not projected

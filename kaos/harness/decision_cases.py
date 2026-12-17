@@ -228,9 +228,24 @@ def _make_room(proposed, target, args, answer, facts, protected, known):
     single = sum((c["file"], c["call"]) == target for c in proposed) == 1
     if len(replaceable) >= 2 or (replaceable and ((single and facts) or completes_pair)):
         proposed.pop(replaceable[-1])
+    elif not replaceable and isinstance(answer, list):
+        # Repeated short traces can all end just as a threshold is crossed.
+        # Prefer one longer trace for the same function. Keep each length
+        # already covered, and never trade away a saved or unconfirmed case.
+        sizes = set()
+        for i, c in enumerate(proposed):
+            if (c["file"], c["call"]) != target or not isinstance(c["expect"], list):
+                continue
+            if any(equal(c["args"], a) for a, _ in protected):
+                continue
+            size = len(c["expect"])
+            if size in sizes and 1 < size < len(answer):
+                proposed.pop(i)
+                return
+            sizes.add(size)
 
 
-def derived_examples(reference, visible, units, saved, imports, *, audit=None):
+def derived_examples(reference, visible, units, saved, imports, *, audit=None, recheck=()):
     """Cross-check against every literal assertion before touching a planner proposal."""
     from kaos.harness import acceptance_examples as checks, factory_inputs
     from kaos.harness.shared import find_secret
@@ -242,37 +257,23 @@ def derived_examples(reference, visible, units, saved, imports, *, audit=None):
         removed = language_checks.screen(reference, visible, units, saved, imports)
         if removed:
             audit["refuted"] = removed
-    joined = decision_relations.derive(reference, visible, units, saved, imports, audit=audit)
-    added = 0
-    # Correct a grounded disagreement before spending slots on new probes.
-    # The planner supplies only the inputs. Preserve explicit user checks.
-    if audit is not None:
-        for unit in units:
-            for i, c in enumerate(unit.examples):
-                name, path = c["call"], c["file"]
-                if path not in unit.files or factory_inputs.interface_name(reference, path) != name:
-                    continue
-                if any(other["file"] == path and other["call"] == name and checks.equal(other["args"], c["args"])
-                       for group in saved for other in group["examples"]):
-                    continue
-                for a, answer in joined.get(name, ()):
-                    if not checks.equal(a, c["args"]) or checks.equal(answer, c["expect"]):
-                        continue
-                    if any(n == name and checks.equal(a,b) and not checks.equal(answer,e)
-                           for n,b,e in visible):
-                        continue
-                    candidate = dict(c, expect=answer)
-                    if find_secret(checks.encode(candidate)):
-                        continue
-                    try:
-                        unit.examples[i] = checks.validate([*unit.examples[:i],candidate,*unit.examples[i+1:]])[i]
-                    except ValueError:
-                        continue
-                    audit["corrected"] = audit.get("corrected",0)+1
-                    added += 1
-                    if added == 3:
-                        return added
-                    break
+    planning = units
+    if recheck:
+        from types import SimpleNamespace
+
+        # Replay only the disputed inputs. The submitted predictions and the
+        # patch output are both excluded from the source of expected values.
+        planning = [
+            SimpleNamespace(
+                files=u.files,
+                examples=[{k: c[k] for k in ("file", "call", "args")}
+                          for c in recheck if c["file"] in u.files],
+            )
+            for u in units
+        ]
+    joined = decision_relations.derive(reference, visible, planning, saved, imports, audit=audit)
+    corrections = []
+    streams = []
     for name in dict.fromkeys([*joined, *(n for n, _, _ in visible)]):
         owners = [
             (u, path)
@@ -304,37 +305,65 @@ def derived_examples(reference, visible, units, saved, imports, *, audit=None):
             for b, y in known + variants
         ):
             continue
+        pending = []
         for args, answer in variants:
             if any(checks.equal(a, args) for a, _ in known):
                 continue
+            def matches(c):
+                return (c["file"] == path and c["call"] == name
+                        and checks.equal(c["args"], args))
+
+            if recheck and not any(matches(c) for c in recheck):
+                continue
             candidate = dict(file=path, call=name, args=args, expect=answer)
-            same = [
-                c
-                for c in unit.examples
-                if c["file"] == path and c["call"] == name and checks.equal(c["args"], args)
-            ]
-            if same and checks.equal(same[0]["expect"], answer):
+            existing = next((c for c in unit.examples if matches(c)), None)
+            if existing and checks.equal(existing["expect"], answer):
                 known.append((args, answer))
                 continue
-            proposed = [c for c in unit.examples if all(c is not matched for matched in same)]
+            item = (unit, candidate, existing, facts, protected, known)
+            (corrections if existing else pending).append(item)
+        if pending:
+            streams.append(pending)
+
+    # Fix contradictions first, then alternate between exports. A prolific
+    # helper must not consume the full budget before its caller is checked.
+    from itertools import chain, zip_longest
+
+    added = 0
+    for item in chain(corrections, chain.from_iterable(zip_longest(*streams))):
+        if not item:
+            continue
+        unit, candidate, existing, facts, protected, known = item
+        args, answer = candidate["args"], candidate["expect"]
+        if any(checks.equal(a, args) for a, _ in known):
+            continue
+        path, name = candidate["file"], candidate["call"]
+        proposed = list(unit.examples)
+        if existing:
+            if existing not in proposed:
+                continue
+            proposed[proposed.index(existing)] = candidate
+        else:
             if len(proposed) == 3 and name in joined:
                 _make_room(proposed, (path, name), args, answer, facts, protected, known)
             proposed.append(candidate)
-            try:
-                new = checks.validate(proposed)
-            except ValueError:
-                continue
-            if find_secret(checks.encode(candidate)):
-                continue
-            unit.examples[:] = new
-            known.append((args, answer))
-            added += 1
-            if added == 3:
-                return added
+        try:
+            new = checks.validate(proposed)
+        except ValueError:
+            continue
+        if find_secret(checks.encode(candidate)):
+            continue
+        unit.examples[:] = new
+        known.append((args, answer))
+        if existing and audit is not None:
+            audit["corrected"] = audit.get("corrected", 0) + 1
+        added += 1
+        if added == 3:
+            break
     return added
 
 
-async def expand(ws, command, permissions, hooks, reference, visible, units, saved, *, audit=None):
+async def expand(ws, command, permissions, hooks, reference, visible, units, saved, *, audit=None, recheck=()):
     from kaos.harness import factory_inputs
     from kaos.harness.shared import find_secret
 
@@ -354,7 +383,7 @@ async def expand(ws, command, permissions, hooks, reference, visible, units, sav
         imports = {name: factory_inputs._imports(script, text, name) for name in names}
     except (ValueError, TypeError, SyntaxError, RecursionError, OverflowError):
         return 0
-    return derived_examples(reference, facts, units, saved, imports, audit=audit)
+    return derived_examples(reference, facts, units, saved, imports, audit=audit, recheck=recheck)
 
 
 def wrong_order(reference, case, result):
