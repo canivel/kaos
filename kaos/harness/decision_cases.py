@@ -197,6 +197,36 @@ def _variants(body, name, args, expected):
             yield value[:1] + value, expected
 
 
+def _make_room(proposed, target, args, answer, facts, protected, known):
+    """Replace only generated examples of this export. Keep other exports covered."""
+    from kaos.harness.acceptance_examples import equal
+
+    replaceable = []
+    for i, case in enumerate(proposed):
+        if (case["file"], case["call"]) != target:
+            continue
+        inputs = case["args"]
+        if any(equal(inputs, a) for a, _ in protected):
+            continue
+        # The project still runs its own test. Replace only the planner's copy.
+        if any(equal(inputs, a) and equal(case["expect"], e) for a, e in facts):
+            proposed.pop(i)
+            return
+        if not any(equal(inputs, a) for a, _ in known):
+            replaceable.append(i)
+
+    # If reversing the rows changes the winner, keep both orders. One order
+    # alone cannot rule out a fixed secondary sort key.
+    completes_pair = (
+        len(args) == 1
+        and isinstance(args[0], list)
+        and len(args[0]) == 2
+        and any(equal(a, [args[0][::-1]]) and not equal(e, answer) for a, e in known)
+    )
+    if len(replaceable) >= 2 or (replaceable and completes_pair):
+        proposed.pop(replaceable[-1])
+
+
 def derived_examples(reference, visible, units, saved, imports):
     """Cross-check against every literal assertion before touching a planner proposal."""
     from kaos.harness import acceptance_examples as checks, factory_inputs
@@ -251,16 +281,7 @@ def derived_examples(reference, visible, units, saved, imports):
                 continue
             proposed = [c for c in unit.examples if all(c is not matched for matched in same)]
             if len(proposed) == 3 and name in joined:
-                # A direct implication can replace a redundant planner slot for the same
-                # function. Never evict another export or a previously established fact.
-                redundant = [
-                    i
-                    for i, c in enumerate(proposed)
-                    if (c["file"], c["call"]) == (path, name)
-                    and not any(checks.equal(a, c["args"]) for a, _ in known)
-                ]
-                if len(redundant) >= 2:
-                    proposed.pop(redundant[-1])
+                _make_room(proposed, (path, name), args, answer, facts, protected, known)
             proposed.append(candidate)
             try:
                 new = checks.validate(proposed)

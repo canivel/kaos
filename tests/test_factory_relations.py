@@ -186,3 +186,46 @@ def test_generated_checks_against_independent_evaluators():
         raw = f" {x} "
         facts = [("trim", [raw], str(x)), ("parse", [str(x)], x)]
         assert derive(FLOW, facts) == [("read", [raw], int(raw.strip()))]
+
+
+def test_keep_both_tie_directions_without_displacing_another_export():
+    facts = [("winner", [[["b", 4], ["a", 7]]], "b")]
+    separate = dict(file="helper.mjs", call="helper", args=[12], expect=7)
+    same = dict(file="select.mjs", call="winner", args=[[["c", 2]]], expect="c")
+    other = dict(same, args=[[["d", 5]]], expect="d")
+    proposals = [separate, same, other]
+    cases = derive(
+        CHOICE + "\nhelper.mjs: helper(n) returns an integer.",
+        facts,
+        proposals=proposals,
+    )
+    assert cases == [
+        ("helper", [12], 7),
+        ("winner", [[["a", 4], ["b", 4]]], "a"),
+        ("winner", [[["b", 4], ["a", 4]]], "b"),
+    ]
+    assert derive(CHOICE, facts, proposals=proposals, saved=[dict(examples=[same])])[1] == (
+        "winner",
+        same["args"],
+        "c",
+    )
+
+
+def test_reuse_a_duplicate_planner_slot_without_changing_project_or_saved_tests():
+    facts = [("trim", [" 1 "], "1"), ("parse", ["1"], 1)]
+    proposals = [
+        dict(file=f, call=n, args=["0"], expect=e)
+        for f, n, e in (("a.py", "trim", "0"), ("b.py", "parse", 0), ("c.py", "read", 0))
+    ]
+    assert derive(FLOW, facts, proposals=proposals)[-1] == ("read", ["0"], 0)
+    facts.append(("read", ["0"], 0))
+    assert derive(FLOW, facts, proposals=proposals) == [
+        ("trim", ["0"], "0"),
+        ("parse", ["0"], 0),
+        ("read", [" 1 "], 1),
+    ]
+    assert derive(FLOW, facts, proposals=proposals, saved=[dict(examples=[proposals[-1]])])[-1] == (
+        "read",
+        ["0"],
+        0,
+    )
