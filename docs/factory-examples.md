@@ -52,3 +52,32 @@ kaos factory examples --cwd . --retire RUN_ID
 ```
 
 The read-only MCP tool `harness_factory_show` includes `example_results` when available. It omits arguments, expected values and raw function output. [See how we evaluated the feature](../benchmarks/factory/products/outcome-results.md).
+
+## Use an existing acceptance test while planning
+
+In Advanced, select the final acceptance command before choosing **Suggest plan**. Simple uses the acceptance command it discovers in the project. From the terminal, pass the command to the planner.
+
+~~~sh
+kaos factory plan "Follow requirements.md. Preserve editor actions after restart." \
+  --model local --verify "python3 -B smoke.py" \
+  --acceptance "python3 -B owner.py" > ../editor-plan.json
+~~~
+
+Suppose the editor records an append as a single string. A test in the selected Python script might contain this line.
+
+~~~python
+assert buttons(["+a"]) == ["save", "undo"]
+~~~
+
+The native planner can see the function, the literal arguments and the expected answer from this project test. It can use that format to propose another case, such as checking that undo restores empty text and enables redo. Splitting the first action into `"+"` and `"a"` would test a different input.
+
+Kaos reads up to two compact assertions from a single directly selected script of up to 4,096 bytes. It recognizes simple Python equality assertions, selected Node assertions and literal Node test snippets in Python. It skips unsupported expressions, restricted files, detected secrets and projects with hooks. The planner does not execute the test. The original command still runs independently on the combined build. A planner example that disagrees with a passing project test still requires review.
+
+When a short named specification contains a unique `path: requirement` line matching the assignment's single file, Kaos highlights the exact wording for the worker. For an eligible verified submission, Kaos can also tell a worker that a file contains only comments or is empty and name completed prerequisite files. Both hints use local evidence. Neither requires a separate model call.
+
+
+## Recover a missing import
+
+A Python worker can use a module finished by a prerequisite worker. When a complete file refers to a sibling module without binding its name, Kaos can flag the missing import before accepting the file. The worker can submit a complete replacement or add the named import in the next edit. Kaos compares the Python syntax trees to confirm that only the import changed, then runs verification. Edits to the implementation still require the worker to finish its work. Project hooks, denied reads and the existing check policy continue to apply.
+
+The [private two-module evaluation](../benchmarks/factory/products/module-results.md) separates submitted code, completed tasks, and generated test quality.

@@ -1,0 +1,10 @@
+[
+  {"task":"combo","examples":2,"invalid":0,"unresolved":0,"correct":2,"repeated_owner":1,"distinguishes_fault":false},
+  {"task":"drift","examples":2,"invalid":0,"unresolved":0,"correct":2,"repeated_owner":1,"distinguishes_fault":false},
+  {"task":"folds","examples":6,"invalid":0,"unresolved":0,"correct":4,"repeated_owner":1,"distinguishes_fault":true},
+  {"task":"pins","examples":1,"invalid":0,"unresolved":0,"correct":1,"repeated_owner":1,"distinguishes_fault":false},
+  {"task":"quiet","examples":6,"invalid":1,"unresolved":0,"correct":5,"repeated_owner":1,"distinguishes_fault":true},
+  {"task":"quota","examples":2,"invalid":0,"unresolved":0,"correct":2,"repeated_owner":1,"distinguishes_fault":true},
+  {"task":"split","examples":2,"invalid":0,"unresolved":0,"correct":2,"repeated_owner":1,"distinguishes_fault":false},
+  {"task":"tiles","examples":2,"invalid":0,"unresolved":0,"correct":1,"repeated_owner":0,"distinguishes_fault":false}
+]

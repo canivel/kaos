@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 
-from kaos.harness import acceptance_examples
+from kaos.harness import acceptance_examples, factory_inputs
 from kaos.harness.workspace import Workspace
 from outcome_controls import OUTCOMES, REFERENCE
 from paired_modules import FAULTS, REFERENCES, TASKS
@@ -29,10 +29,28 @@ async def allow(*args, **kwargs):
     return True
 
 
+def invalid_minutes(example):
+    """Post-run diagnostic only. Do not credit a value outside the stated domain."""
+    if example["call"] == "inside":
+        minutes = example["args"]
+    elif example["call"] == "wait":
+        now, periods = example["args"]
+        minutes = [now, *(v for row in periods for v in row)]
+    else:
+        return False
+    return any(type(v) is not int or not 0 <= v <= 1439 for v in minutes)
+
+
 async def audit(path):
     name = path.parent.parent.name
     planned = json.loads(path.read_text())["assignments"]
     workers = [dict(number=i, examples=w.get("examples", [])) for i, w in enumerate(planned, 1)]
+    invalid = 0
+    if name == "quiet":
+        for worker in workers:
+            cases = worker["examples"]
+            worker["examples"] = [c for c in cases if not invalid_minutes(c)]
+            invalid += len(cases) - len(worker["examples"])
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve() / "project"
         case = (TASKS | OUTCOMES)[name]
@@ -51,10 +69,18 @@ async def audit(path):
                 report = await acceptance_examples.evaluate(
                     session, ws.snapshot("reference"), workers, lambda: None)
                 counts.append([item["status"] for item in report])
-            unresolved = counts[0].count("unverified")
-            return dict(task=name, examples=len(counts[0]), unresolved=unresolved, correct=counts[0].count("passed"),
-                        distinguishes_fault=any(a == "passed" and b == "failed"
-                                               for a, b in zip(*counts, strict=True)))
+            visible = [pair for pair in factory_inputs._calls("acceptance.py", case.acceptance) if pair]
+            repeats = sum(
+                any(acceptance_examples.equal([c["call"], c["args"], c["expect"]], pair)
+                    for pair in visible)
+                for worker in workers for c in worker["examples"]
+            )
+            return dict(
+                task=name, examples=len(counts[0]) + invalid, invalid=invalid, unresolved=counts[0].count("unverified"),
+                correct=counts[0].count("passed"), repeated_owner=repeats,
+                distinguishes_fault=any(a == "passed" and b == "failed"
+                                        for a, b in zip(*counts, strict=True)),
+            )
 
 
 async def main():

@@ -72,3 +72,22 @@ Read the `summary` array for the comparison and `attempts` for the evidence.
 - **Functional completion** also counts a cleanly exited submission if extra files were the only scope violation and the requested outputs pass all checks in a fresh project with the extras removed. The diagnostic copies only the requested files. It verifies that their contents match the recorded submission and that the original instructions and tests stayed intact. It never rescues an incomplete run, modified tests or a missing required edit.
 
 The report checks the task and grader fingerprints against the matching source revision. It leaves the original scores unchanged. The diagnostic runs generated code, so use the same isolated machine as the original benchmark. After these cases become public or inform a change, use them for regression testing and reserve new tasks for independent evaluation.
+
+## Private two-module comparison
+
+See the [private comparison and failure analysis](module-results.md). The [paired suite](paired_modules.py) includes eight new tasks, two per domain. Each requires integration across two files. The inputs exercise request quotas, invoice discounts, chronological folds, missing sensor readings, pinned messages, quiet hours, grid traversal and rhythm scoring. Neither mobile devices nor rendered games are part of this test.
+
+Use the isolated environment above. Keep the server log and score folders separate. Validate the reference solutions and the eight deliberately broken variants before running the model. The final two commands audit saved data without calling a model.
+
+~~~sh
+python benchmarks/factory/products/paired_modules.py --controls
+python benchmarks/factory/products/paired_modules.py "$RUN/fresh"
+python benchmarks/factory/products/module_report.py "$RUN/fresh"
+python benchmarks/factory/products/audit_examples.py "$RUN/fresh"
+~~~
+
+Each harness gets 16 model calls and 180 seconds per task. The runner rotates order, clears the server slot between runs and uses one working folder per attempt. All agents see the same requirements, smoke command and acceptance command. Kaos uses the project's acceptance command during planning and opts into one targeted retry under the same budget. The independent grader checks exact file scope, smoke, project tests and hidden cases. A clean exit is required for completion. Report submitted code separately to distinguish a budget stop from incorrect code. Count tokens from unsuccessful attempts.
+
+The planner audit replays generated examples against the reference solution and one fixed fault per task. An example only detects the fault if it passes on the reference and fails on the changed behavior. An unavailable function or failed evaluation is inconclusive. Reference agreement and detection measure different properties.
+
+For a secondary diagnostic, use `python benchmarks/factory/products/module_diagnostics.py "$RUN/fresh"`. This runs the two requested files alone in a fresh offline copy of each starting project. It excludes any extra files, retains the complete independent tests and never changes the completion score. A nonzero exit or an extra file can cost a completion even if the requested modules work.

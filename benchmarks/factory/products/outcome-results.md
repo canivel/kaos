@@ -4,6 +4,8 @@ December 16, 2026 · Private 4.0 development build · [All 26 attempts](outcome-
 
 We tested Kaos Factory, OpenCode 1.19.6 and the OpenHands SDK 1.66.0 with one local Qwen3-Coder-30B-A3B-Instruct model. All three received the same task, starter files, visible tests and model settings. The harnesses had separate working folders and no access to the independent grader. We required a clean exit within budget, changes restricted to the requested files and passing smoke, visible and hidden tests. Total time and tokens include unsuccessful attempts. Tokens include input sent on repeated calls and output. They are not a dollar estimate.
 
+[Follow the subsequent eight-task comparison and acceptance fixes](module-results.md).
+
 ## Two new single-module tasks
 
 We froze the [two tasks](holdout.py) before running them once per harness. Each allowed 16 calls and 180 seconds. All three passed the outage-duration task. The notification task decided both paired comparisons.

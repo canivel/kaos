@@ -67,7 +67,7 @@ Preview [checks and timing](factory-verification.md) with `kaos factory checks -
 
 In the [3.11 remote review preview](factory-remote-review.md), start a review from the desktop. On an already trusted SSH client, use `kaos factory connect user@host --port PORT` with the review port shown by the host. On the host, `kaos factory audit RUN_ID` lists up to 100 recent actions and times.
 
-Ask your model for an editable plan with `kaos factory plan "Import observations and display them on a map" --model MODEL --cwd . --verify "python -m pytest" > ../plan.json`. Review each task, label, model and numbered `after` dependency. [See two examples](factory-planning.md).
+Ask your model for an editable plan with `kaos factory plan "Import observations and display them on a map" --model MODEL --cwd . --verify "python -m pytest" > ../plan.json`. Use [`--acceptance "python3 -B owner.py"`](factory-examples.md#use-an-existing-acceptance-test-while-planning) to include literal project examples in the plan and retain the command for independent verification. Review each task, label, model and numbered `after` dependency. [See two examples](factory-planning.md).
 
 ### Check assignments
 

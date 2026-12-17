@@ -6,7 +6,7 @@ December 16, 2026 · [Release scope](releases-39-41.md) · [Learning policy](dur
 
 This is the engineering order for the harness and Software Factory. The [private 4.0 release requirements](releases-39-41.md#one-40-release) still apply. The priorities below are estimates based on the consequences of a failure, the evidence available and how much of Kaos would benefit. The experiments have no assigned release dates.
 
-**Private implementation update.** [Generated examples](../factory-examples.md), project replay, planning limits, a five-step regression test and receiving-host validation are available locally. The [matched experiments](../../benchmarks/factory/products/outcome-results.md) found six incorrect expectations on one project. Next, validate proposals on fresh multi-file tasks. Keep browser and simulator journeys, cross-model repair trials and managed rollout open.
+**Private implementation update.** [Generated examples](../factory-examples.md), project replay, planning limits, a five-step regression test and receiving-host validation are available locally. The [matched experiments](../../benchmarks/factory/products/outcome-results.md) found six incorrect expectations on one project. The [next eight two-file tasks](../../benchmarks/factory/products/module-results.md) exposed three incorrect expectations, an invalid input and seven duplicates. Next, measure whether proposed tests cover untested conditions and reduce false blocks without overriding owner tests. Require an independent check for expected outputs and track the additional token cost. Keep browser and simulator journeys, cross-model repair trials and managed rollout open.
 
 ## Evidence from this checkout
 
