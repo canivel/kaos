@@ -1,0 +1,2505 @@
+[
+  {
+    "task": "batchstats",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "ac7c1a26f00d02ca356da9850f6e617617b6644837d131956beccfdb5be2408b",
+    "calls": 3,
+    "seconds": 15.051,
+    "input": 1378,
+    "output": 908,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "batchstats",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "ac7c1a26f00d02ca356da9850f6e617617b6644837d131956beccfdb5be2408b",
+    "calls": 9,
+    "seconds": 25.771,
+    "input": 66626,
+    "output": 1062,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "batchstats",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "ac7c1a26f00d02ca356da9850f6e617617b6644837d131956beccfdb5be2408b",
+    "calls": 6,
+    "seconds": 21.243,
+    "input": 41658,
+    "output": 1044,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "billunits",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "47dbc6ad98cf395cbef931284ed989edb451fe53a729b4fca64d45805c0cc06f",
+    "calls": 9,
+    "seconds": 21.735,
+    "input": 16707,
+    "output": 1297,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "billunits",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "47dbc6ad98cf395cbef931284ed989edb451fe53a729b4fca64d45805c0cc06f",
+    "calls": 24,
+    "seconds": 47.455,
+    "input": 251105,
+    "output": 1912,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "billunits",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "47dbc6ad98cf395cbef931284ed989edb451fe53a729b4fca64d45805c0cc06f",
+    "calls": 24,
+    "seconds": 78.814,
+    "input": 319640,
+    "output": 4634,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "biomes",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "a1546fb56e204be85eced60ae734bf09edd93dede2c6ee552a9a44ab8d3d96e9",
+    "calls": 9,
+    "seconds": 21.293,
+    "input": 15254,
+    "output": 1301,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "biomes",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "a1546fb56e204be85eced60ae734bf09edd93dede2c6ee552a9a44ab8d3d96e9",
+    "calls": 24,
+    "seconds": 51.794,
+    "input": 274315,
+    "output": 2113,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "biomes",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "a1546fb56e204be85eced60ae734bf09edd93dede2c6ee552a9a44ab8d3d96e9",
+    "calls": 24,
+    "seconds": 57.913,
+    "input": 290806,
+    "output": 3158,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "brightstrip",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "72cebd35b70b92600d3de703701c7d4559e81cc7b26e422c94fb4cae188ab88f",
+    "calls": 9,
+    "seconds": 24.743,
+    "input": 15858,
+    "output": 1577,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "brightstrip",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "72cebd35b70b92600d3de703701c7d4559e81cc7b26e422c94fb4cae188ab88f",
+    "calls": 24,
+    "seconds": 45.524,
+    "input": 261221,
+    "output": 1724,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "brightstrip",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "72cebd35b70b92600d3de703701c7d4559e81cc7b26e422c94fb4cae188ab88f",
+    "calls": 24,
+    "seconds": 114.196,
+    "input": 325922,
+    "output": 7091,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "congestion",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "8424363d82b26c7c15b4441e1b0e9eb945b32d022753d99b40062318b6421545",
+    "calls": 7,
+    "seconds": 17.512,
+    "input": 10541,
+    "output": 1029,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "congestion",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "8424363d82b26c7c15b4441e1b0e9eb945b32d022753d99b40062318b6421545",
+    "calls": 7,
+    "seconds": 20.776,
+    "input": 49033,
+    "output": 770,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "congestion",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "8424363d82b26c7c15b4441e1b0e9eb945b32d022753d99b40062318b6421545",
+    "calls": 7,
+    "seconds": 18.726,
+    "input": 48153,
+    "output": 885,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "denoms",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "ff9edd0a130543fbc36fe6216918f5d5d710c649966e779c652f691a117c3ae9",
+    "calls": 3,
+    "seconds": 12.393,
+    "input": 1256,
+    "output": 705,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "denoms",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "ff9edd0a130543fbc36fe6216918f5d5d710c649966e779c652f691a117c3ae9",
+    "calls": 6,
+    "seconds": 20.471,
+    "input": 40338,
+    "output": 801,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "denoms",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "ff9edd0a130543fbc36fe6216918f5d5d710c649966e779c652f691a117c3ae9",
+    "calls": 8,
+    "seconds": 29.819,
+    "input": 60256,
+    "output": 1667,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "depthsurvey",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "a16187c4e3d160d3953c499a205c630bd5e59f0425a3df5f6a9d881fb8aa9ae1",
+    "calls": 6,
+    "seconds": 18.622,
+    "input": 7642,
+    "output": 971,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "depthsurvey",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "a16187c4e3d160d3953c499a205c630bd5e59f0425a3df5f6a9d881fb8aa9ae1",
+    "calls": 6,
+    "seconds": 20.39,
+    "input": 40400,
+    "output": 707,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "depthsurvey",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "a16187c4e3d160d3953c499a205c630bd5e59f0425a3df5f6a9d881fb8aa9ae1",
+    "calls": 10,
+    "seconds": 28.96,
+    "input": 74567,
+    "output": 1525,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "deskspace",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "fcc1bad3040ede78a381b9a001a0e8eb94849003d0b44016c34360c784bf30fd",
+    "calls": 7,
+    "seconds": 19.296,
+    "input": 10757,
+    "output": 1154,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "deskspace",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "fcc1bad3040ede78a381b9a001a0e8eb94849003d0b44016c34360c784bf30fd",
+    "calls": 9,
+    "seconds": 28.851,
+    "input": 67760,
+    "output": 1275,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "deskspace",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "fcc1bad3040ede78a381b9a001a0e8eb94849003d0b44016c34360c784bf30fd",
+    "calls": 6,
+    "seconds": 21.667,
+    "input": 42474,
+    "output": 1088,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "drainpipe",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "aef56c290923bd092add022ee8a9c6579854b57ee237b5be5ce62f8230726e80",
+    "calls": 8,
+    "seconds": 23.121,
+    "input": 14123,
+    "output": 1391,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "drainpipe",
+    "module": "state",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "aef56c290923bd092add022ee8a9c6579854b57ee237b5be5ce62f8230726e80",
+    "calls": 24,
+    "seconds": 48.367,
+    "input": 257887,
+    "output": 1972,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "drainpipe",
+    "module": "state",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "aef56c290923bd092add022ee8a9c6579854b57ee237b5be5ce62f8230726e80",
+    "calls": 12,
+    "seconds": 32.77,
+    "input": 113743,
+    "output": 1603,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "expiryorder",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "a23f378da20d13e1ebad8698f87270e6c66b30a9ed5612da0d7fa1a9fddace49",
+    "calls": 10,
+    "seconds": 24.801,
+    "input": 18617,
+    "output": 1534,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "expiryorder",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "a23f378da20d13e1ebad8698f87270e6c66b30a9ed5612da0d7fa1a9fddace49",
+    "calls": 24,
+    "seconds": 48.205,
+    "input": 264616,
+    "output": 1891,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "expiryorder",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "a23f378da20d13e1ebad8698f87270e6c66b30a9ed5612da0d7fa1a9fddace49",
+    "calls": 19,
+    "seconds": 73.936,
+    "input": 215895,
+    "output": 4453,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "fragile",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "eb3d0e09d3a9e4da88941ad9ae015483d32995ca4796387c2cc0bb952ed4f096",
+    "calls": 6,
+    "seconds": 12.8,
+    "input": 9328,
+    "output": 642,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "fragile",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "eb3d0e09d3a9e4da88941ad9ae015483d32995ca4796387c2cc0bb952ed4f096",
+    "calls": 24,
+    "seconds": 54.803,
+    "input": 263497,
+    "output": 2364,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "fragile",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "eb3d0e09d3a9e4da88941ad9ae015483d32995ca4796387c2cc0bb952ed4f096",
+    "calls": 11,
+    "seconds": 29.464,
+    "input": 91050,
+    "output": 1483,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "gimbal",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "f7ac0211fce153b55e20c39b41b2f104d2f14c906484719252753bc1ac442a95",
+    "calls": 7,
+    "seconds": 17.293,
+    "input": 10466,
+    "output": 1114,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "gimbal",
+    "module": "state",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "f7ac0211fce153b55e20c39b41b2f104d2f14c906484719252753bc1ac442a95",
+    "calls": 6,
+    "seconds": 17.688,
+    "input": 39744,
+    "output": 669,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "gimbal",
+    "module": "state",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "f7ac0211fce153b55e20c39b41b2f104d2f14c906484719252753bc1ac442a95",
+    "calls": 5,
+    "seconds": 23.969,
+    "input": 35148,
+    "output": 1306,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "grantpool",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "e3de79efd806b8798366b34bf681d21e286ffcf25662dfcd32509fe1cfe2df0c",
+    "calls": 3,
+    "seconds": 18.913,
+    "input": 1617,
+    "output": 1110,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "grantpool",
+    "module": "state",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "e3de79efd806b8798366b34bf681d21e286ffcf25662dfcd32509fe1cfe2df0c",
+    "calls": 6,
+    "seconds": 19.339,
+    "input": 40104,
+    "output": 676,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "grantpool",
+    "module": "state",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "e3de79efd806b8798366b34bf681d21e286ffcf25662dfcd32509fe1cfe2df0c",
+    "calls": 10,
+    "seconds": 39.827,
+    "input": 83840,
+    "output": 2272,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "hunger",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "61c33941e26a4afb344bab5c7a5bda89c17f5e40a0df690fb2f4a697a19ae04e",
+    "calls": 7,
+    "seconds": 17.703,
+    "input": 11122,
+    "output": 1044,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "hunger",
+    "module": "state",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "61c33941e26a4afb344bab5c7a5bda89c17f5e40a0df690fb2f4a697a19ae04e",
+    "calls": 24,
+    "seconds": 49.875,
+    "input": 256050,
+    "output": 1927,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "hunger",
+    "module": "state",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "61c33941e26a4afb344bab5c7a5bda89c17f5e40a0df690fb2f4a697a19ae04e",
+    "calls": 22,
+    "seconds": 55.978,
+    "input": 263057,
+    "output": 3076,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "lagmatch",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "fa5404d54d9f30ff669431e755294a1b7792f40206340ce665b7f70f60ab0145",
+    "calls": 3,
+    "seconds": 17.597,
+    "input": 1530,
+    "output": 1049,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "lagmatch",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "fa5404d54d9f30ff669431e755294a1b7792f40206340ce665b7f70f60ab0145",
+    "calls": 24,
+    "seconds": 104.656,
+    "input": 308514,
+    "output": 6038,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "lagmatch",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "fa5404d54d9f30ff669431e755294a1b7792f40206340ce665b7f70f60ab0145",
+    "calls": 21,
+    "seconds": 53.828,
+    "input": 226378,
+    "output": 3098,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "latencyplot",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "ec5d0688b32a1fccf9a42be7f8b1cc1f6b31fc781ba20a0d915ee11aa80fc55b",
+    "calls": 12,
+    "seconds": 28.758,
+    "input": 24107,
+    "output": 1798,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "latencyplot",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "ec5d0688b32a1fccf9a42be7f8b1cc1f6b31fc781ba20a0d915ee11aa80fc55b",
+    "calls": 24,
+    "seconds": 56.072,
+    "input": 287539,
+    "output": 2442,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "latencyplot",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "ec5d0688b32a1fccf9a42be7f8b1cc1f6b31fc781ba20a0d915ee11aa80fc55b",
+    "calls": 15,
+    "seconds": 37.507,
+    "input": 143055,
+    "output": 1912,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "liftload",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "546ef8c5d78ea3d2d9c953a680044643ce6e5b045b1afea9b6538ee531df7ca2",
+    "calls": 8,
+    "seconds": 21.711,
+    "input": 13294,
+    "output": 1207,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "liftload",
+    "module": "state",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "546ef8c5d78ea3d2d9c953a680044643ce6e5b045b1afea9b6538ee531df7ca2",
+    "calls": 24,
+    "seconds": 60.708,
+    "input": 256775,
+    "output": 2262,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "liftload",
+    "module": "state",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "546ef8c5d78ea3d2d9c953a680044643ce6e5b045b1afea9b6538ee531df7ca2",
+    "calls": 22,
+    "seconds": 66.552,
+    "input": 261455,
+    "output": 3686,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "linewrap",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "6cb736f4e474fe58076fd09dd5294fd24a4237b938b762cd5c0b9d00648b616e",
+    "calls": 11,
+    "seconds": 45.376,
+    "input": 24250,
+    "output": 3164,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "linewrap",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "6cb736f4e474fe58076fd09dd5294fd24a4237b938b762cd5c0b9d00648b616e",
+    "calls": 6,
+    "seconds": 22.135,
+    "input": 40738,
+    "output": 897,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "linewrap",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "6cb736f4e474fe58076fd09dd5294fd24a4237b938b762cd5c0b9d00648b616e",
+    "calls": 7,
+    "seconds": 24.821,
+    "input": 52621,
+    "output": 1315,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "lockerkeys",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "0e85296d622d74047b968f2cdd0b19822fbd7e56751f2a9001b50f6c3465a0d0",
+    "calls": 8,
+    "seconds": 22.07,
+    "input": 13399,
+    "output": 1392,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "lockerkeys",
+    "module": "state",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "0e85296d622d74047b968f2cdd0b19822fbd7e56751f2a9001b50f6c3465a0d0",
+    "calls": 24,
+    "seconds": 54.272,
+    "input": 277540,
+    "output": 2258,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "lockerkeys",
+    "module": "state",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "0e85296d622d74047b968f2cdd0b19822fbd7e56751f2a9001b50f6c3465a0d0",
+    "calls": 19,
+    "seconds": 42.703,
+    "input": 200045,
+    "output": 2216,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "loyaltywindow",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "94354ea0712999775fd48b0fb97b82811705de903a67c8850c3f4b0f937e720d",
+    "calls": 12,
+    "seconds": 35.582,
+    "input": 19196,
+    "output": 1933,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "loyaltywindow",
+    "module": "state",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "94354ea0712999775fd48b0fb97b82811705de903a67c8850c3f4b0f937e720d",
+    "calls": 24,
+    "seconds": 60.307,
+    "input": 274137,
+    "output": 2402,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "loyaltywindow",
+    "module": "state",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "94354ea0712999775fd48b0fb97b82811705de903a67c8850c3f4b0f937e720d",
+    "calls": 24,
+    "seconds": 72.969,
+    "input": 304479,
+    "output": 4093,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "nights",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "6c1d434401fe9344b6c49dc88ee27198f98160b78c97f65ffd11c3ce50dd7a3c",
+    "calls": 3,
+    "seconds": 19.843,
+    "input": 1551,
+    "output": 1237,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "nights",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "6c1d434401fe9344b6c49dc88ee27198f98160b78c97f65ffd11c3ce50dd7a3c",
+    "calls": 6,
+    "seconds": 20.667,
+    "input": 40220,
+    "output": 801,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "nights",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "6c1d434401fe9344b6c49dc88ee27198f98160b78c97f65ffd11c3ce50dd7a3c",
+    "calls": 9,
+    "seconds": 32.022,
+    "input": 68066,
+    "output": 1794,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "origins",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "77a493adc0028382c9e4c62b6a3a7d1ace3c57c9097be747e19de153ec13d36d",
+    "calls": 3,
+    "seconds": 14.357,
+    "input": 1410,
+    "output": 826,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "origins",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "77a493adc0028382c9e4c62b6a3a7d1ace3c57c9097be747e19de153ec13d36d",
+    "calls": 24,
+    "seconds": 51.299,
+    "input": 260735,
+    "output": 2125,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "origins",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "77a493adc0028382c9e4c62b6a3a7d1ace3c57c9097be747e19de153ec13d36d",
+    "calls": 20,
+    "seconds": 67.617,
+    "input": 217173,
+    "output": 4037,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "pagecache",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "2dda4ede6b8132d7064a9cd6dc6e58efcc918eede922dbe2f771c5da752bef5c",
+    "calls": 8,
+    "seconds": 26.791,
+    "input": 11709,
+    "output": 1601,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "pagecache",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "2dda4ede6b8132d7064a9cd6dc6e58efcc918eede922dbe2f771c5da752bef5c",
+    "calls": 7,
+    "seconds": 19.297,
+    "input": 48129,
+    "output": 676,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "pagecache",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "2dda4ede6b8132d7064a9cd6dc6e58efcc918eede922dbe2f771c5da752bef5c",
+    "calls": 7,
+    "seconds": 25.11,
+    "input": 52538,
+    "output": 1321,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "parkinglot",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "223b019a81648eb3b07ede623685b8f964915bb91da3cebbe5cd8cd339f0d76b",
+    "calls": 9,
+    "seconds": 20.422,
+    "input": 13430,
+    "output": 1223,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "parkinglot",
+    "module": "state",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "223b019a81648eb3b07ede623685b8f964915bb91da3cebbe5cd8cd339f0d76b",
+    "calls": 6,
+    "seconds": 19.449,
+    "input": 39967,
+    "output": 730,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "parkinglot",
+    "module": "state",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "223b019a81648eb3b07ede623685b8f964915bb91da3cebbe5cd8cd339f0d76b",
+    "calls": 7,
+    "seconds": 27.257,
+    "input": 53259,
+    "output": 1458,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "paydown",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "2d4b80662bd3b1898401bbfda3ef76da7121b637bfaa62becf72da9144a79b51",
+    "calls": 3,
+    "seconds": 16.517,
+    "input": 1397,
+    "output": 981,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "paydown",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "2d4b80662bd3b1898401bbfda3ef76da7121b637bfaa62becf72da9144a79b51",
+    "calls": 6,
+    "seconds": 20.443,
+    "input": 40361,
+    "output": 767,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "paydown",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "2d4b80662bd3b1898401bbfda3ef76da7121b637bfaa62becf72da9144a79b51",
+    "calls": 7,
+    "seconds": 26.319,
+    "input": 51492,
+    "output": 1431,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "photopicker",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "76918b7ca1cfc1ba950c27bc6dca48633baee70e8be41861a1d201e168d5f060",
+    "calls": 7,
+    "seconds": 19.325,
+    "input": 11091,
+    "output": 1158,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "photopicker",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "76918b7ca1cfc1ba950c27bc6dca48633baee70e8be41861a1d201e168d5f060",
+    "calls": 24,
+    "seconds": 51.765,
+    "input": 262385,
+    "output": 2204,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "photopicker",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "76918b7ca1cfc1ba950c27bc6dca48633baee70e8be41861a1d201e168d5f060",
+    "calls": 24,
+    "seconds": 58.877,
+    "input": 308197,
+    "output": 3080,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "playlistmix",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "1c3e44c3f8ddc94afc651922617eba77e8735bf6040f548e18d11d213df93041",
+    "calls": 3,
+    "seconds": 14.56,
+    "input": 1441,
+    "output": 821,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "playlistmix",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "1c3e44c3f8ddc94afc651922617eba77e8735bf6040f548e18d11d213df93041",
+    "calls": 24,
+    "seconds": 54.393,
+    "input": 277197,
+    "output": 2290,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "playlistmix",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "1c3e44c3f8ddc94afc651922617eba77e8735bf6040f548e18d11d213df93041",
+    "calls": 24,
+    "seconds": 61.899,
+    "input": 303993,
+    "output": 3289,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "priceladder",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "6a436053ad1e11ee5392c53c737efd993948e2fc6e84b659678f0a6a859c6628",
+    "calls": 11,
+    "seconds": 23.987,
+    "input": 23871,
+    "output": 1427,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "priceladder",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "6a436053ad1e11ee5392c53c737efd993948e2fc6e84b659678f0a6a859c6628",
+    "calls": 24,
+    "seconds": 53.376,
+    "input": 276308,
+    "output": 2289,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "priceladder",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "6a436053ad1e11ee5392c53c737efd993948e2fc6e84b659678f0a6a859c6628",
+    "calls": 23,
+    "seconds": 92.828,
+    "input": 284617,
+    "output": 5756,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "pulses",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "9a6f7c3e5132d9b5f195c3bbc963e9e7475ac843734d9caed63382d210d3f706",
+    "calls": 11,
+    "seconds": 36.089,
+    "input": 22144,
+    "output": 2413,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "pulses",
+    "module": "state",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "9a6f7c3e5132d9b5f195c3bbc963e9e7475ac843734d9caed63382d210d3f706",
+    "calls": 6,
+    "seconds": 19.53,
+    "input": 40238,
+    "output": 735,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "pulses",
+    "module": "state",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "9a6f7c3e5132d9b5f195c3bbc963e9e7475ac843734d9caed63382d210d3f706",
+    "calls": 6,
+    "seconds": 21.266,
+    "input": 42645,
+    "output": 1084,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "radiohold",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "56170fe6fcd619cee508cb7b895913bd5b41ed80d54571b1f49ba75d80d62a2c",
+    "calls": 7,
+    "seconds": 19.7,
+    "input": 10815,
+    "output": 1174,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "radiohold",
+    "module": "state",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "56170fe6fcd619cee508cb7b895913bd5b41ed80d54571b1f49ba75d80d62a2c",
+    "calls": 24,
+    "seconds": 53.726,
+    "input": 275682,
+    "output": 2289,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "radiohold",
+    "module": "state",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "56170fe6fcd619cee508cb7b895913bd5b41ed80d54571b1f49ba75d80d62a2c",
+    "calls": 24,
+    "seconds": 57.523,
+    "input": 297292,
+    "output": 3036,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "recipebook",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "787377dfd700bf0beb9d5e342bf83dd4f2e186208572b5a910a09a6fee591dd6",
+    "calls": 3,
+    "seconds": 13.29,
+    "input": 1301,
+    "output": 772,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "recipebook",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "787377dfd700bf0beb9d5e342bf83dd4f2e186208572b5a910a09a6fee591dd6",
+    "calls": 11,
+    "seconds": 25.825,
+    "input": 83186,
+    "output": 1040,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "recipebook",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "787377dfd700bf0beb9d5e342bf83dd4f2e186208572b5a910a09a6fee591dd6",
+    "calls": 7,
+    "seconds": 20.168,
+    "input": 49183,
+    "output": 989,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "routingfees",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "462a70f3e2a925cf1848fdf2be7ac8e426e74a3a6006cbef5d43bdbd719ef75b",
+    "calls": 14,
+    "seconds": 26.669,
+    "input": 29913,
+    "output": 1720,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "routingfees",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "462a70f3e2a925cf1848fdf2be7ac8e426e74a3a6006cbef5d43bdbd719ef75b",
+    "calls": 8,
+    "seconds": 24.831,
+    "input": 58511,
+    "output": 997,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "routingfees",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "462a70f3e2a925cf1848fdf2be7ac8e426e74a3a6006cbef5d43bdbd719ef75b",
+    "calls": 8,
+    "seconds": 23.566,
+    "input": 56845,
+    "output": 1206,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "streakid",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "c5901ee316ff4b47cb66d4bcbe7ae4309c7f6001f742eb72b675b0c91bab8d27",
+    "calls": 3,
+    "seconds": 13.583,
+    "input": 1270,
+    "output": 779,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "streakid",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "c5901ee316ff4b47cb66d4bcbe7ae4309c7f6001f742eb72b675b0c91bab8d27",
+    "calls": 6,
+    "seconds": 18.94,
+    "input": 39847,
+    "output": 667,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "streakid",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "c5901ee316ff4b47cb66d4bcbe7ae4309c7f6001f742eb72b675b0c91bab8d27",
+    "calls": 8,
+    "seconds": 22.062,
+    "input": 57146,
+    "output": 1119,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "teamturn",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "a270fb10baeade755e8145d30ac42591cda49fa0f89b56d3cfe889d744e56b3b",
+    "calls": 9,
+    "seconds": 38.053,
+    "input": 16392,
+    "output": 2574,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "teamturn",
+    "module": "state",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "a270fb10baeade755e8145d30ac42591cda49fa0f89b56d3cfe889d744e56b3b",
+    "calls": 8,
+    "seconds": 24.825,
+    "input": 59763,
+    "output": 1003,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "teamturn",
+    "module": "state",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "a270fb10baeade755e8145d30ac42591cda49fa0f89b56d3cfe889d744e56b3b",
+    "calls": 15,
+    "seconds": 54.542,
+    "input": 137570,
+    "output": 3332,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "timesheets",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "a314617cda5f4782f0d052a60f769d9a7708b87af44c10bcc4732ff3712d379f",
+    "calls": 7,
+    "seconds": 16.681,
+    "input": 10195,
+    "output": 813,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "timesheets",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "a314617cda5f4782f0d052a60f769d9a7708b87af44c10bcc4732ff3712d379f",
+    "calls": 24,
+    "seconds": 53.496,
+    "input": 276299,
+    "output": 2186,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "timesheets",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "a314617cda5f4782f0d052a60f769d9a7708b87af44c10bcc4732ff3712d379f",
+    "calls": 24,
+    "seconds": 80.302,
+    "input": 284270,
+    "output": 4766,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "transcript",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "c1c9d1f0b38812eb588fc9747f80bd4b6ddb49b66ce350f1110aebffb757a300",
+    "calls": 7,
+    "seconds": 17.392,
+    "input": 11397,
+    "output": 1028,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "transcript",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "c1c9d1f0b38812eb588fc9747f80bd4b6ddb49b66ce350f1110aebffb757a300",
+    "calls": 6,
+    "seconds": 19.05,
+    "input": 40705,
+    "output": 659,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "transcript",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "c1c9d1f0b38812eb588fc9747f80bd4b6ddb49b66ce350f1110aebffb757a300",
+    "calls": 7,
+    "seconds": 19.947,
+    "input": 49899,
+    "output": 964,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "trialpoints",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "b59e2651ecedb8a695db1adc06186f75deb102249d33bc86d8a99360c6d504de",
+    "calls": 9,
+    "seconds": 27.399,
+    "input": 13714,
+    "output": 1614,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "trialpoints",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "b59e2651ecedb8a695db1adc06186f75deb102249d33bc86d8a99360c6d504de",
+    "calls": 24,
+    "seconds": 57.09,
+    "input": 297095,
+    "output": 2527,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "trialpoints",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "b59e2651ecedb8a695db1adc06186f75deb102249d33bc86d8a99360c6d504de",
+    "calls": 24,
+    "seconds": 58.088,
+    "input": 284433,
+    "output": 3243,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "undoqueue",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "964f02bd9ed401a147ca646845e0041d55a1bc21acf11b3379cf1b53ee2cd700",
+    "calls": 8,
+    "seconds": 31.576,
+    "input": 6107,
+    "output": 1792,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "undoqueue",
+    "module": "state",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "964f02bd9ed401a147ca646845e0041d55a1bc21acf11b3379cf1b53ee2cd700",
+    "calls": 8,
+    "seconds": 24.288,
+    "input": 58504,
+    "output": 960,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "undoqueue",
+    "module": "state",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "964f02bd9ed401a147ca646845e0041d55a1bc21acf11b3379cf1b53ee2cd700",
+    "calls": 9,
+    "seconds": 30.072,
+    "input": 70123,
+    "output": 1667,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "vaultlevel",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "5cf765320321d1f0f85d1fddc823c193a7f4c8ebc77cc5a18e74e7bde816c6ca",
+    "calls": 8,
+    "seconds": 23.71,
+    "input": 14529,
+    "output": 1350,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "vaultlevel",
+    "module": "state",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "5cf765320321d1f0f85d1fddc823c193a7f4c8ebc77cc5a18e74e7bde816c6ca",
+    "calls": 6,
+    "seconds": 21.807,
+    "input": 40235,
+    "output": 711,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "vaultlevel",
+    "module": "state",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "5cf765320321d1f0f85d1fddc823c193a7f4c8ebc77cc5a18e74e7bde816c6ca",
+    "calls": 8,
+    "seconds": 24.185,
+    "input": 58458,
+    "output": 1144,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "wavefront",
+    "module": "composition",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "3a695e9cc74175605a663fe49b99ae042344659324f12100e7419135dc8dd0fa",
+    "calls": 7,
+    "seconds": 16.764,
+    "input": 10411,
+    "output": 933,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "wavefront",
+    "module": "composition",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "3a695e9cc74175605a663fe49b99ae042344659324f12100e7419135dc8dd0fa",
+    "calls": 6,
+    "seconds": 19.711,
+    "input": 40269,
+    "output": 739,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "wavefront",
+    "module": "composition",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "3a695e9cc74175605a663fe49b99ae042344659324f12100e7419135dc8dd0fa",
+    "calls": 6,
+    "seconds": 21.836,
+    "input": 41857,
+    "output": 1068,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "wifiages",
+    "module": "state",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "ecb5417d48f82b764c10b4bbb239b21467a15230b16d38437fed5ca6b59d831c",
+    "calls": 10,
+    "seconds": 20.227,
+    "input": 18300,
+    "output": 1186,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "wifiages",
+    "module": "state",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "ecb5417d48f82b764c10b4bbb239b21467a15230b16d38437fed5ca6b59d831c",
+    "calls": 24,
+    "seconds": 47.368,
+    "input": 255748,
+    "output": 1841,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "wifiages",
+    "module": "state",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "ecb5417d48f82b764c10b4bbb239b21467a15230b16d38437fed5ca6b59d831c",
+    "calls": 24,
+    "seconds": 99.869,
+    "input": 350090,
+    "output": 6031,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "wildcards",
+    "module": "transfer",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "01c4c9a84f33b906cb9c46ef161253d72cca810ec593c8703682daa0f1d9a831",
+    "calls": 3,
+    "seconds": 17.763,
+    "input": 1300,
+    "output": 1065,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "wildcards",
+    "module": "transfer",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "01c4c9a84f33b906cb9c46ef161253d72cca810ec593c8703682daa0f1d9a831",
+    "calls": 24,
+    "seconds": 53.694,
+    "input": 257192,
+    "output": 2369,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "wildcards",
+    "module": "transfer",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "01c4c9a84f33b906cb9c46ef161253d72cca810ec593c8703682daa0f1d9a831",
+    "calls": 24,
+    "seconds": 90.279,
+    "input": 318393,
+    "output": 5574,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  }
+]

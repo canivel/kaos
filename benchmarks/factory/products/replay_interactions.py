@@ -106,12 +106,16 @@ def rerun(suite, extra):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("isolate", "replay", "rerun"))
-    parser.add_argument("--prose", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--prose", action="store_true")
+    group.add_argument("--sequences", action="store_true")
     parser.add_argument(
         "--also", action="append", default=[], help="Confirm a separate repair change as well."
     )
     args = parser.parse_args()
     suite = interactions
+    if args.sequences:
+        import sequences as suite
     if args.prose:
         import prose as suite
     if args.also and (args.action != "rerun" or not set(args.also) <= set(suite.TASKS)):

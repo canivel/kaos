@@ -1,0 +1,1132 @@
+{
+  "loyaltywindow": {
+    "proposed": {
+      "task": "loyaltywindow",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "original": [
+      [
+        {
+          "args": [
+            [
+              "x",
+              "y",
+              "x",
+              "y"
+            ],
+            2
+          ],
+          "call": "counts",
+          "expect": [
+            1,
+            2,
+            1,
+            2
+          ],
+          "file": "counts.mjs"
+        },
+        {
+          "args": [
+            [
+              "solo"
+            ],
+            1
+          ],
+          "call": "counts",
+          "expect": [
+            1
+          ],
+          "file": "counts.mjs"
+        }
+      ],
+      [
+        {
+          "args": [
+            [
+              "a",
+              "b",
+              "a"
+            ],
+            3
+          ],
+          "call": "peak",
+          "expect": 1,
+          "file": "peak.mjs"
+        },
+        {
+          "args": [
+            [],
+            3
+          ],
+          "call": "peak",
+          "expect": -1,
+          "file": "peak.mjs"
+        },
+        {
+          "args": [
+            [
+              "x",
+              "y",
+              "x",
+              "y"
+            ],
+            2
+          ],
+          "call": "peak",
+          "expect": 1,
+          "file": "peak.mjs"
+        }
+      ]
+    ],
+    "revised": [
+      [
+        {
+          "args": [
+            [
+              "x",
+              "y",
+              "x",
+              "y"
+            ],
+            2
+          ],
+          "call": "counts",
+          "expect": [
+            1,
+            2,
+            2,
+            2
+          ],
+          "file": "counts.mjs"
+        },
+        {
+          "args": [
+            [
+              "solo"
+            ],
+            1
+          ],
+          "call": "counts",
+          "expect": [
+            1
+          ],
+          "file": "counts.mjs"
+        },
+        {
+          "args": [
+            [
+              "a",
+              "b",
+              "a",
+              "b",
+              "b"
+            ],
+            2
+          ],
+          "call": "counts",
+          "expect": [
+            1,
+            2,
+            2,
+            2,
+            1
+          ],
+          "file": "counts.mjs"
+        }
+      ],
+      [
+        {
+          "args": [
+            [
+              "a",
+              "b",
+              "a"
+            ],
+            3
+          ],
+          "call": "peak",
+          "expect": 1,
+          "file": "peak.mjs"
+        },
+        {
+          "args": [
+            [],
+            3
+          ],
+          "call": "peak",
+          "expect": -1,
+          "file": "peak.mjs"
+        },
+        {
+          "args": [
+            [
+              "x",
+              "y",
+              "x",
+              "y"
+            ],
+            2
+          ],
+          "call": "peak",
+          "expect": 1,
+          "file": "peak.mjs"
+        }
+      ]
+    ],
+    "outcomes": [
+      "failed",
+      "passed",
+      "failed",
+      "failed",
+      "passed",
+      "failed"
+    ]
+  },
+  "drainpipe": {
+    "proposed": {
+      "task": "drainpipe",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "original": [
+      [
+        {
+          "args": [
+            [
+              [
+                0,
+                5
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          ],
+          "call": "pending",
+          "expect": [
+            5,
+            5
+          ],
+          "file": "pending.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                3,
+                0
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          ],
+          "call": "busy",
+          "expect": 2,
+          "file": "busy.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                0,
+                3
+              ],
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          ],
+          "call": "busy",
+          "expect": 3,
+          "file": "busy.mjs"
+        }
+      ]
+    ],
+    "revised": [
+      [
+        {
+          "args": [
+            [
+              [
+                0,
+                5
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          ],
+          "call": "pending",
+          "expect": [
+            0,
+            0
+          ],
+          "file": "pending.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                3,
+                0
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          ],
+          "call": "busy",
+          "expect": 2,
+          "file": "busy.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                0,
+                3
+              ],
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          ],
+          "call": "busy",
+          "expect": 0,
+          "file": "busy.mjs"
+        }
+      ]
+    ],
+    "outcomes": [
+      "passed",
+      "passed",
+      "failed"
+    ]
+  },
+  "wifiages": {
+    "proposed": {
+      "task": "wifiages",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "original": [
+      [
+        {
+          "args": [
+            [
+              false,
+              true
+            ]
+          ],
+          "call": "ages",
+          "expect": [
+            null,
+            0
+          ],
+          "file": "ages.mjs"
+        },
+        {
+          "args": [
+            [
+              false,
+              false
+            ]
+          ],
+          "call": "ages",
+          "expect": [
+            null,
+            null
+          ],
+          "file": "ages.mjs"
+        },
+        {
+          "args": [
+            [
+              true,
+              false,
+              false
+            ],
+            0
+          ],
+          "call": "late",
+          "expect": 1,
+          "file": "late.mjs"
+        }
+      ]
+    ],
+    "revised": [
+      [
+        {
+          "args": [
+            [
+              false,
+              true
+            ]
+          ],
+          "call": "ages",
+          "expect": [
+            null,
+            0
+          ],
+          "file": "ages.mjs"
+        },
+        {
+          "args": [
+            [
+              false,
+              false
+            ]
+          ],
+          "call": "ages",
+          "expect": [
+            null,
+            null
+          ],
+          "file": "ages.mjs"
+        },
+        {
+          "args": [
+            [
+              true,
+              false,
+              false
+            ],
+            0
+          ],
+          "call": "late",
+          "expect": 2,
+          "file": "late.mjs"
+        }
+      ]
+    ],
+    "outcomes": [
+      "failed",
+      "failed",
+      "failed"
+    ]
+  },
+  "trialpoints": {
+    "proposed": {
+      "task": "trialpoints",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "original": [
+      [
+        {
+          "args": [
+            [
+              5,
+              -3,
+              2
+            ]
+          ],
+          "call": "totals",
+          "expect": [
+            5,
+            2,
+            4
+          ],
+          "file": "totals.mjs"
+        },
+        {
+          "args": [
+            [
+              1,
+              1,
+              1
+            ]
+          ],
+          "call": "totals",
+          "expect": [
+            1,
+            2,
+            3
+          ],
+          "file": "totals.mjs"
+        },
+        {
+          "args": [
+            [
+              1,
+              -1,
+              -1,
+              1
+            ]
+          ],
+          "call": "totals",
+          "expect": [
+            1,
+            0,
+            -1,
+            0
+          ],
+          "file": "totals.mjs"
+        }
+      ],
+      [
+        {
+          "args": [
+            [
+              2,
+              0,
+              -1,
+              3
+            ]
+          ],
+          "call": "wins",
+          "expect": 1,
+          "file": "wins.mjs"
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          "call": "wins",
+          "expect": 2,
+          "file": "wins.mjs"
+        },
+        {
+          "args": [
+            [
+              3,
+              2,
+              1
+            ]
+          ],
+          "call": "wins",
+          "expect": 2,
+          "file": "wins.mjs"
+        }
+      ]
+    ],
+    "revised": [
+      [
+        {
+          "args": [
+            [
+              5,
+              -3,
+              2
+            ]
+          ],
+          "call": "totals",
+          "expect": [
+            5,
+            2,
+            4
+          ],
+          "file": "totals.mjs"
+        },
+        {
+          "args": [
+            [
+              1,
+              -1,
+              -1,
+              1
+            ]
+          ],
+          "call": "totals",
+          "expect": [
+            1,
+            0,
+            -1,
+            0
+          ],
+          "file": "totals.mjs"
+        },
+        {
+          "args": [
+            [
+              3,
+              -1,
+              0,
+              2
+            ]
+          ],
+          "call": "totals",
+          "expect": [
+            3,
+            2,
+            2,
+            4
+          ],
+          "file": "totals.mjs"
+        }
+      ],
+      [
+        {
+          "args": [
+            [
+              2,
+              0,
+              -1,
+              3
+            ]
+          ],
+          "call": "wins",
+          "expect": 1,
+          "file": "wins.mjs"
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          "call": "wins",
+          "expect": 2,
+          "file": "wins.mjs"
+        },
+        {
+          "args": [
+            [
+              3,
+              2,
+              1
+            ]
+          ],
+          "call": "wins",
+          "expect": 2,
+          "file": "wins.mjs"
+        }
+      ]
+    ],
+    "outcomes": [
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed"
+    ]
+  },
+  "billunits": {
+    "proposed": {
+      "task": "billunits",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "original": [
+      [
+        {
+          "args": [
+            0,
+            5
+          ],
+          "call": "blocks",
+          "expect": 0,
+          "file": "blocks.mjs"
+        },
+        {
+          "args": [
+            1,
+            1
+          ],
+          "call": "blocks",
+          "expect": 1,
+          "file": "blocks.mjs"
+        },
+        {
+          "args": [
+            [
+              7,
+              4
+            ],
+            2
+          ],
+          "call": "bill",
+          "expect": 2,
+          "file": "bill.mjs"
+        }
+      ]
+    ],
+    "revised": [
+      [
+        {
+          "args": [
+            0,
+            5
+          ],
+          "call": "blocks",
+          "expect": 0,
+          "file": "blocks.mjs"
+        },
+        {
+          "args": [
+            1,
+            1
+          ],
+          "call": "blocks",
+          "expect": 1,
+          "file": "blocks.mjs"
+        },
+        {
+          "args": [
+            [
+              7,
+              4
+            ],
+            2
+          ],
+          "call": "bill",
+          "expect": 6,
+          "file": "bill.mjs"
+        }
+      ]
+    ],
+    "outcomes": [
+      "passed",
+      "passed",
+      "failed"
+    ]
+  },
+  "latencyplot": {
+    "proposed": {
+      "task": "latencyplot",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "original": [
+      [
+        {
+          "args": [
+            -1,
+            4
+          ],
+          "call": "slot",
+          "expect": -1,
+          "file": "slot.mjs"
+        },
+        {
+          "args": [
+            0,
+            4
+          ],
+          "call": "slot",
+          "expect": 0,
+          "file": "slot.mjs"
+        },
+        {
+          "args": [
+            [
+              9,
+              9,
+              5
+            ],
+            4
+          ],
+          "call": "bins",
+          "expect": [
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          "file": "bins.mjs"
+        }
+      ]
+    ],
+    "revised": [
+      [
+        {
+          "args": [
+            -1,
+            4
+          ],
+          "call": "slot",
+          "expect": -1,
+          "file": "slot.mjs"
+        },
+        {
+          "args": [
+            0,
+            4
+          ],
+          "call": "slot",
+          "expect": 0,
+          "file": "slot.mjs"
+        },
+        {
+          "args": [
+            [
+              9,
+              9,
+              5
+            ],
+            4
+          ],
+          "call": "bins",
+          "expect": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "file": "bins.mjs"
+        }
+      ]
+    ],
+    "outcomes": [
+      "failed",
+      "passed",
+      "failed"
+    ]
+  },
+  "timesheets": {
+    "proposed": {
+      "task": "timesheets",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "original": [
+      [
+        {
+          "args": [
+            100,
+            50
+          ],
+          "call": "minutes",
+          "expect": 1390,
+          "file": "minutes.mjs"
+        },
+        {
+          "args": [
+            50,
+            50
+          ],
+          "call": "minutes",
+          "expect": 0,
+          "file": "minutes.mjs"
+        }
+      ],
+      [
+        {
+          "args": [
+            [
+              [
+                1400,
+                20
+              ],
+              [
+                100,
+                200
+              ]
+            ],
+            100
+          ],
+          "call": "extra",
+          "expect": [
+            60,
+            40
+          ],
+          "file": "extra.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                0,
+                50
+              ],
+              [
+                40,
+                90
+              ]
+            ],
+            80
+          ],
+          "call": "extra",
+          "expect": [
+            50,
+            10
+          ],
+          "file": "extra.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                100,
+                100
+              ]
+            ],
+            50
+          ],
+          "call": "extra",
+          "expect": [
+            0
+          ],
+          "file": "extra.mjs"
+        }
+      ]
+    ],
+    "revised": [
+      [
+        {
+          "args": [
+            100,
+            50
+          ],
+          "call": "minutes",
+          "expect": 1390,
+          "file": "minutes.mjs"
+        },
+        {
+          "args": [
+            50,
+            50
+          ],
+          "call": "minutes",
+          "expect": 0,
+          "file": "minutes.mjs"
+        }
+      ],
+      [
+        {
+          "args": [
+            [
+              [
+                1400,
+                20
+              ],
+              [
+                100,
+                200
+              ]
+            ],
+            100
+          ],
+          "call": "extra",
+          "expect": [
+            0,
+            60
+          ],
+          "file": "extra.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                100,
+                100
+              ]
+            ],
+            50
+          ],
+          "call": "extra",
+          "expect": [
+            0
+          ],
+          "file": "extra.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                1400,
+                20
+              ],
+              [
+                1400,
+                20
+              ],
+              [
+                1400,
+                20
+              ]
+            ],
+            60
+          ],
+          "call": "extra",
+          "expect": [
+            0,
+            60,
+            60
+          ],
+          "file": "extra.mjs"
+        }
+      ]
+    ],
+    "outcomes": [
+      "failed",
+      "passed",
+      "failed",
+      "failed",
+      "failed"
+    ]
+  },
+  "priceladder": {
+    "proposed": {
+      "task": "priceladder",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "original": [
+      [
+        {
+          "args": [
+            0,
+            [
+              5
+            ]
+          ],
+          "call": "price",
+          "expect": 0,
+          "file": "price.mjs"
+        },
+        {
+          "args": [
+            5,
+            [
+              10,
+              5
+            ]
+          ],
+          "call": "price",
+          "expect": 35,
+          "file": "price.mjs"
+        },
+        {
+          "args": [
+            [
+              2,
+              2
+            ],
+            [
+              10,
+              5
+            ]
+          ],
+          "call": "batches",
+          "expect": [
+            20,
+            20
+          ],
+          "file": "batches.mjs"
+        }
+      ]
+    ],
+    "revised": [
+      [
+        {
+          "args": [
+            0,
+            [
+              5
+            ]
+          ],
+          "call": "price",
+          "expect": 0,
+          "file": "price.mjs"
+        },
+        {
+          "args": [
+            5,
+            [
+              10,
+              5
+            ]
+          ],
+          "call": "price",
+          "expect": 30,
+          "file": "price.mjs"
+        },
+        {
+          "args": [
+            [
+              2,
+              2
+            ],
+            [
+              10,
+              5
+            ]
+          ],
+          "call": "batches",
+          "expect": [
+            15,
+            10
+          ],
+          "file": "batches.mjs"
+        }
+      ]
+    ],
+    "outcomes": [
+      "passed",
+      "failed",
+      "failed"
+    ]
+  }
+}

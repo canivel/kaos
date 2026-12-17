@@ -1,5 +1,7 @@
 # Matched product tasks
 
+[42 new projects with state and dependent functions](sequence-results.md) compares first attempts and tests the same withheld code again after changing how Factory checks predictions.
+
 [36 new projects described in ordinary English](prose-results.md) compares Kaos with OpenHands, OpenCode and the previous Kaos build. It separates first attempts from tests of changes made afterward.
 
 [Private comparison on 30 interaction projects](interaction-results.md) separates completed attempts, source quality and detection of seeded faults.
@@ -233,6 +235,34 @@ python "$P/transfer_mutations.py" --suite branches --check-faults
 ```
 
 The first command replays only reference-confirmed examples against the submitted source files. It uses one-based indices in the flattened original proposal list. The second command measures optional capture against trusted implementations. In `branch-results/trusted-capture.json`, each record gives the number of temporary changes tried, changes detected and whether the separate seeded fault was detected. Model prompts, raw logs and private project data are excluded from the evidence.
+
+### Private 42-project state and composition trial
+
+Follow the [local Qwen4 setup](#private-qwen4-transfer-comparison) on an isolated Mac. Set `RUN` to a fresh directory and keep the server exclusive to the trial. Use the current benchmark scripts, with the first-attempt Kaos implementation from `b9fbddd`. The runner resets the single model slot and rotates harness order. Run all commands sequentially. The score includes a project test and hidden tests for each attempt. See the [measurements and limitations](sequence-results.md).
+
+```sh
+set -e
+P=benchmarks/factory/products
+python "$P/sequences.py" --controls
+python "$P/sequences.py" "$RUN/matched"
+python "$P/sequences.py" "$RUN/matched" --report > "$RUN/results.json"
+python "$P/decision_audit.py" "$RUN/matched" --sequences > "$RUN/analysis.json"
+python "$P/review_assertions.py" "$RUN/matched" --sequences > "$RUN/proposal_grade.json"
+mkdir "$RUN/base"
+git archive edadc21 kaos | tar -xf - -C "$RUN/base"
+python "$P/prose_baseline.py" "$RUN/prior" --sequences --source "$RUN/base"
+python "$P/prose_baseline.py" "$RUN/prior" --sequences > "$RUN/baseline.json"
+python "$P/decision_audit.py" "$RUN/prior" --sequences > "$RUN/prior.json"
+```
+
+To review changes after the comparison, keep the trial directory and use the Kaos package from `d63aa9c`. The first three commands require no model. The fourth generates new plans and code for every changed project. Use trusted trial data only. Keep these results separate from the initial scores.
+
+```sh
+python "$P/replay_interactions.py" isolate --sequences > "$RUN/final-isolated.json"
+python "$P/replay_interactions.py" replay --sequences > "$RUN/replay.json"
+python "$P/sequence_audit.py" "$RUN" > "$RUN/held.json"
+python "$P/replay_interactions.py" rerun --sequences
+```
 
 ### Private 36-project language comparison
 

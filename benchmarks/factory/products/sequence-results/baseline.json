@@ -1,0 +1,856 @@
+{
+  "results": {
+    "summary": [
+      {
+        "harness": "adaptive",
+        "passed_percent": 71.4,
+        "median_seconds": 19.92,
+        "calls": 307,
+        "timeouts": 0,
+        "seconds_per_success": 31.22,
+        "tokens": 564937,
+        "tokens_per_success": 18831,
+        "submitted_passing": 30,
+        "completed": 30,
+        "seconds": 936.71,
+        "generated": 56311,
+        "source_only": 30,
+        "source_percent": 71.4,
+        "calls_exhausted": 0
+      }
+    ],
+    "paired": {},
+    "series": "development replay"
+  },
+  "scores": [
+    {
+      "task": "batchstats",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "ac7c1a26f00d02ca356da9850f6e617617b6644837d131956beccfdb5be2408b",
+      "calls": 3,
+      "seconds": 14.924,
+      "input": 1378,
+      "output": 908,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "billunits",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "47dbc6ad98cf395cbef931284ed989edb451fe53a729b4fca64d45805c0cc06f",
+      "calls": 13,
+      "seconds": 30.861,
+      "input": 29217,
+      "output": 1885,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "biomes",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "a1546fb56e204be85eced60ae734bf09edd93dede2c6ee552a9a44ab8d3d96e9",
+      "calls": 8,
+      "seconds": 28.088,
+      "input": 13716,
+      "output": 1717,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "brightstrip",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "72cebd35b70b92600d3de703701c7d4559e81cc7b26e422c94fb4cae188ab88f",
+      "calls": 9,
+      "seconds": 23.189,
+      "input": 15577,
+      "output": 1392,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "congestion",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "8424363d82b26c7c15b4441e1b0e9eb945b32d022753d99b40062318b6421545",
+      "calls": 5,
+      "seconds": 16.758,
+      "input": 7042,
+      "output": 959,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "denoms",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "ff9edd0a130543fbc36fe6216918f5d5d710c649966e779c652f691a117c3ae9",
+      "calls": 3,
+      "seconds": 12.931,
+      "input": 1256,
+      "output": 705,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "depthsurvey",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "a16187c4e3d160d3953c499a205c630bd5e59f0425a3df5f6a9d881fb8aa9ae1",
+      "calls": 6,
+      "seconds": 18.428,
+      "input": 7624,
+      "output": 957,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "deskspace",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "fcc1bad3040ede78a381b9a001a0e8eb94849003d0b44016c34360c784bf30fd",
+      "calls": 8,
+      "seconds": 19.103,
+      "input": 12279,
+      "output": 1127,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "drainpipe",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "aef56c290923bd092add022ee8a9c6579854b57ee237b5be5ce62f8230726e80",
+      "calls": 13,
+      "seconds": 33.32,
+      "input": 26682,
+      "output": 2062,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "expiryorder",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "a23f378da20d13e1ebad8698f87270e6c66b30a9ed5612da0d7fa1a9fddace49",
+      "calls": 8,
+      "seconds": 16.872,
+      "input": 13470,
+      "output": 959,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "fragile",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "eb3d0e09d3a9e4da88941ad9ae015483d32995ca4796387c2cc0bb952ed4f096",
+      "calls": 5,
+      "seconds": 12.728,
+      "input": 7798,
+      "output": 669,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "gimbal",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "f7ac0211fce153b55e20c39b41b2f104d2f14c906484719252753bc1ac442a95",
+      "calls": 8,
+      "seconds": 19.386,
+      "input": 12299,
+      "output": 1167,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "grantpool",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "e3de79efd806b8798366b34bf681d21e286ffcf25662dfcd32509fe1cfe2df0c",
+      "calls": 3,
+      "seconds": 18.147,
+      "input": 1617,
+      "output": 1110,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "hunger",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "61c33941e26a4afb344bab5c7a5bda89c17f5e40a0df690fb2f4a697a19ae04e",
+      "calls": 10,
+      "seconds": 21.492,
+      "input": 17960,
+      "output": 1290,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "lagmatch",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "fa5404d54d9f30ff669431e755294a1b7792f40206340ce665b7f70f60ab0145",
+      "calls": 3,
+      "seconds": 17.645,
+      "input": 1530,
+      "output": 1049,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "latencyplot",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "ec5d0688b32a1fccf9a42be7f8b1cc1f6b31fc781ba20a0d915ee11aa80fc55b",
+      "calls": 11,
+      "seconds": 20.947,
+      "input": 19393,
+      "output": 1181,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "liftload",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "546ef8c5d78ea3d2d9c953a680044643ce6e5b045b1afea9b6538ee531df7ca2",
+      "calls": 8,
+      "seconds": 19.264,
+      "input": 13263,
+      "output": 1170,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "linewrap",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "6cb736f4e474fe58076fd09dd5294fd24a4237b938b762cd5c0b9d00648b616e",
+      "calls": 10,
+      "seconds": 37.967,
+      "input": 20255,
+      "output": 2556,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "lockerkeys",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "0e85296d622d74047b968f2cdd0b19822fbd7e56751f2a9001b50f6c3465a0d0",
+      "calls": 8,
+      "seconds": 20.66,
+      "input": 12986,
+      "output": 1211,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "loyaltywindow",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "94354ea0712999775fd48b0fb97b82811705de903a67c8850c3f4b0f937e720d",
+      "calls": 6,
+      "seconds": 22.604,
+      "input": 8868,
+      "output": 1329,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "nights",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "6c1d434401fe9344b6c49dc88ee27198f98160b78c97f65ffd11c3ce50dd7a3c",
+      "calls": 3,
+      "seconds": 20.395,
+      "input": 1551,
+      "output": 1237,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "origins",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "77a493adc0028382c9e4c62b6a3a7d1ace3c57c9097be747e19de153ec13d36d",
+      "calls": 3,
+      "seconds": 14.867,
+      "input": 1410,
+      "output": 826,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "pagecache",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "2dda4ede6b8132d7064a9cd6dc6e58efcc918eede922dbe2f771c5da752bef5c",
+      "calls": 9,
+      "seconds": 25.642,
+      "input": 13385,
+      "output": 1520,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "parkinglot",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "223b019a81648eb3b07ede623685b8f964915bb91da3cebbe5cd8cd339f0d76b",
+      "calls": 8,
+      "seconds": 20.626,
+      "input": 12287,
+      "output": 1218,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "paydown",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "2d4b80662bd3b1898401bbfda3ef76da7121b637bfaa62becf72da9144a79b51",
+      "calls": 3,
+      "seconds": 16.144,
+      "input": 1397,
+      "output": 981,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "photopicker",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "76918b7ca1cfc1ba950c27bc6dca48633baee70e8be41861a1d201e168d5f060",
+      "calls": 6,
+      "seconds": 16.919,
+      "input": 8714,
+      "output": 942,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "playlistmix",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "1c3e44c3f8ddc94afc651922617eba77e8735bf6040f548e18d11d213df93041",
+      "calls": 3,
+      "seconds": 14.523,
+      "input": 1441,
+      "output": 821,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "priceladder",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "6a436053ad1e11ee5392c53c737efd993948e2fc6e84b659678f0a6a859c6628",
+      "calls": 17,
+      "seconds": 49.335,
+      "input": 48231,
+      "output": 3284,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "pulses",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "9a6f7c3e5132d9b5f195c3bbc963e9e7475ac843734d9caed63382d210d3f706",
+      "calls": 6,
+      "seconds": 19.443,
+      "input": 8353,
+      "output": 1123,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "radiohold",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "56170fe6fcd619cee508cb7b895913bd5b41ed80d54571b1f49ba75d80d62a2c",
+      "calls": 8,
+      "seconds": 21.093,
+      "input": 12817,
+      "output": 1233,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "recipebook",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "787377dfd700bf0beb9d5e342bf83dd4f2e186208572b5a910a09a6fee591dd6",
+      "calls": 3,
+      "seconds": 13.022,
+      "input": 1301,
+      "output": 772,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "routingfees",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "462a70f3e2a925cf1848fdf2be7ac8e426e74a3a6006cbef5d43bdbd719ef75b",
+      "calls": 15,
+      "seconds": 48.15,
+      "input": 39373,
+      "output": 3278,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "streakid",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "c5901ee316ff4b47cb66d4bcbe7ae4309c7f6001f742eb72b675b0c91bab8d27",
+      "calls": 3,
+      "seconds": 14.044,
+      "input": 1270,
+      "output": 779,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "teamturn",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "a270fb10baeade755e8145d30ac42591cda49fa0f89b56d3cfe889d744e56b3b",
+      "calls": 9,
+      "seconds": 33.589,
+      "input": 15777,
+      "output": 2140,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "timesheets",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "a314617cda5f4782f0d052a60f769d9a7708b87af44c10bcc4732ff3712d379f",
+      "calls": 7,
+      "seconds": 17.184,
+      "input": 10197,
+      "output": 876,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "transcript",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "c1c9d1f0b38812eb588fc9747f80bd4b6ddb49b66ce350f1110aebffb757a300",
+      "calls": 7,
+      "seconds": 18.041,
+      "input": 11442,
+      "output": 1029,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "trialpoints",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "b59e2651ecedb8a695db1adc06186f75deb102249d33bc86d8a99360c6d504de",
+      "calls": 7,
+      "seconds": 23.371,
+      "input": 9768,
+      "output": 1270,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "undoqueue",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "964f02bd9ed401a147ca646845e0041d55a1bc21acf11b3379cf1b53ee2cd700",
+      "calls": 9,
+      "seconds": 30.854,
+      "input": 7950,
+      "output": 1777,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "vaultlevel",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "5cf765320321d1f0f85d1fddc823c193a7f4c8ebc77cc5a18e74e7bde816c6ca",
+      "calls": 8,
+      "seconds": 24.212,
+      "input": 14723,
+      "output": 1559,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "wavefront",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "3a695e9cc74175605a663fe49b99ae042344659324f12100e7419135dc8dd0fa",
+      "calls": 10,
+      "seconds": 22.665,
+      "input": 16510,
+      "output": 1353,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "wifiages",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "ecb5417d48f82b764c10b4bbb239b21467a15230b16d38437fed5ca6b59d831c",
+      "calls": 12,
+      "seconds": 29.675,
+      "input": 25219,
+      "output": 1825,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "wildcards",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "01c4c9a84f33b906cb9c46ef161253d72cca810ec593c8703682daa0f1d9a831",
+      "calls": 3,
+      "seconds": 17.602,
+      "input": 1300,
+      "output": 1065,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    }
+  ]
+}

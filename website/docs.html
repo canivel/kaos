@@ -328,6 +328,15 @@ assert change(0, 1) == 1</code></pre>
 assert taxes([20, 70]) == [2, 7]</code></pre>
 <p>Ask Kaos to follow <code>requirements.md</code>. Choose <strong>Suggest plan</strong>. Look for <code>taxes([70, 20]) == [7, 2]</code>. Reversing both lists exposes a worker that sorts the prices and forgets their original order. This only works for independent queries. If each request affects the next one, write an explicit test for that sequence.</p>
 <p>With <strong>Retry once</strong> enabled, Kaos can use a failed check it independently reconstructed to direct a repair. The worker gets the input and a short explanation. The coordinator verifies the result again.</p>
+<h3>Test two functions that share a calculation</h3>
+<p>A battery meter starts at three and holds five units. Put these rules in <code>requirements.md</code>.</p>
+<pre><code>levels.py: levels(changes) Start at 3. Add signed changes in order. Clamp to [0, 5] after each step. Return the level after each step.
+drops.py: drops(changes) Uses levels. Count decreases between successive readings.</code></pre>
+<p>Put the following check in <code>owner.py</code>. Use <code>python3 -B owner.py</code> as your final acceptance test.</p>
+<pre><code>from levels import levels
+assert levels([1, -2]) == [4, 2]</code></pre>
+<p>Ask Factory to implement both functions from <code>requirements.md</code> and choose <strong>Suggest plan</strong>. Look for a case that drains the battery below zero and charges it again. After <code>[-4, 1]</code>, the battery should have one unit. A meter that remembers a negative balance reports zero.</p>
+<p>Kaos can also check <code>drops([1, -2]) == 1</code>. The two readings in the project test went from four to two. That proves there was one decrease. Check which examples fit in your plan and review the results after the build.</p>
 <h3>Read the planning summary</h3>
 <p>If a proposed call has the wrong number of arguments, the plan flags it. A documented minimum group size can rule out a prediction, and a named sort order can correct one. Kaos checks these against the project example. A discarded prediction leaves a gap in coverage. Add a project test for important cases.</p></section>
 <section id="capture-preview"><p class="label">4.0 local preview</p><h2>Keep a refactor from dropping the last page</h2>

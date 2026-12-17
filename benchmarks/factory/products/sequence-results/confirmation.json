@@ -1,0 +1,294 @@
+{
+  "scores": [
+    {
+      "task": "billunits",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "47dbc6ad98cf395cbef931284ed989edb451fe53a729b4fca64d45805c0cc06f",
+      "calls": 9,
+      "seconds": 19.281,
+      "input": 15746,
+      "output": 1187,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "drainpipe",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "aef56c290923bd092add022ee8a9c6579854b57ee237b5be5ce62f8230726e80",
+      "calls": 8,
+      "seconds": 19.924,
+      "input": 13199,
+      "output": 1217,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "latencyplot",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "ec5d0688b32a1fccf9a42be7f8b1cc1f6b31fc781ba20a0d915ee11aa80fc55b",
+      "calls": 8,
+      "seconds": 18.08,
+      "input": 13728,
+      "output": 1087,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "loyaltywindow",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "94354ea0712999775fd48b0fb97b82811705de903a67c8850c3f4b0f937e720d",
+      "calls": 8,
+      "seconds": 24.968,
+      "input": 12859,
+      "output": 1429,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "priceladder",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "6a436053ad1e11ee5392c53c737efd993948e2fc6e84b659678f0a6a859c6628",
+      "calls": 14,
+      "seconds": 40.0,
+      "input": 38657,
+      "output": 2676,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "timesheets",
+      "module": "transfer",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "a314617cda5f4782f0d052a60f769d9a7708b87af44c10bcc4732ff3712d379f",
+      "calls": 7,
+      "seconds": 17.428,
+      "input": 10425,
+      "output": 935,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "trialpoints",
+      "module": "composition",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "b59e2651ecedb8a695db1adc06186f75deb102249d33bc86d8a99360c6d504de",
+      "calls": 7,
+      "seconds": 21.52,
+      "input": 9753,
+      "output": 1257,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "wifiages",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "ecb5417d48f82b764c10b4bbb239b21467a15230b16d38437fed5ca6b59d831c",
+      "calls": 10,
+      "seconds": 23.189,
+      "input": 18738,
+      "output": 1474,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    }
+  ],
+  "audit": {
+    "loyaltywindow": {
+      "proposed": {
+        "task": "loyaltywindow",
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 6,
+      "changed": 0
+    },
+    "drainpipe": {
+      "proposed": {
+        "task": "drainpipe",
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 3,
+      "changed": 0
+    },
+    "wifiages": {
+      "proposed": {
+        "task": "wifiages",
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 3,
+      "changed": 0
+    },
+    "trialpoints": {
+      "proposed": {
+        "task": "trialpoints",
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 6,
+      "changed": 0
+    },
+    "billunits": {
+      "proposed": {
+        "task": "billunits",
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 3,
+      "changed": 0
+    },
+    "latencyplot": {
+      "proposed": {
+        "task": "latencyplot",
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 3,
+      "changed": 0
+    },
+    "timesheets": {
+      "proposed": {
+        "task": "timesheets",
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 5,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 5,
+      "changed": 0
+    },
+    "priceladder": {
+      "proposed": {
+        "task": "priceladder",
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 3,
+      "changed": 0
+    }
+  }
+}

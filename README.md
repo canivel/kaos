@@ -34,6 +34,8 @@ A skipped suite can still return exit code zero. Kaos flags recognized empty and
 
 ## Kaos 4.0 development preview
 
+[Test state changes across two functions](docs/factory-examples.md#check-a-sequence-and-its-summary). In the [42-project private trial](benchmarks/factory/products/sequence-results.md), Kaos finished 73.8% of projects within budget, OpenHands 66.7% and OpenCode 47.6%. OpenHands led on code tested separately. Revised checks cleared six incorrect blocks on the original patches and kept two failing patches blocked. Those follow-ups are separate from the first-attempt scores.
+
 [Turn a written requirement into a test](docs/factory-examples.md#turn-a-requirement-into-a-check). Factory can use a project assertion to verify an inferred rule before testing new inputs. In the [private 36-project comparison](benchmarks/factory/products/prose-results.md), Kaos completed 86.1% within budget, OpenHands 52.8% and OpenCode 47.2%. OpenCode led on code tested separately. Kaos checks detected 50% of seeded bugs on first attempts and 72.2% after revisions on the same projects. The gain was confined to projects using supported wording.
 
 [Read the private 30-project comparison](benchmarks/factory/products/interaction-results.md). Kaos finished 83.3% of the projects within the same local Qwen4 budget, OpenHands 53.3% and OpenCode 36.7%. OpenCode led on requested files that passed in isolation. Kaos detected 43.3% of seeded bugs on first attempts and 50% after replaying improvements on those same projects. The gains required explicit project rules. [Try a two-step shopping cart check](docs/factory-examples.md#check-what-happens-after-a-second-event).

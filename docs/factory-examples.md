@@ -126,6 +126,33 @@ If **Retry once** is on, Kaos can retry the responsible worker when it reconstru
 
 The supported language is limited. If queries depend on earlier requests or a tie rule has exceptions, add an explicit acceptance test. Always inspect the plan for the examples that actually fit.
 
+### Check a sequence and its summary
+
+Consider a battery meter with capacity five. If a reading goes below zero, the next update starts at zero. A program that only clips the displayed number can look right until the next charge.
+
+Put both interfaces in `requirements.md`.
+
+```text
+levels.py: levels(changes) Start at 3. Add signed changes in order. Clamp to [0, 5] after each step. Return the level after each step.
+drops.py: drops(changes) Uses levels. Count decreases between successive readings.
+```
+
+Create `owner.py` with an assertion you trust.
+
+```python
+from levels import levels
+assert levels([1, -2]) == [4, 2]
+```
+
+Ask Factory to implement both interfaces in `requirements.md`. Set the independent acceptance command to `python3 -B owner.py` and choose **Suggest plan**. Inspect the examples in the plan.
+
+- A withdrawal of four followed by a charge of one should leave one unit. The sequence `[-4, 1, -1, 3]` should produce `[0, 1, 0, 3]`. A program that retains a negative balance reports zero on the second step.
+- The two readings in the project assertion go from four to two. That means `drops([1, -2])` must return one. Kaos can check this second function before running any worker code.
+
+Kaos checks the transition rule against the project's examples. It can also check explicit rolling window sizes, queue order, cumulative totals, repeat visits and some numerical summaries. For a stated per-key limit, Kaos can test another request after a project example has exhausted that key. A planner's guess never supplies a new expected value. If the project omits the event order or has exceptions, write a direct assertion for the case that matters.
+
+When you inspect a native plan, `example_audit.corrected` counts proposed answers that independent evidence corrected. `example_audit.inconsistent_pairs` counts dependent guesses set aside when the planner predicted incompatible results for the same input. The helper prediction remains a separate check. These counts describe planning only. Read `example_results` to see what ran. The number of free slots and the project evidence determine which checks fit.
+
 ### Check what happens after a second event
 
 A shopping cart starts with two items. Remove five, then add one. The cart should contain one item. An implementation that adds the changes together and clamps only at the end returns zero.
