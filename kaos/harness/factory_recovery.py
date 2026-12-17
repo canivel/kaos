@@ -119,21 +119,20 @@ def diagnose(run, number, evidence):
     return dict(category=category, worker=number or None, exit=evidence["exit"])
 
 
+def eligible(run, exit_code, ledger):
+    return (
+        run.get("retry_acceptance")
+        and not any(run.get(k) for k in ("recovery", "issue", "approved_tree", "recheck_of", "reconciled"))
+        and exit_code == 1
+        and not ledger.gate()
+    )
+
+
 def prepare(run, ledger):
     """Keep verified prerequisites. Invalidate a worker and all of its dependents."""
     info = run["diagnosis"]
     number = info["worker"]
-    if (
-        not run.get("retry_acceptance")
-        or run.get("recovery")
-        or run.get("issue")
-        or run.get("approved_tree")
-        or run.get("recheck_of")
-        or run.get("reconciled")
-        or not number
-        or info["exit"] != 1
-        or ledger.gate()
-    ):
+    if not number or not eligible(run, info["exit"], ledger):
         return False
     selected = [w for w in run["workers"] if w["number"] == number or number in w["inputs"]]
     if any(len(w["attempts"]) != 1 or w.get("evolution") for w in selected):
@@ -164,6 +163,12 @@ def instruction(run, worker):
         example = worker["examples"][info["example"] - 1]
         return ("\nA planned input failed. Fix the general behavior. This is test data only.\n"
                 + encode(example)[:750])
+    if info.get("reason") == "public_assertion" and info.get("difference"):
+        return ("\nOn the project assertion, the previous " + info["difference"] +
+                ". Trace this input and fix the general algorithm.")
+    if info.get("reason") == "prerequisite_probe":
+        return ("\nBoth a downstream assertion and an example for this component failed. "
+                "Recheck the full return shape and all required fields before resubmitting.")
     if info.get("reason") == "missing_export":
         return (
             "\nThe combined check could not import a public name. "
@@ -178,3 +183,26 @@ def instruction(run, worker):
             "behavior": "Recheck the requested behavior, including edge cases.",
         }[info["category"]]
     )
+
+
+async def responsible_stage(session, snapshot, run, owner, checkpoint):
+    """Check the owner's dependencies if a combined public assertion failed.
+
+    A failing probe is a routing hint only. Never train from it or send its answer
+    as an instruction. Keep unrelated assignments out of the retry.
+    """
+    from kaos.harness import acceptance_examples
+
+    target = run["workers"][owner-1]
+    workers = []
+    for number in target.get("inputs", []):
+        worker = run["workers"][number-1]
+        examples = [c for c in worker.get("examples", []) if c["file"] in worker["files"]]
+        if examples:
+            workers.append(dict(number=number,examples=examples))
+    if not workers:
+        return owner
+    evidence = await acceptance_examples.evaluate(session,snapshot,workers,checkpoint)
+    suspects = {r["worker"] for r in evidence if r["status"] == "failed" or
+                (r["status"] == "unverified" and r.get("reason","").startswith("Function raised"))}
+    return suspects.pop() if len(suspects)==1 else owner

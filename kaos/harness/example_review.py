@@ -30,8 +30,36 @@ def plan_object(text):
         try:
             data = json.loads(normalized)
         except (ValueError, RecursionError):
+            repaired = _without_non_json_keys(normalized)
+            if repaired is not None:
+                return repaired
             return parse_reflection(text)
     return data if isinstance(data, dict) else {}
+
+
+def _without_non_json_keys(raw):
+    """Salvage assignments if a generated example used Python integer dictionary keys.
+
+    Quoting those keys would silently change an expected answer. Discard the
+    affected proposal instead. Never recover paths or assignments this way.
+    """
+    marker = "__kaos_invalid_key__"
+    if marker in raw:
+        return None
+    token = re.compile(r'"(?:[^"\\]|\\.)*"|(?<=[{,])\s*-?(?:0|[1-9]\d*)(?=\s*:)')
+    clean = token.sub(lambda m: m[0] if m[0].startswith('"') else json.dumps(marker), raw)
+    if clean == raw:
+        return None
+    try:
+        plan = json.loads(clean)
+        if not isinstance(plan, dict) or not isinstance(plan.get("units"), list):
+            return {}
+        for unit in plan["units"]:
+            if isinstance(unit, dict) and isinstance(unit.get("examples"), list):
+                unit["examples"] = [c for c in unit["examples"] if marker not in encode(c)]
+        return {} if marker in encode(plan) else plan
+    except (ValueError, RecursionError):
+        return {}
 
 
 def _room(ledger, workers):
@@ -68,15 +96,32 @@ def _parse(response, count):
 
 
 def _shape(case, request):
-    """Correct a single extra wrapper only for an unambiguous simple multi-argument signature."""
+    """Repair a missing or extra JSON argument layer for an explicit fixed signature."""
     pattern = r"\b" + re.escape(case["call"]) + r"\(([^()\n]*)\)"
     matches = re.findall(pattern, request)
-    if any(not re.fullmatch(r"[a-zA-Z_]\w*(?:,\s*[a-zA-Z_]\w*)+", row) for row in matches):
+    if not matches or any(
+        not re.fullmatch(r"[a-zA-Z_]\w*(?:,\s*[a-zA-Z_]\w*)*", row) for row in matches
+    ):
         return
-    sizes = {len(match.split(",")) for match in matches}
+    signatures = {tuple(name.strip() for name in row.split(",")) for row in matches}
+    if len(signatures) != 1:
+        return
+    arity = len(next(iter(signatures)))
     args = case["args"]
-    if len(sizes) == 1 and len(args) == 1 and isinstance(args[0], list) and len(args[0]) in sizes:
+    if (
+        arity > 1
+        and len(args) == 1
+        and isinstance(args[0], list)
+        and len(args[0]) == arity
+    ):
         case["args"] = args[0]
+    elif (
+        arity == 1
+        and len(args) > 1
+        and type(args[0]) in (list, dict)
+        and all(type(item) is type(args[0]) for item in args)
+    ):
+        case["args"] = [args]
 
 
 async def screen(
@@ -114,7 +159,11 @@ async def screen(
         exports.setdefault(case["call"], set()).add(case["file"])
 
     def same_call(a, b):
-        return a["file"] == b["file"] and a["call"] == b["call"] and equal(a["args"], b["args"])
+        return (
+            a["file"] == b["file"]
+            and a["call"] == b["call"]
+            and equal(a["args"], b["args"])
+        )
 
     def omit(unit, case, reason):
         stats[reason] += 1
@@ -135,16 +184,22 @@ async def screen(
             (
                 pair
                 for pair in visible
-                if len(exports[case["call"]]) == 1 and equal([case["call"], case["args"]], pair[:2])
+                if len(exports[case["call"]]) == 1
+                and equal([case["call"], case["args"]], pair[:2])
             ),
             None,
         )
         if owner:
-            omit(unit, case, "repeated" if equal(case["expect"], owner[2]) else "disputed")
+            omit(
+                unit,
+                case,
+                "repeated" if equal(case["expect"], owner[2]) else "disputed",
+            )
             continue
         # Shape repair or separate assignments can expose conflicts hidden by per-unit validation.
         if any(
-            same_call(c, case) and not equal(c["expect"], case["expect"]) for _, c in candidates
+            same_call(c, case) and not equal(c["expect"], case["expect"])
+            for _, c in candidates
         ):
             omit(unit, case, "disputed")
             continue
@@ -188,7 +243,10 @@ async def screen(
                 'result, preserving types. Example: {"1":false,"2":[1,2],"3":"?"}'
             ),
         ),
-        dict(role="user", content=request + "\n[number,file,function,arguments]\n" + payload),
+        dict(
+            role="user",
+            content=request + "\n[number,file,function,arguments]\n" + payload,
+        ),
     ]
     try:
         response = await asyncio.wait_for(
@@ -249,7 +307,11 @@ def boundaries(calls):
             for replacement in _neighbors(args[index]):
                 row = dict(call, args=[*args[:index], replacement, *args[index + 1 :]])
                 key = encode(row)
-                if key in known or find_secret(key) or len(encode([*chosen, row])) > 3800:
+                if (
+                    key in known
+                    or find_secret(key)
+                    or len(encode([*chosen, row])) > 3800
+                ):
                     continue
                 known.add(key)
                 chosen.append(row)

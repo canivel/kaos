@@ -1712,7 +1712,7 @@ class Factory:
                     files = sorted({path for worker in run["workers"] for path in worker["files"]})
                     self._save(run, state="verifying", files=files, patch="".join(patches))
                     try:
-                        await self._verify(run, source, rules)
+                        await self._verify(run, source, rules, ledger)
                     except factory_recovery.AcceptanceFailure:
                         self._checkpoint()
                         if not factory_recovery.prepare(run, ledger):
@@ -1761,7 +1761,7 @@ class Factory:
 
                 evolution.finish(self, run)
 
-    async def _verify(self, run, source, rules):
+    async def _verify(self, run, source, rules, ledger):
         with _copy(source, run["base"], rules) as (ws, db):
             async with BuildSession(
                 db,
@@ -1843,13 +1843,23 @@ class Factory:
 
                             evolution.failed(self, run, n, evidence, ws, before)
                             diagnosis = run["diagnosis"] = factory_recovery.diagnose(run, n, evidence)
-                            if (not diagnosis["worker"] and not n and run.get("retry_acceptance")
-                                    and not run.get("recovery") and diagnosis["category"] == "behavior"):
+                            if (not diagnosis["worker"] and not n and diagnosis["category"] == "behavior"
+                                    and factory_recovery.eligible(run, evidence["exit"], ledger)):
                                 from kaos.harness import factory_inputs
 
-                                owner = await factory_inputs.assertion_owner(gate, run, evidence)
+                                probe = {}
+                                owner = await factory_inputs.assertion_owner(gate, run, evidence, probe=probe)
                                 if owner:
-                                    diagnosis.update(worker=owner, reason="public_assertion")
+                                    owner_hint = await factory_recovery.responsible_stage(
+                                        gate, after, run, owner, self._checkpoint)
+                                    if owner_hint == owner:
+                                        difference = await factory_inputs.assertion_difference(
+                                            gate, after, owner, probe, self._checkpoint)
+                                        if difference:
+                                            diagnosis["difference"] = difference
+                                    self._checkpoint()
+                                    diagnosis.update(worker=owner_hint, reason=(
+                                        "public_assertion" if owner_hint == owner else "prerequisite_probe"))
                             raise factory_recovery.AcceptanceFailure(
                                 "Independent acceptance failed on the combined change."
                             )

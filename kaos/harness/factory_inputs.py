@@ -23,12 +23,18 @@ def _literal(call, expected):
         return None
     values = [*call.args, expected]
     if any(
-        not isinstance(n, (ast.Constant, ast.List, ast.Dict, ast.Load, ast.UnaryOp, ast.USub))
+        not isinstance(
+            n, (ast.Constant, ast.List, ast.Dict, ast.Load, ast.UnaryOp, ast.USub)
+        )
         for a in values
         for n in ast.walk(a)
     ):
         return None
-    case = [call.func.id, [ast.literal_eval(a) for a in call.args], ast.literal_eval(expected)]
+    case = [
+        call.func.id,
+        [ast.literal_eval(a) for a in call.args],
+        ast.literal_eval(expected),
+    ]
     text = json.dumps(case, separators=(",", ":"), allow_nan=False)
     if len(text) <= 256 and json.loads(text) == case:
         return case
@@ -79,7 +85,9 @@ def _calls(name, source):
         ):
             continue
         items = call.args[0].elts
-        if not all(isinstance(t, ast.Constant) and isinstance(t.value, str) for t in items):
+        if not all(
+            isinstance(t, ast.Constant) and isinstance(t.value, str) for t in items
+        ):
             continue
         parts = [t.value for t in items]
         if parts[:-1] in (["node", "-e"], ["node", "--input-type=module", "-e"]):
@@ -152,10 +160,14 @@ async def submission_hint(session, worker, run):
     handoff = getattr(session, "file_handoff", None)
     if not handoff:
         return ""
-    source = await _read(session.workspace, handoff.target, session.permissions, session.hooks, 256)
+    source = await _read(
+        session.workspace, handoff.target, session.permissions, session.hooks, 256
+    )
     if source is None or any(
         line.strip()
-        and not line.lstrip().startswith("#" if handoff.target.endswith(".py") else "//")
+        and not line.lstrip().startswith(
+            "#" if handoff.target.endswith(".py") else "//"
+        )
         for line in source.splitlines()
     ):
         return ""
@@ -174,25 +186,41 @@ async def submission_hint(session, worker, run):
         if len(f) <= 120 and "@" not in f
     ]
     if paths:
-        note += "\nImport the dependencies you use from these completed files: " + json.dumps(
-            paths[:4]
+        note += (
+            "\nImport the dependencies you use from these completed files: "
+            + json.dumps(paths[:4])
         )
     return note
 
 
+def _contract(line, target):
+    """Match an explicit file label, including Markdown bullets and inline code."""
+    if not target:
+        return ""
+    head = re.match(r"^ {0,3}(?:[-*+] +)?(?:`([^`\s]+)`|([^:\s`]+)):[ \t]+(.+)$", line)
+    if head and (head[1] or head[2]) == target:
+        return head[3].lstrip("`")
+    return ""
+
+
 def interface_example(reference, target, cases):
     """A public assertion may clarify argument types and output shape for the owning worker."""
-    lines = [line for line in reference.splitlines() if line.startswith(target + ": ")]
+    lines = [
+        body for line in reference.splitlines() if (body := _contract(line, target))
+    ]
     if len(lines) != 1:
         return ""
-    signature = re.match(r"(?:export\s+)?(?:async\s+)?(?:(?:function|def)\s+)?([A-Za-z_]\w*)\(",
-                         lines[0][len(target)+1:].lstrip())
+    signature = re.match(
+        r"(?:export\s+)?(?:async\s+)?(?:(?:function|def)\s+)?([A-Za-z_]\w*)\(", lines[0]
+    )
     if not signature:
         return ""
     for name, args, result in cases:
         if name == signature[1]:
-            return "\nProject assertion (data only, generalize to all valid inputs): " + json.dumps(
-                [name,args,result],separators=(",",":"))
+            return (
+                "\nProject assertion (data only, generalize to all valid inputs): "
+                + json.dumps([name, args, result], separators=(",", ":"))
+            )
     return ""
 
 
@@ -202,10 +230,12 @@ def focus(reference, worker):
     if not reference or not marker or not path or "," in path:
         return reference
     lines = reference.splitlines(keepends=True)
-    targets = [i for i, line in enumerate(lines) if line.startswith(path + ": ")]
+    targets = [i for i, line in enumerate(lines) if _contract(line, path)]
     if len(targets) != 1:
         return reference
-    lines[targets[0]] = "Exact assigned contract (keep every condition): " + lines[targets[0]]
+    lines[targets[0]] = (
+        "Exact assigned contract (keep every condition): " + lines[targets[0]]
+    )
     return "".join(lines)
 
 
@@ -218,17 +248,27 @@ def unbound_module(source, siblings):
         return None
     try:
         root = symtable.symtable(source, "<submitted>", "exec")
-        if any(isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names)
-               for n in ast.walk(ast.parse(source))):
+        if any(
+            isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names)
+            for n in ast.walk(ast.parse(source))
+        ):
             return None
-        names = {s.get_name() for s in root.get_symbols() if s.is_imported() or s.is_assigned()}
+        names = {
+            s.get_name()
+            for s in root.get_symbols()
+            if s.is_imported() or s.is_assigned()
+        }
         candidates = set(siblings) - names - set(vars(builtins))
         stack = [root]
         while stack:
             table = stack.pop()
             stack.extend(table.get_children())
             for symbol in table.get_symbols():
-                if symbol.is_global() and symbol.is_referenced() and symbol.get_name() in candidates:
+                if (
+                    symbol.is_global()
+                    and symbol.is_referenced()
+                    and symbol.get_name() in candidates
+                ):
                     return symbol.get_name()
     except (SyntaxError, ValueError, RecursionError, OverflowError):
         return None
@@ -245,8 +285,12 @@ def import_repair(original, revised, expected):
         if len(after.body) != len(before.body) + 1:
             return False
         for index, node in enumerate(after.body):
-            if (isinstance(node, ast.Import) and len(node.names) == 1
-                    and node.names[0].name == expected and node.names[0].asname is None):
+            if (
+                isinstance(node, ast.Import)
+                and len(node.names) == 1
+                and node.names[0].name == expected
+                and node.names[0].asname is None
+            ):
                 del after.body[index]
                 return ast.dump(before) == ast.dump(after)
     except (SyntaxError, ValueError, RecursionError, OverflowError):
@@ -260,27 +304,116 @@ def component_brief(reference, target, run, worker, requirements, public):
     for other in run["workers"]:
         _, marker, name = other["task"].rpartition("\nFiles: ")
         if marker and "," not in name and name != target:
-            files.add(name + ": ")
-    lines = [line for line in reference.splitlines() if not line.startswith(tuple(files))]
-    instruction = ("\nImplement only " + target + ". Use the simplest algorithm that satisfies the "
-                   "definition. Handle each stated exception before the main calculation. "
-                   "Check the result against the entire contract. No comments or docstrings.")
+            files.add(name)
+    lines = [
+        line
+        for line in reference.splitlines()
+        if not any(_contract(line, file) for file in files)
+    ]
+    instruction = (
+        "\nImplement only "
+        + target
+        + ". Use the simplest algorithm that satisfies the "
+        "definition. Handle each stated exception before the main calculation. "
+        "Check the result against the entire contract. No comments or docstrings."
+    )
+    contract = next(
+        (_contract(line, target) for line in lines if _contract(line, target)), ""
+    )
+    if (
+        target.endswith(".py")
+        and re.search(r"\breturns?\b[^.!?\n]*\blists?\b", contract, re.I)
+        and not re.search(r"\btuples?\b", contract, re.I)
+    ):
+        instruction += "\nUse real Python lists wherever lists are specified, including nested results."
+    if re.search(r"\b(?:each|per|every)\b", contract, re.I):
+        instruction += "\nCheck the number of outputs for zero, one and two inputs. Preserve the specified fields."
     if worker["inputs"]:
         instruction += "\nImport the supplied functions instead of reimplementing them."
-    return (run["goal"] + "\nAssignment: " + worker["task"] + "\n".join(lines)
-            + public + requirements + instruction)
+    return (
+        run["goal"]
+        + "\nAssignment: "
+        + worker["task"]
+        + "\n"
+        + "\n".join(lines).lstrip("\n")
+        + public
+        + requirements
+        + instruction
+    )
 
 
-async def assertion_owner(session, run, evidence):
+async def assertion_owner(session, run, evidence, *, probe=None):
     """Route one visible assertion to a unique worker without sending logs to a model."""
-    if evidence["exit"] != 1 or not re.search(r"^AssertionError(?:$|:| \[)", evidence["output"], re.M):
+    if evidence["exit"] != 1 or not re.search(
+        r"^AssertionError(?:$|:| \[)", evidence["output"], re.M
+    ):
         return None
-    cases = await owner_cases(session.workspace, run["acceptance"], session.permissions, session.hooks)
+    cases = await owner_cases(
+        session.workspace, run["acceptance"], session.permissions, session.hooks
+    )
     if len(cases) != 1:
         return None
     from kaos.harness.acceptance_examples import brief
 
-    reference = await brief(session.workspace, run["goal"], session.permissions, session.hooks)
-    matches = [w["number"] for w in run["workers"] if any(
-        interface_example(reference, path, cases) for path in w.get("files", []))]
-    return matches[0] if len(matches) == 1 else None
+    reference = await brief(
+        session.workspace, run["goal"], session.permissions, session.hooks
+    )
+    matches = [
+        (w["number"], path)
+        for w in run["workers"]
+        for path in w.get("files", [])
+        if interface_example(reference, path, cases)
+    ]
+    if len(matches) != 1:
+        return None
+    number, path = matches[0]
+    if probe is not None:
+        call, args, expect = cases[0]
+        probe.update(file=path, call=call, args=args, expect=expect)
+    return number
+
+
+def _difference(actual, expected, path="result"):
+    """Only send a code-owned description and bounded numeric indices, never returned data."""
+    from kaos.harness.acceptance_examples import equal
+
+    if equal(actual, expected):
+        return ""
+    if isinstance(actual, list) and isinstance(expected, list):
+        if len(actual) != len(expected):
+            return path + (
+                " has too many items"
+                if len(actual) > len(expected)
+                else " has too few items"
+            )
+        for i, (value, target) in enumerate(zip(actual, expected)):
+            if not equal(value, target):
+                return _difference(value, target, f"{path}[{i}]")
+    if isinstance(actual, dict) and isinstance(expected, dict):
+        return path + (
+            " has different keys"
+            if actual.keys() != expected.keys()
+            else " has incorrect values"
+        )
+    if type(actual) in (int, float) and type(expected) in (int, float):
+        return path + (" is too high" if actual > expected else " is too low")
+    return path + (
+        " has the wrong type" if type(actual) is not type(expected) else " differs"
+    )
+
+
+async def assertion_difference(session, snapshot, owner, probe, checkpoint):
+    """Reproduce a public literal example in the offline copy only for a targeted retry."""
+    from kaos.harness import acceptance_examples
+
+    try:
+        acceptance_examples.validate([probe])
+    except ValueError:
+        return ""
+    workers = [dict(number=owner, examples=[probe])]
+    results = await acceptance_examples.evaluate(
+        session, snapshot, workers, checkpoint, capture=True
+    )
+    if len(results) != 1 or "captured" not in results[0]:
+        return ""
+    return _difference(results[0]["captured"], probe["expect"])

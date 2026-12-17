@@ -11,9 +11,9 @@ from kaos.harness import regression
 from kaos.harness.workspace import WorkspaceError
 
 PROMPT = (
-    "Propose one tiny example for each pure Python or JS export. Use an empty input or a "
-    "single item where valid. Only include results unambiguous from the requirements, else []. "
-    "Use JSON values and argument lists."
+    "For each pure Python or JS export, propose one unambiguous boundary example or []. "
+    "Prefer empty inputs where valid. Count arguments and output items. Use strict JSON with "
+    "quoted keys. Keep example answers out of briefs and review criteria."
 )
 _FILE = re.compile(r"(?:[a-zA-Z0-9_@-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:py|js|mjs|cjs)")
 _CALL = re.compile(r"[a-zA-Z][a-zA-Z0-9_]{0,79}")
@@ -78,6 +78,15 @@ def proposals(rows):
 _PY = b'''import asyncio, importlib.util, inspect, json, pathlib, sys
 root = pathlib.Path.cwd()
 sys.path.insert(0, str(root))
+def has_tuple(x):
+    if isinstance(x, tuple):
+        return True
+    if type(x) is list:
+        return any(has_tuple(item) for item in x)
+    if type(x) is dict:
+        return any(has_tuple(item) for item in x.values())
+    return False
+
 out = []
 for i,(file,name,args) in enumerate(json.loads(pathlib.Path(".kaos_inputs.json").read_text())):
     try:
@@ -95,7 +104,10 @@ for i,(file,name,args) in enumerate(json.loads(pathlib.Path(".kaos_inputs.json")
     try:
         value = fn(*args)
         value = asyncio.run(value) if inspect.iscoroutine(value) else value
-        out.append({"value":json.loads(json.dumps(value, allow_nan=False))})
+        row = {"value":json.loads(json.dumps(value, allow_nan=False))}
+        if has_tuple(value):
+            row["tuple"] = True
+        out.append(row)
     except Exception:
         out.append({"error":"call"})
 print(json.dumps(out, allow_nan=False))
@@ -188,6 +200,10 @@ async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False,
                 continue
             encode(values)
             for row, (_, _, case), item in zip(values, group, batch):
+                if python and isinstance(row, dict) and set(row) == {"value", "tuple"} and row["tuple"] is True:
+                    item["reason"] = ("Python returned a tuple. JSON checks compare its values as a list. "
+                                      "Use a Python assertion if the container type matters.")
+                    row = {"value": row["value"]}
                 if not isinstance(row, dict) or set(row) != {"value"}:
                     item["reason"] = ("Function raised an error or returned unsupported data."
                                       if row == {"error": "call"} else "Check the module path and export.")
