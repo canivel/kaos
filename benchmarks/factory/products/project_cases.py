@@ -1,4 +1,4 @@
-"""Build identical two-module test projects for each harness."""
+"""Build identical multi-module test projects for each harness."""
 
 import json
 import decisions
@@ -41,7 +41,7 @@ def project(tasks, controls, key, area, goal, parts, visible, hidden, fault, rep
         area,
         goal + " Do not modify inputs.",
         parts,
-        assertions([visible]),
+        assertions(visible if isinstance(visible, list) else [visible]),
         assertions(hidden),
         fault,
         repair,
