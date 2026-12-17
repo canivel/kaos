@@ -371,3 +371,26 @@ def test_partition_preserves_all_elements_without_prescribing_boundaries():
                    dict(rule=rule, names={"path": {"different.py"}})):
         cases, _ = infer(**option, caller="Other.", params="items", observed=observed, samples=[lost])
         assert lost in cases
+
+
+def test_remaining_capacity_uses_only_confirmed_groups_and_explicit_limit():
+    args = [[4, 2, 3], 6]
+    rule = "Sort sizes into bins with capacity limit cap. Return arrays of sizes."
+    caller = "Uses path. Return maximum unused capacity over all bins."
+    facts = [("path", args, [[4], [2, 3]])]
+    cases, _ = infer(rule, caller, params="sizes,cap", observed=facts)
+    assert row("summary", args, 2) in cases
+    for ambiguous in (rule.replace("cap.", "other."), rule + " Include overhead."):
+        cases, _ = infer(ambiguous, caller, params="sizes,cap", observed=facts)
+        assert not cases
+
+
+def test_squared_residual_excludes_last_group_and_abstains_on_ambiguous_text():
+    rule = "Place strings in rows with width at most limit."
+    caller = "Uses path. Sum squared unused width across all except the last row."
+    args = [["one", "a", "x"], 4]
+    expected = row("summary", args, 10)
+    for data, ok in [(["one", "a", "x"], True), (["one", "👋", "x"], False), (["\t", "x"], False)]:
+        facts = [("path", args, data)]
+        cases, _ = infer(rule, caller, params="values,limit", observed=facts)
+        assert (expected in cases) == ok

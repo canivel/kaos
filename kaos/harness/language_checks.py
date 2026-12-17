@@ -586,6 +586,60 @@ def _prefix_lengths(facts):
             yield args, trace
 
 
+def _unused(params, helper, rule, facts):
+    """Project a documented capacity over groups already asserted by the project.
+
+    Do not infer how to group items. Only unambiguous integer weights and
+    printable ASCII have the same measure in both supported runtimes.
+    """
+    match = re.fullmatch(
+        r"(?:(sum|total|maximum|minimum) (?:of )?)?(squared )?unused (width|capacity|space) "
+        r"(?:(?:on|over|across) all(?: (?:except|but) the (?:final|last) (\w+)| (\w+)s)"
+        r"|(?:in|for) each (\w+))(?:\. unused \3 cannot be negative)?",
+        rule,
+    )
+    if not match or len(params) != 2 or not facts:
+        return
+    op, squared, measure, omit_last, all_items, each = match.groups()
+    group = omit_last or all_items or each
+    if not group or (not op and not each) or group not in {
+        "row", "line", "group", "chunk", "block", "batch", "bin", "segment",
+    }:
+        return
+    # The helper must explicitly identify the bound and the units it groups.
+    spec = " ".join(helper.split())
+    limit = re.escape(params[1])
+    if not re.search(rf"\b{group}(?:es|s)\b", spec, re.I) or not re.search(
+        rf"\b(?i:{measure} (?:at most|limit|of|<=)|without exceeding) {limit}(?=[., ]|$)", spec
+    ) or re.search(r"\b(?:pixels?|bytes?|tabs?|font|columns?|padding|overhead|rounding)\b", spec, re.I):
+        return
+    rows = []
+    for args, values in facts:
+        bound = args[1]
+        if (type(bound) is not int or not 0 < bound <= 10**6
+                or not isinstance(values, list) or not 1 <= len(values) <= 64):
+            return
+        if measure == "width" and all(
+            isinstance(v, str) and v.isascii() and v.isprintable() for v in values
+        ):
+            sizes = list(map(len, values))
+        elif measure != "width" and all(_numbers(v) for v in values) and re.search(
+            r"\b(?:weights|sizes|lengths)\b", spec, re.I
+        ):
+            sizes = list(map(sum, values))
+        else:
+            return
+        if omit_last:
+            sizes = sizes[:-1]
+        if not sizes or (max(sizes) > bound and "cannot be negative" not in rule):
+            continue
+        remaining = [max(0, bound - size) ** (2 if squared else 1) for size in sizes]
+        rows.append((args, {"sum": sum, "total": sum, "maximum": max, "minimum": min}.get(
+            op, list
+        )(remaining)))
+    yield from rows
+
+
 def reduction(params, text, catalog, lookup):
     """Project a known numeric trace through a named, unconditional reduction.
 
@@ -597,6 +651,9 @@ def reduction(params, text, catalog, lookup):
         return
     description = match[2].lower().rstrip(".")
     rule = re.sub(r"^(?:return|give|report|compute|calculate|find) (?:the )?", "", description)
+    if "unused " in rule:
+        yield from _unused(params, catalog[match[1]][2], rule, lookup(match[1], len(params)))
+        return
     if len(params) == 1 and re.fullmatch(
         r"(?:(?:text|state|list|queue|output|result) )?length after each (?:action|event|operation|step|input)",
         rule,
