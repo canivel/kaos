@@ -190,7 +190,8 @@ async def test_route_only_single_assertion(setup):
 
 
 @pytest.mark.asyncio
-async def test_two_empty_files_require_both_checks_and_review(setup):
+@pytest.mark.parametrize("repeat_mismatch", [False, True])
+async def test_two_empty_files_require_both_checks_and_review(setup, repeat_mismatch):
     from kaos.harness.workspace import detect_sandbox
 
     if detect_sandbox() == "none":
@@ -214,6 +215,7 @@ async def test_two_empty_files_require_both_checks_and_review(setup):
         [
             code("def twice(x):return x*2"),
             code("from units import twice\ndef render(x):return twice(x)"),
+            *([code("from units import twice\ndef render(x):return twice(x)")] if repeat_mismatch else []),
             code("from units import twice\ndef render(x):return str(twice(x))"),
         ]
     )
@@ -234,7 +236,9 @@ async def test_two_empty_files_require_both_checks_and_review(setup):
     await factory.wait(run["id"])
     assert run["state"] == "review", run["error"]
     assert run["recovery"]["rerun"] == [2] and run["recovery"]["reason"] == "public_assertion"
-    assert run["usage"]["calls"] == len(router.seen) == 3
+    assert run["usage"]["calls"] == len(router.seen) == 3 + repeat_mismatch
+    if repeat_mismatch:
+        assert "still fails" in str(router.seen[-1])
     assert "display.py: render" not in str(router.seen[0])
     assert "Preserve order" in str(router.seen[0]) and "def twice" in str(router.seen[1])
     assert "DO_NOT_COPY" not in str(router.seen)

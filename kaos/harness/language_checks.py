@@ -75,10 +75,18 @@ def _sequence(params, rule, facts, single_slot):
         r"\b(?:in (?:the |their )?(?:same |original |input |query |request |requested |given |supplied )+order|keep (?:the )?(?:query|request|input) order|preserve (?:the )?(?:query|request|input) order)\b",
         rule,
     )
-    independent = re.search(
-        r"\b(?:independent(?:ly)?|one (?:result|value|answer) (?:per|for each) (?:query|request|lookup)|(?:for|at) each (?:requested |query |lookup ))",
-        rule,
+    # One output per request does not imply that reordering is valid.
+    # Require independence or an explicit pointwise mapping to one helper.
+    independent = re.search(r"\bindependent(?:ly)?\b", rule) or re.fullmatch(
+        r"(?:use|call|apply) \w+ (?:to |for )?each \w+\. "
+        r"(?:return|report|give) one (?:answer|value|result) per (?:query|request|lookup) "
+        r"in (?:the )?(?:same|input|original) order\.?", rule,
     )
+    if independent and re.search(
+        r"\b(?:previous|prior|earlier|preceding|stateful|running|cumulative|shared|"
+        r"consume\w*|deplet\w*|depend\w*|after each|so far)\b", rule,
+    ):
+        return
     stream = re.search(
         r"\b(?:running|cumulative|so far|prefix sums?|after (?:every|each) (?:input|item|event|action|reading|step|change))\b",
         rule,

@@ -783,6 +783,7 @@ class Factory:
                 paths = source._shadow("ls-tree", "-r", "-z", "--name-only", snapshot).stdout.split("\0")[:-1]
                 agent = self.backend(model)
                 documented_stubs = False
+                requested_scope = goal
                 visible = []
                 if isinstance(agent, NativeBackend):
                     from kaos.harness import factory_inputs
@@ -842,6 +843,8 @@ class Factory:
                         units = await asyncio.wait_for(
                             planner.split(goal, model, MAX_WORKERS, rid, dependencies=True, covered=visible), 180
                         )
+                        if units and isinstance(agent, NativeBackend):
+                            factory_inputs.complete_scope(requested_scope, reference, paths, units)
                         if documented_stubs and units and len(units) == 1:
                             units[0].brief = factory_inputs.compact_assignment(reference, paths, units[0])
                         if units and isinstance(agent, NativeBackend) and (visible or any(u.examples for u in units)):
@@ -1444,6 +1447,12 @@ class Factory:
                                     brief=factory_inputs.component_brief(
                                         reference, target, run, worker, requirements, public),
                                 )
+                                recovery = run.get("recovery") or {}
+                                if (public and len(cases) == 1 and recovery.get("worker") == worker["number"]
+                                        and recovery.get("reason") == "public_assertion"):
+                                    name, args, expected = cases[0]
+                                    session.component["public_case"] = dict(
+                                        file=target, call=name, args=args, expect=expected)
                         if session.learning and not session.planned_tests and not regression._restricted(prompt):
                             prompt += (
                                 "\nNew behavior must have a focused test when applicable. "

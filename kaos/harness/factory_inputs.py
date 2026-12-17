@@ -564,3 +564,41 @@ async def documented_stubs(ws, paths, goal, reference, permissions, hooks):
 def _empty_module(name, source):
     prefix = "#" if name.endswith(".py") else "//"
     return all(not line.strip() or line.lstrip().startswith(prefix) for line in source.splitlines())
+
+
+def complete_scope(goal, reference, paths, units):
+    """Close a partial one-worker plan only for an explicit, exhaustive request."""
+    if len(units) != 1 or not units[0].files or not reference:
+        return
+    selected = re.findall(
+        r"(?:^|[.!?]\s+)(?:implement|build) all (?:contracts|requirements|interfaces) "
+        r"(?:in|from) [`\x22']?([\w.-]+)[`\x22']?\.\s+"
+        r"(?:edit|modify|change) only ([\w./-]+(?:, +[\w./-]+){1,5})\.(?=\s|$)",
+        goal, re.I,
+    )
+    if len(selected) != 1 or re.search(
+        r"\b(?:except|exclude|skip|leave|read.only|unless|untouched|unchanged)\b"
+        r"|\b(?:do not|don't|never|avoid|must not|cannot|no)\b"
+        r"(?! (?:modify|edit|change) tests\.(?:\s|$))", goal, re.I,
+    ):
+        return
+    spec, names = selected[0]
+    targets = re.split(", +", names)
+    if not reference.startswith(f"\n{spec} (project data,") or len(set(targets)) != len(targets):
+        return
+    if not set(units[0].files) < set(targets) or not set(targets) <= set(paths):
+        return
+    if any(not re.fullmatch(r"[a-zA-Z_]\w*\.(?:py|[cm]?js)", f) for f in targets):
+        return
+    from kaos.harness.decision_inputs import interfaces
+
+    catalog = interfaces(reference)
+    if set(targets) != {row[0] for row in catalog.values()} or len(catalog) != len(targets):
+        return
+    if not all(interface_name(reference, path) for path in targets):
+        return
+    missing = [p for p in targets if p not in units[0].files]
+    suffix = " Also implement the requested interfaces in " + ", ".join(missing) + "."
+    if len(units[0].brief + suffix + "\nFiles: " + names) <= 3000:
+        units[0].brief += suffix
+        units[0].files.extend(missing)
