@@ -8,6 +8,13 @@ import re
 # discard or replace each one, or provide a contract in any language.
 _SIGNALS = (
     (
+        "tiebreak",
+        r"(?:prefer|choose|pick|use|return|select) (?:the )?"
+        r"(?:smaller|larger|lower|higher|smallest|largest|lowest|highest|lexicographically (?:first|last))"
+        r"(?: [\w-]+){0,3} (?:on|for|in) (?:a )?tie(?:s)?",
+        "Compare the objective first. On equality apply the specified tie-break. Test both candidate orders.",
+    ),
+    (
         "optimum",
         r"(?:minimum|maximum|lowest|highest|least|best|greatest)(?: total| possible)? "
         r"(?:cost|price|reward|score|profit|distance|value|duration|sum)|cheapest|shortest path",

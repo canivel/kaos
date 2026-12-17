@@ -91,7 +91,9 @@ In **Preserve current behavior**, enter a call with one item. Enable **Try nearb
 
 Kaos tries up to ten inputs and four temporary comparisons in offline copies. It checks for repeatable differences in returned values. A crash earns no credit. It keeps your original calls and fills any remaining slots with inputs that detect additional changes, then pairs with the same observed result. For this example, check the price at exactly two items. You can inspect the counts and transformations in `mutation_audit`.
 
-Only run this on trusted functions. Try each proposed input against your requirements. An unchanged result for two inputs says nothing about every other input. The set stays pending until you enable it. No model call is needed.
+If you provide two calls, Kaos alternates between them when it tries new inputs. It also alternates between files when changing comparisons. A function with many conditions can otherwise use every attempt. When two proposals catch the same number of additional changes, Kaos favors a stable result and a different transformation.
+
+Only run this on trusted functions. Check that each suggested input is valid. For instance, a quantity of zero can give a repeatable result even if your app accepts only positive quantities. An unchanged result for two inputs says nothing about every other input. The set stays pending until you enable it. No model call is needed.
 
 ## Check a proposed answer
 

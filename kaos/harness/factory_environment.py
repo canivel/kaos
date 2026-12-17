@@ -261,10 +261,19 @@ def plan(cwd, goal, choice="auto", *, probe=True):
     project_native = any(
         name.endswith((".xcodeproj", ".xcworkspace", ".gradle", ".gradle.kts")) for name in files
     )
+    # Preview discovery must not add deliverables to a file-limited edit.
+    # This only selects a preview strategy. It never grants write access.
+    scoped = wants(
+        r"(?:(?:edit|change|modify|update|touch) only|only (?:edit|change|modify|update|touch))"
+        r"\s+(?:the\s+)?(?:files?\s*:?\s+)?[`'\" ]*[\w./-]+\.\w+"
+    )
     reason = "Based on your request"
     if choice != "auto":
         targets = [choice]
         reason = "Selected preview target"
+    elif scoped:
+        targets = ["auto"]
+        reason = "Use existing checks and preview files within the requested edit scope"
     elif framework or project_native or {"pubspec.yaml", "Podfile", "next.config.js"} & files:
         targets = ["manual"]
         reason = "Keep the existing or requested framework"
@@ -287,7 +296,7 @@ def plan(cwd, goal, choice="auto", *, probe=True):
     else:
         targets = ["auto"]
         reason = "Use the existing project checks"
-    if choice == "auto" and targets[0] in ("static", "auto", "python-web"):
+    if choice == "auto" and not scoped and targets[0] in ("static", "auto", "python-web"):
         if "kaos_web.py" in files:
             targets = ["python-web"]
         elif "kaos_preview.py" in files or {"model.py", "serve.py"} <= files:

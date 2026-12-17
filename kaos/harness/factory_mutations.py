@@ -4,6 +4,7 @@ import ast
 import io
 import re
 import tokenize
+from itertools import zip_longest
 
 from kaos.harness import acceptance_examples as checks, example_review, regression
 from kaos.harness.shared import find_secret
@@ -82,6 +83,16 @@ def _ties(call):
         for other, value in leaves:
             if path[0] == other[0] or value == old:
                 continue
+            # When copying a record field into a scalar control, avoid
+            # crossing zero or inverting two controls. Direct comparisons
+            # between scalar arguments still need exact equality probes.
+            if len(path) == 1 and len(other) > 1:
+                if old and (not value or (old < 0) != (value < 0)):
+                    continue
+                if any(
+                    type(x) is int and min(old, value) < x < max(old, value) for x in call["args"]
+                ):
+                    continue
             args = deepcopy(call["args"])
             node = args
             for index in path[:-1]:
@@ -116,27 +127,28 @@ def changes(seed):
         yield "boundary", item
 
 
+def _alternate(streams):
+    """Share a fixed probe budget even when the first input has many fields."""
+    for group in zip_longest(*streams):
+        for i, value in enumerate(group):
+            if value is not None:
+                yield i, value
+
+
 async def strengthen(session, snapshot, seeds):
     """Select stable examples that catch additional mutations, then observed invariants."""
     rows = list(seeds)
     links = {}
     seen = {checks._key(c) for c in seeds}
     if len(seeds) < 3:
-        for index, seed in enumerate(seeds):
-            for label, call in changes(seed):
-                case = dict(call, expect=None)
-                key = checks._key(case)
-                if (
-                    key in seen
-                    or len(checks.encode(case)) > 3800
-                    or find_secret(checks.encode(case))
-                ):
-                    continue
-                links[len(rows)] = (index, label)
-                rows.append(case)
-                seen.add(key)
-                if len(rows) >= 10:
-                    break
+        for index, (label, call) in _alternate([changes(seed) for seed in seeds]):
+            case = dict(call, expect=None)
+            key = checks._key(case)
+            if key in seen or len(checks.encode(case)) > 3800 or find_secret(checks.encode(case)):
+                continue
+            links[len(rows)] = (index, label)
+            rows.append(case)
+            seen.add(key)
             if len(rows) >= 10:
                 break
     workers = [dict(number=i + 1, examples=[case]) for i, case in enumerate(rows)]
@@ -158,35 +170,46 @@ async def strengthen(session, snapshot, seeds):
             raise ValueError("Reference behavior changed during probing. Nothing was saved.")
     hits = {i: set() for i in stable}
     attempted = 0
-    for path in dict.fromkeys(c["file"] for c in seeds):
-        original = regression._read(session.workspace.root, path)
-        for proposed in variants(path, original):
-            if attempted >= 4:
-                break
-            attempted += 1
-            replacement = path, original, proposed
-            result = await observe(replacement)
-            differences = [
-                i for i, v in stable.items() if i in result and not checks.equal(v, result[i])
-            ]
-            if differences:
-                repeat = await observe(replacement)
-                for i in differences:
-                    if i in repeat and checks.equal(repeat[i], result[i]):
-                        hits[i].add(attempted)
+    paths = dict.fromkeys(c["file"] for c in seeds)
+    sources = [(path, regression._read(session.workspace.root, path)) for path in paths]
+    streams = [variants(path, original) for path, original in sources]
+    for index, proposed in _alternate(streams):
+        if attempted >= 4:
+            break
+        path, original = sources[index]
+        attempted += 1
+        replacement = path, original, proposed
+        result = await observe(replacement)
+        differences = [
+            i for i, v in stable.items() if i in result and not checks.equal(v, result[i])
+        ]
+        if differences:
+            repeat = await observe(replacement)
+            for i in differences:
+                if i in repeat and checks.equal(repeat[i], result[i]):
+                    hits[i].add(attempted)
     chosen = list(seeds)
     covered = set().union(*(hits[i] for i in range(len(seeds))))
     audit = dict(attempted=attempted, initial=len(covered), relations=[])
     while len(chosen) < 3 and links:
         options = []
-        for i, (origin, _) in links.items():
+        used = {relation["transform"] for relation in audit["relations"]}
+        for i, (origin, transform) in links.items():
             if i not in stable:
                 continue
             invariant = checks.equal(stable[origin], stable[i])
-            options.append((len(hits[i] - covered), invariant, -i))
+            options.append(
+                (
+                    len(hits[i] - covered),
+                    invariant,
+                    transform not in used,
+                    transform == "reverse",
+                    -i,
+                )
+            )
         if not options:
             break
-        gain, invariant, negative = max(options)
+        gain, invariant, _, _, negative = max(options)
         i = -negative
         origin, label = links.pop(i)
         if not (gain or invariant):

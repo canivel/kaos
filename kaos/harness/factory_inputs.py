@@ -296,14 +296,18 @@ def compact_assignment(reference, paths, unit):
     return text if len(text) < len(unit.brief) else unit.brief
 
 
-def _decision_test(contract):
+def _decision_case(contract):
     """Use one relevant test idea in place of a generic reminder."""
     from kaos.harness.case_plan import suggestions
 
     for case in suggestions(contract, limit=1):
-        if case["kind"] in ("optimum", "cycle"):
-            return case["text"]
-    return ""
+        if case["kind"] in ("optimum", "cycle", "tiebreak"):
+            return case["kind"], case["text"]
+    return "", ""
+
+
+def _decision_test(contract):
+    return _decision_case(contract)[1]
 
 
 def focus(reference, worker):
@@ -388,11 +392,12 @@ def component_brief(reference, target, run, worker, requirements, public):
         line for line in reference.splitlines() if not any(_contract(line, file) for file in files)
     ]
     contract = next((spec for line in lines if (spec := _contract(line, target))), "")
-    test = _decision_test(contract) or "Check field order, output size and boundaries."
+    kind, test = _decision_case(contract)
+    test = test or "Check field order, output size and boundaries."
     instruction = "\nWrite only " + target + ". Use the exact public contract. " + test
     if target.endswith(".py") and _requires_lists(contract):
         instruction += "\nUse [a,b] for list results, including nested records. (a,b) is a tuple."
-    if re.search(r"\b(?:ties?|tied)\b", contract, re.I):
+    if kind != "tiebreak" and re.search(r"\b(?:ties?|tied)\b", contract, re.I):
         instruction += "\nHandle equality explicitly. Include each qualifying item once. Updating an existing dictionary or Map value preserves key order."
         tie = re.search(
             r"\b(first|last|earlier|later)\s+(?:(?:row|entry|record|item|value|element)\s+)?(?:wins?\s+)?(?:on\s+)?ties?\b",

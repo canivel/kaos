@@ -181,3 +181,24 @@ def test_mcp_preview_choices_match_the_application():
         dispatch(None, tool["name"], dict(goal="Launch", target="ios"))
     with pytest.raises(ValueError, match="Unknown preview"):
         dispatch(None, tool["name"], dict(goal="Launch", target="./run", environment=True))
+
+
+@pytest.mark.parametrize("directive", [
+    "Edit only src/tune.py, src/score.py.",
+    "Only modify `src/state.ts`.",
+    "Change only the file widgets/view.swift.",
+    "Update only files: engine.js and draw.js.",
+])
+def test_scoped_requests_do_not_generate_preview_deliverables(tmp_path, directive):
+    (tmp_path / "package.json").write_text("{}")
+    goal = "Improve the game dashboard. " + directive
+    plan = env.plan(tmp_path, goal, probe=False)
+    assert [t["kind"] for t in plan["targets"]] == ["auto"]
+    assert env.planning_goal(goal, plan) == goal
+    selected = env.plan(tmp_path, goal, "static", probe=False)
+    assert selected["targets"][0]["kind"] == "static"
+
+
+def test_project_goal_with_only_in_description_still_gets_preview(tmp_path):
+    goal = "Build a browser game. Only change the score on successful moves."
+    assert env.plan(tmp_path, goal, probe=False)["targets"][0]["kind"] == "static"

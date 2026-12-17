@@ -450,3 +450,49 @@ def test_compact_assignment_preserves_unknown_and_ambiguous_ownership():
     )
     task.files.append("other.py")
     assert factory_inputs.compact_assignment(spec, paths, task) == task.brief
+
+
+@pytest.mark.parametrize("clause", [
+    "Prefer smaller ID on ties.",
+    "Choose the lexicographically first name in a tie.",
+    "Return the highest priority for ties.",
+])
+def test_rank_tie_is_independent_of_arrival_order(clause):
+    worker = dict(task="Write the feature\nFiles: ranks.js", inputs=[])
+    spec = "ranks.js: rank(rows) returns the best score. " + clause
+    text = factory_inputs.component_brief(
+        spec, "ranks.js", dict(workers=[worker], goal="ship"), worker, "", ""
+    )
+    assert "both candidate orders" in text and "preserves key order" not in text
+    assert "both candidate orders" in factory_inputs.focus(spec, worker)
+    for other in ("Last row wins ties.", "Return all tied records.", "Choose smaller groups."):
+        assert "candidate orders" not in factory_inputs._decision_test(other)
+
+
+def test_record_fields_do_not_flip_scalar_controls():
+    seed = dict(args=[[[0, 9], [-1, 2]], 1, 6])
+    tied = [case["args"] for _, case in mutations._ties(seed)]
+    assert all(args[1] > 0 and args[2] > 0 for args in tied)
+    assert all(args[1] <= args[2] for args in tied)
+    assert [seed["args"][0], 2, 6] in tied
+    assert [seed["args"][0], 6, 6] in tied
+    assert [0, 0] in [case["args"] for _, case in mutations._ties(dict(args=[1, 0]))]
+
+
+@sandbox
+@pytest.mark.asyncio
+async def test_second_seed_gets_input_and_file_budget(setup):
+    root, factory, _ = setup
+    (root / "wide.py").write_text(
+        "def f(a,b,c,d): return [a<10,b<20,c<30,d<40]\n"
+    )
+    (root / "narrow.py").write_text("def ok(x): return x>=3\n")
+    inputs = [
+        dict(file="wide.py", call="f", args=[1, 2, 3, 4]),
+        dict(file="narrow.py", call="ok", args=[2]),
+    ]
+    item = await factory.capture_examples(str(root), inputs, approved=True, strengthen=True)
+    audit = item["mutation_audit"]
+    assert audit["attempted"] == 4 and audit["detected"] == 1
+    assert item["examples"][2] == dict(inputs[1], args=[3], expect=True)
+    assert audit["relations"][0]["seed"] == 2 and item["status"] == "pending"
