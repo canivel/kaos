@@ -55,6 +55,12 @@ The matching logic looks for a single direct import, a recognizable interpreter 
 
 For an isolated walkthrough from a source checkout with Playwright and Chrome available, run `KAOS_SMOKE_MISSING_EXPORT=1 PYTHONPATH=. python scripts/factory_recovery_smoke.py`. This uses scripted workers, real checks and a temporary project. The default walkthrough still shows the missing dependency example above.
 
+## When a different worker produced the bad input
+
+In the private 4.0 preview, a single visible assertion can identify the worker that owns a documented function. If that worker depends on others, Kaos can run their own planned examples in the sandbox. A failure pointing to just one prerequisite redirects the retry to that worker and rebuilds its dependents. Ambiguous results leave the original target in place.
+
+This requires **Retry once** and stays within the original budget. For a literal project assertion, Kaos can replay the public call offline and report where the values first differ. For example, `result[0][1] is too high` identifies the second field of the first record. This hint omits the returned data and test logs. The check still runs on the combined result and the build still requires review. An example can be wrong, so inspect both the example and the implementation if the retry fails.
+
 ## Finish a verified file earlier
 
 For a native assignment that starts with `Edit only PATH.` and has a separate final check, a complete file submitted with `write_file` can finish the worker after the project check passes. Partial edits continue normally. Final checks still run on the combined patch. Choose **Keep workers running** under the advanced verification settings for longer workflows. Omit the single-file directive for a multi-file assignment.

@@ -1,0 +1,442 @@
+[
+  {
+    "task": "cart",
+    "module": "saas",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "c2650e794b537829bd5245fbe1fbc4d130b7ebb574d42183f90c37539ae46959",
+    "calls": 3,
+    "seconds": 8.41,
+    "input": 1418,
+    "output": 624,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "chapters",
+    "module": "mobile",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "a98681110b5f0e90aec935631d89faa6ff5e38864714c151b29f995095d20de3",
+    "calls": 3,
+    "seconds": 9.059,
+    "input": 1335,
+    "output": 713,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "cooldown",
+    "module": "game",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "8748e0c35eadd87f1bc9c9abecddb48aec1f43e5e43f160d297bef502e502f66",
+    "calls": 3,
+    "seconds": 8.007,
+    "input": 1306,
+    "output": 595,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "drafts",
+    "module": "mobile",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "15c21c8375b5e65d1131325125e83aba8249eed8215360de65db764bd320701c",
+    "calls": 3,
+    "seconds": 7.925,
+    "input": 1344,
+    "output": 578,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "ledger",
+    "module": "saas",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "fe36c2d38824b62e5aca451146b32fd24724da5cc1b7f3b73c59b9ded5793972",
+    "calls": 3,
+    "seconds": 8.989,
+    "input": 1381,
+    "output": 777,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "medals",
+    "module": "game",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "aa12d48f2107f7a406315312b00b64ee0726b65e8139e3b131f5cdd972efdffc",
+    "calls": 3,
+    "seconds": 8.575,
+    "input": 1409,
+    "output": 650,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "retention",
+    "module": "data",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "5770c14420cf8594449a1c76b797ee954b86a998cf38f1b4e6a24ef8a92df630",
+    "calls": 4,
+    "seconds": 15.734,
+    "input": 1914,
+    "output": 1392,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "rollouts",
+    "module": "research",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "48a9068ec0fa8b9f63eb90fa58b7cf3c8781ba8f9e058e699e5b90a7244c38c3",
+    "calls": 3,
+    "seconds": 10.872,
+    "input": 1484,
+    "output": 974,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "samples",
+    "module": "data",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "d75e204a1b63845e6300f6958372143476656983f0f3614ee647c20c47da41ae",
+    "calls": 3,
+    "seconds": 11.681,
+    "input": 1449,
+    "output": 1083,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "shifts",
+    "module": "operations",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "5919e6b13a3ffd7a041464b3b777b80e0c88b206b0f59fa885c034cb0bb7ca06",
+    "calls": 3,
+    "seconds": 10.154,
+    "input": 1452,
+    "output": 882,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "dispatch",
+    "module": "operations",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "b2c40ca65faaaacf691c4420489939cfc07d992e04c4d85afb77935a0626df97",
+    "calls": 3,
+    "seconds": 10.57,
+    "input": 1362,
+    "output": 811,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "radio",
+    "module": "mobile",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "4081cd4726087d9949aa2525978ad73f7082ccb4d0f90ef1ed3df48696146450",
+    "calls": 3,
+    "seconds": 11.229,
+    "input": 1445,
+    "output": 836,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "weights",
+    "module": "data-science",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "6b054041eb4763cbdaef352c06ebcc98f7a82e2b31e925ae20110a4f9c421caa",
+    "calls": 6,
+    "seconds": 13.959,
+    "input": 5979,
+    "output": 1131,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "wrapped_route",
+    "module": "game",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "b8504347cdbe60be996d8c7a871a44dbe992fdbb63d5b8f930a78289bd8af8c7",
+    "calls": 3,
+    "seconds": 10.872,
+    "input": 1494,
+    "output": 863,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "inventory",
+    "module": "saas",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "c088c3b09e237b38b2ff8aec84d5170affbe57e94383b41b7017e3ea27cdd789",
+    "calls": 3,
+    "seconds": 8.424,
+    "input": 1330,
+    "output": 638,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "keyframes",
+    "module": "animation",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "f82a800c61985906e122d77c982bffc6c50ff302c4c7964ba7edf27d520a137f",
+    "calls": 3,
+    "seconds": 9.696,
+    "input": 1268,
+    "output": 785,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "outages",
+    "module": "operations",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "cec84adcff928f4e815a1ac2f309513f3839ed2c19788b91f814f96a0b621294",
+    "calls": 3,
+    "seconds": 9.253,
+    "input": 1385,
+    "output": 803,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "tokens",
+    "module": "search",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "a19f11e01c9c5fa713261c1b182fbbaceb8b05333117771660731675ef2a366e",
+    "calls": 3,
+    "seconds": 8.155,
+    "input": 1285,
+    "output": 664,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "assets",
+    "module": "publishing",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "714def78529372e00fdbcb66d4d47de875c74b2751eb5c070e795a67406690a9",
+    "calls": 3,
+    "seconds": 9.165,
+    "input": 1375,
+    "output": 694,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "buffers",
+    "module": "systems",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "56830ed71d44cf59356046e090784caa80a7c3ff40f77bddf6969f09d8366d64",
+    "calls": 3,
+    "seconds": 7.308,
+    "input": 1332,
+    "output": 541,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "mixer",
+    "module": "audio",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "64397a190fdfa7792e99c55dcc8433a1e4635ed892753f514d30de9d1fa4bfef",
+    "calls": 3,
+    "seconds": 7.014,
+    "input": 1121,
+    "output": 512,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "tracking",
+    "module": "analytics",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "b265d277e70e2d7f8e2ade8a1697c65994699689cb970119ef16fdd7400363e4",
+    "calls": 3,
+    "seconds": 9.886,
+    "input": 1411,
+    "output": 843,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  }
+]

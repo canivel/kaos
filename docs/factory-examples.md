@@ -2,6 +2,50 @@
 
 Private Kaos 4.0 trial. The planner can propose small input and output examples during its existing planning call. The coordinator runs them on the combined patch in a separate offline copy. The model can misunderstand a requirement. Review the examples when the proposed answer looks wrong.
 
+## Build two files from a short specification
+
+Suppose an import job needs to convert raw measurements and display a total. In a trusted project, create two empty files and put the following requirements in `requirements.md`.
+
+```text
+Keep input records unchanged.
+units.py: scale(rows) doubles the second value of each [name, value] record. Return a list of lists in input order.
+display.py: render(rows) calls scale and returns the sum of the doubled values as a string.
+```
+
+Add two short tests. In `verify.py`, write `import units, display` to check that both modules load. In `owner.py`, write the following.
+
+```python
+from display import render
+
+assert render([["a", 2], ["b", 3]]) == "10"
+```
+
+Give Factory the goal “Follow requirements.md. Verify with python3 -B verify.py. Check the combined result with python3 -B owner.py.” In Advanced, confirm that the project command runs `verify.py` and the acceptance command runs `owner.py`. Include independent tests for the intermediate results as well.
+
+For a native worker assigned one empty or comment-only file, Kaos can draft the whole file from a short specification. It includes project-wide rules, the matching interface and the code it depends on. A simple literal assertion from a readable project test may appear in the worker’s input. Keep your independent evaluation cases outside the project if you need a blind test.
+
+Kaos verifies the draft in a temporary copy. If the worker needs more context, it can return to the usual tool workflow. The combined change still has to pass the project checks, acceptance test and enabled examples before review. Select **Keep workers running after a verified single-file submission** to use full turns.
+
+For `scale(rows)`, a call with two records needs `"args":[[["a",2],["b",3]]]`. The outer list contains one argument. Kaos can repair a missing wrapper in a planner proposal when the signature is clear and there are multiple records of the same kind. It leaves your own examples and saved checks unchanged.
+
+### When to check an example yourself
+
+For a calculation over a numeric series with several settings, supply a visible example with a list of numbers as the answer. The planner can then vary one argument at a time. For example, keep the same measurements and interval width while changing the starting time. Check that the expected counts include empty intervals.
+
+The planner can point an example at the test script by mistake. Kaos can redirect that proposal to a uniquely documented export in the same assignment. If a generated example uses a list where the visible assertion uses a dictionary, or changes a consistently numeric record field to text, Kaos sets it aside as uncertain. Look for the count of examples set aside. A real API can accept several types. Add a deliberate example in Advanced to check an alternative format.
+
+For a parser, the difference between `["B", "12"]` and `["B12"]` matters. Suppose your specification says `parser.mjs: export extract(text) returns maximal runs of letters or digits.` A letter followed by a digit still belongs to the same run. For simple ASCII character classes, Kaos can correct a proposed split when the characters and their order are already correct. The native plan records these changes in `example_audit.partition_repairs`. It leaves saved and manually entered examples alone. Add a separate test if your format has exceptions.
+
+A Python tuple becomes a list in JSON. The result panel flags this conversion. If your API requires a list of lists, a Python test like the following checks both the values and the containers.
+
+```python
+from units import scale
+
+rows = scale([["a", 2], ["b", 3]])
+assert rows == [["a", 4], ["b", 6]]
+assert scale([]) == []
+```
+
 ## Preserve current behavior
 
 Suppose a refactor changes how your app divides search results into pages. Six results at three per page still produce two pages. Seven results now produce two pages as well. The last result disappears.
@@ -11,6 +55,8 @@ Suppose a refactor changes how your app divides search results into pages. Six r
 3. Choose **Capture current behavior**. After you approve, Kaos runs the functions twice from one snapshot in separate offline copies. A crash, unstable answers or detected credentials prevent saving the set. Use trusted pure functions and synthetic data. A stable answer can still be a bug.
 4. In project checks, confirm that the answer for seven results is three. Choose **Enable examples**. Capture stores a pending set and leaves the assignment editor unchanged. Clear any conflicting model prediction from that editor before starting the build.
 5. Run the refactor. The enabled check runs on the combined changes, including when another model writes them. A later change to the intended behavior requires reviewing or retiring the saved set.
+
+**Nearby inputs** can suggest up to three calls per assignment. For a small set of records, it can repeat a record, make two values equal or reverse the order. For a numeric series and a threshold, it can suggest an observed value or the gap between two samples. Inspect the proposed arguments. Reordering a series can violate a requirement for sorted inputs. Remove such cases before capture.
 
 From a terminal, save the following as `../calls.json`.
 

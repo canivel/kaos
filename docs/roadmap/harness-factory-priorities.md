@@ -10,6 +10,8 @@ This is the engineering order for the harness and Software Factory. The [private
 
 [The 24-task trial](../../benchmarks/factory/products/acceptance-results.md) found that a second model prediction eliminated some wrong answers and dropped useful tests. Keep it optional. Evaluate new input generation on unseen projects next. Count a clean result only when the entire proposed set accepts the reference and detects the fault. Separate new features from refactors with a trusted starting version.
 
+The [private two-module comparison](../../benchmarks/factory/products/independent-results.md) separates agent completion, submitted code quality and regression detection. A proposed test can accept the right code and still miss a bug. Next, improve coverage on new projects with no trusted implementation, measure whether an input is valid for the documented domain and repeat the comparison on larger repositories. Keep ordinary project tests independent from model proposals.
+
 ## Evidence from this checkout
 
 - **Verification.** In all eight [Factory controls](../../benchmarks/factory/products/transfer_controls.py), the deliberately broken implementation passed the visible test. A separate grader rejected every broken implementation and accepted all eight references. These examples were designed to expose that gap. They cannot estimate how often a real project has a weak test.

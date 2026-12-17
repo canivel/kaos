@@ -1,0 +1,82 @@
+[
+  {
+    "task": "inventory",
+    "module": "saas",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "c088c3b09e237b38b2ff8aec84d5170affbe57e94383b41b7017e3ea27cdd789",
+    "calls": 3,
+    "seconds": 8.197,
+    "input": 1330,
+    "output": 638,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "keyframes",
+    "module": "animation",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "f82a800c61985906e122d77c982bffc6c50ff302c4c7964ba7edf27d520a137f",
+    "calls": 3,
+    "seconds": 9.157,
+    "input": 1268,
+    "output": 785,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "outages",
+    "module": "operations",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "cec84adcff928f4e815a1ac2f309513f3839ed2c19788b91f814f96a0b621294",
+    "calls": 3,
+    "seconds": 9.161,
+    "input": 1385,
+    "output": 803,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "tokens",
+    "module": "search",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "a19f11e01c9c5fa713261c1b182fbbaceb8b05333117771660731675ef2a366e",
+    "calls": 3,
+    "seconds": 7.983,
+    "input": 1285,
+    "output": 664,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  }
+]

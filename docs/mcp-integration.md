@@ -25,6 +25,8 @@ In Simple builds, `harness_factory_show` can also return `example_audit`. The co
 
 In the private 4.0 trial, `harness_factory_show` returns [acceptance example results](factory-examples.md) when evaluated. Read `example_results` for the worker, function, file, example number and status. A saved example uses worker zero and `saved: true`. The MCP response excludes argument values and expected answers.
 
+In the private 4.0 preview, inspect `example_audit.partition_repairs` on native plans for [corrected text examples](factory-examples.md#when-to-check-an-example-yourself). The tool `harness_factory_show` can report `public_assertion` or `prerequisite_probe` in `recovery.reason`. Read `recovery.worker` for the retry target and `recovery.rerun` for all affected assignments. When present, `recovery.difference` describes the first mismatch on a public assertion. Check the final gates before reporting success. [See the routing rules](factory-recovery.md#when-a-different-worker-produced-the-bad-input).
+
 In 3.14.6, `harness_factory_show` can report `diagnosis.reason` or `recovery.reason` as `missing_export` when the final test cannot import a name from one worker’s file. Look at `worker` and, for a retry, `rerun` and `status`. A reason on a passed recovery describes the first attempt. The diagnosis omits test output and imported names. [Try the example](factory-recovery.md#when-the-final-test-cannot-import-a-name).
 
 Inspect the worker order with [Factory preflight](#inspect-a-build-plan).

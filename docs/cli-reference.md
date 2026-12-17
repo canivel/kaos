@@ -77,9 +77,13 @@ For a plan saved before 3.14.6 with fixed worker profiles, generate a fresh plan
 
 ### Retrying acceptance
 
-For a refactor in private 4.0, inspect the `reference_calls` and `boundary_calls` arrays in a native plan. Save one assignment’s list of up to three valid calls in a JSON file. Run `kaos factory capture ../calls.json --cwd . --approve` against known-good code. Review the returned answers and use `kaos factory examples --cwd . --enable RUN_ID` to activate them. See [the pagination walkthrough](factory-examples.md#preserve-current-behavior). Optional `plan --review-examples` requests a second prediction. Read `example_audit` for counts and status.
+For a small project with an explicitly named specification, Kaos can plan in one model call when the source files are empty or contain only comments and every other path is accounted for. If you supply an acceptance test, the short planning path requires a literal example that matches a documented function. Otherwise the planner can inspect the project further. The worker and project checks still run.
+
+For a refactor in private 4.0, inspect the `reference_calls` and `boundary_calls` arrays in a native plan. Save one assignment’s list of up to three valid calls in a JSON file. Run `kaos factory capture ../calls.json --cwd . --approve` against known-good code. Review the returned answers and use `kaos factory examples --cwd . --enable RUN_ID` to activate them. See [the pagination walkthrough](factory-examples.md#preserve-current-behavior). Optional `plan --review-examples` requests a second prediction. Read `example_audit` for counts and status. When present, `partition_repairs` counts corrected splits in generated text examples.
 
 In the private 4.0 trial, assignments support [executable input and output examples](factory-examples.md). Use `kaos factory examples --cwd .` to review saved sets. For a blocked local build use `kaos factory recheck RUN_ID --examples revised.json --approve` to correct expected answers without another model call.
+
+In private 4.0, use `kaos factory show RUN_ID` to inspect `recovery.reason` and `recovery.rerun`. A `public_assertion` identifies the worker for a visible assertion. A `prerequisite_probe` means a planned example pointed to a dependency. [See how Kaos selects a retry](factory-recovery.md#when-a-different-worker-produced-the-bad-input).
 
 Add `--retry-acceptance` to `kaos factory simple` to enable [one targeted retry](factory-recovery.md). A trusted run plan can specify `retry_acceptance` and `full_turns`. Read `diagnosis` and `recovery` with `kaos factory show RUN_ID --summary`.
 

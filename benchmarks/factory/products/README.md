@@ -139,9 +139,17 @@ The last two commands use synthetic reference implementations in disposable proj
 
 ### Audit saved comparisons
 
-Run `python "$P/check_trials.py"` to recalculate the three first-attempt comparisons and two development replays. It checks the contract hashes, harnesses, budgets and input fingerprints without executing a submission. To regrade the actual files, use the original run directories with the commands above.
+Run `python "$P/check_trials.py"` to recalculate the four first-attempt comparisons and three development replays. It checks the contract hashes, harnesses, budgets and input fingerprints without executing a submission. To regrade the actual files, use the original run directories with the commands above.
 
-The last four projects use their own controls. An earlier test set also has a task named `inventory`. Pass `--unseen` when auditing this group. The audit checks the contract hash when a score file is present.
+The slug, cache, audio and event grid tasks each include 64 additional hidden scenarios. Use the commands below for a fresh run.
+
+```sh
+python "$P/confirmation_products.py" --controls
+python "$P/confirmation_products.py" "$RUN/confirmation"
+python "$P/confirmation_products.py" --report "$RUN/confirmation" "$RUN/confirmation-scores.json"
+```
+
+The outage, inventory, phrase and animation projects use their own controls. An earlier test set also has a task named `inventory`. Pass `--unseen` when auditing this group. The audit checks the contract hash when a score file is present.
 
 ```sh
 python "$P/audit_examples.py" "$RUN/unseen" --unseen

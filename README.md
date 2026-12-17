@@ -36,6 +36,8 @@ A skipped suite can still return exit code zero. Kaos flags recognized empty and
 
 The private 4.0 checkout includes [Factory acceptance examples](docs/factory-examples.md), [the original trials](benchmarks/factory/products/outcome-results.md) and [the eight-task comparison](benchmarks/factory/products/module-results.md).
 
+[Build two files from a short specification](docs/factory-examples.md#build-two-files-from-a-short-specification) and [trace a failed check to the worker that can fix it](docs/factory-recovery.md#when-a-different-worker-produced-the-bad-input). The [private comparison](benchmarks/factory/products/independent-results.md) reports completion and code quality separately.
+
 Before a refactor, [record what the working version does](docs/factory-examples.md#preserve-current-behavior). Kaos suggests inputs, runs them twice in offline copies and lets you review the answers before saving a regression check. See [the 24-task evaluation](benchmarks/factory/products/acceptance-results.md) for what it missed.
 
 The [4.0 roadmap](docs/roadmap/releases-39-41.md#one-40-release) brings together [team budgets and shared checks](docs/team-runners.md), managed remote access, [Slack, WhatsApp, Discord and Telegram](docs/messaging-pilot.md), and [iOS and Android](mobile/README.md). The current prototypes run locally. The public release still requires provider, device and hosted isolation tests.
