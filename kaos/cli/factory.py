@@ -74,11 +74,13 @@ def preflight(ctx, spec):
     "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
 )
 @click.option("--acceptance", default="", help="Project acceptance command for planning and verification.")
+@click.option("--review-examples", is_flag=True, help="Allow one additional blind prediction of proposed answers.")
 @click.pass_obj
-def plan(obj, goal, model, verify, cwd, acceptance):
+def plan(obj, goal, model, verify, cwd, acceptance, review_examples):
     """Let the model choose workers, tasks and dependencies. Review before running."""
     service, mode = obj
-    result = execute(lambda: asyncio.run(service.plan(cwd, goal, model, mode, acceptance=acceptance)))
+    result = execute(lambda: asyncio.run(service.plan(
+        cwd, goal, model, mode, acceptance=acceptance, review_examples=review_examples)))
     emit(dict(cwd=cwd, goal=goal, verify=verify, acceptance=acceptance, **result))
 
 
@@ -215,7 +217,7 @@ def show(obj, run_id, summary):
     """Read a build, including the patch, test output and evidence."""
     run = execute(lambda: obj[0].get(run_id))
     if summary:
-        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed", "diagnosis", "recovery", "example_results")
+        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed", "diagnosis", "recovery", "example_results", "example_audit")
         from kaos.harness.specialists import evaluation_summary
         result = {k: run[k] for k in keys if k in run}
         result["workers"] = [
@@ -308,6 +310,19 @@ def scenarios(obj, cwd, enable, retire):
             )
         )
     emit(browser.library(obj[0].afs, scope, False))
+
+
+@factory.command("capture")
+@click.argument("inputs", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True))
+@click.option("--approve", is_flag=True, required=True, help="Run the current functions twice offline.")
+@click.pass_obj
+def capture(obj, inputs, cwd, approve):
+    """Record JSON calls against known-good code. Review before enabling."""
+    if inputs.stat().st_size > 16384:
+        raise click.UsageError("Use up to three short JSON calls.")
+    emit(execute(lambda: asyncio.run(obj[0].capture_examples(
+        cwd, json.loads(inputs.read_text(encoding="utf-8")), approved=approve))))
 
 
 @factory.command("examples")

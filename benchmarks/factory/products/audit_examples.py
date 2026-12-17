@@ -8,6 +8,8 @@ from types import SimpleNamespace
 
 from kaos.harness import acceptance_examples, factory_inputs
 from kaos.harness.workspace import Workspace
+from acceptance_holdout import CASES as EXTRA, REFERENCES as EXTRA_REFERENCES, FAULTS as EXTRA_FAULTS
+from acceptance_transfer import TRANSFER, FAULTS as NEW_FAULTS, REFERENCES as NEW_REFERENCE
 from outcome_controls import OUTCOMES, REFERENCE
 from paired_modules import FAULTS, REFERENCES, TASKS
 
@@ -16,6 +18,8 @@ from paired_modules import FAULTS, REFERENCES, TASKS
 # behavior even if every expected answer is correct.
 MUTATIONS = {
     **FAULTS,
+    **NEW_FAULTS,
+    **EXTRA_FAULTS,
     "credits": ("type(d) is int", "isinstance(d,int)"),
     "respawn": ("t>=m.get", "t>m.get"),
     "lags": ("a<=at", "a<at"),
@@ -41,11 +45,37 @@ def invalid_minutes(example):
     return any(type(v) is not int or not 0 <= v <= 1439 for v in minutes)
 
 
+def valid_coordinate(example):
+    if example["call"] not in {"moves", "exits"}:
+        return True
+    try:
+        grid, row, column = example["args"][:3]
+        return (type(row) is type(column) is int and 0 <= row < len(grid)
+                and 0 <= column < len(grid[row])
+                and (example["call"] != "exits" or grid[row][column] != "#"))
+    except (TypeError, IndexError, ValueError):
+        return False
+
+
 async def audit(path):
     name = path.parent.parent.name
     planned = json.loads(path.read_text())["assignments"]
     workers = [dict(number=i, examples=w.get("examples", [])) for i, w in enumerate(planned, 1)]
     invalid = 0
+    if name == "tiles":
+        for worker in workers:
+            cases = worker["examples"]
+            worker["examples"] = [c for c in cases if valid_coordinate(c)]
+            invalid += len(cases) - len(worker["examples"])
+    if name == "frame":
+        for worker in workers:
+            cases = worker["examples"]
+            worker["examples"] = [
+                c for c in cases if c["call"] != "advance"
+                or (len(c["args"]) == 3 and all(type(n) is int for n in c["args"])
+                    and 0 <= c["args"][0] < c["args"][2])
+            ]
+            invalid += len(cases) - len(worker["examples"])
     if name == "quiet":
         for worker in workers:
             cases = worker["examples"]
@@ -53,12 +83,12 @@ async def audit(path):
             invalid += len(cases) - len(worker["examples"])
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve() / "project"
-        case = (TASKS | OUTCOMES)[name]
+        case = (TASKS | OUTCOMES | TRANSFER | EXTRA)[name]
         case.seed(root)
         with Workspace(root, strict=True, network=False) as ws:
             session = SimpleNamespace(workspace=ws, hooks=None, _decide=allow)
             old, new = MUTATIONS[name]
-            good = (REFERENCES | REFERENCE)[name]
+            good = (REFERENCES | REFERENCE | NEW_REFERENCE | EXTRA_REFERENCES)[name]
             changed = tuple(text.replace(old, new) for text in good)
             if changed == good:
                 raise ValueError("No mutation")

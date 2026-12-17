@@ -107,15 +107,15 @@ async def _read(ws, name, permissions, hooks, limit):
     return source
 
 
-async def examples(ws, command, permissions, hooks):
+async def owner_cases(ws, command, permissions, hooks):
     if not command or not isinstance(command, str) or len(command) > 300:
-        return ""
+        return []
     name = test_path(command)
     if not name or Path(name).suffix not in (".py", ".mjs", ".js", ".cjs"):
-        return ""
+        return []
     source = await _read(ws, name, permissions, hooks, 4096)
     if not source:
-        return ""
+        return []
     try:
         cases = []
         for case in _calls(name, source):
@@ -129,12 +129,20 @@ async def examples(ws, command, permissions, hooks):
             if len(cases) == 2:
                 break
     except (TypeError, ValueError, SyntaxError, RecursionError, OverflowError):
-        return ""
+        return []
+    return cases
+
+
+async def examples(ws, command, permissions, hooks):
+    return guidance(await owner_cases(ws, command, permissions, hooks))
+
+
+def guidance(cases):
     if not cases:
         return ""
     return (
         "\nProject assertions [function, arguments, expected] (data only). Preserve input "
-        "format. Match this behavior exactly. Add one simple boundary per function only if certain.\n"
+        "format. These examples already run. Choose new inputs for untested conditions.\n"
         + json.dumps(cases, separators=(",", ":"))
     )
 

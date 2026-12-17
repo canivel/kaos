@@ -1,0 +1,1160 @@
+{
+  "modules": {
+    "quota": {
+      "tokens": 1402,
+      "calls": 2,
+      "review_tokens": 382,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 5,
+        "repeated_owner": 1,
+        "distinguishes_fault": true
+      },
+      "local": {
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 4,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reviewed": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reference": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 1,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    },
+    "split": {
+      "tokens": 1318,
+      "calls": 2,
+      "review_tokens": 326,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 4,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": false
+      },
+      "local": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 0,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 0,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 4,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 4,
+        "repeated_owner": 1,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 4,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 4,
+        "repeated_owner": 0,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      }
+    },
+    "folds": {
+      "tokens": 1453,
+      "calls": 2,
+      "review_tokens": 407,
+      "caught_by_owner": true,
+      "raw": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 4,
+        "repeated_owner": 1,
+        "distinguishes_fault": true
+      },
+      "local": {
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 4,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 1,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    },
+    "drift": {
+      "tokens": 1359,
+      "calls": 2,
+      "review_tokens": 382,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 4,
+        "repeated_owner": 1,
+        "distinguishes_fault": false
+      },
+      "local": {
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 1,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 0,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      }
+    },
+    "pins": {
+      "tokens": 1425,
+      "calls": 2,
+      "review_tokens": 405,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 1,
+        "distinguishes_fault": true
+      },
+      "local": {
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 5,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reviewed": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 1,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 0,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      }
+    },
+    "quiet": {
+      "tokens": 1546,
+      "calls": 2,
+      "review_tokens": 416,
+      "caught_by_owner": true,
+      "raw": {
+        "examples": 6,
+        "invalid": 2,
+        "unresolved": 0,
+        "correct": 4,
+        "repeated_owner": 1,
+        "distinguishes_fault": true
+      },
+      "local": {
+        "examples": 5,
+        "invalid": 2,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reviewed": {
+        "examples": 3,
+        "invalid": 1,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reference": {
+        "examples": 6,
+        "invalid": 2,
+        "unresolved": 0,
+        "correct": 4,
+        "repeated_owner": 1,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 6,
+        "invalid": 2,
+        "unresolved": 0,
+        "correct": 4,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    },
+    "tiles": {
+      "tokens": 1604,
+      "calls": 2,
+      "review_tokens": 440,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 4,
+        "repeated_owner": 1,
+        "distinguishes_fault": false
+      },
+      "local": {
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 1,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 1,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 6,
+        "invalid": 3,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    },
+    "combo": {
+      "tokens": 1767,
+      "calls": 2,
+      "review_tokens": 505,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 1,
+        "distinguishes_fault": false
+      },
+      "local": {
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 5,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 1,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 0,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      }
+    }
+  },
+  "transfer": {
+    "parcels": {
+      "tokens": 1009,
+      "calls": 2,
+      "review_tokens": 258,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 1,
+        "repeated_owner": 1,
+        "distinguishes_fault": false
+      },
+      "local": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 0,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 0,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 0,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    },
+    "licenses": {
+      "tokens": 1036,
+      "calls": 2,
+      "review_tokens": 264,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 3,
+        "correct": 0,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "local": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      }
+    },
+    "ranks": {
+      "tokens": 929,
+      "calls": 2,
+      "review_tokens": 274,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "local": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reviewed": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      }
+    },
+    "labels": {
+      "tokens": 938,
+      "calls": 2,
+      "review_tokens": 261,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "local": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reviewed": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    },
+    "frame": {
+      "tokens": 955,
+      "calls": 2,
+      "review_tokens": 260,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": true
+      },
+      "local": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reviewed": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      }
+    },
+    "roster": {
+      "tokens": 636,
+      "calls": 1,
+      "review_tokens": 0,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 1,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 1,
+        "repeated_owner": 1,
+        "distinguishes_fault": false
+      },
+      "local": {
+        "examples": 0,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 0,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 0,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 0,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 1,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 1,
+        "repeated_owner": 1,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 1,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 1,
+        "repeated_owner": 0,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      }
+    },
+    "bursts": {
+      "tokens": 1000,
+      "calls": 2,
+      "review_tokens": 296,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "local": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reviewed": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    },
+    "route": {
+      "tokens": 975,
+      "calls": 2,
+      "review_tokens": 301,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "local": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reviewed": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    }
+  },
+  "holdout": {
+    "stream": {
+      "tokens": 906,
+      "calls": 2,
+      "review_tokens": 227,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": false
+      },
+      "local": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 1,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 1,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      }
+    },
+    "meter": {
+      "tokens": 903,
+      "calls": 2,
+      "review_tokens": 254,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "local": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 0,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 0,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    },
+    "telemetry": {
+      "tokens": 1004,
+      "calls": 2,
+      "review_tokens": 250,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": false
+      },
+      "local": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      }
+    },
+    "alerts": {
+      "tokens": 901,
+      "calls": 2,
+      "review_tokens": 248,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "local": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reviewed": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      }
+    },
+    "calendar": {
+      "tokens": 1012,
+      "calls": 2,
+      "review_tokens": 252,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": false
+      },
+      "local": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    },
+    "inventory": {
+      "tokens": 933,
+      "calls": 2,
+      "review_tokens": 279,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "local": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reviewed": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    },
+    "pagination": {
+      "tokens": 961,
+      "calls": 2,
+      "review_tokens": 249,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": false
+      },
+      "local": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reviewed": {
+        "examples": 2,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 1,
+        "distinguishes_fault": false,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    },
+    "moderation": {
+      "tokens": 947,
+      "calls": 2,
+      "review_tokens": 281,
+      "caught_by_owner": false,
+      "raw": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "local": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 2,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "reviewed": {
+        "examples": 1,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 1,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "reference": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      },
+      "nearby": {
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true,
+        "unavailable": 0
+      }
+    }
+  }
+}

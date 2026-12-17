@@ -3,6 +3,8 @@
   const modal = $('factory'), body = $('fx-body'), history = $('fx-history');
   const request = (action, data = {}) => api('factory', {action, ...data});
   const node = (cls, ...kids) => el('div', {class: 'fx-' + cls}, ...kids);
+  const auditText = a => !a ? '' : 'Planner examples · ' + a.agreed + ' matched a second prediction, ' +
+    (a.repeated+a.protected) + ' already covered, ' + (a.uncertain+a.disputed) + ' set aside, ' + a.unchecked + ' without a second prediction.';
   const small = text => el('small', {text});
   const button = (text, onclick, cls = '') => el('button', {type:'button', text, onclick, class:'btn ' + cls});
   const title = text => el('h3', {text});
@@ -756,6 +758,10 @@
       const examples=el('textarea',{rows:4,maxlength:4096,spellcheck:false,'aria-label':'Acceptance examples',
         placeholder:'[{"file":"fees.py","call":"fee","args":[0],"expect":0}]'},
         typeof w.examples==='string'?w.examples:w.examples?JSON.stringify(w.examples,null,2):'');
+      const capture=el('textarea',{rows:3,maxlength:4096,spellcheck:false,'aria-label':'Reference calls',
+        placeholder:'[{"file":"resume.py","call":"advance","args":[5,2]}]'});
+      if(w.referenceCalls?.length)capture.value=JSON.stringify(w.referenceCalls);
+      const captureStatus=el('small',{role:'status'});
       const f = {label,deliverable,criteria,examples,number,model,task,remove,retry,gate,auto,links,needs:new Set()};
       const row = node('assignment',
         line(number, label, remove), task, model,
@@ -763,7 +769,32 @@
           field('What to verify',criteria),small('These notes guide the worker. Configure executable tests separately.'))),
         details('Acceptance examples'+(examples.value?' · review before running':''),node('stack',
           small('Kaos tests the combined change in an offline copy. Check the expected answers or clear this field to skip.'),
-          field('Python or JavaScript function · up to 3 JSON examples',examples)),!!examples.value),
+          field('Python or JavaScript function · up to 3 JSON examples',examples),
+          details('Preserve current behavior',node('stack',
+          small('Review these proposed inputs before capture. Remove invalid calls. Enable a saved set only when its answers match your requirements.'),
+          w.boundaryCalls?.length>0&&line(...[['Original inputs',w.referenceCalls],['Nearby inputs',w.boundaryCalls]].map(([label,calls])=>
+            button(label,()=>{
+              if(capture.value&&![w.referenceCalls,w.boundaryCalls].some(v=>JSON.stringify(v)===capture.value)&&!confirm('Replace the edited inputs?'))return;
+              capture.value=JSON.stringify(calls);
+              captureStatus.textContent='Review the arguments and remove any that fall outside the allowed range.';
+            }))),
+          field('Reference calls in a known-good project',capture),
+          button('Capture current behavior',async event=>{
+            const path=cwd.value.trim(), trigger=event.currentTarget;
+            try {
+              const inputs=JSON.parse(capture.value||'[]');
+              if(S.prefs.learning==='off')throw Error('Enable learning to review saved examples in this project.');
+              if(!path||!Array.isArray(inputs)||!inputs.length)throw Error('Choose a known-good project and enter JSON calls first.');
+              if(!confirm('Run these functions twice in offline copies of '+path+'? Use only trusted, deterministic functions with synthetic inputs. Results are saved locally for review.'))return;
+              trigger.disabled=true;
+              captureStatus.textContent='Running twice in offline copies…';
+              await request('capture_examples',{cwd:path,inputs,approved:true});
+              if(epoch!==ticket||cwd.value.trim()!==path){captureStatus.textContent='';return;}
+              captureStatus.textContent='Saved for review. Check the answers in project checks before enabling them.';
+              remember();inspect();
+            }catch(e){captureStatus.textContent=e.message;}
+            finally{trigger.disabled=false;}
+          }),captureStatus))),!!examples.value||!!capture.value),
         links,
         details('Worker options',node('options', field('If this worker fails',retry),
           field('Acceptance test',gate),
@@ -824,6 +855,7 @@
       note.textContent='Looking for project checks…';setTime({delay:0,count:1,interval:0});
       messageOnOpen='';showPlan();clearTimeout(inspectDelay);inspectDelay=setTimeout(inspect,300);
     });
+    const reviewExamples=el('input',{type:'checkbox'});
     const suggest = button('Suggest plan', async () => {
       if (planningId || pendingEdit || !cwd.reportValidity() || !goal.reportValidity()) return;
       const model = fields[0].model.value;
@@ -862,7 +894,7 @@
       });
       const panel = node('planner', line(emblem, node('identity',heading,small(modelLabel(model) + ' · Read only')),clock),
         hint, line(activity,stop), node('sweep'));
-      const locked = [cwd,goal,choose,add,approval,start,suggest,browse,suggested,savePlan,scenario,install,sample,watch,$('fx-new'),
+      const locked = [reviewExamples,cwd,goal,choose,add,approval,start,suggest,browse,suggested,savePlan,scenario,install,sample,watch,$('fx-new'),
         ...assignments.querySelectorAll('button,input,textarea,select')].filter(n=>!n.disabled);
       locked.forEach(n=>n.disabled=true);
       history.inert = verification.inert = true;
@@ -913,18 +945,18 @@
         el('div',{class:'fx-outcome ' + kind,role:'status'},el('i',{text:icon,'aria-hidden':'true'}),
           el('div',{},el('strong',{text:message}),small(detail))));
       try {
-        const data = await request('plan', {id,cwd:cwd.value.trim(),goal:goal.value,model,target:environment.choice.value,acceptance:acceptance.value.trim()});
+        const data = await request('plan', {id,review_examples:reviewExamples.checked,cwd:cwd.value.trim(),goal:goal.value,model,target:environment.choice.value,acceptance:acceptance.value.trim()});
         if (epoch !== ticket) return;
         if (stopped || data.cancelled) {
           result('stopped','■','Planning stopped','Your original assignments are unchanged.');
           return;
         }
-        fields.length = 0; assignments.replaceChildren(); populate(data.assignments); active=''; remember();
+        fields.length = 0; assignments.replaceChildren(); populate(data.assignments.map((w,i)=>({...w,referenceCalls:data.reference_calls?.[i],boundaryCalls:data.boundary_calls?.[i]}))); active=''; remember();
         const ready=fields.filter(f=>!f.needs.size).length;
         const samples=data.assignments.reduce((n,w)=>n+(w.examples?.length||0),0);
         result('ready','✓','Plan ready · ' + plural(fields.length,'worker') +
           (fields.length>1?(ready===1?' · 1 starts first':' · '+ready+' can start together'):''),
-          elapsed(seconds()) + ' · ' + (data.usage.tokens || 0).toLocaleString() + ' tokens. '+(samples?plural(samples,'acceptance example')+' ready to review.':'No executable examples proposed. Review the test plan.'));
+          elapsed(seconds()) + ' · ' + (data.usage.tokens || 0).toLocaleString() + ' tokens. '+(samples?plural(samples,'acceptance example')+' ready to review.':'No executable examples proposed. Review the test plan.')+' '+auditText(data.example_audit));
         suggestedPlan=true;
       } catch(e) {
         result('problem','!', 'Couldn’t finish the plan', e.message || 'Try again or edit assignments below.');
@@ -1068,7 +1100,8 @@
     const savePlan=button('Save as pattern',fromPlan);
     const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval && e.target!==message) remember(); }},
       node('work', field('Project folder', line(cwd, choose)), issueOptions,linearOptions,selectedIssue,field('Build goal',goal),room,
-        line(title('Assignments'),suggest,add,savePlan),planning,
+        line(title('Assignments'),suggest,add,savePlan),
+        el('label',{class:'fx-consent'},reviewExamples,'Ask the model to check proposed answers again · up to one extra call. It may discard useful examples.'),planning,
         small('Your model can divide the work. Edit any assignment before you start.'),
         outline,assignments,line(checkPlan,small('Local check · no model calls')),review),
       node('aside',environment.card, verification, node('box',
@@ -1856,6 +1889,7 @@
           small((r.report.checked ? plural(r.report.checked,'saved check') + ' run · ' : '')+'exit ' + r.exit),
         ...(r.report?.problems || []).map(p=>node('red',p)),
         r.report?.recovered?.length > 0 && small('Recovered from local proof · ' + r.report.recovered.join(', ')),
+        r.example_audit&&small(auditText(r.example_audit)),
         r.savedExampleStatus&&small('Saved acceptance examples · '+r.savedExampleStatus),
         !r.savedExampleStatus&&r.qualified_examples?.length>0&&small('Repeated failure before and success after. Apply to save these examples.'),
         ...(r.example_results||[]).map(e=>{

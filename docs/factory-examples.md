@@ -2,6 +2,37 @@
 
 Private Kaos 4.0 trial. The planner can propose small input and output examples during its existing planning call. The coordinator runs them on the combined patch in a separate offline copy. The model can misunderstand a requirement. Review the examples when the proposed answer looks wrong.
 
+## Preserve current behavior
+
+Suppose a refactor changes how your app divides search results into pages. Six results at three per page still produce two pages. Seven results now produce two pages as well. The last result disappears.
+
+1. Open the working project before editing. Choose **Advanced** in Software Factory. Ask Kaos to refactor `pages(total,size)` in `pages.mjs` and preserve its behavior. Choose **Suggest plan**.
+2. Expand **Acceptance examples → Preserve current behavior**. Inspect the original calls. **Nearby inputs** suggests small changes such as moving from six results to seven. The suggestions can be outside your function’s domain. Edit them before running. If the planner found no calls, enter a JSON list yourself.
+3. Choose **Capture current behavior**. After you approve, Kaos runs the functions twice from one snapshot in separate offline copies. A crash, unstable answers or detected credentials prevent saving the set. Use trusted pure functions and synthetic data. A stable answer can still be a bug.
+4. In project checks, confirm that the answer for seven results is three. Choose **Enable examples**. Capture stores a pending set and leaves the assignment editor unchanged. Clear any conflicting model prediction from that editor before starting the build.
+5. Run the refactor. The enabled check runs on the combined changes, including when another model writes them. A later change to the intended behavior requires reviewing or retiring the saved set.
+
+From a terminal, save the following as `../calls.json`.
+
+```json
+[{"file":"pages.mjs","call":"pages","args":[6,3]},
+ {"file":"pages.mjs","call":"pages","args":[7,3]}]
+```
+
+```sh
+kaos factory capture ../calls.json --cwd . --approve
+kaos factory examples --cwd .
+kaos factory examples --cwd . --enable RUN_ID
+```
+
+Use the ID printed by capture. It ignores any supplied expected answers. Capture is for an existing implementation you trust. A new feature needs requirements and tests that describe the intended change.
+
+## Check a proposed answer
+
+The native planner removes duplicate calls, respects enabled checks and checks simple function signatures locally. With no extra model call, **Simple** shows how many predictions still need confirmation. When an unchecked answer disagrees, review it before a retry. A qualifying set from that plan stays pending even in Automatic mode.
+
+Advanced offers a second prediction with the same model. The reviewer gets the request, the requested short spec if available, and a batch of inputs. It receives no planner answers or worker patch. It can omit good cases or repeat a mistake. Enable it with the checkbox under **Assignments** or `kaos factory plan --review-examples`. It uses at most one extra call within the planning budget. If unavailable, proposals remain unchecked. [Compare the results](../benchmarks/factory/products/acceptance-results.md).
+
 ## Try one correction and a later refactor
 
 In a disposable folder, save this as `resume.py`.

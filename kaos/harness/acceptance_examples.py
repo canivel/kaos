@@ -11,9 +11,9 @@ from kaos.harness import regression
 from kaos.harness.workspace import WorkspaceError
 
 PROMPT = (
-    "For pure Python or JS exports, fill examples with 1-3 actual input/output cases including "
-    'a boundary from the contract. Use real paths and values. Check argument nesting, equality at cutoffs, and ties. '
-    "Use [] for unsupported or uncertain cases. "
+    "For pure Python or JS exports include 2-3 NEW examples per unit. First test the empty or "
+    "exceptional case if valid. Then test equality at a cutoff or a tie. Minimize inputs "
+    "(0-2 rows). Respect argument ranges. JSON null, true, false only. Omit guesses. "
 )
 _FILE = re.compile(r"(?:[a-zA-Z0-9_@-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:py|js|mjs|cjs)")
 _CALL = re.compile(r"[a-zA-Z][a-zA-Z0-9_]{0,79}")
@@ -44,6 +44,34 @@ def validate(rows):
         return json.loads(encode(rows))
     except (TypeError, ValueError, RecursionError) as exc:
         raise ValueError("Use up to three distinct JSON examples with file, call, args and expect.") from exc
+
+
+def proposals(rows):
+    """Salvage valid planner rows only. User-authored examples always use strict validate."""
+    try:
+        return validate(rows)
+    except ValueError:
+        if not isinstance(rows, list) or len(rows) > 32:
+            return []
+    choices, conflicts = {}, set()
+    for row in rows:
+        try:
+            case, = validate([row])
+        except ValueError:
+            continue
+        key = _key(case)
+        if not equal(choices.setdefault(key, case)["expect"], case["expect"]):
+            conflicts.add(key)
+    kept = []
+    for key, case in choices.items():
+        if key not in conflicts:
+            try:
+                kept = validate([*kept, case])
+            except ValueError:
+                continue
+            if len(kept) == 3:
+                break
+    return kept
 
 
 # No shell interpolation, user-supplied helpers or expected results in the child.
@@ -131,7 +159,7 @@ def preflight(ws, workers, denied_rules):
             raise ValueError("Reserved acceptance fixture path in use. Review the examples.")
 
 
-async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False):
+async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False, capture=False):
     cases = [(w["number"], i, case) for w in workers
              for i, case in enumerate(validate(w.get("examples", [])), 1)]
     evidence = []
@@ -166,11 +194,47 @@ async def evaluate(session, snapshot, workers, checkpoint, *, fingerprint=False)
                     continue
                 value = row["value"]
                 item["status"] = "passed" if equal(value, case["expect"]) else "failed"
+                if capture:
+                    item["captured"] = value
                 if fingerprint:
                     item["observed"] = hashlib.sha256(encode(value).encode()).hexdigest()
         except (ValueError, OSError, RecursionError, WorkspaceError):
             continue
     return evidence
+
+async def baseline(session, snapshot, inputs):
+    """Only a user-selected reference revision can supply answers for capture."""
+    from kaos.harness.shared import find_secret
+
+    if (not isinstance(inputs, list) or not 1 <= len(inputs) <= 3
+            or not all(isinstance(c, dict) and set(c) in (
+                {"file", "call", "args"}, {"file", "call", "args", "expect"}) for c in inputs)):
+        raise ValueError("Choose one to three JSON calls with file, call and args.")
+    rows = validate([dict(c, expect=None) for c in inputs])
+    if find_secret(encode(rows)):
+        raise ValueError("Use synthetic inputs without credentials.")
+    for case in rows:
+        if not await session._decide("Read reference module", "read", {"path": case["file"]},
+                                     tool="read_file"):
+            raise ValueError("Reference module read denied.")
+    workers = [dict(number=1, examples=rows)]
+    preflight(session.workspace, workers, session.permissions.rules()["deny"])
+
+    async def observe():
+        results = await evaluate(session, snapshot, workers, lambda: None, capture=True)
+        if len(results) != len(rows) or any("captured" not in r for r in results):
+            raise ValueError("Could not run all reference calls in the offline copy.")
+        by_index = {r["example"]: r["captured"] for r in results}
+        cases = validate([dict(c, expect=by_index[i]) for i, c in enumerate(rows, 1)])
+        if find_secret(encode(cases)):
+            raise ValueError("Reference output may contain credentials. Nothing was saved.")
+        return cases
+
+    first = await observe()
+    if not equal(first, await observe()):
+        raise ValueError("The reference produced different answers. Nothing was saved.")
+    return first
+
 
 KEY = "factory.examples.v1"
 

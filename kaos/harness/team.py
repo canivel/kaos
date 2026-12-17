@@ -230,6 +230,10 @@ class Team(ConsensusBuilder):
             )
         async with session:
             r = await session.prompt(prompt, internal=True)
+        if inventory:
+            from kaos.harness.example_review import plan_object
+
+            return plan_object(r.text)
         return parse_reflection(r.text)
 
     def _finish(self, run_id: str, mode: str, task: str, verify_cmd: str | None,
@@ -285,10 +289,8 @@ class Team(ConsensusBuilder):
                         return []
                 examples = []
                 if dependencies and part.get("examples"):
-                    try:
-                        examples = acceptance_examples.validate(part["examples"])
-                    except ValueError:
-                        # An invalid proposal cannot introduce code or invalidate a useful split.
+                    examples = acceptance_examples.proposals(part["examples"])
+                    if not examples:
                         self._say("lead", "Skipped unsupported acceptance examples.")
                 units.append(Unit(
                     examples=examples,

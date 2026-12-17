@@ -1,5 +1,7 @@
 # Matched product tasks
 
+[Private 4.0 acceptance check evaluation](acceptance-results.md) covers 24 tasks and includes local reproduction steps.
+
 This development benchmark measures implementation from a supplied contract. It does not measure workflow discovery, equivalent planning quality, long-term learning, or the ability to ship a full product. Each category has two tasks. A single task changes the overall success rate by ten percentage points.
 
 | Area | Task one | Task two |

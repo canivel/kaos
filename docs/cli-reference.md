@@ -77,6 +77,8 @@ For a plan saved before 3.14.6 with fixed worker profiles, generate a fresh plan
 
 ### Retrying acceptance
 
+For a refactor in private 4.0, inspect the `reference_calls` and `boundary_calls` arrays in a native plan. Save one assignment’s list of up to three valid calls in a JSON file. Run `kaos factory capture ../calls.json --cwd . --approve` against known-good code. Review the returned answers and use `kaos factory examples --cwd . --enable RUN_ID` to activate them. See [the pagination walkthrough](factory-examples.md#preserve-current-behavior). Optional `plan --review-examples` requests a second prediction. Read `example_audit` for counts and status.
+
 In the private 4.0 trial, assignments support [executable input and output examples](factory-examples.md). Use `kaos factory examples --cwd .` to review saved sets. For a blocked local build use `kaos factory recheck RUN_ID --examples revised.json --approve` to correct expected answers without another model call.
 
 Add `--retry-acceptance` to `kaos factory simple` to enable [one targeted retry](factory-recovery.md). A trusted run plan can specify `retry_acceptance` and `full_turns`. Read `diagnosis` and `recovery` with `kaos factory show RUN_ID --summary`.

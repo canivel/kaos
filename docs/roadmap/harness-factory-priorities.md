@@ -8,6 +8,8 @@ This is the engineering order for the harness and Software Factory. The [private
 
 **Private implementation update.** [Generated examples](../factory-examples.md), project replay, planning limits, a five-step regression test and receiving-host validation are available locally. The [matched experiments](../../benchmarks/factory/products/outcome-results.md) found six incorrect expectations on one project. The [next eight two-file tasks](../../benchmarks/factory/products/module-results.md) exposed three incorrect expectations, an invalid input and seven duplicates. Next, measure whether proposed tests cover untested conditions and reduce false blocks without overriding owner tests. Require an independent check for expected outputs and track the additional token cost. Keep browser and simulator journeys, cross-model repair trials and managed rollout open.
 
+[The 24-task trial](../../benchmarks/factory/products/acceptance-results.md) found that a second model prediction eliminated some wrong answers and dropped useful tests. Keep it optional. Evaluate new input generation on unseen projects next. Count a clean result only when the entire proposed set accepts the reference and detects the fault. Separate new features from refactors with a trusted starting version.
+
 ## Evidence from this checkout
 
 - **Verification.** In all eight [Factory controls](../../benchmarks/factory/products/transfer_controls.py), the deliberately broken implementation passed the visible test. A separate grader rejected every broken implementation and accepted all eight references. These examples were designed to expose that gap. They cannot estimate how often a real project has a weak test.

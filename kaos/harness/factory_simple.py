@@ -141,6 +141,8 @@ async def start(
     if not 1 <= len(jobs) <= MAX_WORKERS:
         raise ValueError("Plan one to six assignments in Advanced.")
     simple = {"pattern": pattern, "generated_test": not bool(checks["verify"])}
+    if result.get("example_audit"):
+        simple["example_audit"] = result["example_audit"]
     if result.get("usage", {}).get("calls"):
         simple["planning_usage"] = result["usage"]
     if fallback:
