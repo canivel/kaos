@@ -74,6 +74,8 @@ Kaos takes the expected result from the existing assertion. It needs no addition
 
 This works for a directly imported, uniquely assigned function with one list argument. Put the function and the exact sentences above on the same interface line. You can also write “Input order does not affect the result.” The planner adds at most two new calls when space remains in the three examples per assignment. It skips duplicate calls and leaves project assertions and saved checks intact. The number added appears in `example_audit.derived`.
 
+When the planner suggests more than three examples for one assignment, Kaos shares the available slots across functions. It gives new inputs priority over calls already covered by a project assertion. If records share a key and differ in one field, Kaos can prioritize that case to exercise tie handling. You can edit the proposed calls before running them.
+
 For other requirements the planner can suggest cases for individual functions, such as equal scores, a numeric threshold or a repeated key. Those answers still need checking. When a proposed list of records is wrapped in an extra list, Kaos can remove one layer if multiple parameters or project assertions confirm the layout. Check `example_audit.record_repairs` for the count.
 
 ## Preserve current behavior
@@ -138,6 +140,10 @@ The native planner removes duplicate calls, respects enabled checks and checks s
 A generated answer can be **disputed** when an unchanged, separate project test passes and repeated checks give no independent support for the prediction. Kaos compares the original snapshot and the patch twice. A possible regression, a runtime error, an edited example or a saved rule still blocks the build. An unconfirmed prediction never earns learning credit. Review the example under **Verification**. To apply after review, confirm the prompt or use `kaos factory apply RUN_ID --approve --accept-disputes`. Otherwise leave the patch unapplied and edit the plan. Issue jobs and approved schedules cannot use this exception.
 
 A placeholder can give a misleading result. Suppose it always returns an empty list and the planner also predicts an empty list for one input. Kaos can send that disagreement to review only if the original module contains a single constant-return function and a separate project assertion on that same function fails twice before the patch and passes twice after it. You still decide whether to apply the change. Kaos never saves the disputed answer as a check.
+
+If a prediction concerns a helper, Kaos can repeat a project assertion with the same arguments on the calling function. It tries the patch twice, then restores just the helper file in a disposable copy and tries twice more. A consistent pass followed by a consistent wrong answer supports sending the disagreement to review. A crash, an unrelated import or a test on different inputs gives no such evidence.
+
+Kaos also checks explicit return order when the result has the expected values in a different order. For example, a contract that says “Return coordinates [row,column] in row-major order.” lets it distinguish an ordering defect from a disputed prediction. A confirmed ordering defect still blocks the patch.
 
 Advanced offers a second prediction with the same model. The reviewer gets the request, the requested short spec if available, and a batch of inputs. It receives no planner answers or worker patch. It can omit good cases or repeat a mistake. Enable it with the checkbox under **Assignments** or `kaos factory plan --review-examples`. It uses at most one extra call within the planning budget. If unavailable, proposals remain unchecked. [Compare the results](../benchmarks/factory/products/acceptance-results.md).
 

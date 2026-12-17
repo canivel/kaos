@@ -244,7 +244,7 @@ class Team(ConsensusBuilder):
 
     # ── swarm ────────────────────────────────────────────────────────
 
-    async def split(self, task: str, lead: str, n: int, run_id: str, *, dependencies=False) -> list[Unit]:
+    async def split(self, task: str, lead: str, n: int, run_id: str, *, dependencies=False, covered=()) -> list[Unit]:
         from kaos.harness.tools import WorkspaceTools
         paths = WorkspaceTools(self.workspace).glob("*").splitlines()[:100]
         if dependencies:
@@ -289,7 +289,7 @@ class Team(ConsensusBuilder):
                         return []
                 examples = []
                 if dependencies and part.get("examples"):
-                    examples = acceptance_examples.proposals(part["examples"])
+                    examples = acceptance_examples.proposals(part["examples"], covered=covered)
                     if not examples:
                         self._say("lead", "Skipped unsupported acceptance examples.")
                 units.append(Unit(

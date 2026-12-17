@@ -38,13 +38,13 @@ def variants(path, data):
                 n, offset = token.start
                 i = sum(map(len, lines[: n - 1])) + offset
                 yield (
-                    source[:i] + _OPERATORS[token.string] + source[i + len(token.string) :]
+                    source[:i]
+                    + _OPERATORS[token.string]
+                    + source[i + len(token.string) :]
                 ).encode()
         else:
             # Ignore strings/comments. Stop on ambiguous regex, templates or division.
-            pattern = (
-                r"""//[^\n]*|/\*[\s\S]*?\*/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[/'"`]|[<>=!]+"""
-            )
+            pattern = r"""//[^\n]*|/\*[\s\S]*?\*/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[/'"`]|[<>=!]+"""
             for match in re.finditer(pattern, source):
                 op = match.group()
                 if op in ("/", "'", '"', "`"):
@@ -90,7 +90,8 @@ def _ties(call):
                 if old and (not value or (old < 0) != (value < 0)):
                     continue
                 if any(
-                    type(x) is int and min(old, value) < x < max(old, value) for x in call["args"]
+                    type(x) is int and min(old, value) < x < max(old, value)
+                    for x in call["args"]
                 ):
                     continue
             args = deepcopy(call["args"])
@@ -101,10 +102,50 @@ def _ties(call):
             yield "tie inputs", dict(call, args=args)
 
 
+def _interactions(call):
+    """Exercise relations between observed values without assuming field names."""
+    args = call["args"]
+    for pos, values in enumerate(args):
+        if not isinstance(values, list) or len(values) < 2:
+            continue
+
+        def replace(rows):
+            return dict(call, args=[*args[:pos], rows, *args[pos + 1 :]])
+
+        a, b = values[:2]
+        if type(a) is type(b) is int:
+            yield "equal elements", replace([a, a, *values[2:]])
+            distances = [abs(b - a), a + b]
+        elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b) and a:
+            distances = []
+            if type(a[0]) is type(b[0]) is int:
+                distances.append(abs(a[0] - b[0]))
+            if len(a) > 1 and type(a[0]) is type(b[0]) in (int, str):
+                yield "repeat key", replace([a, [a[0], *b[1:]], *values[2:]])
+            if (
+                len(a) == 2
+                and all(type(x) is int for x in [*a, *b])
+                and a[0] < a[1] < b[1]
+            ):
+                yield "touching intervals", replace([a, [a[1], b[1]], *values[2:]])
+        else:
+            continue
+        for i, x in enumerate(args):
+            if type(x) is not int or x <= 0:
+                continue
+            for y in distances:
+                if 0 < y <= 2**31 and y != x:
+                    yield (
+                        "pair boundary",
+                        dict(call, args=[*args[:i], y, *args[i + 1 :]]),
+                    )
+
+
 def changes(seed):
     call = {k: v for k, v in seed.items() if k != "expect"}
     from itertools import islice
 
+    yield from islice(_interactions(call), 3)
     yield from islice(_ties(call), 4)
     args = call["args"]
     for i, value in enumerate(args):
@@ -144,7 +185,11 @@ async def strengthen(session, snapshot, seeds):
         for index, (label, call) in _alternate([changes(seed) for seed in seeds]):
             case = dict(call, expect=None)
             key = checks._key(case)
-            if key in seen or len(checks.encode(case)) > 3800 or find_secret(checks.encode(case)):
+            if (
+                key in seen
+                or len(checks.encode(case)) > 3800
+                or find_secret(checks.encode(case))
+            ):
                 continue
             links[len(rows)] = (index, label)
             rows.append(case)
@@ -155,7 +200,12 @@ async def strengthen(session, snapshot, seeds):
 
     async def observe(replacement=None):
         results = await checks.evaluate(
-            session, snapshot, workers, lambda: None, capture=True, replacement=replacement
+            session,
+            snapshot,
+            workers,
+            lambda: None,
+            capture=True,
+            replacement=replacement,
         )
         return {
             r["worker"] - 1: r["captured"]
@@ -164,10 +214,14 @@ async def strengthen(session, snapshot, seeds):
         }
 
     first, second = await observe(), await observe()
-    stable = {i: v for i, v in first.items() if i in second and checks.equal(v, second[i])}
+    stable = {
+        i: v for i, v in first.items() if i in second and checks.equal(v, second[i])
+    }
     for i, seed in enumerate(seeds):
         if i not in stable or not checks.equal(stable[i], seed["expect"]):
-            raise ValueError("Reference behavior changed during probing. Nothing was saved.")
+            raise ValueError(
+                "Reference behavior changed during probing. Nothing was saved."
+            )
     hits = {i: set() for i in stable}
     attempted = 0
     paths = dict.fromkeys(c["file"] for c in seeds)
@@ -181,7 +235,9 @@ async def strengthen(session, snapshot, seeds):
         replacement = path, original, proposed
         result = await observe(replacement)
         differences = [
-            i for i, v in stable.items() if i in result and not checks.equal(v, result[i])
+            i
+            for i, v in stable.items()
+            if i in result and not checks.equal(v, result[i])
         ]
         if differences:
             repeat = await observe(replacement)
@@ -221,7 +277,12 @@ async def strengthen(session, snapshot, seeds):
         chosen = candidate
         covered.update(hits[i])
         audit["relations"].append(
-            dict(seed=origin + 1, example=len(chosen), transform=label, same_output=invariant)
+            dict(
+                seed=origin + 1,
+                example=len(chosen),
+                transform=label,
+                same_output=invariant,
+            )
         )
     if len(chosen) > len(seeds) and not checks.equal(
         chosen, await checks.baseline(session, snapshot, chosen)

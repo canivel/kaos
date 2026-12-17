@@ -783,6 +783,7 @@ class Factory:
                 paths = source._shadow("ls-tree", "-r", "-z", "--name-only", snapshot).stdout.split("\0")[:-1]
                 agent = self.backend(model)
                 documented_stubs = False
+                visible = []
                 if isinstance(agent, NativeBackend):
                     from kaos.harness import factory_inputs
 
@@ -839,7 +840,7 @@ class Factory:
                 try:
                     with budget.within(ledger):
                         units = await asyncio.wait_for(
-                            planner.split(goal, model, MAX_WORKERS, rid, dependencies=True), 180
+                            planner.split(goal, model, MAX_WORKERS, rid, dependencies=True, covered=visible), 180
                         )
                         if documented_stubs and units and len(units) == 1:
                             units[0].brief = factory_inputs.compact_assignment(reference, paths, units[0])

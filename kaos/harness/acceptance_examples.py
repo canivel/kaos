@@ -46,7 +46,21 @@ def validate(rows):
         raise ValueError("Use up to three distinct JSON examples with file, call, args and expect.") from exc
 
 
-def proposals(rows):
+def _near_collision(case):
+    """Prefer records differing in a single field when competing for a slot."""
+    for records in case["args"]:
+        if not isinstance(records, list):
+            continue
+        for left, right in zip(records, records[1:]):
+            if (isinstance(left, list) and isinstance(right, list) and len(left) == len(right)
+                    and len(left) >= 2 and all(type(x) in (str, int, float, bool) for x in left + right)
+                    and equal(left[0], right[0])
+                    and sum(not equal(a, b) for a, b in zip(left, right)) == 1):
+                return True
+    return False
+
+
+def proposals(rows, *, covered=()):
     """Salvage valid planner rows only. User-authored examples always use strict validate."""
     try:
         return validate(rows)
@@ -62,16 +76,33 @@ def proposals(rows):
         key = _key(case)
         if not equal(choices.setdefault(key, case)["expect"], case["expect"]):
             conflicts.add(key)
-    kept = []
+    # One assignment can own multiple exports. Share the three slots
+    # before spending another on an interface already represented.
+    groups = {}
+    deferred = []
     for key, case in choices.items():
-        if key not in conflicts:
-            try:
-                kept = validate([*kept, case])
-            except ValueError:
-                continue
-            if len(kept) == 3:
-                break
-    return kept
+        if key in conflicts:
+            continue
+        if any(name == case["call"] and equal(args, case["args"]) for name, args, _ in covered):
+            deferred.append((key, case))
+            continue
+        groups.setdefault((case["file"], case["call"]), []).append((key, case))
+    from itertools import zip_longest
+
+    if len(groups) > 1:
+        for group in groups.values():
+            group.sort(key=lambda pair: not _near_collision(pair[1]))
+    selected = {}
+    rounds = [pair for batch in zip_longest(*groups.values()) for pair in batch if pair]
+    for key, case in [*rounds, *deferred]:
+        try:
+            validate([*selected.values(), case])
+        except ValueError:
+            continue
+        selected[key] = case
+        if len(selected) == 3:
+            break
+    return [selected[k] for k in choices if k in selected]
 
 
 # No shell interpolation, user-supplied helpers or expected results in the child.
@@ -406,23 +437,42 @@ async def adjudicate(session, before, after, run, checkpoint):
         ):
             return
         disproved.add(i)
-    first = await evaluate(session, after, groups, checkpoint, fingerprint=True)
+    first = await evaluate(session, after, groups, checkpoint, fingerprint=True, capture=True)
     if len(first) != len(groups) or not all(r["status"] == "failed" for r in first):
         return
     if any(row["observed"] != failures[row["worker"] - 1].get("observed") for row in first):
         return
-    if first != await evaluate(session, after, groups, checkpoint, fingerprint=True):
+    if first != await evaluate(session, after, groups, checkpoint, fingerprint=True, capture=True):
         return
     if original != await evaluate(session, before, groups, checkpoint, fingerprint=True):
         return
+    if any(isinstance(r.get("captured"), list) for r in first):
+        from kaos.harness.decision_cases import wrong_order
+
+        spec = await brief(session.workspace, run.get("goal", ""), session.permissions, session.hooks)
+        for row in first:
+            idx = row["worker"] - 1
+            if spec and wrong_order(spec, candidates[idx], row.get("captured")):
+                failures[idx]["reason"] = "The returned values violate the output order specified by the project."
+                return
     baseline = {r["worker"]: r for r in original}
+    dependency = None
     for row in first:
         old = baseline[row["worker"]]
         if old["status"] == "failed" and old["observed"] != row["observed"]:
-            return
+            from kaos.harness.placeholder_review import necessary_change
+
+            case = candidates[row["worker"] - 1]
+            if (len(candidates) != 1 or case["file"] not in run["files"]
+                    or not await necessary_change(session, before, after, script, owner, case, checkpoint)):
+                return
+            dependency = row["worker"] - 1
         if old["status"] == "unverified" and old.get("reason") != "Missing function export.":
             return
     for i, row in enumerate(failures):
+        if i == dependency:
+            row.update(status="disputed", reason="The project test passes with the new helper and fails when only that file is restored. The predicted intermediate result still needs review.")
+            continue
         if i in disproved:
             row.update(status="disputed", reason="The previous function always returned this prediction, even where a project test proved it wrong. Review the new behavior before applying.")
             continue

@@ -48,7 +48,9 @@ def constant(source, case):
             )
             if not match:
                 return False
-            params = [p.strip() for p in match[1].split(",")] if match[1].strip() else []
+            params = (
+                [p.strip() for p in match[1].split(",")] if match[1].strip() else []
+            )
             if not all(re.fullmatch(r"[a-zA-Z_]\w*", p) for p in params):
                 return False
             count = len(params)
@@ -71,7 +73,9 @@ async def refuted(session, before, after, script, owner, case, checkpoint):
 
     ws = session.workspace
     path, name = case["file"], case["call"]
-    source = await factory_inputs._read(ws, script, session.permissions, session.hooks, 4096)
+    source = await factory_inputs._read(
+        ws, script, session.permissions, session.hooks, 4096
+    )
     if not source or not await factory_inputs._read(
         ws, path, session.permissions, session.hooks, 32768
     ):
@@ -95,12 +99,111 @@ async def refuted(session, before, after, script, owner, case, checkpoint):
         if not probe:
             return False
         group = [dict(number=1, examples=checks.validate([probe]))]
-    except (ValueError, TypeError, SyntaxError, RecursionError, WorkspaceError, OSError):
+    except (
+        ValueError,
+        TypeError,
+        SyntaxError,
+        RecursionError,
+        WorkspaceError,
+        OSError,
+    ):
         return False
     for snap, status in ((before, "failed"), (after, "passed")):
-        first = await checks.evaluate(session, snap, group, checkpoint, fingerprint=True)
+        first = await checks.evaluate(
+            session, snap, group, checkpoint, fingerprint=True
+        )
         if len(first) != 1 or first[0]["status"] != status:
             return False
-        if first != await checks.evaluate(session, snap, group, checkpoint, fingerprint=True):
+        if first != await checks.evaluate(
+            session, snap, group, checkpoint, fingerprint=True
+        ):
+            return False
+    return True
+
+
+async def necessary_change(session, before, after, script, owner, case, checkpoint):
+    """Check an unchanged caller assertion with just its dependency rolled back.
+
+    The experiment can establish evidence for review, never an expected answer.
+    A failed import, raised exception, or unrelated test is not a witness.
+    """
+    from kaos.harness import acceptance_examples as checks, regression
+
+    ws = session.workspace
+    path, name = case["file"], case["call"]
+    # A single direct assertion with exactly the disputed inputs bounds both
+    # the work and how far we can infer a connection to the helper.
+    witnesses = [
+        (n, args, expected)
+        for n, args, expected in owner
+        if name != n and checks.equal(args, case["args"])
+    ]
+    if len(witnesses) != 1:
+        return False
+    caller, args, expected = witnesses[0]
+
+    async def read(file):
+        return await factory_inputs._read(
+            ws, file, session.permissions, session.hooks, 4096
+        )
+
+    source = await read(script)
+    if not source:
+        return False
+    try:
+        paths = factory_inputs._imports(script, source, caller)
+        if len(paths) != 1 or path in paths:
+            return False
+        target = paths.pop()
+        group = [
+            dict(
+                number=1,
+                examples=checks.validate(
+                    [dict(file=target, call=caller, args=args, expect=expected)]
+                ),
+            )
+        ]
+        body = await read(target)
+        if not body or factory_inputs._imports(target, body, name) != {path}:
+            return False
+        if not await read(path):
+            return False
+        current = regression._read(ws.root, path)
+        original = await asyncio.to_thread(_old_source, ws, before, path)
+        if (
+            not original
+            or not current
+            or find_secret(original)
+            or original.encode() == current
+        ):
+            return False
+    except (
+        ValueError,
+        TypeError,
+        SyntaxError,
+        RecursionError,
+        WorkspaceError,
+        OSError,
+    ):
+        return False
+    for replacement, status in (
+        (None, "passed"),
+        ((path, current, original.encode()), "failed"),
+    ):
+
+        async def trial():
+            return await checks.evaluate(
+                session,
+                after,
+                group,
+                checkpoint,
+                fingerprint=True,
+                replacement=replacement,
+            )
+
+        first = await trial()
+        if len(first) != 1 or first[0]["status"] != status or first[0].get("reason"):
+            return False
+        if first != await trial():
             return False
     return True

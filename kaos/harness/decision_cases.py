@@ -11,7 +11,10 @@ _SIGNALS = (
         r"last (?:one|entry|match|row|value|choice)|last wins|later wins|latest|overwrit\w*|supersed\w*",
         "repeat a key with a different final value",
     ),
-    (r"ties?|tied|tie[ -]?break\w*", "tie unequal candidates in reverse priority order"),
+    (
+        r"ties?|tied|tie[ -]?break\w*",
+        "tie unequal candidates in reverse priority order",
+    ),
     (
         r"duplicate\w*|per (?:id|key)|each \w+ count|same (?:key|id)",
         "reuse a key with unequal values",
@@ -26,7 +29,9 @@ _SIGNALS = (
     ),
     (r"wrap\w*|midnight|cyclic", "cross the wrap point"),
 )
-_RULES = [(re.compile(r"\b(?:" + signal + r")\b", re.I), text) for signal, text in _SIGNALS]
+_RULES = [
+    (re.compile(r"\b(?:" + signal + r")\b", re.I), text) for signal, text in _SIGNALS
+]
 
 
 def obligations(text):
@@ -35,7 +40,9 @@ def obligations(text):
     for signal, cue in _RULES:
         if signal.search(text):
             cues.append(cue)
-    for token in re.findall(r"(?:>=|<=|(?<![<>=])[<>])\s*(-?\d{1,10})(?![\w.]|,\d)", text):
+    for token in re.findall(
+        r"(?:>=|<=|(?<![<>=])[<>])\s*(-?\d{1,10})(?![\w.]|,\d)", text
+    ):
         cues.append("test exactly " + token)
     return list(dict.fromkeys(cues))[:2]
 
@@ -82,20 +89,27 @@ def derived_examples(reference, visible, units, saved, imports):
         if imports.get(name) != {path}:
             continue
         body = next(
-            s for line in reference.splitlines() if (s := factory_inputs._contract(line, path))
+            s
+            for line in reference.splitlines()
+            if (s := factory_inputs._contract(line, path))
         )
         if not re.match(re.escape(name) + r"\([a-zA-Z_]\w*\)", body):
             continue
         sentences = {part.strip().lower() for part in body.split(".")}
         variants = []
-        if sentences & {"input order does not matter", "input order does not affect the result"}:
+        if sentences & {
+            "input order does not matter",
+            "input order does not affect the result",
+        }:
             variants.append(args[0][::-1])
         if "duplicate entries do not affect the result" in sentences:
             variants.append(args[0][:1] + args[0])
         for rows in variants:
             candidate = dict(file=path, call=name, args=[rows], expect=expected)
             if checks.equal(args, [rows]) or any(
-                c["file"] == path and c["call"] == name and checks.equal(c["args"], [rows])
+                c["file"] == path
+                and c["call"] == name
+                and checks.equal(c["args"], [rows])
                 for c in taken
             ):
                 continue
@@ -129,7 +143,54 @@ async def expand(ws, command, permissions, hooks, reference, visible, units, sav
     if not text:
         return 0
     try:
-        imports = {name: factory_inputs._imports(script, text, name) for name, _, _ in visible}
+        imports = {
+            name: factory_inputs._imports(script, text, name) for name, _, _ in visible
+        }
     except (ValueError, SyntaxError, RecursionError):
         return 0
     return derived_examples(reference, visible, units, saved, imports)
+
+
+def wrong_order(reference, case, result):
+    """Require a literal return-order clause and identical values on both sides."""
+    from kaos.harness import acceptance_examples as checks, factory_inputs
+
+    if (
+        not isinstance(result, list)
+        or not isinstance(case["expect"], list)
+        or len(result) < 2
+    ):
+        return False
+    if factory_inputs.interface_name(reference, case["file"]) != case["call"]:
+        return False
+    spec = next(
+        line
+        for line in reference.splitlines()
+        if factory_inputs._contract(line, case["file"])
+    )
+    body = factory_inputs._contract(spec, case["file"])
+    orders = re.findall(
+        r"(?:^|\.\s+|\)\s+)returns? ([^.;\n]{1,180}) in (ascending|descending|row-major|lexicographic) order\s*(?:\.|$)",
+        body,
+        re.I,
+    )
+    if len(orders) != 1 or re.search(
+        r"\b(?:unless|except|instead|conditionally|sometimes|if|when|otherwise|may)\b",
+        body,
+        re.I,
+    ):
+        return False
+    description, order = (s.lower() for s in orders[0])
+    if order == "row-major":
+        if not re.search(r"\[row,\s*col(?:umn)?\]", description) or not all(
+            isinstance(v, list) and len(v) == 2 and all(type(n) is int for n in v)
+            for v in result
+        ):
+            return False
+    elif order == "lexicographic":
+        if not all(isinstance(v, str) and v.isascii() for v in result):
+            return False
+    elif not all(type(v) is int for v in result):
+        return False
+    ordered = sorted(result, reverse=order == "descending")
+    return checks.equal(case["expect"], ordered) and not checks.equal(result, ordered)
