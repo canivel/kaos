@@ -1,0 +1,194 @@
+{
+  "scores": [
+    {
+      "task": "cascade",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "d5a000467b4cb5a2371342b6c3f096f9972776ff70ab200121176c59f1202f5d",
+      "calls": 6,
+      "seconds": 20.497,
+      "input": 8586,
+      "output": 1295,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "labelsafe",
+      "module": "pipeline",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "1f6c1ea6e67812df58eb3e1d78a11c8546178dd0c8dc8cc86277967dbd406d80",
+      "calls": 9,
+      "seconds": 26.844,
+      "input": 13319,
+      "output": 1280,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "marquee",
+      "module": "pipeline",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "099d289797358543fcb7ed7b2bb262627b895b74e14f077c92cdfdf207125c99",
+      "calls": 7,
+      "seconds": 19.265,
+      "input": 10076,
+      "output": 1133,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "visitors",
+      "module": "choice",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "2942ae9a599a07ddf25f6ce995c221e7e2932d3ca96bc5ae1969444cf5cc88fd",
+      "calls": 7,
+      "seconds": 23.111,
+      "input": 9698,
+      "output": 1407,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    },
+    {
+      "task": "watermark",
+      "module": "pipeline",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "751d19c5a482e0944436dbe9c58257b0bfa44c83798d42372fc82c7da03ce4fd",
+      "calls": 11,
+      "seconds": 28.595,
+      "input": 16768,
+      "output": 1595,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    }
+  ],
+  "audit": {
+    "cascade": {
+      "proposed": {
+        "task": "cascade",
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 3,
+      "changed": 0
+    },
+    "marquee": {
+      "proposed": {
+        "task": "marquee",
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 5,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 5,
+      "changed": 0
+    },
+    "visitors": {
+      "proposed": {
+        "task": "visitors",
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 5,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "withheld": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "disputes": 0,
+      "retry": null,
+      "protected": 5,
+      "changed": 0
+    },
+    "watermark": {
+      "proposed": {
+        "task": "watermark",
+        "examples": 4,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 4,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "withheld": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": false
+      },
+      "disputes": 0,
+      "retry": "derived_input",
+      "protected": 4,
+      "changed": 0
+    },
+    "labelsafe": {
+      "proposed": {
+        "task": "labelsafe",
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 5,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 1,
+      "retry": null,
+      "protected": 6,
+      "changed": 0
+    }
+  }
+}

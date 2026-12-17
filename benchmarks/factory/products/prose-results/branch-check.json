@@ -1,0 +1,46 @@
+{
+  "scores": [
+    {
+      "task": "packetbits",
+      "module": "pipeline",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "496fe08a11f7beb87dbe04380f8fb153ebf725fcfe419663fe19cb0c0983e867",
+      "calls": 5,
+      "seconds": 23.897,
+      "input": 2825,
+      "output": 1496,
+      "exit": 1,
+      "checks": {
+        "scope": false,
+        "owner": false,
+        "hidden": false
+      },
+      "passed": false,
+      "source_passed": false
+    }
+  ],
+  "audit": {
+    "packetbits": {
+      "proposed": {
+        "task": "packetbits",
+        "examples": 6,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 6,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": false
+      },
+      "disputes": 0,
+      "retry": "public_assertion",
+      "protected": 5,
+      "changed": 0
+    }
+  }
+}

@@ -99,6 +99,33 @@ Use an unconditional comparison on a single integer argument and a literal integ
 
 For a function that normalizes data, an explicit sentence such as “This function is idempotent.” means that normalizing the result again must leave it unchanged. For a reversible transformation that undoes itself, “Applying it twice restores the input.” lets Factory check the reverse direction from a single assertion. Put the sentence on the same line as the function signature. These rules apply to native plans for Python and JavaScript. Keep the original acceptance test in place.
 
+### Turn a requirement into a check
+
+Say you have a tax service that answers a batch of queries. The existing test sends two prices in ascending order. A worker could sort the inputs and forget to restore their order. That test would pass.
+
+Put the following sentence in `requirements.md`.
+
+```text
+tax.py: taxes(prices) Each price is an independent query. Return one answer per query in the same order. The tax is ten percent. All prices are multiples of ten.
+```
+
+Use this project test in `owner.py`.
+
+```python
+from tax import taxes
+assert taxes([20, 70]) == [2, 7]
+```
+
+In Software Factory, choose **Advanced** and ask it to follow `requirements.md`. Select `python3 -B owner.py` as the final acceptance test and choose **Suggest plan**. Check the examples for `taxes([70, 20]) == [7, 2]`. Kaos can infer this by reversing the prices and their corresponding results. It needs no additional model call or knowledge of how tax is calculated.
+
+The native Python and JavaScript planner also recognizes some running calculations, explicit cutoffs, tie rules and limits that allow zero. An existing assertion must agree with the proposed rule. For a single unary function, a short standalone instruction such as “Return true when the value is at least 10.” can use the function imported by the project test. Use explicit file and function signatures if several functions are involved.
+
+Kaos can set aside an impossible model prediction, for example when a documented pairwise sum would lose part of the total. A discarded prediction adds no coverage. The original project test, saved checks and manually entered examples still apply.
+
+If **Retry once** is on, Kaos can retry the responsible worker when it reconstructs a failed check from the requirement and original project test. The worker sees the failing input and a short explanation. The coordinator keeps the expected result and checks the combined change again. The retry uses the remaining budget. If a prediction has no independent support, inspect the evidence before deciding whether to accept it.
+
+The supported language is limited. If queries depend on earlier requests or a tie rule has exceptions, add an explicit acceptance test. Always inspect the plan for the examples that actually fit.
+
 ### Check what happens after a second event
 
 A shopping cart starts with two items. Remove five, then add one. The cart should contain one item. An implementation that adds the changes together and clamps only at the end returns zero.

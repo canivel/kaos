@@ -1,5 +1,7 @@
 # Matched product tasks
 
+[36 new projects described in ordinary English](prose-results.md) compares Kaos with OpenHands, OpenCode and the previous Kaos build. It separates first attempts from tests of changes made afterward.
+
 [Private comparison on 30 interaction projects](interaction-results.md) separates completed attempts, source quality and detection of seeded faults.
 
 [Earlier trial with 24 projects](frontier-results.md) compares first attempts and audits the checks separately.
@@ -231,6 +233,32 @@ python "$P/transfer_mutations.py" --suite branches --check-faults
 ```
 
 The first command replays only reference-confirmed examples against the submitted source files. It uses one-based indices in the flattened original proposal list. The second command measures optional capture against trusted implementations. In `branch-results/trusted-capture.json`, each record gives the number of temporary changes tried, changes detected and whether the separate seeded fault was detected. Model prompts, raw logs and private project data are excluded from the evidence.
+
+### Private 36-project language comparison
+
+Follow the [local Qwen4 setup](#private-qwen4-transfer-comparison) on an isolated Mac with no credentials. Set an empty directory in `RUN`. Use `1baf30e` for the first attempts. Each task has a visible test, a separate hidden test, a known solution and a modified solution that passes only the visible test. Run the controls first. All four sets of runs share the model and must use the gateway one at a time.
+
+```sh
+set -e
+P=benchmarks/factory/products
+python "$P/prose.py" --controls
+python "$P/prose.py" "$RUN/matched"
+python "$P/prose.py" "$RUN/matched" --report > "$RUN/results.json"
+python "$P/decision_audit.py" "$RUN/matched" --prose > "$RUN/analysis.json"
+python "$P/review_assertions.py" "$RUN/matched" --prose > "$RUN/proposal_grade.json"
+mkdir "$RUN/base"
+git archive ec573d8 kaos | tar -xf - -C "$RUN/base"
+python "$P/prose_baseline.py" "$RUN/prior" --source "$RUN/base"
+python "$P/prose_baseline.py" "$RUN/prior" > "$RUN/baseline.json"
+python "$P/decision_audit.py" "$RUN/prior" --prose > "$RUN/prior.json"
+```
+
+Keep the same trial directory and use `3695a22` for the follow-up. The first command rechecks the saved plans without inference. The second runs new Kaos builds on every changed plan and one separate repair case. Use only your own trusted trial artifacts. The reruns are separate from the [first-attempt comparison](prose-results.md).
+
+```sh
+python "$P/replay_interactions.py" replay --prose > "$RUN/replay.json"
+python "$P/replay_interactions.py" rerun --prose --also packetbits
+```
 
 ### Private 30-project interaction comparison
 
