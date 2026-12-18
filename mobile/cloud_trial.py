@@ -4,6 +4,7 @@ import asyncio
 import base64
 import contextlib
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -14,8 +15,6 @@ from urllib.parse import urlsplit
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 import httpx
-from websockets.asyncio.client import connect as dial
-from websockets.exceptions import WebSocketException
 
 from kaos.harness.relay import token
 from kaos.harness.relay_host import Channel
@@ -28,6 +27,8 @@ def encode(raw):
 
 def create_key(path):
     """Write the issuer key once on the Mac, return only its public half."""
+    if os.name != "posix":
+        raise OSError("Create the trial key on a Mac with owner-only file permissions.")
     private = ec.generate_private_key(ec.SECP256R1())
     with path.open("xb") as file:
         path.chmod(0o600)
@@ -72,6 +73,18 @@ class CloudBridge:
         self.job = None
 
     async def __aenter__(self):
+        # Only this optional trial opens a WebSocket. Validate dependencies
+        # before opening a local client, issuing an invitation or starting tasks.
+        try:
+            from websockets import __version__
+            from websockets.asyncio.client import connect
+            from websockets.exceptions import WebSocketException
+        except ImportError as exc:
+            raise RuntimeError("The phone relay trial requires websockets >= 15.") from exc
+        if int(__version__.split(".", 1)[0]) < 15:
+            raise RuntimeError("The phone relay trial requires websockets >= 15.")
+        self.dial = connect
+        self.socket_error = WebSocketException
         self.local = httpx.AsyncClient(
             base_url="http://127.0.0.1",
             transport=httpx.ASGITransport(app=self.host.app()),
@@ -98,7 +111,7 @@ class CloudBridge:
         delay = 1
         while self.host.connected and time.time() < self.expires:
             try:
-                async with dial(
+                async with self.dial(
                     self.url,
                     additional_headers={"Authorization": "Bearer " + self.host_ticket},
                     compression=None,
@@ -123,7 +136,7 @@ class CloudBridge:
                     finally:
                         notifier.cancel()
                         await asyncio.gather(notifier, return_exceptions=True)
-            except (OSError, WebSocketException, TimeoutError):
+            except (OSError, self.socket_error, TimeoutError):
                 pass
             self.ready.clear()
             await asyncio.sleep(delay)
