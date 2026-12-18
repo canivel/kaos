@@ -61,6 +61,7 @@ def test_keep_nearby_suggestions_distinct_and_within_limits(values):
 
 @pytest.mark.asyncio
 async def test_plan_from_explicit_stub_inventory(tmp_path):
+    from types import SimpleNamespace
     from unittest.mock import AsyncMock
     from kaos.harness import factory_inputs
     from kaos.harness.workspace import Workspace
@@ -70,11 +71,14 @@ async def test_plan_from_explicit_stub_inventory(tmp_path):
     goal = "Use brief.md. Check with python test.py."
     names = ["brief.md", "pkg/size.py", "test.py"]
     spec = "- `pkg/size.py`: scale(x) returns x+1."
-    with Workspace(tmp_path, strict=True, network=False) as ws:
+    with Workspace(tmp_path, network=False) as ws:
         ws.write_text("pkg/size.py", "# pending\n")
+        # This inventory check only reads files. Expose no command runner,
+        # including on systems without a process sandbox.
+        files = SimpleNamespace(root=ws.root, resolve=ws.resolve, read_text=ws.read_text)
 
         async def eligible(paths=names, text=spec, hooks=None):
-            return await factory_inputs.documented_stubs(ws, paths, goal, text, perms, hooks)
+            return await factory_inputs.documented_stubs(files, paths, goal, text, perms, hooks)
 
         assert await eligible()
         assert not await eligible(names + ["unmentioned.txt"])
