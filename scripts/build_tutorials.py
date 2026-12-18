@@ -284,6 +284,29 @@ def markdown(item):
     return "\n".join(lines)
 
 
+# The website explains user actions. Keep the original narration and captions
+# alongside the recordings without repeating internal scoring rules on the site.
+WEB_STEPS = {
+    ("routing", "Enable automatic choice"): "Enter your acceptance command. Enable automatic selection to use results from earlier builds, or leave it off to keep your chosen order.",
+    ("routing", "Read the evidence"): "Open the previous attempts and compare their test results. Check that the command worked before drawing conclusions about a model.",
+    ("routing", "Inspect the next choice"): "Preview the suggested model for the next build. Replace the example names with the models you connected.",
+    ("behavior", "Read the proof"): "Check that the new test catches the original bug and passes on the fix. Investigate inconsistent results before relying on it.",
+    ("retire", "Read the comparison"): "Open the check’s recent results. Look for repairs that broke something that used to work.",
+    ("retire", "Decide whether to retire"): "Choose Keep or Retire in review mode. In Automatic mode, Kaos can retire a check that repeatedly causes regressions. Retiring a check leaves your project files in place.",
+    ("browser-checks", "Apply and remember"): "Confirm the retry saves just one photo. Apply the fix and open Learning to check whether the scenario is active or awaiting review.",
+    ("levels", "Check a new example"): "Compare the names in photo import and field notes. Check that the proposed correction also works for the barn owl in species lookup.",
+    ("levels", "See what counted"): "Open Observation history to see which results contributed to the specialist’s level.",
+}
+
+
+def web_lesson(item):
+    steps = []
+    for step in item["steps"]:
+        summary = WEB_STEPS.get((item["id"], step["label"]))
+        steps.append(dict(step, text=summary, detail="") if summary else step)
+    return dict(item, steps=steps)
+
+
 def main():
     lessons = json.loads((DOCS / "library.json").read_text(encoding="utf-8"))
     n = len(lessons)
@@ -321,8 +344,9 @@ def main():
                 f"| [{item['title']}]({slug}.md) | [▶ {clock(round(item['duration']))}]({BASE}/learn/{slug}) |"
             )
             write(DOCS / f"{slug}.md", markdown(item))
-            write(SITE / f"guides/{slug}.html", article(item, group[(i + 1) % len(group)]))
-            write(SITE / f"learn/{slug}.html", lesson_page(item, group[(i + 1) % len(group)]))
+            web = web_lesson(item)
+            write(SITE / f"guides/{slug}.html", article(web, group[(i + 1) % len(group)]))
+            write(SITE / f"learn/{slug}.html", lesson_page(web, group[(i + 1) % len(group)]))
         index.append("</div></section>")
         md.append("")
     write(DOCS / "README.md", "\n".join(md))

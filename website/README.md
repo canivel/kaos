@@ -18,27 +18,18 @@ From the linked `website/` folder, use `npx vercel` for a preview or
 - The shared header and footer are in each HTML file. The complete logo is
   `assets/kaos-wordmark.svg`. The K mark is in
   `assets/kaos.svg` and `favicon.svg`. The social preview is `assets/social.jpg`.
-- The memory illustration uses `assets/project-memory.webp`. Its animated path
-  in `index.html` follows the connections in the image. Check the expanded
-  section with the keyboard and reduced motion enabled.
 - `weave.js` draws the homepage trefoil with WebGL 2. Check drag, pause,
   reduced motion, the static fallback (`assets/weave.jpg`) and mobile scrolling.
-- `site.js` handles navigation, the recording chapters, the interactive gateway replay and
-  copying install commands.
-- The homepage comparison uses the [49-task development retest](../benchmarks/matched/paired-results/README.md).
-  Label the development retest and link to the full report for earlier builds. Run `node --test website/tests/*.cjs` to verify the scores against the saved runs.
-  Vercel excludes the earlier leaderboard pages and their data.
+- `site.js` handles navigation, chapter playback, the demo selector and copy buttons.
+- Check the [132-project results](../docs/benchmarks-4.md) against the saved runs with `node --test website/tests/*.test.cjs`. Historical comparisons stay in the test fixtures.
+- Keep public copy focused on user actions and outcomes. Leave scoring formulas, activation thresholds and internal prompts out of pages and client scripts. Vercel excludes test fixtures, raw JSON, transcript files and video files.
 - Check current GitHub release assets before linking to binaries. The install
   page uses the stable names on the latest release. Test all four downloads. Update the version and release notes link when a release ships.
 - The desktop guide links to the released tag. Update it alongside the release notes.
 
 ## Desktop recordings
 
-The [Arena recording](../examples/arena/README.md) follows two corrections with GPT and a fresh conversation with local Qwen. The landscape and portrait cuts run for 2 minutes 35 seconds. Keep the posters, MP4s, English captions, chapter times and recording notes aligned. The gateway replay reads mock provider call counts from `assets/gateway.json`. Regenerate them with `node examples/gateway/replay.js > website/assets/gateway.json`. The scoreboard replay reads the recorded test results. Regenerate them from the repository root with `node examples/arena/replay.js > website/assets/arena.json`. The [previous two-app example](../examples/two-apps/README.md) remains available.
-
-The [team recording](../examples/team-board/README.md) runs for 2 minutes 36 seconds. It uses two checkouts and a committed test. Keep both cuts, posters, team.vtt and chapter times aligned. Each player has independent controls. Starting one closes the other.
-
-[Parallel agents](https://youtu.be/jOm61-NxBro) uses one 107-second landscape recording at all breakpoints. The player loads YouTube only after a click. Captions and speed controls are in the YouTube player. Run `node --test website/tests/player.test.cjs` from the project root. When updating the retention experiment, copy the fixtures and results from `benchmarks/branch_retention/` to `website/assets/retention-{fixtures,results,fresh,followup,gpt,extended}.json`. The tests compare the copies to their source.
+Use the four demo links to switch between recordings. Check chapter playback, deep links and the browser back button. Changing demos should stop the previous player.
 
 ## Software factory
 
@@ -48,9 +39,7 @@ Run `node --test website/tests/player.test.cjs` from the repository root. Test t
 
 ## Developers and documentation
 
-`/developers` generates a three-worker plan in the browser. Its default tasks, commands and dependencies must match [the festival example](../examples/festival/plan.json). `/docs` is a searchable local guide. Both pages use `guides.js`, `guides.css` and the shared navigation and copy buttons. Vercel serves both HTML files through clean URLs. Preserve the anchors when linking from GitHub.
-
-Run `node --test website/tests/*.test.cjs` from the repository root. Verify the plan with two distinct names, one model with selection off and duplicate names with selection on. Check the mobile menu, keyboard guide search, deep links and copy buttons before deploying.
+The developer page covers CLI and MCP setup. The docs page has searchable written tutorials and quick answers. Check both searches at mobile widths. Use the website summaries in `scripts/build_tutorials.py` for steps that need different wording from the recording.
 
 ## Mac installer selection
 

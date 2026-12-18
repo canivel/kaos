@@ -1,0 +1,36 @@
+<section class="wrap fixes" id="factory-paired" aria-labelledby="factory-paired-title">
+    <p class="label">40 new requests · 240 attempts · Local Qwen3.8 27B</p>
+    <h2 id="factory-paired-title">What changed in Factory 3.9?</h2>
+    <p>Factory 3.9 passed 80.0% of the cases, up from 73.3% in 3.8. It used 63.1% fewer tokens per successful change, including tokens spent on failures.</p>
+    <table aria-label="Factory with automatic learning on 120 variants per release">
+      <thead><tr><th scope="col">Version</th><th scope="col">Passed</th><th scope="col">Tokens<br>per pass ↓</th><th scope="col">Team<br>replay</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">Factory 3.9</th><td data-label="Passed">80.0%</td><td data-label="Tokens / pass">1,812</td><td data-label="Team replay">79.2%</td></tr>
+      <tr><th scope="row">Factory 3.8</th><td data-label="Passed">73.3%</td><td data-label="Tokens / pass">4,907</td><td data-label="Team replay">71.7%</td></tr>
+      </tbody>
+    </table>
+    <p class="method">Each version tried 120 small Python edits with automatic learning. A pass required the project tests, independent examples and changes to exactly the requested files.</p>
+    <p class="method"><strong>Team replay</strong> shows how often a shared check caught the original bug in a fresh clone and left working code alone. We counted all 120 attempts, including those that produced no check.</p>
+    <a class="link" href="https://github.com/canivel/kaos/blob/main/benchmarks/factory/december-results.md">See the results, regressions and method ↗</a>
+  </section>
+  <section class="wrap fixes" id="factory-results" aria-labelledby="factory-results-title">
+    <details><summary>Earlier comparison of four Kaos workflows</summary>
+    <p class="label">40 feature requests · 480 runs · Local Qwen3.8 27B</p>
+    <h2 id="factory-results-title">How often did the code work?</h2>
+    <p>We tried each request from three starting points. Every workflow got the same 120 tasks. We ran the project tests and checked the answers against examples the model never saw.</p>
+    <table aria-label="Kaos workflows on 120 variants each">
+      <thead><tr><th scope="col">Workflow</th><th scope="col">Correct</th><th scope="col">Correct with<br>exact files</th><th scope="col">Median time</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">3.7.1 single agent</th><td data-label="Correct">70.8%</td><td data-label="Correct with exact files">18.3%</td><td data-label="Median time">266.3 s</td></tr>
+        <tr><th scope="row">3.7.1 Swarm</th><td data-label="Correct">5%</td><td data-label="Correct with exact files">5%</td><td data-label="Median time">154.4 s</td></tr>
+        <tr><th scope="row">3.8 Factory · Learning off</th><td data-label="Correct">85%</td><td data-label="Correct with exact files">85%</td><td data-label="Median time">127.2 s</td></tr>
+        <tr><th scope="row">3.8 Factory · Auto</th><td data-label="Correct">77.5%</td><td data-label="Correct with exact files">73.3%</td><td data-label="Median time">63.3 s</td></tr>
+      </tbody>
+    </table>
+    <p class="method">Correct means both sets of tests passed. Exact files also requires changing only the named source and test files. Time includes failures. Each task had eight model calls, including Swarm planning. These small Python projects shared one Mac.</p>
+    <p class="scope"><strong>What did the team learn?</strong> Factory passed the most tasks with learning off. Auto was faster and saved checks on 77 of its 88 exact passes. In fresh clones those checks caught all 77 returning faults and flagged no working versions.</p>
+    <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v4.0.0/benchmarks/factory#feature-matrix">Inspect all 480 runs and the team replay ↗</a>
+    <p class="scope"><strong>Kaos 3.8 regression run.</strong> On 16 familiar projects, 3.8 passed 93.75% and identified 93.75% of returning bugs. In this rerun 3.7.1 scored 81.25% on both. Each version ran once per project. Both missed a delay cap.</p>
+    <a class="link" href="https://github.com/canivel/kaos/tree/desktop-v4.0.0/benchmarks/factory#kaos-38-regression-run">See the missed case and full results ↗</a>
+      </details>
+  </section>

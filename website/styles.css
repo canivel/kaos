@@ -621,3 +621,15 @@ nav [aria-current=page]{color:var(--accent)}
   #factory-paired tbody th {grid-column:1/-1}
   #factory-paired td:before {font-size:clamp(10px,3vw,13px)}
 }
+
+.showcase section { scroll-margin-top: 148px }
+.showcase section[hidden] { display:none }
+.demo-links { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 32px }
+.demo-links a { color:var(--text); font-weight:500; border:1px solid #494455; border-radius:24px; padding:10px 17px; font-size:15px }
+.demo-links a:hover { border-color:var(--accent) }
+.demo-links [aria-current] { background:var(--accent); color:#121018; border-color:transparent }
+@media(max-width:600px) {
+  .showcase section { scroll-margin-top:175px }
+  .demo-links { display:grid; grid-template-columns:1fr 1fr }
+  .demo-links a { text-align:center; padding:10px 3px; font-size:14px }
+}
