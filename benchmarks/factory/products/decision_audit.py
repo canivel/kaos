@@ -41,6 +41,7 @@ if __name__ == "__main__":
     group.add_argument("--branches", action="store_true")
     group.add_argument("--frontiers", action="store_true")
     group.add_argument("--sequences", action="store_true")
+    group.add_argument("--handoffs", action="store_true")
     group.add_argument("--prose", action="store_true")
     group.add_argument("--interactions", action="store_true")
     args = parser.parse_args()
@@ -51,6 +52,8 @@ if __name__ == "__main__":
         import frontiers as suite
     if args.interactions:
         import interactions as suite
+    if args.handoffs:
+        import handoffs as suite
     if args.sequences:
         import sequences as suite
     if args.prose:

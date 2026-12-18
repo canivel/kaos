@@ -1,5 +1,7 @@
 # Matched product tasks
 
+[When should a Factory worker stop?](harness-study.md) covers the OpenCode and OpenHands source review, diagnostic repeats and six new projects with independent grading.
+
 [42 new projects with state and dependent functions](sequence-results.md) compares first attempts and tests the same withheld code again after changing how Factory checks predictions.
 
 [36 new projects described in ordinary English](prose-results.md) compares Kaos with OpenHands, OpenCode and the previous Kaos build. It separates first attempts from tests of changes made afterward.

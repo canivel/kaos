@@ -109,11 +109,14 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--prose", action="store_true")
     group.add_argument("--sequences", action="store_true")
+    group.add_argument("--handoffs", action="store_true")
     parser.add_argument(
         "--also", action="append", default=[], help="Confirm a separate repair change as well."
     )
     args = parser.parse_args()
     suite = interactions
+    if args.handoffs:
+        import handoffs as suite
     if args.sequences:
         import sequences as suite
     if args.prose:
