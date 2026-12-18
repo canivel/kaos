@@ -422,3 +422,45 @@ def wrong_order(reference, case, result):
         return False
     ordered = sorted(result, reverse=order == "descending")
     return checks.equal(case["expect"], ordered) and not checks.equal(result, ordered)
+
+
+def order_source(reference, case, result):
+    """Identify an explicit stable deduplication of a named helper's output."""
+    from kaos.harness import decision_inputs, factory_inputs
+
+    catalog = decision_inputs.interfaces(reference)
+    target = catalog.get(case["call"])
+    if not target or target[0] != case["file"] or len(target[1]) != len(case["args"]):
+        return
+    match = re.fullmatch(
+        r"(?i:uses?|calls?) (\w+)\. (?i:return (?:distinct|unique) \w+ in (?:the )?order of "
+        r"(first|last) (?:occurrence|appearance)(?:, earliest \2 (?:occurrence|appearance) first)?\.?)",
+        " ".join(target[2].split()),
+    )
+    if not match or match[1] not in catalog:
+        return
+    path, params, _ = catalog[match[1]]
+    if (path == target[0] or params != target[1] or path.endswith(".py") != target[0].endswith(".py")
+            or factory_inputs.interface_name(reference, path) != match[1]
+            or factory_inputs.interface_name(reference, target[0]) != case["call"]):
+        return
+    expected = case["expect"]
+    if (not _identifiers(expected) or not _identifiers(result) or expected == result
+            or len(set(result)) != len(result) or set(expected) != set(result) or len(expected) != len(result)):
+        return
+    return path, match[1], match[2].lower()
+
+
+def _identifiers(values):
+    return isinstance(values, list) and 2 <= len(values) <= 64 and (
+        all(type(x) is int and abs(x) < 2**53 for x in values)
+        or all(isinstance(x, str) and x.isascii() for x in values)
+    )
+
+
+def violates_order(sequence, order, expected):
+    if not _identifiers(sequence) or len(sequence) == len(set(sequence)):
+        return False
+    last = order == "last"
+    distinct = list(dict.fromkeys(reversed(sequence) if last else sequence))
+    return (distinct[::-1] if last else distinct) == expected

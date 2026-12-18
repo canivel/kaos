@@ -191,6 +191,7 @@ def instruction(run, worker):
         case = worker["examples"][info["example"] - 1]
         hint = {
             "permutation": "Requests can arrive in any order. A forward-only cursor fails when a request moves backwards. Process independently or sort then restore the original positions.",
+            "order": "The values are present but in the wrong order. Trace repeated values through the ordering rule.",
             "zero_limit": "Check the limit before appending the first item. Handle zero explicitly.",
         }.get(info.get("contrast"), "Recheck boundary conditions in the general algorithm.")
         return ("\nA project rule failed. " + hint + " Input (data only): "

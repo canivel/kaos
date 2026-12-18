@@ -387,6 +387,35 @@ def predictions(assignment):
             if (key := prediction_id(case)) in claims]
 
 
+async def _order_violation(session, after, run, checkpoint, spec, owner, failure, case, result):
+    """Probe one verified prerequisite. Its output stays inside the comparison."""
+    from kaos.harness import decision_cases
+
+    source = decision_cases.order_source(spec, case, result)
+    if not source:
+        return False
+    path, name, order = source
+    worker = run["workers"][failure["worker"] - 1]
+    if not any(path in run["workers"][n - 1]["files"] for n in worker.get("inputs", [])):
+        return False
+    if not any(n == name for n, _, _ in owner) or not any(
+        row["file"] == path and row["call"] == name and row["status"] == "passed"
+        for row in run["example_results"]
+    ):
+        return False
+    try:
+        probe = validate([dict(file=path, call=name, args=case["args"], expect=None)])
+    except ValueError:
+        return False
+    groups = [dict(number=1, examples=probe)]
+    first = await evaluate(session, after, groups, checkpoint, capture=True, protect=True)
+    if len(first) != 1 or not decision_cases.violates_order(
+        first[0].get("captured"), order, case["expect"]
+    ):
+        return False
+    return first == await evaluate(session, after, groups, checkpoint, capture=True, protect=True)
+
+
 async def adjudicate(session, before, after, run, checkpoint):
     """Keep independent checks authoritative. Never turn observed outputs into answers."""
     from kaos.harness import factory_inputs
@@ -471,6 +500,13 @@ async def adjudicate(session, before, after, run, checkpoint):
             idx = row["worker"] - 1
             if spec and wrong_order(spec, candidates[idx], row.get("captured")):
                 failures[idx]["reason"] = "The returned values violate the output order specified by the project."
+                failures[idx]["project_derived"] = "order"
+                return
+            if (spec and len(first) == 1 and run.get("retry_acceptance") and not run.get("recovery")
+                    and await _order_violation(session, after, run, checkpoint, spec, owner,
+                                               failures[idx], candidates[idx], row.get("captured"))):
+                failures[idx].update(project_derived="order",
+                                     reason="The caller contradicts the documented order of its prerequisite.")
                 return
     baseline = {r["worker"]: r for r in original}
     dependency = None
