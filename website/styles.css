@@ -633,3 +633,10 @@ nav [aria-current=page]{color:var(--accent)}
   .demo-links { display:grid; grid-template-columns:1fr 1fr }
   .demo-links a { text-align:center; padding:10px 3px; font-size:14px }
 }
+
+@media(min-width:761px) and (max-width:1270px){
+  .top:has(nav a[href="contact.html"]) nav{margin:0;gap:clamp(10px,1.65vw,21px);font-size:14px}
+}
+@media(min-width:761px) and (max-width:910px){
+  .top:has(nav a[href="contact.html"]) .github{display:none}
+}

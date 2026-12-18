@@ -1,0 +1,52 @@
+.contact{min-height:calc(100svh - 205px);display:grid;grid-template-columns:1fr 1.25fr;align-items:center;gap:6vw;padding-block:clamp(42px,7vw,110px);position:relative;isolation:isolate}
+.contact::before{content:"";position:absolute;inset:0 -3vw;z-index:-1;background:radial-gradient(ellipse at 74% 40%,#7036dd24,transparent 62%),radial-gradient(#a08cff29 .9px,transparent 1px) center/22px 22px;mask-image:radial-gradient(ellipse at center,black 30%,transparent 72%)}
+.prompt,.bar,.terminal label,.terminal legend,#count,#status{font:14px/1.55 var(--mono)}
+.prompt,.bar .icon,.direct a,#again{color:var(--accent)}
+.prompt span{color:#72e7c2}
+.cursor{display:inline-block;margin-left:5px;width:8px;height:16px;vertical-align:-3px;background:currentColor}
+.intro-contact h1{font-size:clamp(58px,6vw,94px);letter-spacing:-.068em;line-height:1.01;margin:25px 0;font-weight:570}
+.intro-contact p{max-width:33ch;font-size:clamp(18px,1.5vw,22px);text-wrap:pretty}
+.direct{margin-top:35px;color:var(--muted)}
+.direct a:hover,#again:hover{text-decoration:underline}
+.terminal{min-width:0;border:1px solid #433855;background:#101015fa;box-shadow:0 30px 95px #0006,0 0 62px #9e6bfc0c;border-radius:20px;overflow:hidden}
+.bar{display:flex;align-items:center;gap:9px;border-bottom:1px solid #302c3e;background:linear-gradient(120deg,#211b31,#16151e);padding:16px 24px}
+.bar span{color:var(--text)}
+#contact-form{padding:clamp(21px,3vw,42px)}
+#contact-form fieldset{border:0;padding:0;margin:0;min-width:0}
+.terminal label,.terminal legend{display:block;color:#e9e6f2;margin-bottom:9px;padding:0}
+.terminal .decoy{display:none}
+.routes{display:grid;grid-template-columns:1fr 1.25fr;gap:10px}
+.routes label{display:flex;align-items:center;justify-content:center;gap:9px;border:1px solid #3e394e;background:var(--paper);border-radius:8px;padding:11px 0;cursor:pointer;margin:0;letter-spacing:-.04em}
+.routes label:has(:checked){border-color:#aa90f7;background:#251f36}
+.routes input{margin:0;accent-color:var(--accent)}
+#contact-form>label:not(.decoy){margin-top:22px}
+#email,#message{font:16px/1.5 Geist,sans-serif;border:1px solid #373441;display:block;background:#0a090f;color:var(--text);width:100%;border-radius:9px;padding:12px 14px}
+#message{resize:vertical;min-height:120px}
+#email::placeholder,#message::placeholder{color:var(--muted)}
+#count{float:right;font-size:12px;color:var(--muted)}
+#privacy{font-size:14px;margin:10px 0 24px}
+#submit{width:100%;justify-content:center}
+#submit:disabled{cursor:wait;opacity:.68}
+#status:not(:empty){margin:0 28px 30px;color:#ffb899;overflow-wrap:anywhere}
+#contact-form[hidden]+#status{margin:50px 28px 22px;color:#80e9c1}
+#again{margin:0 28px 42px}
+@media(prefers-reduced-motion:no-preference){
+ .cursor{animation:blink 1s steps(1) 4}
+ @keyframes blink{50%{opacity:0}}
+ .terminal{animation:open-terminal .38s ease-out}
+ @keyframes open-terminal{from{transform:translateY(10px);opacity:.2}}
+}
+@media(max-width:920px){
+ .contact{grid-template-columns:1fr;gap:28px;max-width:630px;width:92%}
+ .intro-contact h1{font-size:clamp(38px,8vw,54px);margin:14px 0;letter-spacing:-.06em}
+ .intro-contact h1 br,.direct br{display:none}
+ .intro-contact h1 br::after{content:" "}
+ .intro-contact p{max-width:none;font-size:17px}
+ .direct{margin-top:12px;font-size:14px}
+ .direct a{margin-left:4px}
+}
+@media(max-width:440px){
+ .routes label{font-size:12px;gap:5px}
+ #contact-form{padding:18px}
+ .bar{padding:13px 18px}
+}

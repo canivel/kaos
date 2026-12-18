@@ -2,7 +2,15 @@
 
 [www.kaosharness.com](https://www.kaosharness.com/) runs on the
 `kaos-harness` Vercel project. The root domain redirects to www. This is a
-static site with no build, tracking, third-party scripts or remote fonts.
+static site with one server function for the [contact form](contact.html).
+
+## Support and contact
+
+Run `npm ci --ignore-scripts` in `website/` before the Node tests. The form sends JSON to `/api/contact`. Support goes to `support@kaosharness.com` and general questions go to `contact@kaosharness.com`. The visitor’s address is only used for Reply-To and the plain text message. The API ignores any supplied destination.
+
+Use an SMTP-only app password for `website@kaosharness.com`. Set `KAOS_SMTP_PASSWORD` as a sensitive production variable in the kaos-harness Vercel project, then deploy. Keep credentials out of the client and repository. Without the variable the API returns 503. Use `vercel dev` to test the function locally. Check both recipient inboxes and Reply-To before making the form public. The burst limit is per warm function instance. A site-wide limit requires a shared rate limiter.
+
+## Static pages
 
 Run locally from the repository root with
 `npx serve website -l 4173`. Open
