@@ -11,11 +11,11 @@
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
   <a href="docs/tutorials/README.md"><strong>55 written and video tutorials</strong></a> · <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
-  <a href="#bug-fixes-and-regression-tests">Benchmarks</a> · <a href="https://github.com/canivel/kaos/issues/new/choose">Report a bug or suggest a feature</a>
+  <a href="#factory-benchmarks">Benchmarks</a> · <a href="https://github.com/canivel/kaos/issues/new/choose">Report a bug or suggest a feature</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.7" src="https://img.shields.io/badge/version-3.14.7-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 4.0.0" src="https://img.shields.io/badge/version-4.0.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -32,35 +32,33 @@ A skipped suite can still return exit code zero. Kaos flags recognized empty and
 
 [How Kaos matches checks to files](benchmarks/factory/scan-profile.md) · [How Kaos evaluates learning](docs/roadmap/durable-checks.md) · [Next harness and Factory experiments](docs/roadmap/harness-factory-priorities.md) · [How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](benchmarks/matched/paired-results/README.md)
 
-## Kaos 4.0 development preview
+## Kaos 4.0
 
-[Test state changes across two functions](docs/factory-examples.md#check-a-sequence-and-its-summary). In the [42-project private trial](benchmarks/factory/products/sequence-results.md), Kaos finished 73.8% of projects within budget, OpenHands 66.7% and OpenCode 47.6%. OpenHands led on code tested separately. Revised checks cleared six incorrect blocks on the original patches and kept two failing patches blocked. Those follow-ups are separate from the first-attempt scores.
+**Check how functions work together.** Suppose one function trims a reading, another limits its range and a third assigns a label. Each passes its own tests. The display can still be wrong if it calls them in the wrong order. Kaos can [derive a check for the whole calculation](docs/factory-examples.md#check-a-chain-of-functions) from your existing assertions, without another model call.
 
-[Turn a written requirement into a test](docs/factory-examples.md#turn-a-requirement-into-a-check). Factory can use a project assertion to verify an inferred rule before testing new inputs. In the [private 36-project comparison](benchmarks/factory/products/prose-results.md), Kaos completed 86.1% within budget, OpenHands 52.8% and OpenCode 47.2%. OpenCode led on code tested separately. Kaos checks detected 50% of seeded bugs on first attempts and 72.2% after revisions on the same projects. The gain was confined to projects using supported wording.
+- **Before building**, Factory reads documented interfaces and looks for matching examples in your acceptance test. Unsupported or conflicting evidence leaves the decision open.
+- **During verification**, Kaos runs the combined patch in an isolated copy. If you enabled a retry, a [verified failure can go back to the responsible worker](docs/factory-recovery.md). Finished prerequisites can stay in place.
+- **Before applying**, review [disputed predictions](docs/factory-examples.md#check-a-proposed-answer). A model prediction can be wrong even when the patch works.
 
-[Read the private 30-project comparison](benchmarks/factory/products/interaction-results.md). Kaos finished 83.3% of the projects within the same local Qwen4 budget, OpenHands 53.3% and OpenCode 36.7%. OpenCode led on requested files that passed in isolation. Kaos detected 43.3% of seeded bugs on first attempts and 50% after replaying improvements on those same projects. The gains required explicit project rules. [Try a two-step shopping cart check](docs/factory-examples.md#check-what-happens-after-a-second-event).
+[Get Kaos 4.0](https://www.kaosharness.com/download) · [Build from a specification](docs/factory-examples.md#build-two-files-from-a-short-specification) · [CLI](docs/cli-reference.md) · [MCP](docs/mcp-integration.md)
 
-[Compare Kaos, OpenHands and OpenCode on 24 projects](benchmarks/factory/products/frontier-results.md). With the same local Qwen4 model, Kaos completed 22 projects, OpenHands 12 and OpenCode eight. Eighteen Kaos runs needed no prediction decision. Both Kaos planners caught 11 of 24 seeded bugs. [Try deterministic checks from a project assertion](docs/factory-examples.md#derive-a-new-check-from-a-project-test).
+## Factory benchmarks
 
-[Read the nine-project follow-up](benchmarks/factory/products/decision-results.md). Factory completed seven projects with local Qwen4. Six needed no prediction review. The report also shows which submitted files passed independently and where the generated checks missed bugs.
+We gave three harnesses the same 132 small Python and JavaScript projects across four Kaos 4.0 development builds. Each got one attempt per project with local Qwen4, up to 24 calls and 180 seconds. **Kaos completed 109 projects**, OpenHands completed 75 and OpenCode completed 56.
 
-[Read the private 12-task comparison](benchmarks/factory/products/transfer-dec17-results.md). It separates completed runs, disputed predictions and code that passed only when regraded after the run ended.
+| Harness | Completed | Median time | Model calls per task | Files passed separately |
+| --- | ---: | ---: | ---: | ---: |
+| Kaos | **82.6%** | **21.1 s** | **6.8** | 82.6% |
+| OpenHands | 56.8% | 38.4 s | 14.8 | **87.9%** |
+| OpenCode | 42.4% | 47.4 s | 15.9 | 82.6% |
 
-[See which bugs your examples would catch](docs/factory-examples.md#test-whether-your-examples-catch-a-regression). Factory can try nearby inputs against temporary changes to trusted code. A disputed model prediction needs your review before you apply the patch.
+A completion required a successful exit, changes confined to the requested files and passing project and hidden tests. The runner applied reviewable Kaos patches in a disposable copy. **91 projects (68.9%) passed without a disputed prediction.** When we copied only the requested files into clean projects and ignored exit status, OpenHands led.
 
-The private 4.0 checkout includes [Factory acceptance examples](docs/factory-examples.md), [the original trials](benchmarks/factory/products/outcome-results.md) and [the eight-task comparison](benchmarks/factory/products/module-results.md).
+[Inspect the numbers, code and limitations](docs/benchmarks-4.md) · [See a six-project follow-up](benchmarks/factory/products/harness-study.md#fresh-comparison)
 
-[Build two files from a short specification](docs/factory-examples.md#build-two-files-from-a-short-specification) and [trace a failed check to the worker that can fix it](docs/factory-recovery.md#when-a-different-worker-produced-the-bad-input). The [private comparison](benchmarks/factory/products/independent-results.md) reports completion and code quality separately.
+### Local previews
 
-Before a refactor, [record what the working version does](docs/factory-examples.md#preserve-current-behavior). Kaos suggests inputs, runs them twice in offline copies and lets you review the answers before saving a regression check. See [the 24-task evaluation](benchmarks/factory/products/acceptance-results.md) for what it missed.
-
-The [4.0 roadmap](docs/roadmap/releases-39-41.md#one-40-release) brings together [team budgets and shared checks](docs/team-runners.md), managed remote access, [Slack, WhatsApp, Discord and Telegram](docs/messaging-pilot.md), and [iOS and Android](mobile/README.md). The current prototypes run locally. The public release still requires provider, device and hosted isolation tests.
-
-[Start a task from your phone](docs/phone-chat.md) in the local 4.0 preview. Select **Phone** in a desktop chat. Use the iOS simulator or Android emulator to follow the agent, inspect an edit, allow it once or deny it, then ask a follow-up. The agent runs on your computer.
-
-[Try an encrypted mobile review](docs/local-relay.md) with a disposable project. Run `kaos factory relay-check` to test the connection and revocation. For a phone preview, open **Factory → Pair a device → Encrypted relay**. The trial runs on your computer.
-
-In a configured development build, open **Factory → Build queue** to see available calls and requests awaiting a decision. Use `kaos factory team-status --cwd .` for budget details or `kaos factory message-status --cwd .` for delivery and review deadlines.
+[Share a team queue](docs/team-runners.md), [test messaging locally](docs/messaging-pilot.md) or [start a task from a phone simulator](docs/phone-chat.md). These optional previews require local setup. Hosted team access, production messaging and app store downloads remain in development.
 
 ## Bug fixes and regression tests
 

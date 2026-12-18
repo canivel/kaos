@@ -2,6 +2,10 @@
 
 [**Get the app**](app.md#install)　·　[**Watch a session**](https://www.kaosharness.com/#how)　·　[**Run the example**](../examples/arena/README.md)　·　[**Command reference**](cli-reference.md)
 
+## New in Kaos 4.0
+
+[Check a chain of functions](factory-examples.md#check-a-chain-of-functions) · [Review a proposed answer](factory-examples.md#check-a-proposed-answer) · [Inspect the benchmarks](benchmarks-4.md)
+
 ## Learn with Kaos
 
 [![Kaos planning a software factory build](../website/assets/tutorials/planning.webp)](https://www.kaosharness.com/learn/planning)

@@ -1,6 +1,40 @@
 # Test a requirement before applying a build
 
-Private Kaos 4.0 trial. The planner can propose small input and output examples during its existing planning call. The coordinator runs them on the combined patch in a separate offline copy. The model can misunderstand a requirement. Review the examples when the proposed answer looks wrong.
+In Kaos 4.0 the planner can propose small input and output examples during its existing planning call. The coordinator runs them on the combined patch in a separate offline copy. The model can misunderstand a requirement. Review the examples when the proposed answer looks wrong.
+
+## Check a chain of functions
+
+Suppose a display labels light readings. The sensor sends a string. A reading of exactly 100 belongs in the high range. Three helpers pass their tests, but the display could subtract one before it calls the last helper.
+
+Open the [sample contracts and project tests](../benchmarks/factory/products/linked_contracts.py). In a trusted project with the four modules, put these signatures in README.md.
+
+~~~text
+trimmed.py: trimmed(raw) Remove surrounding whitespace from a decimal string.
+level.py: level(s) Convert a decimal string to an integer and clamp to 0..255.
+zone.py: zone(n) Return 'low' if n < 100 and 'high' otherwise.
+display.py: display(raw) Return zone(level(trimmed(raw))).
+~~~
+
+Use literal assertions in a separate acceptance script such as owner.py.
+
+~~~python
+from trimmed import trimmed
+from level import level
+from zone import zone
+
+assert trimmed(" 100 ") == "100"
+assert level("100") == 100
+assert zone(100) == "high"
+~~~
+
+1. Open **Factory → Advanced**. Choose your project check and set the final acceptance command to **python3 -B owner.py**.
+2. Ask Kaos to implement the contracts in README.md. Select **Suggest plan** and open the assignment for display.py.
+3. Check the proposed example. The output from each assertion matches the next function’s input, so Kaos can derive that calling display with the original padded string must return **high**.
+4. Run the build. If the display returns **low**, inspect the integrated result. With retries enabled, Kaos can send the input to the responsible worker and run the checks again.
+
+The same process works for branches such as **gap(upper(xs), lower(xs))**. Both branches must agree on the same list. An assertion for one list cannot fill an evidence gap for another. The planner only joins explicit named calls and exact values from eligible project tests. It never runs the expression in the README. Missing evidence leaves a gap. Other model predictions can still appear in the plan.
+
+For a documented sequence of state transitions, Kaos can join up to four steps when the result of each step exactly matches the starting state of the next. The planner keeps at most three examples per assignment. Python and JavaScript support this automatic derivation. Use project tests for other languages or requirements outside the supported forms.
 
 ## Build two files from a short specification
 

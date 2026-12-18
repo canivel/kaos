@@ -1,0 +1,3434 @@
+{
+  "frontiers": {
+    "stencil": {
+      "task": "stencil",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "transit": {
+      "task": "transit",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "rangeset": {
+      "task": "rangeset",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "repeater": {
+      "task": "repeater",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "routecost": {
+      "task": "routecost",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "quartile": {
+      "task": "quartile",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "ordinal": {
+      "task": "ordinal",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "balances": {
+      "task": "balances",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "expression": {
+      "task": "expression",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "shelves": {
+      "task": "shelves",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "anagrams": {
+      "task": "anagrams",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "dial": {
+      "task": "dial",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "strip": {
+      "task": "strip",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "roller": {
+      "task": "roller",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "edits": {
+      "task": "edits",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "postfix": {
+      "task": "postfix",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "buffering": {
+      "task": "buffering",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "mirrors": {
+      "task": "mirrors",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "taxbands": {
+      "task": "taxbands",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "linelog": {
+      "task": "linelog",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "tally": {
+      "task": "tally",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "vending": {
+      "task": "vending",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "ownership": {
+      "task": "ownership",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "canvas": {
+      "task": "canvas",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    }
+  },
+  "interactions": {
+    "silo": {
+      "task": "silo",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            9,
+            [
+              6,
+              -3
+            ]
+          ],
+          "call": "feed",
+          "expect": 9,
+          "file": "line.py"
+        },
+        {
+          "args": [
+            12,
+            [
+              -3,
+              6
+            ]
+          ],
+          "call": "feed",
+          "expect": 12,
+          "file": "line.py"
+        },
+        {
+          "args": [
+            9,
+            [
+              6,
+              -3,
+              6
+            ]
+          ],
+          "call": "feed",
+          "expect": 12,
+          "file": "line.py"
+        }
+      ]
+    },
+    "backtrack": {
+      "task": "backtrack",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              "a"
+            ],
+            [
+              "b",
+              ".."
+            ]
+          ],
+          "call": "travel",
+          "expect": [
+            "a"
+          ],
+          "file": "journey.mjs"
+        },
+        {
+          "args": [
+            [
+              "a",
+              "b"
+            ],
+            [
+              "..",
+              "b"
+            ]
+          ],
+          "call": "travel",
+          "expect": [
+            "a",
+            "b"
+          ],
+          "file": "journey.mjs"
+        },
+        {
+          "args": [
+            [
+              "a"
+            ],
+            [
+              "b",
+              "..",
+              "b"
+            ]
+          ],
+          "call": "travel",
+          "expect": [
+            "a",
+            "b"
+          ],
+          "file": "journey.mjs"
+        }
+      ]
+    },
+    "airlock": {
+      "task": "airlock",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            "inner",
+            [
+              "close",
+              "outer"
+            ]
+          ],
+          "call": "simulate",
+          "expect": "outer",
+          "file": "access.py"
+        },
+        {
+          "args": [
+            "inner",
+            [
+              "close"
+            ]
+          ],
+          "call": "simulate",
+          "expect": "sealed",
+          "file": "access.py"
+        },
+        {
+          "args": [
+            "sealed",
+            [
+              "outer"
+            ]
+          ],
+          "call": "simulate",
+          "expect": "outer",
+          "file": "access.py"
+        }
+      ]
+    },
+    "ribbon": {
+      "task": "ribbon",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            "Go",
+            [
+              "CLEAR",
+              "Hi"
+            ]
+          ],
+          "call": "typeKeys",
+          "expect": "Hi",
+          "file": "edit.mjs"
+        },
+        {
+          "args": [
+            "Go",
+            [
+              "CLEAR"
+            ]
+          ],
+          "call": "typeKeys",
+          "expect": "",
+          "file": "edit.mjs"
+        },
+        {
+          "args": [
+            "",
+            [
+              "Hi"
+            ]
+          ],
+          "call": "typeKeys",
+          "expect": "Hi",
+          "file": "edit.mjs"
+        }
+      ]
+    },
+    "throttle": {
+      "task": "throttle",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "powerbank": {
+      "task": "powerbank",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "undoqueue": {
+      "task": "undoqueue",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "devicecounts": {
+      "task": "devicecounts",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "cascade": {
+      "task": "cascade",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "latches": {
+      "task": "latches",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "dock": {
+      "task": "dock",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                "x",
+                3
+              ],
+              [
+                "y",
+                3
+              ]
+            ]
+          ],
+          "call": "book",
+          "expect": "x",
+          "file": "dock.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                "y",
+                3
+              ],
+              [
+                "x",
+                3
+              ]
+            ]
+          ],
+          "call": "book",
+          "expect": "y",
+          "file": "dock.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                "x",
+                1
+              ],
+              [
+                "y",
+                3
+              ]
+            ]
+          ],
+          "call": "book",
+          "expect": "x",
+          "file": "dock.mjs"
+        }
+      ]
+    },
+    "forecast": {
+      "task": "forecast",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                "W",
+                20,
+                8
+              ],
+              [
+                "K",
+                20,
+                5
+              ]
+            ]
+          ],
+          "call": "recommend",
+          "expect": [
+            "K",
+            20,
+            5
+          ],
+          "file": "forecast.py"
+        },
+        {
+          "args": [
+            [
+              [
+                "K",
+                20,
+                5
+              ],
+              [
+                "W",
+                20,
+                8
+              ]
+            ]
+          ],
+          "call": "recommend",
+          "expect": [
+            "W",
+            20,
+            8
+          ],
+          "file": "forecast.py"
+        },
+        {
+          "args": [
+            [
+              [
+                "W",
+                10,
+                8
+              ],
+              [
+                "K",
+                20,
+                5
+              ]
+            ]
+          ],
+          "call": "recommend",
+          "expect": [
+            "K",
+            20,
+            5
+          ],
+          "file": "forecast.py"
+        }
+      ]
+    },
+    "claims": {
+      "task": "claims",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                "M",
+                1
+              ],
+              [
+                "Q",
+                1
+              ]
+            ]
+          ],
+          "call": "assign",
+          "expect": "Q",
+          "file": "assign.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                "Q",
+                1
+              ],
+              [
+                "M",
+                1
+              ]
+            ]
+          ],
+          "call": "assign",
+          "expect": "M",
+          "file": "assign.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                "M",
+                8
+              ],
+              [
+                "Q",
+                1
+              ]
+            ]
+          ],
+          "call": "assign",
+          "expect": "M",
+          "file": "assign.mjs"
+        }
+      ]
+    },
+    "runners": {
+      "task": "runners",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                9,
+                1
+              ],
+              [
+                9,
+                2
+              ]
+            ]
+          ],
+          "call": "fastest",
+          "expect": [
+            9,
+            1
+          ],
+          "file": "podium.py"
+        },
+        {
+          "args": [
+            [
+              [
+                9,
+                2
+              ],
+              [
+                9,
+                1
+              ]
+            ]
+          ],
+          "call": "fastest",
+          "expect": [
+            9,
+            2
+          ],
+          "file": "podium.py"
+        },
+        {
+          "args": [
+            [
+              [
+                5,
+                1
+              ],
+              [
+                9,
+                2
+              ]
+            ]
+          ],
+          "call": "fastest",
+          "expect": [
+            5,
+            1
+          ],
+          "file": "podium.py"
+        }
+      ]
+    },
+    "cinema": {
+      "task": "cinema",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "sessionslot": {
+      "task": "sessionslot",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "translations": {
+      "task": "translations",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "panels": {
+      "task": "panels",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "modes": {
+      "task": "modes",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "visitors": {
+      "task": "visitors",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                "b",
+                0,
+                1
+              ],
+              [
+                "x",
+                2,
+                3
+              ]
+            ],
+            0
+          ],
+          "call": "issue",
+          "expect": [],
+          "file": "issue.py"
+        }
+      ]
+    },
+    "labelsafe": {
+      "task": "labelsafe",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            " blue   TEA\t BLUE   tea "
+          ],
+          "call": "clean",
+          "expect": "blue-tea-blue-tea",
+          "file": "clean.py"
+        },
+        {
+          "args": [
+            " blue   TEA "
+          ],
+          "call": "clean",
+          "expect": "blue-tea",
+          "file": "clean.py"
+        },
+        {
+          "args": [
+            "  BLUE   tea "
+          ],
+          "call": "label",
+          "expect": "blue-t",
+          "file": "label.py"
+        }
+      ]
+    },
+    "unitprice": {
+      "task": "unitprice",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            121
+          ],
+          "call": "fee",
+          "expect": 3,
+          "file": "fee.mjs"
+        }
+      ]
+    },
+    "stops": {
+      "task": "stops",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              4,
+              9,
+              7,
+              11
+            ]
+          ],
+          "call": "motion",
+          "expect": 9,
+          "file": "motion.py"
+        }
+      ]
+    },
+    "recode": {
+      "task": "recode",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            "028"
+          ],
+          "call": "identifier",
+          "expect": [
+            8,
+            0,
+            2
+          ],
+          "file": "identifier.mjs"
+        }
+      ]
+    },
+    "watermark": {
+      "task": "watermark",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "chip": {
+      "task": "chip",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "coverage": {
+      "task": "coverage",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "marquee": {
+      "task": "marquee",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "signals": {
+      "task": "signals",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "blanks": {
+      "task": "blanks",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    }
+  },
+  "prose": {
+    "cashflow": {
+      "task": "cashflow",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              -4,
+              -5,
+              -4
+            ]
+          ],
+          "call": "ledger",
+          "expect": [
+            -4,
+            -9,
+            -13
+          ],
+          "file": "ledger.py"
+        },
+        {
+          "args": [
+            [
+              0,
+              4,
+              -4
+            ]
+          ],
+          "call": "ledger",
+          "expect": [
+            0,
+            4,
+            0
+          ],
+          "file": "ledger.py"
+        },
+        {
+          "args": [
+            [
+              4,
+              -7,
+              5
+            ]
+          ],
+          "call": "deficit",
+          "expect": 3,
+          "file": "deficit.py"
+        }
+      ]
+    },
+    "climbchart": {
+      "task": "climbchart",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              -1,
+              -2,
+              -1
+            ]
+          ],
+          "call": "peaks",
+          "expect": [
+            -1,
+            -1,
+            -1
+          ],
+          "file": "peaks.mjs"
+        },
+        {
+          "args": [
+            [
+              0,
+              1,
+              -1
+            ]
+          ],
+          "call": "peaks",
+          "expect": [
+            0,
+            1,
+            1
+          ],
+          "file": "peaks.mjs"
+        },
+        {
+          "args": [
+            [
+              1,
+              6,
+              2
+            ]
+          ],
+          "call": "peaks",
+          "expect": [
+            1,
+            6,
+            6
+          ],
+          "file": "peaks.mjs"
+        }
+      ]
+    },
+    "thermals": {
+      "task": "thermals",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              -2,
+              -3,
+              -2
+            ]
+          ],
+          "call": "floors",
+          "expect": [
+            -2,
+            -3,
+            -3
+          ],
+          "file": "floors.py"
+        },
+        {
+          "args": [
+            [
+              0,
+              2,
+              -2
+            ]
+          ],
+          "call": "floors",
+          "expect": [
+            0,
+            0,
+            -2
+          ],
+          "file": "floors.py"
+        },
+        {
+          "args": [
+            [
+              8,
+              2,
+              5
+            ]
+          ],
+          "call": "floors",
+          "expect": [
+            8,
+            2,
+            2
+          ],
+          "file": "floors.py"
+        }
+      ]
+    },
+    "wheelpress": {
+      "task": "wheelpress",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                6,
+                "a"
+              ],
+              [
+                1,
+                "b"
+              ]
+            ],
+            [
+              6,
+              1
+            ]
+          ],
+          "call": "history",
+          "expect": [
+            "a",
+            "b"
+          ],
+          "file": "history.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                6,
+                "a"
+              ],
+              [
+                1,
+                "b"
+              ]
+            ],
+            [
+              6,
+              1,
+              6,
+              6
+            ]
+          ],
+          "call": "history",
+          "expect": [
+            "a",
+            "b",
+            "a",
+            "a"
+          ],
+          "file": "history.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                6,
+                "a"
+              ],
+              [
+                1,
+                "b"
+              ]
+            ],
+            [
+              1
+            ]
+          ],
+          "call": "history",
+          "expect": [
+            "b"
+          ],
+          "file": "history.mjs"
+        }
+      ]
+    },
+    "readprogress": {
+      "task": "readprogress",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              -1,
+              1,
+              -1,
+              0
+            ]
+          ],
+          "call": "pages",
+          "expect": [
+            1,
+            2,
+            1,
+            1
+          ],
+          "file": "pages.py"
+        },
+        {
+          "args": [
+            [
+              1,
+              -1,
+              -1,
+              1
+            ]
+          ],
+          "call": "pages",
+          "expect": [
+            2,
+            1,
+            1,
+            2
+          ],
+          "file": "pages.py"
+        },
+        {
+          "args": [
+            [
+              5,
+              -2,
+              1
+            ]
+          ],
+          "call": "revisits",
+          "expect": 0,
+          "file": "revisits.py"
+        }
+      ]
+    },
+    "triplog": {
+      "task": "triplog",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "relock": {
+      "task": "relock",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "tollcap": {
+      "task": "tollcap",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                1,
+                2
+              ],
+              [
+                1,
+                8
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            6
+          ],
+          "call": "fares",
+          "expect": [
+            2,
+            4,
+            0
+          ],
+          "file": "fares.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                1,
+                2
+              ],
+              [
+                1,
+                8
+              ]
+            ],
+            6
+          ],
+          "call": "savings",
+          "expect": 4,
+          "file": "savings.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                1,
+                2
+              ],
+              [
+                1,
+                8
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            6
+          ],
+          "call": "savings",
+          "expect": 6,
+          "file": "savings.mjs"
+        }
+      ]
+    },
+    "seatswap": {
+      "task": "seatswap",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "renewals": {
+      "task": "renewals",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "signrun": {
+      "task": "signrun",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "scorepad": {
+      "task": "scorepad",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "dispatchfare": {
+      "task": "dispatchfare",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                "b",
+                2
+              ],
+              [
+                "z",
+                2
+              ]
+            ]
+          ],
+          "call": "quote",
+          "expect": "b",
+          "file": "quote.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                "z",
+                2
+              ],
+              [
+                "b",
+                2
+              ]
+            ]
+          ],
+          "call": "quote",
+          "expect": "z",
+          "file": "quote.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                "b",
+                1
+              ],
+              [
+                "z",
+                2
+              ]
+            ]
+          ],
+          "call": "quote",
+          "expect": "b",
+          "file": "quote.mjs"
+        }
+      ]
+    },
+    "pitchdesk": {
+      "task": "pitchdesk",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                "m",
+                8
+              ],
+              [
+                "j",
+                8
+              ]
+            ]
+          ],
+          "call": "encore",
+          "expect": "j",
+          "file": "encore.py"
+        },
+        {
+          "args": [
+            [
+              [
+                "j",
+                8
+              ],
+              [
+                "m",
+                8
+              ]
+            ]
+          ],
+          "call": "encore",
+          "expect": "m",
+          "file": "encore.py"
+        },
+        {
+          "args": [
+            [
+              [
+                "m",
+                3
+              ],
+              [
+                "j",
+                8
+              ]
+            ]
+          ],
+          "call": "encore",
+          "expect": "j",
+          "file": "encore.py"
+        }
+      ]
+    },
+    "releasequeue": {
+      "task": "releasequeue",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                "x",
+                1
+              ],
+              [
+                "a",
+                2
+              ],
+              [
+                "v",
+                3
+              ]
+            ],
+            0
+          ],
+          "call": "deploy",
+          "expect": [],
+          "file": "deploy.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                "x",
+                1
+              ],
+              [
+                "a",
+                2
+              ],
+              [
+                "v",
+                3
+              ]
+            ],
+            1
+          ],
+          "call": "deploy",
+          "expect": [
+            "v"
+          ],
+          "file": "deploy.mjs"
+        }
+      ]
+    },
+    "prefixmail": {
+      "task": "prefixmail",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              "B",
+              "b",
+              "a",
+              "D"
+            ],
+            0
+          ],
+          "call": "page",
+          "expect": [],
+          "file": "page.py"
+        },
+        {
+          "args": [
+            [
+              "B",
+              "b",
+              "a",
+              "D"
+            ],
+            1
+          ],
+          "call": "page",
+          "expect": [
+            "B"
+          ],
+          "file": "page.py"
+        }
+      ]
+    },
+    "fastlane": {
+      "task": "fastlane",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            120
+          ],
+          "call": "fast",
+          "expect": true,
+          "file": "fast.mjs"
+        },
+        {
+          "args": [
+            119
+          ],
+          "call": "fast",
+          "expect": false,
+          "file": "fast.mjs"
+        },
+        {
+          "args": [
+            121
+          ],
+          "call": "fast",
+          "expect": true,
+          "file": "fast.mjs"
+        }
+      ]
+    },
+    "coldsupply": {
+      "task": "coldsupply",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            -8
+          ],
+          "call": "cool",
+          "expect": false,
+          "file": "cool.py"
+        },
+        {
+          "args": [
+            -9
+          ],
+          "call": "cool",
+          "expect": true,
+          "file": "cool.py"
+        },
+        {
+          "args": [
+            -7
+          ],
+          "call": "cool",
+          "expect": false,
+          "file": "cool.py"
+        }
+      ]
+    },
+    "cargo": {
+      "task": "cargo",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "contest": {
+      "task": "contest",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "librarylot": {
+      "task": "librarylot",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "segments": {
+      "task": "segments",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "ballotbox": {
+      "task": "ballotbox",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "cubicles": {
+      "task": "cubicles",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "slugline": {
+      "task": "slugline",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            " rED bUG\t Red Bug "
+          ],
+          "call": "slug",
+          "expect": "red-bug-red-bug",
+          "file": "slug.py"
+        },
+        {
+          "args": [
+            " rED bUG "
+          ],
+          "call": "slug",
+          "expect": "red-bug",
+          "file": "slug.py"
+        },
+        {
+          "args": [
+            "Red Bug\t Red Bug"
+          ],
+          "call": "slug",
+          "expect": "red-bug-red-bug",
+          "file": "slug.py"
+        }
+      ]
+    },
+    "envmap": {
+      "task": "envmap",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            " EAST_1__east_1 "
+          ],
+          "call": "label",
+          "expect": "EAST-1--EAST-1",
+          "file": "label.mjs"
+        },
+        {
+          "args": [
+            " EAST_1 "
+          ],
+          "call": "label",
+          "expect": "EAST-1",
+          "file": "label.mjs"
+        },
+        {
+          "args": [
+            "east_1__east_1"
+          ],
+          "call": "label",
+          "expect": "EAST-1--EAST-1",
+          "file": "label.mjs"
+        }
+      ]
+    },
+    "colorlookup": {
+      "task": "colorlookup",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                "u",
+                "jade"
+              ],
+              [
+                "b",
+                "red"
+              ]
+            ],
+            [
+              "u",
+              "b"
+            ]
+          ],
+          "call": "paint",
+          "expect": [
+            "jade",
+            "red"
+          ],
+          "file": "paint.py"
+        },
+        {
+          "args": [
+            [
+              [
+                "u",
+                "jade"
+              ],
+              [
+                "b",
+                "red"
+              ]
+            ],
+            [
+              "u",
+              "b",
+              "u",
+              "u"
+            ]
+          ],
+          "call": "paint",
+          "expect": [
+            "jade",
+            "red",
+            "jade",
+            "jade"
+          ],
+          "file": "paint.py"
+        },
+        {
+          "args": [
+            [
+              [
+                "u",
+                "jade"
+              ],
+              [
+                "b",
+                "red"
+              ]
+            ],
+            [
+              "b"
+            ]
+          ],
+          "call": "paint",
+          "expect": [
+            "red"
+          ],
+          "file": "paint.py"
+        }
+      ]
+    },
+    "pricingbands": {
+      "task": "pricingbands",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                8,
+                9
+              ],
+              [
+                4,
+                3
+              ]
+            ],
+            [
+              7,
+              2
+            ]
+          ],
+          "call": "quotes",
+          "expect": [
+            9,
+            3
+          ],
+          "file": "quotes.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                8,
+                9
+              ],
+              [
+                4,
+                3
+              ]
+            ],
+            [
+              7,
+              2,
+              7,
+              7
+            ]
+          ],
+          "call": "quotes",
+          "expect": [
+            9,
+            3,
+            9,
+            9
+          ],
+          "file": "quotes.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                8,
+                9
+              ],
+              [
+                4,
+                3
+              ]
+            ],
+            [
+              2
+            ]
+          ],
+          "call": "quotes",
+          "expect": [
+            3
+          ],
+          "file": "quotes.mjs"
+        }
+      ]
+    },
+    "metriclabel": {
+      "task": "metriclabel",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            " ram CACHE\t RAM cache "
+          ],
+          "call": "compact",
+          "expect": "ram-cache-ram-cache",
+          "file": "compact.py"
+        },
+        {
+          "args": [
+            " ram CACHE "
+          ],
+          "call": "compact",
+          "expect": "ram-cache",
+          "file": "compact.py"
+        },
+        {
+          "args": [
+            "RAM cache\t RAM cache"
+          ],
+          "call": "compact",
+          "expect": "ram-cache-ram-cache",
+          "file": "compact.py"
+        }
+      ]
+    },
+    "zonecodes": {
+      "task": "zonecodes",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                "a",
+                "east"
+              ],
+              [
+                "b",
+                "west"
+              ]
+            ],
+            [
+              "b2",
+              "a1"
+            ]
+          ],
+          "call": "resolve",
+          "expect": [
+            "west",
+            "east"
+          ],
+          "file": "resolve.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                "a",
+                "east"
+              ],
+              [
+                "b",
+                "west"
+              ]
+            ],
+            [
+              "b2",
+              "a1",
+              "b2",
+              "b2"
+            ]
+          ],
+          "call": "resolve",
+          "expect": [
+            "west",
+            "east",
+            "west",
+            "west"
+          ],
+          "file": "resolve.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                "a",
+                "east"
+              ],
+              [
+                "b",
+                "west"
+              ]
+            ],
+            [
+              "a1"
+            ]
+          ],
+          "call": "resolve",
+          "expect": [
+            "east"
+          ],
+          "file": "resolve.mjs"
+        }
+      ]
+    },
+    "fractions": {
+      "task": "fractions",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "routecanon": {
+      "task": "routecanon",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "nights": {
+      "task": "nights",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "rangespec": {
+      "task": "rangespec",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "packetbits": {
+      "task": "packetbits",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "deltacode": {
+      "task": "deltacode",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    }
+  },
+  "sequences": {
+    "gimbal": {
+      "task": "gimbal",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              -6,
+              1,
+              -1,
+              5
+            ]
+          ],
+          "call": "angles",
+          "expect": [
+            -3,
+            -2,
+            -3,
+            2
+          ],
+          "file": "angles.py"
+        },
+        {
+          "args": [
+            [
+              5,
+              -1,
+              1,
+              -4
+            ]
+          ],
+          "call": "angles",
+          "expect": [
+            6,
+            5,
+            6,
+            2
+          ],
+          "file": "angles.py"
+        },
+        {
+          "args": [
+            [
+              1,
+              -2,
+              4
+            ]
+          ],
+          "call": "motion",
+          "expect": 6,
+          "file": "motion.py"
+        }
+      ]
+    },
+    "hunger": {
+      "task": "hunger",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              2,
+              -1,
+              1,
+              -1
+            ]
+          ],
+          "call": "energy",
+          "expect": [
+            10,
+            9,
+            10,
+            9
+          ],
+          "file": "energy.mjs"
+        },
+        {
+          "args": [
+            [
+              1,
+              -1,
+              -1,
+              1
+            ]
+          ],
+          "call": "energy",
+          "expect": [
+            10,
+            9,
+            8,
+            9
+          ],
+          "file": "energy.mjs"
+        },
+        {
+          "args": [
+            [
+              -4,
+              2,
+              -2
+            ]
+          ],
+          "call": "resting",
+          "expect": 5,
+          "file": "resting.mjs"
+        }
+      ]
+    },
+    "vaultlevel": {
+      "task": "vaultlevel",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": [
+        {
+          "args": [
+            [
+              -3,
+              1,
+              -1,
+              2
+            ]
+          ],
+          "call": "reserves",
+          "expect": [
+            3,
+            4,
+            3,
+            5
+          ],
+          "file": "reserves.py"
+        },
+        {
+          "args": [
+            [
+              1,
+              -1,
+              -1,
+              1
+            ]
+          ],
+          "call": "reserves",
+          "expect": [
+            6,
+            5,
+            4,
+            5
+          ],
+          "file": "reserves.py"
+        },
+        {
+          "args": [
+            [
+              -1,
+              2
+            ]
+          ],
+          "call": "returnsMade",
+          "expect": 0,
+          "file": "returnsMade.py"
+        }
+      ]
+    },
+    "liftload": {
+      "task": "liftload",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": [
+        {
+          "args": [
+            [
+              -1,
+              1,
+              -1,
+              0
+            ]
+          ],
+          "call": "load",
+          "expect": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "file": "load.mjs"
+        },
+        {
+          "args": [
+            [
+              9,
+              -1,
+              1,
+              -8
+            ]
+          ],
+          "call": "load",
+          "expect": [
+            8,
+            7,
+            8,
+            0
+          ],
+          "file": "load.mjs"
+        },
+        {
+          "args": [
+            [
+              2,
+              -1,
+              1
+            ]
+          ],
+          "call": "rises",
+          "expect": 1,
+          "file": "rises.mjs"
+        }
+      ]
+    },
+    "grantpool": {
+      "task": "grantpool",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                5,
+                3
+              ],
+              [
+                7,
+                1
+              ],
+              [
+                5,
+                5
+              ],
+              [
+                5,
+                3
+              ]
+            ],
+            6
+          ],
+          "call": "grants",
+          "expect": [
+            3,
+            1,
+            3,
+            0
+          ],
+          "file": "grants.py"
+        },
+        {
+          "args": [
+            [
+              [
+                5,
+                3
+              ],
+              [
+                7,
+                1
+              ],
+              [
+                5,
+                5
+              ]
+            ],
+            6
+          ],
+          "call": "denied",
+          "expect": 2,
+          "file": "denied.py"
+        },
+        {
+          "args": [
+            [
+              [
+                5,
+                3
+              ],
+              [
+                7,
+                1
+              ],
+              [
+                5,
+                5
+              ],
+              [
+                5,
+                3
+              ]
+            ],
+            6
+          ],
+          "call": "denied",
+          "expect": 5,
+          "file": "denied.py"
+        }
+      ]
+    },
+    "loyaltywindow": {
+      "task": "loyaltywindow",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              "a",
+              "b",
+              "a",
+              "b",
+              "b"
+            ],
+            2
+          ],
+          "call": "counts",
+          "expect": [
+            1,
+            2,
+            2,
+            2,
+            1
+          ],
+          "file": "counts.mjs"
+        },
+        {
+          "args": [
+            [
+              "b",
+              "a"
+            ],
+            1
+          ],
+          "call": "counts",
+          "expect": [
+            1,
+            1
+          ],
+          "file": "counts.mjs"
+        }
+      ]
+    },
+    "parkinglot": {
+      "task": "parkinglot",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": [
+        {
+          "args": [
+            [
+              2,
+              1
+            ]
+          ],
+          "call": "occupied",
+          "expect": [
+            1,
+            2
+          ],
+          "file": "occupied.py"
+        }
+      ]
+    },
+    "radiohold": {
+      "task": "radiohold",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "undoqueue": {
+      "task": "undoqueue",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "drainpipe": {
+      "task": "drainpipe",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                1,
+                3
+              ],
+              [
+                3,
+                0
+              ],
+              [
+                0,
+                3
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                0
+              ]
+            ]
+          ],
+          "call": "pending",
+          "expect": [
+            1,
+            4,
+            1,
+            0,
+            1
+          ],
+          "file": "pending.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                3,
+                0
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          ],
+          "call": "busy",
+          "expect": 2,
+          "file": "busy.mjs"
+        },
+        {
+          "args": [
+            [
+              [
+                1,
+                3
+              ],
+              [
+                3,
+                0
+              ],
+              [
+                0,
+                3
+              ],
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                0
+              ]
+            ]
+          ],
+          "call": "busy",
+          "expect": 3,
+          "file": "busy.mjs"
+        }
+      ]
+    },
+    "teamturn": {
+      "task": "teamturn",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "lockerkeys": {
+      "task": "lockerkeys",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "pulses": {
+      "task": "pulses",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "wifiages": {
+      "task": "wifiages",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": [
+        {
+          "args": [
+            [
+              true,
+              false,
+              false
+            ],
+            0
+          ],
+          "call": "late",
+          "expect": 2,
+          "file": "late.mjs"
+        },
+        {
+          "args": [
+            [
+              true,
+              false,
+              false
+            ],
+            1
+          ],
+          "call": "late",
+          "expect": 1,
+          "file": "late.mjs"
+        }
+      ]
+    },
+    "depthsurvey": {
+      "task": "depthsurvey",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            4,
+            [
+              2,
+              -1,
+              3
+            ]
+          ],
+          "call": "distance",
+          "expect": 6,
+          "file": "distance.py"
+        }
+      ]
+    },
+    "trialpoints": {
+      "task": "trialpoints",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              1,
+              -1,
+              -1,
+              1
+            ]
+          ],
+          "call": "totals",
+          "expect": [
+            1,
+            0,
+            -1,
+            0
+          ],
+          "file": "totals.mjs"
+        },
+        {
+          "args": [
+            [
+              -1,
+              -2,
+              -1
+            ]
+          ],
+          "call": "totals",
+          "expect": [
+            -1,
+            -3,
+            -4
+          ],
+          "file": "totals.mjs"
+        },
+        {
+          "args": [
+            [
+              2,
+              0,
+              -1,
+              3
+            ]
+          ],
+          "call": "wins",
+          "expect": 1,
+          "file": "wins.mjs"
+        }
+      ]
+    },
+    "streakid": {
+      "task": "streakid",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              2,
+              3,
+              7,
+              4,
+              9
+            ]
+          ],
+          "call": "repeats",
+          "expect": 3,
+          "file": "repeats.py"
+        }
+      ]
+    },
+    "brightstrip": {
+      "task": "brightstrip",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              6,
+              1,
+              2,
+              0
+            ]
+          ],
+          "call": "dim",
+          "expect": 2,
+          "file": "dim.mjs"
+        }
+      ]
+    },
+    "congestion": {
+      "task": "congestion",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                3,
+                9
+              ],
+              [
+                7,
+                6
+              ]
+            ]
+          ],
+          "call": "remaining",
+          "expect": 3,
+          "file": "remaining.py"
+        }
+      ]
+    },
+    "photopicker": {
+      "task": "photopicker",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              -2,
+              5,
+              300
+            ]
+          ],
+          "call": "sample",
+          "expect": 255,
+          "file": "sample.mjs"
+        }
+      ]
+    },
+    "routingfees": {
+      "task": "routingfees",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "billunits": {
+      "task": "billunits",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              7,
+              7,
+              0,
+              4
+            ],
+            4
+          ],
+          "call": "bill",
+          "expect": 5,
+          "file": "bill.mjs"
+        },
+        {
+          "args": [
+            [
+              4,
+              5
+            ],
+            4
+          ],
+          "call": "bill",
+          "expect": 3,
+          "file": "bill.mjs"
+        }
+      ]
+    },
+    "transcript": {
+      "task": "transcript",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "biomes": {
+      "task": "biomes",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "denoms": {
+      "task": "denoms",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "latencyplot": {
+      "task": "latencyplot",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": [
+        {
+          "args": [
+            [
+              9,
+              9,
+              0,
+              4
+            ],
+            4
+          ],
+          "call": "bins",
+          "expect": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ]
+          ],
+          "file": "bins.mjs"
+        },
+        {
+          "args": [
+            [
+              4,
+              5
+            ],
+            4
+          ],
+          "call": "bins",
+          "expect": [
+            [
+              1,
+              2
+            ]
+          ],
+          "file": "bins.mjs"
+        }
+      ]
+    },
+    "wavefront": {
+      "task": "wavefront",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": [
+        {
+          "args": [
+            [
+              1,
+              -1,
+              -1,
+              1
+            ]
+          ],
+          "call": "ticks",
+          "expect": [
+            1,
+            0,
+            -1,
+            0
+          ],
+          "file": "ticks.py"
+        },
+        {
+          "args": [
+            [
+              -1,
+              -2,
+              -1
+            ]
+          ],
+          "call": "ticks",
+          "expect": [
+            -1,
+            -3,
+            -4
+          ],
+          "file": "ticks.py"
+        },
+        {
+          "args": [
+            [
+              0,
+              1,
+              -1
+            ]
+          ],
+          "call": "ticks",
+          "expect": [
+            0,
+            1,
+            0
+          ],
+          "file": "ticks.py"
+        }
+      ]
+    },
+    "origins": {
+      "task": "origins",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "nights": {
+      "task": "nights",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "timesheets": {
+      "task": "timesheets",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              [
+                1400,
+                20
+              ],
+              [
+                1400,
+                20
+              ],
+              [
+                1400,
+                20
+              ]
+            ],
+            60
+          ],
+          "call": "extra",
+          "expect": [
+            0,
+            60,
+            60
+          ],
+          "file": "extra.mjs"
+        }
+      ]
+    },
+    "pagecache": {
+      "task": "pagecache",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "wildcards": {
+      "task": "wildcards",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "paydown": {
+      "task": "paydown",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "expiryorder": {
+      "task": "expiryorder",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "linewrap": {
+      "task": "linewrap",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              "hi",
+              "us",
+              "go"
+            ],
+            5
+          ],
+          "call": "ragged",
+          "expect": 0,
+          "file": "ragged.py"
+        }
+      ]
+    },
+    "playlistmix": {
+      "task": "playlistmix",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "recipebook": {
+      "task": "recipebook",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "priceladder": {
+      "task": "priceladder",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              2,
+              1,
+              1
+            ],
+            [
+              4,
+              2
+            ]
+          ],
+          "call": "batches",
+          "expect": [
+            6,
+            2,
+            2
+          ],
+          "file": "batches.mjs"
+        }
+      ]
+    },
+    "deskspace": {
+      "task": "deskspace",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "lagmatch": {
+      "task": "lagmatch",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "batchstats": {
+      "task": "batchstats",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "checks": []
+    },
+    "fragile": {
+      "task": "fragile",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "checks": [
+        {
+          "args": [
+            [
+              2,
+              4,
+              1
+            ],
+            5
+          ],
+          "call": "spare",
+          "expect": [
+            3,
+            0
+          ],
+          "file": "spare.mjs"
+        }
+      ]
+    }
+  }
+}

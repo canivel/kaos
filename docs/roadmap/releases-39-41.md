@@ -20,7 +20,9 @@ The [harness and Software Factory priorities](harness-factory-priorities.md) exp
 
 ## One 4.0 release
 
-The [local 4.0 trial](../local-relay.md) connects both native clients to a temporary relay. The [messaging listener](../messaging-pilot.md#test-a-webhook) accepts status requests on loopback. Hosted deployment, provider accounts, physical devices and release approval remain open.
+Kaos 4.0.0 ships [Factory verification](../factory-examples.md) on desktop and Python. The team, messaging and mobile work below remains opt-in preview functionality. Production service rollout and app store builds require separate validation.
+
+The [local 4.0 trial](../local-relay.md) connects both native clients to a temporary relay. The [messaging listener](../messaging-pilot.md#test-a-webhook) accepts status requests on loopback. Production hosting, live provider coverage and physical device validation remain open.
 
 The team queue, paid remote access, four messaging integrations and both native clients share a release target. The order below describes testing. These features remain development previews until they work together.
 

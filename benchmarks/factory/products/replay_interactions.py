@@ -110,11 +110,19 @@ def main():
     group.add_argument("--prose", action="store_true")
     group.add_argument("--sequences", action="store_true")
     group.add_argument("--handoffs", action="store_true")
+    group.add_argument("--linked", action="store_true")
+    group.add_argument("--frontiers", action="store_true")
     parser.add_argument(
         "--also", action="append", default=[], help="Confirm a separate repair change as well."
     )
     args = parser.parse_args()
     suite = interactions
+    if args.frontiers:
+        if args.action != "isolate":
+            parser.error("--frontiers supports only the isolated control replay.")
+        import frontiers as suite
+    if args.linked:
+        import linked_contracts as suite
     if args.handoffs:
         import handoffs as suite
     if args.sequences:

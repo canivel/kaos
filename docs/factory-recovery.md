@@ -57,7 +57,7 @@ For an isolated walkthrough from a source checkout with Playwright and Chrome av
 
 ## When a different worker produced the bad input
 
-In the private 4.0 preview, a single visible assertion can identify the worker that owns a documented function. If that worker depends on others, Kaos can run their own planned examples in the sandbox. A failure pointing to just one prerequisite redirects the retry to that worker and rebuilds its dependents. Ambiguous results leave the original target in place.
+In Kaos 4.0, a single visible assertion can identify the worker that owns a documented function. If that worker depends on others, Kaos can run their own planned examples in the sandbox. A failure pointing to just one prerequisite redirects the retry to that worker and rebuilds its dependents. Ambiguous results leave the original target in place.
 
 This requires **Retry once** and stays within the original budget. For a literal project assertion, Kaos can replay the public call offline and report where the values first differ. For example, `result[0][1] is too high` identifies the second field of the first record. This hint omits the returned data and test logs. The check still runs on the combined result and the build still requires review. An example can be wrong, so inspect both the example and the implementation if the retry fails.
 

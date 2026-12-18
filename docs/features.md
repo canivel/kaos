@@ -17,6 +17,12 @@
 
 [See how Factory chooses workers](factory-planning.md) and [keep reusable checks](factory-cases.md) across builds.
 
+## Kaos 4.0.0
+
+- [Verify linked functions](factory-examples.md#check-a-chain-of-functions) using project assertions. Follow state through up to four steps, check shared inputs and keep conflicting predictions separate.
+- [Trace a failed check](factory-recovery.md) to the responsible worker. Enable one retry within the original budget. Unresolved examples still require review.
+- [Compare completion, time and independent file grades](benchmarks-4.md) on 132 matched projects.
+
 ## Kaos 3.14.7
 
 - If the connection drops after a file edit, [inspect the changes](project-checks.md#when-a-connection-drops-after-an-edit) with `/diff`. Use `/undo` before the next request to restore working files to their previous state. Kaos clears the old score and skips automatic reflection on the interrupted edit.
@@ -90,7 +96,7 @@ Kaos looks up the checks that apply to each changed file in the current project.
 
 ## Kaos 4.0 development previews
 
-[One release](roadmap/releases-39-41.md#one-40-release) covers the team queue, paid relay, messaging and both native clients. In the local messaging pilot, the queue distinguishes an unread message from a request awaiting a host decision.
+The following optional previews require separate configuration. Hosted access, live provider validation and mobile store distribution remain on the [roadmap](roadmap/releases-39-41.md#one-40-release).
 
 - [Team runners](team-runners.md) reserve a shared call budget, require a separate reviewer and protect a specific check revision. The local host can expose aggregate counts in the desktop queue, CLI and MCP.
 - [Phone chat](phone-chat.md) lets a paired simulator start tasks in the selected project, follow agent activity, answer individual permission requests and stop work. It shares the desktop agent and model budget.

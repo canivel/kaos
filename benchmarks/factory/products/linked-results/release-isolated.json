@@ -1,0 +1,182 @@
+{
+  "luminance": {
+    "task": "luminance",
+    "examples": 1,
+    "invalid": 0,
+    "unresolved": 0,
+    "correct": 1,
+    "repeated_owner": 0,
+    "distinguishes_fault": true,
+    "checks": [
+      {
+        "args": [
+          " 100 "
+        ],
+        "call": "display",
+        "expect": "high",
+        "file": "display.py"
+      }
+    ]
+  },
+  "badgelist": {
+    "task": "badgelist",
+    "examples": 1,
+    "invalid": 0,
+    "unresolved": 0,
+    "correct": 1,
+    "repeated_owner": 0,
+    "distinguishes_fault": true,
+    "checks": [
+      {
+        "args": [
+          " MaRS "
+        ],
+        "call": "label",
+        "expect": "[mar]",
+        "file": "label.mjs"
+      }
+    ]
+  },
+  "runway": {
+    "task": "runway",
+    "examples": 1,
+    "invalid": 0,
+    "unresolved": 0,
+    "correct": 1,
+    "repeated_owner": 0,
+    "distinguishes_fault": true,
+    "checks": [
+      {
+        "args": [
+          [
+            2,
+            -5,
+            7
+          ]
+        ],
+        "call": "span",
+        "expect": 12,
+        "file": "span.py"
+      }
+    ]
+  },
+  "signpost": {
+    "task": "signpost",
+    "examples": 1,
+    "invalid": 0,
+    "unresolved": 0,
+    "correct": 1,
+    "repeated_owner": 0,
+    "distinguishes_fault": true,
+    "checks": [
+      {
+        "args": [
+          "NE",
+          [
+            3,
+            -4
+          ]
+        ],
+        "call": "cell",
+        "expect": "NE:3,-4",
+        "file": "cell.mjs"
+      }
+    ]
+  },
+  "tuner": {
+    "task": "tuner",
+    "examples": 3,
+    "invalid": 0,
+    "unresolved": 0,
+    "correct": 3,
+    "repeated_owner": 0,
+    "distinguishes_fault": true,
+    "checks": [
+      {
+        "args": [
+          11,
+          [
+            3,
+            -5
+          ]
+        ],
+        "call": "listen",
+        "expect": 9,
+        "file": "listen.py"
+      },
+      {
+        "args": [
+          2,
+          [
+            -5,
+            6
+          ]
+        ],
+        "call": "listen",
+        "expect": 3,
+        "file": "listen.py"
+      },
+      {
+        "args": [
+          11,
+          [
+            3,
+            -5,
+            6
+          ]
+        ],
+        "call": "listen",
+        "expect": 3,
+        "file": "listen.py"
+      }
+    ]
+  },
+  "stencil": {
+    "task": "stencil",
+    "examples": 3,
+    "invalid": 0,
+    "unresolved": 0,
+    "correct": 3,
+    "repeated_owner": 0,
+    "distinguishes_fault": true,
+    "checks": [
+      {
+        "args": [
+          "ab",
+          [
+            "flip",
+            "drop"
+          ]
+        ],
+        "call": "paint",
+        "expect": "a",
+        "file": "paint.mjs"
+      },
+      {
+        "args": [
+          "ba",
+          [
+            "drop",
+            "!"
+          ]
+        ],
+        "call": "paint",
+        "expect": "a!",
+        "file": "paint.mjs"
+      },
+      {
+        "args": [
+          "ab",
+          [
+            "flip",
+            "drop",
+            "!"
+          ]
+        ],
+        "call": "paint",
+        "expect": "a!",
+        "file": "paint.mjs"
+      }
+    ]
+  }
+}

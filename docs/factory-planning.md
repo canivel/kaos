@@ -2,7 +2,7 @@
 
 In Software Factory, describe what should work. The model you’ve connected reads a temporary copy of the project and proposes one to six workers. Each gets a task and the project goal. Kaos handles permissions, verification and review.
 
-In the private 4.0 trial, the model can include [executable examples](factory-examples.md) for Python and JavaScript. Review them with the assignments. Kaos runs the examples after combining the changes.
+In Kaos 4.0, the model can include [executable examples](factory-examples.md) for Python and JavaScript. Review them with the assignments. Kaos runs the examples after combining the changes.
 
 ## Try two requests
 

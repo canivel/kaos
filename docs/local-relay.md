@@ -1,6 +1,6 @@
 # Try Kaos 4.0 on one computer
 
-Use this guide with the development checkout and its Python dependencies. Kaos 3.14.7 remains the public version. The examples run locally without a paid model, a provider account or a cloud deployment.
+Use this guide with the development checkout and its Python dependencies. The local relay is an optional preview in Kaos 4.0. The examples run locally without a paid model, a provider account or a cloud deployment.
 
 For an interactive agent, [start a task from your phone](phone-chat.md). The agent uses your normal model budget. The scripted Factory review below runs without a model.
 
