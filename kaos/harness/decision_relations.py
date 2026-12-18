@@ -65,14 +65,60 @@ def _choose(rule, facts):
         yield [rows[::-1]], pick(rows[::-1])
 
 
+def _composition(params, expression, lookup):
+    """Join literal calls from the outside in. Never evaluate project expressions."""
+    import ast
+
+    if len(expression) > 512 or not re.fullmatch(r"[a-zA-Z0-9_(), ]+", expression):
+        return
+    try:
+        root = ast.parse(expression, mode="eval").body
+    except (SyntaxError, ValueError, RecursionError):
+        return
+    if not isinstance(root, ast.Call) or sum(1 for _ in ast.walk(root)) > 48:
+        return
+    # Each partial solution binds parameter names to exact JSON values. A
+    # shared input must agree across branches, even for boolean vs integer.
+    remaining = 512
+
+    def bind(node, expected, env):
+        nonlocal remaining
+        if isinstance(node, ast.Name):
+            if node.id in params and (node.id not in env or encode(env[node.id]) == encode(expected)):
+                yield {**env, node.id: expected}
+            return
+        if (not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name)
+                or node.func.id in params or not node.args or node.keywords):
+            return
+        for args, value in lookup(node.func.id, len(node.args)):
+            remaining -= 1
+            if remaining < 0:
+                return
+            if node is not root and encode(expected) != encode(value):
+                continue
+            partial = [env]
+            for child, arg in zip(node.args, args, strict=True):
+                partial = [row for state in partial for row in bind(child, arg, state)]
+                if not partial or remaining < 0:
+                    break
+            if remaining < 0:
+                return
+            for row in partial:
+                yield (row, value) if node is root else row
+
+    rows = list(bind(root, None, {}))
+    if remaining >= 0:
+        for env, answer in rows:
+            if len(env) == len(params):
+                yield [env[k] for k in params], answer
+
+
 def _chain(params, rule, lookup):
-    """Evaluate a two-stage expression only by joining literal assertions."""
-    match = re.fullmatch(r"(?i:returns?) (\w+)\((\w+)\((\w+)\)\)\.?", rule)
-    if match and params == (match[3],):
-        for args, intermediate in lookup(match[2], 1):
-            for inputs, output in lookup(match[1], 1):
-                if encode(inputs[0]) == encode(intermediate):
-                    yield args, output
+    """Use only documented connections between tested exports."""
+    match = re.fullmatch(r"(?i:returns?) (.+?)\.?", rule)
+    if match and "(" in match[1]:
+        yield from _composition(params, match[1], lookup)
+        return
     if len(params) == 1:
         # Preserve helper spelling. Only the connecting language is case insensitive.
         natural = re.fullmatch(
@@ -96,11 +142,23 @@ def _chain(params, rule, lookup):
     if not batch or batch[2] != batch[3]:
         return
     steps = lookup(batch[1], 2)
-    # Consecutive transitions exercise state carry. Prioritize distinct states.
-    for (start, a), middle in sorted(steps, key=lambda step: equal(step[0][0], step[1])):
-        for (current, b), end in steps:
-            if encode(current) == encode(middle):
-                yield [start, [a, b]], end
+    # Exercise a carried state before a single step. Extend only exact paths.
+    ordered = sorted(steps, key=lambda step: equal(step[0][0], step[1]))
+    frontier = [([start, [event]], end) for (start, event), end in ordered]
+    for _ in range(2, 5):
+        following = []
+        for (start, history), current in frontier:
+            for (prior, event), end in ordered:
+                if encode(current) == encode(prior):
+                    following.append(([start, [*history, event]], end))
+                    if len(following) == 8:
+                        break
+            if len(following) == 8:
+                break
+        if not following:
+            break
+        yield from following
+        frontier = following
     for (start, event), end in steps:
         yield [start, [event]], end
 

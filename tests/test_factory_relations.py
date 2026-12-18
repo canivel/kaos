@@ -229,3 +229,38 @@ def test_reuse_a_duplicate_planner_slot_without_changing_project_or_saved_tests(
         ["0"],
         0,
     )
+
+
+def test_join_across_branches_requires_shared_inputs_and_exact_intermediates():
+    doc = """a.py: left(item) returns one identifier.
+b.py: right(item) returns another identifier.
+c.py: pair(a,b,region) joins two identifiers in the given region.
+d.py: route(region,item) Return pair(left(item), right(item), region)."""
+    facts = [("left", ["x"], 1), ("left", ["y"], 1), ("right", ["y"], 2),
+             ("pair", [1, 2, "eu"], "ok")]
+    assert derive(doc, facts) == [("route", ["eu", "y"], "ok")]
+    assert not derive(doc, facts[::2] + facts[-1:])
+    assert not derive(doc, facts, bad="right")
+    assert not derive(doc, facts + [("right", ["y"], 3)])
+    assert not derive(doc, facts[:-1] + [("pair", [True, 2, "eu"], "ok")])
+    assert not derive(doc.replace("region,item", "region,item,extra"), facts)
+    assert not derive(doc.replace("pair(left", "pair(other.left"), facts)
+    assert not derive(doc.replace("right(item),", "right(item) or 0,"), facts)
+    assert not derive(doc.replace("region).", "region). Unless invalid."), facts)
+
+
+def test_only_project_facts_may_close_a_long_chain():
+    doc = FLOW.replace("parse(trim(raw))", "format_id(parse(trim(raw)))")
+    doc += "\nd.py: format_id(n) formats the identifier."
+    facts = [("trim", [" a "], "a"), ("parse", ["a"], 7), ("format_id", [7], "ref-7")]
+    assert derive(doc, facts) == [("read", [" a "], "ref-7")]
+    guess = dict(file="b.py", call="parse", args=["a"], expect=7)
+    assert derive(doc, facts[::2], proposals=[guess]) == [("parse", ["a"], 7)]
+    assert not derive(doc, facts, saved=[dict(examples=[dict(guess, expect=8)])])
+
+
+def test_steps_can_carry_nested_state_beyond_the_second_transition():
+    facts = [("move", [{"pos": i}, ["step", i]], {"pos": i+1}) for i in range(3)]
+    assert ("advance", [{"pos": 0}, [["step", i] for i in range(3)]], {"pos": 3}) in derive(STATE, facts)
+    broken = facts[:2] + [("move", [{"pos": 2.0}, ["step", 2]], {"pos": 3})]
+    assert not any(len(a[1]) > 2 for _, a, _ in derive(STATE, broken))
