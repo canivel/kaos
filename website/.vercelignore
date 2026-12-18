@@ -9,3 +9,13 @@ assets/retention-*.json
 **/*.mp4
 **/*.webm
 **/*.mov
+assets/*.json
+assets/*.vtt
+assets/tutorials/*.vtt
+assets/factory/
+assets/project-memory.webp
+assets/weekly*.jpg
+assets/two-apps*.jpg
+assets/arena-mobile.jpg
+assets/team-mobile.jpg
+assets/digest.png

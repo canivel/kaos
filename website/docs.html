@@ -56,9 +56,9 @@
   </div>
 </header>
 <main id="main" class="guide wrap">
-<div class="docs-hero"><p class="label">Kaos &nbsp; / &nbsp; 3.12</p><h1>Documentation</h1>
-<p>Set up Kaos, run a build and verify what your next session remembers.</p>
-<div class="doc-links"><a href="guides/photo-import.html">Learn from two builds →</a><a href="blog/kaos-builds-kaos.html">How we used Kaos →</a><a href="#articles">Browse written tutorials ↓</a><a href="tutorials.html">Video library ↗</a><a href="#reference">Reference guides ↓</a></div></div>
+<div class="docs-hero"><p class="label">Kaos &nbsp; / &nbsp; 4.0.0</p><h1>Documentation</h1>
+<p>Connect a model, try your first build and share checks with your team.</p>
+<div class="doc-links"><a href="guides/photo-import.html">Learn from two builds →</a><a href="blog/kaos-builds-kaos.html">How we used Kaos →</a><a href="#articles">Browse written tutorials ↓</a><a href="tutorials.html">Video library ↗</a><a href="#reference">Quick answers ↓</a></div></div>
 <!-- guides:start -->
 <div class="reading" id="tutorials">
   <a class="feature-story" href="guides/browser-checks.html">
@@ -151,171 +151,60 @@
 <!-- guides:end -->
 <div id="reference" class="library">
 <aside aria-label="On this page"><label for="query">Find a guide</label><input type="search" id="query" placeholder="Search guides…" autocomplete="off">
-<p role="status" id="matches"></p><div class="topics"><a href="#install"><span>01</span>Install and connect a model</a>
-<a href="#factory"><span>02</span>Run a software factory build</a>
-<a href="#simple-build"><span>02a</span>Build from one prompt</a>
-<a href="#run-plan"><span>02b</span>Plan a local preview</a>
-<a href="#build-result"><span>02c</span>Play a local build</a>
-<a href="#retry"><span>02c+</span>Retry a failed check</a>
-<a href="#modules"><span>02d</span>Design a workflow</a>
-<a href="#patterns"><span>02e</span>Reuse a build pattern</a>
-
-<a href="#verification"><span>02f</span>Change checks in chat</a>
-<a href="#forecast"><span>02g</span>Forecast electricity use</a>
-<a href="#worker-plan"><span>02h</span>Plan the workers</a>
-<a href="#cases"><span>02i</span>Find missing cases</a>
-<a href="#browser"><span>03</span>One photo, two requests</a>
-<a href="#issues"><span>04</span>Reproduce an issue before editing</a>
-<a href="#checks"><span>05</span>Extend a deterministic check</a>
-<a href="#routing"><span>06</span>Route by acceptance results</a>
-<a href="#recovery"><span>07</span>Pause and resume</a>
-<a href="#benchmarks"><span>07.1</span>Factory benchmarks</a>
-<a href="#linked-functions"><span>07.2</span>Linked functions</a>
-<a href="#derived-checks"><span>07a</span>Checks from assertions</a>
-<a href="#capture-preview"><span>07b</span>Preserve behavior</a>
-<a href="#factory-retry-preview"><span>07c</span>Target a repair</a>
-<a href="#factory-inputs-preview"><span>07d</span>Protect inputs</a>
-<a href="#factory-dispute-preview"><span>07e</span>Review a prediction</a>
-<a href="#team-preview"><span>07f</span>Team queue · Preview</a><a href="#phone-chat"><span>07g</span>Phone chat · Preview</a><a href="#review-preview"><span>07h</span>Review a build · Preview</a>
-<a href="#team"><span>08</span>Share a check with your team</a>
-<a href="#troubleshooting"><span>09</span>Troubleshoot a blocked build</a>
-<a href="#schedule"><span>10</span>Schedule a fix</a>
+<p role="status" id="matches"></p><div class="topics">
+<a href="#install"><span>01</span>Connect your first model</a>
+<a href="#factory"><span>02</span>Build from one prompt</a>
+<a href="#build-result"><span>03</span>Try the result</a>
+<a href="#checks"><span>04</span>Keep a fix across models</a>
+<a href="#linked-functions"><span>05</span>Check a feature end to end</a>
+<a href="#team"><span>06</span>Share checks with teammates</a>
+<a href="#routing"><span>07</span>Change models</a>
+<a href="#patterns"><span>08</span>Reuse a project plan</a>
+<a href="#schedule"><span>09</span>Schedule work</a>
+<a href="#recovery"><span>10</span>Continue interrupted work</a>
+<a href="#troubleshooting"><span>11</span>Unblock a waiting task</a>
+<a href="#phone-chat"><span>12</span>Try local remote access</a>
+<a href="#benchmarks"><span>13</span>Compare benchmark results</a>
 </div>
 <a class="devlink" href="tutorials.html">All video tutorials →</a>
-<a class="devlink" href="developers.html">Developer example →</a></aside>
-<div class="manual"><section id="install"><p class="label">01 &nbsp; / &nbsp; Guide</p><h2>Install and connect a model</h2><p><a href="download.html">Download Kaos</a> for macOS, Windows or Linux. Open the app, connect a model and select a trusted folder. The factory uses models available to the built-in Kaos agent. Check <strong>Software updates</strong> in Settings for automatic updates.</p>
-<p>For the CLI, use a Python 3.11+ virtual environment. Install the router and MCP extras, then list your models.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>python3 -m pip install "kaos-harness[router,mcp]==4.0.0"
-kaos models ls
-kaos factory --help</code></pre></div><p><a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/docs/app.md">Desktop setup ↗</a> · <a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/docs/cli-reference.md#kaos-models">Model configuration ↗</a></p></section>
-<section id="factory"><p class="label">02 &nbsp; / &nbsp; Guide</p><h2>Run a software factory build</h2><p>Choose a trusted folder and describe what should work. In <strong>Simple</strong>, choose <strong>Plan and build</strong>. Your model decides how many workers to use, assigns tasks and identifies dependencies. In <strong>Advanced</strong>, choose <strong>Suggest plan</strong> to review and edit those choices before starting.</p>
-<p>Supply separate acceptance commands for requirements the suite misses. Choose an optional retry model. Review permissions and spending limits before starting. A replacement gets a fresh copy with the same prerequisites.</p>
-<p>Kaos tests the combined patch. Inspect the diff, acceptance results and proposed checks before you apply. Applying edits your local project. You decide when to commit or publish.</p><p><a href="developers.html#plan">Configure a three-worker example →</a></p></section>
-<section id="simple-build"><p class="label">Kaos 4.0.0 · Software Factory</p>
-<h2>Build a tip calculator from one prompt</h2>
-<p><a href="https://youtu.be/X90bRnZjMTo">Watch the local Qwen build on YouTube ↗</a></p>
-<p>A bill of 1,000 cents plus a 10% tip comes to 1,100 cents. Three people owe 367, 367 and 366 cents. Rounding each share independently would charge the group an extra cent.</p>
-<p>Open <strong>Software Factory → Simple</strong> with a model connected. Check the displayed folder or choose <strong>New folder</strong> for an empty project under <code>~/Kaos Projects</code>. Enter “Build a tip calculator in tips.py. The function split(total_cents, percent, people) returns each share in cents. Give the first diners any leftover pennies. Reject zero diners.”</p>
-<a href="assets/factory/simple-build.webp"><img class="plan-shot" src="assets/factory/simple-build.webp" alt="One calculator prompt in Simple mode with Plan and build" width="1320" height="890" loading="lazy"></a>
-<p>You have 4,000 characters for the project request. If you paste a longer brief, the editor keeps it and shows how much to remove. Switch to Advanced to split the work into assignments. Each worker gets the full request.</p>
-<p>Choose <strong>Plan and build</strong>. This authorizes edits and shell commands in temporary copies of a trusted project. Kaos uses your configured model, adapts any matching pattern, assigns the work and runs project checks. You can stop planning or stop an active build.</p>
-<p>In the recording, the folder already contained <code>smoke.py</code> and <code>acceptance.py</code>. The first checked an even split. The second checked the extra pennies and zero diners. Both passed. In an empty folder, Kaos asks a worker to write a smoke test and runs it with Python or Node. Treat that as a first check. The person or model that wrote the code also designed that test.</p>
-<p><strong>What the tests missed.</strong> We tried the same prompt in an empty folder. Both versions passed 1,001 extra checks covering whole-cent tips and zero diners. For a bill of 105 cents with a 15% tip, one version charged 120 cents in total and the other charged 121. The request never specified how to round a fractional cent. To require rounding the tip to the nearest cent, add <code>assert split(105, 15, 2) == [61, 60]</code> to the acceptance test.</p>
-<p>Review the patch before applying it. For manual choices, select <strong>Advanced</strong> before starting. Set worker assignments, dependencies, models, tests and timing there.</p>
+<a class="devlink" href="developers.html">CLI and MCP →</a></aside>
+<div class="manual">
+<section id="install"><h2>Connect your first model</h2>
+<p><a href="download.html">Install Kaos</a>, open a project you trust and connect a model. Ask a question about the project before you give the agent permission to edit.</p>
+<p><a href="guides/install.html">Read the tutorial →</a> · <a href="learn/install.html">Watch the video →</a></p></section>
+<section id="factory"><span id="simple-build"></span><span id="worker-plan"></span><h2>Build from one prompt</h2>
+<p>Open <strong>Software Factory</strong> and describe what you want to build and how you’ll know it works. In <strong>Simple</strong>, choose <strong>Plan and build</strong>. Use <strong>Advanced</strong> to change the plan, models or checks yourself.</p>
+<p><a href="guides/adaptive.html">Read the tutorial →</a> · <a href="learn/adaptive.html">Watch the video →</a></p></section>
+<section id="build-result"><span id="run-plan"></span><span id="browser"></span><h2>Try the result</h2>
+<p>Open the preview and try the feature yourself. Check the test results and changed files before you choose <strong>Apply</strong>. If your computer needs a browser or simulator, check the run plan for setup instructions.</p>
+<p><a href="guides/preflight.html">Read the tutorial →</a> · <a href="learn/preflight.html">Watch the video →</a></p></section>
+<section id="checks"><span id="derived-checks"></span><span id="capture-preview"></span><span id="verification"></span><h2>Keep a fix across models</h2>
+<p>Open <strong>Learning</strong> to review a proposed check. With automatic learning enabled, Kaos can run saved checks when another model edits the project. Retire a check when your requirements change.</p>
+<p><a href="guides/cross-model.html">Read the tutorial →</a> · <a href="learn/cross-model.html">Watch the video →</a></p></section>
+<section id="linked-functions"><span id="cases"></span><span id="factory-inputs-preview"></span><span id="factory-dispute-preview"></span><h2>Check a feature end to end</h2>
+<p>A checkout can calculate the correct tax and still display the wrong total. Tell Factory what the customer should see. Open the result to see which cases ran. Add your own test if the final total is missing.</p>
+<p><a href="guides/cases.html">Read the tutorial →</a> · <a href="learn/cases.html">Watch the video →</a></p></section>
+<section id="team"><h2>Share checks with teammates</h2>
+<p>Connect the project to your team. Share the test with its fix, then ask a teammate to open the project and confirm the check appears in Learning.</p>
+<p><a href="guides/teams.html">Read the tutorial →</a> · <a href="learn/teams.html">Watch the video →</a></p></section>
+<section id="routing"><h2>Change models</h2>
+<p>Use the model picker to change the current chat. For a Factory build, choose your preferred models in Advanced and review the suggested assignments before starting.</p>
+<p><a href="guides/models.html">Read the tutorial →</a> · <a href="learn/models.html">Watch the video →</a></p></section>
+<section id="patterns"><span id="modules"></span><span id="forecast"></span><h2>Reuse a project plan</h2>
+<p>Save a plan as a pattern when you expect to build something similar again. Review the project folder, commands and preview options each time you reuse it.</p>
+<p><a href="guides/modules.html">Read the tutorial →</a> · <a href="learn/modules.html">Watch the video →</a></p></section>
+<section id="schedule"><span id="issues"></span><h2>Schedule work</h2>
+<p>Review your plan and choose <strong>Schedule</strong>. Set a delay and leave Kaos open. Check the build queue for the result before applying any changes.</p><p><a href="https://youtu.be/-1KsyJFTXXA">Watch scheduling ↗</a> · <a id="trial" href="https://youtu.be/oo78RoeOl2U">Watch a local rollback ↗</a></p>
+<p><a href="guides/issue-drafts.html">Read the tutorial →</a> · <a href="learn/issue-drafts.html">Watch the video →</a></p></section>
+<section id="recovery"><span id="retry"></span><span id="factory-retry-preview"></span><h2>Continue interrupted work</h2>
+<p>Open a saved build to see unfinished assignments. Check the project and the remaining budget before resuming. In chat, use <code>/diff</code> to inspect interrupted edits.</p>
+<p><a href="guides/recovery.html">Read the tutorial →</a> · <a href="learn/recovery.html">Watch the video →</a></p></section>
+<section id="troubleshooting"><h2>Unblock a waiting task</h2>
+<p>Look for <strong>Waiting for your permission</strong> above the chat box. Open <strong>Review details</strong>, then choose <strong>Allow once</strong> or <strong>Deny</strong>. If tests cannot start, check that the required tools are installed.</p>
+<p><a href="guides/requests.html">Read the tutorial →</a> · <a href="learn/requests.html">Watch the video →</a></p><a href="assets/permission.webp"><img class="plan-shot" loading="lazy" width="980" height="640" src="assets/permission.webp" alt="Allow once and Deny above the message box"></a></section>
+<section id="phone-chat"><span id="team-preview"></span><span id="review-preview"></span><h2>Try local remote access</h2>
+<p>Phone chat and team queues are development previews that require separate setup. Keep Kaos running on the host computer. Review device requests before pairing and end access when you finish.</p><p><a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/docs/phone-chat.md">Local preview setup ↗</a></p>
 </section>
-<section id="run-plan"><p class="label">Kaos 4.0.0 · Software Factory</p>
-<h2>Where will the project run?</h2>
-<p><a href="https://youtu.be/lDraiqO-AyM">Watch the 58-second walkthrough on YouTube ↗</a></p>
-<p>Open <strong>Software Factory → Simple</strong> and choose <strong>New folder</strong>. Ask for an iPhone and Android habit tracker that shows weekly progress. Before the first model call, <strong>Run plan</strong> checks this computer for both platforms.</p>
-
-<p>You can save <code>plan.json</code> in that folder. To check one platform, choose the preview target in <strong>Advanced</strong> or run <code>kaos factory environment "Build a tablet app" --target ios</code>. An MCP client can request the same target with <code>environment</code> set to <code>true</code> and <code>target</code> set to <code>ios</code>. Use the desktop or CLI to check installed tools.</p>
-<a href="assets/factory/phone-plan.webp"><img class="plan-shot" src="assets/factory/phone-plan.webp" alt="The proposed plan includes both phone platforms and a smoke test" width="1320" height="890" loading="lazy"></a>
-<h3>What if a simulator is missing?</h3>
-<p>For iPhone you need a Mac with Xcode and an iOS 17 or newer simulator runtime. Android needs a JDK, SDK, emulator and system image on macOS or Linux. Kaos lists missing tools. Set them up and choose <strong>Check again</strong>, or clear <strong>Preview supported projects</strong> to build without launching. You still need a test runner. Kaos keeps the requested platform and leaves SDK installation to you.</p>
-<p>Choose <strong>Plan and build</strong> in a trusted folder. For a small SwiftUI or Java app, try marking a habit complete in the simulator window. Choose <strong>Refresh screenshot</strong> in Kaos to confirm the count changed. Stop the preview to remove the temporary device. Try the other platform separately.</p>
-<h3>Try a subscription change</h3>
-<p>For a second project, ask for a subscription dashboard with three active accounts and a trial. On a Mac with Python 3, ask for a standard-library server in <code>kaos_web.py</code>. Activate a trial. The server in our example now reports four accounts. This checks the local workflow with sample data. No payment went through.</p>
-<a href="assets/factory/python-web.webp"><img class="plan-shot" src="assets/factory/python-web.webp" alt="The local subscription server now reports four active accounts" width="1320" height="890" loading="lazy"></a>
-<h3>Run a forecast twice</h3>
-<p>Open the hourly Data Science example. Change the demand input and choose <strong>Run again</strong>. Inspect the 24 hourly predictions and the baseline and candidate errors. The example uses synthetic data in a local Python sandbox.</p>
-<a href="assets/factory/forecast.webp"><img class="plan-shot" src="assets/factory/forecast.webp" alt="Factory shows forecast errors and 24 predictions after editing the demand input" width="1320" height="890" loading="lazy"></a>
-<p>The video uses scripted project changes and real local previews. Automatic launch supports specific file layouts. For Flutter, full Xcode projects, Gradle and other frameworks, use the project’s own launch steps. <a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/docs/factory-results.md">Read the supported formats and setup instructions ↗</a></p></section>
-<section id="build-result"><p class="label">Kaos 4.0.0 · Software Factory</p>
-<h2>Play a multiplayer game before saving the files</h2>
-<p><a href="https://youtu.be/fOZNjpPtehA">Watch the 54-second replay on YouTube ↗</a></p>
-<p>Our game passed a smoke test that skipped the live server. The test environment lacked a WebSocket library. We still needed to see two players join the same room.</p>
-<p>Open <strong>Factory → Simple</strong>, choose <strong>New folder</strong> and ask for a multiplayer browser game with endless waves and upgrades. Ask for a Node server, only <code>ws</code> as a dependency and a README with the controls. Leave <strong>Preview supported projects</strong> checked and choose <strong>Plan and build</strong> in a trusted project.</p>
-<p>Watch the assignments. In the replay the first worker wrote the progression rules. The browser worker waited for the server. The recording uses scripted workers to replay the project files and runs the test and game locally.</p>
-<a href="assets/factory/building.webp"><img class="plan-shot" src="assets/factory/building.webp" alt="Progression finished, server in progress and browser worker waiting" width="1320" height="890" loading="lazy"></a>
-<p>Read the skipped check above the preview. <strong>Server responded</strong> means the server returned a page. Enter a nickname and choose <strong>Play</strong>. Choose <strong>Play in new tab</strong> and enter a second nickname. Look for both names in both tabs. Use WASD to move. Confirm the other player can see that movement.</p>
-<a href="assets/factory/result.webp"><img class="plan-shot" src="assets/factory/result.webp" alt="Factory reports that the server test was skipped and opens a local preview" width="1320" height="890" loading="lazy"></a>
-<p>Check <strong>Build details</strong>, review the patch and choose <strong>Apply</strong>. Kaos checks the saved files against the tested build. Stop the preview when finished.</p>
-<p>Static previews use changed web files only. Node previews require macOS and Node 26 or newer. The game preview downloads a verified copy of ws from npm. For other projects, follow the README to run locally. <a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/docs/factory-results.md">Preview limits and recovery instructions ↗</a></p></section>
-<section id="retry"><p class="label">Software Factory · Verification</p>
-<h2>Retry the part that failed</h2>
-<p><a href="guides/missing-export.html">Read the tutorial →</a> · <a href="https://youtu.be/BjmRFUG8Hgo">Watch the import failure on YouTube ↗</a></p>
-<p>A module can load even when the function your app needs is missing. If the final test imports that function directly, Kaos can identify which worker changed the Python or JavaScript module. You can review the failure without allowing another attempt.</p>
-<p>If your project has a separate acceptance test, select <strong>Retry once</strong>. Kaos can retry the worker identified by a failed check and rebuild dependent work within the original budget. The summary shows which changes it kept. You still review the result.</p>
-<p><a href="guides/recovery.html">Follow the bird journal example →</a> · <a href="https://youtu.be/EszPOHLsgbg">Watch on YouTube ↗</a></p></section>
-<section id="modules"><p class="label">Software Factory · Project patterns</p>
-<h2>Build a workflow for offline field surveys</h2>
-<p><a href="https://youtu.be/wC7Viu3uAiQ">Watch the 59-second walkthrough on YouTube ↗</a></p>
-<p>A researcher needs to record a sighting with no signal and find it again after restarting the app. We can reuse Mobile’s restart step. We’ll define the observation form ourselves.</p>
-<h3>Define what the first worker should deliver</h3>
-<p>In <strong>Advanced</strong>, select your project folder. Enter “Build a field survey app that records wildlife observations offline. Restore the last observation after a restart.” Open <strong>Patterns → Create pattern</strong>. Name it <strong>Offline field surveys</strong> and use <code>field survey</code> as the match phrase.</p>
-<p>Call the first step <strong>Survey design</strong>. Ask the worker to define the observation fields. Enter “A usable observation form” as the expected result and “Record a sighting with no signal” under <strong>What to verify</strong>.</p>
-<a href="assets/factory/workflow-edit.webp"><img class="plan-shot" src="assets/factory/workflow-edit.webp" alt="Role, assignment and expected behavior in a custom pattern" width="1320" height="890" loading="lazy"></a>
-<h3>Reuse the restart step</h3>
-<p>Choose <strong>Mobile · Application state → Import step</strong>. Select <strong>After 1</strong> so this worker receives the form. Review the wording and choose <strong>Save pattern</strong>. You can also import from SaaS, Game development, Data Science, AI research or a local pattern. A build supports up to six assignments.</p>
-<h3>Choose when Kaos should use it</h3>
-<p>Choose <strong>Pin to this project</strong> and return to Simple. Kaos adapts the steps to your current request and files. Check <strong>Skip patterns for this build</strong> to plan this request without the pattern. Editing a saved pattern requires you to review and pin the new version.</p>
-<a href="assets/factory/workflow-adapted.webp"><img class="plan-shot" src="assets/factory/workflow-adapted.webp" alt="The pinned survey workflow and two review criteria in Simple" width="1320" height="890" loading="lazy"></a>
-<h3>Verify that observations survive</h3>
-<p>Review criteria guide the worker. For automatic verification, configure a real project test in <strong>Advanced → Final acceptance test</strong>. Save a sighting offline and restart the app. Check that it appears exactly once. Add a second observation and confirm that both survive.</p>
-<p><a href="developers.html#modules">Inspect and pin workflows from the terminal →</a></p></section>
-<section id="patterns"><p class="label">Kaos 4.0.0 · Software Factory</p>
-<h2>Use one plan for two projects</h2>
-<p><a href="https://youtu.be/sJ1xIsUcIjI">Watch the 63-second example on YouTube ↗</a></p>
-<p>A payment provider sends the same event twice. You need to credit the customer once. Later, a different service needs to renew a subscription just once. Both handlers need a reliable way to recognize a duplicate.</p>
-<h3>Save the first plan</h3>
-<p>Open <strong>Software Factory → New build → Advanced</strong> in the payments project. Enter “Handle duplicate payment webhooks. First add an event store in events.py. Then use it in webhook.py to credit each payment once.” Choose <strong>Suggest plan</strong>. Your planning model prepares the assignments.</p>
-<p>Choose <strong>Save plan as pattern</strong>. Name it <strong>Idempotent webhooks</strong> and add the phrases <code>webhooks, webhook retries</code>. Review the text. Remove private details and replace anything specific to this request with <code>{{goal}}</code>. Keep <strong>After 1</strong> on the handler so it waits for the event store. Choose <strong>Save pattern</strong>.</p>
-<a href="assets/factory/patterns.webp"><img class="plan-shot" src="assets/factory/patterns.webp" width="1320" height="890" loading="lazy" alt="Reviewing two reusable webhook assignments with After 1 selected"></a>
-<h3>Check the second plan</h3>
-<p>Open a new build in Advanced in the membership project. Enter “Process subscription renewal webhooks without extending a membership twice.” Auto-detect checks the goal and assignments locally. Choose <strong>Review suggestion → Use pattern</strong>. Check that the second assignment includes the new goal and still waits for step one.</p>
-<p>Review files and models. Test two deliveries of the same event and verify that the renewal date changes just once. Approve the build separately. Kaos keeps patterns on this device. Approval, model choices, verification settings and schedules stay out of the pattern.</p>
-<p>To start from scratch, choose <strong>Patterns → Create pattern</strong>. Add up to six assignments. Phrases allow Simple to send the matching steps to your configured planner. Leave the phrases empty for manual use. For your own model pipeline, choose <strong>Patterns → Data Science → Use pattern</strong>. The earlier forecast videos show the 3.12.0 shortcuts.</p>
-<p><a href="developers.html#templates">Use patterns in the CLI and MCP ↗</a></p></section>
-
-<section id="verification">
-<p class="label">Kaos 3.12 · Software Factory</p>
-<h2>Change tests and timing in chat</h2><p><a href="https://youtu.be/gmjtbwrMkg4">Choose checks and timing on YouTube ↗</a></p>
-<p>A customer signs in and loses the items in their guest cart. The unit test still passes. It checks an empty guest cart. An integration test with both carts catches the missing items.</p>
-<p>In Kaos, choose a project and type <code>/factory checks</code> in the main chat. Kaos proposes the project test, a separate acceptance check when available and any active browser scenarios. Review the scripts before approving a trusted project.</p>
-<a href="assets/factory/suggested.webp"><img class="plan-shot" src="assets/factory/suggested.webp" alt="Cart project with npm test followed by the integration test" loading="lazy" width="1320" height="890"></a>
-<p>Type <strong>Run in 30 minutes</strong> in the plan chat. The delay starts after approval. Try <strong>Use integration as final</strong> or <strong>Reset</strong>. Each edit clears approval. For other commands, open <strong>Advanced</strong>.</p>
-<p>For a static site, try <code>On index.html click #save then expect #status to say "Saved"</code>. Inspect the scenario before starting the build.</p>
-</section>
-<section id="forecast">
-<p class="label">Kaos 3.12 · Data Science</p>
-<h2>When should Kaos reject a forecast?</h2><p><a href="https://youtu.be/Dhb1rsxO2ao">Compare hourly forecasts on YouTube ↗</a></p>
-<p>We want to predict each hour of tomorrow’s electricity use. Average error must fall, and evening error cannot rise. In <strong>Software Factory → Advanced → Patterns → Data Science → Try UCI example</strong>, choose <strong>Step through</strong> to see the local calculation.</p>
-<p>Kaos reserves the test dates before exploring the training data. It compares three statistical models over twelve weeks of validation. The reference forecast copies the same hour from last week.</p>
-<a href="assets/factory/review.webp"><img class="plan-shot" src="assets/factory/review.webp" alt="Overall error fell from 0.628 to 0.440 kW across 1,884 paired hours" loading="lazy" width="1320" height="890"></a>
-<p>Open <strong>Holdout</strong>. Across 1,884 paired hours, mean absolute error fell from 0.628 to 0.440 kW. Evening error also fell. Check <strong>Serving</strong> for prediction parity after reload and <strong>Monitoring</strong> for the simulated drift and rollback checks.</p>
-<p>Choose <strong>Try July data → Run forecast</strong>. The average improved again, but evening error rose from 0.484 to 0.538 kW. Kaos stops before serving. Both examples use one household. Neither deploys a model.</p>
-<a href="assets/factory/july.webp"><img class="plan-shot" src="assets/factory/july.webp" alt="July data showing a blocked model at stage six because evening demand error increased" loading="lazy" width="1320" height="890"></a>
-<p>Hourly means adapted from <a href="https://doi.org/10.24432/C58K54">Hebrail and Berard, UCI household electricity data</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. <a href="developers.html#forecast-cli">Inspect the CLI and MCP workflow</a>.</p>
-</section>
-<section id="worker-plan"><p class="label">Software Factory · Planning</p>
-<h2>One worker or a team?</h2>
-<p><a href="guides/adaptive.html">Read the tutorial →</a> · <a href="https://youtu.be/TIF-EUXx7I8">Watch the planner on YouTube ↗</a></p>
-<p>Ask for a refund fix that rounds each amount before adding it to the total. One worker can handle the calculation. Now try a project with separate parts.</p>
-<pre><code>Import offline survey observations, show them on a map and sync the two.</code></pre>
-<a href="assets/factory/worker-plan.webp"><img loading="lazy" class="plan-shot" src="assets/factory/worker-plan.webp" alt="Import and Map start together. Sync waits for both workers."></a>
-<p>Choose <strong>Advanced → Suggest plan</strong>. In this example, Import and Map can work at the same time in separate copies. Sync needs both changes. Click a name to jump to the assignment. Change the <strong>After</strong> boxes to adjust the order.</p>
-<p>Test the result by saving a sighting offline, restarting and reconnecting twice. Look for one pin on the map. Save the plan as a pattern to reuse the steps. Keep the regression test so the next build checks for duplicates, even if the model divides the work differently.</p>
-<p><a href="developers.html#worker-plan">Inspect a plan with CLI or MCP →</a></p></section>
-<section id="cases"><p class="label">Software Factory · Review cases</p>
-<h2>Which test would catch this bug?</h2>
-<p>A delivery service charges three credits per parcel with a minimum of nine. An order for twelve parcels costs 36 credits even if the code ignores the minimum. Try a single parcel instead.</p>
-<p>In <strong>Advanced</strong>, choose <strong>Check assignments</strong>. Kaos suggests cases before starting a worker. Add the ones you want to the review criteria. Your separate acceptance command enforces the rule.</p>
-<p><a href="guides/cases.html">Try the example →</a> · <a href="https://youtu.be/caY03zxhx0Q">Watch on YouTube ↗</a></p></section>
-<section id="browser"><p class="label">Kaos 3.8 &nbsp; / &nbsp; Browser checks</p>
-<h2>One photo, two requests</h2><p>In Software factory, open Browser checks. Choose the photo example to simulate a server that saves an upload and loses the reply. Compare the original and combined steps. Two requests should create exactly one photo.</p>
-<p>Use a trusted static project with Chrome, Node and npm. Keep test inputs outside the worker folder. Screenshots stay local. Automatic learning saves a proven scenario on apply. Review first requires you to enable it in the next plan.</p>
-<p><a href="learn/browser-checks.html">Run the example →</a> · <a href="learn/browser-replay.html">See the next build →</a></p></section>
-<section id="issues"><p class="label">Kaos 3.8 &nbsp; / &nbsp; GitHub</p><h2>Reproduce an issue before editing</h2>
-<p>Start on the clean default branch. In <strong>GitHub issues</strong>, link a report. Enter your own acceptance command. Kaos checks that it exits with code 1 twice before starting workers. Review the original failure and the passing patch. Choose Open draft PR before applying locally if you want to publish the changed files.</p>
-<p><a href="learn/issue-drafts.html">Watch the issue workflow →</a> · <a href="developers.html#browser">CLI commands →</a></p></section>
-<section id="checks"><p class="label">05 &nbsp; / &nbsp; Guide</p><h2>Extend a deterministic check</h2><p>Conflicting requirements wait for review. Disable the old check before enabling a replacement. Copy to project sends an eligible rule to another local project for separate review. <a href="learn/rule-review.html">Review a conflict →</a></p><p>A first fix teaches Kaos that duplicate upload acknowledgements must count once. A second bug allows a negative offset. The duplicate test passes on this bug. The new test should fail.</p>
-<p>For a focused repair with an unchanged, recognized sibling test, Kaos can propose a separate regression file. Kaos requires two failures of the same labeled assertion before the fix and two passes afterward. To link the new case, it must reproduce the earlier proof on local snapshots and pass the current pre-edit suite twice. Both checks remain independent.</p>
-<p><strong>Automatic</strong> activates eligible checks on apply. <strong>Review first</strong> queues them for approval. <strong>Off</strong> skips learning and replay. Review evidence in Learning. Retire a check if its requirement changes.</p><p><a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/docs/project-checks.md">Check lifecycle and team sharing ↗</a></p></section>
-<section id="routing"><p class="label">06 &nbsp; / &nbsp; Guide</p><h2>Route by acceptance results</h2><p>Choose two different models, enter a worker acceptance command and enable selection by past results. Kaos compares the same type of work and exact command in the most recent 100 applied or failed builds for that project.</p>
-<p>Both models need at least two qualifying trials. The score is <code>(passes + 1) / (trials + 2)</code>. The alternate starts when its score leads by at least 0.15. The other model remains available for one retry.</p>
-<p>For example, two passes in two trials score 0.75. One pass in two trials scores 0.50. The difference is 0.25. Inspect a choice without running the command or calling a model.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>kaos factory route "Fix admissions.py" --cwd . --model local --fallback alternate --acceptance "python3 acceptance_test.py"</code></pre></div><p>Only applied successes and qualifying exit-code-1 misses count. A model gets at most one observation per build. Scores describe the local history of a command. Changes to the test behind the same command can affect that comparison.</p></section>
-<section id="recovery"><p class="label">07 &nbsp; / &nbsp; Guide</p><h2>Pause and resume</h2><h3>Recover a chat edit</h3><p>If the connection drops after an edit, open the conversation and send <code>/diff</code>. Review the files. To discard the last request, send <code>/undo</code> before asking for another edit. This also removes manual edits since that request began. Git commits and the staging area stay separate.</p><p>If you keep the changes, run the tests again. Kaos clears the earlier score and skips automatic learning from unfinished work.</p><h3>Resume a Factory build</h3><p>For failed acceptance checks, <a href="guides/recovery.html">follow the one-retry walkthrough →</a></p><p>Choose <strong>Pause</strong> to finish active workers and hold the rest. Open the saved build and choose <strong>Resume build</strong>. From the CLI, list builds in another terminal using the same database.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>kaos factory list
-kaos factory pause RUN_ID
-kaos factory show RUN_ID</code></pre></div><p>Wait for <code>paused</code>. After an unexpected exit, inspect the project and look for a resumable <code>interrupted</code> build. Review saved work and commands before approving.</p><div class="command"><div class="bar">Terminal<button type="button" class="copy" aria-live="polite">Copy</button></div><pre><code>kaos factory resume RUN_ID --approve</code></pre></div><p>Kaos restores finished patches, restarts unfinished workers in fresh copies and repeats verification. Previous recorded usage counts. Restore the original settings or start a new build if the project, models, permissions, test command or checks changed. Stop cancels a build. An interrupted apply requires manual inspection.</p></section>
 <section id="benchmarks"><p class="label">Kaos 4.0 · Benchmark results</p>
 <h2>What counts as finished?</h2>
 <p>We gave Kaos, OpenHands and OpenCode the same 132 small projects. Each had one attempt per project with local Qwen4, up to 24 model calls and 180 seconds. A completion required a successful exit, changes confined to the requested files and passing smoke, project and hidden tests.</p>
@@ -327,118 +216,8 @@ kaos factory show RUN_ID</code></pre></div><p>Wait for <code>paused</code>. Afte
 <tr><th scope="row">OpenCode</th><td data-label="Two files · 24 tasks">33.3%</td><td data-label="Decisions · 30 tasks">36.7%</td><td data-label="Plain English · 36 tasks">47.2%</td><td data-label="Sequences · 42 tasks">47.6%</td></tr></tbody></table></div>
 <p>Kaos finished 109 projects, OpenHands 75 and OpenCode 56. We applied reviewable Kaos patches in a disposable copy. Of the 132 projects, 91 (68.9%) passed without a disputed prediction.</p>
 <p>Some agents wrote working code and kept running until the budget ran out. When we graded only the requested files in clean copies, OpenHands passed 87.9%, Kaos 82.6% and OpenCode 82.6%.</p>
-<p>We wrote the projects and changed Kaos between trials. The results describe four development builds on one local model. We excluded later retries. <a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/docs/benchmarks-4.md">Inspect each run, token counts and scoring code ↗</a></p></section>
-<section id="linked-functions"><p class="label">Kaos 4.0 · Software Factory</p>
-<h2>Check a chain of functions</h2>
-<p>Imagine a sensor that sends a light reading as text. Three helpers trim it, limit its range and choose the label. Each helper can pass its own test while the display shows the wrong label.</p>
-<ol><li>In README.md, document the helpers and the final call. For example, <code>display.py: display(raw) Return zone(level(trimmed(raw))).</code></li>
-<li>Put the three known results in an acceptance script that imports the helpers.</li></ol>
-<pre><code>assert trimmed(" 100 ") == "100"
-assert level("100") == 100
-assert zone(100) == "high"</code></pre>
-<p>In Factory, choose <strong>Advanced</strong>, set the final acceptance test to <code>python3 -B owner.py</code> and choose <strong>Suggest plan</strong>. Open the display assignment. The assertions establish that <code>display(" 100 ")</code> should return <code>"high"</code>. Kaos checks the combined change in a temporary copy.</p>
-<p>For branches, both paths must agree on shared inputs. A missing link or a contradictory test prevents the inference. Model predictions may still need review. <a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/docs/factory-examples.md#check-a-chain-of-functions">See the full example and supported contracts ↗</a></p>
-<h3>Can the check catch a real error?</h3><p>We planted one bug in each of six small projects built to exercise chains, branches and state transitions. The new checks caught all six and accepted the six reference implementations. The previous checks missed all six. This measures those specific patterns. It does not estimate the share of all bugs Kaos will catch.</p>
-<p><a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/benchmarks/factory/products/linked-results.md">Inspect the test inputs, faults and results ↗</a></p></section>
-<section id="derived-checks"><p class="label">Kaos 4.0 · Verification</p><h2>Turn one project assertion into three checks</h2>
-<p>A function that returns its input can pass a test for sorted, unique region codes. Give Factory one example and tell it which changes should leave the answer unchanged.</p>
-<ol><li>In <code>requirements.md</code>, put this on one line.<pre><code>regions.py: regions(items) returns sorted unique region codes. Input order does not matter. Duplicate entries do not affect the result.</code></pre></li>
-<li>In <code>owner.py</code>, add the project assertion.<pre><code>from regions import regions
-assert regions(["CA", "NY"]) == ["CA", "NY"]</code></pre></li>
-<li>In Advanced, choose a native model. Enter <code>python3 -B owner.py</code> as the acceptance test. Ask Factory to “Follow requirements.md. Implement regions.” Choose <strong>Suggest plan</strong>.</li></ol>
-<p>Look for the reversed list and a repeated region. Both should return <code>["CA", "NY"]</code>. Kaos can add both checks without another model call when the assignment has space. Inspect the examples before starting the build.</p>
-<h3>Check an exact cutoff</h3>
-<p>Try the same setup with <code>limit.py</code>. Put the following rule in <code>requirements.md</code>.</p>
-<pre><code>limit.py: ok(x) accepts integers. Return x &gt;= 10.</code></pre>
-<p>In <code>owner.py</code>, write a test that passes on either side of an off-by-one mistake.</p>
-<pre><code>from limit import ok
-assert ok(25) == True</code></pre>
-<p>Ask Factory to follow the requirements and implement <code>ok</code>. With three free slots, Kaos checks 9, 10 and 11. A patch using <code>x &gt; 10</code> passes your test but fails at 10. Kaos verifies the stated comparison against the project assertion before blocking the patch. Extra conditions or conflicting assertions prevent this inference.</p>
-<h3>Catch a cart that loses an item</h3>
-<p>A cart contains two items. Remove five, then add one. If the code waits until the end to clamp the count to zero, the new item disappears. Put these rules in the requirements.</p>
-<pre><code>cart.py: change(count,delta) adds delta to count with a minimum of zero.
-batch.py: apply(count,deltas) applies change(count,delta) to each delta in deltas in order. Return the final state.</code></pre>
-<p>Use two project assertions in <code>owner.py</code>.</p>
-<pre><code>from cart import change
-assert change(2, -5) == 0
-assert change(0, 1) == 1</code></pre>
-<p>Choose <strong>Suggest plan</strong>. Look for <code>apply(2, [-5, 1]) == 1</code>. The first result supplies the starting count for the second step. Kaos can also check explicit tie rules and combine two documented helper calls when their values match. Check the examples in the plan. Ambiguous rules or a full assignment can leave a case uncovered.</p>
-<h3>Check the order of a batch</h3>
-<p>Try this requirement in <code>requirements.md</code>.</p>
-<pre><code>tax.py: taxes(prices) Each price is an independent query. Return one answer per query in the same order. The tax is ten percent. All prices are multiples of ten.</code></pre>
-<p>Make <code>python3 -B owner.py</code> the final acceptance test and include this example.</p>
-<pre><code>from tax import taxes
-assert taxes([20, 70]) == [2, 7]</code></pre>
-<p>Ask Kaos to follow <code>requirements.md</code>. Choose <strong>Suggest plan</strong>. Look for <code>taxes([70, 20]) == [7, 2]</code>. Reversing both lists exposes a worker that sorts the prices and forgets their original order. This only works for independent queries. If each request affects the next one, write an explicit test for that sequence.</p>
-<p>With <strong>Retry once</strong> enabled, Kaos can use a failed check it independently reconstructed to direct a repair. The worker gets the input and a short explanation. The coordinator verifies the result again.</p>
-<h3>Test two functions that share a calculation</h3>
-<p>A battery meter starts at three and holds five units. Put these rules in <code>requirements.md</code>.</p>
-<pre><code>levels.py: levels(changes) Start at 3. Add signed changes in order. Clamp to [0, 5] after each step. Return the level after each step.
-drops.py: drops(changes) Uses levels. Count decreases between successive readings.</code></pre>
-<p>Put the following check in <code>owner.py</code>. Use <code>python3 -B owner.py</code> as your final acceptance test.</p>
-<pre><code>from levels import levels
-assert levels([1, -2]) == [4, 2]</code></pre>
-<p>Ask Factory to implement both functions from <code>requirements.md</code> and choose <strong>Suggest plan</strong>. Look for a case that drains the battery below zero and charges it again. After <code>[-4, 1]</code>, the battery should have one unit. A meter that remembers a negative balance reports zero.</p>
-<p>Kaos can also check <code>drops([1, -2]) == 1</code>. The two readings in the project test went from four to two. That proves there was one decrease. Check which examples fit in your plan and review the results after the build.</p>
-<h3>Read the planning summary</h3>
-<p>If a proposed call has the wrong number of arguments, the plan flags it. A documented minimum group size can rule out a prediction, and a named sort order can correct one. Kaos checks these against the project example. A discarded prediction leaves a gap in coverage. Add a project test for important cases.</p></section>
-<section id="capture-preview"><p class="label">Kaos 4.0 · Verification</p><h2>Keep a refactor from dropping the last page</h2>
-<p>Six results at three per page need two pages. Seven need three. A refactor that rounds down can lose the seventh result even when the original test passes.</p>
-<ol><li>Open the working project in Factory. Choose <strong>Advanced → Suggest plan</strong>. Expand <strong>Acceptance examples → Preserve current behavior</strong>.</li>
-<li>Choose <strong>Nearby inputs</strong> to try a boundary, tied values or reordered records. Remove any inputs your application does not accept. You can also enter a call such as <code>[{"file":"pages.mjs","call":"pages","args":[7,3]}]</code>. Remove any invalid inputs.</li>
-<li>Choose <strong>Capture current behavior</strong> to run trusted functions twice in separate offline copies. In project checks, verify that the answer is three before choosing <strong>Enable examples</strong>.</li></ol>
-<p>To see whether your test catches a boundary error, select <strong>Try nearby inputs</strong> before capture. Kaos makes temporary changes such as replacing <code>&gt;=</code> with <code>&gt;</code> in offline copies. It keeps inputs that reliably expose differences or preserve a result after a transformation. When you select two functions, Kaos alternates between them so both get a chance to reveal a bug. Before enabling a check, confirm that the input is valid for your project and the answer is correct.</p>
-<p>Kaos runs the saved check on later changes. A new feature needs its own expected answers. Capturing the current version can preserve an existing bug.</p></section>
-<section id="factory-retry-preview"><p class="label">Kaos 4.0 · Verification</p><h2>Trace a failed test to the worker that can fix it</h2>
-<p>Imagine a report shows the wrong total. One worker converted the measurements and another added them up. The test failed in the report, but the conversion could be wrong.</p>
-<p>In Factory, choose <strong>Retry once</strong> for a project test or separate acceptance test. When a single project assertion identifies the report, Kaos checks the planned examples for its dependencies. If only the conversion fails, Kaos retries that worker, rebuilds the report and checks the combined result. Inspect the retry and the final tests before applying the patch.</p></section>
-<section id="factory-inputs-preview"><p class="label">Kaos 4.0 · Verification</p><h2>Catch a sort that changes the original list</h2>
-<p>Ask Factory to “Sort the records by score. Do not mutate inputs.” Give the function a list in reverse order. An in-place sort can return the right result and still change a list that another part of the app relies on.</p>
-<p>Open <strong>Verification</strong>. Kaos checks the returned value and compares the input before and after each Python or JavaScript example. Look for <strong>Inputs unchanged</strong>. If you enable a saved example from this fix, a future refactor must preserve the input too.</p></section>
-<section id="factory-dispute-preview"><p class="label">Kaos 4.0 · Verification</p><h2>Review a disputed prediction</h2><p>When a written interface and a project test both show a flat list, Kaos can remove one extra list around a generated argument. It leaves your examples alone.</p><p>If an unchanged project test passes but a generated answer disagrees, Kaos checks both the original project and the patch again. Open <strong>Verification</strong> and compare the proposed answer with your requirements. A disputed example needs explicit approval to apply and never becomes a saved check. A failing user test or enabled check still blocks the build.</p></section>
-<section id="team-preview"><p class="label">4.0 development preview</p><h2>Read the team queue</h2><p>In a linked project, open Factory → Build queue. Check the available calls before you schedule work. Under Messaging, look for requests awaiting a decision and the earliest deadline. Review the request on the original host. If that session ended, wait for expiry and submit a fresh request.</p><p>The local webhook accepts private <code>status</code> and <code>result</code> requests for Slack, WhatsApp, Discord and Telegram. Replies are off by default. Live accounts still need testing.</p></section>
-<section id="phone-chat"><p class="label">4.0 local preview</p><h2>Start a task from your phone</h2>
-<p>In the development build, pair a desktop chat with Kaos Review on an iPhone simulator or Android emulator. The agent runs on your computer and uses your usual model budget.</p>
-<ol><li>Open a test folder in Ask mode. Choose <strong>Phone → Create phone invitation</strong>. Enter the local port and private code in Kaos Review. On Android, forward the port with <code>adb reverse</code> first.</li>
-<li>Compare both device IDs. If they match, choose <strong>Confirm matching ID → Open active chat</strong> on the computer.</li>
-<li>Tap <strong>New task</strong> and ask the agent to create a greeting in <code>greeting.txt</code>. Follow the work on either screen.</li>
-<li>Tap <strong>Review request</strong>, inspect the edit and choose <strong>Allow once</strong> or <strong>Deny</strong>. When the agent finishes, ask which files changed.</li></ol>
-<p>Use <strong>Stop</strong> to cancel a turn. <strong>End phone access</strong> disconnects the phone and leaves the agent running. Keep the app in the foreground for live updates.</p>
-<h3>Review the fix on a simulator</h3><p>In the 4.0 checkout, run <code>kaos factory relay-check</code>. Check that exchange and revocation both passed. Run <code>PYTHONPATH=. python scripts/review_smoke.py --manual</code> to open a disposable build.</p><ol><li>Choose Pair a device → Review → Encrypted relay. Create an invitation.</li><li>Enter the local port and full code in Kaos Review. Compare both device IDs before confirming.</li><li>Read the diff. Revoke the device and check that the next refresh clears the review.</li></ol><p>This trial runs on your computer. Hosted access and mobile distribution are pending.</p></section>
-<section id="review-preview"><p class="label">3.11 remote review preview</p><h2>Review a single Factory build</h2><p><a href="https://youtu.be/JhCBqen_GG4">Watch the narrated tutorial on YouTube ↗</a></p>
-<p>Open a test build and choose <strong>Pair a device</strong>. Choose Observe for progress or Review to include the verified diff. In a private window on the same computer, open the local review address, enter the one-time code and request access. Match the full device ID on both screens before confirming.</p>
-<p>Ask a question about the diff. After a brief interruption, check <strong>Recent activity</strong> for missed changes. A device that stays idle for 90 seconds needs a new invitation. Choose <strong>Revoke</strong> on the host and check that the next refresh removes access. To try this from another computer, follow the <a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/docs/factory-remote-review.md#try-a-trusted-ssh-connection">SSH and recovery guide</a>. Cross-device testing is pending.</p></section>
-<section id="team"><p class="label">08 &nbsp; / &nbsp; Guide</p><h2>Share a check with your team</h2><p>Keep the test in your repository. Use the project’s shared check settings to publish the rule and commit the change with its test. A teammate needs the matching file and test command. Local model scores and unfinished builds stay on the originating machine.</p><p><a href="./#team">Watch a team fix</a> · <a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/docs/project-checks.md#sharing-a-regression-test-with-a-teammate">Team setup ↗</a></p></section>
-<section id="troubleshooting"><p class="label">09 &nbsp; / &nbsp; Guide</p><h2>Troubleshoot a blocked build</h2><p><a href="https://youtu.be/PGj0NBXbY2g">Watch the narrated tutorial on YouTube ↗</a></p><p><strong>Waiting for a plan?</strong> Open Live activity to see model responses and project lookups. Stop keeps your draft. You can close Factory and return while Kaos works.</p><p><strong>Custom MCP.</strong> Choose Connectors → Add custom MCP. For a private server, connect to its VPN first. Paste the MCP URL and select Add and connect. For OAuth, approve in the browser within five minutes. If it doesn’t open, click Open sign-in page. Check the tool count and start a new chat.</p><p><a href="https://github.com/canivel/kaos/issues/new/choose">Report a bug or suggest a feature ↗</a> Include your Kaos version, agent and steps to reproduce the issue. Remove private details first.</p><p><strong>Mac installation warnings.</strong> Both Mac installers are signed and notarized. If Apple could not verify an earlier 4.0.0 copy, <a href="download.html">download Kaos again</a>. Quit Kaos and replace the old copy in Applications. Open the new copy from Applications. Keep Gatekeeper enabled.</p>
-
-<p><strong>Looking for the agents?</strong> In a narrow window, open <strong>Panel</strong> to see them. Press Escape to return to the chat and reach <strong>Copy code</strong> beside the answer. <a href="guides/chat-actions.html">Try editing and forking a message</a>.</p>
-<p><strong>Waiting for your permission</strong> appears above the message box in the desktop app. Open <strong>Review details</strong> to inspect an edit. Choose <strong>Allow once</strong> or <strong>Deny</strong> for each request. Both Simple and Advanced keep the prompt visible while you read earlier messages.</p>
-<a href="assets/permission.webp"><img class="plan-shot" loading="lazy" width="980" height="640" src="assets/permission.webp" alt="The chat shows an edit to model.py with Allow once and Deny above the message box"></a>
-<p><strong>Choosing a Mac installer.</strong> The download page recommends a build when your browser provides enough information. Both options stay available. Detection happens on your Mac.</p>
-<p><strong>Intel support warning.</strong> On a Mac with an Apple M-series chip, use the Apple silicon download. Check Apple menu → About This Mac. Only Macs that list an Intel processor need the Intel download.</p>
-<p><strong>Tests cannot start.</strong> Check that the runner is on PATH. Ignored dependencies such as <code>.venv</code> and <code>node_modules</code> are absent from project copies. macOS uses sandbox-exec, Linux needs bubblewrap and Windows uses AppContainer for verification.</p>
-<p><strong>Changes overlap.</strong> Assign each file to one worker. Put dependent changes in a separate assignment. Changes to protected files and existing tests can block a build.</p>
-<p><strong>No new check.</strong> Verify that learning is enabled, the project command discovers the new test and the assertion has a unique failure message such as <code>KAOS_EXPECT:duplicate_ack</code>. A passing suite alone cannot establish a new check.</p>
-<p><strong>Privacy.</strong> Run trusted projects. Offline command isolation limits writes and networking. Workers can still read files and send context to your configured model provider.</p><p><a href="https://github.com/canivel/kaos/tree/desktop-v4.0.0/docs">All reference guides ↗</a></p></section>
-<section id="schedule"><p class="label">10 &nbsp; / &nbsp; Kaos 3.9</p>
-<h2>Schedule a fix and review the result</h2>
-<p><a class="link" href="https://youtu.be/-1KsyJFTXXA" target="_blank" rel="noopener noreferrer">▶ Watch on YouTube · Schedule a fix and review the result (0:42) ↗</a></p>
-<p>A transfer resumes and the client counts the same chunk twice. In <strong>New build</strong>, link the issue, describe the bug and enter a separate test that repeats the acknowledgement. Kaos requires it to fail twice before a worker starts.</p>
-<p>Choose <strong>Schedule</strong> and enter a delay in minutes. Keep the desktop app open. If your code, checks or model settings change before the build starts, review the plan again.</p>
-<img loading="lazy" src="assets/factory/queue.webp" width="1320" height="890" style="width:100%;height:auto" alt="The build queue shows a running transfer fix and the button to open its first build.">
-<p>In <strong>Build queue</strong>, open <strong>Build 1</strong>. Compare the original failure with the final test and inspect the patch. Your files stay unchanged until you apply it.</p>
-<h3>What if the worker gets stuck?</h3>
-<p>If your plan includes a fallback model, choose <strong>Reassign</strong> on the running attempt. The replacement gets the same verified prerequisites. Calls used by the first attempt still count toward the budget. Cancel the assignment to block downstream tasks.</p>
-<h3>Can I use a Linear issue?</h3>
-<p>Sign in to <strong>Linear</strong> under <strong>Connectors</strong>. In a new build, open <strong>Linear issue</strong>, enter a key such as <code>APP-123</code> and choose <strong>Look up in Linear</strong>. Check the title and click <strong>Link issue</strong>. Enter your own goal and acceptance test. Kaos uses the same MCP sign-in as chat and checks the revision before work starts and before apply. Review the result locally. You can also <a href="/guides/linear-watch">watch selected Linear issues</a> from the CLI with an approved plan and a per-job budget. GitHub issues also support label polling and opening a draft PR.</p>
-<h3>When a passing test is wrong</h3>
-<p>A worker can write a function that ignores an account’s starting balance and a test that makes the same mistake. For a small Python function, Kaos flags unused inputs in the worker notes. Test the same transactions with two different balances in a separate acceptance command before applying the patch.</p>
-<h3 id="trial">Try a change with a few local visitors</h3>
-<p><a class="link" href="https://youtu.be/oo78RoeOl2U" target="_blank" rel="noopener noreferrer">▶ Watch on YouTube · Try a local rollout and restore the previous version (0:40) ↗</a></p>
-<p>Open the applied browser build and choose <strong>Inspect staging</strong>, then <strong>Stage verified files</strong>. Review the file list and choose <strong>Set as baseline</strong> before you apply the next change. The local preview serves static files on your own computer.</p>
-<img loading="lazy" src="assets/factory/trial.webp" width="1320" height="890" style="width:100%;height:auto" alt="The local preview panel shows a second version assigned to ten percent of visitors.">
-<p>Stage the next applied build. Choose <strong>Try with 10%</strong>. Start the preview server with the displayed command in the same project. Each browser keeps its assigned version. Choose <strong>Promote to 100%</strong> to make the trial the default. <strong>Restore previous</strong> switches back to the earlier files without changing the checkout.</p>
-<p><a href="developers.html#schedule">Use the queue from the CLI or MCP →</a></p></section></div>
+<p>We created the tasks and used four Kaos development builds. These scores describe first attempts on one local model. <a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/docs/benchmarks-4.md">Benchmark report ↗</a></p></section>
+</div>
 </div>
 </main>
 <footer>

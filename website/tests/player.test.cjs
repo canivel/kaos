@@ -128,7 +128,7 @@ test('the software factory demo has captions and a chapter for the later refacto
 test('Factory results match all four workflows, including failed attempts and replay controls',()=>{
   const records=file=>read('../benchmarks/factory/'+file+'.jsonl').trim().split('\n').map(JSON.parse);
   const attempts=records('feature-results'), replay=records('transfer-results');
-  const section=read('index.html').split('id="factory-results"')[1].split('</section>')[0];
+  const section=read('tests/factory-history.html').split('id="factory-results"')[1].split('</section>')[0];
   const rows=section.match(/<tr><th scope="row">.*?<\/tr>/g);
   const key=r=>[r.project,r.task,r.seed].join('/');
   const keys=new Set(replay.map(key));
@@ -153,7 +153,7 @@ test('Factory results match all four workflows, including failed attempts and re
 });
 
 test('Factory release results use the fresh paired rows and all-attempt replay coverage',()=>{
-  const html=read('index.html').split('id="factory-paired"')[1].split('</section>')[0];
+  const html=read('tests/factory-history.html').split('id="factory-paired"')[1].split('</section>')[0];
   const scores=JSON.parse(read('../benchmarks/factory/december-summary.json'));
   const rows=html.match(/<tr><th scope="row">.*?<\/tr>/g);
   assert.equal(rows.length,2);

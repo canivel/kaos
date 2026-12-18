@@ -59,21 +59,18 @@
     <li>
       <h3>2. Enable automatic choice</h3>
       <button type="button" class="jump" hidden data-time="119" aria-label="Play step 2, Enable automatic choice">▶ 0:08</button>
-      <p>Enter the acceptance command and enable selection using past acceptance results. Leave it off to keep the order fixed.</p>
-      <p>Kaos groups observations by project, exact acceptance command and category. Use a new command name if you change what the test measures.</p>
+      <p>Enter your acceptance command. Enable automatic selection to use results from earlier builds, or leave it off to keep your chosen order.</p>
       <pre><code>python3 acceptance_test.py</code></pre>
     </li>
     <li>
       <h3>3. Read the evidence</h3>
       <button type="button" class="jump" hidden data-time="127" aria-label="Play step 3, Read the evidence">▶ 0:16</button>
-      <p>Inspect each attempt. A passing attempt needs an applied build to count as a success. A broken test command can count as a miss.</p>
-      <p>Kaos considers up to 100 recent applied or failed builds. It excludes interruptions and failures without an acceptance result.</p>
+      <p>Open the previous attempts and compare their test results. Check that the command worked before drawing conclusions about a model.</p>
     </li>
     <li>
       <h3>4. Inspect the next choice</h3>
       <button type="button" class="jump" hidden data-time="137" aria-label="Play step 4, Inspect the next choice">▶ 0:26</button>
-      <p>Review the suggested first model before the next build. Each model needs at least two trials before Kaos can switch.</p>
-      <p>The score is (passes + 1) / (trials + 2). The alternate must lead by at least 0.15. Preview the decision from the Festival folder after replacing both model names.</p>
+      <p>Preview the suggested model for the next build. Replace the example names with the models you connected.</p>
       <pre><code>kaos factory route &quot;Fix admissions.py&quot; --cwd . --model local --fallback alternate --acceptance &quot;python3 acceptance_test.py&quot;</code></pre>
     </li>
   </ol>
