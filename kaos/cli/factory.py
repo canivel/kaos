@@ -73,12 +73,15 @@ def preflight(ctx, spec):
 @click.option(
     "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
 )
+@click.option("--acceptance", default="", help="Project acceptance command for planning and verification.")
+@click.option("--review-examples", is_flag=True, help="Allow one additional blind prediction of proposed answers.")
 @click.pass_obj
-def plan(obj, goal, model, verify, cwd):
+def plan(obj, goal, model, verify, cwd, acceptance, review_examples):
     """Let the model choose workers, tasks and dependencies. Review before running."""
     service, mode = obj
-    result = execute(lambda: asyncio.run(service.plan(cwd, goal, model, mode)))
-    emit(dict(cwd=cwd, goal=goal, verify=verify, acceptance="", **result))
+    result = execute(lambda: asyncio.run(service.plan(
+        cwd, goal, model, mode, acceptance=acceptance, review_examples=review_examples)))
+    emit(dict(cwd=cwd, goal=goal, verify=verify, acceptance=acceptance, **result))
 
 
 @factory.command()
@@ -182,13 +185,15 @@ def route(obj, task, cwd, model, fallback, acceptance):
 @factory.command()
 @click.argument("run_id")
 @click.option("--approve", is_flag=True, required=True)
+@click.option("--examples", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+              help="Review failed examples with a JSON list per assignment, in order.")
 @click.pass_context
-def recheck(ctx, run_id, approve):
+def recheck(ctx, run_id, approve, examples):
     """Verify a saved patch against updated files, without new model calls."""
     service, mode = ctx.obj
 
     async def build():
-        run = service.recheck(run_id, mode)
+        run = service.recheck(run_id, mode, revised_examples=json.loads(examples.read_text()) if examples else None)
         return await service.wait(run["id"])
 
     record = execute(lambda: asyncio.run(build()))
@@ -206,13 +211,13 @@ def history(obj):
 
 @factory.command()
 @click.argument("run_id")
-@click.option("--summary", is_flag=True, help="Show outputs, verification and retry diagnostics without the patch or logs.")
+@click.option("--summary", is_flag=True, help="Show outputs, example results, input changes and retry diagnostics without the patch or logs.")
 @click.pass_obj
 def show(obj, run_id, summary):
     """Read a build, including the patch, test output and evidence."""
     run = execute(lambda: obj[0].get(run_id))
     if summary:
-        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed", "diagnosis", "recovery")
+        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed", "diagnosis", "recovery", "example_results", "example_audit", "disputed_examples")
         from kaos.harness.specialists import evaluation_summary
         result = {k: run[k] for k in keys if k in run}
         result["workers"] = [
@@ -239,11 +244,12 @@ def show(obj, run_id, summary):
     required=True,
     help="Write this reviewed patch to the original project.",
 )
+@click.option("--accept-disputes", is_flag=True, help="Accept the reviewed patch despite disputed model predictions.")
 @click.pass_obj
-def apply(obj, run_id, approve):
+def apply(obj, run_id, approve, accept_disputes):
     """Apply one verified build after review."""
     service, mode = obj
-    emit(execute(lambda: asyncio.run(service.apply(run_id, mode))))
+    emit(execute(lambda: asyncio.run(service.apply(run_id, mode, accept_disputes=accept_disputes))))
 
 
 @factory.command("browser-install")
@@ -305,6 +311,44 @@ def scenarios(obj, cwd, enable, retire):
             )
         )
     emit(browser.library(obj[0].afs, scope, False))
+
+
+@factory.command("capture")
+@click.argument("inputs", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True))
+@click.option("--approve", is_flag=True, required=True, help="Run the current functions twice offline.")
+@click.option("--strengthen", is_flag=True, help="Try nearby inputs and temporary source mutations offline.")
+@click.pass_obj
+def capture(obj, inputs, cwd, approve, strengthen):
+    """Record JSON calls against known-good code. Review before enabling."""
+    if inputs.stat().st_size > 16384:
+        raise click.UsageError("Use up to three short JSON calls.")
+    emit(execute(lambda: asyncio.run(obj[0].capture_examples(
+        cwd, json.loads(inputs.read_text(encoding="utf-8")), approved=approve, strengthen=strengthen))))
+
+
+@factory.command("examples")
+@click.option(
+    "--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True)
+)
+@click.option("--enable", metavar="RUN_ID")
+@click.option("--retire", metavar="RUN_ID")
+@click.pass_obj
+def examples(obj, cwd, enable, retire):
+    """Review, enable or retire saved acceptance examples."""
+    from kaos.harness import acceptance_examples
+    from kaos.harness.workspace import scope_key
+
+    if enable and retire:
+        raise click.UsageError("Choose one action.")
+    scope = scope_key(cwd)
+    if enable or retire:
+        execute(
+            lambda: acceptance_examples.status(
+                obj[0].afs, scope, enable or retire, "active" if enable else "retired"
+            )
+        )
+    emit(acceptance_examples.library(obj[0].afs, scope, False))
 
 
 @factory.command("issues")
@@ -715,7 +759,7 @@ def environment(goal,cwd,target):
     required=True,
     help="Allow automatic edits and tests in temporary copies.",
 )
-@click.option("--retry-acceptance", is_flag=True, help="Allow one targeted rebuild within the current budget after a separate acceptance check fails.")
+@click.option("--retry-acceptance", is_flag=True, help="Allow one targeted rebuild within the current budget after a project or acceptance check fails.")
 @click.pass_context
 def simple(ctx, goal, cwd, model, approve, general, retry_acceptance):
     """Plan, build and verify a trusted project. Leave the result for review."""
@@ -772,3 +816,128 @@ def modules(ctx, module, cwd, pin, unpin, approve):
             modules=[dict(id=item["id"], name=item["name"], **item["module"]) for item in items],
         )
     )
+@factory.command("team-status")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True))
+def team_status(cwd):
+    """Read aggregate runner usage for a locally linked project."""
+    from kaos.harness.runner_report import report
+
+    emit({"team": execute(lambda: report(cwd))})
+
+
+@factory.command("message-status")
+@click.option("--cwd", default=".", type=click.Path(exists=True, file_okay=False, resolve_path=True))
+def message_status(cwd):
+    """Read link counts, deadlines and reply states from the local messaging pilot."""
+    from kaos.harness.message_report import report
+
+    emit({"messaging": execute(lambda: report(cwd))})
+
+
+@factory.command("relay-check")
+def relay_check():
+    """Test local encryption and revocation. List phone actions without pairing or model calls."""
+    from kaos.harness.relay_host import check
+
+    emit(execute(lambda: asyncio.run(check())))
+
+
+@factory.command("message-listen")
+@click.argument("run_id")
+@click.option(
+    "--provider", type=click.Choice(["slack", "whatsapp", "telegram", "discord"]), required=True
+)
+@click.option("--port", type=click.IntRange(1024, 65535), default=48732, show_default=True)
+@click.option("--send", is_flag=True, help="Allow real HTTPS replies with build state and counts.")
+@click.pass_obj
+def message_listen(obj, run_id, provider, port, send):
+    """Accept status and result for one private chat on 127.0.0.1/webhook."""
+    import sqlite3
+    import uvicorn
+
+    from kaos.harness.message_gateway import PROVIDERS
+    from kaos.harness.message_inbox import Inbox
+    from kaos.harness.message_listener import Listener, sender_for
+    from kaos.harness.message_report import mailbox
+
+    service = obj[0]
+    run = execute(lambda: service.get(run_id))
+    folder = run["cwd"]
+    app = click.prompt("App ID (WhatsApp phone number ID or Telegram bot ID)")
+    sender = click.prompt("Private sender ID (Slack uses TEAM:USER)")
+    channel = (
+        click.prompt("Private channel or chat ID") if provider in ("discord", "slack") else sender
+    )
+    secret = click.prompt(
+        "Discord public key in hex"
+        if provider == "discord"
+        else "Webhook signing secret or Telegram webhook secret",
+        hide_input=True,
+    )
+    verify = (
+        click.prompt("Webhook verification token", hide_input=True)
+        if provider == "whatsapp"
+        else None
+    )
+    transport = None
+    if send:
+        version = click.prompt("Graph API version") if provider == "whatsapp" else None
+        token = click.prompt("Bot or API access token", hide_input=True)
+        if provider == "telegram" and token.partition(":")[0] != app:
+            raise click.ClickException("The Telegram bot ID must match its token.")
+        transport = execute(lambda: sender_for(provider, token, version))
+    click.echo(f"One hour · {folder} · {run_id} · {provider} · {app} · {sender} · {channel}")
+    click.confirm(
+        "Send real status replies to this conversation?"
+        if send
+        else "Accept local webhook tests without replies?",
+        abort=True,
+    )
+
+    def current():
+        result = service.get(run_id)
+        if result.get("cwd") != folder or result.get("generation") != run.get("generation"):
+            raise PermissionError("The build changed.")
+        return result
+
+    try:
+        listener = execute(
+            lambda: Listener(
+                Inbox(mailbox()),
+                PROVIDERS[provider],
+                app,
+                sender,
+                channel,
+                bytes.fromhex(secret) if provider == "discord" else secret.encode(),
+                current=current,
+                scope=dict(org="local", project=folder, host=run_id),
+                approved=True,
+                send=transport,
+                verify_token=verify,
+                folder=folder,
+            )
+        )
+    except sqlite3.IntegrityError:
+        raise click.ClickException(
+            "This chat is already linked. End the previous link or wait for expiry."
+        ) from None
+    click.echo(f"Local webhook http://127.0.0.1:{port}/webhook · Ctrl+C unlinks this conversation.")
+    uvicorn.run(
+        listener.app(),
+        host="127.0.0.1",
+        port=port,
+        proxy_headers=False,
+        access_log=False,
+        log_level="warning",
+        ws="none",
+        limit_concurrency=12,
+    )
+
+
+@factory.command("relay-serve")
+@click.option("--workspaces", type=click.IntRange(1, 4), default=1, show_default=True)
+def relay_serve(workspaces):
+    """Run a separate loopback relay with temporary workspace grants on macOS or Linux."""
+    from kaos.harness.relay import run_trial
+
+    execute(lambda: asyncio.run(run_trial(workspaces, click.echo)))

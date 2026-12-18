@@ -1,0 +1,204 @@
+{
+  "release_waves": {
+    "blocked_patch": null,
+    "proposed": {
+      "task": "release_waves",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "reference": {
+      "task": "release_waves",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 1,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    },
+    "nearby": {
+      "task": "release_waves",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    }
+  },
+  "sprite_spans": {
+    "blocked_patch": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "proposed": {
+      "task": "sprite_spans",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "reference": {
+      "task": "sprite_spans",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 1,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    },
+    "nearby": {
+      "task": "sprite_spans",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    }
+  },
+  "sensor_windows": {
+    "blocked_patch": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "proposed": {
+      "task": "sensor_windows",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "reference": {
+      "task": "sensor_windows",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    },
+    "nearby": {
+      "task": "sensor_windows",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    }
+  },
+  "folder_rollup": {
+    "blocked_patch": null,
+    "proposed": {
+      "task": "folder_rollup",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "reference": {
+      "task": "folder_rollup",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 1,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    },
+    "nearby": {
+      "task": "folder_rollup",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    }
+  },
+  "quota_split": {
+    "blocked_patch": null,
+    "proposed": {
+      "task": "quota_split",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "reference": {
+      "task": "quota_split",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 1,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    },
+    "nearby": {
+      "task": "quota_split",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    }
+  },
+  "edit_history": {
+    "blocked_patch": null,
+    "proposed": {
+      "task": "edit_history",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "reference": {
+      "task": "edit_history",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 1,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    },
+    "nearby": {
+      "task": "edit_history",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    }
+  }
+}

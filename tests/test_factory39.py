@@ -156,7 +156,8 @@ def test_live_browser_retry(project, monkeypatch):
             .replace("  for (", "  const key = crypto.randomUUID();\n  for (")
         )
         after = browser.run(ws, ws.snapshot(), spec)
-        assert after["service"] == {"requests": 2, "saved": 1} and after["passed"]
+        assert after["steps"][1]["requests"] == 2 and after["steps"][1]["saved"] == 1
+        assert after["service"] == {"requests": 3, "saved": 2} and after["passed"]
 
 
 @sandbox

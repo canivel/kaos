@@ -2,6 +2,14 @@
 
 All notable changes to KAOS are documented here.
 
+## [4.0.0] - 2026-12-17
+
+- Software Factory can [check several functions together](docs/factory-examples.md#check-a-chain-of-functions) using literal project assertions. It can join branches that use the same inputs and check how state changes across repeated actions.
+- Factory can verify a complete set of submitted files before the worker makes another model call. Silent shell commands report a successful exit explicitly.
+- [Review generated examples](docs/factory-examples.md) and capture known behavior before a refactor. An optional [targeted retry](docs/factory-recovery.md) can repair a verified ordering error without rebuilding a working prerequisite. Disputed predictions still require review.
+- Try the local [team queue](docs/team-runners.md), [messaging pilot](docs/messaging-pilot.md) and [phone chat](docs/phone-chat.md) previews. These need separate setup. Hosted service and mobile store distribution remain in development.
+- [Compare 132 matched projects](docs/benchmarks-4.md) across Kaos development builds, OpenHands and OpenCode.
+
 ## [3.14.7] - 2026-12-16
 
 - If the connection drops after a file edit, [inspect the changes](docs/project-checks.md#when-a-connection-drops-after-an-edit) with `/diff`. Use `/undo` before the next request to restore working files to their previous state. Kaos clears the old score and skips automatic reflection on the interrupted edit.

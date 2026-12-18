@@ -1,0 +1,882 @@
+{
+  "classifier": {
+    "before": {
+      "attempted": 0,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "after": {
+      "attempted": 0,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "reverse",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "before_difference": true,
+    "after_difference": false
+  },
+  "captions": {
+    "before": {
+      "attempted": 2,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "after": {
+      "attempted": 2,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "reverse",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "before_difference": false,
+    "after_difference": false
+  },
+  "manifest": {
+    "before": {
+      "attempted": 1,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "repeat first",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "after": {
+      "attempted": 1,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "repeat first",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "before_difference": false,
+    "after_difference": false
+  },
+  "hotkeys": {
+    "before": {
+      "attempted": 2,
+      "initial": 1,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "repeat first",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "swap case",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "after": {
+      "attempted": 2,
+      "initial": 1,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "repeat first",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "swap case",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "before_difference": false,
+    "after_difference": false
+  },
+  "bundles": {
+    "before": {
+      "attempted": 1,
+      "initial": 1,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "reverse",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "repeat first",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "after": {
+      "attempted": 1,
+      "initial": 1,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "reverse",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "repeat first",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "before_difference": false,
+    "after_difference": false
+  },
+  "cooldown": {
+    "before": {
+      "attempted": 1,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "higher",
+          "same_output": false
+        }
+      ],
+      "detected": 1,
+      "added": 1
+    },
+    "after": {
+      "attempted": 1,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": false
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "before_difference": false,
+    "after_difference": false
+  },
+  "ballots": {
+    "before": {
+      "attempted": 2,
+      "initial": 1,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "higher",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "reverse",
+          "same_output": true
+        }
+      ],
+      "detected": 2,
+      "added": 2
+    },
+    "after": {
+      "attempted": 2,
+      "initial": 1,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "higher",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "reverse",
+          "same_output": true
+        }
+      ],
+      "detected": 2,
+      "added": 2
+    },
+    "before_difference": false,
+    "after_difference": false
+  },
+  "mosaic": {
+    "before": {
+      "attempted": 4,
+      "initial": 1,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": false
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": false
+        }
+      ],
+      "detected": 3,
+      "added": 2
+    },
+    "after": {
+      "attempted": 4,
+      "initial": 1,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": false
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": false
+        }
+      ],
+      "detected": 3,
+      "added": 2
+    },
+    "before_difference": false,
+    "after_difference": false
+  },
+  "hysteresis": {
+    "before": {
+      "attempted": 1,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": false
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "after": {
+      "attempted": 1,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": false
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "reverse",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "before_difference": true,
+    "after_difference": true
+  },
+  "cohort": {
+    "before": {
+      "attempted": 3,
+      "initial": 2,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "higher",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "lower",
+          "same_output": true
+        }
+      ],
+      "detected": 3,
+      "added": 2
+    },
+    "after": {
+      "attempted": 3,
+      "initial": 2,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "higher",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "lower",
+          "same_output": true
+        }
+      ],
+      "detected": 3,
+      "added": 2
+    },
+    "before_difference": true,
+    "after_difference": true
+  },
+  "quiet_hours": {
+    "before": {
+      "attempted": 0,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "reverse",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "after": {
+      "attempted": 0,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "reverse",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "before_difference": false,
+    "after_difference": false
+  },
+  "headings": {
+    "before": {
+      "attempted": 1,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "repeat first",
+          "same_output": false
+        }
+      ],
+      "detected": 1,
+      "added": 1
+    },
+    "after": {
+      "attempted": 1,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "repeat first",
+          "same_output": false
+        }
+      ],
+      "detected": 1,
+      "added": 1
+    },
+    "before_difference": true,
+    "after_difference": true
+  },
+  "soundtrack": {
+    "before": {
+      "attempted": 1,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": false
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "after": {
+      "attempted": 1,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": false
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "repeat first",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "before_difference": true,
+    "after_difference": true
+  },
+  "stockroom": {
+    "before": {
+      "attempted": 0,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "after": {
+      "attempted": 0,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "repeat first",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "before_difference": true,
+    "after_difference": true
+  },
+  "pixel_grid": {
+    "before": {
+      "attempted": 2,
+      "initial": 2,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "repeat first",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "lower",
+          "same_output": true
+        }
+      ],
+      "detected": 2,
+      "added": 2
+    },
+    "after": {
+      "attempted": 2,
+      "initial": 2,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "repeat first",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "lower",
+          "same_output": true
+        }
+      ],
+      "detected": 2,
+      "added": 2
+    },
+    "before_difference": false,
+    "after_difference": false
+  },
+  "route_cost": {
+    "before": {
+      "attempted": 0,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "repeat first",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "after": {
+      "attempted": 0,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "repeat first",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "before_difference": false,
+    "after_difference": false
+  },
+  "settings_stack": {
+    "before": {
+      "attempted": 0,
+      "initial": 0,
+      "relations": [],
+      "detected": 0,
+      "added": 0
+    },
+    "after": {
+      "attempted": 0,
+      "initial": 0,
+      "relations": [],
+      "detected": 0,
+      "added": 0
+    },
+    "before_difference": false,
+    "after_difference": false
+  },
+  "auction": {
+    "before": {
+      "attempted": 2,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": false
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "after": {
+      "attempted": 2,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": false
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "reverse",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "before_difference": true,
+    "after_difference": true
+  },
+  "counters": {
+    "before": {
+      "attempted": 0,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "repeat first",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "boundary",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "after": {
+      "attempted": 0,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "repeat first",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "boundary",
+          "same_output": true
+        }
+      ],
+      "detected": 0,
+      "added": 2
+    },
+    "before_difference": true,
+    "after_difference": true
+  },
+  "geofence": {
+    "before": {
+      "attempted": 1,
+      "initial": 1,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "reverse",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "after": {
+      "attempted": 1,
+      "initial": 1,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "reverse",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "before_difference": false,
+    "after_difference": false
+  },
+  "breakpoints": {
+    "before": {
+      "attempted": 1,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "tie inputs",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "after": {
+      "attempted": 1,
+      "initial": 0,
+      "relations": [
+        {
+          "seed": 1,
+          "example": 2,
+          "transform": "tie inputs",
+          "same_output": true
+        },
+        {
+          "seed": 1,
+          "example": 3,
+          "transform": "reverse",
+          "same_output": true
+        }
+      ],
+      "detected": 1,
+      "added": 2
+    },
+    "before_difference": true,
+    "after_difference": true
+  }
+}

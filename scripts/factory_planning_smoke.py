@@ -27,7 +27,9 @@ def main():
     ]
     router = ScriptedRouter([
         reply(json.dumps({"units": [
-            dict(name=name, brief=task, files=[path], after=after)
+            dict(name=name, brief=task, files=[path], after=after,
+                 examples=[dict(file=path, call="total", args=[[1.005, 1.005]], expect=2.02)]
+                 if path == "totals.py" else [])
             for name, task, path, after in team
         ]})) for team in choices
     ])
@@ -35,6 +37,8 @@ def main():
         base = Path(folder).resolve()
         root = base / "Atlas"
         root.mkdir()
+        code = "def total(values): return sum(values)\n"
+        (root / "totals.py").write_text(code)
         os.environ.update(KAOS_HOME=str(base / "home"), OPENAI_API_KEY="local")
         db = Kaos(str(base / "qa.db"))
         config = dict(
@@ -66,7 +70,8 @@ def main():
                 timeout=120,
             )
             assert not router.replies
-            assert not list(root.iterdir()) and not desk.factory.history()
+            assert list(root.iterdir()) == [root / "totals.py"] and not desk.factory.history()
+            assert (root / "totals.py").read_text() == code
         finally:
             if stop(desk, server, thread):
                 db.close()

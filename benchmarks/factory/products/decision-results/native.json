@@ -1,0 +1,218 @@
+[
+  {
+    "task": "classifier",
+    "contract": "c092ea9377a7c4a6eb5a3a87e4efd8fc7a58c9ba49631e0a9be2632f93ededa8",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 22.28,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 9,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 2512,
+      "cache_read_input_tokens": 64912,
+      "cache_creation_input_tokens": 8114
+    },
+    "denials": 1
+  },
+  {
+    "task": "captions",
+    "contract": "87be8a99036dd9e470e14cc46acb41a409a155ff36429e2d2e50bb3479a52ae5",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 22.736,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 9,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 14,
+      "output_tokens": 2466,
+      "cache_read_input_tokens": 78430,
+      "cache_creation_input_tokens": 7277
+    },
+    "denials": 2
+  },
+  {
+    "task": "manifest",
+    "contract": "58394c58d461c8adff0c094cbd292b3e6966f59c24640a0a0cc67a3c56ca5ccf",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 18.293,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 9,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 2146,
+      "cache_read_input_tokens": 51690,
+      "cache_creation_input_tokens": 6816
+    },
+    "denials": 1
+  },
+  {
+    "task": "hotkeys",
+    "contract": "ba0d1f4b263c2db7ea06dc5c153cdec201edf866633448e1e07c07fe7db1dd96",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 17.028,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 6,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 1866,
+      "cache_read_input_tokens": 52489,
+      "cache_creation_input_tokens": 6494
+    },
+    "denials": 1
+  },
+  {
+    "task": "bundles",
+    "contract": "e0b04a54d9cdee71dce8bcf8ff53e59433e1f0c3bfbdde23f97fd5c5fe6f522c",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 22.638,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 10,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 14,
+      "output_tokens": 2503,
+      "cache_read_input_tokens": 78353,
+      "cache_creation_input_tokens": 7358
+    },
+    "denials": 2
+  },
+  {
+    "task": "cooldown",
+    "contract": "9d16f5dcc45671aefd9d250582860a1a480efefe1e25e76b18a41620e6f61592",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 14.518,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 6,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 1590,
+      "cache_read_input_tokens": 52171,
+      "cache_creation_input_tokens": 6292
+    },
+    "denials": 1
+  },
+  {
+    "task": "ballots",
+    "contract": "0234d2df3866c06e4284986e1504f7a9a701be3f73721c04142d0f4dccb88c45",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 16.05,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 8,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 10,
+      "output_tokens": 1766,
+      "cache_read_input_tokens": 51283,
+      "cache_creation_input_tokens": 6420
+    },
+    "denials": 1
+  },
+  {
+    "task": "mosaic",
+    "contract": "073d0ac36c32ec0122168857e70e2603bf85b8e4cb37c2b001b724624c6eee2a",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 24.028,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 9,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 14,
+      "output_tokens": 2632,
+      "cache_read_input_tokens": 79553,
+      "cache_creation_input_tokens": 7257
+    },
+    "denials": 1
+  },
+  {
+    "task": "hysteresis",
+    "contract": "c62503ee948e3f3e7f12218f92b909d14ce9f83eb0a8cbd0026f0af0dd7433a9",
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "exit": 0,
+    "seconds": 24.154,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "turns": 9,
+    "status": "success",
+    "passed": false,
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 2727,
+      "cache_read_input_tokens": 65614,
+      "cache_creation_input_tokens": 7299
+    },
+    "denials": 1
+  }
+]

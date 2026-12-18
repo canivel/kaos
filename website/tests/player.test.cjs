@@ -34,30 +34,28 @@ test('the parallel agents demo and benchmark copies match their sources',()=>{
   }
 });
 
-test('the development retest follows the hero and matches all archived attempts',()=>{
+test('the comparison follows the hero and matches all 396 first attempts',()=>{
   const home=read('index.html');
   assert.match(home,/<\/section>\s*<section class="wrap fixes" id="benchmarks"/);
   const board=home.split('id="benchmarks"')[1].split('</section>')[0];
-  assert.match(board,/Development retest/);
-  assert.match(board,/tuned Kaos/);
-  const get=(attempt,group)=>require('../../benchmarks/matched/paired-results/'+attempt+'/'+group+'/paired.json').runs;
-  const runs=['original','transfer','independent','confirmation'].flatMap(group=>get('verified',group));
-  assert.doesNotMatch(board,/First attempts|Earlier Kaos builds/i);
-  assert.ok(board.includes('github.com/canivel/kaos/tree/main/benchmarks/matched/paired-results'));
-  for (const name of ['Kaos','OpenCode']){
-    function stats(rows,count){
-      const group=rows.filter(r=>r.harness===name.toLowerCase());
-      assert.equal(group.length,count);
-      assert.equal(new Set(group.map(r=>r.task)).size,count);
-      const fixed=group.filter(r=>r.passed);
-      const percent=n=>(100*n/count).toFixed(1)+'%';
-      const sum=k=>group.reduce((s,r)=>s+r[k],0);
-      return [percent(fixed.length),percent(fixed.filter(r=>r.grade.protected).length),
-              (sum('seconds')/fixed.length).toFixed(2)+' s',
-              ((7*sum('input')+28*sum('output'))/1e6/fixed.length).toFixed(4)+'¢'];
-    }
-    const row=board.split('<th scope="row">'+name+'</th>')[1].split('</tr>')[0];
-    assert.deepEqual([...row.matchAll(/<td [^>]+>([^<]+)<\/td>/g)].map(m=>m[1]),stats(runs,49));
+  assert.match(board,/132 projects/);
+  assert.match(board,/four Kaos 4\.0 development builds/);
+  const trials=['frontier','interaction','prose','sequence'];
+  const runs=trials.flatMap(k=>require('../../benchmarks/factory/products/'+k+'-results/scores.json'));
+  assert.equal(runs.length,396);
+  const docs=read('docs.html').split('id="benchmarks"')[1].split('</section>')[0];
+  for(const [name,arm] of [['Kaos','adaptive'],['OpenHands','openhands'],['OpenCode','opencode']]){
+    const group=runs.filter(r=>r.arm===arm);
+    assert.equal(group.length,132);
+    assert.equal(new Set(group.map(r=>r.contract)).size,132);
+    const percent=(rows,key)=>(100*rows.filter(r=>r[key]).length/rows.length).toFixed(1)+'%';
+    const times=group.map(r=>r.seconds).sort((a,b)=>a-b);
+    const cells=source=>source.split('<th scope="row">'+name+'</th>')[1].split('</tr>')[0]
+      .match(/<td[^>]*>[^<]+/g).map(t=>t.split('>')[1]);
+    assert.deepEqual(cells(board),[percent(group,'passed'),((times[65]+times[66])/2).toFixed(1)+' s',
+      (group.reduce((n,r)=>n+r.calls,0)/132).toFixed(1),percent(group,'source_passed')]);
+    assert.deepEqual(cells(docs),trials.map(k=>percent(
+      require('../../benchmarks/factory/products/'+k+'-results/scores.json').filter(r=>r.arm===arm),'passed')));
   }
 });
 test('the live site excludes the earlier archived pages',()=>{

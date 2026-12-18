@@ -11,11 +11,11 @@
   <a href="https://www.kaosharness.com/#how">Watch GPT and local Qwen in Kaos</a>　·　
   <a href="https://www.kaosharness.com/#team">Watch the team demo</a> · <a href="https://youtu.be/jOm61-NxBro">Parallel agents</a>　·　
   <a href="docs/tutorials/README.md"><strong>55 written and video tutorials</strong></a> · <a href="https://www.kaosharness.com/developers">Developers</a>　·　<a href="https://www.kaosharness.com/docs">Documentation</a>　·　<a href="docs/README.md">All guides</a>　·　
-  <a href="#bug-fixes-and-regression-tests">Benchmarks</a> · <a href="https://github.com/canivel/kaos/issues/new/choose">Report a bug or suggest a feature</a>
+  <a href="#factory-benchmarks">Benchmarks</a> · <a href="https://github.com/canivel/kaos/issues/new/choose">Report a bug or suggest a feature</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 3.14.7" src="https://img.shields.io/badge/version-3.14.7-b9a0ff?style=flat-square"></a>
+  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 4.0.0" src="https://img.shields.io/badge/version-4.0.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
@@ -30,7 +30,35 @@
 
 A skipped suite can still return exit code zero. Kaos flags recognized empty and fully skipped runs during verification and excludes them from learning decisions. Use `kaos lessons show <id>` to see how many evaluations counted.
 
-[How Kaos matches checks to files](benchmarks/factory/scan-profile.md) · [How Kaos evaluates learning](docs/roadmap/durable-checks.md) · [How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](benchmarks/matched/paired-results/README.md)
+[How Kaos matches checks to files](benchmarks/factory/scan-profile.md) · [How Kaos evaluates learning](docs/roadmap/durable-checks.md) · [Next harness and Factory experiments](docs/roadmap/harness-factory-priorities.md) · [How Kaos selects project memory](docs/harness.md#written-lessons-and-facts) · [How it verifies a check](docs/project-checks.md#behavior-tests) · [What we measured](benchmarks/matched/paired-results/README.md)
+
+## Kaos 4.0
+
+**Check how functions work together.** Suppose one function trims a reading, another limits its range and a third assigns a label. Each passes its own tests. The display can still be wrong if it calls them in the wrong order. Kaos can [derive a check for the whole calculation](docs/factory-examples.md#check-a-chain-of-functions) from your existing assertions, without another model call.
+
+- **Before building**, Factory reads documented interfaces and looks for matching examples in your acceptance test. Unsupported or conflicting evidence leaves the decision open.
+- **During verification**, Kaos runs the combined patch in an isolated copy. If you enabled a retry, a [verified failure can go back to the responsible worker](docs/factory-recovery.md). Finished prerequisites can stay in place.
+- **Before applying**, review [disputed predictions](docs/factory-examples.md#check-a-proposed-answer). A model prediction can be wrong even when the patch works.
+
+[Get Kaos 4.0](https://www.kaosharness.com/download) · [Build from a specification](docs/factory-examples.md#build-two-files-from-a-short-specification) · [CLI](docs/cli-reference.md) · [MCP](docs/mcp-integration.md)
+
+## Factory benchmarks
+
+We gave three harnesses the same 132 small Python and JavaScript projects across four Kaos 4.0 development builds. Each got one attempt per project with local Qwen4, up to 24 calls and 180 seconds. **Kaos completed 109 projects**, OpenHands completed 75 and OpenCode completed 56.
+
+| Harness | Completed | Median time | Model calls per task | Files passed separately |
+| --- | ---: | ---: | ---: | ---: |
+| Kaos | **82.6%** | **21.1 s** | **6.8** | 82.6% |
+| OpenHands | 56.8% | 38.4 s | 14.8 | **87.9%** |
+| OpenCode | 42.4% | 47.4 s | 15.9 | 82.6% |
+
+A completion required a successful exit, changes confined to the requested files and passing project and hidden tests. The runner applied reviewable Kaos patches in a disposable copy. **91 projects (68.9%) passed without a disputed prediction.** When we copied only the requested files into clean projects and ignored exit status, OpenHands led.
+
+[Inspect the numbers, code and limitations](docs/benchmarks-4.md) · [See a six-project follow-up](benchmarks/factory/products/harness-study.md#fresh-comparison)
+
+### Local previews
+
+[Share a team queue](docs/team-runners.md), [test messaging locally](docs/messaging-pilot.md) or [start a task from a phone simulator](docs/phone-chat.md). These optional previews require local setup. Hosted team access, production messaging and app store downloads remain in development.
 
 ## Bug fixes and regression tests
 
@@ -122,6 +150,16 @@ A different failure can happen before the test even starts. If the test imports 
 [![Two workers in Kaos, with one retained checkpoint and one successful retry](website/assets/tutorials/recovery.webp)](https://youtu.be/EszPOHLsgbg)
 
 [Set up a retry](docs/factory-recovery.md) · [Watch the scripted example](https://youtu.be/EszPOHLsgbg)
+
+## Test a team queue locally
+
+The [team runner development preview](docs/team-runners.md) shows which builds need review, how many calls are reserved and which check revision is active. You can reproduce a lost worker and an offline rule update with temporary local projects. Hosted access is still under development.
+
+[Try the local mobile review clients](mobile/README.md#dictate-a-review-note). On supported devices you can dictate a note and edit the text before sending it.
+
+[Replay seven revisions in four local projects](docs/team-runners.md#catch-up-before-the-next-approval) and inspect the exact lines each copy flags after reconnecting.
+
+The [messaging pilot](docs/messaging-pilot.md#inspect-an-offline-link) runs sample requests from Slack, Discord, Telegram and WhatsApp through a disposable Factory build. The local queue shows link expiry, waiting messages and [private reply status](docs/messaging-pilot.md#test-a-private-reply-offline). The [loopback listener](docs/messaging-pilot.md#test-a-webhook) accepts private status requests. Real replies require explicit opt-in. Live account testing is pending.
 
 ## Design your own Factory workflow
 

@@ -3,6 +3,15 @@
   const modal = $('factory'), body = $('fx-body'), history = $('fx-history');
   const request = (action, data = {}) => api('factory', {action, ...data});
   const node = (cls, ...kids) => el('div', {class: 'fx-' + cls}, ...kids);
+  const auditText = a => !a ? '' : 'Planner examples · ' + a.agreed + ' matched a second prediction, ' +
+    (a.out_of_range ? plural(a.out_of_range,'input')+' outside stated bounds, ' : '') +
+    (a.derived ? plural(a.derived,'check')+' from project assertions, ' : '') +
+    (a.arity ? plural(a.arity,'call')+' with the wrong argument count, ' : '') +
+    (a.cardinality ? plural(a.cardinality,'result')+' below the required group size, ' : '') +
+    (a.ordering ? plural(a.ordering,'result')+' reordered by the project rule, ' : '') +
+    (a.record_repairs ? plural(a.record_repairs,'record layout')+' corrected, ' : '') +
+    (a.realigned ? plural(a.realigned,'file assignment')+' corrected, ' : '') +
+    (a.repeated+a.protected) + ' already covered, ' + (a.uncertain+a.disputed-(a.out_of_range||0)-(a.arity||0)-(a.cardinality||0)) + ' set aside, ' + a.unchecked + ' without a second prediction.';
   const small = text => el('small', {text});
   const button = (text, onclick, cls = '') => el('button', {type:'button', text, onclick, class:'btn ' + cls});
   const title = text => el('h3', {text});
@@ -46,14 +55,48 @@
     history.prepend(button('◷  Build queue', showQueue, 'fx-queue-open'));
   }
 
+  function teamReport(panel, team, folder) {
+    panel.replaceChildren();
+    if(!team) return;
+    const {jobs, budget, spent, held=0, reserved, available, pending, revision, passed}=team;
+    const stat=(number,label)=>node('team-metric',el('strong',{text:number.toLocaleString()}),small(label));
+    const waiting=(jobs.queued||0), active=(jobs.running||0)+(jobs.leased||0);
+    const ready=jobs.approved||0, uncertain=jobs.uncertain||0;
+    const bar=node('team-meter');
+    for(const [kind,count] of [['spent',spent],['held',held],['reserved',reserved],['free',available]]) {
+      if(!count)continue;
+      const part=node('team-'+kind);
+      part.style.flexGrow=String(count);
+      bar.append(part);
+    }
+    bar.setAttribute('aria-hidden','true');
+    const group=node('team-card',
+      line(node('cap','Team runners · Local host'),small('Checks v'+revision)),
+      title(folder.split(/[\\/]/).filter(Boolean).at(-1)||folder),
+      node('team-stats',stat(waiting,'Awaiting approval'),stat(ready,'Ready to start'),
+        stat(active,'In progress'),stat(passed,'Passed review checks')),
+      line(el('strong',{text:available.toLocaleString()+' calls available'}),small(budget.toLocaleString()+' total')),
+      bar,line(small(spent.toLocaleString()+' used'),held>0&&small(held.toLocaleString()+' held'),small(reserved.toLocaleString()+' reserved')),
+      pending>0&&node('hint',pending===1?'One check update needs review.':pending+' check updates need review.'),
+      uncertain>0&&node('team-alert',title('Confirm runner usage'),
+        small(uncertain+' interrupted. Kaos holds the full call allowance until an administrator checks the receipt.')));
+    panel.append(group);
+  }
+
+  // Read the current project when the queue opens, including unsaved folder edits.
+  const defaultProject = () => cur?.info?.cwd || $('cwd').value.trim();
+  let queueProject = defaultProject;
   async function showQueue() {
+    const folder=queueProject();
+    const team=node('stack');
     const ticket = reset();
+    queueProject = () => folder;
     const list = node('stack');
     const filter = el('input',{placeholder:'Project, goal or issue', 'aria-label':'Filter schedules'});
     const owners = el('select',{'aria-label':'Runner'},...['All runners','Desktop','CLI'].map(text=>el('option',{text})));
     const summary = small('Loading schedules…');
     body.replaceChildren(node('intro',node('cap','Software factory'),el('h2',{text:'Build queue'})),
-      line(filter,owners,button('New build',()=>newBuild())),summary,list);
+      team,line(filter,owners,button('New build',()=>newBuild())),summary,list);
     const source = j => j.issue_key ? (j.tracker==='linear'?'Linear ':'GitHub #')+j.issue_key : '';
     let jobs=[];
     function render(){
@@ -84,9 +127,30 @@
     async function refresh(){
       clearTimeout(timer);
       try {
-        const data=await request('queue');
+        const [data,view]=await Promise.all([request('queue'),folder
+          ?request('team_status',{cwd:folder}).catch(()=>({unavailable:true})) :{}]);
         if(ticket!==epoch)return;
         jobs=data.jobs;render();
+        teamReport(team,view.team,folder);
+        if(view.messaging?.length) {
+          const providers={slack:'Slack',whatsapp:'WhatsApp',discord:'Discord',telegram:'Telegram'};
+          const clock=epoch=>new Date(epoch*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
+          team.append(node('team-card',
+            line(node('cap','Messaging'),small('Local pilot')),
+            node('channel-list',...view.messaging.map(row=>node('channel',
+              line(el('strong',{text:providers[row.provider]||'Custom adapter'}),
+                small(row.links===1?'1 link':row.links+' links')),
+              small(row.waiting?row.waiting+' waiting · First expires at '+clock(row.earliest):'No messages waiting'),
+              ...(row.review?[node('team-alert',
+                el('strong',{text:row.review.count+' awaiting a decision'}),
+                small('Review on the host by '+clock(row.review.earliest)+'.'))]:[]),
+              ...(row.replies?[small('Replies · '+Object.entries(row.replies)
+                .map(([state,count])=>count+' '+state).join(' · '))]:[]),
+              ...(row.replies?.uncertain?[small('Delivery unknown. Ask for a fresh status.')]:[]),
+              small('Link expires at '+clock(row.expires))))),
+            small('Simulated delivery. No live messages are sent.')));
+        }
+        if(view.unavailable)team.append(small('Team status unavailable. Local schedules are still shown.'));
       } catch(e) {if(ticket===epoch)error(e);}
       if(ticket===epoch)timer=setTimeout(refresh,5000);
     }
@@ -97,6 +161,7 @@
     clearTimeout(timer); clearTimeout(previewTimer);
     if(id!==previewOnReview)previewOnReview='';
     selected = id;
+    queueProject = id ? () => "" : defaultProject;
     $('restart-factory').hidden=!id||!updates.ready();
     epoch++;
     error('');
@@ -337,13 +402,14 @@
   function retryOption(){
     const control=el('input',{type:'checkbox'});
     const label=el('label',{class:'fx-consent'},control,
-      'Retry once if a separate acceptance test fails and Kaos can identify a worker. Rebuild dependent work within the same budget.');
+      'Retry once if a project or acceptance test fails and Kaos can identify a worker. Rebuild dependent work within the same budget.');
     return {control,label};
   }
   function simpleBuild(path='',text=''){
     const ticket=reset();
     steps();
     simpleMode=true;
+    queueProject = () => path;
     const models=native()?.models||[];
     const model=models.find(m=>m.name===S.prefs.model)||native()?.order?.map(name=>models.find(m=>m.name===name)).find(Boolean)||models[0];
     const disabled=!model?'Connect a model in Settings first.':
@@ -477,6 +543,7 @@
     const plan = initial || draft || {cwd:cur?.info?.cwd || $('cwd').value, goal:$('first').value,
       workers:[{task:'', model:fallback}]};
     const cwd = el('input', {value:plan.cwd, placeholder:'Choose a local project', required:true, spellcheck:false});
+    queueProject = () => cwd.value.trim();
     const goal = el('textarea', {rows:2, placeholder:'What should work when this build is done?', required:true}, plan.goal);
     const room=requestRoom(goal);
     const environment=environmentPanel(()=>({cwd:cwd.value.trim(),goal:goal.value}),ticket,true,plan.target||plan.delivery?.choice);
@@ -489,8 +556,9 @@
     const scenario = el('textarea',{rows:6,spellcheck:false,'aria-label':'Browser scenario JSON',
       placeholder:'Paste your scenario JSON here'},plan.scenarioText || (plan.scenario ? JSON.stringify(plan.scenario,null,2) : ''));
     const sample = button('Use photo example',()=>{
-      scenario.value=JSON.stringify({name:'One photo after a lost response',page:'index.html',dropFirstUpload:true,
-        steps:[{click:'#publish'},{uploads:1},{expect:'#result',text:'1 photo saved'}]},null,2);
+      scenario.value=JSON.stringify({name:'Retry once and keep the next upload separate',page:'index.html',dropFirstUpload:true,
+        steps:[{click:'#publish'},{uploads:1},{expect:'#result',text:'1 photo saved'},
+          {click:'#publish'},{uploads:2},{expect:'#result',text:'2 photos saved'}]},null,2);
       remember();
     });
     const install=button('Install browser runner',async()=>{
@@ -581,6 +649,8 @@
       acceptance:acceptance.value.trim(),scenarioText:scenario.value,issue,
       workers:fields.map(f => ({task:f.task.value.trim(),...(f.label.value.trim()?{label:f.label.value.trim()}:{}),
         ...(f.deliverable.value.trim()?{deliverable:f.deliverable.value.trim()}:{}),
+        ...(f.prediction_ids?{prediction_ids:f.prediction_ids}:{}),
+        ...(f.examples.value.trim()?{examples:f.examples.value.trim()}:{}),
         ...(f.criteria.value.trim()?{criteria:f.criteria.value.trim()}:{}),model:f.model.value,
         auto_route:f.auto.checked, fallback:f.retry.value, acceptance:f.gate.value.trim(),
         after:fields.flatMap((other,i) => f.needs.has(other) ? [i+1] : [])}))});
@@ -693,11 +763,49 @@
       const label=el('input',{value:w.label||'',maxlength:60,placeholder:'Role or step name','aria-label':'Role or step name'});
       const deliverable=el('input',{value:w.deliverable||'',maxlength:300});
       const criteria=el('textarea',{rows:2,maxlength:500,'aria-label':'What to verify'},w.criteria||'');
-      const f = {label,deliverable,criteria,number,model,task,remove,retry,gate,auto,links,needs:new Set()};
+      const examples=el('textarea',{rows:4,maxlength:4096,spellcheck:false,'aria-label':'Acceptance examples',
+        placeholder:'[{"file":"fees.py","call":"fee","args":[0],"expect":0}]'},
+        typeof w.examples==='string'?w.examples:w.examples?JSON.stringify(w.examples,null,2):'');
+      const capture=el('textarea',{rows:3,maxlength:4096,spellcheck:false,'aria-label':'Reference calls',
+        placeholder:'[{"file":"resume.py","call":"advance","args":[5,2]}]'});
+      if(w.referenceCalls?.length)capture.value=JSON.stringify(w.referenceCalls);
+      const captureStatus=el('small',{role:'status'});
+      const strengthen=el('input',{type:'checkbox'});
+      const f = {prediction_ids:w.prediction_ids,label,deliverable,criteria,examples,number,model,task,remove,retry,gate,auto,links,needs:new Set()};
       const row = node('assignment',
         line(number, label, remove), task, model,
         details('Stage details',node('stack',field('Expected result',deliverable),
           field('What to verify',criteria),small('These notes guide the worker. Configure executable tests separately.'))),
+        details('Acceptance examples'+(examples.value?' · review before running':''),node('stack',
+          small('Kaos tests the combined change in an offline copy. Check the expected answers or clear this field to skip.'),
+          field('Python or JavaScript function · up to 3 JSON examples',examples),
+          details('Preserve current behavior',node('stack',
+          small('Review these proposed inputs before capture. Remove invalid calls. Enable a saved set only when its answers match your requirements.'),
+          w.boundaryCalls?.length>0&&line(...[['Original inputs',w.referenceCalls],['Nearby inputs',w.boundaryCalls]].map(([label,calls])=>
+            button(label,()=>{
+              if(capture.value&&![w.referenceCalls,w.boundaryCalls].some(v=>JSON.stringify(v)===capture.value)&&!confirm('Replace the edited inputs?'))return;
+              capture.value=JSON.stringify(calls);
+              captureStatus.textContent='Review the arguments and remove any that fall outside the allowed range.';
+            }))),
+          field('Reference calls in a known-good project',capture),
+          el('label',{class:'fx-consent'},strengthen,'Try nearby inputs against temporary code changes in offline copies'),
+          button('Capture current behavior',async event=>{
+            const path=cwd.value.trim(), trigger=event.currentTarget;
+            try {
+              const inputs=JSON.parse(capture.value||'[]');
+              if(S.prefs.learning==='off')throw Error('Enable learning to review saved examples in this project.');
+              if(!path||!Array.isArray(inputs)||!inputs.length)throw Error('Choose a known-good project and enter JSON calls first.');
+              const expand=strengthen.checked;
+              if(!confirm((expand?'Also run nearby inputs and temporary code changes in offline copies of ':'Run these functions twice in offline copies of ')+path+'? Use only trusted, deterministic functions with synthetic inputs. Results are saved locally for review.'))return;
+              trigger.disabled=true;
+              captureStatus.textContent='Running twice in offline copies…';
+              const saved=await request('capture_examples',{cwd:path,inputs,approved:true,strengthen:expand});
+              if(epoch!==ticket||cwd.value.trim()!==path){captureStatus.textContent='';return;}
+              captureStatus.textContent=(saved.mutation_audit?plural(saved.mutation_audit.added,'extra example')+'. ':'')+'Saved for review. Check the answers in project checks before enabling them.';
+              remember();inspect();
+            }catch(e){captureStatus.textContent=e.message;}
+            finally{trigger.disabled=false;}
+          }),captureStatus))),!!examples.value||!!capture.value),
         links,
         details('Worker options',node('options', field('If this worker fails',retry),
           field('Acceptance test',gate),
@@ -728,6 +836,18 @@
           }))));
         browsers=(data.scenarios||[]).filter(x=>x.status==='active').map(x=>x.spec.name);
         memory.replaceChildren(rules({...data, mode:S.prefs.learning}));
+        for(const item of data.saved_examples||[]){
+          const active=item.status==='active';
+          memory.append(node('rule',
+            el('strong',{text:plural(item.examples.length,'acceptance example')+' · '+item.status}),
+            item.preserve_inputs&&small('Checks the return value and keeps inputs unchanged.'),
+            item.mutation_audit&&small('Temporary changes detected by these examples · '+item.mutation_audit.detected+' of '+item.mutation_audit.attempted),
+            ...item.examples.map(c=>el('code',{text:c.file+' · '+c.call+'('+JSON.stringify(c.args).slice(1,-1)+') → '+JSON.stringify(c.expect)})),
+            button(active?'Retire examples':'Enable examples',async()=>{
+              try {await request('examples',{id:item.id,cwd:path,status:active?'retired':'active',approved:true});
+                remember();inspect();}catch(e){error(e);}
+            })));
+        }
         proposal=data.proposal;
         if(!manual){
           command.value=proposal.verify;acceptance.value=proposal.acceptance;
@@ -748,6 +868,7 @@
       note.textContent='Looking for project checks…';setTime({delay:0,count:1,interval:0});
       messageOnOpen='';showPlan();clearTimeout(inspectDelay);inspectDelay=setTimeout(inspect,300);
     });
+    const reviewExamples=el('input',{type:'checkbox'});
     const suggest = button('Suggest plan', async () => {
       if (planningId || pendingEdit || !cwd.reportValidity() || !goal.reportValidity()) return;
       const model = fields[0].model.value;
@@ -786,7 +907,7 @@
       });
       const panel = node('planner', line(emblem, node('identity',heading,small(modelLabel(model) + ' · Read only')),clock),
         hint, line(activity,stop), node('sweep'));
-      const locked = [cwd,goal,choose,add,approval,start,suggest,browse,suggested,savePlan,scenario,install,sample,watch,$('fx-new'),
+      const locked = [reviewExamples,cwd,goal,choose,add,approval,start,suggest,browse,suggested,savePlan,scenario,install,sample,watch,$('fx-new'),
         ...assignments.querySelectorAll('button,input,textarea,select')].filter(n=>!n.disabled);
       locked.forEach(n=>n.disabled=true);
       history.inert = verification.inert = true;
@@ -837,17 +958,18 @@
         el('div',{class:'fx-outcome ' + kind,role:'status'},el('i',{text:icon,'aria-hidden':'true'}),
           el('div',{},el('strong',{text:message}),small(detail))));
       try {
-        const data = await request('plan', {id,cwd:cwd.value.trim(),goal:goal.value,model,target:environment.choice.value});
+        const data = await request('plan', {id,review_examples:reviewExamples.checked,cwd:cwd.value.trim(),goal:goal.value,model,target:environment.choice.value,acceptance:acceptance.value.trim()});
         if (epoch !== ticket) return;
         if (stopped || data.cancelled) {
           result('stopped','■','Planning stopped','Your original assignments are unchanged.');
           return;
         }
-        fields.length = 0; assignments.replaceChildren(); populate(data.assignments); active=''; remember();
+        fields.length = 0; assignments.replaceChildren(); populate(data.assignments.map((w,i)=>({...w,referenceCalls:data.reference_calls?.[i],boundaryCalls:data.boundary_calls?.[i]}))); active=''; remember();
         const ready=fields.filter(f=>!f.needs.size).length;
+        const samples=data.assignments.reduce((n,w)=>n+(w.examples?.length||0),0);
         result('ready','✓','Plan ready · ' + plural(fields.length,'worker') +
           (fields.length>1?(ready===1?' · 1 starts first':' · '+ready+' can start together'):''),
-          elapsed(seconds()) + ' · ' + (data.usage.tokens || 0).toLocaleString() + ' tokens. Review the assignments below.');
+          elapsed(seconds()) + ' · ' + (data.usage.tokens || 0).toLocaleString() + ' tokens. '+(samples?plural(samples,'acceptance example')+' ready to review.':'No executable examples proposed. Review the test plan.')+' '+auditText(data.example_audit));
         suggestedPlan=true;
       } catch(e) {
         result('problem','!', 'Couldn’t finish the plan', e.message || 'Try again or edit assignments below.');
@@ -991,7 +1113,8 @@
     const savePlan=button('Save as pattern',fromPlan);
     const form = el('form', {class:'fx-grid', oninput:e => { if (e.target !== approval && e.target!==message) remember(); }},
       node('work', field('Project folder', line(cwd, choose)), issueOptions,linearOptions,selectedIssue,field('Build goal',goal),room,
-        line(title('Assignments'),suggest,add,savePlan),planning,
+        line(title('Assignments'),suggest,add,savePlan),
+        el('label',{class:'fx-consent'},reviewExamples,'Ask the model to check proposed answers again · up to one extra call. It may discard useful examples.'),planning,
         small('Your model can divide the work. Edit any assignment before you start.'),
         outline,assignments,line(checkPlan,small('Local check · no model calls')),review),
       node('aside',environment.card, verification, node('box',
@@ -1353,7 +1476,11 @@
     const info = node('stack'), peers = node('stack'), notes = node('stack');
     const note = el('input', {placeholder:'Send a note to reviewers and controllers',maxlength:480});
     const alerts = el('p',{role:'alert'});
-    const invite = button('Create invitation',()=>send('invite',{role:role.value}),'primary');
+    const transport = el('select',{'aria-label':'Connection'},
+      el('option',{value:'direct',text:'Direct · browser or phone'}),
+      el('option',{value:'relay',text:'Encrypted relay · local mobile test'}));
+    const invite = button('Create invitation',()=>send('invite',{role:role.value,transport:transport.value}),'primary');
+    let relayPort;
     const stop = button('End review',()=>send('disconnect'));
     const post = button('Send',()=>send('note',{text:note.value}));
     const discussion = node('stack',notes,line(note,post));
@@ -1372,7 +1499,7 @@
         alerts.textContent='';
         if(change==='disconnect'){dialog.close();return;}
         if(change==='note')note.value='';
-        if(data.invite){invitation=data.invite;deadline=Date.now()+120000;}
+        if(data.invite){relayPort=data.relay_port;invitation=data.invite;deadline=Date.now()+120000;}
         if(!data.inviting || Date.now()>=deadline)invitation='';
         stop.hidden=!data.port;
         invite.disabled=!!data.other;
@@ -1387,7 +1514,11 @@
           }));
         }
         if(!data.port)return;
-        info.append(small('On the second computer, replace user@host with your trusted SSH login.'),
+        if(relayPort){
+          info.append(small('Local mobile test · port '+relayPort),
+            small('Use Kaos Review in the iOS simulator or forward this port to the Android emulator. Paste the code, then confirm the matching device ID here.'),
+            small('Review ends at '+new Date(data.expires*1000).toLocaleTimeString()+'. Closing this panel keeps it active.'));
+        }else info.append(small('On the second computer, replace user@host with your trusted SSH login.'),
           el('code',{text:'kaos factory connect user@host --port '+data.port}),
           small('Then open http://127.0.0.1:48731/ in a private window. On this computer, use http://127.0.0.1:'+data.port+'/ directly.'),
           small('Review ends at '+new Date(data.expires*1000).toLocaleTimeString()+'. Closing this panel keeps it active.'));
@@ -1409,7 +1540,7 @@
     dialog.append(line(title('Pair a device'),button('Close',()=>dialog.close())),
       small('Only this build · '+r.id),el('strong',{text:r.goal}),
       small('Only invite a trusted person. Diffs, images and discussion may contain sensitive information. A new code replaces the previous one.'),
-      role,line(invite,stop),info,peers,discussion,alerts);
+      role,transport,line(invite,stop),info,peers,discussion,alerts);
     dialog.onclose=()=>{clearTimeout(timer);dialog.remove();};
     modal.append(dialog);dialog.showModal();send();
   }
@@ -1564,8 +1695,10 @@
     const test=(r.simple?.generated_test?'Worker smoke test':'Test command')+
       (r.exit==null?' did not finish':r.exit!==0?' failed':skipped.length?' skipped part of the run':' passed');
     const gates=r.gates||[];
-    const acceptance=gates.some(g=>!g.worker&&g.passed)?'Final acceptance passed':
-      r.acceptance?'Final acceptance did not pass':'No independent final acceptance test';
+    const tested=r.example_results||[];
+    const counts=tested.length?tested.filter(t=>t.status==='passed').length+' of '+tested.length+' acceptance examples passed':'';
+    const acceptance=[counts,gates.some(g=>!g.worker&&g.passed)?'Final acceptance passed':
+      r.acceptance?'Final acceptance did not pass':counts?'':'No independent final acceptance test'].filter(Boolean).join(' · ');
     const changes=r.workers.filter(w=>w.files.length).map(w=>{
       const paths=w.files.filter(p=>r.files.includes(p));
       if(!paths.length)return null;
@@ -1609,6 +1742,7 @@
   }
 
   function view(r) {
+    queueProject = () => r.cwd;
     steps(r);
     const w = r.workers, count = r.files.length;
     const verified = ['review','applied'].includes(r.state);
@@ -1647,8 +1781,9 @@
     const pause = ['building','preparing'].includes(r.state) &&
       (r.pausing ? small('Pausing after active workers finish') : button('Pause',e=>transition('pause',e)));
     const primary = resumable ? button('Resume build',e=>transition('resume',e),'primary') : reviewing ? button('Apply ' + plural(count,'file'), async e => {
+      if(r.disputed_examples&&!confirm('Review the disputed examples in Verification first. Apply despite '+plural(r.disputed_examples,'unconfirmed prediction')+'?'))return;
       e.target.disabled = true;
-      try { openRun(r.id, await request('apply', {id:r.id,approved:true})); }
+      try { openRun(r.id, await request('apply', {id:r.id,approved:true,accept_disputes:!!r.disputed_examples})); }
       catch (err) { error(err); e.target.disabled = false; }
     },'primary') : live(r) ? button('Stop build', async e => {
       e.target.disabled = true;
@@ -1708,7 +1843,7 @@
           text.startsWith('diff ') || text.startsWith('@@') ? 'hunk':''}));
       }
     }
-    const passed = !(r.browser||[]).some(b=>!b.after.passed) && !(r.gates || []).some(g=>!g.passed) && r.exit === 0 && !r.report?.problems.length;
+    const passed = !(r.example_results||[]).some(e=>e.status!=='passed') && !(r.browser||[]).some(b=>!b.after.passed) && !(r.gates || []).some(g=>!g.passed) && r.exit === 0 && !r.report?.problems.length;
     const learned = node('box',line(title('Learning'),node('tag',modes[r.mode])),
       rules(r), ...r.candidates.map(c => {
         const saved = r.learned?.find(l=>l.file === c.proof.path && l.title === c.title);
@@ -1732,8 +1867,26 @@
       try{const next=await request('recheck',{id:r.id,approved:true});openRun(next.id,next);}
       catch(err){error(err);}
     });
+    const reviseExamples=r.state==='failed'&&r.example_review&&button('Review examples',()=>{
+      const dialog=el('dialog',{class:'fx-review','aria-label':'Review acceptance examples'});
+      const inputs=w.map(worker=>el('textarea',{rows:7,'aria-label':assignment(worker)},
+        JSON.stringify(worker.examples||[],null,2)));
+      const warning=node('red','');
+      const rerun=button('Recheck saved changes',async()=>{
+        try{
+          const revised_examples=inputs.map(input=>JSON.parse(input.value));
+          rerun.disabled=true;
+          const next=await request('recheck',{id:r.id,revised_examples,approved:true});
+          dialog.close();openRun(next.id,next);
+        }catch(err){warning.textContent=err.message;rerun.disabled=false;}
+      },'primary');
+      dialog.append(line(title('Review acceptance examples'),button('Cancel',()=>dialog.close())),
+        small('Check each expected result against your requirements. Use [] to remove examples for a worker. Kaos runs all checks in a new copy without calling a model. Saved project checks stay active.'),
+        ...inputs.map((input,i)=>field(assignment(w[i]),input)),warning,rerun);
+      dialog.onclose=()=>dialog.remove();modal.append(dialog);dialog.showModal();
+    });
     const finished=verified||r.state==='failed';
-    const intro=node('intro', line(chip(r.state),!finished&&small(r.cwd),pause,again,primary),r.reconciled&&small('Independent edits to the same file were combined. Review the merged diff.'),r.recheck_of&&small('Rechecked from '+r.recheck_of),!finished&&node('summary',r.goal),
+    const intro=node('intro', line(chip(r.state),!finished&&small(r.cwd),pause,again,reviseExamples,primary),r.reconciled&&small('Independent edits to the same file were combined. Review the merged diff.'),r.recheck_of&&small('Rechecked from '+r.recheck_of),!finished&&node('summary',r.goal),
       line(small(elapsed((r.finished || Date.now()/1000) - r.started)), r.usage.calls>0&&small(plural(r.usage.calls,'model call')),
         button('Pair a device',()=>remoteReview(r)),
         r.usage.calls>0&&small(total(r.usage)), r.usage.usd != null && small('$' + r.usage.usd.toFixed(4))));
@@ -1745,11 +1898,22 @@
       node('aside',node('box',line(title('Verification'),r.report && node(!passed?'red':r.state==='verifying'?'tag':'green', !passed?'Failed':r.state==='verifying'?'Running':verified?r.result?.skipped?.length?'Skips':'Passed':'Incomplete')),
         r.simple?.single_worker_fallback?small('The planner returned no usable split. One worker has the full request.'):
           r.simple?.pattern&&small('Planned with '+r.simple.pattern),
-        r.simple?.generated_test&&small('Worker-written smoke test.'+(r.acceptance?'':' This build has no independent acceptance test.')),
+        r.simple?.generated_test&&small('Worker-written smoke test.'+(r.acceptance||r.example_results?.length?'':' This build has no independent acceptance test.')),
         el('code',{text:r.verify}), !r.report ? small(live(r)?'Waiting for the combined patch.':'Verification did not complete.') :
           small((r.report.checked ? plural(r.report.checked,'saved check') + ' run · ' : '')+'exit ' + r.exit),
         ...(r.report?.problems || []).map(p=>node('red',p)),
         r.report?.recovered?.length > 0 && small('Recovered from local proof · ' + r.report.recovered.join(', ')),
+        r.disputed_examples>0&&node('red',plural(r.disputed_examples,'model prediction')+' in dispute. Review before applying.'),
+        r.example_audit&&small(auditText(r.example_audit)),
+        r.savedExampleStatus&&small('Saved acceptance examples · '+r.savedExampleStatus),
+        !r.savedExampleStatus&&r.qualified_examples?.length>0&&small('Repeated failure before and success after. Apply to save these examples.'),
+        ...(r.example_results||[]).map(e=>{
+          const sample=w[e.worker-1]?.examples?.[e.example-1];
+          return node('proof',node(e.status==='passed'?'green':'red',(e.saved?'Saved · ':'')+e.file+' · '+e.call+' · '+e.status),
+            e.inputs_changed===false&&small('Inputs unchanged'),
+            e.reason&&small(e.reason),
+            sample&&el('code',{text:JSON.stringify(sample.args)+' → '+JSON.stringify(sample.expect)}));
+        }),
         ...(r.gates || []).map(g => node('proof',
           node(g.passed?'green':'red',(g.worker?'Worker ' + g.worker:'Final') + ' acceptance ' + (g.passed?'passed':'failed')),
           el('code',{text:g.worker?w[g.worker-1].acceptance:r.acceptance}),

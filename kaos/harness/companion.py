@@ -82,7 +82,15 @@ def public(run, review=False, images=False):
 class Host:
     """Device secrets stay in memory. Restarting the host disconnects all peers."""
 
+    roles = ("observe", "control", "review", "evidence")
+
     def __init__(self, service, rid, clock=time.time, session=lambda: None):
+        self._initialize(service, rid, clock, session)
+        run = service.get(rid)
+        self.scope = run["scope"]
+        self.generation = run.get("generation")
+
+    def _initialize(self, service, rid, clock, session):
         self.service = service
         self.rid = rid
         self.clock = clock
@@ -90,9 +98,6 @@ class Host:
         self.owner = companion_identity.owner(service.afs, session)
         self.store = service.afs
         self.progress = Progress()
-        run = service.get(rid)
-        self.scope = run["scope"]
-        self.generation = run.get("generation")
         self.notes = []
         self.devices = {}
         self.controller = None
@@ -109,7 +114,7 @@ class Host:
         ):
             self.progress.record(run)
 
-    def current(self):
+    def _check_owner(self):
         now = self.clock()
         try:
             if (
@@ -123,6 +128,9 @@ class Host:
             self.disconnect()
             raise
         self.last = now
+
+    def current(self):
+        self._check_owner()
         run = self.service.get(self.rid)
         if (
             not self.connected
@@ -175,7 +183,7 @@ class Host:
         self.prune()
         if len(self.devices) >= 8:
             raise ValueError("Revoke another device first.")
-        if role not in ("observe", "control", "review", "evidence") or not self.connected:
+        if role not in self.roles or not self.connected:
             raise ValueError("Choose observe, control, review or evidence on a running host.")
         token = secrets.token_urlsafe(32)
         self.invites = {digest(token): (self.clock() + 120, role)}
@@ -374,6 +382,9 @@ class Host:
         self.audit(action, device)
         return {"accepted": action}
 
+    async def receive(self, signature, body):
+        return self.handle(signature, body)
+
     def app(self):
         headers = {
             "Cache-Control": "no-store",
@@ -430,7 +441,7 @@ class Host:
                         return reject()
                     result = self.redeem(key[7:], data["name"], data["public"])
                 elif key.startswith("Device "):
-                    result = self.handle(key[7:], body)
+                    result = await self.receive(key[7:], body)
                 else:
                     return reject()
                 return JSONResponse(result, headers=headers)
@@ -479,6 +490,7 @@ class Review:
             sock.bind(("127.0.0.1", 0))
             self.port = sock.getsockname()[1]
             self.host, self.server = host, server
+            self.bridge = None
             self.service.on_progress = host.capture
             self.task = asyncio.create_task(self._serve(host, server, sock))
             async with asyncio.timeout(5):
@@ -516,6 +528,9 @@ class Review:
         finally:
             timer.cancel()
             await asyncio.gather(timer, return_exceptions=True)
+            if self.bridge:
+                await self.bridge.__aexit__(None, None, None)
+                self.bridge = None
             sock.close()
             if self.service.on_progress == host.capture:
                 self.service.on_progress = None
@@ -560,7 +575,18 @@ class Review:
             host.current()
             result = {"port": self.port}
             if action == "invite":
-                result["invite"] = host.invite(data.get("role", "observe"))
+                role = data.get("role", "observe")
+                if data.get("transport", "direct") == "relay":
+                    from kaos.harness.relay_host import Bridge
+
+                    if self.bridge is None:
+                        self.bridge = await Bridge(host).__aenter__()
+                    result["invite"] = await self.bridge.invite(role)
+                    result["relay_port"] = self.bridge.port
+                elif data.get("transport", "direct") == "direct":
+                    result["invite"] = host.invite(role)
+                else:
+                    raise ValueError("Unknown review transport.")
             elif action == "note":
                 host.say("host", data.get("text"))
             elif action != "status":

@@ -1,0 +1,186 @@
+{
+  "cues": [
+    {
+      "task": "ballots",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1289
+    },
+    {
+      "task": "bundles",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1240
+    },
+    {
+      "task": "captions",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 3097
+    },
+    {
+      "task": "classifier",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1185
+    },
+    {
+      "task": "cooldown",
+      "examples": 4,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1236
+    },
+    {
+      "task": "hotkeys",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1158
+    },
+    {
+      "task": "hysteresis",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1281
+    },
+    {
+      "task": "manifest",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 3,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1207
+    },
+    {
+      "task": "mosaic",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1807
+    }
+  ],
+  "target": [
+    {
+      "task": "ballots",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 2886
+    },
+    {
+      "task": "bundles",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 3140
+    },
+    {
+      "task": "captions",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 2895
+    },
+    {
+      "task": "classifier",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1136
+    },
+    {
+      "task": "cooldown",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1090
+    },
+    {
+      "task": "hotkeys",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1175
+    },
+    {
+      "task": "hysteresis",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "tokens": 1333
+    },
+    {
+      "task": "manifest",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 3,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1184
+    },
+    {
+      "task": "mosaic",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "tokens": 1804
+    }
+  ]
+}

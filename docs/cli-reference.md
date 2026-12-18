@@ -67,7 +67,7 @@ Preview [checks and timing](factory-verification.md) with `kaos factory checks -
 
 In the [3.11 remote review preview](factory-remote-review.md), start a review from the desktop. On an already trusted SSH client, use `kaos factory connect user@host --port PORT` with the review port shown by the host. On the host, `kaos factory audit RUN_ID` lists up to 100 recent actions and times.
 
-Ask your model for an editable plan with `kaos factory plan "Import observations and display them on a map" --model MODEL --cwd . --verify "python -m pytest" > ../plan.json`. Review each task, label, model and numbered `after` dependency. [See two examples](factory-planning.md).
+Ask your model for an editable plan with `kaos factory plan "Import observations and display them on a map" --model MODEL --cwd . --verify "python -m pytest" > ../plan.json`. Use [`--acceptance "python3 -B owner.py"`](factory-examples.md#use-an-existing-acceptance-test-while-planning) to include literal project examples in the plan and retain the command for independent verification. Review each task, label, model and numbered `after` dependency. [See two examples](factory-planning.md).
 
 ### Check assignments
 
@@ -76,6 +76,24 @@ Run `kaos factory preflight plan.json`. Supply `cwd`, `assignments` and an optio
 For a plan saved before 3.14.6 with fixed worker profiles, generate a fresh plan and review your checks. To withdraw an older shared local template use `kaos factory agents --cwd PATH --withdraw BUILD_ID`.
 
 ### Retrying acceptance
+
+For a small project with an explicitly named specification, Kaos can plan in one model call when the source files are empty or contain only comments and every other path is accounted for. If you supply an acceptance test, the short planning path requires a literal example that matches a documented function. Otherwise the planner can inspect the project further. The worker and project checks still run.
+
+For a refactor in Kaos 4.0, inspect the `reference_calls` and `boundary_calls` arrays in a native plan. Save one assignment’s list of up to three valid calls in a JSON file. Run `kaos factory capture ../calls.json --cwd . --approve` against known-good code. Review the returned answers and use `kaos factory examples --cwd . --enable RUN_ID` to activate them. See [the pagination walkthrough](factory-examples.md#preserve-current-behavior). Optional `plan --review-examples` requests a second prediction. Read `example_audit` for counts and status. When present, `partition_repairs` counts corrected splits in generated text examples.
+
+In Kaos 4.0, assignments support [executable input and output examples](factory-examples.md). Use `kaos factory examples --cwd .` to review saved sets. For a blocked local build use `kaos factory recheck RUN_ID --examples revised.json --approve` to correct expected answers without another model call.
+
+In Kaos 4.0, use `kaos factory show RUN_ID` to inspect `recovery.reason` and `recovery.rerun`. A `public_assertion` identifies the worker for a visible assertion. A `prerequisite_probe` means a planned example pointed to a dependency. [See how Kaos selects a retry](factory-recovery.md#when-a-different-worker-produced-the-bad-input).
+
+For a goal that says “Do not mutate inputs.”, inspect `example_results[].inputs_changed` in `kaos factory show RUN_ID --summary` or `harness_factory_show`. A missing value means the input check did not report a result. A true value blocks the patch. [Try it with an in-place sort](factory-examples.md#check-what-changes-outside-the-return-value).
+
+When you use `kaos factory plan` with `--acceptance`, inspect `example_audit.derived` for [checks based on a project assertion](factory-examples.md#derive-a-new-check-from-a-project-test). The optional `record_repairs` count reports corrected list nesting. Inspect the actual examples in `assignments` before running the plan.
+
+For [linked functions](factory-examples.md#check-a-chain-of-functions), inspect the examples returned with the plan. After execution use `kaos factory show RUN_ID` and inspect the recovery record. A derived input with the order contrast means Kaos identified an ordering violation. The rerun list identifies the assignments repeated within the original budget.
+
+In Kaos 4.0 native plans, `example_audit.refuted` counts model predictions ruled out by [project requirements and tests](factory-examples.md#turn-a-requirement-into-a-check). When a derived check triggers the optional single retry, `recovery.reason` is `derived_input`. Inspect the final gates and example results before applying the patch. The [sequence and summary example](factory-examples.md#check-a-sequence-and-its-summary) explains how to interpret `example_audit.corrected` and `example_audit.inconsistent_pairs`.
+
+For trusted functions, `kaos factory capture calls.json --cwd . --approve --strengthen` [checks nearby inputs in disposable copies](factory-examples.md#test-whether-your-examples-catch-a-regression). Review pending examples before enabling them. Check `disputed_examples` with `kaos factory show RUN_ID` or the MCP Factory status tool. Only use `kaos factory apply RUN_ID --approve --accept-disputes` after reviewing each disputed answer.
 
 Add `--retry-acceptance` to `kaos factory simple` to enable [one targeted retry](factory-recovery.md). A trusted run plan can specify `retry_acceptance` and `full_turns`. Read `diagnosis` and `recovery` with `kaos factory show RUN_ID --summary`.
 
@@ -1419,3 +1437,20 @@ kaos factory stage RUN_ID --approve
 kaos factory rollout status
 kaos factory rollout serve --approve
 ```
+### Local team status preview
+
+Run `kaos factory team-status --cwd .` to see the call budget, reservations, job counts, active check revision and number of pending changes for an explicitly linked project. An unlinked folder returns `{"team":null}`. This command has no approval or dispatch options. [Run the local trial](team-runners.md).
+
+The revision belongs to the coordinator. The command cannot prove a disconnected worker received it. [Check an offline copy](team-runners.md#catch-up-before-the-next-approval) before the next approval.
+
+The budget separates confirmed use (`spent`), interrupted work awaiting a receipt (`held`), active reservations (`reserved`) and calls available to start new work (`available`).
+
+### Local relay and messaging preview
+
+| Command | What it does |
+| --- | --- |
+| `kaos factory relay-check` | Sends a random encrypted message to a temporary loopback relay, verifies its reply and tests revocation. The `remote_chat` field lists [phone actions](phone-chat.md), permission scope and idle timeout. Pair in the desktop app. |
+| `kaos factory relay-serve --workspaces 2` | Runs a [separate relay](local-relay.md#test-the-relay-separately) for one to four temporary workspaces on macOS or Linux. Ctrl+C ends the session. |
+| `kaos factory message-listen RUN_ID --provider slack` | Accepts private `status` and `result` at `127.0.0.1:48732/webhook`. Change the port with `--port`. Choose slack, whatsapp, discord or telegram. Replies require `--send`, credentials and local confirmation. See [webhook testing](messaging-pilot.md#test-a-webhook). |
+
+Use `kaos factory message-status --cwd .` to read active link counts and request deadlines in the [local messaging pilot](messaging-pilot.md#inspect-an-offline-link). This command cannot send a message, grant access or schedule work. An optional `review` field shows the number of [outstanding decisions](messaging-pilot.md#find-a-request-awaiting-a-decision) and the first deadline. It contains no request text or approval ticket.

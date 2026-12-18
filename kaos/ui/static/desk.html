@@ -363,6 +363,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
         <option value="ask">ask before changes</option><option value="auto">allow everything</option><option value="readonly">read only</option><option value="plan">plan first</option>
       </select>
       <button class="update-badge update-simple-badge" hidden></button>
+      <button class="ghost" id="phone-head" title="Connect a phone to this conversation">Phone</button>
       <button class="ghost" id="factory-head">Factory</button>
       <button id="finish" class="ghost" title="End this session and run the configured learning review">Finish</button>
       <button class="ghost" id="h-panel" aria-controls="panel" aria-expanded="false" title="Toggle the project panel" aria-label="Toggle project panel">Panel</button>
@@ -377,7 +378,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
         <div class="path"><label class="eyebrow" for="cwd">Project</label><input id="cwd" placeholder="/path/to/your/project" spellcheck="false" autocomplete="off"><button class="btn" id="pick">Choose folder</button></div>
         <div class="in"><button class="plus" id="plus-home" title="Add a file, a folder, connectors, your team…" aria-label="Add">+</button><textarea id="first" placeholder="Describe a change or ask about your code…" rows="3"></textarea><button class="send" id="go" title="Send" aria-label="Send">↑</button></div>
       </div>
-      <div class="preferences"><button id="factory-home">Software factory</button><button id="choose-agent"></button><button id="choose-mode"></button><button id="choose-learning"></button><button id="update-simple">Updates</button><button class="update-badge update-simple-badge" hidden></button></div>
+      <div class="preferences"><button id="factory-home">Software factory</button><button id="phone-home">Phone</button><button id="choose-agent"></button><button id="choose-mode"></button><button id="choose-learning"></button><button id="update-simple">Updates</button><button class="update-badge update-simple-badge" hidden></button></div>
       <div class="chips" id="folders"></div>
       <div class="errline" id="home-err"></div>
       <div class="eyebrow" style="margin-top:14px">Quick tasks</div>
@@ -1912,6 +1913,12 @@ document.addEventListener('keydown', e => {
     <div class="fx-scroll"><div id="fx-body"></div><div role="alert" id="fx-error"></div></div>
   </div>
 </dialog>
+<dialog id="phone-pair" aria-labelledby="phone-title">
+  <header><h2 id="phone-title">Phone access</h2><button class="ghost" id="phone-close">Close</button></header>
+  <section id="phone-content"></section>
+  <p id="phone-error" role="alert"></p>
+</dialog>
+<script src="/static/phone.js"></script>
 <script src="/static/factory.js"></script>
 <script>
 (async () => {

@@ -1,0 +1,38 @@
+{
+  "<": {
+    "contracts": 100,
+    "corrected": 100,
+    "shifted_cutoffs": 200,
+    "detected": 200
+  },
+  "<=": {
+    "contracts": 100,
+    "corrected": 100,
+    "shifted_cutoffs": 200,
+    "detected": 200
+  },
+  ">": {
+    "contracts": 100,
+    "corrected": 100,
+    "shifted_cutoffs": 200,
+    "detected": 200
+  },
+  ">=": {
+    "contracts": 100,
+    "corrected": 100,
+    "shifted_cutoffs": 200,
+    "detected": 200
+  },
+  "==": {
+    "contracts": 100,
+    "corrected": 100,
+    "shifted_cutoffs": 200,
+    "detected": 200
+  },
+  "!=": {
+    "contracts": 100,
+    "corrected": 100,
+    "shifted_cutoffs": 200,
+    "detected": 200
+  }
+}

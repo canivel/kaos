@@ -1,0 +1,238 @@
+[
+  {
+    "task": "inventory",
+    "module": "saas",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "c088c3b09e237b38b2ff8aec84d5170affbe57e94383b41b7017e3ea27cdd789",
+    "calls": 3,
+    "seconds": 9.451,
+    "input": 1330,
+    "output": 638,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "inventory",
+    "module": "saas",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "c088c3b09e237b38b2ff8aec84d5170affbe57e94383b41b7017e3ea27cdd789",
+    "calls": 15,
+    "seconds": 39.085,
+    "input": 117971,
+    "output": 1684,
+    "exit": 0,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "inventory",
+    "module": "saas",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "c088c3b09e237b38b2ff8aec84d5170affbe57e94383b41b7017e3ea27cdd789",
+    "calls": 21,
+    "seconds": 93.778,
+    "input": 291933,
+    "output": 2916,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "keyframes",
+    "module": "animation",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "f82a800c61985906e122d77c982bffc6c50ff302c4c7964ba7edf27d520a137f",
+    "calls": 3,
+    "seconds": 10.788,
+    "input": 1268,
+    "output": 785,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "keyframes",
+    "module": "animation",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "f82a800c61985906e122d77c982bffc6c50ff302c4c7964ba7edf27d520a137f",
+    "calls": 23,
+    "seconds": 70.419,
+    "input": 209740,
+    "output": 3269,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "keyframes",
+    "module": "animation",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "f82a800c61985906e122d77c982bffc6c50ff302c4c7964ba7edf27d520a137f",
+    "calls": 22,
+    "seconds": 108.551,
+    "input": 350555,
+    "output": 3314,
+    "exit": 0,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "outages",
+    "module": "operations",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "cec84adcff928f4e815a1ac2f309513f3839ed2c19788b91f814f96a0b621294",
+    "calls": 3,
+    "seconds": 9.556,
+    "input": 1385,
+    "output": 803,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "outages",
+    "module": "operations",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "cec84adcff928f4e815a1ac2f309513f3839ed2c19788b91f814f96a0b621294",
+    "calls": 15,
+    "seconds": 35.231,
+    "input": 113568,
+    "output": 1688,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "outages",
+    "module": "operations",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "cec84adcff928f4e815a1ac2f309513f3839ed2c19788b91f814f96a0b621294",
+    "calls": 20,
+    "seconds": 54.118,
+    "input": 184320,
+    "output": 3412,
+    "exit": 0,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "tokens",
+    "module": "search",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "a19f11e01c9c5fa713261c1b182fbbaceb8b05333117771660731675ef2a366e",
+    "calls": 3,
+    "seconds": 8.969,
+    "input": 1285,
+    "output": 664,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "tokens",
+    "module": "search",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "a19f11e01c9c5fa713261c1b182fbbaceb8b05333117771660731675ef2a366e",
+    "calls": 15,
+    "seconds": 36.592,
+    "input": 112826,
+    "output": 1519,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "tokens",
+    "module": "search",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "a19f11e01c9c5fa713261c1b182fbbaceb8b05333117771660731675ef2a366e",
+    "calls": 19,
+    "seconds": 46.35,
+    "input": 153697,
+    "output": 2588,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  }
+]

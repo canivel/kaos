@@ -60,7 +60,47 @@ def handoff(backend):
     return finish
 
 
-async def attempt(backend, text, path, inputs, command, original, brief, evolved=False):
+def _branch_hint(source, case):
+    """Point out a possible short circuit. Do not claim the branch actually ran."""
+    if not case["file"].endswith(".py"):
+        return ""
+    import ast
+
+    from kaos.harness.acceptance_examples import equal
+
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError):
+        return ""
+    for fn in tree.body:
+        if not isinstance(fn, ast.FunctionDef) or fn.name != case["call"]:
+            continue
+        for node in fn.body:
+            if not isinstance(node, ast.If) or len(node.body) != 1:
+                continue
+            stmt = node.body[0]
+            if not isinstance(stmt, ast.Return) or not isinstance(stmt.value, ast.Constant):
+                continue
+            value = stmt.value.value
+            if type(value) not in (int, bool, str, type(None)) or equal(value, case["expect"]):
+                continue
+            condition = node.test
+            if not isinstance(condition, ast.Compare) or len(condition.ops) != 1:
+                continue
+            ref = condition.left
+            while isinstance(ref, ast.Subscript):
+                index = ref.slice
+                if isinstance(index, ast.Constant) and index.value == 0:
+                    return (
+                        f" Inspect line {node.lineno}. This guard can return a conflicting value "
+                        "based on the first element. Check the entire sequence. Ensure "
+                        "intermediate collections can be empty, including slices and filtered results."
+                    )
+                ref = ref.value
+    return ""
+
+
+async def attempt(backend, text, path, inputs, command, original, brief, evolved=False, bounded=False, public_case=None):
     """No model-selected paths, commands or tools. Return calls spent even on defer."""
     s = backend._session
     backend._component_failure = None
@@ -109,6 +149,11 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         return None, 0
     if sum(len(x) for x in files.values()) > 10000:
         return None, 0
+    if bounded:
+        from kaos.harness.shared import find_secret
+
+        if any(find_secret(name) or find_secret(body) for name, body in files.items()):
+            return None, 0
     text = text.replace(original, brief, 1)
     context = "".join(f"\n\n{name}\n```\n{body}\n```" for name, body in files.items())
     # A project guide may tell the worker to inspect the tree or run tools.
@@ -137,10 +182,11 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
             return "cancelled", calls - 1
         if s._budget_gate():
             return "budget", calls - 1
+        config = backend._config()
+        if bounded:
+            config = {**config, "max_tokens": min(1200, config.get("max_tokens") or 1200)}
         response = await backend._guard(
-            backend.router.route(
-                agent_id=s.agent_id, messages=messages, tools=[], config=backend._config()
-            )
+            backend.router.route(agent_id=s.agent_id, messages=messages, tools=[], config=config)
         )
         s._add_usage(response)
         if backend._cancelled:
@@ -158,6 +204,14 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         ):
             return None, calls
         content = block[1]
+        if bounded and path.endswith(".py"):
+            from kaos.harness.factory_inputs import unbound_module
+
+            siblings = [Path(name).stem for name in inputs if name.endswith(".py")
+                        and Path(name).parent == Path(path).parent]
+            if unbound_module(content, siblings):
+                backend._component_failure = "dependency"
+                return None, calls
         if evolved and getattr(s, "specialist_repair", None):
             from kaos.harness.evolution_repair import proposal
 
@@ -204,6 +258,31 @@ async def attempt(backend, text, path, inputs, command, original, brief, evolved
         if backend._cancelled:
             return "cancelled", calls
         regression.require_tests(check)
+        if bounded and check.returncode:
+            backend._component_failure = factory_recovery.failure_kind(check.output)
+            return None, calls
+        if (bounded and check.returncode == 0 and calls == 1 and public_case
+                and public_case["file"] == path and "replacement" in change):
+            # A retry can pass smoke while repeating the same public failure.
+            # Use one existing draft slot. Never pass runtime output to the model.
+            from kaos.harness import acceptance_examples
+
+            evidence = await backend._guard(acceptance_examples.evaluate(
+                s, s.start_snapshot, [dict(number=1, examples=[public_case])],
+                lambda: None, replacement=change["replacement"],
+            ))
+            if backend._cancelled or s.permissions.last_refusal:
+                return _stop(backend, "Public check cancelled.", "cancelled"), calls
+            if len(evidence) == 1 and evidence[0]["status"] == "failed":
+                backend._component_failure = "behavior"
+                messages.extend([
+                    {"role": "assistant", "content": f"```\n{content}\n```"},
+                    {"role": "user", "content": "This draft still fails the supplied project assertion. "
+                     "Trace it through every branch, including early returns."
+                     + _branch_hint(content, public_case)
+                     + " Correct the algorithm for all inputs and return the complete file."},
+                ])
+                continue
         if check.returncode == 0:
             s.workspace.write_text(path, content)
             s._check_event(note=f"Verified {path} in an isolated copy.")

@@ -1,0 +1,102 @@
+{
+  "summary": [
+    {
+      "harness": "adaptive",
+      "passed_percent": 75.0,
+      "median_seconds": 21.13,
+      "calls": 61,
+      "timeouts": 0,
+      "seconds_per_success": 30.51,
+      "tokens": 90113,
+      "tokens_per_success": 10013,
+      "submitted_passing": 9,
+      "completed": 9,
+      "seconds": 274.55,
+      "generated": 13844,
+      "source_only": 9,
+      "source_percent": 75.0,
+      "calls_exhausted": 0
+    },
+    {
+      "harness": "opencode",
+      "passed_percent": 50.0,
+      "median_seconds": 56.82,
+      "calls": 188,
+      "timeouts": 0,
+      "seconds_per_success": 92.99,
+      "tokens": 1898439,
+      "tokens_per_success": 316406,
+      "submitted_passing": 11,
+      "completed": 6,
+      "seconds": 557.94,
+      "generated": 19313,
+      "source_only": 11,
+      "source_percent": 91.7,
+      "calls_exhausted": 6
+    },
+    {
+      "harness": "openhands",
+      "passed_percent": 58.3,
+      "median_seconds": 46.13,
+      "calls": 180,
+      "timeouts": 0,
+      "seconds_per_success": 113.93,
+      "tokens": 2059880,
+      "tokens_per_success": 294269,
+      "submitted_passing": 10,
+      "completed": 7,
+      "seconds": 797.49,
+      "generated": 38727,
+      "source_only": 11,
+      "source_percent": 91.7,
+      "calls_exhausted": 4
+    }
+  ],
+  "paired": {
+    "opencode": {
+      "kaos_only": [
+        "breakpoints",
+        "counters",
+        "pixel_grid",
+        "settings_stack",
+        "soundtrack"
+      ],
+      "other_only": [
+        "geofence",
+        "route_cost"
+      ],
+      "both": [
+        "auction",
+        "cohort",
+        "headings",
+        "stockroom"
+      ],
+      "neither": [
+        "quiet_hours"
+      ]
+    },
+    "openhands": {
+      "kaos_only": [
+        "counters",
+        "pixel_grid",
+        "settings_stack",
+        "soundtrack"
+      ],
+      "other_only": [
+        "geofence",
+        "route_cost"
+      ],
+      "both": [
+        "auction",
+        "breakpoints",
+        "cohort",
+        "headings",
+        "stockroom"
+      ],
+      "neither": [
+        "quiet_hours"
+      ]
+    }
+  },
+  "series": "matched"
+}

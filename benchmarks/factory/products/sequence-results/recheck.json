@@ -1,0 +1,78 @@
+{
+  "scores": [
+    {
+      "task": "readprogress",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "d6a0dc40b68a31c6d5dd9cfc32c1bcb5a954e9a5f481b99c477e686437404a27",
+      "calls": 7,
+      "seconds": 20.811,
+      "input": 9841,
+      "output": 1292,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "tollcap",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "15b878a90e85cc0359c3ba30a2ae0ca290afdd891db1196ddca43086f1fd649c",
+      "calls": 8,
+      "seconds": 21.136,
+      "input": 13097,
+      "output": 1342,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    }
+  ],
+  "audit": {
+    "readprogress": {
+      "proposed": {
+        "task": "readprogress",
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 5,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 5,
+      "changed": 0
+    },
+    "tollcap": {
+      "proposed": {
+        "task": "tollcap",
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 3,
+      "changed": 0
+    }
+  }
+}

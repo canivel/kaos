@@ -17,6 +17,12 @@
 
 [See how Factory chooses workers](factory-planning.md) and [keep reusable checks](factory-cases.md) across builds.
 
+## Kaos 4.0.0
+
+- [Verify linked functions](factory-examples.md#check-a-chain-of-functions) using project assertions. Follow state through up to four steps, check shared inputs and keep conflicting predictions separate.
+- [Trace a failed check](factory-recovery.md) to the responsible worker. Enable one retry within the original budget. Unresolved examples still require review.
+- [Compare completion, time and independent file grades](benchmarks-4.md) on 132 matched projects.
+
 ## Kaos 3.14.7
 
 - If the connection drops after a file edit, [inspect the changes](project-checks.md#when-a-connection-drops-after-an-edit) with `/diff`. Use `/undo` before the next request to restore working files to their previous state. Kaos clears the old score and skips automatic reflection on the interrupted edit.
@@ -87,3 +93,14 @@ Kaos looks up the checks that apply to each changed file in the current project.
 ## Planned before 4.0
 
 [Project workflows](roadmap/factory-modules.md) cover Data Science, SaaS, mobile, game development and AI research.
+
+## Kaos 4.0 development previews
+
+The following optional previews require separate configuration. Hosted access, live provider validation and mobile store distribution remain on the [roadmap](roadmap/releases-39-41.md#one-40-release).
+
+- [Team runners](team-runners.md) reserve a shared call budget, require a separate reviewer and protect a specific check revision. The local host can expose aggregate counts in the desktop queue, CLI and MCP.
+- [Phone chat](phone-chat.md) lets a paired simulator start tasks in the selected project, follow agent activity, answer individual permission requests and stop work. It shares the desktop agent and model budget.
+- [Encrypted review](local-relay.md) connects a simulator to one build. Try two temporary workspaces on a separate local relay and revoke access independently.
+- [Private messages](messaging-pilot.md#test-a-webhook) support authenticated status and result requests on loopback. Sending a reply requires explicit opt-in. Provider account tests are pending.
+- [Native iOS and Android review clients](../mobile/README.md) show one Factory build through a local connection. Test device approval, change review and revocation in simulators. Public mobile distribution remains pending.
+- [Dictate a review note](../mobile/README.md#dictate-a-review-note) using local recognition. Check the transcript before sending. Permission denial keeps the typed draft.

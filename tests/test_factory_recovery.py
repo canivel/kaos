@@ -305,3 +305,71 @@ async def test_empty_handoff_does_not_spend_a_retry(project, monkeypatch):
     assert run["state"] == "failed" and "no tests" in run["error"].lower()
     assert len(run["workers"][0]["attempts"]) == len(router.seen) == 1
     assert not run.get("recovery")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("inline", [False, True])
+async def test_unbound_module_returns_to_same_worker_before_acceptance(project, inline):
+    root, _ = project
+    (root / "feature.py").touch()
+    (root / "acceptance.py").write_text("from feature import value\nassert value()==2\n")
+    jobs = [
+        dict(task="Edit only core.py. Update n.", model="a"),
+        dict(task="Edit only feature.py. Read n from core.", model="b", after=[1]),
+    ]
+    routers = {
+        "a": ScriptedRouter([reply(calls=[("write_file", dict(path="core.py", content="n=2\n"))])]),
+        "b": ScriptedRouter([
+            reply(calls=[("write_file", dict(path="feature.py", content="def value(): return core.n\n"))]),
+            reply(calls=[("edit_file", dict(path="feature.py", old_string="def value",
+                                           new_string="import core\ndef value"))]) if inline else
+            reply(calls=[("write_file", dict(path="feature.py", content="import core\ndef value(): return core.n\n"))]),
+        ]),
+    }
+    run = await build(project, lambda name: NativeBackend(routers[name]), retry=False,
+                      jobs=jobs, ceiling="3 calls")
+    assert run["state"] == "review", run["error"]
+    assert len(routers["a"].seen) == 1 and len(routers["b"].seen) == 2
+    assert "references core without a binding" in str(routers["b"].seen[1])
+    assert "recovery" not in run and run["usage"]["calls"] == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("batch,full_turns", [(True, False), (False, False), (False, True)])
+async def test_group_submission_checks_all_files_and_preserves_full_turns(project, batch, full_turns):
+    writes = [
+        ("write_file", dict(path="core.py", content="n=2\n")),
+        ("write_file", dict(path="helpers.py", content="x=1\n")),
+    ]
+    steps = [reply(calls=writes)] if batch else [reply(calls=[c]) for c in writes]
+    expected = len(steps) + int(full_turns)
+    router = ScriptedRouter([*steps, reply("finished")])
+    jobs = [dict(task="Set both values.\nFiles: core.py, helpers.py", model="a")]
+    run = await build(project, lambda _: NativeBackend(router), jobs=jobs, full_turns=full_turns)
+    assert run["state"] == "review", run["error"]
+    assert set(run["files"]) == {"core.py", "helpers.py"}
+    assert len(router.seen) == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", ["missing", "extra", "draft", "invalid", "owner"])
+async def test_group_submission_does_not_bypass_checks(project, case):
+    writes = [("write_file", dict(path="core.py", content="n=2\n"))]
+    if case == "invalid":
+        writes[0][1]["content"] = "invalid syntax\n"
+    if case == "owner":
+        writes[0][1]["content"] = "n=1\n"
+    if case == "extra":
+        writes.insert(0, ("write_file", dict(path="extra.py", content="pass\n")))
+    if case == "draft":
+        writes[0] = ("edit_file", dict(path="core.py", old_string="n=0", new_string="n=2"))
+    if case != "missing":
+        writes.append(("write_file", dict(path="helpers.py", content="x=1\n")))
+    router = ScriptedRouter([*[reply(calls=[c]) for c in writes], reply("finished")])
+    jobs = [dict(task="Set both values.\nFiles: core.py, helpers.py", model="a")]
+    run = await build(project, lambda _: NativeBackend(router), retry=False, jobs=jobs)
+    assert len(router.seen) == len(writes) + int(case != "owner")
+    if case in ("invalid", "owner"):
+        assert run["state"] == "failed", run["error"]
+    else:
+        assert run["state"] == "review", run["error"]

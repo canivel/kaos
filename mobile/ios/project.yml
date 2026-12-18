@@ -1,0 +1,83 @@
+name: KaosReview
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  KaosReview:
+    type: application
+    platform: iOS
+    sources: [KaosReview]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.canivel.kaos.localreview
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Dictate a note on this device. Review the text before sending it.
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Turn speech into a note using on-device recognition.
+        INFOPLIST_KEY_CFBundleDisplayName: Kaos Review
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+  KaosReviewTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: KaosReview
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.canivel.kaos.localreview.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+        SWIFT_VERSION: "5.0"
+  KaosReviewUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: KaosReview
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.canivel.kaos.localreview.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: KaosReview
+        SWIFT_VERSION: "5.0"
+        SUPPORTED_PLATFORMS: iphonesimulator
+  KaosChatUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ChatUITests]
+    dependencies:
+      - target: KaosReview
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.canivel.kaos.localreview.chattests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: KaosReview
+        SWIFT_VERSION: "5.0"
+        SUPPORTED_PLATFORMS: iphonesimulator
+schemes:
+  KaosChatProbe:
+    build:
+      targets:
+        KaosReview: all
+        KaosChatUITests: [test]
+    test:
+      targets:
+        - KaosChatUITests
+  KaosReceiptProbe:
+    build:
+      targets:
+        KaosReview: all
+        KaosReviewUITests: [test]
+    test:
+      targets:
+        - KaosReviewUITests
+  KaosReview:
+    build:
+      targets:
+        KaosReview: all
+    test:
+      targets:
+        - KaosReviewTests

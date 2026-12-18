@@ -1,0 +1,489 @@
+{
+  "silo": {
+    "proposed": {
+      "task": "silo",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 1,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 5,
+    "changed": 0
+  },
+  "backtrack": {
+    "proposed": {
+      "task": "backtrack",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "airlock": {
+    "proposed": {
+      "task": "airlock",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 6,
+    "changed": 0
+  },
+  "ribbon": {
+    "proposed": {
+      "task": "ribbon",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "throttle": {
+    "proposed": {
+      "task": "throttle",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 2,
+    "changed": 0
+  },
+  "powerbank": {
+    "proposed": {
+      "task": "powerbank",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 1,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "undoqueue": {
+    "proposed": null,
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 0,
+    "changed": 0
+  },
+  "devicecounts": {
+    "proposed": {
+      "task": "devicecounts",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "cascade": {
+    "proposed": {
+      "task": "cascade",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "disputes": 0,
+    "retry": null,
+    "protected": 6,
+    "changed": 0
+  },
+  "latches": {
+    "proposed": {
+      "task": "latches",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "dock": {
+    "proposed": {
+      "task": "dock",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "forecast": {
+    "proposed": {
+      "task": "forecast",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "claims": {
+    "proposed": {
+      "task": "claims",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "runners": {
+    "proposed": {
+      "task": "runners",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "cinema": {
+    "proposed": {
+      "task": "cinema",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 5,
+    "changed": 0
+  },
+  "sessionslot": {
+    "proposed": {
+      "task": "sessionslot",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": "public_assertion",
+    "protected": 6,
+    "changed": 0
+  },
+  "translations": {
+    "proposed": {
+      "task": "translations",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 1,
+    "retry": null,
+    "protected": 5,
+    "changed": 0
+  },
+  "panels": {
+    "proposed": {
+      "task": "panels",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 1,
+    "changed": 0
+  },
+  "modes": {
+    "proposed": {
+      "task": "modes",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 5,
+    "changed": 0
+  },
+  "visitors": {
+    "proposed": {
+      "task": "visitors",
+      "examples": 4,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "disputes": 0,
+    "retry": null,
+    "protected": 4,
+    "changed": 0
+  },
+  "labelsafe": {
+    "proposed": {
+      "task": "labelsafe",
+      "examples": 4,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 1,
+    "retry": null,
+    "protected": 4,
+    "changed": 0
+  },
+  "unitprice": {
+    "proposed": {
+      "task": "unitprice",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 1,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "stops": {
+    "proposed": {
+      "task": "stops",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "recode": {
+    "proposed": {
+      "task": "recode",
+      "examples": 7,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 7,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 7,
+    "changed": 0
+  },
+  "watermark": {
+    "proposed": {
+      "task": "watermark",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 1,
+    "changed": 0
+  },
+  "chip": {
+    "proposed": {
+      "task": "chip",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 6,
+    "changed": 0
+  },
+  "coverage": {
+    "proposed": {
+      "task": "coverage",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 5,
+    "changed": 0
+  },
+  "marquee": {
+    "proposed": {
+      "task": "marquee",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "disputes": 0,
+    "retry": null,
+    "protected": 6,
+    "changed": 0
+  },
+  "signals": {
+    "proposed": {
+      "task": "signals",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 2,
+    "changed": 0
+  },
+  "blanks": {
+    "proposed": {
+      "task": "blanks",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 1,
+    "retry": null,
+    "protected": 5,
+    "changed": 0
+  }
+}

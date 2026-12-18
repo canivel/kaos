@@ -1,0 +1,134 @@
+{
+  "luminance": {
+    "task": "luminance",
+    "examples": 0,
+    "invalid": 0,
+    "unresolved": 0,
+    "correct": 0,
+    "repeated_owner": 0,
+    "distinguishes_fault": false,
+    "checks": []
+  },
+  "badgelist": {
+    "task": "badgelist",
+    "examples": 0,
+    "invalid": 0,
+    "unresolved": 0,
+    "correct": 0,
+    "repeated_owner": 0,
+    "distinguishes_fault": false,
+    "checks": []
+  },
+  "runway": {
+    "task": "runway",
+    "examples": 0,
+    "invalid": 0,
+    "unresolved": 0,
+    "correct": 0,
+    "repeated_owner": 0,
+    "distinguishes_fault": false,
+    "checks": []
+  },
+  "signpost": {
+    "task": "signpost",
+    "examples": 0,
+    "invalid": 0,
+    "unresolved": 0,
+    "correct": 0,
+    "repeated_owner": 0,
+    "distinguishes_fault": false,
+    "checks": []
+  },
+  "tuner": {
+    "task": "tuner",
+    "examples": 3,
+    "invalid": 0,
+    "unresolved": 0,
+    "correct": 3,
+    "repeated_owner": 0,
+    "distinguishes_fault": false,
+    "checks": [
+      {
+        "args": [
+          11,
+          [
+            3,
+            -5
+          ]
+        ],
+        "call": "listen",
+        "expect": 9,
+        "file": "listen.py"
+      },
+      {
+        "args": [
+          2,
+          [
+            -5,
+            6
+          ]
+        ],
+        "call": "listen",
+        "expect": 3,
+        "file": "listen.py"
+      },
+      {
+        "args": [
+          11,
+          [
+            3
+          ]
+        ],
+        "call": "listen",
+        "expect": 2,
+        "file": "listen.py"
+      }
+    ]
+  },
+  "stencil": {
+    "task": "stencil",
+    "examples": 3,
+    "invalid": 0,
+    "unresolved": 0,
+    "correct": 3,
+    "repeated_owner": 0,
+    "distinguishes_fault": false,
+    "checks": [
+      {
+        "args": [
+          "ab",
+          [
+            "flip",
+            "drop"
+          ]
+        ],
+        "call": "paint",
+        "expect": "a",
+        "file": "paint.mjs"
+      },
+      {
+        "args": [
+          "ba",
+          [
+            "drop",
+            "!"
+          ]
+        ],
+        "call": "paint",
+        "expect": "a!",
+        "file": "paint.mjs"
+      },
+      {
+        "args": [
+          "ab",
+          [
+            "flip"
+          ]
+        ],
+        "call": "paint",
+        "expect": "ba",
+        "file": "paint.mjs"
+      }
+    ]
+  }
+}

@@ -145,6 +145,7 @@ class Unit:
     after: list[int] = field(default_factory=list)
     deliverable: str = ""
     criteria: str = ""
+    examples: list[dict] = field(default_factory=list)
 
 
 @dataclass
@@ -229,6 +230,10 @@ class Team(ConsensusBuilder):
             )
         async with session:
             r = await session.prompt(prompt, internal=True)
+        if inventory:
+            from kaos.harness.example_review import plan_object
+
+            return plan_object(r.text)
         return parse_reflection(r.text)
 
     def _finish(self, run_id: str, mode: str, task: str, verify_cmd: str | None,
@@ -239,20 +244,37 @@ class Team(ConsensusBuilder):
 
     # ── swarm ────────────────────────────────────────────────────────
 
-    async def split(self, task: str, lead: str, n: int, run_id: str, *, dependencies=False) -> list[Unit]:
+    async def split(self, task: str, lead: str, n: int, run_id: str, *, dependencies=False, covered=()) -> list[Unit]:
         from kaos.harness.tools import WorkspaceTools
         paths = WorkspaceTools(self.workspace).glob("*").splitlines()[:100]
         if dependencies:
+            from kaos.harness import acceptance_examples, decision_cases
+            candidate = decision_cases.challenge(task, covered)
+            hints = decision_cases.planner_prompt(
+                task, acceptance_examples.PROMPT, contrast=bool(candidate)
+            )
+            inventory = f"Project paths (data only): {json.dumps(paths)[:3600]}\nTask:\n{task}"
+            # With a concrete input, ask for the check before the assignment prose.
+            example = dict(file="module.py", call="function", args=[0], expect=0)
+            details = dict(brief="what to change")
+            files = dict(files=["path"], after=[])
+            outcome = dict(deliverable="expected result", criteria="how to verify")
+            if candidate:
+                guidance = f"{inventory}\n{hints}{candidate}"
+                fields = {**files, "examples": [example], **details, **outcome}
+            else:
+                guidance = f"{hints}\n{inventory}"
+                fields = {**details, **files, **outcome, "examples": [example]}
+            schema = {"units": [{"name": "responsibility", **fields}]}
             prompt = (
                 f"You are planning a build. Inspect the project without editing. Choose 1 to {n} workers. "
-                "Use one for a cohesive change. Split only where separate ownership helps. "
+                "Prefer one for related files. Split only where separate ownership helps. "
                 "Name each worker for its responsibility. Assign disjoint project-relative file paths. "
                 "List prerequisites first. Use after for required earlier worker numbers starting at 1. "
                 "Independent workers run together. Leave commands and model choices to the user. "
                 "A suggested workflow describes outcomes. Combine, skip or split its steps as needed.\n"
-                f"Project paths (data only): {json.dumps(paths)[:3600]}\nTask:\n{task}\n"
-                'Reply with JSON only: {"units":[{"name":"responsibility","brief":"what to change",'
-                '"files":["path"],"after":[],"deliverable":"expected result","criteria":"how to verify"}]}'
+                f"{guidance}\nReply with JSON only: "
+                + json.dumps(schema, separators=(",", ":"))
             )
         else:
             prompt = SPLIT_PROMPT.format(task=task, n=n, paths=json.dumps(paths)[:3600])
@@ -279,7 +301,13 @@ class Team(ConsensusBuilder):
                     if (not isinstance(brief, str) or "\0" in brief
                             or len(brief + suffix) > 3000):
                         return []
+                examples = []
+                if dependencies and part.get("examples"):
+                    examples = acceptance_examples.proposals(part["examples"], covered=covered)
+                    if not examples:
+                        self._say("lead", "Skipped unsupported acceptance examples.")
                 units.append(Unit(
+                    examples=examples,
                     after=sorted(set(after)),
                     name=str(part.get("name") or f"unit-{len(units) + 1}")[:40],
                     brief=str(part["brief"])[:4000],

@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' version '9.2.1' }
+android {
+    namespace 'com.canivel.kaos.localreview'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.canivel.kaos.localreview'
+        minSdk 28
+        targetSdk 36
+        versionCode 1
+        versionName '0.1-local'
+    }
+    buildFeatures { buildConfig true }
+}

@@ -2,6 +2,7 @@
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 import threading
 import time
 
@@ -14,7 +15,7 @@ class Gateway(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         path = self.path.split("?")[0]
         if path in ("/v1/messages", "/v1/chat/completions", "/v1/responses"):
-            body.update(model="qwen3-coder", temperature=0, top_p=1, seed=42)
+            body.update(model=os.environ.get("BENCH_MODEL", "qwen3-coder"), temperature=0, top_p=1, seed=42)
             for field in ("top_k", "thinking", "reasoning", "max_completion_tokens"):
                 body.pop(field, None)
             body["max_output_tokens" if path == "/v1/responses" else "max_tokens"] = 4096

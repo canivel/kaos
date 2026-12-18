@@ -1,0 +1,126 @@
+{
+  "inventory": {
+    "planner": {
+      "task": "inventory",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "reference": {
+      "task": "inventory",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 1,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    },
+    "nearby": {
+      "task": "inventory",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    }
+  },
+  "keyframes": {
+    "planner": {
+      "task": "keyframes",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "reference": {
+      "task": "keyframes",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 1,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    },
+    "nearby": {
+      "task": "keyframes",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    }
+  },
+  "outages": {
+    "planner": {
+      "task": "outages",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "reference": {
+      "task": "outages",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 1,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    },
+    "nearby": {
+      "task": "outages",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": true,
+      "unavailable": 0
+    }
+  },
+  "tokens": {
+    "planner": {
+      "task": "tokens",
+      "examples": 1,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "reference": {
+      "task": "tokens",
+      "examples": 2,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 2,
+      "repeated_owner": 1,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    },
+    "nearby": {
+      "task": "tokens",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": false,
+      "unavailable": 0
+    }
+  }
+}

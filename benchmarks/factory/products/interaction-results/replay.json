@@ -1,0 +1,367 @@
+{
+  "silo": {
+    "proposed": {
+      "task": "silo",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "original": [
+      [
+        {
+          "args": [
+            0,
+            -5
+          ],
+          "call": "adjust",
+          "expect": 0,
+          "file": "hopper.py"
+        },
+        {
+          "args": [
+            10,
+            5
+          ],
+          "call": "adjust",
+          "expect": 12,
+          "file": "hopper.py"
+        }
+      ],
+      [
+        {
+          "args": [
+            1,
+            [
+              2
+            ]
+          ],
+          "call": "feed",
+          "expect": 3,
+          "file": "line.py"
+        },
+        {
+          "args": [
+            10,
+            [
+              5,
+              2
+            ]
+          ],
+          "call": "feed",
+          "expect": 12,
+          "file": "line.py"
+        },
+        {
+          "args": [
+            9,
+            [
+              6,
+              -3
+            ]
+          ],
+          "call": "feed",
+          "expect": 9,
+          "file": "line.py"
+        }
+      ]
+    ],
+    "revised": [
+      [
+        {
+          "args": [
+            0,
+            -5
+          ],
+          "call": "adjust",
+          "expect": 0,
+          "file": "hopper.py"
+        },
+        {
+          "args": [
+            10,
+            5
+          ],
+          "call": "adjust",
+          "expect": 12,
+          "file": "hopper.py"
+        }
+      ],
+      [
+        {
+          "args": [
+            10,
+            [
+              5,
+              2
+            ]
+          ],
+          "call": "feed",
+          "expect": 12,
+          "file": "line.py"
+        },
+        {
+          "args": [
+            9,
+            [
+              6,
+              -3
+            ]
+          ],
+          "call": "feed",
+          "expect": 9,
+          "file": "line.py"
+        },
+        {
+          "args": [
+            12,
+            [
+              -3,
+              6
+            ]
+          ],
+          "call": "feed",
+          "expect": 12,
+          "file": "line.py"
+        }
+      ]
+    ],
+    "outcomes": [
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed"
+    ]
+  },
+  "runners": {
+    "proposed": {
+      "task": "runners",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "original": [
+      [
+        {
+          "args": [
+            [
+              [
+                1,
+                5,
+                3
+              ],
+              [
+                2,
+                2,
+                9
+              ]
+            ]
+          ],
+          "call": "finish",
+          "expect": [
+            [
+              7,
+              2
+            ]
+          ],
+          "file": "timesheet.py"
+        },
+        {
+          "args": [
+            [
+              [
+                5,
+                1
+              ],
+              [
+                5,
+                2
+              ],
+              [
+                3,
+                3
+              ]
+            ]
+          ],
+          "call": "fastest",
+          "expect": [
+            3,
+            3
+          ],
+          "file": "podium.py"
+        },
+        {
+          "args": [
+            [
+              [
+                9,
+                1
+              ],
+              [
+                9,
+                2
+              ]
+            ]
+          ],
+          "call": "fastest",
+          "expect": [
+            9,
+            1
+          ],
+          "file": "podium.py"
+        }
+      ]
+    ],
+    "revised": [
+      [
+        {
+          "args": [
+            [
+              [
+                1,
+                5,
+                3
+              ],
+              [
+                2,
+                2,
+                9
+              ]
+            ]
+          ],
+          "call": "finish",
+          "expect": [
+            [
+              7,
+              2
+            ]
+          ],
+          "file": "timesheet.py"
+        },
+        {
+          "args": [
+            [
+              [
+                9,
+                1
+              ],
+              [
+                9,
+                2
+              ]
+            ]
+          ],
+          "call": "fastest",
+          "expect": [
+            9,
+            1
+          ],
+          "file": "podium.py"
+        },
+        {
+          "args": [
+            [
+              [
+                9,
+                2
+              ],
+              [
+                9,
+                1
+              ]
+            ]
+          ],
+          "call": "fastest",
+          "expect": [
+            9,
+            2
+          ],
+          "file": "podium.py"
+        }
+      ]
+    ],
+    "outcomes": [
+      "passed",
+      "passed",
+      "passed"
+    ]
+  },
+  "unitprice": {
+    "proposed": {
+      "task": "unitprice",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "original": [
+      [
+        {
+          "args": [
+            0
+          ],
+          "call": "minutes",
+          "expect": 0,
+          "file": "minutes.mjs"
+        },
+        {
+          "args": [
+            0
+          ],
+          "call": "tariff",
+          "expect": 0,
+          "file": "tariff.mjs"
+        },
+        {
+          "args": [
+            0
+          ],
+          "call": "fee",
+          "expect": 0,
+          "file": "fee.mjs"
+        }
+      ]
+    ],
+    "revised": [
+      [
+        {
+          "args": [
+            0
+          ],
+          "call": "minutes",
+          "expect": 0,
+          "file": "minutes.mjs"
+        },
+        {
+          "args": [
+            0
+          ],
+          "call": "tariff",
+          "expect": 0,
+          "file": "tariff.mjs"
+        },
+        {
+          "args": [
+            121
+          ],
+          "call": "fee",
+          "expect": 3,
+          "file": "fee.mjs"
+        }
+      ]
+    ],
+    "outcomes": [
+      "passed",
+      "passed",
+      "passed"
+    ]
+  }
+}

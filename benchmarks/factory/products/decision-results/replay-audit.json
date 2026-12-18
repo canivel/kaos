@@ -1,0 +1,204 @@
+{
+  "cohort": {
+    "proposed": {
+      "task": "cohort",
+      "examples": 4,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 4,
+    "changed": 0
+  },
+  "quiet_hours": {
+    "proposed": {
+      "task": "quiet_hours",
+      "examples": 4,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "disputes": 0,
+    "retry": null,
+    "protected": 4,
+    "changed": 0
+  },
+  "headings": {
+    "proposed": {
+      "task": "headings",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 5,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 5,
+    "changed": 0
+  },
+  "soundtrack": {
+    "proposed": {
+      "task": "soundtrack",
+      "examples": 5,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 1,
+    "retry": null,
+    "protected": 5,
+    "changed": 0
+  },
+  "stockroom": {
+    "proposed": {
+      "task": "stockroom",
+      "examples": 4,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "disputes": 0,
+    "retry": null,
+    "protected": 4,
+    "changed": 0
+  },
+  "pixel_grid": {
+    "proposed": {
+      "task": "pixel_grid",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "route_cost": {
+    "proposed": {
+      "task": "route_cost",
+      "examples": 4,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 4,
+    "changed": 0
+  },
+  "settings_stack": {
+    "proposed": {
+      "task": "settings_stack",
+      "examples": 4,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 4,
+    "changed": 0
+  },
+  "auction": {
+    "proposed": {
+      "task": "auction",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 3,
+    "changed": 0
+  },
+  "counters": {
+    "proposed": {
+      "task": "counters",
+      "examples": 0,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 0,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 0,
+    "changed": 0
+  },
+  "geofence": {
+    "proposed": {
+      "task": "geofence",
+      "examples": 6,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 6,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 6,
+    "changed": 0
+  },
+  "breakpoints": {
+    "proposed": {
+      "task": "breakpoints",
+      "examples": 4,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 4,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    },
+    "withheld": null,
+    "disputes": 0,
+    "retry": null,
+    "protected": 4,
+    "changed": 0
+  }
+}

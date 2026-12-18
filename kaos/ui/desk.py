@@ -110,6 +110,7 @@ class Conversation:
         self.finishing = False
         self.task: asyncio.Task | None = None
         self.asks: dict[str, asyncio.Future] = {}
+        self.phone_requests = {}
         self.closed = False
         self.last_active = time.time()
         self.title = ""
@@ -160,6 +161,8 @@ class Conversation:
         rid = secrets.token_hex(6)
         fut: asyncio.Future = asyncio.get_running_loop().create_future()
         self.asks[rid] = fut
+        from kaos.ui.remote_chat import permission_card
+        self.phone_requests[rid] = permission_card(rid, req)
         self.emit("ask", {"id": rid, "title": str(req.get("title") or ""),
                           "kind": str(req.get("kind") or "other"),
                           "remember": str(req.get("remember") or ""),
@@ -170,6 +173,7 @@ class Conversation:
             decision = "cancelled" if fut.cancelled() or not fut.done() else (
                 "always" if fut.result() == "always" else "allow" if fut.result() else "deny"
             )
+            self.phone_requests.pop(rid, None)
             self.asks.pop(rid, None)
             self.emit("ask_done", {"id": rid, "decision": decision})
 
@@ -210,6 +214,8 @@ class Desk:
         self.backend_factory = None           # tests substitute a scripted agent
         from kaos.harness.companion import Review
         self.review = Review(self.factory, lambda: (self.token, id(self.afs), id(self.factory)))
+        from kaos.ui.remote_chat import RemoteChat
+        self.phone = RemoteChat(self)
         self.stopping = False                 # set when the app is quitting
 
     # ── preferences ──────────────────────────────────────────────────
@@ -340,7 +346,7 @@ class Desk:
     # ── conversations ────────────────────────────────────────────────
 
     async def open(self, cwd: str, agent: str | None = None, resume: str | None = None,
-                   *, fork=None) -> Conversation:
+                   *, fork=None, phone_mode=None) -> Conversation:
         prefs = self.prefs()
         resume_token = None
         if resume:
@@ -379,7 +385,7 @@ class Desk:
         session.check_mode = prefs["learning"]
         conv = Conversation(self, session, agent, str(ws.root))
         session.on_event = conv.on_event
-        mode = prefs["mode"]
+        mode = phone_mode or prefs["mode"]
         if fork:
             source = fork["mode"]
             if source in ("readonly", "plan"):
@@ -436,7 +442,7 @@ class Desk:
         # their outcome and lessons are settled without anyone pressing "end"
         for other in list(self.conversations.values()):
             if not other.closed and not other.busy and other.id != conv.id \
-                    and other.session.scope == session.scope and not fork:
+                    and other.session.scope == session.scope and not fork and not phone_mode:
                 t = asyncio.create_task(self.finish(other))
                 self._background.add(t)
                 t.add_done_callback(self._background.discard)
@@ -456,7 +462,7 @@ class Desk:
         return [{"name": "/" + c.name, "usage": c.usage, "help": c.help, "group": c.group}
                 for c in COMMANDS if native or not c.native]
 
-    def prompt(self, conv: Conversation, text: str, *, context=None) -> None:
+    def prompt(self, conv: Conversation, text: str, *, context=None, phone=False) -> None:
         if conv.closed:
             raise ValueError("this conversation is finished")
         from kaos.harness import commands as _commands
@@ -472,6 +478,9 @@ class Desk:
                     backend.client.agent_capabilities.get("promptCapabilities") or {}
                 ).get("image"):
                     raise ValueError("This agent does not accept images. Choose a vision model.")
+        elif phone:
+            if text.lstrip().startswith("/") or conv.busy:
+                raise ValueError("Send a plain message when the agent is idle.")
         elif conv.cmds is not None:
             text = conv.cmds.answer(text) or text
         is_command = text.startswith("/") and conv.cmds is not None \
@@ -699,6 +708,7 @@ class Desk:
     async def shutdown(self) -> None:
         self.stopping = True
         await self.preview.close()
+        await self.phone.close()
         await self.review.close()
         if self.plan_request:
             self.plan_request[1].cancel()
@@ -1108,6 +1118,16 @@ async def api_stream(request: Request):
                 return
     return StreamingResponse(gen(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+async def api_phone(request: Request) -> JSONResponse:
+    if (bad := _guard(request)):
+        return bad
+    try:
+        result = await _desk(request).phone.command(await _body(request))
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+    except (ValueError, RuntimeError, OSError) as exc:
+        return _fail(exc)
 
 
 async def api_action(request: Request) -> JSONResponse:
@@ -1658,6 +1678,11 @@ async def api_factory(request: Request) -> JSONResponse:
             if data.get("approved") is not True:
                 raise ValueError("Confirm the false alarm first.")
             return JSONResponse(false_alarm(d.afs,scope_key(cwd),data["entry"],data["event"]))
+        if action == "team_status":
+            from kaos.harness.runner_report import report
+            from kaos.harness.message_report import report as channels
+            return JSONResponse({"team":await asyncio.to_thread(report,cwd),
+                                 "messaging":await asyncio.to_thread(channels,cwd)})
         if action == "queue":
             return JSONResponse({"jobs":Queue(f).list()})
         if action == "schedule_change":
@@ -1689,7 +1714,7 @@ async def api_factory(request: Request) -> JSONResponse:
         from kaos.harness import browser, checks, intake
         if action == "issues":
             return JSONResponse({"items":await asyncio.to_thread(intake.issues,cwd,data.get("linear"))})
-        if action in ("start", "schedule", "apply","recheck","resume","draft","install_browser","scenario","reuse","stage","delivery_change"):
+        if action in ("start", "schedule", "apply","recheck","resume","draft","install_browser","scenario","examples","capture_examples","reuse","stage","delivery_change"):
 
             if prefs["mode"] not in ("auto", "ask") or data.get("approved") is not True:
                 raise ValueError("Allow changes and approve this action first.")
@@ -1709,15 +1734,21 @@ async def api_factory(request: Request) -> JSONResponse:
             return JSONResponse({"url":await asyncio.to_thread(intake.draft,f,rid)})
         if action == "install_browser":
             return JSONResponse(await asyncio.to_thread(browser.install))
+        if action == "capture_examples":
+            return JSONResponse(await f.capture_examples(cwd, data.get("inputs"), approved=data.get("approved"),
+                                                         strengthen=data.get("strengthen") is True))
+        if action == "examples":
+            from kaos.harness import acceptance_examples
+            return JSONResponse(acceptance_examples.status(d.afs, scope_key(cwd), rid, data["status"]))
         if action == "scenario":
             return JSONResponse(browser.status(d.afs,scope_key(cwd),rid,data["status"]))
         if action == "reuse":
             return JSONResponse(checks.reuse(f.bank,scope_key(data["source"]),scope_key(cwd),data["entry"]))
         if action == "apply":
-            return JSONResponse(await f.apply(rid, mode))
+            return JSONResponse(await f.apply(rid, mode, accept_disputes=data.get("accept_disputes") is True))
         models = {m["name"] for m in d.models()}
         if action == "recheck":
-            return JSONResponse(f.recheck(rid,mode,prefs["budget"]))
+            return JSONResponse(f.recheck(rid,mode,prefs["budget"], revised_examples=data.get("revised_examples")))
         if action == "resume":
             if any(w["model"] not in models or (w["fallback"] and w["fallback"] not in models)
                    for w in f.get(rid)["workers"]):
@@ -1744,7 +1775,10 @@ async def api_factory(request: Request) -> JSONResponse:
                 delivery = await asyncio.to_thread(factory_environment.plan,cwd,data.get("goal"),data.get("target","auto"))
                 if d.plan_request:
                     raise ValueError("A planner is already running.")
-                task = asyncio.create_task(f.plan(cwd, data.get("goal"), data["model"], mode, prefs["budget"], delivery))
+                task = asyncio.create_task(f.plan(
+                    cwd, data.get("goal"), data["model"], mode, prefs["budget"], delivery,
+                    **({"review_examples": True} if data.get("review_examples") is True else {}),
+                    **({"acceptance": data["acceptance"]} if data.get("acceptance") else {})))
             d.plan_request = (str(rid or ""), task)
             try:
                 return JSONResponse(await task)
@@ -1782,6 +1816,7 @@ def routes() -> list[Route]:
         Route("/desk", page),
         Route("/api/desk/setup", api_setup, methods=["GET", "POST"]),
         Route("/api/desk/state", api_state),
+        Route("/api/desk/phone", api_phone, methods=["POST"]),
         Route("/api/desk/factory", api_factory, methods=["POST"]),
         Route("/api/desk/updates", api_updates, methods=["GET", "POST"]),
         Route("/api/desk/voice-model", api_voice_model, methods=["POST"]),

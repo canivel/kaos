@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from kaos.harness import browser, budget, checks, hostos, intake
+from kaos.harness import acceptance_examples, browser, budget, checks, hostos, intake
 from kaos.harness.factory import (
     current_assignments,
     LIVE,
@@ -45,6 +45,7 @@ def seal(service, ws, snapshot, mode, workers):
             _policy(ws, service.config, workers),
             rules,
             browser.library(service.afs, ws.scope) if mode != "off" else [],
+            *(acceptance_examples.library(service.afs, ws.scope) if mode != "off" else []),
         ]
     )
 

@@ -1,0 +1,82 @@
+[
+  {
+    "task": "dispatch",
+    "module": "operations",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "b2c40ca65faaaacf691c4420489939cfc07d992e04c4d85afb77935a0626df97",
+    "calls": 3,
+    "seconds": 9.616,
+    "input": 1362,
+    "output": 811,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "radio",
+    "module": "mobile",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "4081cd4726087d9949aa2525978ad73f7082ccb4d0f90ef1ed3df48696146450",
+    "calls": 3,
+    "seconds": 10.268,
+    "input": 1445,
+    "output": 836,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "weights",
+    "module": "data-science",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "6b054041eb4763cbdaef352c06ebcc98f7a82e2b31e925ae20110a4f9c421caa",
+    "calls": 6,
+    "seconds": 13.368,
+    "input": 5979,
+    "output": 1131,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "wrapped_route",
+    "module": "game",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "b8504347cdbe60be996d8c7a871a44dbe992fdbb63d5b8f930a78289bd8af8c7",
+    "calls": 3,
+    "seconds": 10.867,
+    "input": 1494,
+    "output": 863,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  }
+]

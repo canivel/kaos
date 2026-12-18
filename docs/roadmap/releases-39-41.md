@@ -1,6 +1,8 @@
-# Kaos 3.9 through 4.1
+# Kaos 3.9 through 4.0
 
 These are the release targets and the evidence required for each. Kaos 3.9 covers local Factory work and GitHub intake. [Link one Linear issue](../factory-39.md#link-a-linear-issue-through-mcp) through the existing MCP sign-in. The CLI can [watch selected Linear keys](../factory-39.md#watch-specific-linear-issues) with a separately approved plan and a per-job budget. Each release needs a tested installer, a verified update from the previous release, a matching Python package, working help and MCP responses, and published documentation and video links for its supported features.
+
+The [harness and Software Factory priorities](harness-factory-priorities.md) explain which improvements to test first and how to measure them.
 
 **Current priorities** include [durable checks and cross-model evaluation](durable-checks.md), [model-directed planning](../factory-planning.md), verification, recovery and team operations. The specialist experiment ended with 3.14.5.
 
@@ -12,19 +14,44 @@ These are the release targets and the evidence required for each. Kaos 3.9 cover
 | 3.12 · Project modules | [Reusable patterns](../factory-patterns.md) and [Data Science](factory-modules.md#data-science-from-research-to-operation) | Check the baseline, data leakage, serving and rollback. |
 | 3.13 · Project patterns | [SaaS, mobile, Three.js games and AI research](factory-modules.md#four-more-modules) | Verify each workflow and compare it with General Factory on unseen tasks. |
 | 3.14 · Adaptive planning | [Model-selected workers](../factory-planning.md), case suggestions and scoped retries | Compare with fixed assignments on matched tasks. Test old builds, manual overrides and independent checks. |
-| 4.0 · Team runners | Shared approval, budget, check versions and audit records | Complete 3.14 first. Verify isolation, deletion, export, recovery and managed sync across organizations and runner machines. |
-| 4.0.x · Messaging | [Use Kaos from Slack, WhatsApp, Discord and Telegram](#remote-access-from-messaging-apps) | After the 4.0 relay, before native mobile apps. Verify each channel independently, including delivery retries and revocation. |
-| 4.1 · Mobile | Review from native iOS and Android clients | Validate secure reconnect, notifications, voice, accessibility and signed upgrades on physical devices. |
+| 4.0 · Team runners | [Shared approvals, budgets, check versions and audit records](../team-runners.md) | Complete 3.14 first. Verify isolation, deletion, export, recovery and managed sync across organizations and runner machines. |
+| 4.0 · Messaging | [Use Kaos from Slack, WhatsApp, Discord and Telegram](#remote-access-from-messaging-apps) | After the managed relay, before mobile validation. Verify each channel independently, including delivery retries and revocation. |
+| 4.0 · Mobile | [Native iOS and Android review trials](../../mobile/README.md) | Validate secure reconnect, notifications, voice, accessibility and signed upgrades on physical devices. |
+
+## One 4.0 release
+
+Kaos 4.0.0 ships [Factory verification](../factory-examples.md) on desktop and Python. The team, messaging and mobile work below remains opt-in preview functionality. Production service rollout and app store builds require separate validation.
+
+The [local 4.0 trial](../local-relay.md) connects both native clients to a temporary relay. The [messaging listener](../messaging-pilot.md#test-a-webhook) accepts status requests on loopback. Production hosting, live provider coverage and physical device validation remain open.
+
+The team queue, paid remote access, four messaging integrations and both native clients share a release target. The order below describes testing. These features remain development previews until they work together.
+
+1. Verify the [team queue](../team-runners.md) with separate organizations, shared checks and a bounded budget. Disconnect a runner, rotate a check and prove the old approval cannot spend again.
+2. Verify the paid relay, access expiry, recovery, account deletion and export. Measure the cost per active project before setting a price.
+3. Exercise the same project through [Slack, WhatsApp, Discord and Telegram](../messaging-pilot.md). Confirm retries never create duplicate jobs or approvals.
+4. Continue the same session on [iOS and Android](../../mobile/README.md). Confirm the user can revoke access and recover a pending decision after reconnecting. Require signed upgrades and independent review before public availability.
+
+### What we verified locally
+
+| Test | Observed result | Still needed |
+| --- | --- | --- |
+| Team queue at 390, 720 and 1300 pixels | Project budget, pending checks and private message decisions stayed visible. | Separate runner machines, tenant isolation and hosted recovery. |
+| Four simulated providers | A pending request required local confirmation. An expired or revoked decision could not act, and an older decision could not target a newer build. | Live enrollment, delivery receipts and rate limits for each provider. |
+| iOS Simulator and Android Emulator | Each client reviewed a disposable build. We revoked access while the app was in the background. Each made zero requests while inactive and checked once on return. | Signed upgrades on phones, accessibility, dictation, notifications and reconnection over the managed relay. |
+
+Reproduce the [mobile checks](../../mobile/README.md#reproduce-the-simulator-trial) and [message checks](../messaging-pilot.md#find-a-request-awaiting-a-decision) with a disposable project. Keep hosted access disabled until independent review and device testing are complete.
 
 ## Paid cloud and mobile remote control
 
 For 4.0, plan an opt-in outbound relay for paid customers. Work stays on the original computer. Keep command data, prompts, code and credentials out of relay logs. Test device binding, expiry, encryption, tenant isolation, lost devices, cost limits and revocation. Require an independent security review before launch.
 
-For 4.1, let the owner open a short-lived link or scan a QR code to continue an active conversation on another computer or a native iOS or Android client. Show messages, active tasks and one-time permission requests. Test reconnect after sleep, airplane mode, session changes and host restarts. A stale action must never repeat a command. The 3.11 Factory viewer only shares one build.
+[Reproduce the local status relay](../team-runners.md#test-an-offline-status-relay). The separate process trial covers two simulated projects and existing confirmed observers. Hosted enrollment, remote control and internet delivery remain open.
+
+For 4.0, let the owner open a short-lived link or scan a QR code to continue an active conversation on another computer or a native iOS or Android client. Show messages, active tasks and one-time permission requests. Test reconnect after sleep, airplane mode, session changes and host restarts. A stale action must never repeat a command. The 3.11 Factory viewer only shares one build.
 
 ## Remote access from messaging apps
 
-Plan this for 4.0.x, after the managed relay and before the iOS and Android companion apps. Start with one shared session protocol for Slack, WhatsApp, Discord and Telegram. Additional providers can reuse the same operations.
+The [offline messaging pilot](../messaging-pilot.md) tests one shared protocol for Slack, WhatsApp, Discord and Telegram. Enable live messaging in 4.0 after the managed relay and before native iOS and Android clients. Additional providers can reuse the same operations.
 
 1. In Kaos, pair a verified messaging identity with one workspace and project. Use private conversations by default. Enable group threads separately and show who can see replies.
 2. From the messaging app, start a task, ask for progress, send follow-up requirements, cancel a build or request a concise result. Work runs on the linked computer or an authorized team runner. If the host is asleep, show the pending state and expiry.

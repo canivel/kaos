@@ -21,6 +21,16 @@ Call `harness_factory_workflow` with `{"cwd":"/projects/habits","goal":"Build fo
 
 To check a specific platform, add `"target":"ios"` to that environment request. The available values match `kaos factory environment --help`. The override applies to this preview only.
 
+In Simple builds, `harness_factory_show` can also return `example_audit`. The optional counts `example_audit.derived` and `example_audit.record_repairs` describe [checks derived from project assertions](factory-examples.md#derive-a-new-check-from-a-project-test) and corrections to the nesting of proposed record lists. The counts describe planning. Only `example_results` reports executions. A second prediction can agree with an incorrect answer. Capturing and enabling a reference set require local approval in the desktop or CLI.
+
+For [linked functions](factory-examples.md#check-a-chain-of-functions), inspect the examples returned with the plan. After execution use `harness_factory_show` and inspect the recovery record. A derived input with the order contrast means Kaos identified an ordering violation. The rerun list identifies the assignments repeated within the original budget.
+
+In Kaos 4.0 native plans, `example_audit.refuted` counts model predictions ruled out by [project requirements and tests](factory-examples.md#turn-a-requirement-into-a-check). When a derived check triggers the optional single retry, `recovery.reason` is `derived_input`. Inspect the final gates and example results before applying the patch. The [sequence and summary example](factory-examples.md#check-a-sequence-and-its-summary) explains how to interpret `example_audit.corrected` and `example_audit.inconsistent_pairs`.
+
+In Kaos 4.0, `harness_factory_show` returns [acceptance example results](factory-examples.md) when evaluated. Read `example_results` for the worker, function, file, example number and status. A saved example uses worker zero and `saved: true`. The MCP response excludes argument values and expected answers.
+
+In Kaos 4.0, inspect `example_audit.partition_repairs` on native plans for [corrected text examples](factory-examples.md#when-to-check-an-example-yourself). The tool `harness_factory_show` can report `public_assertion` or `prerequisite_probe` in `recovery.reason`. Read `recovery.worker` for the retry target and `recovery.rerun` for all affected assignments. When present, `recovery.difference` describes the first mismatch on a public assertion. Check the final gates before reporting success. [See the routing rules](factory-recovery.md#when-a-different-worker-produced-the-bad-input).
+
 In 3.14.6, `harness_factory_show` can report `diagnosis.reason` or `recovery.reason` as `missing_export` when the final test cannot import a name from one worker’s file. Look at `worker` and, for a retry, `rerun` and `status`. A reason on a passed recovery describes the first attempt. The diagnosis omits test output and imported names. [Try the example](factory-recovery.md#when-the-final-test-cannot-import-a-name).
 
 Inspect the worker order with [Factory preflight](#inspect-a-build-plan).
@@ -640,3 +650,17 @@ Use `harness_factory_preflight` to inspect up to six assignments. For example, p
 ```
 
 When you supply `after`, the result includes numbered `dependencies` and rejects circular references. The tool checks explicit protected test paths locally. It makes no model calls. Use Desktop or `kaos factory plan` for a model-generated plan. After starting a build, inspect `workers[].after` and `workers[].state` with `harness_factory_show`.
+
+### Team runner preview
+
+Call `harness_factory_runs` with `{"cwd":"/projects/festival","team":true}` for aggregate local runner counts. This selects the team view even if `scheduled` is also present. An unlinked folder returns `{"team":null}`. The host controls which project folders can display a summary. The client cannot select an identity, read a worker token or approve a plan. [Inspect a sample budget](team-runners.md).
+
+The revision describes the coordinator. This read-only tool cannot fetch or install checks. [Test worker catch-up](team-runners.md#catch-up-before-the-next-approval) separately.
+
+The budget separates confirmed use (`spent`), interrupted work awaiting a receipt (`held`), active reservations (`reserved`) and calls available to start new work (`available`).
+
+### Local messaging preview
+
+Call `harness_factory_runs` with `{"relay":true}` for the [local relay](local-relay.md) capabilities, supported mobile clients, webhook commands and expiry limits. Inspect `remote_chat.actions` and `remote_chat.permissions` for the [phone chat](phone-chat.md) controls. Only the desktop can invite a phone. This view takes precedence over other views. It cannot open a listener, create an invitation, check network reachability or send a reply.
+
+Use `harness_factory_runs` with `{"cwd":".","messaging":true}` for explicitly exposed [offline adapter counts](messaging-pilot.md#inspect-an-offline-link). Messaging takes precedence over the team and schedule views. Each row includes the provider, number of links and pending requests, earliest link expiry and earliest waiting request deadline. Dates are Unix seconds. No message body or key is returned. An optional `review` field shows the number of [outstanding decisions](messaging-pilot.md#find-a-request-awaiting-a-decision) and the first deadline. It contains no request text or approval ticket.

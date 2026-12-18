@@ -1,10 +1,13 @@
 {
-  "name": "One photo after a lost response",
+  "name": "Retry once and keep the next upload separate",
   "page": "index.html",
   "dropFirstUpload": true,
   "steps": [
     {"click": "#publish"},
     {"uploads": 1},
-    {"expect": "#result", "text": "1 photo saved"}
+    {"expect": "#result", "text": "1 photo saved"},
+    {"click": "#publish"},
+    {"uploads": 2},
+    {"expect": "#result", "text": "2 photos saved"}
   ]
 }

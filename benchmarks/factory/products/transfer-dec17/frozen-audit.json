@@ -1,0 +1,223 @@
+{
+  "cohort": {
+    "attempted": 3,
+    "initial": 2,
+    "relations": [
+      {
+        "seed": 1,
+        "example": 2,
+        "transform": "higher",
+        "same_output": true
+      },
+      {
+        "seed": 1,
+        "example": 3,
+        "transform": "lower",
+        "same_output": true
+      }
+    ],
+    "detected": 3,
+    "added": 2
+  },
+  "quiet_hours": {
+    "attempted": 0,
+    "initial": 0,
+    "relations": [
+      {
+        "seed": 1,
+        "example": 2,
+        "transform": "tie inputs",
+        "same_output": true
+      },
+      {
+        "seed": 1,
+        "example": 3,
+        "transform": "reverse",
+        "same_output": true
+      }
+    ],
+    "detected": 0,
+    "added": 2
+  },
+  "headings": {
+    "attempted": 1,
+    "initial": 0,
+    "relations": [
+      {
+        "seed": 1,
+        "example": 2,
+        "transform": "repeat first",
+        "same_output": false
+      }
+    ],
+    "detected": 1,
+    "added": 1
+  },
+  "soundtrack": {
+    "attempted": 1,
+    "initial": 0,
+    "relations": [
+      {
+        "seed": 1,
+        "example": 2,
+        "transform": "tie inputs",
+        "same_output": false
+      },
+      {
+        "seed": 1,
+        "example": 3,
+        "transform": "tie inputs",
+        "same_output": true
+      }
+    ],
+    "detected": 1,
+    "added": 2
+  },
+  "stockroom": {
+    "attempted": 0,
+    "initial": 0,
+    "relations": [
+      {
+        "seed": 1,
+        "example": 2,
+        "transform": "tie inputs",
+        "same_output": true
+      },
+      {
+        "seed": 1,
+        "example": 3,
+        "transform": "tie inputs",
+        "same_output": true
+      }
+    ],
+    "detected": 0,
+    "added": 2
+  },
+  "pixel_grid": {
+    "attempted": 2,
+    "initial": 2,
+    "relations": [
+      {
+        "seed": 1,
+        "example": 2,
+        "transform": "repeat first",
+        "same_output": true
+      },
+      {
+        "seed": 1,
+        "example": 3,
+        "transform": "lower",
+        "same_output": true
+      }
+    ],
+    "detected": 2,
+    "added": 2
+  },
+  "route_cost": {
+    "attempted": 0,
+    "initial": 0,
+    "relations": [
+      {
+        "seed": 1,
+        "example": 2,
+        "transform": "tie inputs",
+        "same_output": true
+      },
+      {
+        "seed": 1,
+        "example": 3,
+        "transform": "repeat first",
+        "same_output": true
+      }
+    ],
+    "detected": 0,
+    "added": 2
+  },
+  "settings_stack": {
+    "attempted": 0,
+    "initial": 0,
+    "relations": [],
+    "detected": 0,
+    "added": 0
+  },
+  "auction": {
+    "attempted": 2,
+    "initial": 0,
+    "relations": [
+      {
+        "seed": 1,
+        "example": 2,
+        "transform": "tie inputs",
+        "same_output": false
+      },
+      {
+        "seed": 1,
+        "example": 3,
+        "transform": "tie inputs",
+        "same_output": true
+      }
+    ],
+    "detected": 1,
+    "added": 2
+  },
+  "counters": {
+    "attempted": 0,
+    "initial": 0,
+    "relations": [
+      {
+        "seed": 1,
+        "example": 2,
+        "transform": "repeat first",
+        "same_output": true
+      },
+      {
+        "seed": 1,
+        "example": 3,
+        "transform": "boundary",
+        "same_output": true
+      }
+    ],
+    "detected": 0,
+    "added": 2
+  },
+  "geofence": {
+    "attempted": 1,
+    "initial": 1,
+    "relations": [
+      {
+        "seed": 1,
+        "example": 2,
+        "transform": "tie inputs",
+        "same_output": true
+      },
+      {
+        "seed": 1,
+        "example": 3,
+        "transform": "reverse",
+        "same_output": true
+      }
+    ],
+    "detected": 1,
+    "added": 2
+  },
+  "breakpoints": {
+    "attempted": 1,
+    "initial": 0,
+    "relations": [
+      {
+        "seed": 1,
+        "example": 2,
+        "transform": "tie inputs",
+        "same_output": true
+      },
+      {
+        "seed": 1,
+        "example": 3,
+        "transform": "tie inputs",
+        "same_output": true
+      }
+    ],
+    "detected": 1,
+    "added": 2
+  }
+}

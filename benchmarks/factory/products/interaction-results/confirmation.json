@@ -1,0 +1,114 @@
+{
+  "scores": [
+    {
+      "task": "runners",
+      "module": "choice",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "a22805ec58023e6c1e0e97508a20084efb610c0edc581596c161064aafa793af",
+      "calls": 7,
+      "seconds": 17.765,
+      "input": 11099,
+      "output": 1019,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "silo",
+      "module": "state",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "752ac5e212f55c3541a37f749a153320063c017c14b7239ccaea4ecc44cd6dbe",
+      "calls": 7,
+      "seconds": 26.195,
+      "input": 10480,
+      "output": 1387,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "unitprice",
+      "module": "pipeline",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "103f6123907bfe89e78c20a11ab9089f9dba5f96367d1d8c809ec2b0b71209be",
+      "calls": 9,
+      "seconds": 31.245,
+      "input": 17645,
+      "output": 1954,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    }
+  ],
+  "audit": {
+    "silo": {
+      "proposed": {
+        "task": "silo",
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 5,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 5,
+      "changed": 0
+    },
+    "runners": {
+      "proposed": {
+        "task": "runners",
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 3,
+      "changed": 0
+    },
+    "unitprice": {
+      "proposed": {
+        "task": "unitprice",
+        "examples": 3,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 3,
+        "repeated_owner": 0,
+        "distinguishes_fault": true
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": null,
+      "protected": 3,
+      "changed": 0
+    }
+  }
+}

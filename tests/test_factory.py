@@ -915,3 +915,29 @@ async def test_empty_factory_evidence_stops_without_retry_or_credit(setup, stage
     assert (root / "view.py").read_text() == "import sqlite3\n"
     route = factory.route(run["scope"], task["task"], "primary", "backup", skipped)
     assert all(not score["trials"] for score in route["scores"].values())
+
+
+async def test_combined_edits_explain_recovered_secondary_assertion(setup):
+    root, factory, agents = setup
+    (root / "offset.py").write_text("value = 0\n")
+    test = FIX["test_resume.py"] + """    def test_resume_position(self):
+        import offset
+        self.assertLessEqual(advance(2, 4) + offset.value, 5, "KAOS_EXPECT:resume_limit")
+"""
+    agents["a"] = Editor({**FIX, "test_resume.py": test})
+    seed = await build(root, factory, "a")
+    await factory.apply(seed["id"], "auto")
+    assert seed["state"] == "applied"
+    (root / "test_resume.py").unlink()
+    # Either edit on its own advances to 5. Together they advance to 6.
+    agents["c"] = Editor({"offset.py": "value = 1\n"})
+    agents["d"] = Editor({"resume.py": "def advance(a,b): return max(a,b) + int(a != b)\n"})
+    run = await build(root, factory, "cd")
+    assert run["state"] == "failed" and "Combined changes failed" in run["error"], run
+    assert run["report"]["recovered"] == ["test_resume.py"]
+    hit, = run["report"]["hits"]
+    assert (hit["path"], hit["line"]) == ("test_resume.py", 8)
+    message, = run["report"]["problems"]
+    assert "Resume limit" in message and "absent on this branch" in message
+    assert not (root / "test_resume.py").exists()
+    assert (root / "offset.py").read_text() == "value = 0\n"

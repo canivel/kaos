@@ -1,0 +1,241 @@
+[
+  {
+    "task": "assets",
+    "module": "publishing",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "714def78529372e00fdbcb66d4d47de875c74b2751eb5c070e795a67406690a9",
+    "calls": 3,
+    "seconds": 8.95,
+    "input": 1375,
+    "output": 694,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "assets",
+    "module": "publishing",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "714def78529372e00fdbcb66d4d47de875c74b2751eb5c070e795a67406690a9",
+    "calls": 18,
+    "seconds": 37.411,
+    "input": 147349,
+    "output": 1721,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "assets",
+    "module": "publishing",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "714def78529372e00fdbcb66d4d47de875c74b2751eb5c070e795a67406690a9",
+    "calls": 24,
+    "seconds": 52.739,
+    "input": 232103,
+    "output": 3230,
+    "exit": 1,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "buffers",
+    "module": "systems",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "56830ed71d44cf59356046e090784caa80a7c3ff40f77bddf6969f09d8366d64",
+    "calls": 3,
+    "seconds": 7.355,
+    "input": 1332,
+    "output": 541,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "buffers",
+    "module": "systems",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "56830ed71d44cf59356046e090784caa80a7c3ff40f77bddf6969f09d8366d64",
+    "calls": 14,
+    "seconds": 33.235,
+    "input": 105097,
+    "output": 1590,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "buffers",
+    "module": "systems",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "56830ed71d44cf59356046e090784caa80a7c3ff40f77bddf6969f09d8366d64",
+    "calls": 14,
+    "seconds": 31.279,
+    "input": 108037,
+    "output": 1952,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "mixer",
+    "module": "audio",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "64397a190fdfa7792e99c55dcc8433a1e4635ed892753f514d30de9d1fa4bfef",
+    "calls": 3,
+    "seconds": 8.147,
+    "input": 1121,
+    "output": 512,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "mixer",
+    "module": "audio",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "64397a190fdfa7792e99c55dcc8433a1e4635ed892753f514d30de9d1fa4bfef",
+    "calls": 18,
+    "seconds": 42.763,
+    "input": 147837,
+    "output": 1610,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "mixer",
+    "module": "audio",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "64397a190fdfa7792e99c55dcc8433a1e4635ed892753f514d30de9d1fa4bfef",
+    "calls": 20,
+    "seconds": 61.078,
+    "input": 181323,
+    "output": 3561,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "tracking",
+    "module": "analytics",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "b265d277e70e2d7f8e2ade8a1697c65994699689cb970119ef16fdd7400363e4",
+    "calls": 3,
+    "seconds": 10.119,
+    "input": 1328,
+    "output": 758,
+    "exit": 1,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "tracking",
+    "module": "analytics",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "b265d277e70e2d7f8e2ade8a1697c65994699689cb970119ef16fdd7400363e4",
+    "calls": 16,
+    "seconds": 38.508,
+    "input": 122333,
+    "output": 1719,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "tracking",
+    "module": "analytics",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "b265d277e70e2d7f8e2ade8a1697c65994699689cb970119ef16fdd7400363e4",
+    "calls": 19,
+    "seconds": 53.11,
+    "input": 162416,
+    "output": 2946,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  }
+]

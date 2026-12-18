@@ -1,0 +1,42 @@
+{
+  "outages": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 64,
+      "opencode": 64,
+      "openhands": 64,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "de57cece826c1031d5f203a96ee37f5611c5b2cf3e02f5542313598f71ab8472"
+  },
+  "inventory": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 64,
+      "opencode": 64,
+      "openhands": 58,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "c7d4d2902c5eac9d23d18880af306d1e2340ac64192a49e56b7fc7806e47a013"
+  },
+  "tokens": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 0,
+      "opencode": 64,
+      "openhands": 64,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "33e7ed9f62b78b4749526e0969e2b42f8afcdfb97711ff1d6eaa4b4df8aaeacd"
+  },
+  "keyframes": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 62,
+      "opencode": 62,
+      "openhands": 62,
+      "adaptive_replay": 62
+    },
+    "inputs_sha256": "6cc6e65740cf58374bfcba67d1466f9fd6b4ff5a9c11492e5a380e5d4fde7c77"
+  }
+}

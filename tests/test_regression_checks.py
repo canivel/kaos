@@ -779,3 +779,89 @@ async def test_stalled_edit_without_verification_evidence(project, monkeypatch, 
         assert await regression.retry_loop(s, s.start_snapshot, COMMAND) == "check_failed"
         assert s.outcome == "fail" and s.outcome_source == "empty_suite"
         assert len(calls) == int(after_repair) and not outcomes
+
+
+@pytest.mark.asyncio
+async def test_chat_identifies_secondary_assertion_among_recovered_files(project):
+    ws = project[1]
+    ws.write_text("report.json", BAD)
+    ws.write_text("other.json", BAD)
+    detail = TEST + """        self.assertEqual(len(data), 2, 'KAOS_EXPECT:retain_hidden_rows')
+"""
+    async with configured(project, {**FIX, "test_report.py": detail}) as s:
+        await s.prompt("Fix the report. Only count visible rows and retain all rows.")
+    other = TEST.replace("report.json", "other.json").replace("only_visible_rows", "other_visible_rows")
+    async with configured(project, {"other.json": GOOD, "test_other.py": other}) as s:
+        await s.prompt("Fix the other report. Only count visible rows.")
+        original = regression.active(s)
+        assert len(original) == 2
+    for rule, _ in original:
+        (ws.root / rule.test).unlink()
+    async with configured(project, {"report.json": '[{"amount":5,"visible":true}]'},
+                          {"report.json": GOOD}) as s:
+        result = await s.prompt("Refactor the report.")
+        assert result.stop_reason == "end_turn"
+        assert "retain_hidden_rows" not in s.backend.prompts[0]
+        assert "Retain hidden rows" in s.backend.prompts[1]
+        assert "test_other.py" not in s.backend.prompts[1]
+        assert {r for r, _ in original} == {r for r, _ in regression.active(s)}
+        assert not any((ws.root / rule.test).exists() for rule, _ in original)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scenario", [
+    "known", "collision", "split", "unknown", "timeout", "empty", "denied",
+    "broken_control", "skipped_control", "interrupted", "drift", "confirmed",
+])
+async def test_multi_file_replay_requires_unique_stable_failure(project, monkeypatch, scenario):
+    from kaos.harness.workspace import CommandResult
+    from types import SimpleNamespace
+
+    def rule(path, label):
+        return regression.Regression("regression", path, label, "a"*64, "b"*64, 1)
+
+    left = rule("test_left.py", "left")
+    right = rule("test_right.py", "right")
+    rules = [(left, {}), (right, {})]
+    saved = [(left.test, b"KAOS_EXPECT:left\nKAOS_EXPECT:boundary"),
+             (right.test, b"KAOS_EXPECT:right\nKAOS_EXPECT:separate")]
+    if scenario == "collision":
+        saved[1] = (right.test, saved[1][1] + b"\nKAOS_EXPECT:boundary")
+    output = "KAOS_EXPECT:boundary" + {
+        "known": " KAOS_EXPECT:right", "split": " KAOS_EXPECT:separate",
+        "unknown": " KAOS_EXPECT:unknown", "empty": "\nRan 0 tests in 0.0s",
+    }.get(scenario, "")
+    failure = CommandResult(124 if scenario == "timeout" else 1, output)
+    calls = []
+
+    def runner(*args, recovered):
+        calls.append(recovered)
+        if len(calls) == 1:
+            assert recovered == [saved[1]]
+            if scenario == "skipped_control":
+                return CommandResult(0, "3 skipped in 0.2s")
+            return CommandResult(int(scenario == "broken_control"), "control")
+        assert recovered == saved
+        return CommandResult(1, "KAOS_EXPECT:separate") if scenario == "drift" else failure
+
+    async def permit(*args):
+        return scenario != "denied"
+
+    def checkpoint():
+        if calls and scenario == "interrupted":
+            raise InterruptedError
+
+    monkeypatch.setattr(regression, "_run", runner)
+    monkeypatch.setattr(regression, "_permit", permit)
+    attempt = regression._confirm_alternate(
+        SimpleNamespace(workspace=project[1]), "snapshot", COMMAND, rules, saved, failure, checkpoint=checkpoint)
+    if scenario == "interrupted":
+        with pytest.raises(InterruptedError):
+            await attempt
+        assert len(calls) == 1
+        return
+    confirmed = await attempt
+    assert len(calls) == {"broken_control": 1, "skipped_control": 1, "drift": 2, "confirmed": 2}.get(scenario, 0)
+    assert confirmed[0][0].label == ("boundary" if scenario == "confirmed" else "left")
+    assert confirmed[1][0] == right
+    assert left.label == "left"

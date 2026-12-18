@@ -1,0 +1,150 @@
+{
+  "summary": [
+    {
+      "harness": "adaptive",
+      "passed_percent": 86.1,
+      "median_seconds": 21.57,
+      "calls": 240,
+      "timeouts": 0,
+      "seconds_per_success": 25.21,
+      "tokens": 405377,
+      "tokens_per_success": 13077,
+      "submitted_passing": 31,
+      "completed": 31,
+      "seconds": 781.37,
+      "generated": 44099,
+      "source_only": 31,
+      "source_percent": 86.1,
+      "calls_exhausted": 0
+    },
+    {
+      "harness": "opencode",
+      "passed_percent": 47.2,
+      "median_seconds": 47.25,
+      "calls": 583,
+      "timeouts": 0,
+      "seconds_per_success": 85.63,
+      "tokens": 5968799,
+      "tokens_per_success": 351106,
+      "submitted_passing": 32,
+      "completed": 17,
+      "seconds": 1455.69,
+      "generated": 56114,
+      "source_only": 32,
+      "source_percent": 88.9,
+      "calls_exhausted": 19
+    },
+    {
+      "harness": "openhands",
+      "passed_percent": 52.8,
+      "median_seconds": 38.25,
+      "calls": 535,
+      "timeouts": 0,
+      "seconds_per_success": 86.01,
+      "tokens": 5712740,
+      "tokens_per_success": 300671,
+      "submitted_passing": 29,
+      "completed": 19,
+      "seconds": 1634.18,
+      "generated": 84395,
+      "source_only": 31,
+      "source_percent": 86.1,
+      "calls_exhausted": 11
+    }
+  ],
+  "paired": {
+    "opencode": {
+      "kaos_only": [
+        "climbchart",
+        "contest",
+        "cubicles",
+        "deltacode",
+        "dispatchfare",
+        "envmap",
+        "fastlane",
+        "pricingbands",
+        "rangespec",
+        "releasequeue",
+        "renewals",
+        "routecanon",
+        "segments",
+        "slugline",
+        "triplog",
+        "wheelpress",
+        "zonecodes"
+      ],
+      "other_only": [
+        "cashflow",
+        "packetbits",
+        "scorepad"
+      ],
+      "both": [
+        "ballotbox",
+        "cargo",
+        "coldsupply",
+        "colorlookup",
+        "fractions",
+        "librarylot",
+        "metriclabel",
+        "nights",
+        "pitchdesk",
+        "prefixmail",
+        "relock",
+        "seatswap",
+        "signrun",
+        "thermals"
+      ],
+      "neither": [
+        "readprogress",
+        "tollcap"
+      ]
+    },
+    "openhands": {
+      "kaos_only": [
+        "climbchart",
+        "coldsupply",
+        "contest",
+        "cubicles",
+        "dispatchfare",
+        "fastlane",
+        "pricingbands",
+        "releasequeue",
+        "renewals",
+        "routecanon",
+        "segments",
+        "triplog",
+        "wheelpress",
+        "zonecodes"
+      ],
+      "other_only": [
+        "cashflow",
+        "packetbits"
+      ],
+      "both": [
+        "ballotbox",
+        "cargo",
+        "colorlookup",
+        "deltacode",
+        "envmap",
+        "fractions",
+        "librarylot",
+        "metriclabel",
+        "nights",
+        "pitchdesk",
+        "prefixmail",
+        "rangespec",
+        "relock",
+        "seatswap",
+        "signrun",
+        "slugline",
+        "thermals"
+      ],
+      "neither": [
+        "readprogress",
+        "scorepad",
+        "tollcap"
+      ]
+    }
+  },
+  "series": "matched"
+}

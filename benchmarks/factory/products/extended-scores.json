@@ -1,0 +1,239 @@
+[
+  {
+    "task": "dispatch",
+    "module": "operations",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "b2c40ca65faaaacf691c4420489939cfc07d992e04c4d85afb77935a0626df97",
+    "calls": 6,
+    "seconds": 14.609,
+    "input": 6334,
+    "output": 1090,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "dispatch",
+    "module": "operations",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "b2c40ca65faaaacf691c4420489939cfc07d992e04c4d85afb77935a0626df97",
+    "calls": 13,
+    "seconds": 34.664,
+    "input": 96115,
+    "output": 1465,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "dispatch",
+    "module": "operations",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "b2c40ca65faaaacf691c4420489939cfc07d992e04c4d85afb77935a0626df97",
+    "calls": 21,
+    "seconds": 56.046,
+    "input": 189464,
+    "output": 3339,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "radio",
+    "module": "mobile",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "4081cd4726087d9949aa2525978ad73f7082ccb4d0f90ef1ed3df48696146450",
+    "calls": 6,
+    "seconds": 17.199,
+    "input": 6380,
+    "output": 1164,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "radio",
+    "module": "mobile",
+    "arm": "opencode",
+    "position": 3,
+    "contract": "4081cd4726087d9949aa2525978ad73f7082ccb4d0f90ef1ed3df48696146450",
+    "calls": 19,
+    "seconds": 51.034,
+    "input": 160183,
+    "output": 1961,
+    "exit": 0,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": true
+  },
+  {
+    "task": "radio",
+    "module": "mobile",
+    "arm": "openhands",
+    "position": 2,
+    "contract": "4081cd4726087d9949aa2525978ad73f7082ccb4d0f90ef1ed3df48696146450",
+    "calls": 18,
+    "seconds": 49.795,
+    "input": 159596,
+    "output": 2622,
+    "exit": 0,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": false
+  },
+  {
+    "task": "weights",
+    "module": "data-science",
+    "arm": "adaptive",
+    "position": 3,
+    "contract": "6b054041eb4763cbdaef352c06ebcc98f7a82e2b31e925ae20110a4f9c421caa",
+    "calls": 6,
+    "seconds": 16.034,
+    "input": 5979,
+    "output": 1131,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "weights",
+    "module": "data-science",
+    "arm": "opencode",
+    "position": 2,
+    "contract": "6b054041eb4763cbdaef352c06ebcc98f7a82e2b31e925ae20110a4f9c421caa",
+    "calls": 19,
+    "seconds": 50.796,
+    "input": 153470,
+    "output": 2007,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "weights",
+    "module": "data-science",
+    "arm": "openhands",
+    "position": 1,
+    "contract": "6b054041eb4763cbdaef352c06ebcc98f7a82e2b31e925ae20110a4f9c421caa",
+    "calls": 16,
+    "seconds": 42.107,
+    "input": 129239,
+    "output": 2171,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "wrapped_route",
+    "module": "game",
+    "arm": "adaptive",
+    "position": 2,
+    "contract": "b8504347cdbe60be996d8c7a871a44dbe992fdbb63d5b8f930a78289bd8af8c7",
+    "calls": 6,
+    "seconds": 17.422,
+    "input": 6671,
+    "output": 1292,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "wrapped_route",
+    "module": "game",
+    "arm": "opencode",
+    "position": 1,
+    "contract": "b8504347cdbe60be996d8c7a871a44dbe992fdbb63d5b8f930a78289bd8af8c7",
+    "calls": 17,
+    "seconds": 45.312,
+    "input": 140864,
+    "output": 1978,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "wrapped_route",
+    "module": "game",
+    "arm": "openhands",
+    "position": 3,
+    "contract": "b8504347cdbe60be996d8c7a871a44dbe992fdbb63d5b8f930a78289bd8af8c7",
+    "calls": 22,
+    "seconds": 90.218,
+    "input": 243269,
+    "output": 4524,
+    "exit": 0,
+    "checks": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "passed": false,
+    "source_passed": true
+  }
+]

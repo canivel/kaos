@@ -1,0 +1,160 @@
+{
+  "loyaltywindow": {
+    "project_tests": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "replanned": true,
+    "original": [
+      "failed",
+      "passed",
+      "passed",
+      "passed",
+      "passed"
+    ],
+    "revised": [
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "passed"
+    ]
+  },
+  "drainpipe": {
+    "project_tests": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "replanned": true,
+    "original": [
+      "failed",
+      "passed",
+      "failed"
+    ],
+    "revised": [
+      "passed",
+      "passed",
+      "passed"
+    ]
+  },
+  "wifiages": {
+    "project_tests": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "replanned": true,
+    "original": [
+      "passed",
+      "passed",
+      "failed"
+    ],
+    "revised": [
+      "passed",
+      "passed",
+      "passed"
+    ]
+  },
+  "billunits": {
+    "project_tests": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "replanned": true,
+    "original": [
+      "passed",
+      "passed",
+      "failed"
+    ],
+    "revised": [
+      "passed",
+      "passed",
+      "passed"
+    ]
+  },
+  "latencyplot": {
+    "project_tests": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "replanned": true,
+    "original": [
+      "passed",
+      "passed",
+      "failed"
+    ],
+    "revised": [
+      "passed",
+      "passed",
+      "passed"
+    ]
+  },
+  "timesheets": {
+    "project_tests": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": false
+    },
+    "replanned": true,
+    "original": [
+      "passed",
+      "passed",
+      "failed",
+      "failed",
+      "passed"
+    ],
+    "revised": [
+      "passed",
+      "passed",
+      "passed",
+      "passed",
+      "failed"
+    ]
+  },
+  "priceladder": {
+    "project_tests": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "replanned": true,
+    "original": [
+      "passed",
+      "failed",
+      "failed"
+    ],
+    "revised": [
+      "passed",
+      "passed",
+      "passed"
+    ]
+  },
+  "fragile": {
+    "project_tests": {
+      "scope": false,
+      "owner": false,
+      "hidden": false
+    },
+    "replanned": false,
+    "original": [
+      "passed",
+      "failed"
+    ],
+    "revised": [
+      "passed",
+      "failed"
+    ]
+  }
+}

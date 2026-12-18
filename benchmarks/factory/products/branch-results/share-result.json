@@ -1,0 +1,92 @@
+{
+  "sensor": {
+    "same": true,
+    "raw": 8,
+    "old_functions": 1,
+    "new_functions": 2,
+    "after": {
+      "task": "sensor",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    }
+  },
+  "walk": {
+    "same": true,
+    "raw": 5,
+    "old_functions": 1,
+    "new_functions": 2,
+    "after": {
+      "task": "walk",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    }
+  },
+  "deduction": {
+    "same": true,
+    "raw": 4,
+    "old_functions": 1,
+    "new_functions": 2,
+    "after": {
+      "task": "deduction",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 1,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    }
+  },
+  "timeline": {
+    "same": true,
+    "raw": 8,
+    "old_functions": 1,
+    "new_functions": 2,
+    "after": {
+      "task": "timeline",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": false
+    }
+  },
+  "resample": {
+    "same": true,
+    "raw": 3,
+    "old_functions": 2,
+    "new_functions": 2,
+    "after": {
+      "task": "resample",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    }
+  },
+  "revision": {
+    "same": true,
+    "raw": 5,
+    "old_functions": 1,
+    "new_functions": 2,
+    "after": {
+      "task": "revision",
+      "examples": 3,
+      "invalid": 0,
+      "unresolved": 0,
+      "correct": 3,
+      "repeated_owner": 0,
+      "distinguishes_fault": true
+    }
+  }
+}

@@ -117,6 +117,9 @@ def _restricted(text):
 
 
 def instruction(session, text, command):
+    if getattr(session, "planned_tests", None):
+        # The coordinator already owns an executable check for this assignment.
+        return ""
     if (not command or session.workspace.check_sandbox == "none"
             or getattr(session.permissions, "mode", "") not in ("ask", "auto")
             or not _CORRECTION.search(text) or _restricted(text)):
@@ -729,22 +732,27 @@ def _failure_labels(result):
 
 def _alternate_failure(valid, recovered, result):
     """All labels must belong uniquely to the same missing test file."""
-    if len(recovered) != 1 or not 0 < result.returncode < 124:
+    if not recovered or not 0 < result.returncode < 124 or no_tests(result.output, success=False):
         return None
     markers = _failure_labels(result)
     if not markers or any(rule.label.encode() in markers for rule, _ in valid):
         return None
-    path, data = recovered[0]
-    matches = [m for m in _MARK.finditer(data) if m[1] in markers]
-    if len(matches) != len(markers) or {m[1] for m in matches} != markers:
+    # Every emitted label must occur once across the entire recovered set.
+    # A passing sibling can still make attribution ambiguous.
+    matches = [(path, data, m) for path, data in recovered
+               for m in _MARK.finditer(data) if m[1] in markers]
+    if len(matches) != len(markers) or {m[1] for _, _, m in matches} != markers:
         return None
     # One diagnostic in source order, independent of test scheduling.
-    match = matches[0]
+    path, data, match = matches[0]
+    if (any(other != path for other, _, _ in matches)
+            or sum(rule.test == path for rule, _ in valid) != 1):
+        return None
     return path, match[1].decode(), data.count(b"\n", 0, match.start()) + 1
 
 
-async def _confirm_alternate(session, snapshot, command, valid, recovered, result):
-    """Require two matching failures and a passing checkout without the overlay.
+async def _confirm_alternate(session, snapshot, command, valid, recovered, result, *, checkpoint=None):
+    """Require two matching failures and a passing control without the suspect file.
 
     The entire saved test passed twice on the corrected snapshot. A later edit
     can fail a different assertion in that file. Use its location for this
@@ -753,9 +761,15 @@ async def _confirm_alternate(session, snapshot, command, valid, recovered, resul
     failure = _alternate_failure(valid, recovered, result)
     if not failure or not await _permit(session, command, "Confirm failure with and without the saved test"):
         return valid
-    baseline = await asyncio.to_thread(_run, session.workspace, snapshot, command)
+    # Change one file only. Dropping all tests could hide an unrelated failure.
+    siblings = [entry for entry in recovered if entry[0] != failure[0]]
+    if checkpoint:
+        checkpoint()
+    baseline = await asyncio.to_thread(_run, session.workspace, snapshot, command, recovered=siblings)
     if not passed(baseline):
         return valid
+    if checkpoint:
+        checkpoint()
     repeat = await asyncio.to_thread(_run, session.workspace, snapshot, command, recovered=recovered)
     if (_alternate_failure(valid, recovered, repeat) != failure
             or _failure_labels(repeat) != _failure_labels(result)):

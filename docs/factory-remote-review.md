@@ -8,6 +8,8 @@
 
 The example fixes a counter that doubles when a client acknowledges the same message twice. The host wants a second person to check the fix before applying it. The reviewer can see the verified patch and ask what happens when a client reconnects.
 
+For the 4.0 mobile clients, follow the [local encrypted relay trial](local-relay.md). The browser steps below use **Direct**.
+
 ## Run the local preview
 
 1. Open Kaos 3.11 or later. In **Software factory**, open an existing build. Use a disposable project for the first trial.
@@ -106,3 +108,7 @@ These measurements exclude browser rendering, the two-second refresh interval an
 ### Test the preview on two computers
 
 Use two authorized physical computers with a disposable project. Repeat the pairing and SSH trial through a real network interruption. Put each device to sleep separately. Check reconnection before idle expiry and re-pairing after expiry. Switch desktop accounts, lock and unlock the reviewer, revoke a lost device while offline and verify that it cannot recover evidence. Confirm a second project never appears in the viewer or its replay. Record both operating systems, Kaos versions, the step that failed and the elapsed time. Omit the code, host name, project paths and screenshots of private changes.
+
+## Native review preview
+
+The [iOS and Android development clients](../mobile/README.md) use this single-build host. On the simulator trial, Kaos signed each status request, displayed the verified change and cleared the review when the host revoked access. The Android trial also checked a signed note and endorsement. Both trials used a disposable host on the same Mac. Physical devices, notifications, accessibility and recovery across networks remain open.

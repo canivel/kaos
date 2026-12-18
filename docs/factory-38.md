@@ -26,7 +26,7 @@ The last command should exit with code 1. Read the last step in the JSON. Both r
 
 ## Give the worker the requirement
 
-Ask Kaos to keep the same upload key when retrying a photo after a lost response. Enter the test command below. Select a connected model and optionally a different retry model. A single worker with a fallback gets one fresh attempt if the browser scenario fails. Multiple workers are checked together on the combined change.
+Ask Kaos to keep the same upload key when retrying a photo after a lost response and start a new key for every deliberate upload. Enter the test command below. Select a connected model and optionally a different retry model. A single worker with a fallback gets one fresh attempt if the browser scenario fails. Multiple workers are checked together on the combined change.
 
 ~~~sh
 python3 -m unittest discover
@@ -37,19 +37,22 @@ In the CLI, put the scenario object in a trusted plan alongside your goal and as
 ~~~json
 {
   "cwd": "/absolute/path/to/site",
-  "goal": "Users should get one saved photo after a lost reply.",
+  "goal": "Retry a lost reply without duplicating a photo. Keep a second deliberate upload separate.",
   "assignments": [
-    {"model": "YOUR_MODEL", "task": "In upload.js keep the same upload key across retries."}
+    {"model": "YOUR_MODEL", "task": "In upload.js use a new key per click and keep it across retries."}
   ],
   "verify": "python3 -m unittest discover",
   "scenario": {
-    "name": "One photo after a lost response",
+    "name": "Retry once and keep the next upload separate",
     "page": "index.html",
     "dropFirstUpload": true,
     "steps": [
       {"click": "#publish"},
       {"uploads": 1},
-      {"expect": "#result", "text": "1 photo saved"}
+      {"expect": "#result", "text": "1 photo saved"},
+      {"click": "#publish"},
+      {"uploads": 2},
+      {"expect": "#result", "text": "2 photos saved"}
     ]
   }
 }
@@ -61,6 +64,8 @@ kaos factory show RUN_ID
 kaos factory apply RUN_ID --approve
 kaos factory scenarios --cwd site
 ~~~
+
+The current example adds a second click after the retry shown in the video. The store should contain one photo after the retry and two after that second click. Both the stored count and the text on screen must agree.
 
 Review the diff before applying. In this example, the worker should generate the key once per click, before the retry loop. Generating a new key for every request duplicates the image. Reusing one key for every photo would merge separate uploads.
 

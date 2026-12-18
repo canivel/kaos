@@ -119,6 +119,7 @@ async def start(
     try:
         result = await factory.plan(
             str(root), goal, model, mode, ceiling, delivery,
+            **({"acceptance": acceptance} if acceptance else {}),
             **({"_guidance": guidance} if guidance else {}),
         )
     except ValueError as exc:
@@ -127,11 +128,11 @@ async def start(
         # Workers always receive the complete project goal. Avoid duplicating it in the task.
         fallback = True
         task = factory_environment.planning_goal("Implement the full project goal above.", delivery)
-        result = {"assignments": [{"task": task}]}
+        result = {"assignments": [{"task": task}], "usage": getattr(exc, "planning_usage", {})}
     jobs = [
         dict(
             task=_valid_text(job["task"], "an assignment", 3000),
-            **{key: job[key] for key in ("label", "criteria", "deliverable") if job.get(key)},
+            **{key: job[key] for key in ("label", "criteria", "deliverable", "examples", "prediction_ids") if job.get(key)},
             model=model,
             after=list(job.get("after", [])),
         )
@@ -140,6 +141,10 @@ async def start(
     if not 1 <= len(jobs) <= MAX_WORKERS:
         raise ValueError("Plan one to six assignments in Advanced.")
     simple = {"pattern": pattern, "generated_test": not bool(checks["verify"])}
+    if result.get("example_audit"):
+        simple["example_audit"] = result["example_audit"]
+    if result.get("usage", {}).get("calls"):
+        simple["planning_usage"] = result["usage"]
     if fallback:
         simple["single_worker_fallback"] = True
     if not checks["verify"]:

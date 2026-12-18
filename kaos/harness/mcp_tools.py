@@ -41,10 +41,10 @@ TOOLS: list[dict[str, Any]] = [
      "description": "Project check outcomes, conflicts including recovered tests, review_required for blocked proposals and browser coverage. Set patterns to true for recurring tool categories and skill IDs. No code, prompts or screenshots.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD,"patterns":{"type":"boolean"}}}},
     {"name": "harness_factory_runs",
-     "description": "List recent builds. Set scheduled to true for the project queue and tracker name without ticket details, goals, prompts or commands.",
-     "input_schema": {"type":"object", "properties":{"cwd":_CWD,"scheduled":{"type":"boolean"}}}},
+     "description": "List recent builds. Set relay to true for local phone chat actions and permissions without opening a connection. Set messaging to true for local pilot link counts, deadlines and reply states. Set team to true for aggregate local runner usage without names or job IDs. Set scheduled to true for the project queue and tracker name without ticket details, goals, prompts or commands.",
+     "input_schema": {"type":"object", "properties":{"cwd":_CWD,"scheduled":{"type":"boolean"},"team":{"type":"boolean"},"messaging":{"type":"boolean"},"relay":{"type":"boolean"}}}},
     {"name": "harness_factory_show",
-     "description": "Read worker checkpoints, routing, acceptance, retry diagnostics including missing exports, issue reproduction, preview type, skipped checks and browser verdicts. Set remote_audit for recent review action names and times. No secrets or patches.",
+     "description": "Read worker checkpoints, routing, acceptance, input changes, disputed prediction counts, retry diagnostics including missing exports, issue reproduction, preview type, skipped checks and browser verdicts. Set remote_audit for recent review action names and times. No secrets or patches.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD, "run_id":{"type":"string"}, "remote_audit":{"type":"boolean"}},
                       "required":["run_id"]}},
     {"name": "harness_lessons",
@@ -197,6 +197,15 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         return json.dumps(dict(checks=[dict(observations=len(r.get("observations",[])),**{k:r[k] for k in ("entry_id","kind","status","pairs","improved",
             "worse","conflicts","review_required","team","retired","false_alarms","timed_pairs","evaluation_ms")}) for r in rows],scenarios=len(browser.library(afs,scope))))
     if name == "harness_factory_runs":
+        if args.get("relay") is True:
+            from kaos.harness.relay_host import capabilities
+            return json.dumps({"relay": capabilities()})
+        if args.get("messaging") is True:
+            from kaos.harness.message_report import report
+            return json.dumps({"messaging": report(args.get("cwd","."))})
+        if args.get("team") is True:
+            from kaos.harness.runner_report import report
+            return json.dumps({"team": report(args.get("cwd","."))})
         from kaos.harness.factory import Factory
         service = Factory(afs, None)
         scope = _scope(args.get("cwd"))
@@ -216,7 +225,7 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
             raise ValueError("Unknown build.")
         from kaos.harness.factory_result import status
         extra = {"result": status(record)}
-        for field in ("diagnosis", "recovery"):
+        for field in ("diagnosis", "recovery", "example_results", "example_audit", "disputed_examples"):
             if record.get(field):
                 extra[field] = record[field]
         if args.get("remote_audit") is True:

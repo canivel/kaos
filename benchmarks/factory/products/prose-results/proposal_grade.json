@@ -1,0 +1,402 @@
+{
+  "cashflow": {
+    "proposals": 3,
+    "confirmed": 2,
+    "adaptive": [
+      {
+        "index": 2,
+        "status": "failed",
+        "call": "ledger"
+      },
+      {
+        "index": 3,
+        "status": "failed",
+        "call": "deficit"
+      }
+    ],
+    "opencode": [],
+    "openhands": []
+  },
+  "climbchart": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "thermals": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "wheelpress": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "readprogress": {
+    "proposals": 5,
+    "confirmed": 2,
+    "adaptive": [
+      {
+        "index": 1,
+        "status": "failed",
+        "call": "pages"
+      },
+      {
+        "index": 2,
+        "status": "failed",
+        "call": "pages"
+      }
+    ],
+    "opencode": [],
+    "openhands": []
+  },
+  "triplog": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": [
+      {
+        "index": 1,
+        "status": "unverified",
+        "call": "loads"
+      },
+      {
+        "index": 2,
+        "status": "unverified",
+        "call": "loads"
+      },
+      {
+        "index": 3,
+        "status": "unverified",
+        "call": "fullStops"
+      }
+    ]
+  },
+  "relock": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "tollcap": {
+    "proposals": 3,
+    "confirmed": 1,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "seatswap": {
+    "proposals": 3,
+    "confirmed": 2,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "renewals": {
+    "proposals": 5,
+    "confirmed": 5,
+    "adaptive": [],
+    "opencode": [
+      {
+        "index": 1,
+        "status": "unverified",
+        "call": "expiry"
+      },
+      {
+        "index": 2,
+        "status": "unverified",
+        "call": "expiry"
+      },
+      {
+        "index": 3,
+        "status": "unverified",
+        "call": "spend"
+      },
+      {
+        "index": 4,
+        "status": "unverified",
+        "call": "spend"
+      },
+      {
+        "index": 5,
+        "status": "unverified",
+        "call": "spend"
+      }
+    ],
+    "openhands": []
+  },
+  "signrun": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "scorepad": {},
+  "dispatchfare": {
+    "proposals": 4,
+    "confirmed": 4,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "pitchdesk": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "releasequeue": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "prefixmail": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "fastlane": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "coldsupply": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": [
+      {
+        "index": 4,
+        "status": "failed",
+        "call": "breach"
+      },
+      {
+        "index": 5,
+        "status": "failed",
+        "call": "breach"
+      },
+      {
+        "index": 6,
+        "status": "failed",
+        "call": "breach"
+      }
+    ]
+  },
+  "cargo": {
+    "proposals": 3,
+    "confirmed": 2,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "contest": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [
+      {
+        "index": 1,
+        "status": "failed",
+        "call": "ranks"
+      },
+      {
+        "index": 2,
+        "status": "failed",
+        "call": "ranks"
+      }
+    ],
+    "openhands": []
+  },
+  "librarylot": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "segments": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "ballotbox": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "cubicles": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "slugline": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "envmap": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "colorlookup": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "pricingbands": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "metriclabel": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "zonecodes": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "fractions": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "routecanon": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [],
+    "opencode": [
+      {
+        "index": 4,
+        "status": "failed",
+        "call": "fields"
+      },
+      {
+        "index": 5,
+        "status": "failed",
+        "call": "fields"
+      },
+      {
+        "index": 6,
+        "status": "failed",
+        "call": "fields"
+      }
+    ],
+    "openhands": [
+      {
+        "index": 4,
+        "status": "failed",
+        "call": "fields"
+      },
+      {
+        "index": 5,
+        "status": "failed",
+        "call": "fields"
+      },
+      {
+        "index": 6,
+        "status": "failed",
+        "call": "fields"
+      }
+    ]
+  },
+  "nights": {
+    "proposals": 3,
+    "confirmed": 3,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "rangespec": {
+    "proposals": 5,
+    "confirmed": 5,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  },
+  "packetbits": {
+    "proposals": 6,
+    "confirmed": 6,
+    "adaptive": [
+      {
+        "index": 1,
+        "status": "unverified",
+        "call": "runs"
+      },
+      {
+        "index": 2,
+        "status": "unverified",
+        "call": "runs"
+      },
+      {
+        "index": 3,
+        "status": "unverified",
+        "call": "runs"
+      },
+      {
+        "index": 4,
+        "status": "unverified",
+        "call": "longest"
+      },
+      {
+        "index": 5,
+        "status": "unverified",
+        "call": "longest"
+      },
+      {
+        "index": 6,
+        "status": "unverified",
+        "call": "longest"
+      }
+    ],
+    "opencode": [],
+    "openhands": []
+  },
+  "deltacode": {
+    "proposals": 2,
+    "confirmed": 2,
+    "adaptive": [],
+    "opencode": [],
+    "openhands": []
+  }
+}

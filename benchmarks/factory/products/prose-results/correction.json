@@ -1,0 +1,78 @@
+{
+  "scores": [
+    {
+      "task": "visitors",
+      "module": "choice",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "2942ae9a599a07ddf25f6ce995c221e7e2932d3ca96bc5ae1969444cf5cc88fd",
+      "calls": 11,
+      "seconds": 35.244,
+      "input": 15827,
+      "output": 1745,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    },
+    {
+      "task": "watermark",
+      "module": "pipeline",
+      "arm": "adaptive",
+      "position": 1,
+      "contract": "751d19c5a482e0944436dbe9c58257b0bfa44c83798d42372fc82c7da03ce4fd",
+      "calls": 11,
+      "seconds": 34.72,
+      "input": 16811,
+      "output": 1568,
+      "exit": 0,
+      "checks": {
+        "scope": true,
+        "smoke": true,
+        "owner": true,
+        "hidden": true
+      },
+      "passed": true,
+      "source_passed": true
+    }
+  ],
+  "audit": {
+    "visitors": {
+      "proposed": {
+        "task": "visitors",
+        "examples": 5,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 5,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": "derived_input",
+      "protected": 5,
+      "changed": 0
+    },
+    "watermark": {
+      "proposed": {
+        "task": "watermark",
+        "examples": 4,
+        "invalid": 0,
+        "unresolved": 0,
+        "correct": 4,
+        "repeated_owner": 0,
+        "distinguishes_fault": false
+      },
+      "withheld": null,
+      "disputes": 0,
+      "retry": "derived_input",
+      "protected": 4,
+      "changed": 0
+    }
+  }
+}

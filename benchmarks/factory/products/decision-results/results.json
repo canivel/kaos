@@ -1,0 +1,94 @@
+{
+  "summary": [
+    {
+      "harness": "adaptive",
+      "passed_percent": 77.8,
+      "median_seconds": 21.02,
+      "calls": 54,
+      "timeouts": 0,
+      "seconds_per_success": 29.44,
+      "tokens": 98999,
+      "tokens_per_success": 14143,
+      "submitted_passing": 7,
+      "completed": 7,
+      "seconds": 206.06,
+      "generated": 12880,
+      "source_only": 7,
+      "source_percent": 77.8,
+      "calls_exhausted": 0
+    },
+    {
+      "harness": "opencode",
+      "passed_percent": 55.6,
+      "median_seconds": 26.61,
+      "calls": 130,
+      "timeouts": 0,
+      "seconds_per_success": 68.04,
+      "tokens": 1375227,
+      "tokens_per_success": 275045,
+      "submitted_passing": 9,
+      "completed": 5,
+      "seconds": 340.19,
+      "generated": 14171,
+      "source_only": 9,
+      "source_percent": 100.0,
+      "calls_exhausted": 4
+    },
+    {
+      "harness": "openhands",
+      "passed_percent": 55.6,
+      "median_seconds": 27.13,
+      "calls": 129,
+      "timeouts": 0,
+      "seconds_per_success": 77.36,
+      "tokens": 1425691,
+      "tokens_per_success": 285138,
+      "submitted_passing": 8,
+      "completed": 5,
+      "seconds": 386.79,
+      "generated": 21556,
+      "source_only": 8,
+      "source_percent": 88.9,
+      "calls_exhausted": 3
+    }
+  ],
+  "paired": {
+    "opencode": {
+      "kaos_only": [
+        "captions",
+        "cooldown",
+        "hotkeys",
+        "mosaic"
+      ],
+      "other_only": [
+        "ballots",
+        "classifier"
+      ],
+      "both": [
+        "bundles",
+        "hysteresis",
+        "manifest"
+      ],
+      "neither": []
+    },
+    "openhands": {
+      "kaos_only": [
+        "captions",
+        "cooldown",
+        "hotkeys",
+        "mosaic"
+      ],
+      "other_only": [
+        "ballots",
+        "classifier"
+      ],
+      "both": [
+        "bundles",
+        "hysteresis",
+        "manifest"
+      ],
+      "neither": []
+    }
+  },
+  "series": "matched"
+}

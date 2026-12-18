@@ -1,0 +1,142 @@
+{
+  "ledger": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 0,
+      "opencode": 64,
+      "openhands": 64,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "8e96848a411c5584104bc23e34c563c7e06a0a48f47a2738e8079e9c9b4599ab"
+  },
+  "drafts": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 0,
+      "opencode": 33,
+      "openhands": 33,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "a58ecb9f0a69e76cf30ab4228ce25aa9b5b04aef6a966058c15c96ace0d2605b"
+  },
+  "samples": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 64,
+      "opencode": 64,
+      "openhands": 28,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "10e53a37a4f5b9c647bf407c923ca00ad2b5459bf924b1bea82e5029ef7778b7"
+  },
+  "cooldown": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 64,
+      "opencode": 64,
+      "openhands": 7,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "1b86ff1d46c8b8b6aada4e7346fe48a6e75102c42fd6cc84fe613f26ac3cded7"
+  },
+  "rollouts": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 0,
+      "opencode": 64,
+      "openhands": 64,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "095a307a4394007703eaf5c801b699caeb1a0ea13f257b1074c1a5ebcdd03308"
+  },
+  "cart": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 64,
+      "opencode": 64,
+      "openhands": 64,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "17f7db6e0aa983534052bc560d9526b845fef0ae6306976e843abea8acd2d498"
+  },
+  "shifts": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 9,
+      "opencode": 64,
+      "openhands": 64,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "1a7a1a3d676e8f05e4b33bed49a1c1d231f06ade241673183a050a06624c6ec9"
+  },
+  "chapters": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 0,
+      "opencode": 0,
+      "openhands": 0,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "a4daa87b9df72a7961d0fbee8fad34ccfa39de1daec036e3119c2d2f3e54030e"
+  },
+  "retention": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 0,
+      "opencode": 64,
+      "openhands": 64,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "45ae92262fb008e1a03692d5669a62ed10899f2d7003deab56bb0d744460cd41"
+  },
+  "medals": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 64,
+      "opencode": 64,
+      "openhands": 64,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "d4ac892006afd122dd00f97a4487fa921c019bca7d039e52e30c71d2637abc6e"
+  },
+  "dispatch": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 64,
+      "opencode": 64,
+      "openhands": 30,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "6c75c2f112fe343e7b36c7a4320a79c67f644dc6783bffd0e355e402478a655f"
+  },
+  "radio": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 34,
+      "opencode": 64,
+      "openhands": 55,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "e85d9fde08c806bfd10449fb773b21dac01249a110c415db4535ea28f2e8cdc9"
+  },
+  "weights": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 64,
+      "opencode": 64,
+      "openhands": 64,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "f514b00f3fbb6a580bab3a8b11ee1ea493150c8122d8bba88895c9edfcbb07be"
+  },
+  "wrapped_route": {
+    "pairs": 64,
+    "matched": {
+      "adaptive": 64,
+      "opencode": 64,
+      "openhands": 64,
+      "adaptive_replay": 64
+    },
+    "inputs_sha256": "181bd9e16179d789202ccab27e86d21bc864c7303c8ca84f878dedd806d688db"
+  }
+}

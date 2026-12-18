@@ -1,0 +1,202 @@
+[
+  {
+    "task": "cart",
+    "module": "saas",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "c2650e794b537829bd5245fbe1fbc4d130b7ebb574d42183f90c37539ae46959",
+    "calls": 3,
+    "seconds": 8.501,
+    "input": 1418,
+    "output": 624,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "chapters",
+    "module": "mobile",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "a98681110b5f0e90aec935631d89faa6ff5e38864714c151b29f995095d20de3",
+    "calls": 3,
+    "seconds": 9.005,
+    "input": 1335,
+    "output": 713,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "cooldown",
+    "module": "game",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "8748e0c35eadd87f1bc9c9abecddb48aec1f43e5e43f160d297bef502e502f66",
+    "calls": 3,
+    "seconds": 8.045,
+    "input": 1306,
+    "output": 595,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "drafts",
+    "module": "mobile",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "15c21c8375b5e65d1131325125e83aba8249eed8215360de65db764bd320701c",
+    "calls": 3,
+    "seconds": 7.745,
+    "input": 1344,
+    "output": 578,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "ledger",
+    "module": "saas",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "fe36c2d38824b62e5aca451146b32fd24724da5cc1b7f3b73c59b9ded5793972",
+    "calls": 3,
+    "seconds": 8.997,
+    "input": 1381,
+    "output": 777,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "medals",
+    "module": "game",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "aa12d48f2107f7a406315312b00b64ee0726b65e8139e3b131f5cdd972efdffc",
+    "calls": 3,
+    "seconds": 8.7,
+    "input": 1409,
+    "output": 650,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "retention",
+    "module": "data",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "5770c14420cf8594449a1c76b797ee954b86a998cf38f1b4e6a24ef8a92df630",
+    "calls": 4,
+    "seconds": 15.473,
+    "input": 1914,
+    "output": 1392,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "rollouts",
+    "module": "research",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "48a9068ec0fa8b9f63eb90fa58b7cf3c8781ba8f9e058e699e5b90a7244c38c3",
+    "calls": 3,
+    "seconds": 10.789,
+    "input": 1484,
+    "output": 974,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "samples",
+    "module": "data",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "d75e204a1b63845e6300f6958372143476656983f0f3614ee647c20c47da41ae",
+    "calls": 3,
+    "seconds": 11.266,
+    "input": 1449,
+    "output": 1083,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  },
+  {
+    "task": "shifts",
+    "module": "operations",
+    "arm": "adaptive",
+    "position": 1,
+    "contract": "5919e6b13a3ffd7a041464b3b777b80e0c88b206b0f59fa885c034cb0bb7ca06",
+    "calls": 3,
+    "seconds": 10.044,
+    "input": 1452,
+    "output": 882,
+    "exit": 0,
+    "checks": {
+      "scope": true,
+      "smoke": true,
+      "owner": true,
+      "hidden": true
+    },
+    "passed": true,
+    "source_passed": true
+  }
+]

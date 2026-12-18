@@ -2,6 +2,10 @@
 
 [**Get the app**](app.md#install)　·　[**Watch a session**](https://www.kaosharness.com/#how)　·　[**Run the example**](../examples/arena/README.md)　·　[**Command reference**](cli-reference.md)
 
+## New in Kaos 4.0
+
+[Check a chain of functions](factory-examples.md#check-a-chain-of-functions) · [Review a proposed answer](factory-examples.md#check-a-proposed-answer) · [Inspect the benchmarks](benchmarks-4.md)
+
 ## Learn with Kaos
 
 [![Kaos planning a software factory build](../website/assets/tutorials/planning.webp)](https://www.kaosharness.com/learn/planning)
@@ -13,6 +17,8 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 ## In development
 
 [Catch a missing boundary case](factory-cases.md) · [Watch the walkthrough](https://youtu.be/caY03zxhx0Q)
+
+[Test a requirement with generated examples](factory-examples.md) · [Private evaluation](../benchmarks/factory/products/outcome-results.md)
 
 [Let the model divide a build](factory-planning.md) · [Edit an assignment](factory-planning.md#try-two-requests)
 
@@ -34,7 +40,7 @@ Start with [your first project](tutorials/install.md), [a supervised edit](tutor
 
 [Read the 240-run development benchmark and team replay results](../benchmarks/factory/preview.md)
 
-[See what works locally and what still needs validation for 3.9 through 4.1](roadmap/releases-39-41.md)
+[Release requirements through 4.0](roadmap/releases-39-41.md) · [Harness and Software Factory priorities](roadmap/harness-factory-priorities.md)
 
 [Schedule a fix, intervene and inspect the result](factory-39.md) · [Narrated demo](https://youtu.be/-1KsyJFTXXA) · [Compare workflows with Devin](devin-comparison.md)
 
