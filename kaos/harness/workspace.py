@@ -41,6 +41,8 @@ import tempfile
 import threading
 import time
 import weakref
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -55,12 +57,35 @@ MAX_OUTPUT_CHARS = 30_000
 MAX_BACKGROUND = 8                 # background commands running at once
 MAX_BACKGROUND_OUTPUT = 200_000    # unread characters kept per background command
 
+_commit_turn = ContextVar("kaos_commit_turn", default=False)
+
+
+@contextmanager
+def commit_environment(enabled):
+    """Scope defaults to this turn and its worker threads, never the host process."""
+    token = _commit_turn.set(enabled)
+    try:
+        yield
+    finally:
+        _commit_turn.reset(token)
+
+
+def _command_env(env):
+    defaults = {"PYTHONDONTWRITEBYTECODE": "1"} if _commit_turn.get() else {}
+    return {**os.environ, **defaults, **(env or {})}
+
+
 _SNAPSHOT_ENV = {
     "GIT_AUTHOR_NAME": "kaos",
     "GIT_AUTHOR_EMAIL": "kaos@localhost",
     "GIT_COMMITTER_NAME": "kaos",
     "GIT_COMMITTER_EMAIL": "kaos@localhost",
 }
+
+
+# A snapshot uses several git commands against one shared index. Different
+# Desk threads can reach this from executor threads for the same project.
+_SNAPSHOT_LOCKS = tuple(threading.RLock() for _ in range(64))
 
 
 class WorkspaceError(Exception):
@@ -552,7 +577,7 @@ class Workspace:
         verification, where ``pytest | tail`` must not report tail's exit 0."""
         workdir = self.resolve(cwd) if cwd else self.root
         return self._execute(self._wrap(command, pipefail), command, timeout, workdir,
-                             {**os.environ, **(env or {})}, self.sandbox)
+                             _command_env(env), self.sandbox)
 
     def run_argv(self, argv: list[str], timeout: int = 120) -> CommandResult:
         """Run one program with these arguments under the same rules as
@@ -668,7 +693,7 @@ class Workspace:
             self._bg_seq += 1
             bid = f"bg{self._bg_seq}"
             proc = subprocess.Popen(
-                self._wrap(command), cwd=str(workdir), env={**os.environ, **(env or {})},
+                self._wrap(command), cwd=str(workdir), env=_command_env(env),
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL, **hostos.spawn_kwargs(),
             )
@@ -795,6 +820,10 @@ class Workspace:
 
     def snapshot(self, label: str = "") -> str:
         """Record the current tree. Returns a snapshot id (a commit sha)."""
+        with _SNAPSHOT_LOCKS[hash(self._shadow_dir) % len(_SNAPSHOT_LOCKS)]:
+            return self._snapshot_locked(label)
+
+    def _snapshot_locked(self, label):
         self._ensure_shadow()
         self._shadow("add", "-A", ".")
         tree = self._shadow("write-tree").stdout.strip()

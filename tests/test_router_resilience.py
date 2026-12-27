@@ -291,3 +291,21 @@ def test_a_failed_cli_call_keeps_its_reason_not_only_the_end_of_its_output():
     # nothing recognisable: the end of the output, as before
     assert _cli_failure_text("plain text " * 100) == " ".join(("plain text " * 100).split())[-600:]
     assert _cli_failure_text("") == ""
+
+
+@pytest.mark.parametrize("reason,expected", [
+    ({"type": "exceed_context_size"}, "context"),
+    ({"message": "request (47570 tokens) exceeds the available context size (32768 tokens)"}, "context"),
+    ({"code": "context_length_exceeded"}, "context"),
+    ({"message": "model does not exist"}, "bad_request"),
+])
+def test_context_failure_from_response_body(reason, expected):
+    import httpx
+
+    response = httpx.Response(400, request=httpx.Request("POST", "http://localhost/v1"),
+                              json={"error": {**reason, "private": "DO_NOT_LOG"}})
+    with pytest.raises(httpx.HTTPStatusError) as exc:
+        response.raise_for_status()
+    failure = classify(exc.value)
+    assert failure.kind == expected
+    assert "DO_NOT_LOG" not in str(failure)

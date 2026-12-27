@@ -172,7 +172,8 @@ def prepare(run, ledger):
             else "A prerequisite changed. Rebuilding with the new inputs."
         )
     for key in ("tree", "exit", "output", "report", "result", "diagnosis", "example_results",
-                "example_review", "qualified_examples"):
+                "example_review", "qualified_examples", "owner_proof", "blind_review", "state_checks",
+                "input_checks", "pending_inputs", "input_observations", "input_confirmations"):
         run.pop(key, None)
     run.update(state="building", gates=[], patch="", files=[], candidates=[])
     return True

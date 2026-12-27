@@ -121,3 +121,16 @@ async def test_desktop_preview_requires_exact_approval(project, monkeypatch):  #
         promoted = await post("delivery_change", **change, approved=True)
         assert promoted.json()["target"]["stable"] == bundle
         assert (await post("delivery_change", **change, approved=True)).status_code == 400
+        assert (await post("delivery_open", revision=1)).status_code == 400
+        assert (await post("delivery_open", revision=0, approved=True)).status_code == 400
+        served = await post("delivery_open", revision=1, approved=True)
+        assert served.status_code == 200, served.text
+        try:
+            async with httpx.AsyncClient(base_url=served.json()["url"], trust_env=False) as web:
+                assert (await web.get("/upload.js")).text.endswith("stage test")
+                assert (
+                    await web.get("/upload.js", headers={"Host": "invalid.test"})
+                ).status_code == 400
+        finally:
+            assert (await post("delivery_end", approved=True)).status_code == 200
+        assert not desk.workspace.url("delivery")

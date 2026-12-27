@@ -2,6 +2,27 @@
 
 In Kaos 4.0 the planner can propose small input and output examples during its existing planning call. The coordinator runs them on the combined patch in a separate offline copy. The model can misunderstand a requirement. Review the examples when the proposed answer looks wrong.
 
+## Reuse a project assertion
+
+In Kaos 4.1, imagine an upload retries the same three bytes. Your independent acceptance test already states the expected behavior.
+
+```python
+from resume import advance
+assert advance(3, 3) == 3
+```
+
+Ask Factory to fix the upload position. If the planner provides no proven example, Kaos can use this assertion. It checks that the same wrong value appears twice on the original code, then checks the corrected result twice in disposable offline copies. A crash, denied command or changed test cannot qualify as evidence.
+
+Look under **Verification** for the test file. At review time nothing has been saved. **Apply** saves qualified examples in the project. In **Review first**, approve them in Learning before they can block a later change. **Off** skips this step. A later build can use another model and omit the original acceptance command. The active check still runs, and a return to six bytes fails verification.
+
+The fallback reads up to three short literal assertions in a direct Python or JavaScript acceptance script. It requires an unambiguous import of a changed file. It preserves nested tuple inputs in Python. Dynamic fixtures, unsupported return types and ambiguous imports stay in the original test suite. Keep the full suite enabled.
+
+### When a prediction disagrees
+
+In a project conversation with business review, Kaos may request one more prediction for a single changed file. An independent assertion on the same function must first fail twice on the original code and pass twice after the fix. Kaos checks that the disputed call also gives stable results before and after the change.
+
+The selected model sees the request and the disputed inputs in a fresh conversation. Kaos withholds the patch and the two answers. Agreement with the patch sends the conflict to **manual review**. Compare both results in **Verification**. The disputed example cannot become a saved check, trigger automatic application or authorize deployment. Disagreement, a budget limit or an inconclusive response leaves the build blocked. A passing project test only covers the behavior it exercises.
+
 ## Check a chain of functions
 
 Suppose a display labels light readings. The sensor sends a string. A reading of exactly 100 belongs in the high range. Three helpers pass their tests, but the display could subtract one before it calls the last helper.
@@ -284,6 +305,48 @@ The native planner removes duplicate calls, respects enabled checks and checks s
 
 A generated answer can be **disputed** when an unchanged, separate project test passes and repeated checks give no independent support for the prediction. Kaos compares the original snapshot and the patch twice. A possible regression, a runtime error, an edited example or a saved rule still blocks the build. An unconfirmed prediction never earns learning credit. Review the example under **Verification**. To apply after review, confirm the prompt or use `kaos factory apply RUN_ID --approve --accept-disputes`. Otherwise leave the patch unapplied and edit the plan. Issue jobs and approved schedules cannot use this exception.
 
+When the project test proves a fix on the same function, Kaos can check the prediction against a stated requirement. For example, a predicted index might point to an element the user explicitly excluded. Kaos checks that the requirement holds for the project examples and the revised output. Every disputed prediction must violate the same condition. **Verification** explains the conflict. This route needs no second model call. A person still has to review the patch and confirm the disagreement.
+
+### Review outputs without guessing the answer
+
+In **Simple**, ask for a change to an existing function. For example, “Trim extra spaces in preview labels. Change only label.py.” Keep a smoke test and a separate acceptance script in the project. Both should call the same function with different literal inputs. A Python assertion can include a list of tuples, such as a list of device names and readings. Kaos preserves the tuple shape when it tries new records.
+
+For a supported small Python or JavaScript function, the planner proposes new arguments. Kaos runs those calls twice in isolated copies and checks for exceptions, input changes and inconsistent results. A project assertion or an enabled saved check can establish the expected value. If your requirement explicitly says that input order does not matter, Kaos can also use a known answer for the reversed list and compare both orders.
+
+Suppose the project tests cover a label with one surrounding space. Kaos tries two spaces and displays the result in **Review outputs**. Read the input and the observed output together. Seeing the same result twice establishes repeatability. You still decide whether the label looks right when the project has no answer for it.
+
+- If the result is right, review the business impact and choose **Apply**. Confirm the unverified outputs in the prompt.
+- If the result is wrong, cancel. Follow up with the missing requirement or add a project assertion and run the build again.
+
+Pending outputs prevent automatic application and Git delivery. Kaos never learns an observed output as an expected value. A separate project assertion can still qualify for learning. For requests with multiple targets, custom hooks or unsupported tests, Factory keeps the existing planning and review process.
+
+### Check duplicates and tie order
+
+Suppose a team tags incidents by service. You want to find the services involved in the most incidents. A repeated tag inside one incident counts once. When two services tie, the one seen first should appear first.
+
+1. In **Simple**, open a project with an existing function and two separate tests. Include an example with a clear winner, such as `[["search", "cart"], ["cart"]]` returning `["cart"]`.
+2. Ask “Fix labels.py. Each incident is a list of service names. Count each service once per incident. Return names tied for the highest count in order of first appearance. Change only labels.py.”
+3. Open **Verification**. Kaos can use the project’s values to test duplicates, reverse the order of a tie and check whether multiple incidents outweigh a single repeated tag. On `[["search", "search", "cart"]]`, both services count once. The answer is `["search", "cart"]`.
+4. In **Confirmed outputs**, look for **Calculated from requirement**. Kaos computed the answer separately and checked the patch twice. Your business review policy still determines who can apply the change.
+
+This works for explicit rules covering first or last occurrence, most or least frequent values, one count per group and the longest continuous sequence with a repetition limit. The checks handle small lists of strings or integers. An exact answer requires matching project assertions and a verified change in behavior. Extra conditions, conflicting evidence or missing proof can still require review or stop the build. Generated values never become saved answers.
+
+### Verify changes in state
+
+Suppose you ask for an all-or-nothing debit. The request specifies nonnegative amounts, a zero balance for absent keys and no new accounts. Your project test debits an existing account. In **Simple**, Kaos can vary that example in a disposable copy.
+
+- Add a zero debit for an absent account. The valid debit still succeeds and the absent account stays absent.
+- Request more than that absent account holds. Every balance must stay the same.
+- Follow the rejected transaction with a valid one. Only the valid debit counts.
+
+A second check covers selecting a record before filtering by age. If the latest timestamp includes future observations, Kaos can pair an old record with a future one for the same key and try both orders. Neither should return the key as stale.
+
+For a request to find the length of a shortest or longest nonempty contiguous window, Kaos can independently enumerate every interval on small inputs. For example, the shortest window with a sum of 7 in `[2, 5, 7]` has length 1. The first match has length 2. This check requires a literal condition on the sum, product, minimum or maximum and a matching project example. It skips ambiguous requirements, inputs longer than 24 integers and cases without a match. You still review any unconfirmed outputs.
+
+For a function with a list and a threshold, specify both endpoints and what should happen when two windows have the same length. For example, “region(values, limit) Return [start, end] for the longest nonempty contiguous window with sum at most limit. Use zero-based inclusive indices and prefer the later start on ties. Return [] if none qualifies.” On `[7, -4]` with a limit of 3, the first value exceeds the limit but the entire window qualifies. Kaos checks each candidate on short inputs. It leaves ambiguous indexing or tie rules for review.
+
+Look under **Verification → State check**. The worker can get feedback while editing. Factory repeats the check independently on the combined patch. An error or a wrong result stops the build. These checks require a compatible literal assertion in a separate Python or JavaScript acceptance script. If the rule is ambiguous, supply an explicit acceptance test. Kaos never adds these generated cases to your saved checks.
+
 A placeholder can give a misleading result. Suppose it always returns an empty list and the planner also predicts an empty list for one input. Kaos can send that disagreement to review only if the original module contains a single constant-return function and a separate project assertion on that same function fails twice before the patch and passes twice after it. You still decide whether to apply the change. Kaos never saves the disputed answer as a check.
 
 If a prediction concerns a helper, Kaos can repeat a project assertion with the same arguments on the calling function. It tries the patch twice, then restores just the helper file in a disposable copy and tries twice more. A consistent pass followed by a consistent wrong answer supports sending the disagreement to review. A crash, an unrelated import or a test on different inputs gives no such evidence.
@@ -291,6 +354,41 @@ If a prediction concerns a helper, Kaos can repeat a project assertion with the 
 Kaos also checks explicit return order when the result has the expected values in a different order. For example, a contract that says “Return coordinates [row,column] in row-major order.” lets it distinguish an ordering defect from a disputed prediction. A confirmed ordering defect still blocks the patch.
 
 Advanced offers a second prediction with the same model. The reviewer gets the request, the requested short spec if available, and a batch of inputs. It receives no planner answers or worker patch. It can omit good cases or repeat a mistake. Enable it with the checkbox under **Assignments** or `kaos factory plan --review-examples`. It uses at most one extra call within the planning budget. If unavailable, proposals remain unchecked. [Compare the results](../benchmarks/factory/products/acceptance-results.md).
+
+### Check isolation across dependent workers
+
+Suppose one worker creates an editor buffer, two others implement typing and undo, and the last worker displays the result. A bug can make every editor share the same list. Opening the next editor clears that list. A test that finishes one session before starting the next can still pass.
+
+In Kaos 4.1, include these requirements in your request when they apply.
+
+> Sessions must remain isolated. Queries are read-only.
+
+Set the project’s final acceptance test in **Factory → Advanced**. In this example, the project already has a Python script with two separate sessions.
+
+```python
+from buffer import start
+from write import add
+from remove import undo
+from display import show
+
+first = start()
+add(first, "one")
+add(first, "three")
+undo(first)
+assert show(first) == ["one"]
+
+second = start()
+add(second, "two")
+assert show(second) == ["two"]
+```
+
+Once those tests pass, Kaos opens both sessions in an offline copy. It alternates their edits in order and checks each display against the project’s original answer. When you require read-only queries, Kaos also compares the state before and after each read. This catches a display that returns the right contents but clears the buffer. The extra check uses no model calls.
+
+The review summary shows how many scenarios stayed isolated. If verification fails, open **Verification → State check** for the affected scenario and the files called by the test. The project stays unchanged. The CLI build summary and `harness_factory_show` include the same evidence in `state_checks`. The evidence omits input values and expected answers.
+
+When a named update explicitly leaves state unchanged for a zero argument or equal endpoints, Kaos can repeat it under that condition. It checks that the same read still returns the original answer. For example, a deletion that requires a positive-length intersection cannot remove anything for an empty interval. Kaos only tries these extra calls for supported signatures and integer examples with read-only queries. It checks up to four calls per scenario. A failed probe blocks the build even when both project scripts passed.
+
+The first version recognizes two to eight straight-line scenarios in an unchanged root-level Python acceptance script up to 16 KiB. Use direct imports, literal arguments, a fresh variable per instance, calls with the instance as the first argument and a final equality assertion. The checks need distinct cases and changed modules linked by worker dependencies. Read-only comparisons support bounded plain Python data. Dynamic setup, conditional requirements and unrelated assignments keep the usual checks. A missing isolation result means Kaos did not verify isolation. This replay checks a specific interleaving. Keep separate tests for parallel requests, database transactions and race conditions.
 
 ## Try one correction and a later refactor
 

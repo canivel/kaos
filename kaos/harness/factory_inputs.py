@@ -189,6 +189,112 @@ async def owner_cases(ws, command, permissions, hooks, *, limit=2):
     return cases
 
 
+def _single_list_assertions(source):
+    """Only top-level owner assertions, never alternatives, branches or inferred types."""
+    body = ast.parse(source).body
+    imports = {}
+    for node in body:
+        if isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for symbol in node.names:
+                if symbol.asname or symbol.name in imports or symbol.name == "*":
+                    return []
+                imports[symbol.name] = node.module.replace(".", "/") + ".py"
+        elif not isinstance(node, ast.Assert) or any(
+            isinstance(part, ast.NamedExpr) for part in ast.walk(node)
+        ):
+            return []
+    witnesses = []
+    for node in body:
+        if not isinstance(node, ast.Assert):
+            continue
+        test = node.test
+        parts = (
+            test.values if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And) else [test]
+        )
+        for expr in parts:
+            if not (
+                isinstance(expr, ast.Compare)
+                and len(expr.ops) == 1
+                and isinstance(expr.ops[0], ast.Eq)
+            ):
+                continue
+            case = _literal(expr.left, expr.comparators[0])
+            if not case:
+                continue
+            call, args, expected = case
+            if call in imports and len(args) == 1 and isinstance(args[0], list):
+                witnesses.append((imports[call], call, args, expected))
+    return witnesses
+
+
+def _requires_one(source, symbol):
+    tree = ast.parse(source)
+    defs = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == symbol]
+    if len(defs) != 1 or defs[0].decorator_list:
+        return False
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Name)
+            and isinstance(node.ctx, (ast.Store, ast.Del))
+            and node.id == symbol
+        ):
+            return False
+        if isinstance(node, ast.alias) and ((node.asname or node.name) in ("*", symbol)):
+            return False
+        if (
+            isinstance(node, (ast.ClassDef, ast.AsyncFunctionDef, ast.FunctionDef))
+            and node is not defs[0]
+            and node.name == symbol
+        ):
+            return False
+    args = defs[0].args
+    return len(args.args) + len(args.posonlyargs) == 1 and not (
+        args.defaults or args.vararg or args.kwarg or args.kwonlyargs
+    )
+
+
+async def bind_predicted_lists(ws, units, commands, permissions, hooks):
+    """Restore a missing outer argument array only with an exact pre-edit witness.
+
+    A generated zero-argument call and a single empty-list argument both look
+    like [] to a planner. Require both a fixed unary export and the owner's
+    exact assertion, including its output. Never change owner or saved checks.
+    """
+    from kaos.harness.acceptance_examples import encode
+
+    candidates = [c for u in units for c in (u.examples or [])]
+    known = {(c["file"], c["call"], encode(c["args"])) for c in candidates}
+    pending = [c for c in candidates if c["file"].endswith(".py") and len(c["args"]) != 1]
+    if not pending or hooks:
+        return 0
+    try:
+        witnesses = {}
+        for command in dict.fromkeys(commands):
+            name = test_path(command) if isinstance(command, str) and command else None
+            if not name or not name.endswith(".py"):
+                continue
+            source = await _read(ws, name, permissions, hooks, 4096)
+            if not source:
+                continue
+            for file, call, args, expected in _single_list_assertions(source):
+                witnesses.setdefault((file, call, encode(args[0])), set()).add(encode(expected))
+        changes = []
+        for case in pending:
+            key = (case["file"], case["call"], encode(case["args"]))
+            if (case["file"], case["call"], encode([case["args"]])) in known:
+                continue
+            if witnesses.get(key) != {encode(case["expect"])}:
+                continue
+            code = await _read(ws, case["file"], permissions, hooks, 16384)
+            if code and _requires_one(code, case["call"]):
+                changes.append(case)
+    except (TypeError, ValueError, SyntaxError, RecursionError, OverflowError):
+        return 0
+    for case in changes:
+        case["args"] = [case["args"]]
+    return len(changes)
+
+
 async def examples(ws, command, permissions, hooks):
     return guidance(await owner_cases(ws, command, permissions, hooks))
 

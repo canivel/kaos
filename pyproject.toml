@@ -1,6 +1,6 @@
 [project]
 name = "kaos-harness"
-version = "4.0.0"
+version = "4.1.0"
 description = "KAOS — Kernel for Agent Orchestration & Sandboxing. Isolated, auditable, portable agent runtimes backed by SQLite."
 readme = "README.md"
 license = "MIT"
@@ -44,6 +44,8 @@ ui = [
     # via mcp's transitive deps; caught by the v2.0 clean-install test
     "starlette>=0.37",
     "uvicorn>=0.29",
+    "websockets>=15",
+    "segno>=1.6",
 ]
 desktop = [
     # native window for `kaos app` (WKWebView on macOS, WebView2 on Windows)

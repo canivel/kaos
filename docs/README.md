@@ -2,9 +2,15 @@
 
 [**Get the app**](app.md#install)　·　[**Watch a session**](https://www.kaosharness.com/#how)　·　[**Run the example**](../examples/arena/README.md)　·　[**Command reference**](cli-reference.md)
 
+[Run Software Factory from Slack](slack-factory.md) · Set up a personal DM, give a team access to one project and test a shared check on a disposable whiteboard.
+
 ## New in Kaos 4.0
 
 [Check a chain of functions](factory-examples.md#check-a-chain-of-functions) · [Review a proposed answer](factory-examples.md#check-a-proposed-answer) · [Inspect the benchmarks](benchmarks-4.md)
+
+## Kaos 4.1
+
+[Project conversations](private-workspace.md) · [Verify session isolation](factory-examples.md#check-isolation-across-dependent-workers) · [Deployments](private-deployments.md) · [Five-project comparison](benchmarks-41.md)
 
 ## Learn with Kaos
 

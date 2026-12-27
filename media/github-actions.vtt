@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.200 --> 00:00:07.916
+This ferry board recommends Oakland. In our update, that sailing is full. The board should recommend the next boat with space.
+
+2
+00:00:08.316 --> 00:00:17.419
+I open Deployments in Kaos. All I enter is the private repository. Kaos finds the release branch and scans GitHub Actions.
+
+3
+00:00:17.819 --> 00:00:27.796
+The project already checks the schedule. Kaos found a passing run for this exact revision. It keeps that workflow and proposes a separate one for delivery.
+
+4
+00:00:28.196 --> 00:00:37.405
+Development, staging, and production are missing. I review the proposed changes, then authorize setup. This does not release the new schedule.
+
+5
+00:00:37.805 --> 00:00:45.820
+Kaos checks GitHub again. The original check is still there. All three environments are ready. Another scan creates nothing.
+
+6
+00:00:46.220 --> 00:00:52.656
+Here’s the one file that changed. I can open the exact difference in GitHub before approving the release.
+
+7
+00:00:53.056 --> 00:01:01.881
+Development goes first. GitHub checks the candidate and the branch revision. Kaos waits for confirmation before advancing staging.
+
+8
+00:01:02.281 --> 00:01:10.147
+Watch the revision on the right. Staging gets the same commit. Production stays on the previous one until staging passes.
+
+9
+00:01:10.547 --> 00:01:16.364
+All three branches now match. I can reopen the saved result or inspect the GitHub run.
+
+10
+00:01:16.764 --> 00:01:25.696
+Here’s the page from the private production branch. Oakland has no slots left. The board now recommends the ten fifteen boat to Sausalito.

@@ -13,7 +13,7 @@ def observe(guard, command="ls", output="a", **kw):
                          [{"content": output}], **kw)
 
 
-@pytest.mark.parametrize("size", [1, 2, 3, 8])
+@pytest.mark.parametrize("size", [1, 2, 3, 8, 11, 27, 64])
 def test_repeated_cycle_gets_one_chance_to_recover(size):
     guard = LoopGuard()
     actions = [observe(guard, str(i % size)) for i in range(size * 4)]
@@ -58,3 +58,34 @@ async def test_native_agent_stops_or_recovers_after_matching_batches(tmp_path, m
             1 if recover else 2)
     finally:
         db.close()
+
+
+@pytest.mark.parametrize("summary", [
+    "4 failed, 291 passed in {}s",
+    "== 1 failed, 4 passed, 2 warnings in {}s ==",
+    "test result: FAILED. 2 passed; 1 failed; finished in {}s",
+    "Tests run: 5, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: {} s -- Demo",
+])
+def test_varying_test_duration_does_not_hide_a_cycle(summary):
+    guard = LoopGuard()
+    actions = []
+    for i in range(4):
+        result = "FAILED test_export\n" + summary.format(1.21 + i) + "\n[exit code 1]"
+        actions.append(observe(guard, "test", result))
+        actions.append(observe(guard, "git status", "M file"))
+    assert actions == [None] * 5 + ["warn", None, "stop"]
+
+
+def test_failure_identity_and_application_timings_still_break_cycles():
+    for template in ("FAILED test_{}\n1 failed in 0.50s", "latency {}s",
+                     "{} failed, 2 passed in 1.3s", "1 failed in 1.2s\n[exit code {}]"):
+        guard = LoopGuard()
+        assert not any(observe(guard, "test", template.format(i)) for i in range(10))
+
+
+def test_long_scan_with_new_evidence_can_continue():
+    guard = LoopGuard()
+    for lap in range(6):
+        for page in range(17):
+            output = str(lap) if page == 12 else "unchanged"
+            assert observe(guard, f"read {page}", output) is None

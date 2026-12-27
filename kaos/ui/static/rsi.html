@@ -136,7 +136,7 @@ function stats(d) {
 
 function curve(d) {
   const sess = d.curve.sessions, lessons = d.curve.lessons;
-  if (!sess.length) return $('div', { class: 'card empty', text: 'No sessions yet. Run `kaos chat` in a repository.' });
+  if (!sess.length) return $('div', { class: 'card empty', text: 'Start a conversation in Kaos to see its results here.' });
   const W = 1100, H = 250, L = 46, R = 16, T = 18, B = 34;
   const x = i => L + (sess.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (sess.length - 1));
   const y = v => T + (1 - v) * (H - T - B);
@@ -220,7 +220,7 @@ function bank(d) {
 }
 
 function consensus(d) {
-  if (!d.consensus.length) return $('div', { class: 'card empty', text: 'No consensus runs yet. Try: kaos consensus "<task>" --agents claude,codex --verify "<test command>"' });
+  if (!d.consensus.length) return $('div', { class: 'card empty', text: 'Choose a second agent in Settings to review changes together.' });
   const wrap = $('div', { style: 'display:grid;gap:12px' });
   if (d.win_rates.length) {
     wrap.append($('div', { class: 'card' }, ...d.win_rates.map(w =>
@@ -251,7 +251,7 @@ function consensus(d) {
 }
 
 function probes(d) {
-  if (!d.probes.length) return $('div', { class: 'card empty', text: 'No probe verdicts logged in this database. `kaos experiment log` records them.' });
+  if (!d.probes.length) return $('div', { class: 'card empty', text: 'Completed probe results will appear here.' });
   const t = $('table', {}, $('tr', {}, ...['when', 'probe', 'family', 'verdict', 'commit', 'lock'].map(h => $('th', { text: h }))));
   for (const p of d.probes) {
     const v = p.verdict || '—', cls = v.startsWith('ACCEPT') ? 'pass' : v.startsWith('REJECT') ? 'fail' : '';
@@ -342,7 +342,7 @@ async function load() {
   const sel = document.getElementById('scope');
   sel.replaceChildren(...d.scopes.map(s => { const o = $('option', { value: s, text: s.split('/').slice(-2).join('/') }); o.title = s; if (s === d.scope) o.selected = true; return o; }));
   sel.onchange = () => { SCOPE = sel.value; load(); };
-  if (!d.scope) { main.replaceChildren($('div', { class: 'card empty', text: 'No harness sessions in this database yet. Run `kaos chat` in a repository, then reload.' })); return; }
+  if (!d.scope) { main.replaceChildren($('div', { class: 'card empty', text: 'Choose a project in Kaos and start a conversation. Refresh this page to see its results.' })); return; }
   main.replaceChildren(
     stats(d),
     section('Improvement', 'Each dot is a session. A ring means memory from earlier sessions was applied. Dashed lines mark when a lesson became active; click anything for its evidence.', curve(d)),

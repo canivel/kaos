@@ -67,7 +67,10 @@ def verify_slack(secret, headers, raw, now):
 
 
 def _slack(app, secret, headers, raw, now):
-    data = verify_slack(secret, headers, raw, now)
+    return _slack_event(app, verify_slack(secret, headers, raw, now))
+
+
+def _slack_event(app, data):
     event = data["event"]
     _require(
         data["api_app_id"] == app
@@ -94,7 +97,10 @@ def _slack(app, secret, headers, raw, now):
 
 def _telegram(app, secret, headers, raw, now):
     _require(hmac.compare_digest(headers["x-telegram-bot-api-secret-token"].encode(), secret))
-    data = json.loads(raw, object_pairs_hook=_unique)
+    return _telegram_event(json.loads(raw, object_pairs_hook=_unique))
+
+
+def _telegram_event(data):
     _require(set(data) == {"update_id", "message"})
     m = data["message"]
     _require(
@@ -232,3 +238,16 @@ PROVIDERS = {
         Provider("discord", _discord),
     )
 }
+
+
+def direct_provider(name):
+    """For a dedicated authenticated bot connection only. Never install on HTTP routes."""
+    if name not in ("slack", "telegram"):
+        raise ValueError("Use a signed webhook for this provider.")
+
+    def decode(app, credential, headers, raw, now):
+        _require(not headers)
+        data = json.loads(raw, object_pairs_hook=_unique)
+        return _slack_event(app, data) if name == "slack" else _telegram_event(data)
+
+    return Provider(name, decode)

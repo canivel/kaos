@@ -139,3 +139,10 @@ def test_worker_closes_executor_connections_before_cleanup(tmp_path):
         with pytest.raises(RuntimeError, match="closed"):
             pool.submit(lambda: db.conn).result()
         path.unlink()
+
+
+def test_repeat_position_is_separate_from_reinsertion():
+    for subject in ("Preserve order for duplicate updates", "Replay with a stable position"):
+        repeat = next(row for row in suggestions(subject) if row["kind"] == "repeat")
+        assert "A, B, A" in repeat["text"] and "remove A" in repeat["text"]
+    assert "remove A" not in suggestions("Retry the operation")[0]["text"]

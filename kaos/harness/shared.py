@@ -726,7 +726,7 @@ def _mark(bank: MemoryBank, scope: str, op_id: str, note: dict) -> None:
 
 
 def sync(bank: MemoryBank, scope: str, root: Path | str, *, check_mode: str = "auto",
-         review: TeamReview | None = None) -> dict:
+         review: TeamReview | None = None, checks_only: bool = False) -> dict:
     """Bring the team's files into this machine's bank. Safe to call often:
     an operation is applied once. Returns counts for the client to show."""
     out = {"imported": 0, "held": 0, "activated": 0, "removed": 0}
@@ -756,6 +756,8 @@ def sync(bank: MemoryBank, scope: str, root: Path | str, *, check_mode: str = "a
         from_org = bool(op.get("org"))
         trusted = from_org or op["reviewed"]
         is_check = op.get("kind") == "check"
+        if checks_only and not is_check:
+            continue
         if is_check and (from_org or not trusted or check_mode not in ("auto", "review")
                          or op["folder"] != folder or op["entry_id"] in removed):
             continue

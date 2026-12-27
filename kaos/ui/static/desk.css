@@ -339,3 +339,22 @@ select.pill { appearance: auto; min-width: 0; padding-inline: 5px; }
 #phone-error:empty { margin:0; }
 #phone-head.linked, #phone-home.linked { color:#80edc6; }
 #head:has(#phone-head) { flex-wrap:wrap; }
+
+/* Temporary private message links in the phone dialog */
+#phone-pair { width:min(490px,94vw); overflow-y:auto; }
+#phone-apps { margin-top:16px; border-top:1px solid #403952; padding-top:16px; }
+#phone-apps summary { color:#d7c8ff; cursor:pointer; font-weight:600; }
+#phone-apps p { margin:10px 0; color:#c2bfd2; font-size:14px; line-height:1.5; }
+#phone-apps form, #phone-apps .app-fields, #phone-content .app-review { display:grid; gap:12px; }
+#phone-apps label { display:grid; gap:6px; font-size:14px; }
+#phone-apps input:not([type=checkbox]), #phone-apps select {
+  width:100%; min-width:0; padding:10px; border-radius:9px; border:1px solid #49425c;
+  background:#0b0a10; color:#eee9ff; font:inherit;
+}
+#phone-apps .app-toggle { display:flex; align-items:center; gap:8px; }
+#phone-apps .app-fields:empty { display:none; }
+#phone-apps button { min-height:42px; justify-content:center; }
+#phone-content .app-review { background:#201d2c; border:1px solid #49425c; padding:15px; border-radius:15px; grid-template-columns:minmax(0,1fr); }
+#phone-content .app-review pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; font:inherit; max-height:32vh; overflow:auto; }
+
+#phone-content .remote-code { width:min(100%,330px); height:auto; justify-self:center; image-rendering:pixelated; border-radius:12px; }

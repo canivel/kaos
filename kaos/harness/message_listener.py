@@ -29,10 +29,22 @@ def sender_for(name, token, version=None):
         raise ValueError("Unsupported provider.")
 
     def send(app, sender, channel, receipt):
-        text = (
-            "Kaos · {state}\n{finished}/{assignments} assignments complete\n"
-            "{passed}/{checks} checks passed"
-        ).format(**receipt)
+        if receipt.get("chat") is True:
+            text = "Kaos · " + {
+                "review": "Review a message in Kaos.",
+                "permission": "Permission needed. Open Kaos to review.",
+                "ready": "Ready for a task.",
+                "working": "The agent is working.",
+                "starting": "Starting a task.",
+                "stopped": "Task stopped.",
+                "failed": "Task failed. Open Kaos for details.",
+                "completed": "Turn finished. Review the result in Kaos.",
+            }.get(receipt["state"], "Status unavailable.")
+        else:
+            text = (
+                "Kaos · {state}\n{finished}/{assignments} assignments complete\n"
+                "{passed}/{checks} checks passed"
+            ).format(**receipt)
         headers = {"Content-Type": "application/json"}
         if name == "telegram":
             domain, path = "api.telegram.org", "/bot" + token + "/sendMessage"
@@ -98,16 +110,24 @@ class Listener:
         send=None,
         verify_token=None,
         folder=None,
+        lifetime=3600,
     ):
         self.ready = asyncio.Event()
-        self.expires = inbox._now() + 3600
+        self.expires = inbox._now() + lifetime
         self.inbox, self.provider, self.app_id = inbox, provider, app
         self.sender, self.channel, self.credential = sender, channel, credential
         self.send, self.verify_token = send, verify_token
         if len(credential) < 16 or (provider.name == "discord" and len(credential) != 32):
             raise ValueError("Check the webhook credential.")
         link = inbox.pair(
-            provider, app, sender, channel, **scope, approved=approved, display_folder=folder
+            provider,
+            app,
+            sender,
+            channel,
+            **scope,
+            approved=approved,
+            display_folder=folder,
+            lifetime=lifetime,
         )
         self.conversation = Conversation(inbox, link, **scope, current=current, replies=bool(send))
 
@@ -153,7 +173,24 @@ class Listener:
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-            self.conversation.unlink()
+            with contextlib.suppress(PermissionError):
+                self.conversation.unlink()
+
+    def receive(self, headers, raw):
+        receipts = self.inbox.ingest(
+            self.conversation.link,
+            self.provider,
+            self.app_id,
+            self.credential,
+            headers,
+            raw,
+            allowed=("status", "result"),
+        )
+        for receipt in receipts:
+            if not receipt["duplicate"]:
+                self.conversation.poll()
+                self.ready.set()
+        return "Status requested." if self.send else "Local test received."
 
     async def webhook(self, request):
         deny = Response(status_code=403)
@@ -201,25 +238,13 @@ class Listener:
                 signed = True
                 if data.get("type") == 1 and data.get("application_id", self.app_id) == self.app_id:
                     return JSONResponse({"type": 1})
-            receipts = self.inbox.ingest(
-                self.conversation.link,
-                self.provider,
-                self.app_id,
-                self.credential,
-                headers,
-                raw,
-                allowed=("status", "result"),
-            )
-            for receipt in receipts:
-                if not receipt["duplicate"]:
-                    self.conversation.poll()
-                    self.ready.set()
+            acknowledgement = self.receive(headers, raw)
             if name == "discord":
                 return JSONResponse(
                     {
                         "type": 4,
                         "data": {
-                            "content": "Status requested." if self.send else "Local test received.",
+                            "content": acknowledgement,
                             "flags": 64,
                         },
                     }

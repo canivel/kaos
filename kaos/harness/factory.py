@@ -1,6 +1,6 @@
 """A local build uses disposable worker copies and a separate combined check.
 
-Only an explicit apply can write the reviewed patch or promote its evidence.
+Only the apply gate can write the patch, manually or under an explicit local policy.
 The coordinator owns the durable run record, usage ledger and project scope.
 """
 
@@ -322,6 +322,9 @@ class BuildSession(Session):
                 evidence["op_id"] = result.op_id
             afs.events.log(rid, event_type, evidence)
             afs.conn.commit()
+        if event_type == "repair_cycle":
+            self.factory.afs.events.log(self.run["id"], event_type, payload)
+            self.factory.afs.conn.commit()
         if event_type == "project_check" and payload.get("recurrences"):
             hits = []
             for hit in payload["recurrences"]:
@@ -528,7 +531,8 @@ def _activity(data):
 
 
 class Factory:
-    def __init__(self, afs, backend, config=None):
+    def __init__(self, afs, backend, config=None, *, import_shared=True, project_lock=None):
+        self.import_shared = import_shared
         self.afs, self.backend, self.config = afs, backend, config or {}
         self.bank = MemoryBank(lambda: self.afs.conn)
         self.task = None
@@ -537,6 +541,8 @@ class Factory:
         self.stopping = False
         self.planning = False
         self.on_progress = None
+        self.apply_lock = project_lock or asyncio.Lock()
+        self.parallel_project = project_lock is not None
         self.plan_progress = {}
 
     def _save(self, run, **fields):
@@ -748,7 +754,7 @@ class Factory:
             self.afs.set_status(rid, "completed")
             return item
 
-    async def plan(self, cwd, goal, model, mode, ceiling=None, delivery=None, *, _guidance="", acceptance="", review_examples=False):
+    async def plan(self, cwd, goal, model, mode, ceiling=None, delivery=None, *, _guidance="", acceptance="", review_examples=False, _verify="", _pattern=False):
         """Use the existing Team planner, with no write or network tools."""
         self._idle()
         self.planning = True
@@ -757,17 +763,21 @@ class Factory:
             from kaos.harness import factory_environment
             goal = _valid_text(goal, "a goal", 4000)
             delivery = delivery or await asyncio.to_thread(factory_environment.plan, cwd, goal)
+            scope_goal = goal if not _pattern and not review_examples else ""
             if _guidance:
                 # The validated workflow steps have their own space, separate from user input.
                 goal += "\n\n" + _valid_text(_guidance, "workflow suggestions", MAX_WORKERS * 4096)
             prompt = factory_environment.planning_goal(goal,delivery)
-            result = await self._plan(cwd, prompt, model, mode, ceiling, acceptance, review_examples)
+            result = await self._plan(
+                cwd, prompt, model, mode, ceiling, acceptance, review_examples, _verify,
+                _focus_goal=scope_goal, _derive_inputs=not _guidance,
+            )
             return dict(result,delivery=delivery)
         finally:
             self.planning = False
             self.plan_progress = {}
 
-    async def _plan(self, cwd, goal, model, mode, ceiling, acceptance="", review_examples=False):
+    async def _plan(self, cwd, goal, model, mode, ceiling, acceptance="", review_examples=False, _verify="", *, _focus_goal="", _derive_inputs=True):
         from kaos.harness.team import Team
 
         limits = budget.from_config(self.config, ceiling or None)
@@ -782,6 +792,9 @@ class Factory:
             with _copy(source, snapshot, rules) as (ws, db):
                 paths = source._shadow("ls-tree", "-r", "-z", "--name-only", snapshot).stdout.split("\0")[:-1]
                 agent = self.backend(model)
+                focused = None
+                used_focus = False
+                proposed_inputs = []
                 documented_stubs = False
                 requested_scope = goal
                 visible = []
@@ -813,6 +826,15 @@ class Factory:
                         if short_plan or documented_stubs:
                             agent.max_iterations = 1
                         goal += reference
+                    if _verify and not reference and _focus_goal:
+                        from kaos.harness import focused_plan
+                        focused = await focused_plan.select(
+                            ws, paths, _focus_goal, _verify, acceptance,
+                            _permissions(source), hooks.load(self.config), allow_local_imports=True,
+                            derive_inputs=_derive_inputs,
+                        )
+                        if focused and not visible and not focused.record_inputs:
+                            focused = None
                     request = goal
                     goal += factory_inputs.guidance(visible)
                     agent._system_prompt = (
@@ -840,9 +862,20 @@ class Factory:
                 reference_calls = []
                 try:
                     with budget.within(ledger):
-                        units = await asyncio.wait_for(
-                            planner.split(goal, model, MAX_WORKERS, rid, dependencies=True, covered=visible), 180
-                        )
+                        async def choose_units():
+                            nonlocal used_focus
+                            if focused:
+                                candidate = await focused_plan.propose(
+                                    db, ws, agent, model, rid, focused, goal, visible, proposed_inputs
+                                )
+                                if candidate:
+                                    used_focus = True
+                                    return candidate
+                            return await planner.split(
+                                goal, model, MAX_WORKERS, rid, dependencies=True, covered=visible
+                            )
+
+                        units = await asyncio.wait_for(choose_units(), 180)
                         if units and isinstance(agent, NativeBackend):
                             factory_inputs.complete_scope(requested_scope, reference, paths, units)
                         if documented_stubs and units and len(units) == 1:
@@ -852,10 +885,13 @@ class Factory:
 
                             saved = (acceptance_examples.library(self.afs, source.scope)
                                      if mode != "off" else [])
+                            bindings = await factory_inputs.bind_predicted_lists(
+                                ws, units, (_verify, acceptance), _permissions(source), hooks.load(self.config)
+                            )
                             audit = await example_review.screen(
                                 units, request, visible, agent, ledger, rid, saved=saved,
                                 has_reference=bool(reference), review=review_examples, inputs=reference_calls)
-                            inference = {}
+                            inference = {"bound_calls": bindings} if bindings else {}
                             derived = await decision_cases.expand(
                                 ws, acceptance, _permissions(source), hooks.load(self.config),
                                 reference or request, visible, units, saved, audit=inference)
@@ -900,6 +936,12 @@ class Factory:
                     if job.get("examples"):
                         job["prediction_ids"] = [acceptance_examples.prediction_id(c) for c in job["examples"]]
                 result = dict(assignments=jobs, usage=ledger.spent)
+                if used_focus:
+                    result["planning_target"] = focused.path
+                    if proposed_inputs:
+                        result["input_plan"] = proposed_inputs
+                if focused:
+                    result["planning_mode"] = "focused" if used_focus else "expanded"
                 if audit:
                     result["example_audit"] = audit
                     if any(reference_calls):
@@ -939,6 +981,7 @@ class Factory:
         approved_tree=None,
         _prior=None,
         _simple=None,
+        _review=None,
         _delivery=None,
         retry_acceptance=False,
         full_turns=False,
@@ -1123,7 +1166,7 @@ class Factory:
                 )
         self.current, self.stopping = run, False
         self._save(run)
-        self.task = asyncio.create_task(self._build(run, limits))
+        self.task = asyncio.create_task(self._build(run, limits, _review))
         return run
 
     def recheck(self, rid, mode, ceiling=None, *, revised_examples=None):
@@ -1216,6 +1259,32 @@ class Factory:
             raise ValueError("No approved replacement is available.")
         self.afs.set_state(rid, "factory.worker." + token, action)
         return dict(worker=number, requested=action)
+
+    async def _preserve_draft(self, session, worker, source):
+        """Save a bounded, review-only patch outside apply/retry checkpoints."""
+        ws = session.workspace
+        if session.run.get("issue") or session.permissions.last_refusal:
+            return
+        before = session.start_snapshot
+        prior = session._repair_watch.passed.get("worker")
+        current = await asyncio.to_thread(ws.snapshot, "stalled assignment")
+        for label, rev in (("last_passing", prior), ("unfinished", current)):
+            if not rev:
+                continue
+            paths = _paths(ws, before, rev)
+            if not paths:
+                continue
+            policy = _permissions(source)
+            if any(denied("read", path, policy.rules()["deny"]) for path in paths):
+                continue
+            await asyncio.to_thread(_check_paths, ws, before, rev, paths, policy)
+            patch = ws.diff(before, rev, binary=True)
+            if len(patch.encode()) <= 250000 and "GIT binary patch" not in patch:
+                self.afs.set_state(
+                    session.run["id"],
+                    f"factory.draft.{worker['number']}.{label}",
+                    dict(patch=patch, base=session.run["base"], review_only=True),
+                )
 
     async def _prompt_worker(self, session, worker, prompt):
         receipt = worker["attempts"][-1]
@@ -1399,11 +1468,18 @@ class Factory:
                 if not run.get("issue") and not run.get("full_turns"):
                     requirements += case_plan.brief(run["goal"], worker, single=len(run["workers"]) == 1)
                 simple = run.get("simple") or {}
+                if simple.get("project_context"):
+                    requirements += "\n" + simple["project_context"]
                 if simple.get("smoke_file") and worker["number"] == simple.get("smoke_owner"):
                     from kaos.harness.factory_simple import smoke_brief
 
                     requirements += smoke_brief(simple["smoke_file"], run["verify"])
+                from kaos.harness.plan_checks import requested_file
+
+                restriction = requested_file(run["goal"])
                 session.factory_assignment = worker["task"]
+                session.factory_recovery_mode = config["harness"].get("repair_recovery", "off")
+                session.factory_check = run["verify"]
                 session.planned_tests = {case["file"] for case in worker.get("examples", [])}
                 session.check_mode = run["mode"]
                 self.sessions.append(session)
@@ -1423,6 +1499,17 @@ class Factory:
 
                         prompt += specialists.prompt(worker)
                         prompt += configure(session, worker, run)
+                        if worker.get("inputs") and run.get("acceptance"):
+                            from kaos.harness import neutral_changes
+                            target = getattr(session, "factory_target", None) or getattr(
+                                getattr(session, "file_handoff", None), "target", None)
+                            prompt += neutral_changes.hint(run["goal"], target)
+                        if restriction:
+                            session.factory_target = restriction
+                            prompt += (
+                                f"\nThe user permits changes to {restriction} alone. This overrides any "
+                                "assignment asking for extra files. Run existing tests unchanged."
+                            )
                         if isinstance(agent, NativeBackend):
                             from kaos.harness import factory_inputs
 
@@ -1430,7 +1517,13 @@ class Factory:
                                 ws, run["goal"], session.permissions, session.hooks)
                             hint = await factory_inputs.submission_hint(session, worker, run)
                             focused = factory_inputs.focus(reference, worker)
+                            if not reference and self.config.get("factory_contract_checks") is True:
+                                from kaos.harness.requirement_focus import factory_brief
+                                focused = await factory_brief(session, run["goal"], worker, run)
                             prompt += focused + hint
+                            if simple and not hint and not reference and not simple.get("planning_target"):
+                                from kaos.harness import focused_plan
+                                prompt += await focused_plan.related_reads(session, worker, run)
                             if (hint and focused != reference and run["acceptance"] and not run.get("issue")
                                     and not worker.get("procedure") and not simple.get("smoke_file")
                                     and not worker.get("role") and not run.get("full_turns")
@@ -1453,7 +1546,16 @@ class Factory:
                                     name, args, expected = cases[0]
                                     session.component["public_case"] = dict(
                                         file=target, call=name, args=args, expect=expected)
-                        if session.learning and not session.planned_tests and not regression._restricted(prompt):
+                            if simple and run.get("acceptance") and not run.get("issue"):
+                                from kaos.harness import state_contracts
+                                if state_contracts.applicable(run):
+                                    selection = state_contracts.choice_rule(run)
+                                    prompt += ("\n" + selection.hint if selection else state_contracts.guidance(run["goal"]))
+                                    if (len(run["workers"]) == 1 and not session.hooks
+                                            and not run.get("full_turns") and ws.check_sandbox != "none"):
+                                        session.file_handoff = state_contracts.CheckSubmission(
+                                            getattr(session, "file_handoff", None))
+                        if session.learning and not restriction and not simple.get("input_plan") and not session.planned_tests and not regression._restricted(prompt):
                             prompt += (
                                 "\nNew behavior must have a focused test when applicable. "
                                 "Use one new file named for your component. Keep assertions brief."
@@ -1497,6 +1599,9 @@ class Factory:
                             worker["usage"] = session.usage_total
                         self._checkpoint()
                         worker.update(reply=result.text[:1800], usage=session.usage_total)
+                        if result.stop_reason == "repair_stalled":
+                            await self._preserve_draft(session, worker, source)
+                            raise ValueError("Worker verification repeated after a targeted retry. Review the conflicting checks.")
                         if result.stop_reason not in ("end_turn", "completed", "stop"):
                             if (
                                 result.stop_reason in ("budget", "cancelled")
@@ -1541,7 +1646,7 @@ class Factory:
                     )
                     from kaos.harness.plan_checks import single_target
 
-                    target = single_target(worker["task"])
+                    target = restriction or single_target(worker["task"])
                     if target and paths != [target]:
                         raise RetryAssignment(f"This assignment allows changes to {target} alone.")
                     patch = ws.diff(before, after, binary=True)
@@ -1654,7 +1759,7 @@ class Factory:
         ):
             raise ValueError("Browser checks changed. Start a new build.")
 
-    async def _build(self, run, limits):
+    async def _build(self, run, limits, review=None):
         rid = run["id"]
         self.afs.set_status(rid, "running")
         ledger = RunLedger(self.afs, rid, conversation=limits["conversation"], day=limits["day"])
@@ -1667,7 +1772,7 @@ class Factory:
         run["usage"] = ledger.spent
         try:
             with Workspace(run["cwd"], strict=not hostos.is_windows(), network=False) as source:
-                if run["mode"] != "off":
+                if run["mode"] != "off" and self.import_shared:
                     await asyncio.to_thread(
                         shared.sync,
                         self.bank,
@@ -1753,7 +1858,7 @@ class Factory:
                     files = sorted({path for worker in run["workers"] for path in worker["files"]})
                     self._save(run, state="verifying", files=files, patch="".join(patches))
                     try:
-                        await self._verify(run, source, rules, ledger)
+                        await self._verify(run, source, rules, ledger, review)
                     except factory_recovery.AcceptanceFailure:
                         self._checkpoint()
                         if not factory_recovery.prepare(run, ledger):
@@ -1802,7 +1907,12 @@ class Factory:
 
                 evolution.finish(self, run)
 
-    async def _verify(self, run, source, rules, ledger):
+        # Never resume an automatic decision from disk. Only this live task can
+        # carry the original authorization through the normal atomic apply gate.
+        if review and run["state"] == "review" and run.get("impact", {}).get("proof"):
+            await self._apply(run, run["mode"], automatic=review)
+
+    async def _verify(self, run, source, rules, ledger, review=None):
         with _copy(source, run["base"], rules) as (ws, db):
             async with BuildSession(
                 db,
@@ -1816,6 +1926,14 @@ class Factory:
                 gate.connect(self, run, source)
                 gate.check_mode = run["mode"]
                 before = gate.start_snapshot
+                contract_probe = behavior_probe = None
+                if self.config.get("factory_behavior_checks") is True:
+                    from kaos.harness.behavior_probes import prepare as prepare_behavior
+                    behavior_probe = await prepare_behavior(gate, run["goal"], run["verify"])
+                if self.config.get("factory_contract_checks") is True:
+                    from kaos.harness.acceptance_replay import prepare as prepare_acceptance
+                    # Derive only from the original project, never from worker edits.
+                    contract_probe = await prepare_acceptance(gate, run["goal"], run["verify"])
                 ws.apply_patch(run["patch"])
                 after = ws.snapshot("combined")
                 paths = _paths(ws, before, after)
@@ -1829,6 +1947,9 @@ class Factory:
                             raise ValueError(
                                 "Specialist handoff changed before final verification."
                             )
+                from kaos.harness.plan_checks import check_scope
+
+                check_scope(run["goal"], paths)
                 if sorted(paths) != run["files"]:
                     raise ValueError("Combined files differ from the worker patches.")
                 await asyncio.to_thread(_check_paths, ws, before, after, paths, gate.permissions)
@@ -1883,6 +2004,17 @@ class Factory:
                             run["diagnosis"] = dict(info, gate="project")
                             raise factory_recovery.AcceptanceFailure("Project verification failed.")
                     raise ValueError("Combined changes failed verification.")
+                for evidence_key, probe in (("contract_evidence", contract_probe),
+                                            ("behavior_evidence", behavior_probe)):
+                    if not probe:
+                        continue
+                    from kaos.harness.acceptance_replay import verify_handoff
+                    evidence = await verify_handoff(gate, probe, after, paths)
+                    if evidence:
+                        run[evidence_key] = evidence
+                        self._save(run)
+                        if not evidence["passed"]:
+                            raise ValueError("Combined changes failed generated acceptance. " + evidence["reason"])
                 for n, command in [(w["number"], w["acceptance"]) for w in run["workers"]] + [
                     (0, run["acceptance"])
                 ]:
@@ -1899,8 +2031,17 @@ class Factory:
                             raise factory_recovery.AcceptanceFailure(
                                 "Independent acceptance failed on the combined change."
                             )
+                from kaos.harness import state_contracts
+                await state_contracts.verify(gate, run, after, self._checkpoint)
+                from kaos.harness import flow_checks
+                await flow_checks.verify(gate, run, after, self._checkpoint)
                 if run.get("saved_examples") or any(w.get("examples") for w in run["workers"]):
                     await acceptance_examples.verify(gate, before, after, run, self._checkpoint)
+                    if review and run.get("example_audit", {}).get("unchecked"):
+                        from kaos.harness import prediction_conflict
+
+                        await prediction_conflict.inspect(self, gate, before, after, run, ledger)
+                    run["example_sources"] = acceptance_examples.evidence_sources(run)
                     self._checkpoint()
                     self._save(run)
                     failures = [r for r in run["example_results"] if r["status"] not in ("passed", "disputed")]
@@ -1934,6 +2075,14 @@ class Factory:
                                                         example=failure["example"])
                                 raise factory_recovery.AcceptanceFailure(
                                     "A check derived from the project failed.")
+                        if (
+                            run["example_review"]
+                            and self.config.get("harness", {}).get("repair_recovery") == "guard"
+                            and any(
+                                claim["decision"] == "review" for claim in run["example_sources"]
+                            )
+                        ):
+                            raise ValueError("A predicted answer conflicts with the build. Review the requirement before retrying.")
                         if run.get("example_audit", {}).get("unchecked") and run["example_review"]:
                             raise ValueError("A model-proposed answer disagrees with the build. "
                                              "Review the expected answer before retrying.")
@@ -1951,8 +2100,14 @@ class Factory:
                             "A planned example failed. Review the requirement and implementation."
                         )
 
-                from kaos.harness import evolution
+                from kaos.harness import evolution, owner_regression
 
+                await owner_regression.qualify(gate, before, after, run, self._checkpoint)
+                if (run.get("simple") or {}).get("input_plan"):
+                    from kaos.harness import input_evidence
+
+                    await input_evidence.verify(gate, before, after, run, self._checkpoint)
+                    self._save(run)
                 for worker in run["workers"]:
                     if worker.get("evolution"):
                         await evolution.evaluate(self, run, gate, before, after, worker)
@@ -1972,6 +2127,8 @@ class Factory:
                             "Browser validation failed. Review the last recorded step."
                         )
                 if run["mode"] == "off":
+                    if review:
+                        await self._impact(run, review, ledger, gate, before, after)
                     return
                 # Relearn on the combined tree. A test proved against a single
                 # worker's patch may no longer distinguish the combined change.
@@ -2019,14 +2176,45 @@ class Factory:
                     self._save(run, report=final)
                     raise ValueError("A new check failed in another assignment.")
 
+                if review:
+                    await self._impact(run, review, ledger, gate, before, after)
+
+    async def _impact(self, run, review, ledger, gate, before, after):
+        from kaos.harness import factory_review
+
+        self._checkpoint()
+        self._save(run, impact=dict(action="checking", reason="Reviewing the patch against business goals and KPIs."))
+        impact = await factory_review.assess(self, run, review, ledger, gate=gate)
+        self._checkpoint()
+        if impact["action"] == "candidate":
+            self._save(run, impact=impact)
+            proven = await factory_review.prove(self, run, gate, before, after)
+            self._checkpoint()
+            impact.update(action="ask", proof=proven, reason=(
+                "The original failed and the patch passed twice. Confirming local permissions."
+                if proven else "The acceptance test did not reliably distinguish the patch from the original."
+            ))
+        self._save(run, impact=impact)
+
     async def apply(self, rid, mode, *, accept_disputes=False):
         self._idle()
-        run = self.get(rid)
+        return await self._apply(self.get(rid), mode, accept_disputes=accept_disputes)
+
+    async def _apply(self, run, mode, *, accept_disputes=False, automatic=None):
+        # Independent project threads can verify concurrently. Serialize the
+        # snapshot, permission checks, write and promotion across this Desk.
+        async with self.apply_lock:
+            return await self._apply_locked(run, mode, accept_disputes=accept_disputes, automatic=automatic)
+
+    async def _apply_locked(self, run, mode, *, accept_disputes, automatic):
+        rid = run["id"]
         if run["state"] != "review" or mode != run["mode"]:
             raise ValueError("Review a verified build with the original learning settings first.")
         from kaos.harness import evolution_policy
 
         evolution_policy.guard(self, run)
+        if run.get("pending_inputs") and (automatic or accept_disputes is not True):
+            raise ValueError("Review the observed outputs and explicitly confirm them before applying.")
         if run.get("disputed_examples") and accept_disputes is not True:
             raise ValueError("Review disputed model examples and explicitly accept the differences before applying.")
         self._claim(run, "applying")
@@ -2037,12 +2225,19 @@ class Factory:
         try:
             with Workspace(run["cwd"], strict=not hostos.is_windows(), network=False) as ws:
                 self._validate_root(ws)
-                if any(w.get("role") for w in run["workers"]) and (
+                if (automatic or any(w.get("role") for w in run["workers"])) and (
                     run["policy"] != _policy(ws, self.config, run["workers"])
                 ):
                     raise ValueError("Specialist or project settings changed. Review a new plan.")
                 current = await asyncio.to_thread(ws.snapshot, "before factory apply")
                 if ws.scope != run["scope"] or ws.diff(run["base"], current, stat=True):
+                    if automatic and self.parallel_project and ws.scope == run["scope"]:
+                        run["impact"].update(action="ask", required=True, proof=False, reason=(
+                            "The project changed during this build. Recheck the patch against the latest files."
+                        ))
+                        self._save(run, state="review")
+                        self.afs.set_status(rid, "paused")
+                        return run
                     raise ValueError("Project changed since this build. Run the plan again.")
                 rules = list(checks.entries(self.bank, ws.scope)) if mode != "off" else []
                 if {i["entry_id"] for _, i in rules} != {i["entry_id"] for i in run["checks"]}:
@@ -2051,6 +2246,9 @@ class Factory:
                 test_command = autopilot.known_verify(self.afs, ws.scope, self.config)
                 if mode != "off" and test_command and test_command != run["verify"]:
                     raise ValueError("Project test command changed. Run the plan again.")
+                from kaos.harness.plan_checks import check_scope
+
+                check_scope(run["goal"], run["files"])
                 for path in run["files"]:
                     if not await perms.decide(
                         "Apply patch", "edit", {"path": path}, tool="edit_file"
@@ -2060,6 +2258,17 @@ class Factory:
                 if run.get("issue"):
                     await asyncio.to_thread(intake.verify, ws.root, run["issue"])
                 evolution_policy.guard(self, run)
+                if automatic:
+                    from kaos.harness import factory_review
+
+                    # Last check after all awaits, including the working tree snapshot.
+                    self._checkpoint()
+                    if (not automatic.valid(self.afs, run) or run["impact"].get("proof") is not True
+                            or factory_review.blockers(run, automatic.policy)):
+                        run["impact"].update(action="ask", reason=factory_review.CHANGED)
+                        self._save(run, state="review")
+                        self.afs.set_status(rid, "paused")
+                        return run
                 ws.apply_patch(run["patch"])
                 self._save(run, write_attempted=True)
                 corrected = ws.snapshot("accepted factory changes")
@@ -2068,6 +2277,13 @@ class Factory:
                         "Could not confirm the saved files. Compare the folder with the reviewed "
                         "changes before retrying. No new checks were saved."
                     )
+                if automatic:
+                    run["impact"].update(action="applied", reason=(
+                        "Applied locally. The model found low risk, project checks passed, "
+                        "and the acceptance test failed twice on the original and passed twice on this patch."
+                    ))
+                elif run.get("impact"):
+                    run["impact"]["action"] = "manual"
                 self._save(run, state="applied", applied=time.time(), learned=[])
                 if run["candidates"]:
                     for item in run["candidates"]:
@@ -2108,6 +2324,7 @@ class Factory:
                     status = "active" if mode == run["mode"] == "auto" and not unchecked else "pending"
                     self.afs.set_state(rid, acceptance_examples.KEY, dict(
                         id=rid, scope=ws.scope, status=status, examples=run["qualified_examples"],
+                        owner_proof=run.get("owner_proof"),
                         preserve_inputs=acceptance_examples.preserves_inputs(run["goal"]),
                         base=run["base"], tree=run["tree"]))
                     run["savedExampleStatus"] = status

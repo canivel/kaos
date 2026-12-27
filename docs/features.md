@@ -17,6 +17,17 @@
 
 [See how Factory chooses workers](factory-planning.md) and [keep reusable checks](factory-cases.md) across builds.
 
+## Kaos 4.1.0
+
+| Goal | Where to start |
+| --- | --- |
+| Describe work and decide what needs approval | [Project conversations and business review](private-workspace.md) |
+| Stop a fixed bug from returning when you change models | [Reuse an existing acceptance assertion](factory-examples.md#reuse-a-project-assertion) |
+| Inspect new inputs without trusting a guessed answer | [Review outputs](factory-examples.md#review-outputs-without-guessing-the-answer) |
+| Check a rejected transaction or the order of events | [Verify changes in state](factory-examples.md#verify-changes-in-state) |
+| Check a release against the deployed app | [GitHub setup and live checks](private-deployments.md) |
+| Check isolation across dependent workers | [Test shared state](factory-examples.md#check-isolation-across-dependent-workers) |
+
 ## Kaos 4.0.0
 
 - [Verify linked functions](factory-examples.md#check-a-chain-of-functions) using project assertions. Follow state through up to four steps, check shared inputs and keep conflicting predictions separate.

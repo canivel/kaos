@@ -464,3 +464,88 @@ def violates_order(sequence, order, expected):
     last = order == "last"
     distinct = list(dict.fromkeys(reversed(sequence) if last else sequence))
     return (distinct[::-1] if last else distinct) == expected
+
+
+def scope_contrast(request):
+    """Suggest one counterexample when a scoped query selects competing records.
+
+    The user may intend global selection. This is never a test oracle.
+    """
+    for paragraph in re.split(r"\n\s*\n", request[:12000]):
+        if len(paragraph) > 2000 or re.search(
+            r"\b(?:global(?:ly)?|across all|unique (?:ids?|keys?)|no duplicates|distinct (?:ids?|keys?))\b",
+            paragraph,
+            re.I,
+        ):
+            continue
+        signature = re.search(r"\b\w+\(([\w, ]{3,160})\)", paragraph)
+        if not signature:
+            continue
+        params = [word.strip() for word in signature[1].split(",")]
+        if not 2 <= len(params) <= 8 or not all(p.isidentifier() for p in params):
+            continue
+        body = paragraph[signature.end() :]
+        if not re.search(
+            r"\b(?:highest|lowest|newest|oldest|latest|earliest|maximum|minimum|cheapest|deduplicat\w*|last wins)\b",
+            body,
+            re.I,
+        ):
+            continue
+        key = re.search(r"\b(?:per|for each|by|same) [\x60']?(\w+)\b", body, re.I)
+        if not key:
+            continue
+        for param in params:
+            if key[1].lower() == param.lower():
+                continue
+            if re.search(
+                r"\b(?:belonging to|within|for|matching|restricted to|inside|from) "
+                r"(?:(?:the|that|each|given|specified|requested|selected|current) ){0,2}"
+                r"[\x60']?" + re.escape(param) + r"\b",
+                body,
+                re.I,
+            ):
+                return (
+                    "Check selection scope. Try the same key in two groups. "
+                    "Can a stronger record outside the requested group hide a valid result?"
+                )
+    return ""
+
+
+def rejection_candidates(request):
+    """An unspecified failure convention is a question, never an inferred assertion."""
+    if (
+        not isinstance(request, str)
+        or len(request) > 12000
+        or not re.search(r"\b(?:reject\w*|invalid|malformed|disallow\w*)\b", request, re.I)
+        or re.search(
+            r"\b(?:throw\w*|rais\w*|exceptions?|panic\w*|errors?|false|null|none|undefined)\b",
+            request,
+            re.I,
+        )
+    ):
+        return ()
+    return tuple(dict.fromkeys(re.findall(r"\b([A-Za-z_]\w{0,64})\([\w, ]{1,160}\)", request)))[:8]
+
+
+def predicate_contrast(names, content):
+    """Recognize direct comparisons in a complete approved read. Never echo the file."""
+    if not names or not isinstance(content, str) or len(content) > 4096:
+        return ""
+    numbered = content.splitlines()
+    if not numbered or not all(line.startswith(f"{i:>6}\t") for i, line in enumerate(numbered, 1)):
+        return ""
+    source = "\n".join(line.split("\t", 1)[1] for line in numbered).strip()
+    args = r"\(\s*([a-zA-Z_]\w*)\s*,\s*([a-zA-Z_]\w*)\s*\)"
+    body = r"\s*([a-zA-Z_]\w*)\s*(?:===?|!==?|<=?|>=?)\s*([a-zA-Z_]\w*)\s*;?"
+    for prefix, suffix in [(r"exports\.", r"\s*=\s*"), (r"def\s+", r"\s*")]:
+        js = prefix.startswith("exports")
+        match = re.fullmatch(
+            prefix + r"(\w+)" + suffix + args + (r"\s*=>" if js else r"\s*:\s*return\s+") + body,
+            source,
+        )
+        if match and match[1] in names and {match[2], match[3]} == {match[4], match[5]}:
+            return (
+                "The existing predicate returns a Boolean. Check that rejected inputs "
+                "return false without throwing unless the contract requires an exception."
+            )
+    return ""

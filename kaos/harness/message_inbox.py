@@ -175,7 +175,9 @@ class Inbox:
                 (link.handle,),
             )
 
-    def ingest(self, link, provider, app, credential, headers, raw, *, ttl=120, allowed=None):
+    def ingest(
+        self, link, provider, app, credential, headers, raw, *, ttl=120, allowed=None, validate=None
+    ):
         if type(ttl) is not int or not 1 <= ttl <= 300:
             raise ValueError("Choose a short delivery deadline.")
         self.prune()
@@ -193,14 +195,18 @@ class Inbox:
                 identifier = _digest([link.binding, m.event])
                 deadline = min(expires, m.created + ttl)
                 row = db.execute(
-                    "SELECT state FROM inbox WHERE identifier=? AND handle=?",
-                    (identifier, link.handle),
+                    "SELECT state, handle FROM inbox WHERE identifier=?",
+                    (identifier,),
                 ).fetchone()
                 if row:
+                    if row[1] != link.handle:
+                        raise PermissionError("Event belongs to an earlier link.")
                     replies.append(dict(id=identifier, state=row[0], duplicate=True))
                     continue
                 if deadline <= now or m.created <= latest:
                     raise ValueError("Expired or out-of-order request. Send a new message.")
+                if validate:
+                    validate(m)
                 count = db.execute(
                     "SELECT count(*) FROM inbox WHERE handle=? AND deadline>? AND state='pending'",
                     (link.handle, now),
@@ -235,8 +241,9 @@ class Inbox:
             self._check(db, link, now)
             result = db.execute(
                 """UPDATE inbox SET state='review' WHERE identifier=?
-                AND handle=? AND state='delivered' AND deadline>?""" if begin else
-                """SELECT 1 FROM inbox WHERE identifier=?
+                AND handle=? AND state='delivered' AND deadline>?"""
+                if begin
+                else """SELECT 1 FROM inbox WHERE identifier=?
                 AND handle=? AND state='review' AND deadline>?""",
                 (delivery.identifier, link.handle, now),
             )
@@ -287,6 +294,18 @@ class Inbox:
 def summary(run):
     """Only host-selected states and counts may leave the authenticated desktop."""
     state = run.get("state")
+    if run.get("chat") is True:
+        allowed = (
+            "ready",
+            "working",
+            "permission",
+            "starting",
+            "stopped",
+            "failed",
+            "review",
+            "completed",
+        )
+        return {"chat": True, "state": state if state in allowed else "unavailable"}
     if state not in {
         "preparing",
         "building",

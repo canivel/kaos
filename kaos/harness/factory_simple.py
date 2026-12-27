@@ -74,6 +74,9 @@ async def start(
     preview_required=False,
     general=False,
     retry_acceptance=False,
+    _review=None,
+    _project_context="",
+    _before_start=None,
 ):
     if approved is not True:
         raise ValueError("Approve planning and building in temporary copies first.")
@@ -116,10 +119,14 @@ async def start(
     selected = selection()
     fallback = False
     guidance, pattern = _guidance(factory.afs, selected["id"] if selected else None)
+    if _project_context:
+        guidance = "\n".join(filter(None, (guidance, _project_context)))
     try:
         result = await factory.plan(
             str(root), goal, model, mode, ceiling, delivery,
             **({"acceptance": acceptance} if acceptance else {}),
+            **({"_verify": verify} if checks["verify"] else {}),
+            **({"_pattern": True} if selected and checks["verify"] and acceptance else {}),
             **({"_guidance": guidance} if guidance else {}),
         )
     except ValueError as exc:
@@ -141,6 +148,14 @@ async def start(
     if not 1 <= len(jobs) <= MAX_WORKERS:
         raise ValueError("Plan one to six assignments in Advanced.")
     simple = {"pattern": pattern, "generated_test": not bool(checks["verify"])}
+    if _project_context:
+        simple["project_context"] = _project_context
+    if result.get("planning_target"):
+        simple["planning_target"] = result["planning_target"]
+    if result.get("input_plan"):
+        simple["input_plan"] = result["input_plan"]
+    if result.get("planning_mode"):
+        simple["planning_mode"] = result["planning_mode"]
     if result.get("example_audit"):
         simple["example_audit"] = result["example_audit"]
     if result.get("usage", {}).get("calls"):
@@ -161,6 +176,8 @@ async def start(
         raise ValueError(
             "The preview environment changed during planning. Check the new plan before continuing."
         )
+    if _before_start:
+        _before_start()
     return factory.start(
         str(root),
         goal,
@@ -170,6 +187,7 @@ async def start(
         ceiling,
         acceptance=acceptance,
         _simple=simple,
+        **({"_review": _review} if _review else {}),
         _delivery=delivery,
         **({"retry_acceptance": True} if retry_acceptance else {}),
     )

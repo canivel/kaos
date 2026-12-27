@@ -44,3 +44,27 @@ def single_target(task: str) -> str | None:
     text = "edit " + match[1]
     path = _EDIT.fullmatch(text)
     return _relative_path(path["path"]) if path else None
+
+
+def requested_file(goal):
+    """Bind only a standalone single-file instruction in the original request."""
+    if not isinstance(goal, str) or "```" in goal:
+        return None
+    targets = []
+    for sentence in re.split(r"(?<=[.!?;])\s+|\n+", goal):
+        match = re.fullmatch(
+            r"\s*(?:please\s+)?(?:edit|modify|update|change|touch)\s+only\s+"
+            r"(?:the\s+file\s+)?(\S+?)\s*[.!;]?\s*", sentence, re.I,
+        )
+        if match:
+            target = single_target("Edit only " + match[1])
+            if not target or any(p in ("", ".", "..") for p in target.split("/")):
+                return None
+            targets.append(target)
+    return targets[0] if len(set(targets)) == 1 else None
+
+
+def check_scope(goal, paths):
+    target = requested_file(goal)
+    if target and set(paths) != {target}:
+        raise ValueError(f"The request allows changes to {target} alone.")

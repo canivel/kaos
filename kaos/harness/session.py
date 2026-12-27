@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from kaos.harness import budget as _budget
-from kaos.harness import recap
+from kaos.harness import delivery, incremental, recap, tool_context
 from kaos.harness.acp import ACPClient, ACPError, AgentSpec, content_text
 from kaos.harness.bank import UNSCORED_SOURCES, MemoryBank
 from kaos.harness.loop_guard import LoopGuard
@@ -38,7 +38,7 @@ from kaos.harness.permissions import MUTATING_KINDS, Permissions  # noqa: F401 â
 from kaos.harness.remote import REMOTE_TOOLS as _REMOTE_TOOLS
 from kaos.harness.remote import fill as _remote_fill
 from kaos.harness.remote import title as _remote_title
-from kaos.harness.workspace import Workspace
+from kaos.harness.workspace import Workspace, WorkspaceError, commit_environment
 
 EventSink = Callable[["Event"], Any]
 AskFn = Callable[[dict], Awaitable[bool]]
@@ -470,6 +470,26 @@ class NativeBackend(Backend):
                                                       "role": "subagent"})
             child.scope = parent.scope
             async with child:
+                check = getattr(parent, "_incremental", None)
+                if check and not parent.hooks and not child.hooks and self._tools_override is None:
+                    if check.policy.minimal_review_tools:
+                        child_backend._inspection = prompt
+                        parent._journal("review_menu", {"reduced": True})
+                    if check.policy.review_progress:
+                        from kaos.harness.reviewer import ReadProgress
+                        child_backend._read_progress = ReadProgress()
+                    if (check.ledger and not check.blocked and child.scope == parent.scope and parent.permissions.mode == "auto"
+                            and child.workspace.root == parent.workspace.root):
+                        facts = await check.ledger.handoff(child)
+                        if facts:
+                            parent._journal("review_ledger", {"bytes": len(facts)})
+                            child_backend._review_data = facts
+                reads = getattr(self, "_review_reads", None)
+                if reads:
+                    files = await reads.attach(parent, child, prompt)
+                    child_backend._review_data = getattr(child_backend, "_review_data", "") + files
+                    child_backend._review_first = bool(files and
+                        getattr(parent._incremental.policy, "review_from_evidence", False))
                 result = await child.prompt(
                     "You are a sub-agent. Answer the request below from the project in "
                     "front of you. You can read, search and run read-only commands; you "
@@ -578,22 +598,30 @@ class NativeBackend(Backend):
     def _config(self) -> dict:
         return {"force_model": self.model} if self.model else {}
 
-    def _context_limit(self) -> int:
+    def _context_model(self):
         models = getattr(self.router, "models", {}) or {}
         name = self.answered_by or self.model or next(
             iter(getattr(self.router, "order", None) or models or [""]), "")
-        cfg = models.get(name)
-        return int(getattr(cfg, "max_context", 0) or 200_000)
+        return models.get(name)
+
+    def _context_limit(self) -> int:
+        return int(getattr(self._context_model(), "max_context", 0) or 200_000)
+
+    def _output_reserve(self) -> int:
+        return int(getattr(self._context_model(), "max_output_tokens", 0) or 4096)
 
     def context_used(self) -> dict:
         """How full the model's context is: ``{tokens, limit, share}`` (estimated
         from the text; a model's own count replaces it when it reports one)."""
+        return self._measure(self.conversation)
+
+    def _measure(self, messages) -> dict:
         chars = sum(len(str(m.get("content") or "")) + sum(
             len(tc["function"].get("arguments") or "") for tc in m.get("tool_calls") or [])
-            for m in self.conversation)
+            for m in messages)
         tokens, limit = int(chars / 3.5), self._context_limit()
         return {"tokens": tokens, "limit": limit, "share": round(tokens / limit, 3),
-                "messages": len(self.conversation)}
+                "messages": len(messages)}
 
     async def compact(self, instructions: str = "", *, auto: bool = False) -> dict:
         """Replace the older part of the conversation with a summary written by
@@ -604,8 +632,12 @@ class NativeBackend(Backend):
         cut = len(self.conversation) - self.KEEP_RECENT
         while cut > 1 and self.conversation[cut].get("role") != "user":
             cut -= 1                  # never split a tool call from its result
-        if cut <= 1:
-            # no user turn far enough back: keep only the latest assistant step
+        task = getattr(self, "_task_message", None)
+        active_delivery = (auto and getattr(s, "_delivery", None) and task is not None
+                           and next((m for m in reversed(self.conversation)
+                                     if m["role"] == "user"), None) is task)
+        if cut <= 1 or (active_delivery and self.conversation[cut] is task):
+            # Also compact long continuations of an already summarized task.
             cut = len(self.conversation) - 1
             while cut > 1 and self.conversation[cut].get("role") != "assistant":
                 cut -= 1
@@ -631,14 +663,45 @@ class NativeBackend(Backend):
                 "and their results; decisions made and why; what is still to do; "
                 "anything the person said to do or avoid.\n"
                 + (f"Also: {instructions}\n" if instructions else "")
-                + "\n<session>\n" + "\n".join(lines)[-180_000:] + "\n</session>"}]
-        response = await self._guard(self.router.route(
-            agent_id=s.agent_id, messages=ask, tools=[], config=self._config()))
+                + "\n<session>\n"}]
+        # Compaction is itself a model request. Leave space for the template
+        # and answer, then keep the beginning and latest evidence on UTF-8
+        # boundaries. Never retry unrelated provider errors.
+        prefix = ask[1]["content"]
+        suffix = "\n</session>"
+        output = min(self._output_reserve(), self._context_limit() // 4)
+        room = (self._context_limit() - output - 256
+                - len((ask[0]["content"] + prefix + suffix).encode()))
+        if room < 256:
+            return {"compacted": False, "before": before, "after": before}
+        history = "\n".join(lines).encode()
+        for attempt in range(2):
+            if len(history) > room:
+                head = room // 3
+                excerpt = (history[:head].decode(errors="ignore") + "\n[history omitted]\n"
+                           + history[-(room - head - 32):].decode(errors="ignore"))
+            else:
+                excerpt = history.decode()
+            ask[1] = {"role": "user", "content": prefix + excerpt + suffix}
+            try:
+                response = await self._guard(self.router.route(
+                    agent_id=s.agent_id, messages=list(ask), tools=[],
+                    config={**self._config(), "max_tokens": output}))
+                break
+            except Exception as exc:
+                if attempt or getattr(exc, "kind", "") != "context":
+                    raise
+                room = min(room, len(history)) // 2
+                if room < 256:
+                    raise
         s._add_usage(response)
         summary = (response.content or "").strip()
         if not summary:
             return {"compacted": False, "before": before, "after": before}
         original = self.conversation
+        # A delivery recovery needs the exact active request and its identity.
+        # Never resurrect a superseded request or duplicate an intact turn.
+        pin = active_delivery and any(m is task for m in older)
         self.conversation = [
             self.conversation[0],
             {"role": "user", "content":
@@ -646,6 +709,7 @@ class NativeBackend(Backend):
                 + "\n</summary_of_earlier_conversation>\nThe earlier turns were "
                 "summarised to save room. Continue from here."},
             {"role": "assistant", "content": "Understood. Continuing from that summary."},
+            *([task] if pin else []),
             *self.conversation[cut:]]
         after = self.context_used()["tokens"]
         if after >= before:
@@ -687,7 +751,17 @@ class NativeBackend(Backend):
                 return "end_turn"
             if expanded:
                 text = expanded
+        self._review_reads = None
+        policy = getattr(getattr(s, "_incremental", None), "policy", None)
+        if (getattr(policy, "share_review_reads", False) and self.depth == 0
+                and not s.hooks and s.permissions.mode == "auto" and self._tools_override is None):
+            from kaos.harness.review_context import ReviewContext
+            self._review_reads = ReviewContext()
         text, attached = expand_mentions(text, s.workspace)
+        # File contents must never be processed as @mentions.
+        if self.depth and getattr(self, "_review_data", ""):
+            text += self._review_data
+            self._review_data = ""
         if attached:
             s._emit(Event("attached", {"files": attached}))
         if self.plan:
@@ -723,6 +797,8 @@ class NativeBackend(Backend):
             if self._cancelled:
                 return "cancelled"
             raise
+        finally:
+            self._review_reads = None
 
     def can_retry_loop(self) -> bool:
         return (not self.plan and not self._cancelled and self._remaining > 0
@@ -748,7 +824,52 @@ class NativeBackend(Backend):
         config = self._config()
         retried_context = False
         guard = LoopGuard()
+        settings = (s.config or {}).get("harness") or {}
+        plan = getattr(s, "_delivery", None)
+        tracker = (delivery.Tracker(plan, s) if plan and plan.controls and not (
+            self.plan or s._muted or skip or notice or s.permissions.mode in ("plan", "readonly")
+            or self._system_prompt or self._tools_override is not None or s.hooks or context
+            or self.reserve_final_answer or finish or feedback) else None)
+        bounded = not tracker and self._tools_override is None and settings.get("tool_context") is True
+        progress = (tool_context.Progress() if bounded and not (
+            self.plan or s._muted or skip or notice or s.permissions.mode in ("plan", "readonly")
+            or self._system_prompt or s.hooks or s.metadata.get("bench")) else None)
+
+        adaptive = tool_context.AdaptiveContext() if (
+            settings.get("adaptive_context", True) and settings.get("tool_context") is not False
+            and self._tools_override is None and not (skip or notice or context or s.hooks)
+        ) else None
+
+        inspection = getattr(self, "_inspection", None) if self.depth == 1 else None
+        reads = getattr(self, "_read_progress", None) if self.depth == 1 else None
+        compressed = False
+
+        def offered():
+            tools = self.tools.list_tools()
+            if inspection is not None:
+                from kaos.harness.reviewer import menu
+                return menu(tools, inspection)
+            return tools
+
+        def request_view():
+            messages = progress.working_set(self.conversation) if progress else self.conversation
+            if tracker:
+                messages = tracker.view(messages, self._context_limit(), adaptive=bool(adaptive))
+            elif bounded:
+                messages = tool_context.project(messages, self._context_limit())
+            if adaptive:
+                messages = adaptive.fit(messages, offered(), self._context_limit(),
+                                        self._output_reserve())
+            return messages
+
+        hint_next = ""
         focus = getattr(s, "repair_focus", None)
+        retry_hint = ""
+        last_decision = None
+        previous_menu = None
+        resumed_revision = None
+        reconsider = None
+        reconsidered = None
         retried_truncation = False
         if not await self._connectors_settled(self.CONNECT_WAIT_PROMPT) \
                 and not getattr(self, "_connect_noted", False):
@@ -764,13 +885,108 @@ class NativeBackend(Backend):
             if s._budget_gate():              # a person's ceiling: stop before the call
                 self._persist()
                 return "budget"
-            if not skip and self.context_used()["share"] >= self.COMPACT_AT:
-                await self.compact(auto=True)
+            # Measure the view that will actually be sent. A large read alone
+            # should never trigger a model-written summary of the task.
+            view = request_view()
+            usage = self.context_used() if view is self.conversation else self._measure(view)
+            if not skip and usage["share"] >= self.COMPACT_AT:
+                if (await self.compact(auto=True))["compacted"]:
+                    compressed = True
+                    view = request_view()
             live: list[str] = []          # text of this call already shown
             more = {"on_delta": lambda text, _live=live: self._delta(text, _live)} \
                 if getattr(self, "_stream", False) else {}
             try:
-                messages = self.conversation
+                messages = view
+                pivot = False
+                committed = False
+                if tracker:
+                    hint_next, pivot = await asyncio.to_thread(
+                        tracker.prepare, tracker.remaining(self._remaining + 1))
+                if getattr(s, "_incremental", None) and not (skip or notice or s._muted):
+                    check = s._incremental
+                    observation = await check.advance()
+                    # A successful fast check alone cannot clear a known project regression.
+                    retry_project = (check.project_failed and check.passing is not None
+                                     and check.passing != check.tested and not check.blocked)
+                    # Check the first revision mixing new and modified files once.
+                    # Only use a discovered suite proven green on the original tree.
+                    integration = (tracker and tracker.mixed_changes and not tracker.integration_checked
+                                   and check.policy.discover_tests and not check.policy.project_tests
+                                   and check.project_tests and check.passing and not check.blocked)
+                    if tracker and (tracker.stalled or retry_project or integration) and not tracker.paused:
+                        issue = await check.validate_project()
+                        if integration:
+                            tracker.integration_checked = True
+                        if retry_project and not issue and check.tested == check.passing:
+                            observation = "Project checks now pass. " + observation
+                        if issue or check.phase == "repair":
+                            tracker.delivery_step = False
+                            observation = issue or check.note
+                            # A verified regression plus a repeated scan is enough
+                            # to recover once, even if the scan order varies.
+                            if (tracker.rescanning and not self._cancelled and not s._budget_gate()
+                                    and await tracker.recover(
+                                        self._task_message, self.conversation, s._incremental)):
+                                s._journal("tool_loop", {"action": "recover", "reason": "repeated_reads"})
+                                s._emit(Event("info_note", {"text": "Refocusing on the failing check."}))
+                                guard = LoopGuard()
+                                messages = request_view()
+                                hint_next, observation, pivot = "", "", False
+                    # A short working view can lose the successful commit while
+                    # repeated inspections still encourage a fresh edit. Keep the
+                    # verified Git state visible without declaring the task done.
+                    # A short task can have a verified delivery without a milestone outline.
+                    # Preserve the original opt-in and the decision's independent gates.
+                    if (tracker and (tracker.work or check.policy.delivery_decision)
+                            and not tracker.paused and check.policy.require_commit
+                            and check.ok and not check.blocked and check.phase == "checked"):
+                        committed = True
+                        if tracker.plan.retention in {"compact", "guided", "focused"} and not (tracker.plan.files or tracker.plan.executables):
+                            # Do not pair a verified commit with a conflicting
+                            # stale instruction to make another edit.
+                            hint_next = ""
+                        observation = (observation + " Commit exists and Git is clean. "
+                                       "If all requirements are met, summarize the work and tests now. "
+                                       "Only change code for a remaining requirement.").strip()
+                    if (tracker and tracker.plan.retention in {"guided", "focused"} and not tracker.paused
+                            and check.tested == check.passing and check.passing and not check.issue
+                            and not check.blocked and (committed or tracker.redundant)):
+                        observation += " Configured project checks already passed on this revision. Test only uncovered behavior."
+                    if (check.review and check.review.warning and check.tested == check.passing
+                            and check.passing and check.review.warning not in observation):
+                        observation = (observation + " " + check.review.warning).strip()
+                    if (check.ledger and not check.blocked and
+                            (compressed or len(view) < len(self.conversation) or any(
+                                m.get("role") == "tool" and " chars clipped] " in str(m.get("content", ""))
+                                for m in view))):
+                        facts = check.ledger.render(check.checked)
+                        if facts:
+                            s._journal("context_ledger", {"bytes": len(facts)})
+                            messages = [*messages, {"role": "user", "content": facts}]
+                    if observation:
+                        hint_next = (hint_next + " [Kaos verification] " + observation).strip()
+                if tracker and tracker.work and not tracker.paused:
+                    tracker.work.feedback(getattr(s, "_incremental", None))
+                    if tracker.work.pressure:
+                        s._journal("delivery_checkpoint", {"round": tracker.rounds,
+                                   "unchanged": tracker.work.checkpoint[0], "quiet": tracker.work.checkpoint[1]})
+                watch = getattr(s, "_repair_watch", None)
+                if watch and watch.warning:
+                    if watch.stop:
+                        self._persist()
+                        s._emit(Event("info_note", {"text": watch.warning}))
+                        s._turn_text.append("\n" + watch.warning)
+                        return "repair_stalled"
+                    hint_next = (hint_next + " " + watch.warning).strip()
+                    watch.warning = ""
+                if retry_hint:
+                    hint_next = (hint_next + " " + retry_hint).strip()
+                    retry_hint = ""
+                if hint_next:
+                    # Distinguish a host observation from untrusted tool output.
+                    messages = [*messages, {"role": "user", "content": hint_next}]
+                hint_next = ""
                 if skip:
                     messages = messages[:skip[0]] + messages[skip[1]:]
                 if notice:
@@ -794,24 +1010,108 @@ class NativeBackend(Backend):
                     # Apply to resumed chats too, without changing stored user or system messages.
                     system = dict(messages[0], content=messages[0]["content"] + "\n" + recap.GUIDANCE)
                     messages = [system, *messages[1:]]
-                tools = self.tools.list_tools()
+                tools = offered()
+                if tracker and not committed:
+                    tools = tracker.offered(tools, pivot)
+                    if tracker.work and tracker.work.stable_prefix:
+                        # Do not change which tools the tracker actually offers.
+                        tools = sorted(tools, key=lambda t: t["function"]["name"])
+                review_first = (self.depth == 1 and iteration == 0 and self._remaining > 0
+                                and getattr(self, "_review_first", False) and not s.hooks
+                                and not self.tools.get("kaos_inspect_workspace"))
+                if review_first:
+                    from kaos.harness.review_context import INSPECT
+                    tools = [INSPECT]
+                    messages = [*messages, {"role": "user", "content":
+                        "If the supplied evidence answers the question, report the specific risks now. "
+                        "Distinguish predictions from observed behavior. If you need more evidence, "
+                        "call kaos_inspect_workspace. Never assume what an unseen file contains."}]
+                deciding = False
+                keep_menu = False
+                if committed and not retried_truncation and self._remaining > 0 and not s.hooks:
+                    from kaos.harness.delivery_window import decision, RESUME
+                    # Only the next request after a warning may reconsider an
+                    # unchanged revision. Never reset the four-cycle stop.
+                    repeated = (reconsider is not None and reconsider == check.passing
+                                and reconsider == last_decision and reconsider != reconsidered)
+                    if (decision(check, None if repeated else last_decision)
+                            and not self.tools.get("kaos_continue_work")):
+                        last_decision = check.passing
+                        deciding = True
+                        if repeated:
+                            reconsidered = check.passing
+                        # Tool schemas precede the conversation in many chat templates.
+                        # Keep the regular menu for cache-aware requests. Treat a tool
+                        # selection here as intent only, never as an authorized action.
+                        keep_menu = check.policy.cache_exchanges and bool(tools)
+                        if keep_menu:
+                            # A tracker may reorder functions or offer batched reads.
+                            # Reuse its exact projection only while still available.
+                            candidates = tools
+                            if tracker.work:
+                                from kaos.harness.efficiency import with_batch
+                                candidates = with_batch(tools)
+                            if previous_menu and all(t in candidates for t in previous_menu):
+                                tools = previous_menu
+                            question = (
+                                ("The same tool cycle repeated. Check the last result for failures. " if repeated else "")
+                                + "The commit and configured checks are verified. Compare with the request. "
+                                "Report changes, tests and limitations now. Only if a specific requirement "
+                                "remains unmet, select the next tool to resume work. This decision does not run it."
+                            )
+                        elif repeated:
+                            question = ("The same tool cycle repeated on the verified commit. "
+                                        "Check the last result for failures. Report changes, tests "
+                                        "and unresolved issues now, or call kaos_continue_work "
+                                        "with a different next step if work remains.")
+                        else:
+                            question = ("The commit and configured checks have been verified. Compare against "
+                                        "the original request. If work remains, call kaos_continue_work to "
+                                        "restore all tools. Otherwise report changes, tests and limitations now.")
+                        if not keep_menu:
+                            tools = [RESUME]
+                        messages = [*messages, {"role": "user", "content": question}]
+                        s._journal("delivery_decision", {"phase": "reconsider" if repeated else "offered"})
+                reconsider = None
                 if self.reserve_final_answer and self._remaining == 0:
                     tools = []
                     messages = [*messages, {"role": "user", "content":
                                 "Return the requested JSON plan now using the available information."}]
-                response = await self._guard(self.router.route(
-                    agent_id=s.agent_id, messages=messages,
-                    tools=tools, config=config, **more))
+                if adaptive:
+                    messages = adaptive.fit(messages, tools, self._context_limit(),
+                                            self._output_reserve())
+                request_config = config
+                if tracker and not retried_truncation:
+                    request_config = tracker.reply_config(config, self._output_reserve(), tools)
+                for attempt in range(2):
+                    try:
+                        response = await self._guard(self.router.route(
+                            agent_id=s.agent_id, messages=messages,
+                            tools=tools, config=request_config, **more))
+                        previous_menu = tools
+                        break
+                    except Exception as exc:
+                        # Retry a rejected prompt once without replaying tools or dropping hints.
+                        if attempt or not adaptive or live or getattr(exc, "kind", "") != "context":
+                            raise
+                        smaller = adaptive.fit(messages, tools, self._context_limit(), rejected=True)
+                        if smaller is messages:
+                            raise
+                        messages = smaller
             except Exception as e:  # noqa: BLE001
                 # Too long for the model: summarise once and try again.
                 if skip and getattr(e, "kind", "") == "context":
                     return "tool_loop"
                 if getattr(e, "kind", "") == "context" and not retried_context \
                         and (await self.compact(auto=True))["compacted"]:
+                    compressed = True
                     retried_context = True
                     continue
                 raise
             s._add_usage(response)
+            if adaptive:
+                adaptive.observe(messages, tools, (getattr(response, "usage", None) or {}).get(
+                    "prompt_tokens"), self._context_limit())
             # A provider may return a syntactically valid first call alongside
             # an unfinished second call, or drop the truncated batch entirely.
             # Neither warrants executing a partial edit. Preserve ordinary text
@@ -827,10 +1127,53 @@ class NativeBackend(Backend):
                 note = ("The model reached its output limit. No tools from that response ran. "
                         "Retrying with a smaller step.")
                 s._emit(Event("info_note", {"text": note}))
-                self.conversation.append({"role": "user", "content": (
+                instruction = (
                     "KAOS discarded your last generation at the output limit. No calls from it ran. "
-                    "Retry with one short, complete step. Split large writes into smaller edits.")})
+                    "Retry with one short, complete step. Split large writes into smaller edits.")
+                if tracker and tracker.plan.retention == "focused":
+                    retry_hint = instruction
+                else:
+                    self.conversation.append({"role": "user", "content": instruction})
                 continue
+            if (review_first and len(response.tool_calls or []) == 1
+                    and response.tool_calls[0].name == "kaos_inspect_workspace"):
+                s._journal("review_decision", {"phase": "inspect"})
+                args = response.tool_calls[0].input
+                reason = str(args.get("missing", ""))[:240] if isinstance(args, dict) else ""
+                retry_hint = "Read-only tools restored. Requested evidence " + json.dumps(reason)
+                continue
+            if deciding and keep_menu and response.tool_calls:
+                resumed_revision = last_decision
+                s._journal("delivery_decision", {"phase": "resumed"})
+                retry_hint = ("Work resumed. No tool ran during the decision. "
+                              "Perform the remaining step now, or report if complete.")
+                continue
+            if (deciding and len(response.tool_calls or []) == 1
+                    and response.tool_calls[0].name == "kaos_continue_work"):
+                # A model decision, never an executable action. Restore normal
+                # dispatch and all permission checks on the following request.
+                reason = response.tool_calls[0].input
+                text = str(reason.get("reason", ""))[:300] if isinstance(reason, dict) else ""
+                resumed_revision = last_decision
+                s._journal("delivery_decision", {"phase": "resumed"})
+                retry_hint = "Tools restored. Remaining work identified by the model: " + json.dumps(text)
+                continue
+            if (tracker and tracker.work and response.tool_calls
+                    and response.tool_calls[0].name == "read_files"
+                    and any(t["function"]["name"] == "read_files" for t in tools)
+                    and self.tools.get("read_files") is None):
+                from kaos.harness.efficiency import expand_reads
+                response.tool_calls = expand_reads(response.tool_calls)
+            # Decode before preview, permission decisions, journaling and verification.
+            # Never promote prose or an unrelated tool into a write.
+            if (tracker and tracker.work and len(response.tool_calls or []) == 1
+                    and response.tool_calls[0].name == "edit_file"
+                    and any(t["function"]["name"] == "edit_file" for t in tools)):
+                from kaos.harness.edit_arguments import exact_edit
+                edit = response.tool_calls[0]
+                canonical = exact_edit(edit.input)
+                if canonical is not None and canonical != edit.input:
+                    edit.input = canonical
             msg: dict = {"role": "assistant", "content": response.content or ""}
             if response.content:
                 shown = response.content + ("\n\n" if response.tool_calls else "")
@@ -862,11 +1205,27 @@ class NativeBackend(Backend):
             ahead: dict[str, asyncio.Future] = {}
             sub = self.tools.get("task")
             wanted = [tc for tc in response.tool_calls if tc.name == "task"]
-            if sub is not None and len(wanted) > 1 and not s.hooks:
+            approved = None
+            if (sub is not None and len(wanted) > 1 and not s.hooks
+                    and type(self)._run_calls is NativeBackend._run_calls
+                    and len({tc.id for tc in response.tool_calls}) == len(response.tool_calls)
+                    and all(isinstance(tc.input, dict) for tc in wanted)):
+                # Check project denials before speculative execution, even in auto mode.
+                approved = {}
                 for tc in wanted[:self.MAX_PARALLEL_TASKS]:
-                    ahead[tc.id] = asyncio.ensure_future(sub.handler(**dict(tc.input)))
+                    title = f"task {json.dumps(tc.input)[:160]}"
+                    approved[tc.id] = await s._decide(title, tool_kind(tc.name, tc.input),
+                                                      tc.input, tool=tc.name)
+                for tc in wanted[:self.MAX_PARALLEL_TASKS]:
+                    if approved[tc.id] and not self._cancelled:
+                        ahead[tc.id] = asyncio.ensure_future(sub.handler(**dict(tc.input)))
             try:
-                stopped = await self._run_calls(response.tool_calls, ahead)
+                if approved is None and tracker and tracker.work and not tracker.paused and type(self)._run_calls is NativeBackend._run_calls:
+                    approved = await self._parallel_lookups(response.tool_calls, ahead)
+                if approved is None:
+                    stopped = await self._run_calls(response.tool_calls, ahead)
+                else:
+                    stopped = await self._run_calls(response.tool_calls, ahead, approved)
             finally:
                 for fut in ahead.values():
                     fut.cancel()
@@ -876,6 +1235,10 @@ class NativeBackend(Backend):
             if finish and await finish.ready(self, response.tool_calls, results):
                 return finish.complete(self)
             action = guard.observe(response.tool_calls, results, bench=s.metadata.get("bench", False))
+            if reads and reads.finish(len(response.tool_calls)) and not action:
+                from kaos.harness.reviewer import PROMPT
+                s._journal("review_progress", {"repeated_batches": reads.repeat})
+                hint_next = PROMPT
             reminder = focus.observe(response.tool_calls, results) if focus else None
             if (feedback or reminder) and not action:
                 hint = feedback.observe(response.tool_calls, results) if feedback else None
@@ -883,6 +1246,16 @@ class NativeBackend(Backend):
                 if hint:
                     s._journal("test_feedback", {"hint": hint})
                     results[-1]["content"] += "\n[Kaos] " + hint
+            if (action == "stop" and tracker and self._remaining and not self._cancelled
+                    and not s._budget_gate() and await tracker.recover(
+                        self._task_message, self.conversation, getattr(s, "_incremental", None))):
+                s._journal("tool_loop", {"action": "recover"})
+                s._emit(Event("info_note", {"text": "Resuming from the last checked edit."}))
+                guard = LoopGuard()
+                self._persist()
+                continue
+            if action == "warn" and committed and resumed_revision == check.passing:
+                reconsider = resumed_revision
             if action:
                 note = ("The same tools returned identical results three times. Change approach "
                         "or finish with what you know. Another identical cycle will stop this turn."
@@ -895,6 +1268,19 @@ class NativeBackend(Backend):
                 if action == "stop":
                     self._persist()
                     return "tool_loop"
+            if getattr(s, "_incremental", None) and (
+                    s._incremental.policy.concise_delivery or s._incremental.history):
+                s._incremental.after_tools(response.tool_calls, results)
+            if tracker:
+                tracker.observe(response.tool_calls, results)
+            if progress and not action and progress.observe(response.tool_calls, results, msg):
+                # Shell commands can edit files too. Check the real worktree
+                # against the turn snapshot before saying it is unchanged.
+                try:
+                    changed = await asyncio.to_thread(s.workspace.changed_files, s._turn_snapshot)
+                    hint_next = progress.checkpoint(changed)
+                except (OSError, WorkspaceError, AttributeError):
+                    progress = None
             self._compact()
             self._persist()
         return "max_turn_requests"
@@ -912,7 +1298,32 @@ class NativeBackend(Backend):
             live.append(text)
             s._emit(Event("text", {"text": text}))
 
-    async def _run_calls(self, calls, ahead: dict) -> str | None:
+    async def _parallel_lookups(self, calls, ahead):
+        """Preflight independent built-in reads. Keep mixed batches and interactive prompts serial."""
+        from kaos.harness.efficiency import LOOKUPS
+        from kaos.harness.tools import WorkspaceTools
+
+        s = self._session
+        owner = getattr(self.tools, "workspace_tools", None)
+        if (type(owner) is not WorkspaceTools or s.hooks or s.permissions.mode != "auto"
+                or not 2 <= len(calls) <= 6 or len({c.id for c in calls}) != len(calls)
+                or any(c.name not in LOOKUPS or not isinstance(c.input, dict)
+                       or getattr(self.tools.get(c.name), "handler", None) != getattr(owner, c.name)
+                       for c in calls)):
+            return None
+        approved = {}
+        for c in calls:
+            if self._cancelled:
+                return None
+            title = f"{c.name} {json.dumps(c.input)[:160]}"
+            approved[c.id] = await s._decide(title, tool_kind(c.name, c.input), c.input, tool=c.name)
+        for c in calls:
+            if approved[c.id] and not self._cancelled:
+                ahead[c.id] = asyncio.create_task(asyncio.to_thread(
+                    self._run_tool, s.agent_id, c.name, dict(c.input)))
+        return approved
+
+    async def _run_calls(self, calls, ahead: dict, approved=None) -> str | None:
         """Run the tool calls of one step in order. Returns a stop reason when
         the turn was stopped, else None."""
         s = self._session
@@ -931,8 +1342,8 @@ class NativeBackend(Backend):
             call_id = s._tool_started(kind, title, tc.input)
             preview = _edit_preview(tc.name, tc.input, s.workspace) \
                 if kind == "edit" and s.permissions.mode == "ask" else ""
-            allowed = await s._decide(title, kind, tc.input, tool=tc.name,
-                                      preview=preview)
+            allowed = (approved[tc.id] if approved is not None and tc.id in approved else
+                       await s._decide(title, kind, tc.input, tool=tc.name, preview=preview))
             blocked = ""
             if allowed and s.hooks:
                 go, blocked = await asyncio.to_thread(
@@ -951,7 +1362,32 @@ class NativeBackend(Backend):
                     team_note = await asyncio.to_thread(
                         s.team_link.before_edit, str(tc.input.get("path") or ""))
                 try:
+                    if getattr(s, "_incremental", None):
+                        await s._incremental.before_tool(tc)
                     tool = self.tools.get(tc.name)
+                    watch = getattr(s, "_repair_watch", None)
+                    owner = getattr(self.tools, "workspace_tools", None)
+                    observe = (
+                        watch
+                        and owner
+                        and tc.name == "bash"
+                        and not tc.input.get("background")
+                        and tc.input.get("command")
+                        and tc.input.get("command") == getattr(s, "factory_check", None)
+                    )
+                    check = getattr(s, "_incremental", None)
+                    receipt = (check and check.receipt and check.reminder_tree and owner
+                               and tc.name == "bash" and not s.hooks
+                               and not tc.input.get("background") and tc.input.get("command"))
+                    history = (check and check.history and check.phase == "pending"
+                               and check.passing and not check.blocked and owner
+                               and not s.hooks and len(calls) == 1 and tc.name == "bash"
+                               and not tc.input.get("background") and tc.input.get("command"))
+                    if observe:
+                        prior = await asyncio.to_thread(incremental.stamp, s.workspace)
+                    if observe or receipt or history:
+                        owner._observed_result = None
+                        owner._observe_command = tc.input["command"]
                     if tc.id in ahead:
                         raw = await self._guard(ahead.pop(tc.id))
                     elif tool is not None and tool.is_async:
@@ -960,7 +1396,42 @@ class NativeBackend(Backend):
                     else:
                         raw = await self._guard(asyncio.to_thread(
                             self._run_tool, s.agent_id, tc.name, dict(tc.input)))
+                    if history:
+                        check.history.capture(tc, owner._observed_result)
+                    if receipt:
+                        recorded = owner._observed_result
+                        if (recorded and recorded.returncode == 0 and not recorded.output
+                                and not recorded.timed_out and not recorded.interrupted):
+                            check.quiet_call = tc
+                    if observe:
+                        recorded = owner._observed_result
+                        if (
+                            recorded
+                            and not (recorded.timed_out or recorded.interrupted)
+                            and recorded.returncode in (0, 1)
+                        ):
+                            current = await asyncio.to_thread(incremental.stamp, s.workspace)
+                            if current == prior:
+                                snap = await asyncio.to_thread(
+                                    s.workspace._shadow, "rev-parse", "HEAD"
+                                )
+                                await watch.observe(
+                                    s.workspace,
+                                    "worker",
+                                    current[0],
+                                    snap.stdout.strip(),
+                                    (recorded.output or "exit 1") if recorded.returncode else "",
+                                    s.factory_check,
+                                )
                     result, ok = (raw if isinstance(raw, str) else json.dumps(raw)), True
+                    if tc.name == "read_file" and getattr(self, "_review_reads", None) and not s.hooks:
+                        self._review_reads.record(self.tools, tc.input, result)
+                    if watch and watch.predicates and not watch.warning and tc.name == "read_file":
+                        from kaos.harness.decision_cases import predicate_contrast
+
+                        if suggestion := predicate_contrast(watch.predicates, result):
+                            watch.warning = suggestion
+                            watch.predicates = ()
                     if team_note:
                         result += "\n" + team_note
                 except asyncio.CancelledError:
@@ -970,12 +1441,22 @@ class NativeBackend(Backend):
                     raise
                 except Exception as e:  # noqa: BLE001 â€” fed back to the model
                     result, ok = f"Error: {type(e).__name__}: {e}", False
+                finally:
+                    if tc.name == "bash" and getattr(self.tools, "workspace_tools", None):
+                        self.tools.workspace_tools._observe_command = None
+                        self.tools.workspace_tools._observed_result = None
                 if s.hooks:
                     extra = await asyncio.to_thread(
                         s.hooks.post_tool, tc.name, dict(tc.input), ok, result,
                         str(s.workspace.root))
                     if extra:
                         result += "\n\n[from the person's hook]\n" + extra
+            reads = getattr(self, "_read_progress", None)
+            if reads:
+                reads.add(s.workspace, tc, ok, result)
+            ledger = getattr(getattr(s, "_incremental", None), "ledger", None)
+            if ledger and ok and not s.hooks:
+                ledger.record(tc, result)
             s._tool_finished(call_id, ok, result)
             s._emit(Event("tool_update", {"id": tc.id, "ok": ok,
                                           "output": result[:4000]}))
@@ -1461,17 +1942,41 @@ class Session:
             stop = "check_failed"
         return stop, changed
 
-    async def prompt(self, text: str, *, internal: bool = False, context=None) -> TurnResult:
+    async def prompt(self, text: str, *, internal: bool = False, context=None,
+                     delivery_plan: delivery.Delivery | None = None,
+                     verification: incremental.Verification | None = None) -> TurnResult:
         """Run one user turn. ``internal`` turns (reflection, review) are
         journaled but not counted as user turns."""
         if self.agent_id is None:
             raise RuntimeError("session not started")
+        if verification and (internal or self.hooks or not isinstance(self.backend, NativeBackend)
+                or self.backend.plan or self.permissions.mode in ("readonly", "plan") or context):
+            raise ValueError("Incremental verification requires a native implementation turn without hooks")
+        self._repair_watch = None
+        mode = (
+            verification.recovery if verification else getattr(self, "factory_recovery_mode", "off")
+        )
+        if mode in ("observe", "guard") and not (internal or self.hooks or context):
+            from kaos.harness.repair_history import History
+
+            self._repair_watch = History(mode, self._journal)
+            if mode == "guard" and isinstance(self.backend, NativeBackend):
+                from kaos.harness.decision_cases import rejection_candidates, scope_contrast
+
+                # Use the user's request or this worker's own assignment, never tool output.
+                request = text if verification else getattr(self, "factory_assignment", "")
+                self._repair_watch.warning = scope_contrast(request)
+                if not self._repair_watch.warning:
+                    self._repair_watch.predicates = rejection_candidates(request)
+        self._incremental = incremental.Incremental(self, verification, text) if verification else None
         t0 = time.time()
         self._turn_text, self._turn_tools, self._turn_errors = [], 0, 0
         self._assistant_chars = None
         self._after_tool = 0
         self._checks_passed = False
         snapshot = self.workspace.snapshot(f"turn {self.turns + 1}")
+        self._turn_snapshot = snapshot
+        self._delivery = delivery_plan if not internal else None
         sent = text
         if self._memory_pending and not internal:
             self._attach_memory(text)
@@ -1507,7 +2012,7 @@ class Session:
         interrupted = False
         changed = None
         try:
-            with _budget.within(self.ledger):     # agents started in this turn draw from it
+            with _budget.within(self.ledger), commit_environment(bool(verification and verification.require_commit)):
                 if context:
                     # A two-file proposal would omit pasted material. Use the regular tool loop.
                     stop = await self.backend.prompt(sent, context=context)
@@ -1523,6 +2028,19 @@ class Session:
                     stop, changed = await self._check_edits(snapshot, text, stop, command)
                     if feedback is not None and changed:
                         stop = await feedback.confirm(self, command, stop)
+                if self._incremental and stop not in ("cancelled", "budget"):
+                    await self._incremental.advance(final=True)
+                    await self._incremental.validate_project()
+                    review = self._incremental.review
+                    if review and review.policy.targets and not review.cases:
+                        self._turn_text.append("\nNo unambiguous boundary tests generated.")
+                    if review and review.warning and self._incremental.ok:
+                        self._turn_text.append("\n" + review.warning)
+                    if not self._incremental.ok:
+                        self._checks_passed = False
+                        self._turn_text.append("\nVerification incomplete. " + self._incremental.note)
+                        if stop in ("end_turn", "stop", "completed"):
+                            stop = "check_failed"
         except asyncio.CancelledError:
             # The client abandoned the turn. It still happened: record it, so
             # /undo and the transcript line up with what the person saw.

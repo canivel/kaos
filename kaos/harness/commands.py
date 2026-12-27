@@ -461,6 +461,9 @@ class Commands:
                      "for a fresh one.", "dim")
 
     async def _resume(self, arg: str) -> None:
+        if self.hooks.get("desktop_ui"):
+            self.say("Select a conversation in the sidebar to resume it.", "dim")
+            return
         sid = self.session.agent_id or ""
         self.say(f"This conversation: kaos chat --resume {sid[-8:]}", "")
         self.say("The most recent one here: kaos chat --continue   ·   all of them: "
@@ -622,6 +625,9 @@ class Commands:
                         await client.select_model(sid, arg)
                         self.say(f"Current model: {client.model_choices(sid)[1]}", "ok")
                     return
+            if self.hooks.get("desktop_ui"):
+                self.say("Choose Kaos in Settings to set the model order for your next conversation.", "dim")
+                return
             self.say(f"This conversation runs {self._me()}, which chooses its own model. "
                      "Start `kaos chat -a native` to use the KAOS agent with your order "
                      "of models.", "dim")
@@ -677,6 +683,9 @@ class Commands:
             self.say(f"  {a['name']:<12} " + ("ready" if a["available"]
                                                else f"missing {a['missing']}"),
                      "" if a["available"] else "dim")
+        if self.hooks.get("desktop_ui"):
+            self.say("Select an agent in Settings. Use /race, /swarm or /second for multiple agents.", "dim")
+            return
         self.say("Use one with `kaos chat -a <name>`; put several to work with /race, "
                  "/swarm, /second.", "dim")
 
@@ -927,6 +936,9 @@ class Commands:
         from kaos.harness import shared
         if shared.load(shared.home(self.session.workspace.root)) is not None:
             return False
+        if self.hooks.get("desktop_ui"):
+            self.say("Open Team to create a team or join one and link this project.", "dim")
+            return True
         self.say("This project is not a team's yet. `kaos team create <name>` starts a team "
                  "and `kaos team link` adds this project to it (or use Team in the app).",
                  "dim")
@@ -1095,6 +1107,9 @@ class Commands:
             if arg:
                 self.say(f"There is no agent called '{arg.split()[0]}' here.", "warn")
             if not names:
+                if self.hooks.get("desktop_ui"):
+                    self.say("Connect a second agent in Settings.", "dim")
+                    return
                 self.say("No other agent is set up on this computer. `kaos up` shows what "
                          "is missing.", "dim")
                 return
@@ -1286,6 +1301,9 @@ class Commands:
     async def _connectors(self, arg: str) -> None:
         from kaos.harness import connectors
         lines = connectors.status_lines(self.session.connector_status)
+        if not lines and self.hooks.get("desktop_ui"):
+            self.say("Open Connectors to add a connection.", "dim")
+            return
         for line in lines or ["No connectors in this conversation. Add one with "
                               "`kaos connectors add` or in the app."]:
             self.say(line, "" if lines else "dim")

@@ -182,6 +182,8 @@ class WorkspaceTools:
             return (f"Started in the background as {bid}. Read its output with "
                     f"bash_output(id=\"{bid}\") and stop it with bash_stop(id=\"{bid}\").")
         r = self.ws.run(command, timeout=min(int(timeout or 120), 1800))
+        if getattr(self, "_observe_command", None) == command:
+            self._observed_result = r
         if r.returncode == 0 and not r.output and not r.interrupted and not r.timed_out:
             return "[exit code 0, no output]"
         out = r.render()

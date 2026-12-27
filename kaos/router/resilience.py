@@ -47,6 +47,8 @@ _MARKERS = {
     "rate_limit": ("rate limit", "rate_limit", "ratelimit", "too many requests",
                    "usage limit", "limit reached", "quota", "returned empty response"),
     "context": ("context length", "context window", "prompt is too long",
+                "exceeds the available context size", "exceed_context_size",
+                "context_length_exceeded",
                 "too many tokens", "maximum context", "input is too long"),
     "overloaded": ("overloaded", "service unavailable", "bad gateway",
                    "internal server error", "gateway timeout", "temporarily unavailable"),
@@ -135,6 +137,20 @@ def classify(error: BaseException, *, now: float | None = None) -> Failure:
         wait = _retry_after(text, now)
 
     kind = _BY_STATUS.get(status) if isinstance(status, int) else None
+    if status in (400, 422):
+        # HTTPStatusError often includes only the status and URL. Inspect the
+        # structured provider error without copying its contents into logs.
+        try:
+            payload = response.json()
+            record = payload.get("error", payload)
+            if isinstance(record, dict):
+                reason = " ".join(str(record.get(k, "")) for k in ("message", "code", "type"))
+            else:
+                reason = str(record)
+        except Exception:
+            reason = ""
+        if any(marker in (low + " " + reason.lower()) for marker in _MARKERS["context"]):
+            kind = "context"
     if kind is None:
         # Words first: they are less ambiguous than a bare number in a message.
         for name in ("refused", "auth", "rate_limit", "context", "overloaded", "network"):

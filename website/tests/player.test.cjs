@@ -37,13 +37,24 @@ test('the parallel agents demo and benchmark copies match their sources',()=>{
 test('the comparison follows the hero and matches all 396 first attempts',()=>{
   const home=read('index.html');
   assert.match(home,/<\/section>\s*<section class="wrap fixes" id="benchmarks"/);
-  const board=home.split('id="benchmarks"')[1].split('</section>')[0];
+  const fresh=home.split('id="benchmarks"')[1].split('</section>')[0];
+  const report=read('../docs/benchmarks-41.md');
+  assert.match(fresh,/Five new projects/);
+  assert.match(fresh,/20 percentage points/);
+  const rows=[...fresh.matchAll(/<tr><th scope="row">(.+?)<\/th>(.*?)<\/tr>/g)];
+  assert.equal(rows.length,3);
+  for(const [,name,cells] of rows) {
+    const data=[...cells.matchAll(/<td[^>]+>([^<]+)<\/td>/g)].map(m=>m[1]);
+    assert.equal(data.length,3);
+    assert.ok(report.includes('| '+[name==='Kaos'?'Kaos Factory':name,...data].join(' | ')+' |'));
+  }
+  const board=read('docs.html').split('id="earlier-benchmarks"')[1].split('</section>')[0];
   assert.match(board,/132 projects/);
   assert.match(board,/four Kaos 4\.0 development builds/);
   const trials=['frontier','interaction','prose','sequence'];
   const runs=trials.flatMap(k=>require('../../benchmarks/factory/products/'+k+'-results/scores.json'));
   assert.equal(runs.length,396);
-  const docs=read('docs.html').split('id="benchmarks"')[1].split('</section>')[0];
+  const docs=board.split('<h3>Completion rate by trial')[1];
   for(const [name,arm] of [['Kaos','adaptive'],['OpenHands','openhands'],['OpenCode','opencode']]){
     const group=runs.filter(r=>r.arm===arm);
     assert.equal(group.length,132);

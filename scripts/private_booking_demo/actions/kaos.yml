@@ -1,0 +1,65 @@
+name: Kaos delivery
+run-name: Kaos delivery ${{ inputs.ticket }}
+on:
+  workflow_dispatch:
+    inputs:
+      candidate: {type: string, required: true}
+      base: {type: string, required: true}
+      digest: {type: string, required: true}
+      ticket: {type: string, required: true}
+permissions:
+  contents: read
+concurrency:
+  group: private-site
+  cancel-in-progress: false
+env:
+  GH_TOKEN: ${{ github.token }}
+  CANDIDATE: ${{ inputs.candidate }}
+  BASE: ${{ inputs.base }}
+  DIGEST: ${{ inputs.digest }}
+  TICKET: ${{ inputs.ticket }}
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify candidate
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/check.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/check.py"
+          python "$RUNNER_TEMP/check.py" ci check
+  dev:
+    needs: ci
+    environment: dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify candidate
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/check.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/check.py"
+          python "$RUNNER_TEMP/check.py" dev check
+      - name: Confirm Kaos promotion
+        run: python "$RUNNER_TEMP/check.py" dev confirm
+  staging:
+    needs: dev
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify candidate
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/check.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/check.py"
+          python "$RUNNER_TEMP/check.py" staging check
+      - name: Confirm Kaos promotion
+        run: python "$RUNNER_TEMP/check.py" staging confirm
+  prod:
+    needs: staging
+    environment: prod
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify candidate
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/check.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/check.py"
+          python "$RUNNER_TEMP/check.py" prod check
+      - name: Confirm Kaos promotion
+        run: python "$RUNNER_TEMP/check.py" prod confirm

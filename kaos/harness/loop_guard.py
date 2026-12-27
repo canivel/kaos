@@ -12,13 +12,29 @@ _METER = re.compile(r"(?:\n\[you have run this exact command \d+ times with the 
                     r"\n\[time: [^\n]*\]\Z")
 
 
+# Compare test summaries without their wall-clock field. Keep all test
+# names, assertions, counts, exit codes and application timings verbatim.
+_SUMMARY_TIME = re.compile(
+    r"(?m)^(?P<summary>[= ]*\d+ (?:failed|passed|errors?|skipped|xfailed|xpassed|warnings?)"
+    r"(?:, \d+ (?:failed|passed|errors?|skipped|xfailed|xpassed|warnings?))* in "
+    r"|test result: (?:ok|FAILED)\..*; finished in "
+    r"|(?:Tests run: \d+, Failures: \d+, Errors: \d+, Skipped: \d+).*Time elapsed: )"
+    r"\d+(?:\.\d+)?(?= ?s(?:[ =]*$| -- ))"
+)
+
+
+def comparison_output(output):
+    """Normalize only for cycle detection. The tool transcript stays intact."""
+    return _SUMMARY_TIME.sub(r"\g<summary><elapsed>", output)
+
+
 class LoopGuard:
     """Warn after three matching cycles, stop only if the next cycle matches.
 
     Compare complete batches so every tool request has an answer. Tool IDs and
     assistant commentary are incidental. A change in results breaks the cycle.
     """
-    MAX_PERIOD = 8
+    MAX_PERIOD = 64
 
     def __init__(self):
         self.history = deque(maxlen=self.MAX_PERIOD * 3)
@@ -28,8 +44,10 @@ class LoopGuard:
         batch = []
         for call, reply in zip(calls, results, strict=True):
             output = reply["content"]
-            if bench and call.name == "bash":
-                output = _METER.sub("", output)
+            if call.name == "bash" and isinstance(output, str):
+                if bench:
+                    output = _METER.sub("", output)
+                output = comparison_output(output)
             batch.append((call.name, call.input, output))
         digest = hashlib.sha256(json.dumps(batch, sort_keys=True).encode()).digest()
         self.history.append(digest)
