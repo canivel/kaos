@@ -1,5 +1,7 @@
 # Kaos recordings
 
+[One subtitle test across Kaos, OpenCode and OpenHands](https://youtu.be/hATShVFpq1w) · [Captions](subtitle.vtt) · [Cover](covers/subtitle-cover.jpg)
+
 [Retry one worker when an import fails](https://youtu.be/BjmRFUG8Hgo) · [Captions](missing-export.vtt) · [Cover](covers/missing-export-cover.jpg)
 
 [How your model divides a Factory build](https://youtu.be/TIF-EUXx7I8) · [Captions](adaptive.vtt) · [Cover](covers/adaptive-cover.jpg)

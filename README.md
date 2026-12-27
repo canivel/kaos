@@ -52,6 +52,8 @@ A skipped suite can still return exit code zero. Kaos flags recognized empty and
 
 ### Five six-module projects with local Qwen4
 
+[Watch the one-minute subtitle test on YouTube](https://youtu.be/hATShVFpq1w).
+
 | Harness | Correct on first attempt | Median active time | Uncached tokens across five projects |
 | --- | ---: | ---: | ---: |
 | Kaos Factory | 100% | 34.7 s | 71,195 |
@@ -408,7 +410,7 @@ Automatic regression validation requires an offline test suite that runs in a cl
 
 Starting with Desktop 3.14.6, click [Restart to update](docs/app.md#software-updates) at the top right when a compatible update is ready. Kaos reopens your conversation with unsent text in place.
 
-**Upgrading from 3.x? Use the full installer for 4.1.0.** Finish active work and quit Kaos before replacing the app. [See the upgrade instructions](docs/app.md#software-updates).
+**Upgrading from 3.x or 4.0? Use the full installer for 4.1.0.** Finish active work and quit Kaos before replacing the app. [See the upgrade instructions](docs/app.md#software-updates).
 
 Bring Git and a signed-in coding agent, API key or local model. Python is included. Both Mac installers are signed with Developer ID and notarized by Apple. The [download page](https://www.kaosharness.com/download) recommends a build when it can identify your Mac. On M-series Macs, choose Apple silicon. If macOS blocked an earlier 3.7.0 copy, [download the updated installer](https://www.kaosharness.com/download) and replace Kaos in Applications. The Windows installer is unsigned, and ordinary Windows shell commands run without a sandbox. [Installation and limitations](docs/app.md#install) · [Release checksums](https://github.com/canivel/kaos/releases/latest)
 

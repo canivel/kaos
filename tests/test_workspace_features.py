@@ -291,7 +291,11 @@ async def test_packaged_host_fallback_and_no_retry(monkeypatch, hub):
     monkeypatch.setattr(setup_check, "cli_binary", lambda: program)
     machines.prepare_desktop()
     machines.prepare_desktop()
-    assert (root / ".kaos/factory-station").resolve() == program
+    launcher = root / ".kaos/factory-station"
+    if machines.os.name == "posix":
+        assert launcher.resolve() == program
+    else:
+        assert not launcher.is_symlink() and not launcher.exists()
     calls = []
 
     async def transport(host, packet, *, bundled=False):

@@ -1,0 +1,31 @@
+WEBVTT
+
+00:00:00.400 --> 00:00:04.600
+What should happen if you mute a selection that's zero seconds long?
+
+00:00:05.000 --> 00:00:09.900
+Here's a subtitle. I put the cursor right in the middle, and click mute.
+
+00:00:10.500 --> 00:00:15.900
+I haven't selected anything. So every word should still be on screen.
+
+00:00:16.500 --> 00:00:21.800
+We asked three coding tools to build that timeline, with the same local model.
+
+00:00:22.100 --> 00:00:27.900
+The versions from OpenCode and OpenHands both deleted the subtitle. Kaos kept it.
+
+00:00:28.600 --> 00:00:34.200
+Here's the actual Factory run. Six workers built different parts of the editor.
+
+00:00:34.600 --> 00:00:40.600
+Kaos checked their work together, including four edits that should leave the data unchanged.
+
+00:00:41.000 --> 00:00:47.100
+We first saw this problem in scheduling. The same check worked here, in a different project.
+
+00:00:47.600 --> 00:00:53.900
+Kaos passed all five new projects. The other two passed four each, using fewer uncached tokens.
+
+00:00:54.400 --> 00:00:58.900
+That's a difference of one project. You can inspect the results in the docs.

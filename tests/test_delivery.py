@@ -1,4 +1,5 @@
 # ruff: noqa: F811 -- pytest injects fixtures by name
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -89,7 +90,7 @@ async def test_missing_executable_then_chmod_then_real_commit(afs, repo):
         repo,
         [
             shell("echo ok > run.sh"),
-            shell("chmod +x run.sh"),
+            shell("chmod +x run.sh" if os.name == "posix" else "git status --short"),
             shell("git add run.sh && git -c user.name=t -c user.email=t@t commit -qm test"),
             reply("done"),
         ],
@@ -99,7 +100,9 @@ async def test_missing_executable_then_chmod_then_real_commit(afs, repo):
             "Build", delivery_plan=plan("deliverables", executables=("run.sh",), track_head=True)
         )
         assert "Missing or empty output: run.sh" in router.seen[0][-1]["content"]
-        assert "not executable" in router.seen[1][-1]["content"]
+        # Windows has no POSIX executable bit. Keep exercising the commit gate.
+        assert ("not executable" in router.seen[1][-1]["content"]) == (os.name == "posix")
+        assert "Git HEAD unchanged" in router.seen[1][-1]["content"]
         assert "Git HEAD unchanged" in router.seen[2][-1]["content"]
         assert "Git HEAD unchanged" not in str(router.seen[-1])
         assert "Workspace changed" in router.seen[-1][-1]["content"]
@@ -312,7 +315,7 @@ async def test_multistep_delivery_checks_connection_without_claiming_success(afs
         assert "Only new files" in notes[2] and "Connect the CLI" in notes[2]
         assert sum("Only new files" in n for n in notes) == 1
         assert "app.py" in notes[4] and "fmt.py" in notes[4]
-        assert subprocess.check_output([sys.executable, "-B", "app.py"], cwd=repo) == b"ABC\n"
+        assert subprocess.check_output([sys.executable, "-B", "app.py"], cwd=repo, text=True) == "ABC\n"
         await session.prompt(task, delivery_plan=Delivery.from_request(task, calls=4))
         assert "Connect the CLI" not in router.seen[-1][-1]["content"]
         assert router.offers[-1] != {"todo_write"}

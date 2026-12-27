@@ -246,14 +246,14 @@ close the app.
 
 ## Software updates
 
-**Upgrading from Kaos 3.x to 4.0.0 requires the [full installer](https://www.kaosharness.com/download).** The old desktop runtime lacks an encryption component that Kaos 4.0 loads on startup.
+**Upgrading from Kaos 3.x or 4.0 to 4.1.0 requires the [full installer](https://www.kaosharness.com/download).** This release adds dependencies for WebSockets and QR codes. A small application update cannot install them.
 
 1. Finish any running tasks. Open **Settings → Software updates** and click **Check now**.
 2. Choose **Get the installer** and download the build for your computer. If the button is unavailable, use the download link above.
 3. Quit Kaos and replace the application. Keep your existing Kaos data directory.
-4. Reopen Kaos and confirm version **4.0.0** in Settings. You can leave automatic updates enabled.
+4. Reopen Kaos and confirm version **4.1.0** in Settings. You can leave automatic updates enabled.
 
-We verified that the Mac upgrade from 3.14.7 preserved the automatic update setting, learning mode, interface preference and call budget across a restart.
+For the previous 4.0 release, we verified that the Mac upgrade from 3.14.7 preserved the automatic update setting, learning mode, interface preference and call budget across a restart.
 
 Open **Settings → Software updates**. In Simple mode, select **Updates** on the home screen. The switch takes effect immediately. Close the panel when you’re done.
 

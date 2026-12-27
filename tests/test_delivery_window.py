@@ -146,7 +146,7 @@ async def test_warning_does_not_offer_closeout_after_changed_tree(afs, repo, cac
         shell("touch not_run")
         if cached
         else reply(calls=[("kaos_continue_work", dict(reason="Check"))]),
-        shell(": > a.txt"),
+        shell("python -c \"open('a.txt', 'w').close()\""),
         *[shell("echo issue") for _ in range(3)],
         reply("Unresolved"),
     ]

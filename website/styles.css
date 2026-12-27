@@ -575,7 +575,7 @@ body:has(.scene.paused) .memory-art path{animation-play-state:paused}
 .fixes tbody tr:first-child{background:linear-gradient(94deg,#281d43,#1d172e)}
 .fixes tbody tr:first-child>*{color:#cbb7ff;border-color:#443461}
 .fixes p.method{color:#aba8bb;font-size:14px;max-width:100ch}
-.fixes a.link{margin-top:16px}
+.fixes a.link{margin:16px 26px 0 0}
 @media(min-width:761px) and (max-width:1120px){
   .top nav{gap:16px;font-size:14px;margin-left:0}
   .top .actions{gap:14px}

@@ -56,7 +56,7 @@
   </div>
 </header>
 <main id="main" class="guide wrap">
-<div class="docs-hero"><p class="label">Kaos &nbsp; / &nbsp; 4.0.0</p><h1>Documentation</h1>
+<div class="docs-hero"><p class="label">Kaos &nbsp; / &nbsp; 4.1.0</p><h1>Documentation</h1>
 <p>Connect a model, try your first build and share checks with your team.</p>
 <div class="doc-links"><a href="guides/photo-import.html">Learn from two builds →</a><a href="blog/kaos-builds-kaos.html">How we used Kaos →</a><a href="#articles">Browse written tutorials ↓</a><a href="tutorials.html">Video library ↗</a><a href="#reference">Quick answers ↓</a></div></div>
 <!-- guides:start -->
@@ -155,16 +155,18 @@
 <a href="#install"><span>01</span>Connect your first model</a>
 <a href="#factory"><span>02</span>Build from one prompt</a>
 <a href="#build-result"><span>03</span>Try the result</a>
-<a href="#checks"><span>04</span>Keep a fix across models</a>
-<a href="#linked-functions"><span>05</span>Check a feature end to end</a>
-<a href="#team"><span>06</span>Share checks with teammates</a>
-<a href="#routing"><span>07</span>Change models</a>
-<a href="#patterns"><span>08</span>Reuse a project plan</a>
-<a href="#schedule"><span>09</span>Schedule work</a>
-<a href="#recovery"><span>10</span>Continue interrupted work</a>
-<a href="#troubleshooting"><span>11</span>Unblock a waiting task</a>
-<a href="#phone-chat"><span>12</span>Try local remote access</a>
-<a href="#benchmarks"><span>13</span>Compare benchmark results</a>
+<a href="#project-conversations"><span>04</span>Set business rules</a>
+<a href="#checks"><span>05</span>Keep a fix across models</a>
+<a href="#linked-functions"><span>06</span>Check a feature end to end</a>
+<a href="#team"><span>07</span>Share checks with teammates</a>
+<a href="#routing"><span>08</span>Change models</a>
+<a href="#patterns"><span>09</span>Reuse a project plan</a>
+<a href="#schedule"><span>10</span>Schedule work</a>
+<a href="#recovery"><span>11</span>Continue interrupted work</a>
+<a href="#troubleshooting"><span>12</span>Unblock a waiting task</a>
+<a href="#phone-chat"><span>13</span>Try local remote access</a>
+<a href="#benchmarks"><span>14</span>Compare benchmark results</a>
+<a href="#earlier-benchmarks"><span>15</span>Earlier results</a>
 </div>
 <a class="devlink" href="tutorials.html">All video tutorials →</a>
 <a class="devlink" href="developers.html">CLI and MCP →</a></aside>
@@ -178,6 +180,10 @@
 <section id="build-result"><span id="run-plan"></span><span id="browser"></span><h2>Try the result</h2>
 <p>Open the preview and try the feature yourself. Check the test results and changed files before you choose <strong>Apply</strong>. If your computer needs a browser or simulator, check the run plan for setup instructions.</p>
 <p><a href="guides/preflight.html">Read the tutorial →</a> · <a href="learn/preflight.html">Watch the video →</a></p></section>
+<section id="project-conversations"><h2>Set a business rule for a project</h2>
+<p>Open <strong>Software factory → Project overview</strong> and choose the project folder. In <strong>Goals &amp; review</strong>, save a rule such as “Allow check-in on checkout day. Never double-book a night.” Mark any files that always need your approval.</p>
+<p>Describe the change and choose <strong>Start work</strong>. In <strong>Follow work</strong>, open <strong>Review changes</strong> to see what passed and which decisions still need you. Confirm the dates before applying the change.</p>
+<p><a href="https://github.com/canivel/kaos/blob/desktop-v4.1.0/docs/private-workspace.md">Follow the booking example ↗</a></p></section>
 <section id="checks"><span id="derived-checks"></span><span id="capture-preview"></span><span id="verification"></span><h2>Keep a fix across models</h2>
 <p>Open <strong>Learning</strong> to review a proposed check. With automatic learning enabled, Kaos can run saved checks when another model edits the project. Retire a check when your requirements change.</p>
 <p><a href="guides/cross-model.html">Read the tutorial →</a> · <a href="learn/cross-model.html">Watch the video →</a></p></section>
@@ -203,9 +209,28 @@
 <p>Look for <strong>Waiting for your permission</strong> above the chat box. Open <strong>Review details</strong>, then choose <strong>Allow once</strong> or <strong>Deny</strong>. If tests cannot start, check that the required tools are installed.</p>
 <p><a href="guides/requests.html">Read the tutorial →</a> · <a href="learn/requests.html">Watch the video →</a></p><a href="assets/permission.webp"><img class="plan-shot" loading="lazy" width="980" height="640" src="assets/permission.webp" alt="Allow once and Deny above the message box"></a></section>
 <section id="phone-chat"><span id="team-preview"></span><span id="review-preview"></span><h2>Try local remote access</h2>
-<p>Phone chat and team queues are development previews that require separate setup. Keep Kaos running on the host computer. Review device requests before pairing and end access when you finish.</p><p><a href="https://github.com/canivel/kaos/blob/desktop-v4.0.0/docs/phone-chat.md">Local preview setup ↗</a></p>
+<p>Phone chat and team queues are development previews that require separate setup. Keep Kaos running on the host computer. Review device requests before pairing and end access when you finish.</p><p><a href="https://github.com/canivel/kaos/blob/desktop-v4.1.0/docs/phone-chat.md">Local preview setup ↗</a></p>
 </section>
-<section id="benchmarks"><p class="label">Kaos 4.0 · Benchmark results</p>
+<section id="benchmarks"><p class="label">Kaos 4.1 · Five new projects</p>
+<h2>Can an empty edit delete a subtitle?</h2>
+<p>Imagine a subtitle that appears at second one and disappears at second four. The editor mutes everything from second three up to second three. That selection has no duration. The subtitle should stay.</p>
+<p>We ran the same edit against three implementations. Only the Kaos version preserved the subtitle. Factory ran four checks for edits that should change nothing. The rule came from an earlier scheduling problem. That replay is excluded from the scores.</p>
+<p>Kaos passed 100% of five new projects. OpenCode and OpenHands SDK each passed 80%. All three handled shared files, transit routes, missing packets and refrigerated freight. Each project contributes 20 percentage points. Five projects cannot establish a general ranking.</p>
+<p>The tools used the same local Qwen4 model and project instructions. Kaos got six structured assignments. The others chose how to divide one request. Kaos used the most uncached tokens. Timing excludes model startup and logged cleanup after a response.</p>
+<p><a href="https://youtu.be/hATShVFpq1w">Watch the one-minute walkthrough ↗</a> · <a href="https://github.com/canivel/kaos/blob/desktop-v4.1.0/docs/benchmarks-41.md">Scoring, timing and limitations ↗</a></p>
+</section>
+<section id="earlier-benchmarks"><p class="label">Kaos 4.0 · Earlier benchmark · 132 projects</p>
+<div class="trial-table" tabindex="0" role="region" aria-label="Earlier results">    <table aria-label="First attempts on 132 projects across four Kaos 4.0 development builds">
+      <thead><tr><th scope="col">Harness</th><th scope="col">Completed</th><th scope="col">Median time</th><th scope="col">Calls per task</th><th scope="col">Code passed<br>separately</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Kaos</th><td data-label="Completed">82.6%</td><td data-label="Median time">21.1 s</td><td data-label="Calls per task">6.8</td><td data-label="Code passed separately">82.6%</td></tr>
+        <tr><th scope="row">OpenHands</th><td data-label="Completed">56.8%</td><td data-label="Median time">38.4 s</td><td data-label="Calls per task">14.8</td><td data-label="Code passed separately">87.9%</td></tr>
+        <tr><th scope="row">OpenCode</th><td data-label="Completed">42.4%</td><td data-label="Median time">47.4 s</td><td data-label="Calls per task">15.9</td><td data-label="Code passed separately">82.6%</td></tr>
+      </tbody>
+    </table>
+    <p class="method">Completion required working code, only the requested changes and a successful finish within budget. We also tested the files separately, even if the agent ran out of time or calls.</p>
+    <p class="method">First attempts across four Kaos 4.0 development builds. Of 109 Kaos completions, 18 needed review. Times include failed attempts.</p>
+</div>
 <h2>What counts as finished?</h2>
 <p>We gave Kaos, OpenHands and OpenCode the same 132 small projects. Each had one attempt per project with local Qwen4, up to 24 model calls and 180 seconds. A completion required a successful exit, changes confined to the requested files and passing smoke, project and hidden tests.</p>
 <h3>Completion rate by trial</h3>

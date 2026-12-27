@@ -7,8 +7,10 @@ from collections import Counter
 from dataclasses import dataclass
 import json
 import re
+import shlex
 import subprocess
 
+from kaos.harness import hostos
 from kaos.harness.contracts import Contracts, Review
 from kaos.harness.delivery import _head
 from kaos.harness.workspace import WorkspaceError
@@ -202,9 +204,17 @@ class Incremental:
         if not await self.s._decide("Verify " + command, "execute", detail, tool="bash"):
             self.blocked = True
             return "Verification permission denied."
-        r = await asyncio.to_thread(
-            self.s.workspace.run, command, timeout=self.policy.timeout, pipefail=True
-        )
+        # Kaos generates these fixed probes as POSIX-quoted argument lists.
+        # PowerShell cannot interpret the embedded quotes in their JSON inputs.
+        generated = any(p and command == p.command for p in (self.acceptance, self.behavior))
+        if generated and hostos.is_powershell():
+            r = await asyncio.to_thread(
+                self.s.workspace.run_argv, shlex.split(command), timeout=self.policy.timeout
+            )
+        else:
+            r = await asyncio.to_thread(
+                self.s.workspace.run, command, timeout=self.policy.timeout, pipefail=True
+            )
         issue = self._evaluate(r, command, expected, baseline)
         if self.ledger:
             try:

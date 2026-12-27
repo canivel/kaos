@@ -128,13 +128,18 @@ def test_pin_both_sources(tmp_path):
         p.write_text(saved)
 
 
-async def test_public_green_is_insufficient(afs, repo):
+@pytest.mark.parametrize("direct", [False, True])
+async def test_public_green_is_insufficient(afs, repo, monkeypatch, direct):
+    from kaos.harness import hostos
+
+    if direct:
+        monkeypatch.setattr(hostos, "is_powershell", lambda: True)
     (repo / "rules.md").write_text(RULE)
     (repo / "catalog.py").write_text("pass")
     (repo / "case.py").write_text(TEST)
 
     def change(code):
-        return shell("printf %s " + shlex.quote(code) + " >catalog.py")
+        return reply(calls=[("write_file", {"path": "catalog.py", "content": code})])
 
     s, r = setup(afs, repo, [change(BAD), change(GOOD), reply("ok")])
     async with s:
