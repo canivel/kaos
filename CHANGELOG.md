@@ -2,6 +2,17 @@
 
 All notable changes to KAOS are documented here.
 
+## [4.1.0] - 2026-12-27
+
+- Factory can replay independent Python sessions across dependent assignments. Desktop, CLI and MCP report isolation failures and unexpected changes during reads.
+- Factory can generate checks for duplicates, tied results and overlapping windows from project examples. Confirmed outputs show their source. Existing business approvals still apply.
+- For supported single-function repairs, the planner proposes inputs. Review unconfirmed outputs in Factory. An explicit one-file instruction limits edits even when a planner asks for additional files.
+- Follow several requests in a project conversation. Link related work, inspect the files that changed and review decisions that could affect a business goal.
+- Factory can reuse an unchanged project assertion when a planner supplies no proven example. Desktop, CLI and MCP distinguish checks awaiting approval from checks that already run.
+- Factory checks atomic updates and record selection against examples from the project. When a planner prediction contradicts a verified requirement, Kaos explains why it needs review and keeps automatic apply disabled.
+- Scan a private GitHub repository for existing workflows and missing dev, staging and production resources. Setup and release have separate approvals.
+- Optionally verify the deployed commit and a numeric metric on each environment. A failed release restores affected Git branches when it is safe to do so. Kaos flags live recovery it cannot confirm. Hosting connections must already exist.
+
 ## [4.0.0] - 2026-12-17
 
 - Software Factory can [check several functions together](docs/factory-examples.md#check-a-chain-of-functions) using literal project assertions. It can join branches that use the same inputs and check how state changes across repeated actions.

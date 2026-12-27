@@ -211,15 +211,17 @@ def history(obj):
 
 @factory.command()
 @click.argument("run_id")
-@click.option("--summary", is_flag=True, help="Show outputs, example results, input changes and retry diagnostics without the patch or logs.")
+@click.option("--summary", is_flag=True, help="Show outputs, example results, cross-worker state checks, input changes and retry diagnostics without the patch or logs.")
 @click.pass_obj
 def show(obj, run_id, summary):
     """Read a build, including the patch, test output and evidence."""
     run = execute(lambda: obj[0].get(run_id))
     if summary:
-        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed", "diagnosis", "recovery", "example_results", "example_audit", "disputed_examples")
+        keys = ("id", "state", "cwd", "files", "delivery", "result", "verify", "exit", "error", "unconfirmed", "diagnosis", "recovery", "example_results", "example_audit", "disputed_examples", "state_checks", "input_checks", "pending_inputs")
         from kaos.harness.specialists import evaluation_summary
+        from kaos.harness.acceptance_examples import proof_summary
         result = {k: run[k] for k in keys if k in run}
+        result.update(proof_summary(run))
         result["workers"] = [
             dict(number=i, label=w.get("label", ""), after=w.get("after", []), state=w["state"])
             for i, w in enumerate(run.get("workers", []), 1)
@@ -244,7 +246,7 @@ def show(obj, run_id, summary):
     required=True,
     help="Write this reviewed patch to the original project.",
 )
-@click.option("--accept-disputes", is_flag=True, help="Accept the reviewed patch despite disputed model predictions.")
+@click.option("--accept-disputes", is_flag=True, help="Confirm reviewed observations or disputed predictions before applying.")
 @click.pass_obj
 def apply(obj, run_id, approve, accept_disputes):
     """Apply one verified build after review."""
@@ -941,3 +943,145 @@ def relay_serve(workspaces):
     from kaos.harness.relay import run_trial
 
     execute(lambda: asyncio.run(run_trial(workspaces, click.echo)))
+
+
+@factory.command("slack-host")
+@click.option(
+    "--policy", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True
+)
+@click.option("--state", type=click.Path(file_okay=False, path_type=Path), required=True)
+@click.option(
+    "--serve",
+    is_flag=True,
+    help="Connect to Slack and answer authorized DMs. Default validates only.",
+)
+@click.pass_obj
+def slack_host(obj, policy, state, serve):
+    """Validate a Slack host policy or run the private single-host pilot."""
+    from kaos.harness.slack_host import Hub, validate
+    from kaos.harness.slack_factory import Engine
+    from kaos.harness.slack_service import serve as listen
+    from kaos.router.gepa import GEPARouter
+
+    try:
+        settings = json.loads(policy.read_text())
+        validate(settings, state)
+        config = obj[0].config
+        model = settings["model"]
+        if model not in config.get("models", {}):
+            raise ValueError("Declare the host model in the supplied Kaos config.")
+        if (config.get("harness") or {}).get("hooks") or config.get("hooks"):
+            raise ValueError("Use a dedicated configuration without host hooks.")
+        if obj[1] != "review":
+            raise ValueError("Set harness.learning to review in the dedicated host config.")
+        if not serve:
+            emit(
+                dict(
+                    valid=True,
+                    members=len(settings["members"]),
+                    projects=len(settings.get("projects", {})),
+                )
+            )
+            return
+        selected = GEPARouter.from_config(config["_path"]).models[model]
+        engine = Engine(state, config, model, GEPARouter({model: selected}, max_retries=1))
+        hub = Hub(state, settings, engine)
+        app = click.prompt("App token", hide_input=True)
+        bot = click.prompt("Bot token", hide_input=True)
+        asyncio.run(listen(hub, app, bot))
+    except (ValueError, RuntimeError) as exc:
+        raise click.ClickException(str(exc)) from None
+    except Exception:
+        raise click.ClickException(
+            "Check the host policy, dedicated state, tokens and connection."
+        ) from None
+
+
+@factory.command("slack-access")
+@click.option("--state", type=click.Path(exists=True, file_okay=False, path_type=Path), required=True)
+@click.option("--revoke", metavar="MEMBER_ID", help="Remove a member and cancel pending requests.")
+@click.option("--approve", is_flag=True, help="Confirm revocation for this host.")
+def slack_access(state, revoke, approve):
+    """Show the last 50 host audit events or revoke a member locally."""
+    import sqlite3
+
+    from kaos.harness.slack_admin import administer
+
+    if revoke is not None and (not revoke or not approve):
+        raise click.UsageError("Supply a member ID and --approve to revoke access.")
+    try:
+        emit(administer(state, revoke=revoke))
+    except (sqlite3.Error, ValueError) as exc:
+        raise click.ClickException(str(exc)) from None
+
+
+@factory.command("insights")
+@click.option("--cwd",default=".",type=click.Path(exists=True,file_okay=False,resolve_path=True))
+@click.pass_obj
+def insights(obj,cwd):
+    """Project usage and verification outcomes in the last 100 build records."""
+    from kaos.harness.factory_insights import summary
+    from kaos.harness.workspace import scope_key
+    emit(summary(obj[0].afs,scope_key(cwd)))
+
+
+@factory.command("station")
+@click.argument("action",type=click.Choice(["enable","disable"]))
+@click.argument("project")
+@click.option("--cwd",type=click.Path(exists=True,file_okay=False,resolve_path=True))
+@click.option("--model")
+@click.option("--verify")
+@click.option("--acceptance")
+@click.option("--calls",default=12,type=click.IntRange(1,1000))
+@click.option("--approve",is_flag=True,required=True)
+def station(action,project,cwd,model,verify,acceptance,calls,approve):
+    """Allow or remove a project on this trusted SSH account. Builds only, no apply."""
+    from kaos.harness import machines
+    if action=="disable":
+        emit(execute(lambda: machines.remove(project,station=True)))
+    elif not cwd:
+        raise click.UsageError("Specify --cwd on the host.")
+    else:
+        emit(execute(lambda: machines.enable(project,cwd,model,verify,acceptance,calls)))
+
+
+@factory.command("station-request", hidden=True)
+@click.pass_obj
+def station_request(obj):
+    """One bounded request on the SSH account's standard input."""
+    from kaos.harness import machines
+
+    packet = click.get_binary_stream("stdin").readline(machines.MAX + 1)
+    if len(packet) > machines.MAX:
+        raise click.UsageError("Request too large.")
+    value = execute(lambda: asyncio.run(machines.respond(obj[0], json.loads(packet))))
+    click.echo(json.dumps(value))
+
+
+@factory.command("machine")
+@click.argument("action", type=click.Choice(["list", "register", "ping", "build", "forget"]))
+@click.argument("name", required=False)
+@click.option("--host")
+@click.option("--project")
+@click.option("--goal")
+@click.option("--approve", is_flag=True)
+def machine(action, name, host, project, goal, approve):
+    """Register a known SSH host or request a build on its approved project."""
+    from kaos.harness import machines
+
+    def perform():
+        if action == "list":
+            return machines.directory()
+        if action != "ping" and not approve:
+            raise ValueError("Confirm with --approve.")
+        if action == "forget":
+            return machines.remove(name)
+        if action == "register":
+            if not host:
+                raise ValueError("Supply --host and --project.")
+            return asyncio.run(machines.register(name, host, project))
+        return asyncio.run(
+            machines.contact(name, machines.brief(goal) if action == "build" else None)
+        )
+
+    emit(execute(perform))

@@ -116,7 +116,8 @@ async def test_simple_changed_checks_or_planner_failure_never_start(service):
     f, root = service
     (root / "smoke.py").touch()
 
-    def change(*args):
+    def change(*args, _verify):
+        assert _verify == "python smoke.py"
         (root / "acceptance.py").touch()
         return {"assignments": [dict(task="One")]}
 

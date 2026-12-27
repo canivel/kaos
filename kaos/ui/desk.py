@@ -203,6 +203,10 @@ class Desk:
         from kaos.harness.factory_preview import Preview
         self.preview = Preview(self.config)
         self.factory = Factory(afs, lambda model: self._backend("native:" + model), self.config)
+        from kaos.ui.project_work import Coordinator
+        self.project_work = Coordinator(self)
+        from kaos.ui.releases import Releases
+        self.releases = Releases(self)
         self.token = token or secrets.token_urlsafe(24)
         self.conversations: dict[str, Conversation] = {}
         self.plan_request: tuple[str, asyncio.Task] | None = None
@@ -216,6 +220,8 @@ class Desk:
         self.review = Review(self.factory, lambda: (self.token, id(self.afs), id(self.factory)))
         from kaos.ui.remote_chat import RemoteChat
         self.phone = RemoteChat(self)
+        from kaos.ui.workspace import Workspace
+        self.workspace = Workspace()
         self.stopping = False                 # set when the app is quitting
 
     # ── preferences ──────────────────────────────────────────────────
@@ -412,7 +418,7 @@ class Desk:
             session, self.afs, self.config,
             lambda text, style="": conv.emit("note", {"text": text, "style": style}),
             router=getattr(session.backend, "router", None),
-            hooks={"agent_event": conv.on_event, "worker_backend": self._backend,
+            hooks={"desktop_ui": True, "agent_event": conv.on_event, "worker_backend": self._backend,
                    "confirm_swarm": confirm_swarm, "exit": lambda: self._later(self.finish(conv)),
                    # a list to pick from: the page draws it (arrows, enter, a click)
                    "choice": lambda d: conv.emit("choice", d),
@@ -707,7 +713,9 @@ class Desk:
 
     async def shutdown(self) -> None:
         self.stopping = True
+        await self.project_work.shutdown()
         await self.preview.close()
+        await self.workspace.close()
         await self.phone.close()
         await self.review.close()
         if self.plan_request:
@@ -1594,6 +1602,14 @@ async def api_setup(request: Request) -> JSONResponse:
     from kaos import setup_check as sc
     if request.method == "POST":
         body = await _body(request)
+        if "signin" in body:
+            from kaos.ui.provider_setup import login
+            try:
+                if body.get("approved") is not True:
+                    raise ValueError("Confirm the provider sign-in first.")
+                return JSONResponse(await login(body["signin"]))
+            except (OSError,ValueError) as exc:
+                return _fail(exc)
         if body.get("link_cli"):
             return JSONResponse(await asyncio.to_thread(sc.link_cli))
         result = await asyncio.to_thread(sc.install, str(body.get("key") or ""))
@@ -1615,7 +1631,32 @@ async def api_factory(request: Request) -> JSONResponse:
     rid = data.get("id")
     cwd = data.get("cwd")
     try:
-        from kaos.harness import factory_environment
+        from kaos.harness import factory_environment, factory_review
+        if action in ("get", "stop", "worker_control", "pause", "apply"):
+            f = d.project_work.runner(rid)
+        if action == "release_hint":
+            from kaos.harness.intake import repository
+            import subprocess
+            try:
+                repo = await asyncio.to_thread(repository, cwd)
+            except (ValueError, OSError, subprocess.TimeoutExpired):
+                repo = ""
+            return JSONResponse({"repo":repo})
+        if action in ("release_status","release_check","release_start","release_recover","release_scan","release_setup"):
+            return JSONResponse(await asyncio.to_thread(d.releases.command,cwd,data))
+        if action == "project_send":
+            return JSONResponse(d.project_work.send(cwd, data))
+        if action == "project_cancel":
+            await d.project_work.cancel(cwd, rid)
+            return JSONResponse({"ok": True})
+        if action == "project_messages":
+            return JSONResponse(d.project_work.page(cwd, data.get("before")))
+        if action == "business_profile":
+            return JSONResponse(factory_review.profile(d.afs, cwd))
+        if action == "business_save":
+            if d.stopping or prefs["mode"] not in ("auto", "ask"):
+                raise ValueError("Enable project edits before changing review settings.")
+            return JSONResponse(factory_review.save(d.afs, cwd, data))
         if action == "preview_plan":
             plan=await asyncio.to_thread(factory_environment.plan, cwd, data.get("goal",""), data.get("target","auto"))
             from kaos.harness import verification_plan
@@ -1628,7 +1669,8 @@ async def api_factory(request: Request) -> JSONResponse:
                     checks_list=["Generate a smoke test in the temporary project"]
                 else:
                     checks_list=["Install Python or Node, or set an available test command in Advanced."]
-            return JSONResponse(dict(plan,checks=checks_list))
+            policy = factory_review.profile(d.afs, cwd) if cwd and Path(cwd).is_dir() else factory_review.DEFAULT
+            return JSONResponse(dict(plan,checks=checks_list,review_revision=policy["revision"],automatic=policy["automatic"]))
         if action in ("preview_status", "preview_start", "preview_stop", "preview_capture"):
             if not isinstance(rid,str) or not rid:
                 raise ValueError("Choose a build to preview.")
@@ -1678,6 +1720,24 @@ async def api_factory(request: Request) -> JSONResponse:
             if data.get("approved") is not True:
                 raise ValueError("Confirm the false alarm first.")
             return JSONResponse(false_alarm(d.afs,scope_key(cwd),data["entry"],data["event"]))
+        if action in ("stations", "station", "station_options", "station_enable", "station_disable",
+                      "station_register", "station_forget", "delivery_open", "delivery_end", "review_join", "review_end"):
+            from kaos.ui.workspace import handle
+            return JSONResponse(await handle(d,data,prefs["mode"]))
+        if action == "project_overview":
+            from kaos.harness.factory_insights import overview
+            if not isinstance(cwd, str) or not cwd.strip():
+                raise ValueError("Choose a project folder first.")
+            folder = str(Path(cwd).resolve())
+            resolved_scope = scope_key(folder)
+            info = overview(f, resolved_scope, folder)
+            if Path(folder).is_dir():
+                info["policy"] = factory_review.profile(d.afs, folder)
+                info["conversation"] = d.project_work.page(folder, resolved_scope=resolved_scope)
+            return JSONResponse(info)
+        if action == "insights":
+            from kaos.harness.factory_insights import summary
+            return JSONResponse(summary(d.afs, scope_key(cwd)))
         if action == "team_status":
             from kaos.harness.runner_report import report
             from kaos.harness.message_report import report as channels
@@ -1690,7 +1750,10 @@ async def api_factory(request: Request) -> JSONResponse:
                 raise ValueError("Review the schedule change first.")
             return JSONResponse(Queue(f).change(rid, data.get("change")))
         if action == "history":
-            return JSONResponse({"runs": f.history()})
+            result = {"runs": f.history()}
+            if cwd:
+                result["project_activity"] = d.project_work.has_messages(cwd)
+            return JSONResponse(result)
         if action == "inspect":
             return JSONResponse(await asyncio.to_thread(f.inspect, cwd, mode))
         if action == "revise_checks":
@@ -1699,14 +1762,23 @@ async def api_factory(request: Request) -> JSONResponse:
             return JSONResponse(revise(info["proposal"], data.get("message"),
                                        bool(info["verify"]) and mode != "off"))
         if action == "get":
-            return JSONResponse(f.get(rid))
+            result = f.get(rid)
+            pipeline = getattr(d.project_work, "rehearsal", None)
+            if pipeline and (status := await asyncio.to_thread(pipeline.status, rid)):
+                result = dict(result, git_rehearsal=status)
+            return JSONResponse(result)
         if action == "stop":
             await f.stop(rid)
             return JSONResponse(f.get(rid))
         if d.stopping:
             raise ValueError("Kaos is closing.")
         if action == "remote_review":
-            return JSONResponse(await d.review.command(rid, data))
+            result = await d.review.command(rid, data)
+            if data.get("change", "status") == "status":
+                result["browser_available"] = bool(
+                    os.getenv("KAOS_REVIEW_RELAY") and os.getenv("KAOS_REMOTE_ISSUER")
+                )
+            return JSONResponse(result)
         if action == "worker_control":
             return JSONResponse(f.intervene(rid,data["number"],data["change"],data["token"]))
         if action == "pause":
@@ -1724,6 +1796,7 @@ async def api_factory(request: Request) -> JSONResponse:
             if action == "stage":
                 return JSONResponse(await asyncio.to_thread(delivery.stage,rid))
             info = delivery.inspect(rid)
+            info["serving"] = bool(d.workspace.url("delivery"))
             if action == "delivery_change":
                 if not info["id"] or info["id"] != data.get("bundle"):
                     raise ValueError("Review the staged files for this build first.")
@@ -1745,10 +1818,14 @@ async def api_factory(request: Request) -> JSONResponse:
         if action == "reuse":
             return JSONResponse(checks.reuse(f.bank,scope_key(data["source"]),scope_key(cwd),data["entry"]))
         if action == "apply":
-            return JSONResponse(await f.apply(rid, mode, accept_disputes=data.get("accept_disputes") is True))
+            result = await f.apply(rid, mode, accept_disputes=data.get("accept_disputes") is True)
+            d.project_work.notify(rid)
+            return JSONResponse(result)
         models = {m["name"] for m in d.models()}
         if action == "recheck":
-            return JSONResponse(f.recheck(rid,mode,prefs["budget"], revised_examples=data.get("revised_examples")))
+            replacement = f.recheck(rid,mode,prefs["budget"], revised_examples=data.get("revised_examples"))
+            d.project_work.reconnect(rid, replacement)
+            return JSONResponse(replacement)
         if action == "resume":
             if any(w["model"] not in models or (w["fallback"] and w["fallback"] not in models)
                    for w in f.get(rid)["workers"]):
@@ -1766,8 +1843,10 @@ async def api_factory(request: Request) -> JSONResponse:
                     model = next((m for m in d.model_order()[0] if m in models), None)
                 if not model:
                     model = next((m["name"] for m in d.models()), None)
+                review = factory_review.desktop(d, cwd, data)
                 task = asyncio.create_task(factory_simple.start(
                     f, cwd, data.get("goal"), model, mode, prefs["budget"], approved=True,
+                    **({"_review": review} if review else {}),
                     **({"retry_acceptance": True} if data.get("retry_acceptance") is True else {}),
                     **({"general": True} if data.get("general") is True else {}),
                     **({"preview_required":True} if data.get("autoPreview") is True else {})))
@@ -1802,7 +1881,9 @@ async def api_factory(request: Request) -> JSONResponse:
             delivery=await asyncio.to_thread(factory_environment.plan,cwd,data.get("goal"),data.get("target","auto"))
             if data.get("autoPreview") is True and not delivery["ready"]:
                 raise ValueError("Check the preview requirements or turn off the automatic preview.")
+            review = factory_review.desktop(d, cwd, data)
             run = f.start(cwd, data.get("goal"), assignments, data.get("verify"), mode, prefs["budget"],
+                          **({"_review": review} if review else {}),
                           acceptance=data.get("acceptance", ""),scenario=data.get("scenario"),issue=data.get("issue"),_delivery=delivery,
                           retry_acceptance=data.get("retry_acceptance") is True, full_turns=data.get("full_turns") is True)
             return JSONResponse(run)
@@ -1851,6 +1932,8 @@ def create_app(desk: Desk):
     @asynccontextmanager
     async def lifespan(app):
         from kaos.harness.factory_queue import schedule
+        await desk.phone.restore()
+        recovery = asyncio.create_task(asyncio.to_thread(desk.releases.recover))
         scheduler = asyncio.create_task(schedule(desk))
         timer = asyncio.create_task(desk.updates.schedule())
         try:
@@ -1859,7 +1942,7 @@ def create_app(desk: Desk):
             await desk.updates.close(timer)
             await desk.shutdown()
             scheduler.cancel()
-            await asyncio.gather(scheduler, return_exceptions=True)
+            await asyncio.gather(scheduler, recovery, return_exceptions=True)
 
     async def root(request: Request):
         return RedirectResponse("/desk")

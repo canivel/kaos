@@ -8,6 +8,18 @@ import re
 # discard or replace each one, or provide a contract in any language.
 _SIGNALS = (
     (
+        "dimensions",
+        r"(?:cap|limit|ceiling|quota|allowance|budget|total|sum)\w*\b[^.\n]{0,86}\b(?:per|each|by) [\w-]+ (?:and |per |by )(?:each |per )?[\w-]+",
+        "Check which fields identify one group. Apply any group limit to its accumulated total "
+        "before combining groups. Test repeated records and a change to just one grouping field.",
+    ),
+    (
+        "shortest_span",
+        r"(?:shortest|minimum[ -]length|smallest length of (?:a |the )?)(?:[ -]?(?:nonempty|contiguous|consecutive|valid))*[ -]?(?:sequence|segment|window|sublist|subarray|span)",
+        "For a shortest span, test a repeated state. Among valid starts for the same end, "
+        "the latest gives the shortest span. Check before replacing a start to avoid empty matches.",
+    ),
+    (
         "tiebreak",
         r"(?:prefer|choose|pick|use|return|select) (?:the )?"
         r"(?:smaller|larger|lower|higher|smallest|largest|lowest|highest|lexicographically (?:first|last))"
@@ -75,6 +87,14 @@ def suggestions(goal, task="", *, limit=3):
         for key, signal, text in _RULES:
             if signal.search(source[:4000]):
                 found.setdefault(key, text)
+    if "repeat" in found and any(
+        isinstance(text, str) and re.search(r"\b(?:order|position|rank|sequence)\b", text[:4000], re.I)
+        for text in (goal, task)
+    ):
+        found["repeat"] = (
+            "Trace A, B, A. Check whether an existing item retains its position. "
+            "If removal is supported, separately trace A, B, remove A, A."
+        )
     return [dict(kind=k, text=v) for k, v in list(found.items())[:limit]]
 
 

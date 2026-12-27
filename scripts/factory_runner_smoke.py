@@ -88,6 +88,8 @@ def main():
         base = Path(folder).resolve()
         root = base / "Wildlife surveys"
         root.mkdir()
+        for file in ("smoke.py","acceptance.py"):
+            (root / file).write_text("pass\n")
         os.environ.update(KAOS_HOME=str(base / "home"), OPENAI_API_KEY="local")
         db = Kaos(str(base / "demo.db"))
         config = dict(

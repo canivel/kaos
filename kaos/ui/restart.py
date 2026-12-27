@@ -73,6 +73,8 @@ def idle(desk):
         raise ValueError("Finish the active conversation or permission request before restarting.")
     if desk.plan_request or desk.preview.starting or desk.preview.rid:
         raise ValueError("Finish planning or stop the running preview before restarting.")
+    if getattr(desk, "project_work", None) and desk.project_work.jobs:
+        raise ValueError("Wait for the running project requests or stop them before restarting.")
     desk.factory._idle()
     if desk.review.host is not None:
         raise ValueError("Close the active review connection before restarting.")

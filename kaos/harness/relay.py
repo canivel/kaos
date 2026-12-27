@@ -185,17 +185,17 @@ class Listener(uvicorn.Server):
 
 
 @contextlib.asynccontextmanager
-async def serve(pool):
+async def loopback(app, concurrency=32):
     server = Listener(
         uvicorn.Config(
-            pool.app(),
+            app,
             access_log=False,
             proxy_headers=False,
             log_config=None,
             ws="none",
             lifespan="off",
             timeout_graceful_shutdown=1,
-            limit_concurrency=32 * len(pool.workspaces),
+            limit_concurrency=concurrency,
         )
     )
     with socket.socket() as sock:
@@ -211,9 +211,17 @@ async def serve(pool):
             yield sock.getsockname()[1]
         finally:
             server.should_exit = True
+            await task
+
+
+@contextlib.asynccontextmanager
+async def serve(pool):
+    async with loopback(pool.app(), 32 * len(pool.workspaces)) as port:
+        try:
+            yield port
+        finally:
             for issuer in list(pool.workspaces):
                 pool.revoke(issuer)
-            await task
 
 
 @contextlib.asynccontextmanager

@@ -363,7 +363,7 @@ select.pill { appearance: none; border: 1px solid var(--line2); background: var(
         <option value="ask">ask before changes</option><option value="auto">allow everything</option><option value="readonly">read only</option><option value="plan">plan first</option>
       </select>
       <button class="update-badge update-simple-badge" hidden></button>
-      <button class="ghost" id="phone-head" title="Connect a phone to this conversation">Phone</button>
+      <button class="ghost" id="phone-head" title="Connect a phone or messaging app">Phone</button>
       <button class="ghost" id="factory-head">Factory</button>
       <button id="finish" class="ghost" title="End this session and run the configured learning review">Finish</button>
       <button class="ghost" id="h-panel" aria-controls="panel" aria-expanded="false" title="Toggle the project panel" aria-label="Toggle project panel">Panel</button>
@@ -440,6 +440,40 @@ const mark = () => el('img', { class: 'mark', src: '/static/kaos.svg', alt: '' }
 const wordmark = () => el('img', { width: 99, src: '/static/kaos-wordmark.svg', alt: 'Kaos' });
 // What this computer still needs (Git, an agent to think with). Shown on the
 // home screen only while something is missing.
+const teamInviteLink = line => line.replace(/^kaos team join\s+/, '');
+function providerDownload(c){
+  const url=c.url || ({git:'https://git-scm.com/downloads',gh:'https://cli.github.com/'})[c.key];
+  return url ? el('a',{class:'btn',target:'_blank',rel:'noopener noreferrer',href:url,text:'Open installer options ↗'}) :
+    el('span',{class:'who',text:'Ask your system administrator to install '+c.name+'.'});
+}
+function signInControl(f,done){
+  const note=el('span',{class:'who',role:'status'});
+  const check=el('button',{class:'btn',text:'Check connection',hidden:true});
+  const start=el('button',{class:'btn',text:'Sign in to '+f.label,onclick:async()=>{
+    start.disabled=true;
+    try{
+      const config=await api('setup');
+      const c=config.checks.find(x=>x.key===f.family);
+      if(!c)return;
+      if(!c.found){
+        if(!c.install || c.install.admin){note.replaceChildren(providerDownload(c));return;}
+        if(!confirm('Install '+c.name+' on this computer and start sign-in?'))return;
+        note.textContent='Installing '+c.name+'…';
+        const info=await api('setup',{key:c.key});
+        if(!info.result.ok){note.replaceChildren('Installation did not finish. ',providerDownload(c));return;}
+      }
+      note.textContent='Finish sign-in with '+f.label+'.';
+      const result=await api('setup',{signin:f.family,approved:true});
+      if(result.install){note.textContent='Provider unavailable. Reopen Kaos after installation.';return;}
+      check.hidden=false;
+      if(result.completed)await check.onclick();
+    }catch(e){note.textContent=e.message;}
+    finally{start.disabled=false;}
+  }});
+  check.onclick=async()=>{if(f.family==='gh'){await done();return;}await refresh();if(S.agents.find(a=>a.name==='native')?.signed_out?.some(a=>a.family===f.family)){
+    note.textContent='Waiting for '+f.label+' to finish sign-in.';return;}done();};
+  return el('div',{class:'row'},start,check,note);
+}
 async function drawSetup(state) {
   const box = $('setup-card');
   let S0 = state;
@@ -458,10 +492,10 @@ async function drawSetup(state) {
           } catch (e) { note.textContent = ' ' + e.message; }
           btn.disabled = false; btn.textContent = 'Try again';
         } })
-      : el('span', { class: 'who', text: c.install ? 'Run in a terminal: ' + c.install.text : (c.url ? 'Get it from ' + c.url : 'Install it with your package manager') });
+      : providerDownload(c);
     return el('div', { class: 'conn' },
       el('div', { class: 'top' }, el('b', { text: c.name }), el('span', { class: 'tag' + (c.required ? ' warn' : ''), text: c.required ? 'needed' : 'optional' })),
-      el('div', { class: 'body', text: c.why + (c.after ? ' (' + c.after + ')' : '') }),
+      el('div', { class: 'body', text: c.why }),
       el('div', { class: 'row' }, btn, note));
   });
   if (!rows.length) { box.className = 'hidden'; return; }
@@ -621,7 +655,8 @@ function wizard(step, draft, isSettings) {
       el('small', { text: a.available ? a.description : (a.name === 'native' ? 'Needs a model to think with: ' + a.missing + '.' : 'Needs ' + a.missing + ' installed and signed in.') })));
     if (isSettings) body.append(el('button', {id:'update-open',class:'btn',text:'Software updates  ›',onclick:updates.open}), reportBug());
     body.append(grid);
-    if (!avail.length) body.append(el('p', { class: 'errline', text: 'No agent was found. Install Claude Code, Codex CLI or Gemini CLI, sign in once in a terminal, then reopen Kaos.' }));
+    if (!avail.length) body.append(el('p', { class: 'errline', text: 'Connect one provider to start. Kaos can install supported providers with your approval.' }));
+    if(!native.available)for(const f of native.signed_out||[])body.append(signInControl(f,()=>{draft.agent='native';go(0);}));
     next = () => go(1);
   } else if (step === 1) {
     title = 'Set up the engine'; lead = 'Defaults are selected. Everything here can be changed later in Settings.';
@@ -646,7 +681,7 @@ function wizard(step, draft, isSettings) {
         }
         box.append(row);
       }
-      for (const f of native.signed_out || []) box.append(el('div', { class: 'fam' }, el('span', { class: 'name', text: f.family }), el('span', { class: 'pickm off', text: 'not signed in', title: 'Sign in to the ' + f.label + ' CLI in a terminal, then reopen Kaos' })));
+      for (const f of native.signed_out || []) box.append(signInControl(f,()=>go(1)));
       const nameOf = (n) => (native.models.find(m => m.name === n) || { label: n.split(':').slice(1).join(':') }).label;
       body.append(el('div', { class: 'field' }, el('label', { text: 'Models the Kaos agent thinks with, in order' }), box,
         el('div', { class: 'picknote' }, draft.order.map(nameOf).join('  →  '), draft.order.length > 1 ? el('button', { class: 'link', style: 'margin-left:10px', text: 'start over', onclick: () => { draft.order = [draft.order[0]]; go(1); } }) : null),
@@ -1402,7 +1437,8 @@ async function teamWizard(cwd, startAt, after) {
         if (r) { W.team = r.team_id; W.step = 1; draw(); }
       };
       body.append(card(el('div', { class: 'top' }, el('b', { text: T.teams.length ? 'Start another team' : 'Start a team' })),
-        el('div', { class: 'body', text: T.gh ? 'Kaos makes a private repository on GitHub for the team, signed in as you (' + T.gh + '). Choose where it lives: a company’s team belongs in the company’s organisation, so it does not depend on one person’s account.' : 'Kaos can make the team’s private repository for you when GitHub’s command line tool is installed and signed in (gh auth login). Without it, make an empty private repository yourself and paste its link.' }),
+        el('div', { class: 'body', text: T.gh ? 'Kaos makes a private repository on GitHub for the team, signed in as you (' + T.gh + '). Choose where it lives: a company’s team belongs in the company’s organisation, so it does not depend on one person’s account.' : 'Sign in to GitHub to create the private repository automatically or paste a link to an empty private repository.' }),
+        !T.gh&&signInControl({label:'GitHub',family:'gh'},async()=>{await load();draw();}),
         (T.owners || []).length > 1 ? el('div', { class: 'pills', style: 'margin:8px 0 10px' }, T.owners.map(o => el('button', { class: 'pickm' + ((W.owner || T.owners[0].login) === o.login ? ' on' : ''), text: o.login + (o.kind === 'you' ? ' (your account)' : ' (organisation)'), onclick: () => { W.owner = o.login; draw(); } }))) : null,
         el('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' }, name, T.gh ? null : repo, el('button', { class: 'btn primary', text: 'Create the team', onclick: create }))));
       const link = field('paste the line or link a teammate sent you');
@@ -1434,12 +1470,12 @@ async function teamWizard(cwd, startAt, after) {
       body.append(card(el('div', { class: 'top' }, el('b', { text: 'Invite someone' })),
         el('div', { class: 'row', style: 'flex-wrap:wrap;gap:10px' }, who, el('button', { class: 'btn primary', text: 'Invite', onclick: async () => {
           const user = who.value.trim().replace(/^@/, ''); if (!user) { who.focus(); return; }
-          await run('Inviting ' + user, 'invite', { team_id: t.team_id, user }, (r) => (r.github ? user + ' is invited. GitHub emailed them the invitation.' : user + ' is on the list, but Kaos could not give them access on GitHub from here: add them as a collaborator on the team’s repository yourself.') + '\nNow send them the line below.');
+          await run('Inviting ' + user, 'invite', { team_id: t.team_id, user }, (r) => (r.github ? user + ' is invited. GitHub emailed them the invitation.' : user + ' is on the list, but Kaos could not give them access on GitHub from here: add them as a collaborator on the team’s repository yourself.') + '\nNow send them the link below.');
           draw(); } }))));
       if (t) {
-        const copy = el('button', { class: 'btn', text: 'Copy', onclick: async () => { try { await navigator.clipboard.writeText(t.join); copy.textContent = 'Copied'; } catch (e) { copy.textContent = 'Select and copy it'; } } });
-        body.append(card(el('div', { class: 'top' }, el('b', { text: 'Send this line to the people you invited' })),
-          el('div', { class: 'body mono', style: 'user-select:all;word-break:break-all;font:13px var(--mono)', text: t.join }),
+        const copy = el('button', { class: 'btn', text: 'Copy', onclick: async () => { try { await navigator.clipboard.writeText(teamInviteLink(t.join)); copy.textContent = 'Copied'; } catch (e) { copy.textContent = 'Select and copy it'; } } });
+        body.append(card(el('div', { class: 'top' }, el('b', { text: 'Share this link with the people you invited' })),
+          el('div', { class: 'body mono', style: 'user-select:all;word-break:break-all;font:13px var(--mono)', text: teamInviteLink(t.join) }),
           el('div', { class: 'who', text: 'They accept GitHub’s invitation, open Kaos, choose Team → Join, and paste it.' }),
           el('div', { class: 'row' }, copy)));
       }
@@ -1519,9 +1555,9 @@ async function drawTeam(pane, cwd, stillHere) {
     box.append(el('div', { class: 'row', style: 'flex-wrap:wrap' }, who, el('button', { class: 'btn primary', text: 'Invite', onclick: (ev) => {
       const user = who.value.trim().replace(/^@/, ''); if (!user) { who.focus(); return; }
       ev.target.replaceWith(el('span', { class: 'who', text: user + ' will be able to read and add to this team’s memory. ' }),
-        el('button', { class: 'btn primary', text: 'yes, invite', onclick: () => act('invite', { team_id: t.team_id, user }, (r) => (r.github ? user + ' is invited; GitHub sent the invitation.' : user + ' is on the list, but add them to the team’s repository on GitHub yourself.') + ' Send them: ' + r.join) }),
+        el('button', { class: 'btn primary', text: 'yes, invite', onclick: () => act('invite', { team_id: t.team_id, user }, (r) => (r.github ? user + ' is invited; GitHub sent the invitation.' : user + ' is on the list, but add them to the team’s repository on GitHub yourself.') + ' Share this link with them. ' + teamInviteLink(r.join)) }),
         el('button', { class: 'btn', text: 'no', onclick: redraw })); } })),
-      el('div', { class: 'who', text: 'They join with:  ' + t.join }));
+      el('div', { class: 'who', text: 'Invitation link · ' + teamInviteLink(t.join) }));
     return box;
   };
   if (!T.team) {
@@ -1534,7 +1570,8 @@ async function drawTeam(pane, cwd, stillHere) {
       el('div', { class: 'row' }, el('button', { class: 'btn primary', text: 'Add this project to ' + t.name, onclick: () => act('link', { team_id: t.team_id }, (r) => r.project + ' is now a project of team ' + r.team + '.') }))));
     const name = field('team name'), link = field('the link a teammate sent you');
     kids.push(el('div', { class: 'conn' }, el('div', { class: 'top' }, el('b', { text: 'Start a team' })),
-        el('div', { class: 'body', text: T.gh ? 'Makes a private repository on your GitHub account (' + T.gh + ') that holds the team: its members, its projects and what they learn. Your code is not put there.' : 'Needs GitHub’s command line tool, signed in (gh auth login). Kaos makes a private repository there for the team.' }),
+        el('div', { class: 'body', text: T.gh ? 'Makes a private repository on your GitHub account (' + T.gh + ') that holds the team: its members, its projects and what they learn. Your code is not put there.' : 'Sign in to GitHub so Kaos can create a private team repository.' }),
+        !T.gh&&signInControl({label:'GitHub',family:'gh'},()=>drawTeam(pane,cwd,stillHere)),
         el('div', { class: 'row', style: 'flex-wrap:wrap' }, name, el('button', { class: 'btn primary', text: 'Create', onclick: () => name.value.trim() ? act('create', { name: name.value.trim() }, (r) => 'Team ' + r.name + ' is ready. Add this project to it, then invite people.') : name.focus() }))),
       el('div', { class: 'conn' }, el('div', { class: 'top' }, el('b', { text: 'Join a team' })),
         el('div', { class: 'row', style: 'flex-wrap:wrap' }, link, el('button', { class: 'btn', text: 'Join', onclick: () => link.value.trim() ? act('join', { url: link.value.trim().replace(/^kaos team join\s+/, '') }, (r) => 'You are on team ' + r.name + '.') : link.focus() }))));
@@ -1914,8 +1951,9 @@ document.addEventListener('keydown', e => {
   </div>
 </dialog>
 <dialog id="phone-pair" aria-labelledby="phone-title">
-  <header><h2 id="phone-title">Phone access</h2><button class="ghost" id="phone-close">Close</button></header>
+  <header><h2 id="phone-title">Phone &amp; messaging</h2><button class="ghost" id="phone-close">Close</button></header>
   <section id="phone-content"></section>
+  <section id="phone-apps"></section>
   <p id="phone-error" role="alert"></p>
 </dialog>
 <script src="/static/phone.js"></script>

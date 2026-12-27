@@ -58,7 +58,17 @@ def public(run, review=False, images=False):
             )
             for w in run["workers"]
         ],
-        verified=run.get("exit") == 0 and run["state"] in ("review", "applied"),
+        verified=(
+            run.get("exit") == 0
+            and run["state"] in ("review", "applied")
+            and not run.get("unconfirmed")
+            and not run.get("error")
+            and all(g.get("passed") is True for g in run.get("gates", []))
+            and all(b.get("after", {}).get("passed") is True for b in run.get("browser", []))
+            and (
+                not run.get("acceptance") or any(g.get("worker") == 0 for g in run.get("gates", []))
+            )
+        ),
         tests=[dict(worker=g["worker"], passed=g["passed"]) for g in run.get("gates", [])],
         browser=[
             dict(passed=x["after"]["passed"], steps=len(x["after"]["steps"]))
@@ -103,6 +113,7 @@ class Host:
         self.controller = None
         self.invites = {}
         self.started = self.last = clock()
+        self.deadline = self.started + 3600
         self.connected = True
 
     def capture(self, run):
@@ -121,7 +132,7 @@ class Host:
                 not self.connected
                 or companion_identity.owner(self.service.afs, self.session) != self.owner
                 or now < self.last
-                or now >= self.started + 3600
+                or now >= self.deadline
             ):
                 raise ValueError("The local account or review session changed.")
         except Exception:
@@ -154,8 +165,50 @@ class Host:
                     self.controller = None
                 self.audit("expired", device)
 
+    def _view(self, device, peer, run):
+        reviewer = peer["role"] in ("review", "evidence")
+        view = public(run, reviewer, peer["role"] == "evidence")
+        if (
+            peer["role"] == "control"
+            and self.generation
+            and self.controller == device
+            and run["state"] in ("preparing", "building")
+        ):
+            actions = ["pause", "cancel"]
+        elif reviewer and view["verified"] and run["state"] == "review":
+            actions = ["endorse"]
+        else:
+            actions = []
+        revision = digest(
+            json.dumps(
+                [
+                    device,
+                    self.scope,
+                    self.rid,
+                    run.get("generation"),
+                    run.get("tree"),
+                    run["state"],
+                    run["updated"],
+                    digest(run.get("patch", "")),
+                    digest(
+                        json.dumps(
+                            [view.get(k) for k in ("tests", "browser", "frames")], sort_keys=True
+                        )
+                    ),
+                    actions,
+                ],
+                sort_keys=True,
+            )
+        )
+        return view, actions, revision
+
     def summary(self):
         self.prune()
+        if any(p.get("endorsement") for p in self.devices.values()):
+            run = self.current()
+            for key, peer in self.devices.items():
+                if peer.get("endorsement") and peer["endorsement"] != self._view(key, peer, run)[2]:
+                    peer.pop("endorsement")
         return dict(
             id=self.rid,
             inviting=bool(self.invites),
@@ -297,40 +350,7 @@ class Host:
         if not peer["confirmed"]:
             return {"state": "pending", "device": device}
         peer["expires"] = min(self.started + 3600, self.clock() + 90)
-        reviewer = peer["role"] in ("review", "evidence")
-        view = public(run, reviewer, peer["role"] == "evidence")
-        if (
-            peer["role"] == "control"
-            and self.generation
-            and self.controller == device
-            and run["state"] in ("preparing", "building")
-        ):
-            actions = ["pause", "cancel"]
-        elif reviewer and view["verified"] and run["state"] == "review":
-            actions = ["endorse"]
-        else:
-            actions = []
-        revision = digest(
-            json.dumps(
-                [
-                    device,
-                    self.scope,
-                    self.rid,
-                    run.get("generation"),
-                    run.get("tree"),
-                    run["state"],
-                    run["updated"],
-                    digest(run.get("patch", "")),
-                    digest(
-                        json.dumps(
-                            [view.get(k) for k in ("tests", "browser", "frames")], sort_keys=True
-                        )
-                    ),
-                    actions,
-                ],
-                sort_keys=True,
-            )
-        )
+        view, actions, revision = self._view(device, peer, run)
         if peer.get("endorsement") and peer["endorsement"] != revision:
             peer.pop("endorsement")
         if "endorse" in actions and peer.get("endorsement") == revision:
@@ -459,6 +479,9 @@ class Review:
         self.session = session
         self.host = None
         self.lock = asyncio.Lock()
+        from kaos.harness.browser_review import Rooms
+
+        self.rooms = Rooms()
 
     async def _listen(self, rid):
         import uvicorn
@@ -513,6 +536,7 @@ class Review:
                 try:
                     host.current()
                     host.prune()
+                    await self.rooms.prune(host)
                     # Give the final viewer two polls to learn access was revoked.
                     idle = idle + 1 if not host.devices and not host.invites else 0
                     if idle >= 5:
@@ -528,6 +552,7 @@ class Review:
         finally:
             timer.cancel()
             await asyncio.gather(timer, return_exceptions=True)
+            await self.rooms.close()
             if self.bridge:
                 await self.bridge.__aexit__(None, None, None)
                 self.bridge = None
@@ -583,6 +608,13 @@ class Review:
                         self.bridge = await Bridge(host).__aenter__()
                     result["invite"] = await self.bridge.invite(role)
                     result["relay_port"] = self.bridge.port
+                elif data.get("transport") == "browser":
+                    try:
+                        result["invite"] = await self.rooms.open(host, role)
+                    except (TimeoutError, OSError, RuntimeError) as exc:
+                        raise ValueError(
+                            "Review relay unavailable. Check the private host configuration."
+                        ) from exc
                 elif data.get("transport", "direct") == "direct":
                     result["invite"] = host.invite(role)
                 else:

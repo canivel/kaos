@@ -1,0 +1,29 @@
+{
+  "app": "ADEMO",
+  "team": "TDEMO",
+  "members": ["UMIA", "ULEO"],
+  "model": "local",
+  "workers": 2,
+  "daily": 24,
+  "history_days": 7,
+  "personal": {
+    "UMIA": {
+      "root": "/srv/kaos/mia",
+      "verify": "node size.js",
+      "acceptance": "node --test board.test.js",
+      "limit": 4
+    }
+  },
+  "projects": {
+    "board": {
+      "members": ["UMIA", "ULEO"],
+      "reviewers": ["ULEO"],
+      "root": "/srv/kaos/board",
+      "verify": "node size.js",
+      "acceptance": "node --test board.test.js",
+      "limit": 4,
+      "sync": false,
+      "resources": {}
+    }
+  }
+}

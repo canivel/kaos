@@ -23,7 +23,7 @@ def _gh(path, data=None):
         ),
     )
     if not cli:
-        raise ValueError("Install GitHub CLI and sign in with gh auth login.")
+        raise ValueError("Connect your GitHub account to load issues.")
     args = [cli, "api", "--hostname", "github.com", path]
     with tempfile.TemporaryDirectory() as tmp:
         if data is not None:

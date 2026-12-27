@@ -79,6 +79,8 @@ For a plan saved before 3.14.6 with fixed worker profiles, generate a fresh plan
 
 For a small project with an explicitly named specification, Kaos can plan in one model call when the source files are empty or contain only comments and every other path is accounted for. If you supply an acceptance test, the short planning path requires a literal example that matches a documented function. Otherwise the planner can inspect the project further. The worker and project checks still run.
 
+Kaos 4.1 includes `example_proof` in a Factory run summary when examples qualify. It gives the count, source (`project` or `plan`) and status (`unsaved`, `pending` or `active`) at the time of the build. Review the current status in Learning. See [project assertions](factory-examples.md#reuse-a-project-assertion).
+
 For a refactor in Kaos 4.0, inspect the `reference_calls` and `boundary_calls` arrays in a native plan. Save one assignment’s list of up to three valid calls in a JSON file. Run `kaos factory capture ../calls.json --cwd . --approve` against known-good code. Review the returned answers and use `kaos factory examples --cwd . --enable RUN_ID` to activate them. See [the pagination walkthrough](factory-examples.md#preserve-current-behavior). Optional `plan --review-examples` requests a second prediction. Read `example_audit` for counts and status. When present, `partition_repairs` counts corrected splits in generated text examples.
 
 In Kaos 4.0, assignments support [executable input and output examples](factory-examples.md). Use `kaos factory examples --cwd .` to review saved sets. For a blocked local build use `kaos factory recheck RUN_ID --examples revised.json --approve` to correct expected answers without another model call.
@@ -92,6 +94,10 @@ When you use `kaos factory plan` with `--acceptance`, inspect `example_audit.der
 For [linked functions](factory-examples.md#check-a-chain-of-functions), inspect the examples returned with the plan. After execution use `kaos factory show RUN_ID` and inspect the recovery record. A derived input with the order contrast means Kaos identified an ordering violation. The rerun list identifies the assignments repeated within the original budget.
 
 In Kaos 4.0 native plans, `example_audit.refuted` counts model predictions ruled out by [project requirements and tests](factory-examples.md#turn-a-requirement-into-a-check). When a derived check triggers the optional single retry, `recovery.reason` is `derived_input`. Inspect the final gates and example results before applying the patch. The [sequence and summary example](factory-examples.md#check-a-sequence-and-its-summary) explains how to interpret `example_audit.corrected` and `example_audit.inconsistent_pairs`.
+
+The Factory summary lists `input_checks` and `pending_inputs`. Each input has a source and a status. A source of `requirement` means Kaos independently calculated the result from a [supported rule](factory-examples.md#check-duplicates-and-tie-order) and verified it against the project. Business approval remains separate. Review the [observed outputs](factory-examples.md#review-outputs-without-guessing-the-answer) in the desktop app or the full local run before applying. The `--accept-disputes` option also confirms pending observations.
+
+When `kaos factory show RUN_ID` includes [state checks](factory-examples.md#verify-changes-in-state), inspect each `state_checks` entry for the file, relation and result. A disputed planner prediction in `example_results` can include the condition it violated. The patch still requires review.
 
 For trusted functions, `kaos factory capture calls.json --cwd . --approve --strengthen` [checks nearby inputs in disposable copies](factory-examples.md#test-whether-your-examples-catch-a-regression). Review pending examples before enabling them. Check `disputed_examples` with `kaos factory show RUN_ID` or the MCP Factory status tool. Only use `kaos factory apply RUN_ID --approve --accept-disputes` after reviewing each disputed answer.
 
@@ -145,6 +151,8 @@ Use `kaos factory environment "Build a habit tracker for iOS and Android" --cwd 
 Keep saved plans under names such as `plan.json` or `team-plan.json`. For an explicit check, run `kaos factory environment "Build a tablet app" --target ios --cwd .`. On Linux this identifies the need for a Mac with Xcode and the iOS Simulator.
 
 Use `kaos factory show RUN_ID --summary` to read local files changed, verification command, exit code, skipped checks, preview type and available project instructions as JSON. The full command includes worker evidence and patch text. Neither command starts a preview. [Read the result in the app](factory-results.md).
+
+The [private Slack host](slack-factory.md) validates a policy with `kaos factory --config host.yaml slack-host --policy policy.json --state state`. Add `--serve` to connect. The host prompts for both credentials. Each personal or team checkout has a separate Factory database.
 
 Plan and run a [local software factory build](app.md#software-factory). Commands print JSON. Use `kaos factory --db PATH --config FILE` before the subcommand to select a database and model configuration. Use the same settings for run and apply.
 
@@ -1454,3 +1462,7 @@ The budget separates confirmed use (`spent`), interrupted work awaiting a receip
 | `kaos factory message-listen RUN_ID --provider slack` | Accepts private `status` and `result` at `127.0.0.1:48732/webhook`. Change the port with `--port`. Choose slack, whatsapp, discord or telegram. Replies require `--send`, credentials and local confirmation. See [webhook testing](messaging-pilot.md#test-a-webhook). |
 
 Use `kaos factory message-status --cwd .` to read active link counts and request deadlines in the [local messaging pilot](messaging-pilot.md#inspect-an-offline-link). This command cannot send a message, grant access or schedule work. An optional `review` field shows the number of [outstanding decisions](messaging-pilot.md#find-a-request-awaiting-a-decision) and the first deadline. It contains no request text or approval ticket.
+
+## State checks across Factory workers
+
+The Factory summary returned by `kaos factory show RUN_ID --summary` includes `state_checks` when Kaos has evidence. For [independent sessions](factory-examples.md#check-isolation-across-dependent-workers), each record identifies the participating files and workers, scenario count, status and any failed scenario. An absent check means isolation was not verified.

@@ -66,7 +66,7 @@ async def api_overview(request: Request) -> JSONResponse:
         if not _has_harness(db.conn):
             return JSONResponse({"available": False, "reason":
                                  "This database predates the harness (schema < 10). "
-                                 "Run a `kaos chat` session against it to upgrade."})
+                                 "Start a conversation in Kaos to upgrade it."})
         scopes = [r[0] for r in db.conn.execute(
             "SELECT scope FROM (SELECT scope, MAX(started_at) AS t FROM harness_sessions "
             "GROUP BY scope UNION SELECT scope, MAX(created_at) FROM memory_bank "

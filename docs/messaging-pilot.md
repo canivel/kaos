@@ -1,12 +1,49 @@
-# Try private messages in the local test host
+# Review private messages in Kaos
 
-Kaos 4.0 includes a loopback listener and offline test fixtures. No account is connected by default. Use the fixtures first.
+For a dedicated host serving several Slack members, follow [Run Kaos Software Factory from Slack](slack-factory.md). Use one connection per Slack app. The Desk workflow below routes requests through an operator.
+
+In the local preview, you can ask Kaos to start a task from Slack, WhatsApp, Telegram or Discord. You review the exact message in Desk or on your paired phone before the agent sees it. You can also send a follow-up or request a stop. No account connects by default.
+
+## Try a task without an account
+
+[Run the phone chat test with `--messages`](../mobile/README.md#test-phone-chat). It delivers the same simulated Slack message twice to a temporary project. Kaos shows one request. The test accepts it, checks the separate file permission and verifies the contents of `greeting.txt`. It uses a scripted agent and no model subscription.
+
+| Review in Desk | Review on iPhone |
+| --- | --- |
+| <img src="../mobile/screens/desk-message.png" width="330" alt="Desk showing a Slack request to summarize the project and its expiry"> | <img src="../mobile/screens/phone-message.png" width="235" alt="iPhone showing a Slack request to edit the greeting, with Accept and Decline controls"> |
+
+You can also run `python -m pytest -q tests/test_chat_channels.py` to exercise all four providers with local events. The tests cover duplicate messages, sender checks, expiry, changes to the active task, unlinking and optional status replies.
+
+## Link a private conversation
+
+Use a dedicated test app. Slack and Telegram can connect directly from Desk. Discord and WhatsApp require an existing trusted HTTPS endpoint that forwards the provider webhook. These are preview connections. Live enrollment and delivery still need testing.
+
+1. Open a disposable project in Desk. Choose an agent and **Ask**, **Plan** or **Read only**. Open **Phone & apps → Link a messaging app**. You can [pair a phone](phone-chat.md) before or after linking.
+2. Choose [Slack Socket Mode](#slack-socket-mode), [Telegram long polling](#telegram-long-polling) or a [signed webhook](#test-a-webhook). For a webhook, enter the IDs and credential in the provider table. Use a unique Telegram webhook secret per bot. On Discord, configure a private `/kaos` command with one string option named `command`.
+3. Leave replies off for the first test. **Send status replies to this DM** uses the same token for Telegram polling and requires a separate bot or access token for the other methods. For WhatsApp, enter the Graph API version too. Replies can incur provider charges.
+4. Select **Link private messages**. For a direct link, wait for **Connected directly**. For a webhook, forward only the displayed `/webhook` route. Preserve the raw body, authentication headers and verification challenge. Set the upstream Host to the displayed loopback address. Keep Desk and the model server private. Relinking assigns a new port.
+5. Wait one second. In the linked DM send `start Edit the greeting`. On Discord put that text in the command option. In Desk open **Review**, or on your phone tap **Review Slack message** for Slack. Check the project and message. **Decline message** discards it. **Accept message** starts a new chat with your configured agent and budget. Review any file permission separately.
+6. When the agent is idle, send `update Read the greeting back to me` to continue the active chat. While it works, send `stop` to request cancellation. A stop leaves completed edits in place. With replies enabled, `status` and `result` return a short state message. Open Kaos for the actual answer.
+
+Each provider can have one pending action. Review it within two minutes of sending. Changing the active task invalidates that request. Send distinct messages at least one second apart. Each session lasts up to one hour. **Unlink** removes one app. **End phone access** removes the phone. **End all access** closes all links and leaves running work on the computer.
+
+The provider and your forwarder can read incoming text. Keep credentials out of messages. After acceptance, the prompt becomes part of the normal chat history. Status replies exclude prompts, code, filenames and tool output.
+
+## Slack Socket Mode
+
+1. Create a Slack app in a test workspace from the [Kaos manifest](../integrations/slack/manifest.json). Install it and open its Messages tab. The app subscribes to direct messages. Use a separate app so another Socket Mode client cannot receive events intended for Kaos.
+2. Under **Basic Information**, generate an app-level token with `connections:write`. Choose **Slack → Socket Mode** in Desk. Enter the app ID, the workspace and sender as `T…:U…`, the bot DM channel ID `D…` and the `xapp-` token. Enter the optional `xoxb-` bot token only if you enable status replies.
+3. Keep tokens out of chats. After linking, send `start Summarize the README` to the app. Verify the request in Kaos before accepting. Slack delivery acknowledgments are automatic and cannot approve tasks. See [Slack’s Socket Mode guide](https://docs.slack.dev/apis/events-api/using-socket-mode/).
+
+## Telegram long polling
+
+Use a dedicated bot created through BotFather. Start a private conversation with it. In Desk choose **Telegram → Long polling**. Enter the numeric bot ID, your numeric user ID and the bot token. Kaos verifies the bot and refuses to take over an existing webhook. Polling consumes the bot’s updates including ignored messages. Avoid using a bot that serves other people or another application. See [Telegram’s getUpdates reference](https://core.telegram.org/bots/api#getupdates).
 
 ## Test a webhook
 
 Run `python -m pytest -q tests/test_message_listener.py`. The tests use private messages, setup challenges and simulated HTTPS endpoints for four providers. They check for duplicates, bad signatures, rejected writes, uncertain delivery and cleanup. No credentials are needed.
 
-For a local listener, choose a disposable build with `kaos factory list`, then run `kaos factory message-listen RUN_ID --provider slack`. Use the same database as Desk. Enter the test app and private conversation IDs and webhook secret when prompted. Confirm the project. Post the original JSON with its authentication headers to `http://127.0.0.1:48732/webhook`. The listener accepts only `status` and `result`. A link lasts one hour. Ctrl+C ends it early.
+For the separate read-only Factory listener, choose a disposable build with `kaos factory list`, then run `kaos factory message-listen RUN_ID --provider slack`. Use the same database as Desk. Enter the test app and private conversation IDs and webhook secret when prompted. Confirm the project. Post the original JSON with its authentication headers to `http://127.0.0.1:48732/webhook`. The listener accepts only `status` and `result`. A link lasts one hour. Ctrl+C ends it early.
 
 | Provider | Pair with | Reply transport |
 | --- | --- | --- |
@@ -19,7 +56,7 @@ For a local listener, choose a disposable build with `kaos factory list`, then r
 
 ## Try the offline workflow
 
-The following examples use the programmable test host. Only this fixture enables the optional actions that change work.
+The following examples use the programmable test host. These examples operate on sample Factory builds. The Desk workflow above operates on the active chat.
 
 ### What happens when a message arrives?
 

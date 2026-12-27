@@ -129,6 +129,15 @@ def test_send_fixed_destination_and_no_blind_retry(name, domain, monkeypatch):
     conn.request.side_effect = TimeoutError
     assert send("314", "23", "23", PUBLIC) is None
     assert conn.request.call_count == 4
+    conn.request.side_effect = None
+    response.status = 200
+    for state, expected in [
+        ("permission", "Permission needed"),
+        ("private task", "Status unavailable"),
+    ]:
+        send("314", "23", "23", {"chat": True, "state": state, "text": "private instructions"})
+        body = json.loads(conn.request.call_args.args[2])
+        assert expected in str(body) and "private" not in str(body)
 
 
 @pytest.mark.asyncio

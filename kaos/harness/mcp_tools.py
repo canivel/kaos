@@ -41,10 +41,10 @@ TOOLS: list[dict[str, Any]] = [
      "description": "Project check outcomes, conflicts including recovered tests, review_required for blocked proposals and browser coverage. Set patterns to true for recurring tool categories and skill IDs. No code, prompts or screenshots.",
      "input_schema": {"type":"object","properties":{"cwd":_CWD,"patterns":{"type":"boolean"}}}},
     {"name": "harness_factory_runs",
-     "description": "List recent builds. Set relay to true for local phone chat actions and permissions without opening a connection. Set messaging to true for local pilot link counts, deadlines and reply states. Set team to true for aggregate local runner usage without names or job IDs. Set scheduled to true for the project queue and tracker name without ticket details, goals, prompts or commands.",
-     "input_schema": {"type":"object", "properties":{"cwd":_CWD,"scheduled":{"type":"boolean"},"team":{"type":"boolean"},"messaging":{"type":"boolean"},"relay":{"type":"boolean"}}}},
+     "description": "List recent builds. Set insights to true for project usage and independent verification counts. Set relay to true for local phone chat actions and permissions without opening a connection. Set messaging to true for local pilot link counts, deadlines and reply states. Set team to true for aggregate local runner usage without names or job IDs. Set scheduled to true for the project queue and tracker name without ticket details, goals, prompts or commands.",
+     "input_schema": {"type":"object", "properties":{"cwd":_CWD,"insights":{"type":"boolean"},"scheduled":{"type":"boolean"},"team":{"type":"boolean"},"messaging":{"type":"boolean"},"relay":{"type":"boolean"}}}},
     {"name": "harness_factory_show",
-     "description": "Read worker checkpoints, routing, acceptance, input changes, disputed prediction counts, retry diagnostics including missing exports, issue reproduction, preview type, skipped checks and browser verdicts. Set remote_audit for recent review action names and times. No secrets or patches.",
+     "description": "Read worker checkpoints, routing, acceptance, cross-worker state checks, input changes, disputed prediction counts, retry diagnostics including missing exports, issue reproduction, preview type, skipped checks and browser verdicts. Set remote_audit for recent review action names and times. No secrets or patches.",
      "input_schema": {"type":"object", "properties":{"cwd":_CWD, "run_id":{"type":"string"}, "remote_audit":{"type":"boolean"}},
                       "required":["run_id"]}},
     {"name": "harness_lessons",
@@ -197,6 +197,9 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         return json.dumps(dict(checks=[dict(observations=len(r.get("observations",[])),**{k:r[k] for k in ("entry_id","kind","status","pairs","improved",
             "worse","conflicts","review_required","team","retired","false_alarms","timed_pairs","evaluation_ms")}) for r in rows],scenarios=len(browser.library(afs,scope))))
     if name == "harness_factory_runs":
+        if args.get("insights") is True:
+            from kaos.harness.factory_insights import summary
+            return json.dumps({"insights": summary(afs, _scope(args.get("cwd")))})
         if args.get("relay") is True:
             from kaos.harness.relay_host import capabilities
             return json.dumps({"relay": capabilities()})
@@ -224,8 +227,9 @@ def dispatch(afs, name: str, args: dict[str, Any]) -> str:
         if record["scope"] != scope:
             raise ValueError("Unknown build.")
         from kaos.harness.factory_result import status
-        extra = {"result": status(record)}
-        for field in ("diagnosis", "recovery", "example_results", "example_audit", "disputed_examples"):
+        from kaos.harness.acceptance_examples import proof_summary
+        extra = {"result": status(record), **proof_summary(record)}
+        for field in ("diagnosis", "recovery", "example_results", "example_audit", "disputed_examples", "state_checks", "input_checks", "pending_inputs"):
             if record.get(field):
                 extra[field] = record[field]
         if args.get("remote_audit") is True:

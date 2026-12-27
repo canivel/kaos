@@ -780,3 +780,18 @@ def test_check_retirement_and_measurements_stay_local(team):
     assert bob.bank.get(eid)["status"] == "rejected"
     assert alice.bank.get(eid)["status"] == "active"
     assert alice.bank.get(eid)["credit"] is None
+
+
+def test_slack_project_only_imports_reviewed_deterministic_checks(team):
+    alice, bob = team
+    check_id, _ = share_check(alice)
+    note_id = alice.learn("Private-context prose is not a test.")
+    shared.share(alice.bank, alice.scope, alice.root)
+    alice.commit()
+    git(alice.root, "push", "-q")
+    git(bob.root, "pull", "-q")
+    result = shared.sync(bob.bank, bob.scope, bob.root, checks_only=True)
+    assert result["imported"] == 1
+    assert bob.bank.get(check_id)["status"] == "active"
+    assert bob.bank.get(note_id) is None
+    assert bob.sync()["imported"] == 1

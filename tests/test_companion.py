@@ -52,6 +52,11 @@ async def test_view_review_expiry_and_revoke(project):  # noqa: F811
     assert not (root / "test_resume.py").exists()
     with pytest.raises(ValueError):
         review(ticket=ticket, action="endorse")
+    assert any(p["endorsed"] for p in host.summary()["devices"])
+    service._save(run, patch=run["patch"]+"\n")
+    assert not any(p["endorsed"] for p in host.summary()["devices"])
+    service._save(run, gates=[dict(worker=0,passed=False)])
+    assert not review()["verified"] and "patch" not in review()
     host.manage("revoke", device)
     with pytest.raises(ValueError):
         review()

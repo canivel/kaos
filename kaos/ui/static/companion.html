@@ -21,7 +21,7 @@ pre{white-space:pre-wrap;font:13px/1.6 monospace}
 code{color:#b7f2db;user-select:all}
 #notice{color:#c3f5da}
 </style>
-<header>KAOS &nbsp; / &nbsp; SOFTWARE FACTORY</header>
+<header>Kaos &nbsp; / &nbsp; SOFTWARE FACTORY</header>
 <h1 id="heading">Pair with one build</h1>
 <div id="notice" role="status"></div>
 <form id="join" autocomplete="off">
@@ -52,6 +52,7 @@ const element=(tag,text)=>{const n=document.createElement(tag);n.textContent=tex
 let peer=null,timer,lastProof='',serial=0,offlineSince=0,cursor=0,events=[],gap=false;
 const hex=value=>Array.from(new Uint8Array(value),x=>x.toString(16).padStart(2,'0')).join('');
 function leave(message){
+  if(cloud){ws?.close();room=null;keyPromise=null;byId('join').querySelector('button').disabled=true;}
   serial++;clearTimeout(timer);peer=null;lastProof='';offlineSince=0;cursor=0;events=[];gap=false;
   for(const id of ['summary','timeline','proof','actions','notes','identity'])byId(id).replaceChildren();
   byId('message').value='';byId('code').value='';
@@ -72,11 +73,60 @@ document.addEventListener('visibilitychange',()=>{
     byId('notice').textContent='Review hidden';
   }else refresh();
 });
-async function api(key,payload){
+// A link carries only a single-use grant. Strip the fragment before contacting the host.
+const cloud=location.pathname==='/review';
+const bytes=s=>new TextEncoder().encode(s);
+let ws,room,keyPromise,queue=Promise.resolve();
+if(location.hash){
+  const fragment=location.hash.slice(1);
+  history.replaceState(null,'',location.pathname);
+  if(cloud){
+    const m=/^(kaos1\.[a-f0-9]{32}\.browser\.\d{10}\.[\w-]{86})\.([\w-]{43})\.([\w-]{43})$/.exec(fragment);
+    if(m){
+      room=m[1];
+      const raw=Uint8Array.from(atob(m[2].replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+      keyPromise=crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+      byId('code').value=m[3];byId('code').parentElement.hidden=true;
+      byId('notice').textContent='Invitation received. Confirm your name to join.';
+    }
+  }else if(/^[\w-]{43}$/.test(fragment))byId('code').value=fragment;
+}
+const joinBytes=(a,b)=>{const out=new Uint8Array(a.length+b.length);out.set(a);out.set(b,a.length);return out;};
+async function relay(authorization,body){
+  if(!room)throw Error('Request a fresh link.');
+  const key=await keyPromise;
+  const nonce=crypto.getRandomValues(new Uint8Array(12));
+  const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce,additionalData:bytes('kaos-request-v1')},
+      key,bytes(Math.floor(Date.now()/1000)+'\n'+authorization+'\n'+body));
+  if(!ws || ws.readyState>1) {
+    ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/v1/link',['kaos-review',room]);
+    ws.binaryType='arraybuffer';
+  }
+  const channel=ws;
+  const packet=await new Promise((resolve,reject)=>{
+    const fail=()=>{clearTimeout(deadline);channel.onclose=null;channel.close();reject(new TypeError('Disconnected'));};
+    const deadline=setTimeout(fail,8000);
+    channel.onclose=fail;
+    channel.onmessage=e=>{clearTimeout(deadline);channel.onclose=null;resolve(new Uint8Array(e.data));};
+    const send=()=>channel.send(joinBytes(nonce,new Uint8Array(sealed)));
+    if(channel.readyState===1)send();else channel.onopen=send;
+  });
+  const opened=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.slice(0,12),
+      additionalData:joinBytes(bytes('kaos-response-v1'),nonce)},key,packet.slice(12)));
+  if(opened[0]!==1)throw Error('Access expired or this build changed. Ask the host to reconnect.');
+  return JSON.parse(new TextDecoder().decode(opened.slice(1)));
+}
+function api(key,payload){
+  const action=queue.then(()=>request(key,payload));
+  queue=action.catch(()=>{});
+  return action;
+}
+async function request(key,payload){
   const pair=payload.action==='pair';
   const body=JSON.stringify(pair?payload:{...payload,sequence:++key.sequence});
   const authorization=pair?'Bearer '+key:'Device '+hex(await crypto.subtle.sign(
     {name:'ECDSA',hash:'SHA-256'},key.privateKey,new TextEncoder().encode(body)));
+  if(cloud)return relay(authorization,body);
   const response=await fetch('/v1/build',{method:'POST',redirect:'error',cache:'no-store',credentials:'omit',
     headers:{Authorization:authorization,'Content-Type':'application/json'},body,
     signal:AbortSignal.timeout(5000)});
@@ -120,7 +170,7 @@ function render(view){
     byId('proof').replaceChildren();lastProof=proof;
     if(view.patch){
       const details=element('details','');
-      details.append(element('summary','Review changes · '+view.files.length+' files'),element('pre',view.patch));
+      details.append(element('summary','Review changes · '+view.files.length+(view.files.length===1?' file':' files')),element('pre',view.patch));
       for(const frame of view.frames||[]){
         const image=document.createElement('img');image.src='data:image/jpeg;base64,'+frame.image;image.alt=frame.stage;
         details.append(element('h2',frame.stage),image);
@@ -176,8 +226,9 @@ byId('join').onsubmit=async e=>{
     refresh();
   }catch(e){leave('Unable to pair. Check the code and connection.');}
 };
-byId('leave').onclick=()=>{
-  if(peer)api(peer,{action:'leave',device:peer.device}).catch(()=>{});
+byId('leave').onclick=async()=>{
+  ++serial;clearTimeout(timer);
+  if(peer)await api(peer,{action:'leave',device:peer.device}).catch(()=>{});
   leave('Local pairing cleared. The host can revoke access at any time.');
 };
 </script>

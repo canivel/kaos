@@ -1,0 +1,12 @@
+harness:
+  learning: review
+  web_search: false
+  lsp: false
+models:
+  local:
+    provider: local
+    endpoint: http://127.0.0.1:8000/v1
+    model_id: default_model
+    max_context: 32768
+    max_output_tokens: 2048
+    timeout: 120

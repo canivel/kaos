@@ -52,15 +52,74 @@ class FileHandoff:
         after = ws.snapshot("submitted file")
         check = await backend._guard(asyncio.to_thread(regression._run, ws, after, self.command))
         regression.require_tests(check)
+        watch = getattr(s, "_repair_watch", None)
+        if watch and check.returncode in (0, 1) and not check.timed_out and not check.interrupted:
+            tree = ws._shadow("rev-parse", after + "^{tree}").stdout.strip()
+            await watch.observe(
+                ws,
+                "worker",
+                tree,
+                after,
+                (check.output or "exit 1") if check.returncode else "",
+                self.command,
+            )
         if check.returncode:
             results[0]["content"] += "\nThe assigned check failed. Inspect and correct the edit."
             return False
-        return not backend._cancelled and not ws.changed_files(after)
+        if backend._cancelled or ws.changed_files(after):
+            return False
+        return await self.confirmed(backend, results, after, check)
+
+    async def confirmed(self, backend, results, after, check):
+        return True
 
     def complete(self, backend):
         return _stop(
             backend, f"Submitted {self.target} after its project check passed.", "end_turn"
         )
+
+
+class CheckedSubmission(FileHandoff):
+    """A complete, explicitly scoped submission can skip the worker's final commentary."""
+
+    def __init__(self, target, command, acceptance):
+        super().__init__(target, command)
+        self.acceptance = acceptance
+
+    async def ready(self, backend, calls, results):
+        session = backend._session
+        ws = session.workspace
+        if (len(calls) != 1 or len(results) != 1 or session.hooks or backend._cancelled
+                or session.permissions.last_refusal or calls[0].input.get("path") != self.target):
+            return False
+        call, content = calls[0], results[0].get("content", "")
+        if call.name == "edit_file" and content.startswith("edited "):
+            from kaos.harness import factory_inputs
+
+            current = await factory_inputs._read(
+                ws, self.target, session.permissions, session.hooks, 8192)
+            replacement = call.input.get("new_string")
+            if (not current or not isinstance(replacement, str) or not replacement.strip()
+                    or current.strip() != replacement.strip()):
+                return False
+        elif call.name != "write_file" or not content.startswith("wrote "):
+            return False
+        return await self.verify(backend, results, {self.target})
+
+    async def confirmed(self, backend, results, after, check):
+        session = backend._session
+        ws = session.workspace
+        if check.timed_out or check.interrupted:
+            return False
+        if not await regression._permit(session, self.acceptance, "Verify the submitted behavior"):
+            return False
+        if backend._cancelled or ws.changed_files(after) or session.permissions.last_refusal:
+            return False
+        check = await backend._guard(asyncio.to_thread(regression._run, ws, after, self.acceptance))
+        if not regression.passed(check) or check.timed_out or check.interrupted:
+            results[0]["content"] += "\nAcceptance did not pass. Inspect the project checks."
+            return False
+        return not (backend._cancelled or ws.changed_files(after) or session.permissions.last_refusal)
 
 
 class GroupHandoff(FileHandoff):
@@ -137,6 +196,15 @@ def configure(session, worker, run):
         or session.workspace.check_sandbox == "none"
     ):
         return ""
+    simple = run.get("simple") or {}
+    focused = simple.get("planning_target")
+    if (not target and focused and len(run["workers"]) == 1 and not run.get("issue")
+            and simple.get("planning_mode") == "focused" and not simple.get("generated_test")
+            and run.get("acceptance") and run.get("verify") and not run.get("recovery")
+            and worker["task"].endswith("\nFiles: " + focused)):
+        session.file_handoff = CheckedSubmission(focused, run["verify"], run["acceptance"])
+        return (f"\nSubmit the complete {focused} with write_file. Kaos runs both project checks "
+                "on submission. Final verification and review still follow.")
     if not target:
         return _group(session, worker, run)
     if not Path(target).suffix:

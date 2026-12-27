@@ -246,8 +246,17 @@ agent KAOS says so, because that agent manages its own context.
   rounds. When a test command is known (`/verify`), the tests decide whether the
   goal is met, not the agent's word.
 - **`/compact`** has the model summarise the older turns; the system prompt and
-  the latest exchange stay as they are. It also happens by itself when the
-  context is 70% full, or when the model says the conversation is too long.
+  the latest exchange stay as they are. In native sessions Kaos first estimates
+  how much room the next request needs, including tool definitions and room for
+  the answer. It uses reported input counts to adjust the estimate. As the
+  window fills, Kaos shortens older built-in tool results first. The original
+  results stay in the conversation during this step. A rejected request can
+  retry with smaller excerpts without running those tools again.
+  Automatic summarization still applies when the request view reaches 70% of
+  the configured window or the provider continues to reject it.
+  Set `harness.adaptive_context: false` in your configuration to disable
+  adaptive excerpts. Keep the model's `max_context` aligned with the inference
+  server. Kaos does not resize the server or change your spending limits.
 - **`/review`** reviews the uncommitted changes read-only. Name an agent
   (`/review codex`) and that agent reviews an isolated copy instead.
 - **`/commit`** asks the agent to commit this conversation's work. It never

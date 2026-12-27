@@ -15,12 +15,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/canivel/kaos/releases/latest"><img alt="Desktop version 4.0.0" src="https://img.shields.io/badge/version-4.0.0-b9a0ff?style=flat-square"></a>
+  <a href="CHANGELOG.md"><img alt="Kaos 4.1.0" src="https://img.shields.io/badge/version-4.1.0-b9a0ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-a5dfcb?style=flat-square"></a>
   <a href="docs/runtime.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-a7bcff?style=flat-square"></a>
 </p>
 
 **Kaos learns from the results of one session to guide the next.** It looks for recurring failures, verifies fixes against your tests and uses the results to decide what to keep. When a project fact changes, Kaos keeps the earlier version in its history. Your team can reuse project memory across frontier and local models.
+
+In Kaos 4.1, Factory can [show what a function actually returned](docs/factory-examples.md#review-outputs-without-guessing-the-answer) for new inputs. You can check the result before applying the change. Kaos keeps those observations separate from learned answers. When a request specifies [how to count duplicates and order ties](docs/factory-examples.md#check-duplicates-and-tie-order), Factory can calculate the result independently and show which outputs it confirmed.
+
+When several workers change the same feature, Factory can [check that sessions stay isolated](docs/factory-examples.md#check-isolation-across-dependent-workers). It replays project examples side by side and checks whether reading one session changed its data.
+
+**New in Kaos 4.1** Start a [project conversation](docs/private-workspace.md), describe a change and set the business decisions you want to review. Factory can [remember a verified fix](docs/factory-examples.md#reuse-a-project-assertion) across models. For a private GitHub release, [check the app after each deployment](docs/private-deployments.md#check-the-running-app) and roll back if a metric crosses your limit.
 
 - **Deterministic checks** run on matching edits. Kaos can compare independent project tests before and after a repair, rank checks by their results and retire checks that repeatedly cause regressions.
 - **Changed requirements** can put two tests in conflict. If a new test passes but an earlier saved test fails in an isolated copy, Kaos keeps your edit and [asks you to compare the tests](docs/project-checks.md#resolve-conflicting-checks). It pauses automatic repair while that conflict remains open.
@@ -40,9 +46,21 @@ A skipped suite can still return exit code zero. Kaos flags recognized empty and
 - **During verification**, Kaos runs the combined patch in an isolated copy. If you enabled a retry, a [verified failure can go back to the responsible worker](docs/factory-recovery.md). Finished prerequisites can stay in place.
 - **Before applying**, review [disputed predictions](docs/factory-examples.md#check-a-proposed-answer). A model prediction can be wrong even when the patch works.
 
-[Get Kaos 4.0](https://www.kaosharness.com/download) · [Build from a specification](docs/factory-examples.md#build-two-files-from-a-short-specification) · [CLI](docs/cli-reference.md) · [MCP](docs/mcp-integration.md)
+[Get Kaos 4.1](https://www.kaosharness.com/download) · [Build from a specification](docs/factory-examples.md#build-two-files-from-a-short-specification) · [CLI](docs/cli-reference.md) · [MCP](docs/mcp-integration.md)
 
 ## Factory benchmarks
+
+### Five six-module projects with local Qwen4
+
+| Harness | Correct on first attempt | Median active time | Uncached tokens across five projects |
+| --- | ---: | ---: | ---: |
+| Kaos Factory | 100% | 34.7 s | 71,195 |
+| OpenCode | 80% | 46.8 s | 66,425 |
+| OpenHands SDK | 80% | 56.2 s | 69,644 |
+
+The difference came from one caption editor. A request to mute an empty interval erased a subtitle in both peer implementations. Kaos kept it. This exercise tested a boundary rule we had already improved on another project. Kaos used more uncached tokens. [Read the method and results for each project](docs/benchmarks-41.md).
+
+### Earlier comparison across 132 projects
 
 We gave three harnesses the same 132 small Python and JavaScript projects across four Kaos 4.0 development builds. Each got one attempt per project with local Qwen4, up to 24 calls and 180 seconds. **Kaos completed 109 projects**, OpenHands completed 75 and OpenCode completed 56.
 
@@ -58,7 +76,7 @@ A completion required a successful exit, changes confined to the requested files
 
 ### Local previews
 
-[Share a team queue](docs/team-runners.md), [test messaging locally](docs/messaging-pilot.md) or [start a task from a phone simulator](docs/phone-chat.md). These optional previews require local setup. Hosted team access, production messaging and app store downloads remain in development.
+[Share a team queue](docs/team-runners.md), [test messaging locally](docs/messaging-pilot.md) or [start a task from your phone](docs/phone-chat.md). These optional previews require local setup. Hosted team access, production messaging and app store downloads remain in development.
 
 ## Bug fixes and regression tests
 
@@ -159,7 +177,9 @@ The [team runner development preview](docs/team-runners.md) shows which builds n
 
 [Replay seven revisions in four local projects](docs/team-runners.md#catch-up-before-the-next-approval) and inspect the exact lines each copy flags after reconnecting.
 
-The [messaging pilot](docs/messaging-pilot.md#inspect-an-offline-link) runs sample requests from Slack, Discord, Telegram and WhatsApp through a disposable Factory build. The local queue shows link expiry, waiting messages and [private reply status](docs/messaging-pilot.md#test-a-private-reply-offline). The [loopback listener](docs/messaging-pilot.md#test-a-webhook) accepts private status requests. Real replies require explicit opt-in. Live account testing is pending.
+[Run Software Factory from Slack](docs/slack-factory.md) in the private single-host preview. Ask a question privately, switch to a project and send a build brief. A teammate reviews the brief in their own DM. Kaos runs the project’s tests and leaves the patch for review. Personal projects keep their own checks. Teams can reuse checks reviewed in Git.
+
+In the [local messaging preview](docs/messaging-pilot.md), a Slack, Discord, Telegram or WhatsApp message can request a task, follow-up or stop. Review it in Desk or on a paired phone. File permissions still apply. [Factory status queries](docs/messaging-pilot.md#test-a-webhook) remain read-only. Live provider accounts still need testing.
 
 ## Design your own Factory workflow
 
@@ -388,7 +408,7 @@ Automatic regression validation requires an offline test suite that runs in a cl
 
 Starting with Desktop 3.14.6, click [Restart to update](docs/app.md#software-updates) at the top right when a compatible update is ready. Kaos reopens your conversation with unsent text in place.
 
-**Upgrading from 3.x? Use the full installer for 4.0.0.** Finish active work and quit Kaos before replacing the app. [See the upgrade instructions](docs/app.md#software-updates).
+**Upgrading from 3.x? Use the full installer for 4.1.0.** Finish active work and quit Kaos before replacing the app. [See the upgrade instructions](docs/app.md#software-updates).
 
 Bring Git and a signed-in coding agent, API key or local model. Python is included. Both Mac installers are signed with Developer ID and notarized by Apple. The [download page](https://www.kaosharness.com/download) recommends a build when it can identify your Mac. On M-series Macs, choose Apple silicon. If macOS blocked an earlier 3.7.0 copy, [download the updated installer](https://www.kaosharness.com/download) and replace Kaos in Applications. The Windows installer is unsigned, and ordinary Windows shell commands run without a sandbox. [Installation and limitations](docs/app.md#install) · [Release checksums](https://github.com/canivel/kaos/releases/latest)
 
