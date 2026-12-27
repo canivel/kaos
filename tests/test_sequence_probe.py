@@ -113,7 +113,7 @@ async def test_native_permission_and_commit(afs, repo, deny, monkeypatch):
     )
 
     def edit(body):
-        return shell("cat > sample.py <<'EOF'\n" + body + "EOF")
+        return reply(calls=[("write_file", {"path": "sample.py", "content": body})])
 
     s, r = setup(afs, repo, [edit(SLOW), edit(FAST), shell(COMMIT), reply("ok")])
     decisions = []

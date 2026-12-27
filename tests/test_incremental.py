@@ -4,6 +4,12 @@ from kaos.harness.incremental import Verification
 from tests.test_delivery import setup, shell, reply, _kaos_home, afs, repo  # noqa:F401
 
 
+@pytest.fixture
+def posix_shell(monkeypatch):
+    # These fixtures use brace groups, /dev/null and POSIX if/then syntax.
+    monkeypatch.setenv("KAOS_SHELL", "bash")
+
+
 def recipe(**kw):
     return Verification(
         "test -s a.txt", "grep -q two a.txt || { echo MISSING; exit 1; }", "MISSING", **kw
@@ -77,7 +83,7 @@ async def test_denial_cannot_run_check(afs, repo):
         assert res.stop_reason == "check_failed" and not (repo / "denied").exists()
 
 
-@pytest.mark.parametrize("suite", ["echo no tests ran", "touch changed", "missing_kaos_binary"])
+@pytest.mark.parametrize("suite", ["echo 'no tests ran'", "touch changed", "missing_kaos_binary"])
 async def test_invalid_checks(afs, repo, suite):
     s, r = setup(afs, repo, [shell("echo two > a.txt"), reply("done")])
     async with s:
@@ -152,7 +158,7 @@ async def test_delivery_recovers_stalled_edit_with_visible_behavior_failure(afs,
             delivery_plan=Delivery(track_head=True),
             verification=Verification(
                 "test -s prices.py",
-                project_tests=f'"{sys.executable}" -B verify.py',
+                project_tests="python -B verify.py",
                 attempts=10,
                 require_commit=True,
             ),
@@ -183,7 +189,7 @@ async def test_delivery_loop_recovery_is_not_unbounded(afs, repo):
         assert len(r.seen) == 9
 
 
-@pytest.mark.parametrize("command", ["false", "touch unexpected", "echo no tests ran"])
+@pytest.mark.parametrize("command", ["false", "touch unexpected", "echo 'no tests ran'"])
 async def test_project_suite_blocks_invalid_delivery(afs, repo, command):
     s, r = setup(afs, repo, [shell("echo two > a.txt"), reply("done")])
     async with s:
@@ -229,6 +235,7 @@ async def test_discover_real_project_checks_only_on_healthy_baseline(afs, repo, 
             assert "unavailable" in session._incremental.discovery_note
 
 
+@pytest.mark.usefixtures("posix_shell")
 async def test_long_progress_output_keeps_failure_identity(afs, repo):
     s, r = setup(afs, repo, [shell("echo two > a.txt"), reply("stop")])
     command = "grep -q one a.txt || { echo " + "." * 500 + "; echo FAILED test_tax; exit 1; }"
@@ -287,6 +294,7 @@ async def test_reordered_scan_after_compaction_restores_task_and_verifies_repair
         assert (repo / "report.txt").read_text() == "HEADER\n"
 
 
+@pytest.mark.usefixtures("posix_shell")
 async def test_failure_names_survive_oversized_assertions(afs, repo):
     s, router = setup(afs, repo, [shell("echo two > a.txt"), reply("blocked")])
     suite = (
@@ -320,6 +328,7 @@ def test_short_runtime_cause_includes_innermost_frame():
     assert "worker.ts:15" in failure_context(["at worker.ts:15", "TypeError: not callable"])
 
 
+@pytest.mark.usefixtures("posix_shell")
 async def test_known_project_regression_rechecked_after_intermediate_bad_edit(afs, repo):
     from kaos.harness.delivery import Delivery
 
@@ -387,11 +396,9 @@ async def test_mixed_changes_check_original_behavior_before_delivery(afs, repo):
 
 
 async def test_commit_turn_avoids_import_debris_and_restores_environment(afs, repo, monkeypatch):
-    import sys
-
     monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
     (repo / "render.py").write_text("def title(): return 'title'\n")
-    run = f'''"{sys.executable}" -c "import render; assert render.title() == 'title'"'''
+    run = '''python -c "import render; assert render.title() == 'title'"'''
     s, _ = setup(
         afs,
         repo,
@@ -479,6 +486,7 @@ async def test_index_only_change_cannot_reuse_cached_success(afs, repo):
         assert (repo / "a.txt").read_text() == "two\n"
 
 
+@pytest.mark.usefixtures("posix_shell")
 async def test_untracked_output_from_final_project_check_blocks_commit_success(afs, repo):
     s, _ = setup(
         afs,
