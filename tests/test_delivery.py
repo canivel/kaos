@@ -90,7 +90,7 @@ async def test_missing_executable_then_chmod_then_real_commit(afs, repo):
         repo,
         [
             shell("echo ok > run.sh"),
-            shell("chmod +x run.sh" if os.name == "posix" else "git status --short"),
+            *([shell("chmod +x run.sh")] if os.name == "posix" else []),
             shell("git add run.sh && git -c user.name=t -c user.email=t@t commit -qm test"),
             reply("done"),
         ],
@@ -103,7 +103,8 @@ async def test_missing_executable_then_chmod_then_real_commit(afs, repo):
         # Windows has no POSIX executable bit. Keep exercising the commit gate.
         assert ("not executable" in router.seen[1][-1]["content"]) == (os.name == "posix")
         assert "Git HEAD unchanged" in router.seen[1][-1]["content"]
-        assert "Git HEAD unchanged" in router.seen[2][-1]["content"]
+        assert "Git HEAD unchanged" in router.seen[-2][-1]["content"]
+        assert "not executable" not in router.seen[-2][-1]["content"]
         assert "Git HEAD unchanged" not in str(router.seen[-1])
         assert "Workspace changed" in router.seen[-1][-1]["content"]
 

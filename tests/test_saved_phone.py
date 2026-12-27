@@ -2,6 +2,7 @@
 
 import base64
 import json
+import os
 import time
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -22,7 +23,19 @@ async def desk_pair(tmp_path, monkeypatch):
     monkeypatch.setenv("KAOS_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("KAOS_REMOTE_RELAY", "ws://127.0.0.1:37923/v1/link")
     monkeypatch.setenv("KAOS_REMOTE_ISSUER", str(tmp_path / "key.pem"))
-    create_key(tmp_path / "key.pem")
+    if os.name == "posix":
+        create_key(tmp_path / "key.pem")
+    else:
+        # The trial key writer intentionally requires owner-only POSIX modes.
+        # Keep exercising enrollment and replay with a real ephemeral test key.
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from kaos.ui import saved_phone
+
+        with pytest.raises(OSError, match="owner-only"):
+            create_key(tmp_path / "key.pem")
+        assert not (tmp_path / "key.pem").exists()
+        issuer = ec.generate_private_key(ec.SECP256R1())
+        monkeypatch.setattr(saved_phone, "issuer_key", lambda: issuer)
 
     async def ready(bridge):
         bridge.ready.set()

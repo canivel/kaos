@@ -1,5 +1,7 @@
 # Private GitHub deployments
 
+[Watch Kaos set up three environments in a private repo](https://youtu.be/IoqdSCkdmoc) · [Captions](../media/github-actions.vtt)
+
 In Kaos 4.1, open **Software factory → Project conversation → Deployments**. Use this when a release branch already contains the reviewed changes. The branch can hold application code, a service or a built site. The desktop does not upload local work, generate deployment credentials or create infrastructure.
 
 ## Release a version
