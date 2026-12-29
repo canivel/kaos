@@ -14,7 +14,7 @@ chooses which model it thinks with:
 Each vendor's program runs as its own process and keeps its own login; KAOS
 only checks that a login *file exists*, never reads it.
 
-Model names are ``<family>:<id>`` (``claude:claude-opus-5-5``,
+Model names are ``<family>:<id>`` (``claude:claude-opus-5-6``,
 ``codex:gpt-6.1-sol``, ``gemini:gemini-2.5-pro``). Any id can be asked for, not
 only the listed ones; the vendor's aliases (``claude:opus``) work too.
 
@@ -41,14 +41,16 @@ _gemini_cache: list[str] | None = None
 
 # (id, label, note) — the first is the default
 CLAUDE_MODELS = [
-    ("claude-sonnet-5-5", "Sonnet 5.5", "balanced: the default"),
-    ("claude-opus-5-5", "Opus 5.5", "stronger, uses your plan faster"),
+    ("claude-sonnet-5-6", "Sonnet 5.6", "balanced: the default"),
+    ("claude-opus-5-6", "Opus 5.6", "stronger, uses your plan faster"),
     ("claude-fable-5-2", "Fable 5.2", "most capable, uses your plan fastest"),
     ("claude-haiku-5-5", "Haiku 5.5", "fastest and lightest"),
 ]
 # what earlier versions of the app saved
-ALIASES = {"claude:sonnet": "claude:claude-sonnet-5-5", "claude:opus": "claude:claude-opus-5-5",
-           "claude:haiku": "claude:claude-haiku-5-5", "claude:fable": "claude:claude-fable-5-2"}
+ALIASES = {"claude:sonnet": "claude:claude-sonnet-5-6", "claude:opus": "claude:claude-opus-5-6",
+           "claude:haiku": "claude:claude-haiku-5-5", "claude:fable": "claude:claude-fable-5-2",
+           "claude:claude-sonnet-5-5": "claude:claude-sonnet-5-6",
+           "claude:claude-opus-5-5": "claude:claude-opus-5-6"}
 
 
 def _claude_cli() -> str | None:
@@ -150,7 +152,7 @@ def catalog() -> list[dict]:
                 "the Gemini CLI picks the model" if m == "auto" else "")
     if os.environ.get("ANTHROPIC_API_KEY"):
         out.append({"name": "claude-api", "family": "claude-api", "note": "billed to the key",
-                    "label": "Sonnet 5.5 (API key)", "source": _SOURCE["claude-api"]})
+                    "label": "Sonnet 5.6 (API key)", "source": _SOURCE["claude-api"]})
     return out
 
 
@@ -167,7 +169,7 @@ def model_config(name: str):
     if name == "claude-api":
         if not os.environ.get("ANTHROPIC_API_KEY"):
             return None
-        return ModelConfig(name=name, provider="anthropic", model_id="claude-sonnet-5-5",
+        return ModelConfig(name=name, provider="anthropic", model_id="claude-sonnet-5-6",
                            api_key_env="ANTHROPIC_API_KEY", max_context=_CONTEXT[name],
                            timeout=600.0)
     family, _, mid = name.partition(":")
@@ -275,7 +277,7 @@ def needs_choice(config: dict | None = None) -> bool:
 
 
 def label(name: str) -> str:
-    """A short name for a model: ``Sonnet 5.5``, ``gpt-6.1-sol``."""
+    """A short name for a model: ``Sonnet 5.6``, ``gpt-6.1-sol``."""
     for mid, text, _ in CLAUDE_MODELS:
         if name == f"claude:{mid}":
             return text

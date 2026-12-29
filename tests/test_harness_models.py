@@ -25,13 +25,13 @@ def test_nothing_available(bare, monkeypatch):
 def test_claude_login_makes_the_kaos_agent_the_default(bare, monkeypatch):
     monkeypatch.setattr(models, "_claude_cli", lambda: "/usr/bin/claude")
     assert [m["name"] for m in models.describe({})] \
-        == ["claude:claude-sonnet-5-5", "claude:claude-opus-5-5", "claude:claude-fable-5-2",
+        == ["claude:claude-sonnet-5-6", "claude:claude-opus-5-6", "claude:claude-fable-5-2",
             "claude:claude-haiku-5-5"]
-    assert [m["label"] for m in models.describe({})][:2] == ["Sonnet 5.5", "Opus 5.5"]
+    assert [m["label"] for m in models.describe({})][:2] == ["Sonnet 5.6", "Opus 5.6"]
     router = get_router({})
-    assert router.fallback_model == "claude:claude-sonnet-5-5"
-    cfg = router.models["claude:claude-opus-5-5"]
-    assert cfg.provider == "claude_code" and cfg.model_id == "claude-opus-5-5"
+    assert router.fallback_model == "claude:claude-sonnet-5-6"
+    cfg = router.models["claude:claude-opus-5-6"]
+    assert cfg.provider == "claude_code" and cfg.model_id == "claude-opus-5-6"
     assert pick_agent({}, None) == "native"
     assert pick_agent({}, "codex") == "codex"         # an explicit choice still wins
     assert pick_agent({"harness": {"default_agent": "claude"}}, None) == "claude"
@@ -171,9 +171,9 @@ def three(bare, monkeypatch, tmp_path):
 
 
 def test_default_order_is_one_model_per_sign_in(three):
-    assert models.order({}) == ["claude:claude-sonnet-5-5", "codex:gpt-x"]
+    assert models.order({}) == ["claude:claude-sonnet-5-6", "codex:gpt-x"]
     assert models.needs_choice({}) is True
-    assert models.router_for({}).order == ["claude:claude-sonnet-5-5", "codex:gpt-x"]
+    assert models.router_for({}).order == ["claude:claude-sonnet-5-6", "codex:gpt-x"]
 
 
 def test_saved_order_is_used_and_validated(three):
@@ -194,7 +194,7 @@ def test_saved_order_is_used_and_validated(three):
 
 
 def test_a_model_that_went_away_drops_out_of_the_order(three, monkeypatch):
-    models.set_order(["codex:gpt-x", "claude:claude-opus-5-5"])
+    models.set_order(["codex:gpt-x", "claude:claude-opus-5-6"])
     monkeypatch.setattr(models, "_codex_ready", lambda: False)
-    assert models.order({}) == ["claude:claude-opus-5-5"]
-    assert models.label("claude:claude-opus-5-5") == "Opus 5.5"
+    assert models.order({}) == ["claude:claude-opus-5-6"]
+    assert models.label("claude:claude-opus-5-6") == "Opus 5.6"

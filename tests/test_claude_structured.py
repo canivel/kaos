@@ -241,7 +241,7 @@ def test_another_system_prompt_or_model_never_shares_a_conversation(tmp_path, mo
     history = _next(MESSAGES, r1, "ok")
     other = [{"role": "system", "content": "Another prompt."}] + history[1:]
     asyncio.run(p.chat("claude-haiku-5-5", other, tools=TOOLS))
-    asyncio.run(p.chat("claude-sonnet-5-5", history, tools=TOOLS))
+    asyncio.run(p.chat("claude-sonnet-5-6", history, tools=TOOLS))
     calls = _calls(tmp_path)
     assert all("--resume" not in c["argv"] for c in calls)
 

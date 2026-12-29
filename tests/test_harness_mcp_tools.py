@@ -57,7 +57,7 @@ def test_models_connectors_and_commands_are_read_only_views(afs, repo, monkeypat
     monkeypatch.setattr(models, "_gemini_ready", lambda: False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     m = call(afs, "harness_models")
-    assert m["order"] == ["claude:claude-sonnet-5-5"] and not m["chosen_by_a_person"]
+    assert m["order"] == ["claude:claude-sonnet-5-6"] and not m["chosen_by_a_person"]
     assert call(afs, "harness_connectors", cwd=str(repo)) == {"connectors": []}
     names = {c["name"] for c in call(afs, "harness_commands")["commands"]}
     assert {"/swarm", "/plan", "/goal"} <= names

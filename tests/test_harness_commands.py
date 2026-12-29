@@ -99,17 +99,17 @@ async def test_goal_stops_when_the_agent_is_blocked(afs, repo):
 async def test_usage_context_compact_btw_and_export(afs, repo, tmp_path):
     r1 = reply("hello")
     r1.usage, r1.model = {"prompt_tokens": 1500, "completion_tokens": 30,
-                          "cost_usd": 0.02}, "claude:claude-sonnet-5-5"
+                          "cost_usd": 0.02}, "claude:claude-sonnet-5-6"
     d = Desk(afs, repo, [r1, reply("a side answer")])
     async with d.session:
         await d.session.prompt("hi")
         for line in ("/usage", "/context", "/compact", "/btw what did I ask?", "/export"):
             await d.commands.run(line)
         # on a sign-in the status line shows no amount; with an API key it does
-        assert C.usage_line(d.session) == "Sonnet 5.5 · 1.5k in / 30 out"
+        assert C.usage_line(d.session) == "Sonnet 5.6 · 1.5k in / 30 out"
         d.session.usage_total["model"] = "claude-api"
         assert C.usage_line(d.session) == "claude-api · 1.5k in / 30 out · $0.02"
-        d.session.usage_total["model"] = "claude:claude-sonnet-5-5"
+        d.session.usage_total["model"] = "claude:claude-sonnet-5-6"
         before = len(d.session.backend.conversation)
     text = d.text()
     assert "1 model calls · 1.5k tokens in" in text and "$0.0200" in text
@@ -146,8 +146,8 @@ async def test_model_shows_and_changes_the_order(afs, repo, monkeypatch):
     async with d.session:
         await d.commands.run("/model")
         await d.commands.run("/model haiku opus")
-    assert "Sonnet 5.5" in d.text() and "Order: Haiku 5.5 → Opus 5.5" in d.text()
-    assert router.order == ["claude:claude-haiku-5-5", "claude:claude-opus-5-5"]
+    assert "Sonnet 5.6" in d.text() and "Order: Haiku 5.5 → Opus 5.6" in d.text()
+    assert router.order == ["claude:claude-haiku-5-5", "claude:claude-opus-5-6"]
     assert models.saved_order() == router.order
 
 

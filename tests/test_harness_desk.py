@@ -267,13 +267,13 @@ def test_kaos_agent_is_first_and_available_when_a_model_is_found(client, desk, m
     native = agents[0]
     assert native["name"] == "native" and native["available"] and native["recommended"]
     assert [m["label"] for m in native["models"] if m["family"] == "claude"] \
-        == ["Sonnet 5.5", "Opus 5.5", "Fable 5.2", "Haiku 5.5"]
+        == ["Sonnet 5.6", "Opus 5.6", "Fable 5.2", "Haiku 5.5"]
     assert [f["family"] for f in native["custom"]] == ["claude"]
-    assert "Sonnet 5.5" in native["description"]
+    assert "Sonnet 5.6" in native["description"]
     p = client.post("/api/desk/prefs", json={"agent": "native", "model": "claude:opus"}).json()
     assert p["model"] == "claude:opus"
     # an alias saved by an earlier version shows as the pinned model it meant
-    assert client.get("/api/desk/state").json()["prefs"]["model"] == "claude:claude-opus-5-5"
+    assert client.get("/api/desk/state").json()["prefs"]["model"] == "claude:claude-opus-5-6"
 
 
 def test_the_app_settles_how_to_score_a_project_without_asking(client, desk, repo):
@@ -408,10 +408,10 @@ def test_connectors_catalog_import_and_sign_out(client, tmp_path, monkeypatch):
 def test_model_order_is_chosen_in_the_app(client, desk, monkeypatch):
     monkeypatch.setattr("kaos.harness.models._claude_cli", lambda: "/usr/bin/claude")
     native = client.get("/api/desk/state").json()["agents"][0]
-    assert native["order"] == ["claude:claude-sonnet-5-5"] and native["order_chosen"] is False
+    assert native["order"] == ["claude:claude-sonnet-5-6"] and native["order_chosen"] is False
     r = client.post("/api/desk/models",
-                    json={"order": ["claude:claude-haiku-5-5", "claude:claude-opus-5-5"]}).json()
-    assert r["order"] == ["claude:claude-haiku-5-5", "claude:claude-opus-5-5"] and r["chosen"]
+                    json={"order": ["claude:claude-haiku-5-5", "claude:claude-opus-5-6"]}).json()
+    assert r["order"] == ["claude:claude-haiku-5-5", "claude:claude-opus-5-6"] and r["chosen"]
     native = client.get("/api/desk/state").json()["agents"][0]
     assert native["order"][0] == "claude:claude-haiku-5-5"
     assert "Haiku 5.5" in native["description"] and "next in your order" in native["description"]
