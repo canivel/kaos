@@ -11,7 +11,7 @@ const harnesses = [
 ];
 const models = {
   gpt: ['GPT-6.1 Terra', 'GPT-6.1'],
-  sonnet: ['Sonnet 5.6', 'Sonnet'],
+  sonnet: ['Sonnet 5.5', 'Sonnet'],
   qwen: ['Qwen3.8 27B', 'Qwen']
 };
 const pct = n => Number((n * 100).toFixed(1)) + '%';

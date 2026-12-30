@@ -267,7 +267,7 @@ def test_kaos_agent_is_first_and_available_when_a_model_is_found(client, desk, m
     native = agents[0]
     assert native["name"] == "native" and native["available"] and native["recommended"]
     assert [m["label"] for m in native["models"] if m["family"] == "claude"] \
-        == ["Sonnet 5.6", "Opus 5.6", "Fable 5.2", "Haiku 5.5"]
+        == ["Sonnet 5.6", "Opus 5.6", "Fable 5.2", "Haiku 5.5", "Sonnet 5.5", "Opus 5.5"]
     assert [f["family"] for f in native["custom"]] == ["claude"]
     assert "Sonnet 5.6" in native["description"]
     p = client.post("/api/desk/prefs", json={"agent": "native", "model": "claude:opus"}).json()

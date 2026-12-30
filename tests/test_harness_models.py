@@ -1,4 +1,5 @@
 """Zero-config models for the KAOS agent."""
+import json
 import pytest
 
 pytest.importorskip("httpx")
@@ -26,7 +27,7 @@ def test_claude_login_makes_the_kaos_agent_the_default(bare, monkeypatch):
     monkeypatch.setattr(models, "_claude_cli", lambda: "/usr/bin/claude")
     assert [m["name"] for m in models.describe({})] \
         == ["claude:claude-sonnet-5-6", "claude:claude-opus-5-6", "claude:claude-fable-5-2",
-            "claude:claude-haiku-5-5"]
+            "claude:claude-haiku-5-5", "claude:claude-sonnet-5-5", "claude:claude-opus-5-5"]
     assert [m["label"] for m in models.describe({})][:2] == ["Sonnet 5.6", "Opus 5.6"]
     router = get_router({})
     assert router.fallback_model == "claude:claude-sonnet-5-6"
@@ -198,3 +199,16 @@ def test_a_model_that_went_away_drops_out_of_the_order(three, monkeypatch):
     monkeypatch.setattr(models, "_codex_ready", lambda: False)
     assert models.order({}) == ["claude:claude-opus-5-6"]
     assert models.label("claude:claude-opus-5-6") == "Opus 5.6"
+
+
+def test_a_saved_5_5_choice_stays_on_5_5_with_5_6_listed(bare, monkeypatch):
+    monkeypatch.setattr(models, "_claude_cli", lambda: "/usr/bin/claude")
+    chosen = ["claude:claude-sonnet-5-5", "claude:claude-opus-5-5"]
+    path = models._order_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"order": chosen}))   # as an earlier version wrote it
+    listed = [m["name"] for m in models.catalog()]
+    assert "claude:claude-sonnet-5-6" in listed and set(chosen) <= set(listed)
+    assert models.saved_order() == chosen
+    assert models.order({}) == chosen
+

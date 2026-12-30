@@ -45,12 +45,12 @@ CLAUDE_MODELS = [
     ("claude-opus-5-6", "Opus 5.6", "stronger, uses your plan faster"),
     ("claude-fable-5-2", "Fable 5.2", "most capable, uses your plan fastest"),
     ("claude-haiku-5-5", "Haiku 5.5", "fastest and lightest"),
+    ("claude-sonnet-5-5", "Sonnet 5.5", "the previous Sonnet"),
+    ("claude-opus-5-5", "Opus 5.5", "the previous Opus"),
 ]
 # what earlier versions of the app saved
 ALIASES = {"claude:sonnet": "claude:claude-sonnet-5-6", "claude:opus": "claude:claude-opus-5-6",
-           "claude:haiku": "claude:claude-haiku-5-5", "claude:fable": "claude:claude-fable-5-2",
-           "claude:claude-sonnet-5-5": "claude:claude-sonnet-5-6",
-           "claude:claude-opus-5-5": "claude:claude-opus-5-6"}
+           "claude:haiku": "claude:claude-haiku-5-5", "claude:fable": "claude:claude-fable-5-2"}
 
 
 def _claude_cli() -> str | None:
