@@ -141,7 +141,7 @@ async def test_team_workers_are_counted_under_the_conversation_and_draw_from_its
 
 
 async def test_a_sign_in_model_counts_tokens_and_calls_but_never_dollars(afs, repo):
-    s, _ = session(afs, repo, [call("a", model="claude:claude-sonnet-5-5", cost=0.4),
+    s, _ = session(afs, repo, [call("a", model="claude:claude-sonnet-5-6", cost=0.4),
                                call("b", model="claude-api", cost=0.25)],
                    budget={"conversation": {"usd": 1}, "day": None})
     async with s:
@@ -155,7 +155,7 @@ async def test_a_sign_in_model_counts_tokens_and_calls_but_never_dollars(afs, re
     assert "$0.25" in B.fmt_usage(total)
     only_plan = B._sum(afs.conn, " AND json_extract(e.payload,'$.plan') = 1")
     assert only_plan["usd"] is None and "$" not in B.fmt_usage(only_plan)
-    assert "sign-in" in s.ledger.dollar_note("claude:claude-sonnet-5-5")
+    assert "sign-in" in s.ledger.dollar_note("claude:claude-sonnet-5-6")
     assert s.ledger.dollar_note("claude-api") == ""
 
 
@@ -369,7 +369,7 @@ def test_kaos_usage_ls_spawn_and_budget(tmp_path, monkeypatch):
     k = Kaos(db)
     conv = k.spawn("conversation", config={"harness": True, "cwd": "/work/shop"})
     ledger = B.Ledger(k, conv)
-    ledger.record(conv, call("a", model="claude:claude-sonnet-5-5", cost=0.4))
+    ledger.record(conv, call("a", model="claude:claude-sonnet-5-6", cost=0.4))
     ledger.record(conv, call("b", model="claude-api", cost=0.25, tokens=(1000, 500)))
     worker = k.spawn("worker", config={"harness": True, "cwd": "/work/shop"})
     ledger.record(worker, call("c", model="claude-api", cost=0.05))
@@ -383,8 +383,8 @@ def test_kaos_usage_ls_spawn_and_budget(tmp_path, monkeypatch):
     projects = {p["project"]: p for p in data["by_project"]}
     assert projects["/work/shop"]["calls"] == 3 and projects["(core agents)"]["calls"] == 1
     models = {m["model"]: m for m in data["by_model"]}
-    assert models["claude:claude-sonnet-5-5"]["usd"] is None       # a sign-in: no bill
-    assert models["claude:claude-sonnet-5-5"]["plan_calls"] == 1
+    assert models["claude:claude-sonnet-5-6"]["usd"] is None       # a sign-in: no bill
+    assert models["claude:claude-sonnet-5-6"]["plan_calls"] == 1
     assert models["claude-api"]["usd"] == 0.3 and models["local"]["usd"] is None
     from tests.test_cli_core_commands import _as_tty
     _as_tty(monkeypatch)                  # text output from here on

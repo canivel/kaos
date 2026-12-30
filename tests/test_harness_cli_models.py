@@ -25,7 +25,7 @@ def two(monkeypatch, tmp_path):
 
 def test_models_lists_what_is_here_and_the_default_order(two):
     out = json.loads(two.invoke(cli, ["--json", "models"]).output)
-    assert out["order"] == ["claude:claude-sonnet-5-5", "codex:gpt-x"] and not out["chosen"]
+    assert out["order"] == ["claude:claude-sonnet-5-6", "codex:gpt-x"] and not out["chosen"]
     assert [m["position"] for m in out["models"]][:2] == [1, 2]
     assert out["signed_out"] == [{"family": "gemini", "label": "Gemini"}]
 
@@ -33,11 +33,11 @@ def test_models_lists_what_is_here_and_the_default_order(two):
 def test_choose_takes_numbers_and_explains_a_bad_answer(two):
     r = two.invoke(cli, ["models", "choose"], input="9 9\n2 1\n")
     assert r.exit_code == 0, r.output
-    assert "Use numbers from 1 to 5" in r.output and "Order saved" in r.output
-    assert models.saved_order() == ["codex:gpt-x", "claude:claude-sonnet-5-5"]
+    assert "Use numbers from 1 to 7" in r.output and "Order saved" in r.output
+    assert models.saved_order() == ["codex:gpt-x", "claude:claude-sonnet-5-6"]
     # Enter keeps what is in use
     r = two.invoke(cli, ["models", "choose"], input="\n")
-    assert models.saved_order() == ["codex:gpt-x", "claude:claude-sonnet-5-5"]
+    assert models.saved_order() == ["codex:gpt-x", "claude:claude-sonnet-5-6"]
 
 
 def test_use_sets_the_order_and_refuses_a_typo(two):
